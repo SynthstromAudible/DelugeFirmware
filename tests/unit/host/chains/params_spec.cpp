@@ -92,7 +92,8 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
      .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
      .file_name = "tempo",
-     .flags = plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation},
+     .flags =
+         plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
 }};
 
 /// Every field of @p row as text, so a failing comparison names the row and shows the field that differs.

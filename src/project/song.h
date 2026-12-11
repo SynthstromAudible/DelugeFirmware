@@ -20,6 +20,7 @@
 #include "project/arrangement.h"
 #include "project/audio_clip_structure.h"
 #include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/clip_address.h"
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
@@ -128,6 +129,9 @@ public:
 	FxChain master_effects;
 	ClipParams clip_params;     // per-clip automation stores, keyed by Clip::id (id-addressable node storage)
 	BackedParams backed_params; // instrument-shared automation, keyed by (owner, clip) — persistent form of ParamBackup
+	/// Each owner's baselines: the values its sets' lanes are offsets from (project/baselines.h). Public, as every
+	/// other part of the song.
+	Baselines baselines;                     // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	ClipStructure clip_structure;            // per-clip structural records (loop_length…), keyed by Clip::id
 	DrumStructure drum_structure;            // per-drum structural records (channel/note…), keyed by Drum::id
 	AudioClipStructure audio_clip_structure; // per-AudioClip descriptor records, keyed by Clip::id

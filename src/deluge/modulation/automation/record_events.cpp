@@ -57,14 +57,14 @@ util::SpscRing<RecordEvent, kRecordEventCapacity> g_recordEvents;
 std::vector<std::unique_ptr<LaneCommand>> g_commands;
 
 /// Make @p command's change to @p lane, a working copy.
-void applyCommand(project::DocAutoParam& lane, const LaneCommand& command) {
+void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, project::LaneFrame frame) {
 	switch (command.kind) {
 	case LaneCommand::Kind::BASE:
-		project::set_base(lane, command.value);
+		project::set_base(lane, frame.baseline, command.value);
 		break;
 	case LaneCommand::Kind::REGION: {
 		const snapshot::RegionContext& r = command.region;
-		(void)project::setValueForRegion(lane, static_cast<uint32_t>(command.pos),
+		(void)project::setValueForRegion(frame, lane, static_cast<uint32_t>(command.pos),
 		                                 static_cast<uint32_t>(command.length), command.value, r.effectiveLength,
 		                                 r.interpolateLeftNode, r.interpolateRightNode, r.recordingLinearly,
 		                                 r.clockActive, r.livePos, r.currentlyPlayingReversed);
@@ -74,8 +74,8 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command) {
 		lane.nodes.clear();
 		break;
 	case LaneCommand::Kind::PASTE:
-		project::pasteRegion(lane, command.pos, command.endPos, command.scale, command.loopLength, command.isPatchCable,
-		                     command.pasted);
+		project::pasteRegion(frame, lane, command.pos, command.endPos, command.scale, command.loopLength,
+		                     command.isPatchCable, command.pasted);
 		break;
 	}
 }
@@ -102,7 +102,10 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 		return;
 	}
 	g_commands.push_back(std::make_unique<LaneCommand>(std::move(command)));
-	RecordEvent event{.song = lane.song, .copy = found.handle, .command = g_commands.back().get()};
+	RecordEvent event{.song = lane.song,
+	                  .copy = found.handle,
+	                  .baseline = bridge::frame_of(lane).baseline,
+	                  .command = g_commands.back().get()};
 	const std::optional<project::ParamAddress> address = bridge::address_of(lane);
 	AudioExcludedSection section;
 	reserveForRecordedWrite(copy->nodes);
@@ -112,7 +115,7 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 	if (!address || !postRecordEvent(event)) {
 		// The render is excluded: make what it has queued, then this, so the changes land in order
 		applyRecordEvents(*lane.song);
-		applyCommand(*copy, *event.command);
+		applyCommand(*copy, *event.command, {.baseline = event.baseline});
 		noteWorkingCopyWritten(*copy);
 	}
 }
@@ -132,7 +135,7 @@ void applyRecordEvents(::Song& song) {
 		const size_t capacity = lane->nodes.capacity();
 #endif
 		if (event.command != nullptr) {
-			applyCommand(*lane, *event.command);
+			applyCommand(*lane, *event.command, {.baseline = event.baseline});
 		}
 		else {
 			AutoParam::writeRecordedValue(*lane, event);

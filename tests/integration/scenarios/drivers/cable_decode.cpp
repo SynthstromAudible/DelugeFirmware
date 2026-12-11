@@ -96,7 +96,7 @@ int cable_decode_main(int argc, char** argv, Io io) {
 			const deluge::project::DocAutoParam& amount = *set.docForParam(i);
 			std::fprintf(io.out, "%s %08x %d %d %d\n", path.c_str(),
 			             deluge::bridge::cableDepthIdOf(withSource.word).value, static_cast<int>(cable.polarity),
-			             amount.current_value, static_cast<int>(amount.nodes.size()));
+			             base_value(0, amount), static_cast<int>(amount.nodes.size()));
 		}
 	}
 	std::fprintf(io.err, "%zu patchCables elements loaded\n", found.size());

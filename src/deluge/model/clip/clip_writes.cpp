@@ -78,7 +78,6 @@ void read_list(Topology& topology, const ClipArray& clips, model_vector<ClipId>&
 } // namespace
 
 void adopt(::Song& song, ::Clip& clip) {
-	bridge::bind_clip_to_tree(song.project, clip); // a clip the records take reads its lanes from the model
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	const ClipId id{clip.id()};
@@ -92,6 +91,9 @@ void adopt(::Song& song, ::Clip& clip) {
 	else {
 		topology.clips.erase(id);
 	}
+	// A clip the records take reads its lanes from the model, as offsets from its owner's baselines: bound once it is
+	// listed, since an audio, MIDI or CV clip's owner is the track the listing names
+	bridge::bind_clip_to_tree(song.project, clip);
 	written(song, false);
 }
 

@@ -57,8 +57,8 @@ void applyRecordEvents(::Song& song);
 class AutoParamState {
 public:
 	ParamNodeVector nodes{};
-	int32_t value{}; ///< the played value
-	int32_t base{};  ///< the lane's base (DocAutoParam::current_value)
+	int32_t value{};       ///< the played value
+	int64_t clip_offset{}; ///< the lane's offset from its owner's baseline (DocAutoParam::clip_offset)
 };
 
 struct StolenParamNodes;
@@ -76,7 +76,7 @@ public:
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	/// @brief Model-first projection half of the scalar poke.
 	///
-	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this tells the player
+	/// The persistent store `base` has already been written (ParamSnapshot::applyPatch); this tells the player
 	/// and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail (the playing
 	/// latch, the value posted to the player, notify) with the value taken from the store.
 	///
@@ -86,7 +86,7 @@ public:
 	void projectScalarFromStore(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool isPlaying);
 	/// @brief Model-first projection half of the region poke, for every clock state.
 	///
-	/// The store (nodes and current_value) has already been written (ParamSnapshot::applyPatch's region kernel); this
+	/// The store (nodes and base) has already been written (ParamSnapshot::applyPatch's region kernel); this
 	/// reproduces setValueForRegion's post-mutation tail: the value posted to the player (clock active, playhead in
 	/// region) or the interface told (clock active, playhead outside), then notify. The branch is the one
 	/// `result.currentValueEffect` names; the kernel decides it and this tail replays it.
@@ -127,13 +127,16 @@ public:
 	void deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc);
 	/// @brief Write @p doc, its value @p value (what the set plays: the caller's shownValue), or @p valueForOverride's
 	///        where the lane is automated and one is given.
-	void writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation, int32_t value,
-	                 int32_t* valueForOverride = nullptr);
-	Error readFromFile(deluge::project::DocAutoParam& doc, Deserializer& reader, int32_t readAutomationUpToPos);
+	///        @p baseline is the one its nodes are offsets from.
+	void writeToFile(deluge::project::DocAutoParam const& doc, int32_t baseline, Serializer& writer,
+	                 bool writeAutomation, int32_t value, int32_t* valueForOverride = nullptr);
+	/// @brief Read a lane's text into @p doc, its values held over @p baseline.
+	Error readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
+	                   int32_t readAutomationUpToPos);
 	/// @brief Whether a lane that was automated (@p wasAutomatedBefore) or held @p valueBefore held other than
 	///        @p neutralValue.
 	static bool containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue = 0);
-	void shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played);
+	void shiftValues(deluge::project::DocAutoParam& doc, int32_t baseline, int32_t offset, int32_t played);
 	void shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength);
 	/// @brief Swap @p state (an undo record's value, base and nodes) with the lane's own, and notify.
 	/// @param state The state to swap in; on return, the lane's previous state.
@@ -143,12 +146,13 @@ public:
 	          ModelStackWithAutoParam const* modelStack);
 	void paste(int32_t startPos, int32_t endPos, float scaleFactor, ModelStackWithAutoParam const* modelStack,
 	           CopiedParamAutomation* copiedParamAutomation, bool isPatchCable);
-	Error makeInterpolationGoodAgain(deluge::project::DocAutoParam& doc, int32_t clipLength,
-	                                 int32_t quantizationRShift);
-	void transposeCCValuesToChannelPressureValues(deluge::project::DocAutoParam& doc);
+	Error makeInterpolationGoodAgain(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+	                                 int32_t clipLength, int32_t quantizationRShift);
+	void transposeCCValuesToChannelPressureValues(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc);
 	void deleteTime(int32_t startPos, int32_t lengthToDelete, ModelStackWithAutoParam* modelStack);
 	void insertTime(deluge::project::DocAutoParam& doc, int32_t pos, int32_t lengthToInsert);
-	void appendParam(deluge::project::DocAutoParam& doc, deluge::project::DocAutoParam const& srcDoc, int32_t oldLength,
+	void appendParam(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+	                 deluge::project::DocAutoParam const& srcDoc, int32_t oldLength,
 	                 int32_t reverseThisRepeatWithLength, bool pingpongingGenerally);
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithAutoParam const* modelStack);
@@ -168,15 +172,18 @@ public:
 	/// @param[in] shouldInterpolate Sets \ref "ParamNode::interpolated" on the created or modified node.
 	///
 	/// @return the index in to \ref nodes of the modified node.
-	int32_t setNodeAtPos(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value, bool shouldInterpolate);
+	int32_t setNodeAtPos(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc, int32_t pos,
+	                     int32_t value, bool shouldInterpolate);
 	int32_t homogenizeRegion(const deluge::bridge::LaneTarget& lane, int32_t startPos, int32_t length,
 	                         int32_t startValue, bool interpolateLeftNode, bool interpolateRightNode,
 	                         int32_t effectiveLength, bool reversed, int32_t posAtWhichClipWillCut = 2147483647);
 	int32_t getDistanceToNextNode(ModelStackWithAutoParam const* modelStack, int32_t pos, bool reversed);
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 
-	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
-	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }
+	/// @brief Write @p lane's base (the model's value), over @p baseline: edits, file reads, setup defaults.
+	void setBase(deluge::project::DocAutoParam& lane, int32_t baseline, int32_t value) {
+		deluge::project::set_base(lane, baseline, value);
+	}
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
@@ -196,6 +203,7 @@ public:
 	/// apply of a queued event (it reads only the lane's working copy); the interaction tier runs it only with the
 	/// render excluded.
 	static void writeRecordedValue(deluge::project::DocAutoParam& lane, const deluge::modulation::RecordEvent& event);
-	static bool deleteRedundantNodeInLinearRun(deluge::project::DocAutoParam& doc, int32_t lastNodeInRunI,
-	                                           int32_t effectiveLength, bool mayLoopAroundBackToEnd = true);
+	static bool deleteRedundantNodeInLinearRun(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+	                                           int32_t lastNodeInRunI, int32_t effectiveLength,
+	                                           bool mayLoopAroundBackToEnd = true);
 };

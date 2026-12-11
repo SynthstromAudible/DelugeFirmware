@@ -82,11 +82,6 @@ int32_t shown(const bridge::LaneTarget& lane) {
 	return lane.collection != nullptr ? players::shownValue(*lane.collection, lane.param_id) : 0;
 }
 
-/// @brief A patch cable's Q30 value as the param's Q31: doubled, held to 31 bits first, so its top is 2^31 − 2.
-int32_t cable_node_value(int32_t value) {
-	return as_clamp_then_shift<dsp::Q<31>>(dsp::Q<30>::from_raw(value)).raw();
-}
-
 bool is_automated(const project::DocAutoParam& doc) {
 	return !doc.nodes.empty();
 }
@@ -144,7 +139,8 @@ project::LaneView lane_view_of(const bridge::LaneTarget& lane) {
 	if (memory::onRenderTier()) {
 		return lane.collection->playedLane(lane.param_id);
 	}
-	return project::LaneView::of(*bridge::doc_of(lane));
+	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
+	return project::LaneView::of(*bridge::doc_of(lane), frame.baseline, frame.range);
 }
 
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
@@ -157,7 +153,7 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 		// the published one, or, for a lane with no nodes, what it plays.
 		const project::LaneView played = lane_view_of(lane);
 		if (deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*lane.collection, lane.param_id)) {
-			deluge::project::set_base(*copy, value);
+			deluge::project::set_base(*copy, deluge::bridge::frame_of(lane).baseline, value);
 			deluge::modulation::noteWorkingCopyWritten(*copy);
 		}
 		else {
@@ -170,7 +166,7 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 		    {.before = oldValue, .after = value, .automated_before = automatedNow, .automated_now = automatedNow});
 		return;
 	}
-	project::set_base(*bridge::doc_of(lane), value);
+	project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 	deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value}, 0);
 	bool automatedNow = is_automated(*bridge::doc_of(lane));
 	lane.collection->notifyParamModifiedInSomeWay(
@@ -247,6 +243,7 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 			// decides when it writes the event, so a second write before its next block sees the first.
 			deluge::modulation::RecordEvent event{
 			    .song = lane.song,
+			    .baseline = bridge::frame_of(lane).baseline,
 			    .livePos = livePos,
 			    .value = value,
 			    .ticksToClear = ticksToClear,
@@ -320,7 +317,7 @@ getOut:
 	// The edit is the lane's new base, which save reads, and what it plays now; a recorded value is played already.
 	// Resolved again: the automation delete commits the take, which may have moved the lane's store.
 	if (!recorded) {
-		project::set_base(*bridge::doc_of(lane), value);
+		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value},
 		                                    0);
 		// Played at the next block, as the render heard a manager's write; the snapshot brings the base at its
@@ -343,7 +340,7 @@ getOut:
 }
 
 void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue, bool isPlaying) {
-	// The store's current_value was already written model-first (ParamSnapshot::applyPatch); this tells the
+	// The store's base was already written model-first (ParamSnapshot::applyPatch); this tells the
 	// player and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
 	// scalar patch never touches nodes, so isAutomated is invariant across the write (automatedBefore ==
 	// automatedNow) and the notify's automationChanged is false, matching the getOut: tail.
@@ -352,7 +349,8 @@ void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 	if (isPlaying && !nodesRef.empty()) {
 		override_from_now(lane);
 	}
-	const int32_t written = bridge::doc_of(lane)->current_value; // the base the patch wrote
+	const int32_t written =
+	    project::base_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane)); // the patch's base
 	const bool overrides = isPlaying && !nodesRef.empty();
 	deluge::players::postPlayed(
 	    *lane.collection, lane.param_id,
@@ -365,7 +363,7 @@ void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 
 void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
                                project::RegionWriteResult result) {
-	// The store (nodes + current_value) was already written model-first (ParamSnapshot::applyPatch's region
+	// The store (nodes + base) was already written model-first (ParamSnapshot::applyPatch's region
 	// kernel). Reproduce setValueForRegion's post-mutation tail from the branch
 	// the kernel took (result.currentValueEffect). Playing the base is uniform: the value-taking
 	// branches wrote the new value into the store; NotifyOnly left it unchanged.
@@ -384,7 +382,8 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 		                                                     .automated_now = automatedNow});
 		return;
 	}
-	const int32_t written = bridge::doc_of(lane)->current_value; // the base the region kernel wrote
+	// the base the region kernel wrote
+	const int32_t written = project::base_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane));
 	const bool keeps = result.currentValueEffect == RegionCurrentValueEffect::Set;
 	// The base moved here, not by the snapshot: the player is told
 	deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY,
@@ -416,7 +415,7 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 	// The lane keeps the value it showed, as stripAutomationKeeping() does: it becomes the base, so the player that
 	// follows the cleared lane plays it and a set no player plays reads it, and the two agree
 	if (wasAutomated) {
-		project::set_base(*bridge::doc_of(lane), shownBefore);
+		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, shownBefore);
 	}
 	if (!deluge::memory::onRenderTier()) {
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
@@ -467,7 +466,7 @@ void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value
 void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int32_t length, int32_t loop_length) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The wiring (Action, whole-loop deleteAutomation, notify) stays here; only the partial region erase is
-	// forwarded to the DOM kernel (with a value sync, since it may zero current_value when nothing remains).
+	// forwarded to the DOM kernel (with a value sync, since it may zero base when nothing remains).
 	if (!is_automated(*bridge::doc_of(lane))) {
 		return;
 	}
@@ -483,9 +482,11 @@ void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
 		}
 		deluge::project::DocAutoParam* doc = bridge::doc_of(lane);
-		deluge::project::set_base(*doc, oldValue); // the value playing becomes the base
-		deluge::project::deleteNodesWithinRegion(*doc, pos, length, effectiveLength);
-		after = doc->current_value; // the base, or 0 where the delete emptied the lane (the kernel's MPE safety)
+		deluge::project::set_base(*doc, deluge::bridge::frame_of(lane).baseline,
+		                          oldValue); // the value playing becomes the base
+		deluge::project::deleteNodesWithinRegion(deluge::bridge::frame_of(lane), *doc, pos, length, effectiveLength);
+		// the base, or 0 where the delete emptied the lane (the kernel's MPE safety)
+		after = deluge::project::base_value(deluge::bridge::frame_of(lane).baseline, *doc);
 	}
 	// The whole loop's automation went (the value is unchanged), or the value playing became the base
 	lane.collection->notifyParamModifiedInSomeWay(as_notified(lane),
@@ -536,7 +537,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 				action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
 			}
 		}
-		project::set_base(*bridge::doc_of(lane), value);
+		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 		after = value;
 		keeps = true;
 	}
@@ -587,7 +588,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 		automationChanged = true;
 
 		if (!clockActive || inRegionNow) {
-			project::set_base(*bridge::doc_of(lane), value);
+			project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 			after = value;
 			keeps = !clockActive;
 		}
@@ -618,9 +619,9 @@ int32_t homogenize_region(const bridge::LaneTarget& lane, int32_t startPos, int3
 	}
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
 	freeze_on_rejected_region(doc, startPos, length, reversed, posAtWhichClipWillCut);
-	return deluge::project::homogenizeRegion(doc, startPos, length, startValue, interpolateLeftNode,
-	                                         interpolateRightNode, effectiveLength, reversed, recordingLinearly,
-	                                         posAtWhichClipWillCut);
+	return deluge::project::homogenizeRegion(deluge::bridge::frame_of(lane), doc, startPos, length, startValue,
+	                                         interpolateLeftNode, interpolateRightNode, effectiveLength, reversed,
+	                                         recordingLinearly, posAtWhichClipWillCut);
 }
 
 // The reason for specifying whether we're reversing is that at the exact pos of a non-interpolating node, where the
@@ -697,7 +698,7 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, Action* 
 	}
 
 	// If final node is within new length, also nothing to do
-	ParamNode* lastNode = nodesRef.tryGetLast();
+	const deluge::project::RelativeParamNode* lastNode = nodesRef.tryGetLast();
 	if (lastNode) { // Should always be one...
 		if (lastNode->pos < newLength) {
 			return;
@@ -738,10 +739,11 @@ addNewNodeAt0IfNecessary:
 			if (needNewNodeAt0) {
 				Error error = deluge::error_of(nodesRef.insertAt(0));
 				if (error == Error::NONE) { // Should be fine cos we just deleted some, so some free RAM
-					ParamNode* newNode = &nodesRef[0];
-					newNode->pos = 0;
-					newNode->value = oldValueAt0;
-					newNode->interpolated = false;
+					deluge::project::RelativeParamNode& newNode = nodesRef[0];
+					newNode.pos = 0;
+					deluge::project::set_node_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane),
+					                                newNode, oldValueAt0);
+					newNode.set_interpolated(false);
 				}
 			}
 		}
@@ -764,10 +766,7 @@ addNewNodeAt0IfNecessary:
 				}
 
 				for (int32_t i = 0; i < newNumNodes; i++) {
-					ParamNode* __restrict__ sourceNode = &nodesRef[i];
-					ParamNode* __restrict__ destNode = &newNodes[i];
-
-					*destNode = *sourceNode;
+					newNodes[i] = nodesRef[i];
 				}
 
 				// We've kept the original Nodes separate in memory, so can steal them into an undo-accessible snapshot
@@ -783,10 +782,14 @@ addNewNodeAt0IfNecessary:
 
 	// Or if no nodes afterwards
 	else {
+		// The value playing lives with the nodes, so deleting or stealing them would drop it to the clip value. Keep
+		// what's playing, as the clip value (#5425).
+		const int32_t held = shown(lane);
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // Steal
 		}
 		nodesRef.clear(); // Delete them - either if no action, or if the above chose not to steal them.
+		deluge::project::set_clip_value(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, held);
 	}
 }
 
@@ -800,9 +803,7 @@ void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	const int32_t oldValueHere = shown(lane);
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
 	state->value = oldValueHere;
-	const int32_t oldBase = bridge::doc_of(lane)->current_value;
-	deluge::project::set_base(*bridge::doc_of(lane), state->base);
-	state->base = oldBase;
+	std::swap(bridge::doc_of(lane)->clip_offset, state->clip_offset);
 	nodesRef.swap(state->nodes);
 
 	bool automatedNow = is_automated(*bridge::doc_of(lane));
@@ -863,10 +864,10 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 				int32_t resetPos = (ticksBeforeStart > startPos) ? (effectiveLength + startPos) - ticksBeforeStart
 				                                                 : (startPos - ticksBeforeStart);
 				int32_t resetI = nodesRef.firstAtOrAfter(resetPos);
-				ParamNode* resetNode = nodesRef.tryGet(resetI);
+				deluge::project::RelativeParamNode* resetNode = nodesRef.tryGet(resetI);
 
 				if (resetNode == nullptr || resetNode->pos != resetPos) {
-					bool previousNodeInterpolated = resetNode != nullptr ? resetNode->interpolated : true;
+					bool previousNodeInterpolated = resetNode != nullptr ? resetNode->interpolated() : true;
 					auto error = deluge::error_of(nodesRef.insertAt(resetI));
 					if (error != Error::NONE) {
 						return;
@@ -874,10 +875,11 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 
 					resetNode = &nodesRef[resetI];
 					resetNode->pos = resetPos;
-					resetNode->interpolated = previousNodeInterpolated;
+					resetNode->set_interpolated(previousNodeInterpolated);
 				}
 
-				resetNode->value = startValue;
+				deluge::project::set_node_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane),
+				                                *resetNode, startValue);
 			}
 
 			// If the final node does not match the value at the end position, we need to insert a node.
@@ -895,7 +897,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 				}
 
 				int32_t resetI = nodesRef.firstAtOrAfter(resetPos);
-				ParamNode* resetNode = nodesRef.tryGet(resetI);
+				deluge::project::RelativeParamNode* resetNode = nodesRef.tryGet(resetI);
 
 				if (!resetNode || resetNode->pos != resetPos) {
 					auto error = deluge::error_of(nodesRef.insertAt(resetI));
@@ -905,10 +907,11 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 
 					resetNode = &nodesRef[resetI];
 					resetNode->pos = resetPos;
-					resetNode->interpolated = finalNode.interpolated;
+					resetNode->set_interpolated(finalNode.interpolated);
 				}
 
-				resetNode->value = endValue;
+				deluge::project::set_node_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane),
+				                                *resetNode, endValue);
 			}
 		}
 
@@ -930,17 +933,14 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 			}
 
 			int32_t nodeDestI = nodesRef.insertSorted(newPos).value_or(-1);
-			ParamNode* nodeDest = nodesRef.tryGet(nodeDestI);
+			deluge::project::RelativeParamNode* nodeDest = nodesRef.tryGet(nodeDestI);
 			if (!nodeDest) {
 				return;
 			}
 
-			nodeDest->value = nodeSource->value;
-			nodeDest->interpolated = nodeSource->interpolated;
-
-			if (isPatchCable) {
-				nodeDest->value >>= 1;
-			}
+			deluge::project::set_node_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane), *nodeDest,
+			                                isPatchCable ? nodeSource->value >> 1 : nodeSource->value);
+			nodeDest->set_interpolated(nodeSource->interpolated);
 
 			minPos = newPos + 1;
 		}
@@ -972,8 +972,7 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 	bool insertingExtraNodeAtStart = false;
 
 	if (copiedParamAutomation->numNodes) {
-		ParamNode* firstNode = &nodesRef[startI];
-		if (firstNode->pos != startPos) {
+		if (nodesRef[startI].pos != startPos) {
 			insertingExtraNodeAtStart = true;
 			copiedParamAutomation->numNodes++;
 		}
@@ -999,11 +998,11 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 		if (insertingExtraNodeAtStart) {
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 			newNode->pos = 0;
-			newNode->value = value_at_pos(lane, startPos, loop_length);
+			newNode->value = project::wide_value_at_pos(lane_view_of(lane), startPos, loop_length);
 			newNode->interpolated = false;
 
 			if (isPatchCable) {
-				newNode->value = cable_node_value(newNode->value);
+				newNode->value = project::cable_to_param_value(newNode->value);
 			}
 
 			n++;
@@ -1013,14 +1012,16 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 		int32_t readingNodeI = startI;
 
 		for (; n < copiedParamAutomation->numNodes; n++) {
-			ParamNode* nodeToCopy = &nodesRef[readingNodeI];
+			const deluge::project::RelativeParamNode& nodeToCopy = nodesRef[readingNodeI];
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 
-			*newNode = *nodeToCopy;
-			newNode->pos -= startPos;
+			*newNode = {.pos = nodeToCopy.pos - startPos,
+			            .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
+			                                                 *bridge::doc_of(lane), nodeToCopy),
+			            .interpolated = nodeToCopy.interpolated()};
 
 			if (isPatchCable) {
-				newNode->value = cable_node_value(newNode->value);
+				newNode->value = project::cable_to_param_value(newNode->value);
 			}
 
 			readingNodeI++;
@@ -1110,8 +1111,11 @@ void steal_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t regionLeng
 
 goAgain:
 				while (sourceI < stopAtI) {
-					memcpy(&stolenNodes[destI], &nodesRef[sourceI], sizeof(ParamNode));
-					// stolenNodes[destI] = *(ParamNode*)&nodes[sourceI];
+					const deluge::project::RelativeParamNode& source = nodesRef[sourceI];
+					stolenNodes[destI] = {.pos = source.pos,
+					                      .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
+					                                                           *bridge::doc_of(lane), source),
+					                      .interpolated = source.interpolated()};
 
 					stolenNodes[destI].pos -= pos;
 					if (stolenNodes[destI].pos < 0) {
@@ -1180,11 +1184,11 @@ void insert_stolen_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t re
 			if (destI == -1) {
 				break;
 			}
-			ParamNode* destNode = (ParamNode*)&nodesRef[destI];
-
-			memcpy(destNode, stolenNode, sizeof(ParamNode));
-			//*destNode = *stolenNode;
-			destNode->pos = destPos;
+			deluge::project::RelativeParamNode& destNode = nodesRef[destI];
+			destNode.pos = destPos;
+			destNode.set_interpolated(stolenNode->interpolated);
+			deluge::project::set_node_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane), destNode,
+			                                stolenNode->value);
 		}
 	}
 

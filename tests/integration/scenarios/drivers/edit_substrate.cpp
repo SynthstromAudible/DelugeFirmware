@@ -105,6 +105,7 @@
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/lane_stacks.h"
+#include "support/lane_values.h"
 #include "support/main_numbering.h"
 
 using namespace deluge;
@@ -184,7 +185,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "pilot: apply succeeds");
 	}
 	check(deluge::players::shownValue(*ms) == newValue, "pilot: the param shows the value");
-	check(ms->doc()->current_value == newValue, "pilot: DOM store scalar updated");
+	check(base_value(0, *ms->doc()) == newValue, "pilot: DOM store scalar updated");
 
 	// 2. Undo record: one open Action of the right type, holding a param Consequence.
 	Action* action = actionLogger.firstAction[BEFORE];
@@ -268,8 +269,8 @@ void testDeleteParamAutomation(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
-	deluge::project::setNodeAtPos(*ms->doc(), 0, 100, false);
-	deluge::project::setNodeAtPos(*ms->doc(), 32, -200, true);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *ms->doc(), 0, 100, false);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *ms->doc(), 32, -200, true);
 	check(!ms->doc()->nodes.empty(), "delete: seeded automation");
 
 	deluge::edits::DeleteParamAutomation edit{*deluge::edits::addressFor(*ms), ActionAddition::NOT_ALLOWED,
@@ -306,8 +307,8 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 		return;
 	}
 	actionLogger.firstAction[BEFORE] = nullptr;
-	deluge::project::setNodeAtPos(*lane->doc(), 0, 100, false);
-	deluge::project::setNodeAtPos(*lane->doc(), 32, -200, true);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 100, false);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 32, -200, true);
 	deluge::edits::DeleteParamAutomation clear{address};
 	check(deluge::edits::apply(ctx, clear) == Error::NONE && lane->doc()->nodes.empty(),
 	      "by address: a clear empties the automation");
@@ -416,7 +417,7 @@ void testPasteParamAutomation(deluge::edits::Context& ctx) {
 
 // Characterizes what the in-line poke does to the value shown AND the model store
 // (project DocAutoParam) for a SCALAR edit and a REGION edit, driven through the real
-// deluge::edits::apply. This PINS the {shown value, model current_value, model nodes} transition
+// deluge::edits::apply. This PINS the {shown value, model base, model nodes} transition
 // ParamSnapshot::applyPatch must reproduce, on the harness audio clip's own param (a real Clip: homogenizeRegion
 // casts the timeline counter to read getCurrentlyRecordingLinearly()).
 void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
@@ -436,14 +437,14 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/scalar: apply succeeds");
 	}
 	check(deluge::players::shownValue(*ms) == 0x40000000, "characterize/scalar: shows the value");
-	// FINDING: the in-line SCALAR poke keeps the model store's current_value in sync (also asserted by the
-	// SetParamValue edit's step 1). So applyPatch's scalar path is a plain current_value write; no nodes are created
+	// FINDING: the in-line SCALAR poke keeps the model store's base in sync (also asserted by the
+	// SetParamValue edit's step 1). So applyPatch's scalar path is a plain base write; no nodes are created
 	// for an unautomated param.
-	check(ms->doc()->current_value == 0x40000000, "characterize/scalar: model current_value synced");
+	check(base_value(0, *ms->doc()) == 0x40000000, "characterize/scalar: model current_value synced");
 	check(ms->doc()->nodes.empty(), "characterize/scalar: unautomated -> no nodes created");
 
 	// (b) REGION edit (nonzero length + timeline counter): setValuePossiblyForRegion -> setValueForRegion, whose
-	//     node/current_value mutation is a proven-equivalent DOM kernel deluge::project::setValueForRegion (see the
+	//     node/base mutation is a proven-equivalent DOM kernel deluge::project::setValueForRegion (see the
 	//     exhaustive engine==DOM matrix in param_projection.cpp). The region dispatch needs
 	//     timelineCounterIsSet(); getLoopLength() is the clip's. The lane is in the tree now, so the write is
 	//     model-first, and must land the same nodes.
@@ -455,14 +456,15 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	}
 	deluge::project::DocAutoParam* doc = ms->doc();
 	check(deluge::players::shownValue(*ms) == 0x20000000, "characterize/region: shows the value");
-	check(doc->current_value == 0x20000000, "characterize/region: model current_value synced");
+	check(base_value(0, *doc) == 0x20000000, "characterize/region: model current_value synced");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
 	check(doc->nodes.size() == 2, "characterize/region: node count");
-	check(doc->nodes[0].pos == 0 && doc->nodes[0].value == 0x20000000, "characterize/region: node0 = (0, value)");
-	// node1 restores the value just PAST the region — the flat current_value the param carried before this edit,
+	check(doc->nodes[0].pos == 0 && deluge::test::value_of_node(*doc, 0) == 0x20000000,
+	      "characterize/region: node0 = (0, value)");
+	// node1 restores the value just PAST the region — the flat base the param carried before this edit,
 	// i.e. the 0x40000000 the scalar edit above left on the same param — so [96,128) plays unchanged.
-	check(doc->nodes[1].pos == 96 && doc->nodes[1].value == 0x40000000,
+	check(doc->nodes[1].pos == 96 && deluge::test::value_of_node(*doc, 1) == 0x40000000,
 	      "characterize/region: node1 = (96, pre-region value)");
 }
 
@@ -490,11 +492,11 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 
 	// SCALAR via applyPatch (region absent): reproduces the in-line poke's scalar transition.
 	deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, addr, 0x40000000, 0, 0, std::nullopt);
-	check(store->current_value == 0x40000000, "applyPatch scalar: model current_value == pinned");
+	check(base_value(0, *store) == 0x40000000, "applyPatch scalar: model current_value == pinned");
 	check(store->nodes.empty(), "applyPatch scalar: no nodes created");
 
 	// REGION via applyPatch: context mirrors the in-line region edit (effLen 128, no interpolation, clock inactive).
-	// Asserts the SAME {nodes, current_value} as the in-line region poke.
+	// Asserts the SAME {nodes, base} as the in-line region poke.
 	deluge::snapshot::RegionContext rc{/*effectiveLength*/ 128,
 	                                   /*interpolateLeftNode*/ false,
 	                                   /*interpolateRightNode*/ false,
@@ -508,13 +510,15 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	          && regionResult->currentValueEffect == deluge::project::RegionCurrentValueEffect::Set,
 	      "applyPatch region: automationChanged==true, effect Set (normal homogenize, clock inactive)");
 	check(store->nodes.size() == 2, "applyPatch region: node count == pinned");
-	check(store->nodes[0].pos == 0 && store->nodes[0].value == 0x20000000, "applyPatch region: node0 == pinned");
-	check(store->nodes[1].pos == 96 && store->nodes[1].value == 0x40000000, "applyPatch region: node1 == pinned");
-	check(store->current_value == 0x20000000, "applyPatch region: model current_value == pinned");
+	check(store->nodes[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
+	      "applyPatch region: node0 == pinned");
+	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
+	      "applyPatch region: node1 == pinned");
+	check(base_value(0, *store) == 0x20000000, "applyPatch region: model current_value == pinned");
 }
 
 // SetParamValue::apply writes the STOPPED-TRANSPORT region store model-first: it
-// opens the same Action + snapshots the pre-state, calls ParamSnapshot::applyPatch (nodes + current_value via the DOM
+// opens the same Action + snapshots the pre-state, calls ParamSnapshot::applyPatch (nodes + base via the DOM
 // kernel), then projectRegionFromStore to tell what plays. Asserts the homogenized node vector + the shown
 // value, and that undo (the snapshot taken before applyPatch) restores the pre-mutation state.
 void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, TimelineCounter* clipTC) {
@@ -535,7 +539,7 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	// Seed a scalar baseline in the store so the region's far-edge
 	// node value and the undo target are predictable.
 	store->nodes.erase(store->nodes.begin(), store->nodes.end());
-	ms->autoParam->setBase(*store, 0x40000000);
+	ms->autoParam->setBase(*store, ms->paramCollection->baselineOf(ms->paramId), 0x40000000);
 
 	{
 		deluge::edits::SetParamValue edit{addr, 0x20000000, 0, 96, deluge::edits::SetParamValue::Resolve::EXACT};
@@ -543,9 +547,11 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	}
 	// Model-first: applyPatch homogenized [0,96); projectRegionFromStore told what plays (clock inactive).
 	check(store->nodes.size() == 2, "region-flip: node count (homogenized)");
-	check(store->nodes[0].pos == 0 && store->nodes[0].value == 0x20000000, "region-flip: node0 == value");
-	check(store->nodes[1].pos == 96 && store->nodes[1].value == 0x40000000, "region-flip: node1 == pre-region value");
-	check(store->current_value == 0x20000000, "region-flip: model current_value synced");
+	check(store->nodes[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
+	      "region-flip: node0 == value");
+	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
+	      "region-flip: node1 == pre-region value");
+	check(base_value(0, *store) == 0x20000000, "region-flip: model current_value synced");
 	check(deluge::players::shownValue(*ms) == 0x20000000, "region-flip: shows the value");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
@@ -581,7 +587,7 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "scalar-flip: apply succeeds");
 	}
 	// Model-first: applyPatch wrote the store; the value shown is the model's.
-	check(store->current_value == newValue,
+	check(base_value(0, *store) == newValue,
 	      "scalar-flip: model store current_value updated (applyPatch is the writer)");
 	check(deluge::players::shownValue(*ms) == newValue, "scalar-flip: shows the value");
 	check(store->nodes.empty(), "scalar-flip: unautomated scalar -> no nodes");

@@ -18,12 +18,19 @@
 #pragma once
 
 // DOM edit operations on automation node data. These operate on the DOM's DocAutoParam directly
-// (OrderedPosVector<ParamNode>), take timeline context as parameters (never engine globals), and mirror the
-// corresponding engine AutoParam ops, so they can be unit-tested in isolation and are the single authority for
-// automation editing.
+// (OrderedPosVector<RelativeParamNode>: each node an offset from the lane's clip value), take timeline context as
+// parameters (never engine globals), and mirror the corresponding engine AutoParam ops, so they can be unit-tested in
+// isolation and are the single authority for automation editing.
+//
+// A kernel that takes a LaneFrame reads or writes values: the frame's baseline turns the lane's offsets into values
+// and back, and its range clamps what is read. The others move, copy and interpolate offsets within one lane, which
+// needs neither.
 
 #include "project/lane_view.h"
 #include "project/param_automation.h" // DocAutoParam / ParamNode
+#include "project/param_layers.h"
+
+#include <algorithm>
 #include <cstdint>
 
 namespace deluge::project {
@@ -35,7 +42,7 @@ namespace deluge::project {
 /// @param value       The value the node carries.
 /// @param interpolate Sets ParamNode::interpolated on the touched node.
 /// @return The index of the touched node.
-int32_t setNodeAtPos(DocAutoParam& p, int32_t pos, int32_t value, bool interpolate);
+int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate);
 
 /// @brief Value of the parameter at timeline position @p pos, interpolating between nodes as AutoParam::getValueAtPos
 /// does.
@@ -43,10 +50,13 @@ int32_t setNodeAtPos(DocAutoParam& p, int32_t pos, int32_t value, bool interpola
 /// @param pos        Timeline position, in ticks.
 /// @param loopLength The timeline loop length; pass 2147483647 (INT32_MAX) for an infinite/non-looping timeline.
 /// @param reversed   Selects the playback direction.
-/// @return The value at @p pos; `current_value` when there are no nodes.
-int32_t getValueAtPos(const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed = false);
+/// @return The value at @p pos; the lane's clip value when there are no nodes.
+int32_t getValueAtPos(LaneFrame frame, const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed = false);
 /// @brief As getValueAtPos() on a model lane, on a read-only view of one.
 int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reversed = false);
+/// @brief As getValueAtPos() on a view, unclamped: what a ramp past a limit is at @p pos. A lane with no nodes gives
+///        its base.
+int64_t wide_value_at_pos(LaneView lane, uint32_t pos, int32_t length, bool reversed = false);
 
 /// @brief Number of ticks from @p pos to the next node in the playback direction, wrapping across the loop point.
 /// @param p          The automation.
@@ -70,7 +80,8 @@ void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert);
 /// @param effectiveLength Loop length, in ticks.
 void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength);
 
-/// @brief Add @p offset to `current_value` and to every node value, saturating at the int32 range.
+/// @brief Add @p offset to the lane's clip value, which moves its curve with it (a lane with absolute nodes moves each
+/// node too). Unclamped: the played value clamps.
 /// @param p      The automation.
 /// @param offset The value offset.
 void shiftValues(DocAutoParam& p, int32_t offset);
@@ -104,12 +115,16 @@ void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bo
 /// @param posAtWhichClipWillCut Bounds the region; 2147483647 = no cut.
 /// @return The index of the region's leftmost node, or -1 for a region that can't be homogenized: a non-positive
 ///         length, a negative start or first node, or a region the cut point leaves empty or puts before the start.
-int32_t homogenizeRegion(DocAutoParam& p, int32_t startPos, int32_t length, int32_t startValue,
+int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t length, int32_t startValue,
                          bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                          bool recordingLinearly, int32_t posAtWhichClipWillCut = 2147483647);
 
-/// @brief Remove the time span [startPos, startPos+lengthToDelete) from the timeline: nodes inside it are deleted and
-/// everything after shifts left by that much, capping the cut point with a node so the pre-cut value is preserved.
+/// @brief Remove the time span [startPos, startPos+lengthToDelete) from the timeline (the arranger's cut, #5425's):
+/// each tick before it plays what it did and each tick after it what played the span's length later, within one of
+/// rounding where a node now splits a ramp. The nodes cut become the ones that needs: the end of a ramp running into
+/// the cut, the first node's value at 0 where the cut takes every node from a first that ramped, and a step at the cut
+/// point holding the value at its far edge (a node already there becomes a step); none where the curve holds across
+/// the cut.
 /// @param p              The automation.
 /// @param startPos       Start of the span, in ticks.
 /// @param lengthToDelete Span length, in ticks.
@@ -130,23 +145,24 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 /// @brief Delete all nodes within the region [pos, pos+length) of a loop of @p effectiveLength, wrapping at the loop
 /// point; if the region covers the whole loop, clears all automation.
 ///
-/// `current_value` is zeroed if no nodes remain (the MPE-safety reset). This is the node kernel only; action
+/// the lane's clip value is zeroed if no nodes remain (the MPE-safety reset). This is the node kernel only; action
 /// recording and notification are the caller's. The before-wrap tail is erased before the after-wrap front.
 /// @param p               The automation.
 /// @param pos             Region start, in ticks.
 /// @param length          Region length, in ticks.
 /// @param effectiveLength Loop length, in ticks.
-void deleteNodesWithinRegion(DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength);
+void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength);
 
 /// @brief Remap CC-range values to channel-pressure-range: halve and bias into the top half (`v>>1 + 2^30`), applied
-/// to `current_value` and every node value.
+/// to the lane's clip value and every node value.
 /// @param p The automation.
-void transposeCCValuesToChannelPressure(DocAutoParam& p);
+void transposeCCValuesToChannelPressure(LaneFrame frame, DocAutoParam& p);
 
 /// @brief Reverse the automation's node positions within a loop of @p reverseDirectionWithLength ticks.
 ///
-/// A no-op if that's 0, or if there are no nodes. `current_value` is left untouched — only the node array is rebuilt,
-/// mirroring positions around the loop and re-deriving each node's value/interpolated flag from its old neighbours.
+/// A no-op if that's 0, or if there are no nodes. the lane's clip value is left untouched — only the node array is
+/// rebuilt, mirroring positions around the loop and re-deriving each node's value/interpolated flag from its old
+/// neighbours.
 /// @param p                          The automation.
 /// @param reverseDirectionWithLength Loop length to reverse within, in ticks.
 void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength);
@@ -155,13 +171,15 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength);
 ///
 /// If dropping the tail would change the effective value at pos 0 (e.g. under looping wraparound, when no node
 /// already sits there), a new non-interpolating node is inserted at pos 0 carrying the pre-trim value so playback
-/// continuity at the loop point is preserved. If fewer than 2 nodes would remain afterwards, all automation is
-/// cleared instead.
+/// continuity at the loop point is preserved. If fewer than 2 nodes would remain afterwards, the curve is deleted and
+/// the value playing stays, as the clip value (#5425).
+/// @param frame      The lane's frame.
 /// @param p          The automation.
 /// @param newLength  The new length, in ticks.
 /// @param loopLength The timeline loop length (for the value lookup); pass 2147483647 (INT32_MAX) for an
 ///                   infinite/non-looping timeline.
-void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength);
+/// @param playing    The value the lane plays now.
+void trimToLength(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing);
 
 /// @brief Concatenate/tile @p src's automation onto the end of @p dest, at the seam @p oldLength (the length of the
 /// repeat already in @p dest).
@@ -171,18 +189,18 @@ void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength);
 /// no node at pos 0 but its first node is interpolated, synthesises a seam node in @p dest at @p oldLength carrying
 /// the interpolated value, so a pingpong direction-flip mid-segment doesn't audibly jump. Also trims any of
 /// @p dest's own nodes beyond `oldLength + src.nodes[0].pos` first (stray overflow left over from e.g. arranger
-/// recording). `current_value` is untouched.
+/// recording). the lane's clip value is untouched.
 /// @param dest                       The automation appended to.
 /// @param src                        The automation appended.
 /// @param oldLength                  Length of the repeat already in @p dest, in ticks.
 /// @param reverseThisRepeatWithLength 0 to copy straight, else the length to mirror within.
 /// @param pingpongingGenerally       Whether a pingpong direction-flip applies.
-void appendParam(DocAutoParam& dest, const DocAutoParam& src, int32_t oldLength, int32_t reverseThisRepeatWithLength,
-                 bool pingpongingGenerally);
+void appendParam(LaneFrame frame, DocAutoParam& dest, const DocAutoParam& src, int32_t oldLength,
+                 int32_t reverseThisRepeatWithLength, bool pingpongingGenerally);
 /// @copydoc appendParam(DocAutoParam&, const DocAutoParam&, int32_t, int32_t, bool)
 /// @note @p src as a read-only view: a published lane, which the render appends from.
-void appendParam(DocAutoParam& dest, LaneView src, int32_t oldLength, int32_t reverseThisRepeatWithLength,
-                 bool pingpongingGenerally);
+void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldLength,
+                 int32_t reverseThisRepeatWithLength, bool pingpongingGenerally);
 /// @brief The nodes appendParam() may add to its @p dest for a source of @p srcNodes nodes: room a caller reserves so
 /// it adds them without allocating.
 constexpr size_t appendParamRoom(size_t srcNodes) {
@@ -192,8 +210,9 @@ constexpr size_t appendParamRoom(size_t srcNodes) {
 /// @brief Nudge the single non-interpolating node at @p pos by @p offset within a loop of @p lengthBeforeLoop.
 ///
 /// Moves it to `pos + offset`, wrapping at the loop edges, and merges into (or is erased by) whatever node already
-/// sits at the destination. A node that doesn't exist at @p pos, or that is interpolated, is left untouched. This is
-/// the pure node-mutation kernel; undo snapshots and interpolation-cursor resets are the caller's.
+/// sits at the destination; a wrap onto the only other node leaves that one node, holding the nudged value. A node that
+/// doesn't exist at @p pos, or that is interpolated, is left untouched. This is the pure node-mutation kernel; undo
+/// snapshots and interpolation-cursor resets are the caller's.
 /// @param p                The automation.
 /// @param pos              The node's position, in ticks.
 /// @param offset           Must be +1 or -1.
@@ -203,13 +222,13 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 /// @brief Which value-branch the post-mutation tail of setValueForRegion takes.
 ///
 /// Named so the engine wiring seam can reproduce the interpolation-cursor / UI-notify step the kernel itself does not
-/// do. `currentValue = doc->current_value` is uniform across all three (value-taking branches wrote it; `NotifyOnly`
+/// do. `currentValue = doc->the clip value` is uniform across all three (value-taking branches wrote it; `NotifyOnly`
 /// left it unchanged).
 enum class RegionCurrentValueEffect : uint8_t {
-	Set,               ///< current_value written; NO interpolation reset (whole-region, or normal + transport stopped)
-	SetAndResetInterp, ///< current_value written AND the interpolation cursor should reset (clock-active, playhead in
+	Set,               ///< the clip value written; NO interpolation reset (whole-region, or normal + transport stopped)
+	SetAndResetInterp, ///< the clip value written AND the interpolation cursor should reset (clock-active, playhead in
 	                   ///< region)
-	NotifyOnly, ///< current_value UNCHANGED; the engine notifies the UI of automation (clock-active, playhead outside)
+	NotifyOnly, ///< the clip value UNCHANGED; the engine notifies the UI of automation (clock-active, playhead outside)
 };
 
 /// @brief Result of setValueForRegion: the `automationChanged` the wiring seam feeds notifyParamModifiedInSomeWay,
@@ -222,14 +241,14 @@ struct RegionWriteResult {
 /// @brief Write @p value across the region [pos, pos+length).
 ///
 /// Normally homogenizes [pos, pos+length) to a single flat/ramped segment (see homogenizeRegion); when the region
-/// covers the *entire* loop/Clip/TimelineCounter it instead clears all automation and writes `current_value`
+/// covers the *entire* loop/Clip/TimelineCounter it instead clears all automation and writes the lane's clip value
 /// directly. A caller with `length == 0` is expected to take the point-write path itself, e.g. via setNodeAtPos.
 /// Action snapshotting, the notify call itself, and interpolation-cursor state are the caller's.
 ///
 /// The region itself is always homogenized forward; @p currentlyPlayingReversed is the unrelated live transport
 /// direction, used solely for the live-pos check that decides whether the new value takes effect on
-/// `current_value` immediately (the playhead is inside the edited region right now) versus being left for the next
-/// node lookup to pick up during playback.
+/// the lane's clip value immediately (the playhead is inside the edited region right now) versus being left for the
+/// next node lookup to pick up during playback.
 /// @param p                      The automation.
 /// @param pos                    Region start, in ticks.
 /// @param length                 Region length, in ticks.
@@ -247,10 +266,19 @@ struct RegionWriteResult {
 /// @return std::nullopt when nothing was touched at all (@p pos at/past @p effectiveLength); otherwise
 /// `automationChanged` (false on the whole-region collapse path, true on the normal homogenize path) and which
 /// value-branch the post-mutation tail took (see RegionCurrentValueEffect).
-std::optional<RegionWriteResult> setValueForRegion(DocAutoParam& p, uint32_t pos, uint32_t length, int32_t value,
-                                                   int32_t effectiveLength, bool interpolateLeftNode,
+std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam& p, uint32_t pos, uint32_t length,
+                                                   int32_t value, int32_t effectiveLength, bool interpolateLeftNode,
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed);
+
+/// @brief A cable depth's value @p value as another param's: doubled. Within the cable's range it is held to 31 bits
+///        first, as it always was (so the knob's end, 2^30, doubles to 2^31 - 2); past it, it doubles whole.
+[[nodiscard]] constexpr int64_t cable_to_param_value(int64_t value) {
+	if (value >= kCableDepthRange.min && value <= kCableDepthRange.max) {
+		return std::min<int64_t>(value, (int64_t{1} << 30) - 1) * 2;
+	}
+	return add_saturating(value, value);
+}
 
 /// @brief Value carrier for copyRegion/pasteRegion: automation nodes on their own little timeline, always starting
 /// with a node at pos 0 (`width` is the number of ticks it spans).
@@ -274,8 +302,8 @@ struct CopiedAutomation {
 /// @param isPatchCable When true, copied values are left-shifted-and-saturated by 1, converting from the patch-cable
 ///                     node range into the general parameter range.
 /// @param out          Receives the copied automation.
-void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength, bool isPatchCable,
-                CopiedAutomation& out);
+void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength,
+                bool isPatchCable, CopiedAutomation& out);
 
 /// @brief Paste @p copied (as produced by copyRegion) into [startPos, endPos), time-scaling each node's position
 /// relative to @p startPos by @p scaleFactor.
@@ -292,8 +320,8 @@ void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t
 /// @param isPatchCable When true, pasted values are halved, converting from the general parameter range back down to
 ///                     the patch-cable node range.
 /// @param copied       The automation to paste.
-void pasteRegion(DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor, int32_t loopLength,
-                 bool isPatchCable, const CopiedAutomation& copied);
+void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor,
+                 int32_t loopLength, bool isPatchCable, const CopiedAutomation& copied);
 
 /// @brief The nodes captured by stealNodes(): a plain value-typed carrier (std::vector<ParamNode>).
 ///
@@ -307,13 +335,13 @@ using StolenNodes = std::vector<ParamNode>;
 ///
 /// If @p outStolen is non-null and the region actually contained nodes, the cut nodes are copied into it (each
 /// rebased so its `pos` is relative to the region's start); @p outStolen is left untouched when nothing was cut.
-/// `current_value` is never touched.
+/// the lane's clip value is never touched.
 /// @param p            The automation.
 /// @param pos          Region start, in ticks.
 /// @param regionLength Region length, in ticks.
 /// @param loopLength   Loop length, in ticks.
 /// @param outStolen    Receives the cut nodes, or null to discard them.
-void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
+void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                 StolenNodes* outStolen = nullptr);
 
 /// @brief Clear the region [pos, pos+regionLength) (as stealNodes does, discarding whatever automation was there) and
@@ -326,7 +354,7 @@ void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loop
 /// @param regionLength Destination region length, in ticks.
 /// @param loopLength   Loop length, in ticks.
 /// @param stolenNodes  Nodes as produced by stealNodes — positions relative to the *source* region's start.
-void insertStolenNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
+void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                        const StolenNodes& stolenNodes);
 
 /// @brief Insert extra interpolated nodes along a run so a coarsely-quantized interpolation approximates a smooth
@@ -339,13 +367,13 @@ void insertStolenNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32
 /// @param quantizationRShift  How coarse a "small" value is (22 for pitch bend, 25 for other MIDI params) and how
 ///                            synthesised values scale back up.
 /// @return false only on allocation failure (a partial completion).
-bool makeInterpolationGoodAgain(DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift);
+bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift);
 
 /// @brief Record a live value at the current playback position: the node mutation of the engine's live-recording
 /// branch (the setNodeAtPos/homogenizeRegion "clear ~0.2s ahead" call, plus the reversed further-right-node
 /// interpolated fixup).
 ///
-/// Sets `current_value` to @p value unconditionally.
+/// Sets the lane's clip value to @p value unconditionally.
 ///
 /// Not done here (the caller's): whether to record at all, the "clip too short" early-out
 /// (ticksToClear >= effectiveLength — a trivial nodes.clear() the caller does directly), the interpolation cursor,
@@ -364,9 +392,9 @@ bool makeInterpolationGoodAgain(DocAutoParam& p, int32_t clipLength, int32_t qua
 ///                                  a forward wrap with no cut).
 /// @param posAtWhichPlaybackWillCut Bounds a non-looping clip (2147483647 = no cut).
 /// @return The leftmost affected node index, or -1 if homogenizeRegion() rejected the region (then nothing is
-///         written, current_value included).
-int32_t recordLiveValue(DocAutoParam& p, int32_t livePos, int32_t value, int32_t ticksToClear, bool doMPEMode,
-                        bool interpolateLeft, int32_t effectiveLength, bool reversed, bool recordingLinearly,
-                        int32_t posAtWhichPlaybackWillCut = 2147483647);
+///         written, the clip value included).
+int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32_t value, int32_t ticksToClear,
+                        bool doMPEMode, bool interpolateLeft, int32_t effectiveLength, bool reversed,
+                        bool recordingLinearly, int32_t posAtWhichPlaybackWillCut = 2147483647);
 
 } // namespace deluge::project

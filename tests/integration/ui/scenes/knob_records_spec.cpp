@@ -403,7 +403,7 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIParam* plain = second_ccs->params.getParamFromCC(75);
 		expect(plain).not_().to_be_null();
 		// The model's base: a collection bound to the project tree keeps its CCs' lanes there
-		second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75))->current_value = 1234;
+		set_base(*second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75)), 0, 1234);
 		expect(second_ccs->params.getParamFromCC(74)).to_be_null();
 
 		const std::optional<int32_t> moved =

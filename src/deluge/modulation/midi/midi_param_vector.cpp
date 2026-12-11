@@ -35,8 +35,9 @@ MIDIParam* MIDIParamVector::getOrCreateParamFromCC(int32_t cc, int32_t defaultVa
 	MIDIParam* param = insertParam(i);
 	if (param != nullptr) {
 		param->cc = cc;
-		// Write the store (the CC's inline nodes_), so a learned-then-saved CC persists this value.
-		param->param.setBase(param->nodes_, defaultValue);
+		// Write the store (the CC's inline nodes_), so a learned-then-saved CC persists this value. A CC made here is
+		// in no owner's store yet: binding it to one makes its value an offset from the owner's baseline.
+		param->param.setBase(param->nodes_, deluge::project::kUnownedBaseline, defaultValue);
 		ParamCollection::noteSetChanged(); // a lane to play, made: its clip's player re-keys at the next block start
 	}
 	return param;

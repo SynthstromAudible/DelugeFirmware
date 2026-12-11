@@ -77,5 +77,6 @@ void ArpParamSet::set_words(const deluge::arp::Values& values) {
 }
 
 void ArpParamSet::set_word(deluge::plugin::ParamId id, int32_t word) {
-	params_[id.value].setBase(*docForParam(static_cast<int32_t>(id.value)), word);
+	// The arp's params have no baseline: their lanes hold their values
+	params_[id.value].setBase(*docForParam(static_cast<int32_t>(id.value)), deluge::project::kUnownedBaseline, word);
 }

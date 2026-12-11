@@ -54,6 +54,7 @@
 #include "model/project_bridge/param_serialization.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
+#include "support/lane_values.h"
 
 namespace {
 
@@ -67,9 +68,8 @@ Io io{};
 
 namespace params = deluge::modulation::params;
 
+using deluge::project::assign_values;
 using deluge::project::DocAutoParam;
-using deluge::project::fromDocAutoParam;
-using deluge::project::toDocAutoParam;
 
 namespace {
 
@@ -126,13 +126,13 @@ void setNodeIn(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value, b
 	int32_t i = doc.nodes.insertSorted(pos, /*isDefinitelyLast=*/true).value_or(-1);
 	if (i >= 0) {
 		doc.nodes[i].pos = pos;
-		doc.nodes[i].value = value;
-		doc.nodes[i].interpolated = interpolated;
+		deluge::test::set_value_of_node(doc, i, value);
+		doc.nodes[i].set_interpolated(interpolated);
 	}
 }
 
 bool laneMatches(const deluge::project::DocCableDepth& a, const deluge::project::DocCableDepth& b) {
-	return a.depth == b.depth && a.amount.current_value == b.amount.current_value
+	return a.depth == b.depth && base_value(0, a.amount) == base_value(0, b.amount)
 	       && a.amount.nodes.size() == b.amount.nodes.size();
 }
 
@@ -143,8 +143,8 @@ void expectDocMatchesEngine(const deluge::project::DocAutoParam& eng, const delu
 	check(eng.nodes.size() == doc.nodes.size(), name);
 	for (size_t i = 0; i < eng.nodes.size() && i < doc.nodes.size(); i++) {
 		check(eng.nodes[i].pos == doc.nodes[i].pos, name);
-		check(eng.nodes[i].value == doc.nodes[i].value, name);
-		check(eng.nodes[i].interpolated == doc.nodes[i].interpolated, name);
+		check(deluge::test::value_of_node(eng, i) == deluge::test::value_of_node(doc, i), name);
+		check(eng.nodes[i].interpolated() == doc.nodes[i].interpolated(), name);
 	}
 }
 
@@ -154,8 +154,8 @@ void expectSameDoc(const deluge::project::DocAutoParam& a, const deluge::project
 	check(a.nodes.size() == b.nodes.size(), name);
 	for (size_t i = 0; i < a.nodes.size() && i < b.nodes.size(); i++) {
 		check(a.nodes[i].pos == b.nodes[i].pos, name);
-		check(a.nodes[i].value == b.nodes[i].value, name);
-		check(a.nodes[i].interpolated == b.nodes[i].interpolated, name);
+		check(deluge::test::value_of_node(a, i) == deluge::test::value_of_node(b, i), name);
+		check(a.nodes[i].interpolated() == b.nodes[i].interpolated(), name);
 	}
 }
 
@@ -173,19 +173,20 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 		setNodeIn(src, n.pos, n.value, n.interpolated);
 	}
 
-	DocAutoParam doc = toDocAutoParam(currentValue, src.nodes);
-	check(doc.current_value == currentValue, name);
+	DocAutoParam doc;
+	assign_values(doc, 0, src, 0);
+	set_base(doc, 0, currentValue);
+	check(base_value(0, doc) == currentValue, name);
 	check(doc.nodes.size() == nodes.size(), name);
 
-	int32_t rebuiltValue = 0;
 	deluge::project::DocAutoParam rebuilt;
-	fromDocAutoParam(doc, rebuiltValue, rebuilt.nodes);
-	check(rebuiltValue == currentValue, name);
+	assign_values(rebuilt, 0, doc, 0);
+	check(base_value(0, rebuilt) == currentValue, name);
 	check(rebuilt.nodes.size() == nodes.size(), name);
 	for (size_t i = 0; i < nodes.size() && i < rebuilt.nodes.size(); i++) {
 		check(rebuilt.nodes[i].pos == nodes[i].pos, name);
-		check(rebuilt.nodes[i].value == nodes[i].value, name);
-		check(rebuilt.nodes[i].interpolated == nodes[i].interpolated, name);
+		check(deluge::test::value_of_node(rebuilt, i) == nodes[i].value, name);
+		check(rebuilt.nodes[i].interpolated() == nodes[i].interpolated, name);
 	}
 }
 
@@ -194,7 +195,7 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 // (docForParam resolves the set's own store here.)
 void authorStoreFromEngine(ParamSet& s) {
 	for (int32_t p = 0; p < s.getNumParams(); p++) {
-		s.docForParam(p)->current_value = deluge::players::shownValue(s, p);
+		set_base(*s.docForParam(p), 0, deluge::players::shownValue(s, p));
 	}
 }
 void authorStoreFromEngine(ParamManagerForTimeline& pm) {
@@ -230,15 +231,18 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	// setNodeAtPos operates directly on DocAutoParam (pure data, no engine).
 	{
 		using deluge::project::DocAutoParam;
-		DocAutoParam p{}; // current_value 0, empty nodes
-		int32_t i0 = deluge::project::setNodeAtPos(p, 48, 100, true);
+		DocAutoParam p{}; // base 0, empty nodes
+		int32_t i0 = deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 48, 100, true);
 		check(p.nodes.size() == 1 && i0 == 0, "setNodeAtPos: first insert");
-		check(p.nodes[0].pos == 48 && p.nodes[0].value == 100 && p.nodes[0].interpolated, "setNodeAtPos: fields");
-		int32_t i1 = deluge::project::setNodeAtPos(p, 0, -50, false); // inserts BEFORE (sorted)
+		check(p.nodes[0].pos == 48 && deluge::test::value_of_node(p, 0) == 100 && p.nodes[0].interpolated(),
+		      "setNodeAtPos: fields");
+		int32_t i1 =
+		    deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 0, -50, false); // inserts BEFORE (sorted)
 		check(p.nodes.size() == 2 && i1 == 0 && p.nodes[0].pos == 0, "setNodeAtPos: sorted insert at front");
-		int32_t i2 = deluge::project::setNodeAtPos(p, 48, 7, false); // modifies existing node at 48
-		check(p.nodes.size() == 2 && i2 == 1 && p.nodes[1].pos == 48 && p.nodes[1].value == 7
-		          && !p.nodes[1].interpolated,
+		int32_t i2 = deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 48, 7,
+		                                           false); // modifies existing node at 48
+		check(p.nodes.size() == 2 && i2 == 1 && p.nodes[1].pos == 48 && deluge::test::value_of_node(p, 1) == 7
+		          && !p.nodes[1].interpolated(),
 		      "setNodeAtPos: modify existing");
 	}
 
@@ -246,21 +250,26 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	{
 		using deluge::project::DocAutoParam;
 		DocAutoParam p{};
-		deluge::project::setNodeAtPos(p, 0, 100, true);
-		deluge::project::setNodeAtPos(p, 48, -200, false); // stepped node
-		check(deluge::project::getValueAtPos(p, 0, 96) == 100, "getValueAtPos: at node 0");
-		check(deluge::project::getValueAtPos(p, 48, 96) == -200, "getValueAtPos: at node 48");
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 0, 100, true);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 48, -200, false); // stepped node
+		check(deluge::project::getValueAtPos(deluge::project::LaneFrame{}, p, 0, 96) == 100,
+		      "getValueAtPos: at node 0");
+		check(deluge::project::getValueAtPos(deluge::project::LaneFrame{}, p, 48, 96) == -200,
+		      "getValueAtPos: at node 48");
 		// Node at 48 is non-interpolated ⇒ the span [0,48) holds the left value (100), no ramp.
-		check(deluge::project::getValueAtPos(p, 24, 96) == 100, "getValueAtPos: stepped span holds left value");
+		check(deluge::project::getValueAtPos(deluge::project::LaneFrame{}, p, 24, 96) == 100,
+		      "getValueAtPos: stepped span holds left value");
 		DocAutoParam empty{};
-		empty.current_value = 777;
-		check(deluge::project::getValueAtPos(empty, 10, 96) == 777, "getValueAtPos: empty -> current_value");
+		set_base(empty, 0, 777);
+		check(deluge::project::getValueAtPos(deluge::project::LaneFrame{}, empty, 10, 96) == 777,
+		      "getValueAtPos: empty -> current_value");
 
 		// Interpolated right node ⇒ linear ramp between the two nodes.
 		DocAutoParam ramp{};
-		deluge::project::setNodeAtPos(ramp, 0, 0, true);
-		deluge::project::setNodeAtPos(ramp, 48, 4800, true);
-		check(deluge::project::getValueAtPos(ramp, 24, 96) == 2400, "getValueAtPos: linear ramp midpoint");
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, ramp, 0, 0, true);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, ramp, 48, 4800, true);
+		check(deluge::project::getValueAtPos(deluge::project::LaneFrame{}, ramp, 24, 96) == 2400,
+		      "getValueAtPos: linear ramp midpoint");
 	}
 
 	// Fidelity guard: the DOM getValueAtPos must be bit-identical to the engine AutoParam::getValueAtPos
@@ -307,13 +316,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			DocAutoParam doc{};
 			for (const N& n : cfg) {
 				setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-				deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 			}
 			for (int32_t loopLength : loopLengths) {
 				for (uint32_t pos : positions) {
 					for (bool reversed : {false, true}) {
 						int32_t want = engineValueAt(ap, apDoc, pos, loopLength, reversed);
-						int32_t got = deluge::project::getValueAtPos(doc, pos, loopLength, reversed);
+						int32_t got = deluge::project::getValueAtPos(deluge::project::LaneFrame{}, doc, pos, loopLength,
+						                                             reversed);
 						check(want == got, "getValueAtPos: matches engine oracle");
 					}
 				}
@@ -326,8 +336,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	{
 		using deluge::project::DocAutoParam;
 		DocAutoParam p{};
-		deluge::project::setNodeAtPos(p, 10, 0, true);
-		deluge::project::setNodeAtPos(p, 80, 0, true);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 10, 0, true);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 80, 0, true);
 		check(deluge::project::getDistanceToNextNode(p, 0, 96, false) == 10, "getDistanceToNextNode: fwd to first");
 		check(deluge::project::getDistanceToNextNode(p, 10, 96, false) == 70, "getDistanceToNextNode: fwd from a node");
 		check(deluge::project::getDistanceToNextNode(p, 80, 96, false) == 26,
@@ -366,7 +376,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			DocAutoParam doc{};
 			for (const N& n : cfg) {
 				setNodeIn(apDoc, n.pos, 0, n.interpolated);
-				deluge::project::setNodeAtPos(doc, n.pos, 0, n.interpolated);
+				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, 0, n.interpolated);
 			}
 			for (int32_t loopLength : loopLengths) {
 				for (int32_t pos : positions) {
@@ -388,9 +398,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// insertTime: open a gap; nodes at/after pos move right.
 		{
 			DocAutoParam p{};
-			deluge::project::setNodeAtPos(p, 0, 10, true);
-			deluge::project::setNodeAtPos(p, 48, 20, true);
-			deluge::project::setNodeAtPos(p, 96, 30, false);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 0, 10, true);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 48, 20, true);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, p, 96, 30, false);
 			deluge::project::insertTime(p, 48, 16);
 			check(p.nodes.size() == 3 && p.nodes[0].pos == 0 && p.nodes[1].pos == 64 && p.nodes[2].pos == 112,
 			      "insertTime: shifts nodes at/after pos");
@@ -419,7 +429,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				ap.insertTime(*(&apDoc), ic.pos, ic.len);
 				deluge::project::insertTime(doc, ic.pos, ic.len);
@@ -439,7 +449,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				ap.shiftHorizontally(*(&apDoc), sc.amount, sc.effectiveLength);
 				deluge::project::shiftHorizontally(doc, sc.amount, sc.effectiveLength);
@@ -447,7 +457,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 		}
 
-		// shiftValues oracle diff — current_value + node values, saturating at the int32 extremes.
+		// shiftValues oracle diff — base + node values, saturating at the int32 extremes.
 		const int32_t shiftValueOffsets[] = {0, 100, -100, 2000000000, -2000000000, 2147483647, -2147483647};
 		const struct {
 			int32_t currentValue;
@@ -461,21 +471,21 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t offset : shiftValueOffsets) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				apDoc.current_value = vc.currentValue;
+				set_base(apDoc, 0, vc.currentValue);
 				DocAutoParam doc{};
-				doc.current_value = vc.currentValue;
+				set_base(doc, 0, vc.currentValue);
 				for (const N& n : vc.cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.shiftValues(*(&apDoc), offset, vc.currentValue);
+				ap.shiftValues(*(&apDoc), 0, offset, vc.currentValue);
 				deluge::project::shiftValues(doc, offset);
-				check(apDoc.current_value == doc.current_value, "shiftValues: current_value matches engine oracle");
+				check(base_value(0, apDoc) == base_value(0, doc), "shiftValues: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "shiftValues: nodes match engine oracle");
 			}
 		}
 
-		// transposeCCValuesToChannelPressure — current_value + node values remap; oracle diff.
+		// transposeCCValuesToChannelPressure — base + node values remap; oracle diff.
 		{
 			const struct {
 				int32_t currentValue;
@@ -489,16 +499,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (const auto& tc : transposeCases) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it
+				ap.setBase(apDoc, 0, tc.currentValue); // as a lane just read holds it
 				DocAutoParam doc{};
-				doc.current_value = tc.currentValue;
+				set_base(doc, 0, tc.currentValue);
 				for (const N& n : tc.cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.transposeCCValuesToChannelPressureValues(*(&apDoc));
-				deluge::project::transposeCCValuesToChannelPressure(doc);
-				check(apDoc.current_value == doc.current_value, "transposeCC: current_value matches engine oracle");
+				ap.transposeCCValuesToChannelPressureValues({}, *(&apDoc));
+				deluge::project::transposeCCValuesToChannelPressure(deluge::project::LaneFrame{}, doc);
+				check(base_value(0, apDoc) == base_value(0, doc), "transposeCC: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "transposeCC: nodes match engine oracle");
 			}
 		}
@@ -523,7 +533,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					DocAutoParam doc{};
 					for (const N& n : cfg) {
 						setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-						deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+						deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value,
+						                              n.interpolated);
 					}
 					ap.generateRepeats(*(&apDoc), rc.oldLength, rc.newLength, pingpong);
 					deluge::project::generateRepeats(doc, rc.oldLength, rc.newLength, pingpong);
@@ -591,7 +602,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				// Reserve headroom so the engine's internal insertAt can't reallocate the node buffer mid-op.
 				// Without this the engine can hit a latent dangling-pointer bug (it captures a raw pointer to a
@@ -601,9 +612,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				(void)(&apDoc)->nodes.reserveExtra(4);
 				int32_t engRet = engineHomogenize(ap, apDoc, c.startPos, c.length, c.startValue, c.interpL, c.interpR,
 				                                  effLen, c.reversed, c.cut);
-				int32_t domRet = deluge::project::homogenizeRegion(doc, c.startPos, c.length, c.startValue, c.interpL,
-				                                                   c.interpR, effLen, c.reversed,
-				                                                   /*recordingLinearly=*/false, c.cut);
+				int32_t domRet =
+				    deluge::project::homogenizeRegion(deluge::project::LaneFrame{}, doc, c.startPos, c.length,
+				                                      c.startValue, c.interpL, c.interpR, effLen, c.reversed,
+				                                      /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "homogenizeRegion: return index matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "homogenizeRegion: nodes match engine oracle");
 			}
@@ -633,21 +645,24 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		};
 		{
 			DocAutoParam doc{};
-			deluge::project::setNodeAtPos(doc, 0, 10, true);
-			deluge::project::setNodeAtPos(doc, 64, 20, true);
-			int32_t left = deluge::project::homogenizeRegion(doc, 112, 32, 555, true, true, 128, false,
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 0, 10, true);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 64, 20, true);
+			int32_t left = deluge::project::homogenizeRegion(deluge::project::LaneFrame{}, doc, 112, 32, 555, true,
+			                                                 true, 128, false,
 			                                                 /*recordingLinearly=*/false, 2147483647);
-			check(doc.nodes[left].pos == 112 && doc.nodes[left].value == 555, "homogenizeRegion: fwd-wrap start node");
+			check(doc.nodes[left].pos == 112 && deluge::test::value_of_node(doc, left) == 555,
+			      "homogenizeRegion: fwd-wrap start node");
 			check(hasNodeAt(doc, 16), "homogenizeRegion: fwd-wrap end node at 16");
 			check(isSortedInLoop(doc, 128), "homogenizeRegion: fwd-wrap stays sorted/in-loop");
 		}
 		{
 			DocAutoParam doc{};
-			deluge::project::setNodeAtPos(doc, 0, 10, true);
-			deluge::project::setNodeAtPos(doc, 64, 20, true);
-			int32_t left = deluge::project::homogenizeRegion(doc, 112, 32, 555, true, true, 128, false,
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 0, 10, true);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 64, 20, true);
+			int32_t left = deluge::project::homogenizeRegion(deluge::project::LaneFrame{}, doc, 112, 32, 555, true,
+			                                                 true, 128, false,
 			                                                 /*recordingLinearly=*/true, 2147483647);
-			check(doc.nodes[left].pos == 112 && doc.nodes[left].value == 555,
+			check(doc.nodes[left].pos == 112 && deluge::test::value_of_node(doc, left) == 555,
 			      "homogenizeRegion: fwd-linrec start node");
 			check(hasNodeAt(doc, 0), "homogenizeRegion: fwd-linrec end node at 0");
 			check(isSortedInLoop(doc, 128), "homogenizeRegion: fwd-linrec stays sorted/in-loop");
@@ -691,7 +706,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				(void)(&apDoc)->nodes.reserveExtra(4);
 				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
@@ -716,7 +731,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				(void)(&apDoc)->nodes.reserveExtra(4);
 				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
@@ -789,21 +804,21 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				engineErase(ap, apDoc, c.pos, c.length, effLen);
-				deluge::project::deleteNodesWithinRegion(doc, c.pos, c.length, effLen);
+				deluge::project::deleteNodesWithinRegion(deluge::project::LaneFrame{}, doc, c.pos, c.length, effLen);
 				expectDocMatchesEngine(apDoc, doc, "deleteNodesWithinRegion: matches fixed engine node logic");
 			}
 		}
 
 		// Explicit bug #3 assertion: the after+before-wrap region deletes BOTH edge groups.
 		DocAutoParam doc{};
-		deluge::project::setNodeAtPos(doc, 5, 1, false);
-		deluge::project::setNodeAtPos(doc, 40, 2, false);
-		deluge::project::setNodeAtPos(doc, 90, 3, false);
-		deluge::project::setNodeAtPos(doc, 110, 4, false);
-		deluge::project::deleteNodesWithinRegion(doc, 100, 40, 128);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 5, 1, false);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 40, 2, false);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 90, 3, false);
+		deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 110, 4, false);
+		deluge::project::deleteNodesWithinRegion(deluge::project::LaneFrame{}, doc, 100, 40, 128);
 		check(doc.nodes.size() == 2 && doc.nodes[0].pos == 40 && doc.nodes[1].pos == 90,
 		      "deleteNodesWithinRegion: wrap deletes both after- and before-wrap nodes (bug #3 fixed)");
 	}
@@ -836,7 +851,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		pcs->appendCable(
 		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (the lane's base)
-		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
+		set_base(*pcs->docForParam(0), 0, 536870912);         // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
@@ -849,19 +864,19 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// The topology is the instrument's records; the projection carries the depths into the cables it has.
 		pm2.getPatchCableSet()->appendCable(pcs->records()[0]);
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->docForParam(5)->current_value == 12345, "pm patched currentValue");
+		check(base_value(0, *pm2.getPatchedParamSet()->docForParam(5)) == 12345, "pm patched currentValue");
 		expectSameParamInSet(pm2.getPatchedParamSet(), pm.getPatchedParamSet(), 5, "pm patched nodes");
-		check(pm2.getUnpatchedParamSet()->docForParam(2)->current_value == 678, "pm unpatched currentValue");
+		check(base_value(0, *pm2.getUnpatchedParamSet()->docForParam(2)) == 678, "pm unpatched currentValue");
 
 		PatchCableSet* pcs2 = pm2.getPatchCableSet();
 		check(pcs2->numPatchCables == 1, "pm2 patch cable count");
 		check(pcs2->patchCables[0].from == PatchSource::Envelope0, "pm2 cable source");
 		check(pcs2->patchCables[0].destination.word == pcs->patchCables[0].destination.word, "pm2 cable destination");
 		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
-		check(pcs2->docForParam(0)->current_value == pcs->docForParam(0)->current_value, "pm2 cable amount value");
+		check(base_value(0, *pcs2->docForParam(0)) == base_value(0, *pcs->docForParam(0)), "pm2 cable amount value");
 		{
-			const auto& n2 = pcs2->docForParam(0)->nodes;
-			const auto& n1 = pcs->docForParam(0)->nodes;
+			const std::vector<ParamNode> n2 = deluge::test::resolved_nodes(*pcs2->docForParam(0));
+			const std::vector<ParamNode> n1 = deluge::test::resolved_nodes(*pcs->docForParam(0));
 			check(n2.size() == n1.size(), "pm2 cable amount node count");
 			for (size_t i = 0; i < n1.size() && i < n2.size(); i++) {
 				check(n2[i].pos == n1[i].pos && n2[i].value == n1[i].value && n2[i].interpolated == n1[i].interpolated,
@@ -884,7 +899,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(*set->docForParam(runtime), 0, 111, true);
 		setNodeIn(*set->docForParam(runtime), 24, -222, false);
 		const deluge::project::DocAutoParam* byId = set->domStore()->find(ip::kVolumePostFX);
-		check(byId != nullptr && byId->nodes.size() == 2 && byId->nodes[0].value == 111,
+		check(byId != nullptr && byId->nodes.size() == 2 && deluge::test::value_of_node(*byId, 0) == 111,
 		      "store: post-FX volume's automation read back by its id");
 		check(set->findDocParamForKey(runtime) == byId, "store: post-FX volume's lane read back by its runtime index");
 		const deluge::project::DocAutoParam* other =
@@ -893,12 +908,12 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
 		const deluge::project::DocAutoParam* projected = patchedStore(doc)->find(ip::kVolumePostFX);
-		check(projected != nullptr && projected->nodes.size() == 2 && projected->current_value == 4321,
+		check(projected != nullptr && projected->nodes.size() == 2 && base_value(0, *projected) == 4321,
 		      "store: the projected model holds the automation at the id");
 		ParamManagerForTimeline pm2;
 		check(pm2.setupWithPatching() == Error::NONE, "store pm2 setupWithPatching");
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->docForParam(runtime)->current_value == 4321,
+		check(base_value(0, *pm2.getPatchedParamSet()->docForParam(runtime)) == 4321,
 		      "store: projected back to the runtime index");
 		expectSameParamInSet(pm2.getPatchedParamSet(), set, runtime, "store: projected back with its nodes");
 	}
@@ -933,7 +948,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.getPatchedParamSet()->docForParam(9)->nodes.empty(), "5c1 param9 nodes cleared");
 		check((psum->whichParamsAreAutomated[9 >> 5] & (1u << (9 & 31))) == 0, "5c1 param9 flag cleared");
 		// unpatched value restored
-		check(dst.getUnpatchedParamSet()->docForParam(3)->current_value == 4242, "5c1 unpatched restored");
+		check(base_value(0, *dst.getUnpatchedParamSet()->docForParam(3)) == 4242, "5c1 unpatched restored");
 	}
 
 	// The generic patch-cable serializer must be byte-identical to the engine's
@@ -953,12 +968,12 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		pcs->appendCable({PatchSource::LfoLocal2, deluge::synth::CableTarget::depth_of(7, PatchSource::Envelope0),
 		                  deluge::synth::CablePolarity::Unipolar});
 		setValueForTest(*pcs, 0, 536870912);
-		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
+		set_base(*pcs->docForParam(0), 0, 536870912);         // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
 		setValueForTest(*pcs, 1, -100000);
-		pcs->docForParam(1)->current_value = -100000;
+		set_base(*pcs->docForParam(1), 0, -100000);
 		setValueForTest(*pcs, 2, 12345);
-		pcs->docForParam(2)->current_value = 12345;
+		set_base(*pcs->docForParam(2), 0, 12345);
 
 		static char engineBuf[16384];
 		static char domBuf[16384];
@@ -1264,7 +1279,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// A nested <lpf morph="..."> is no form any release writes (the writer emits flat lpfMorph; the upgrader
 		// converts files that nest it): it is not read.
 		deluge::project::DocParamSet morphDoc = deluge::bridge::toDocParamSet(*unp);
-		morphDoc.params[params::UNPATCHED_LPF_MORPH].current_value = 0x5A5A;
+		set_base(morphDoc.params[params::UNPATCHED_LPF_MORPH], 0, 0x5A5A);
 		static char legacyBuf[4096];
 		smSerializer.setMemoryBuffer(legacyBuf, sizeof(legacyBuf));
 		smSerializer.reset();
@@ -1408,7 +1423,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setValueForTest(*pcs, 0, 268435456);
 		// The Sound::writeParamsToFile reads the store for params AND the cable amount.
 		authorStoreFromEngine(pm);
-		pcs->docForParam(0)->current_value = 268435456;
+		set_base(*pcs->docForParam(0), 0, 268435456);
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
 		check(patchedStore(doc).has_value() && unpatchedStore(doc).has_value(), "sound collections present");
@@ -1533,9 +1548,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 			}
 		}
-		check(store.find(ip::kDx7Level)->current_value == 0x40000000, "dx7Level read into the store");
-		check(store.find(ip::kDx7AmpMod)->current_value == 0x20000000, "dx7AmpMod read into the store");
-		check(store.find(ip::kDx7Pitch)->current_value == 0x10000000, "dx7PitchAdjust read into the store");
+		check(base_value(0, *store.find(ip::kDx7Level)) == 0x40000000, "dx7Level read into the store");
+		check(base_value(0, *store.find(ip::kDx7AmpMod)) == 0x20000000, "dx7AmpMod read into the store");
+		check(base_value(0, *store.find(ip::kDx7Pitch)) == 0x10000000, "dx7PitchAdjust read into the store");
 
 		static char outBuf[16384];
 		const auto written = [&](SynthMode mode) {
@@ -1705,7 +1720,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		unpatchedStore(store)->params.resize(10);
 		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424);
 		check(ok, "setUnpatchedValueDomFirst: applied");
-		check(unpatchedStore(store)->params[3].current_value == 42424, "setUnpatchedValueDomFirst: store lane written");
+		check(base_value(0, unpatchedStore(store)->params[3]) == 42424,
+		      "setUnpatchedValueDomFirst: store lane written");
 		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1),
 		      "setUnpatchedValueDomFirst: out-of-range is a no-op");
 		deluge::project::DocParamManager empty;
@@ -1730,7 +1746,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(store != nullptr, "lazy: store bound on first docForParam");
 		check(static_cast<int32_t>(store->params.size()) == unp->getNumParams(), "lazy: store sized to count");
 		check(unp->docForParam(2) == &store->params[2], "lazy: owner resolves the param to its store slot");
-		check(store->params[2].nodes.size() == 2 && store->params[2].nodes[0].value == 111,
+		check(store->params[2].nodes.size() == 2 && deluge::test::value_of_node(store->params[2], 0) == 111,
 		      "lazy: authored nodes live in the store");
 		// A subsequent edit (owner-resolved) lands in the store.
 		setNodeIn(*unp->docForParam(2), 24, 999, false);
@@ -1772,7 +1788,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// A cable's depth resolves by its depth id to the set's own lane until the owner relocates the lanes.
 		check(!pcs->depthsRelocated(), "helper: patch cable lanes are the set's own");
 		check(pcs->docForParam(0) == &pcs->depthStore()[0].amount, "helper: patch cable resolves to its lane");
-		check(pcs->docForParam(0)->nodes.size() == 1 && pcs->docForParam(0)->nodes[0].value == 424242,
+		check(pcs->docForParam(0)->nodes.size() == 1 && deluge::test::value_of_node(*pcs->docForParam(0), 0) == 424242,
 		      "helper: patch cable automation intact");
 	}
 
@@ -1800,7 +1816,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// Re-resolve cc10 (relocated) — its automation is intact (nodes rode with the AutoParam's move) and
 		// owner-resolution by CC still finds it, even though its array INDEX shifted.
 		deluge::project::DocAutoParam* cc10 = mpc->docParamForId(10);
-		check(cc10 != nullptr && cc10->nodes.size() == 1 && cc10->nodes[0].value == 111,
+		check(cc10 != nullptr && cc10->nodes.size() == 1 && deluge::test::value_of_node(*cc10, 0) == 111,
 		      "midi: automation intact + owner-resolved after vector grow");
 	}
 
@@ -1861,12 +1877,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		UnpatchedParamSet* restUnp = live.getUnpatchedParamSet();
 		check(static_cast<void*>(restUnp) == setAddrBefore, "steal: restored the same ParamSet object");
 		check(restUnp->domStore() == storeAddr, "steal: same DOM store after restore");
-		check(restUnp->docForParam(3)->nodes.size() == 3 && restUnp->docForParam(3)->nodes[0].value == 555,
+		check(restUnp->docForParam(3)->nodes.size() == 3
+		          && deluge::test::value_of_node(*restUnp->docForParam(3), 0) == 555,
 		      "steal: automation survived the round trip");
 		PatchedParamSet* restPat = live.getPatchedParamSet();
 		check(static_cast<void*>(restPat) == patSetAddrBefore && restPat->domStore() == patStoreAddr,
 		      "steal: patched set + its store survived restore");
-		check(restPat->docForParam(5)->nodes.size() == 1 && restPat->docForParam(5)->nodes[0].value == 777,
+		check(restPat->docForParam(5)->nodes.size() == 1
+		          && deluge::test::value_of_node(*restPat->docForParam(5), 0) == 777,
 		      "steal: patched automation survived restore");
 		check(deluge::bridge::held_params_exact(mc, clipKey) == nullptr, "steal: backup entry consumed by restore");
 		// `live` (holding the ParamSet + its RAII DOM store) is destructed at scope exit: params_ die before
@@ -1874,7 +1892,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	}
 
 	{
-		// flattenReverse oracle diff — reverses node positions within the loop; current_value is
+		// flattenReverse oracle diff — reverses node positions within the loop; base is
 		// left untouched (only the node array is rebuilt).
 		struct N {
 			int32_t pos;
@@ -1893,16 +1911,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t length : reverseLengths) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				apDoc.current_value = 42;
+				set_base(apDoc, 0, 42);
 				DocAutoParam doc{};
-				doc.current_value = 42;
+				set_base(doc, 0, 42);
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				ap.flattenReverse(*(&apDoc), length);
 				deluge::project::flattenReverse(doc, length);
-				check(apDoc.current_value == doc.current_value,
+				check(base_value(0, apDoc) == base_value(0, doc),
 				      "flattenReverse: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "flattenReverse: matches engine oracle");
 			}
@@ -1912,14 +1930,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		{
 			AutoParam ap;
 			deluge::project::DocAutoParam apDoc;
-			apDoc.current_value = 7;
+			set_base(apDoc, 0, 7);
 			DocAutoParam doc{};
-			doc.current_value = 7;
+			set_base(doc, 0, 7);
 			setNodeIn(apDoc, 8, 5, true);
-			deluge::project::setNodeAtPos(doc, 8, 5, true);
+			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, 8, 5, true);
 			ap.flattenReverse(*(&apDoc), 0);
 			deluge::project::flattenReverse(doc, 0);
-			check(apDoc.current_value == doc.current_value, "flattenReverse: length==0 leaves current_value alone");
+			check(base_value(0, apDoc) == base_value(0, doc), "flattenReverse: length==0 leaves current_value alone");
 			expectDocMatchesEngine(apDoc, doc, "flattenReverse: reverseDirectionWithLength==0 is a no-op");
 		}
 
@@ -1936,10 +1954,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 	{
 		// trimToLength (pure node-trim kernel) — engine-oracle diff via the NoteRow model-stack harness.
-		// trimToLength only touches the ModelStack through getValueAtPos(0) (→getLoopLength), so it's reachable
-		// with the same light harness as deleteTime; action=nullptr keeps the undo-snapshot wiring out of the
-		// way (same trick as moveRegionHorizontally's oracle) and drives the engine down its "basic trim" path —
-		// the only path this kernel ports (undo-snapshot bookkeeping is engine wiring, not node mutation).
+		// trimToLength only touches the ModelStack through getValueAtPos(deluge::project::LaneFrame{}, 0)
+		// (→getLoopLength), so it's reachable with the same light harness as deleteTime; action=nullptr keeps the
+		// undo-snapshot wiring out of the way (same trick as moveRegionHorizontally's oracle) and drives the engine
+		// down its "basic trim" path — the only path this kernel ports (undo-snapshot bookkeeping is engine wiring, not
+		// node mutation).
 		using deluge::project::DocAutoParam;
 		struct N {
 			int32_t pos;
@@ -1971,7 +1990,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				(void)(&apDoc)->nodes.reserveExtra(4);
 				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
@@ -1979,7 +1998,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
 				bindOracle(ms, &ap, &apDoc);
 				ap.trimToLength(static_cast<uint32_t>(newLen), /*action=*/nullptr, ms);
-				deluge::project::trimToLength(doc, newLen, loopLen);
+				deluge::project::trimToLength(deluge::project::LaneFrame{}, doc, newLen, loopLen, /*playing=*/0);
 				expectDocMatchesEngine(apDoc, doc, "trimToLength: matches engine oracle");
 			}
 		}
@@ -2027,17 +2046,20 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 						DocAutoParam otherDoc{};
 						for (const N& n : dc) {
 							setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-							deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+							deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value,
+							                              n.interpolated);
 						}
 						for (const N& n : sc) {
 							setNodeIn(otherApDoc, n.pos, n.value, n.interpolated);
-							deluge::project::setNodeAtPos(otherDoc, n.pos, n.value, n.interpolated);
+							deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, otherDoc, n.pos, n.value,
+							                              n.interpolated);
 						}
 
-						ap.appendParam(*(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
-						deluge::project::appendParam(doc, otherDoc, oldLength, reverseLen, pingpong);
+						ap.appendParam({}, *(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
+						deluge::project::appendParam(deluge::project::LaneFrame{}, doc, otherDoc, oldLength, reverseLen,
+						                             pingpong);
 
-						check(apDoc.current_value == doc.current_value,
+						check(base_value(0, apDoc) == base_value(0, doc),
 						      "appendParam: current_value untouched, matches engine oracle");
 						expectDocMatchesEngine(apDoc, doc, "appendParam: matches engine oracle");
 					}
@@ -2100,7 +2122,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				(void)(&apDoc)->nodes.reserveExtra(4);
 
@@ -2145,7 +2167,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 			if (length == static_cast<uint32_t>(effLen)) {
 				(&apDoc)->nodes.erase((&apDoc)->nodes.begin(), (&apDoc)->nodes.end());
-				apDoc.current_value = value;
+				set_base(apDoc, 0, value);
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t firstI =
@@ -2155,7 +2177,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				return std::nullopt;
 			}
 			if (!clockActive) {
-				apDoc.current_value = value;
+				set_base(apDoc, 0, value);
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t mostRecentI = (&apDoc)->nodes.firstAtOrAfter(livePos + static_cast<int32_t>(!reversed)) - 1;
@@ -2163,7 +2185,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				mostRecentI = static_cast<int32_t>((&apDoc)->nodes.size()) - 1;
 			}
 			if (mostRecentI == firstI) {
-				apDoc.current_value = value;
+				set_base(apDoc, 0, value);
 				return RegionCurrentValueEffect::SetAndResetInterp;
 			}
 			return RegionCurrentValueEffect::NotifyOnly;
@@ -2207,7 +2229,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							DocAutoParam doc{};
 							for (const N& n : cfg) {
 								setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-								deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+								deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value,
+								                              n.interpolated);
 							}
 							// Same reallocation-safety reserve the homogenizeRegion oracle block above needs, for
 							// the same reason (the engine's homogenizeRegion has a latent dangling-pointer bug on
@@ -2226,7 +2249,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							    engineSetValueForRegion(ap, apDoc, ms, c.pos, c.length, c.value, effLen, c.interpL,
 							                            c.interpR, clockActive, livePos, reversed);
 							auto domRet = deluge::project::setValueForRegion(
-							    doc, c.pos, c.length, c.value, effLen, c.interpL, c.interpR,
+							    deluge::project::LaneFrame{}, doc, c.pos, c.length, c.value, effLen, c.interpL,
+							    c.interpR,
 							    /*recordingLinearly=*/false, clockActive, livePos, reversed);
 
 							check(domRet.has_value() == (c.pos < static_cast<uint32_t>(effLen)),
@@ -2235,7 +2259,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							      "setValueForRegion: has_value matches engine oracle");
 							check(!domRet.has_value() || domRet->currentValueEffect == *expectedEffect,
 							      "setValueForRegion: currentValueEffect matches engine branch");
-							check(apDoc.current_value == doc.current_value,
+							check(base_value(0, apDoc) == base_value(0, doc),
 							      "setValueForRegion: current_value matches engine oracle");
 							expectDocMatchesEngine(apDoc, doc, "setValueForRegion: nodes match engine oracle");
 						}
@@ -2248,22 +2272,25 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// argument), which the matrix above only checks indirectly via has_value().
 		{
 			DocAutoParam doc{};
-			auto r = deluge::project::setValueForRegion(doc, 0, 128, 999, 128, true, true, false, true, 0, false);
+			auto r = deluge::project::setValueForRegion(deluge::project::LaneFrame{}, doc, 0, 128, 999, 128, true, true,
+			                                            false, true, 0, false);
 			check(r.has_value() && !r->automationChanged
 			          && r->currentValueEffect == deluge::project::RegionCurrentValueEffect::Set,
 			      "setValueForRegion: full-region collapse reports automationChanged=false, effect Set");
-			check(doc.current_value == 999 && doc.nodes.empty(),
+			check(base_value(0, doc) == 999 && doc.nodes.empty(),
 			      "setValueForRegion: full-region collapse clears nodes and sets current_value");
 		}
 		{
 			DocAutoParam doc{};
-			auto r = deluge::project::setValueForRegion(doc, 200, 32, 5, 128, true, true, false, true, 0, false);
+			auto r = deluge::project::setValueForRegion(deluge::project::LaneFrame{}, doc, 200, 32, 5, 128, true, true,
+			                                            false, true, 0, false);
 			check(!r.has_value(), "setValueForRegion: pos at/past effectiveLength is a no-op (nullopt)");
-			check(doc.current_value == 0 && doc.nodes.empty(), "setValueForRegion: no-op leaves the param untouched");
+			check(base_value(0, doc) == 0 && doc.nodes.empty(), "setValueForRegion: no-op leaves the param untouched");
 		}
 		{
 			DocAutoParam doc{};
-			auto r = deluge::project::setValueForRegion(doc, 16, 32, 500, 128, true, true, false, false, 0, false);
+			auto r = deluge::project::setValueForRegion(deluge::project::LaneFrame{}, doc, 16, 32, 500, 128, true, true,
+			                                            false, false, 0, false);
 			check(r.has_value() && r->automationChanged
 			          && r->currentValueEffect == deluge::project::RegionCurrentValueEffect::Set,
 			      "setValueForRegion: normal homogenize-region (stopped) reports automationChanged=true, effect Set");
@@ -2341,7 +2368,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					DocAutoParam doc{};
 					for (const N& n : srcCfg) {
 						setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-						deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+						deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value,
+						                              n.interpolated);
 					}
 					(void)(&apDoc)->nodes.reserveExtra(4);
 
@@ -2353,7 +2381,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					ModelStackWithAutoParam* cms = lightStack(cbuf, loopLen, cnr);
 					bindOracle(cms, &ap, &apDoc);
 					ap.copy(cc.startPos, cc.endPos, &ca, isPatchCable, cms);
-					deluge::project::copyRegion(doc, cc.startPos, cc.endPos, loopLen, isPatchCable, domCopied);
+					deluge::project::copyRegion(deluge::project::LaneFrame{}, doc, cc.startPos, cc.endPos, loopLen,
+					                            isPatchCable, domCopied);
 
 					check(ca.width == domCopied.width, "copyRegion: width matches engine oracle");
 					check(ca.numNodes == static_cast<int32_t>(domCopied.nodes.size()),
@@ -2385,7 +2414,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							DocAutoParam doc2{};
 							for (const N& n : dstCfg) {
 								setNodeIn(*ap2Doc, n.pos, n.value, n.interpolated);
-								deluge::project::setNodeAtPos(doc2, n.pos, n.value, n.interpolated);
+								deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc2, n.pos, n.value,
+								                              n.interpolated);
 							}
 							(void)ap2Doc->nodes.reserveExtra(4);
 
@@ -2393,8 +2423,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							NoteRow pnr;
 							ModelStackWithAutoParam* msap = fullStack(pbuf, loopLen, pnr, pm);
 							ap2.paste(pc.startPos, pc.endPos, pc.scaleFactor, msap, &ca, isPatchCable);
-							deluge::project::pasteRegion(doc2, pc.startPos, pc.endPos, pc.scaleFactor, loopLen,
-							                             isPatchCable, domCopied);
+							deluge::project::pasteRegion(deluge::project::LaneFrame{}, doc2, pc.startPos, pc.endPos,
+							                             pc.scaleFactor, loopLen, isPatchCable, domCopied);
 							expectSameDoc(*pm.getUnpatchedParamSet()->docForParam(kDstParamId), doc2,
 							              "pasteRegion: matches engine oracle");
 						}
@@ -2459,9 +2489,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				if (destI == -1) {
 					break;
 				}
-				ParamNode* destNode = &(&apDoc)->nodes[destI];
-				*destNode = *stolenNode;
-				destNode->pos = destPos;
+				deluge::project::RelativeParamNode& destNode = apDoc.nodes[destI];
+				destNode.pos = destPos;
+				destNode.set_interpolated(stolenNode->interpolated);
+				set_node_value(0, apDoc, destNode, stolenNode->value);
 			}
 		};
 
@@ -2483,7 +2514,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				(void)(&apDoc)->nodes.reserveExtra(4);
 				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
@@ -2496,7 +2527,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				StolenParamNodes engineRecord{};
 				ap.stealNodes(ms, c.srcPos, c.srcLen, loopLen, nullptr, &engineRecord);
 				StolenNodes domRecord;
-				deluge::project::stealNodes(doc, c.srcPos, c.srcLen, loopLen, &domRecord);
+				deluge::project::stealNodes(deluge::project::LaneFrame{}, doc, c.srcPos, c.srcLen, loopLen, &domRecord);
 
 				check(engineRecord.num == static_cast<int32_t>(domRecord.size()),
 				      "stealNodes: stolen count matches engine oracle");
@@ -2515,8 +2546,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 				// --- insertStolenNodes: splice the stolen record back in at a (possibly different) destination.
 				engineInsertStolen(ap, apDoc, ms, c.dstPos, c.dstLen, loopLen, &engineRecord);
-				deluge::project::insertStolenNodes(doc, c.dstPos, c.dstLen, loopLen, domRecord);
-				check(apDoc.current_value == doc.current_value,
+				deluge::project::insertStolenNodes(deluge::project::LaneFrame{}, doc, c.dstPos, c.dstLen, loopLen,
+				                                   domRecord);
+				check(base_value(0, apDoc) == base_value(0, doc),
 				      "insertStolenNodes: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "insertStolenNodes: matches engine oracle");
 			}
@@ -2556,10 +2588,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				deluge::project::DocAutoParam doc{};
 				for (const N& n : cfg.nodes) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.makeInterpolationGoodAgain(*(&apDoc), cfg.clipLength, rs);
-				bool ok = deluge::project::makeInterpolationGoodAgain(doc, cfg.clipLength, rs);
+				ap.makeInterpolationGoodAgain({}, *(&apDoc), cfg.clipLength, rs);
+				bool ok =
+				    deluge::project::makeInterpolationGoodAgain(deluge::project::LaneFrame{}, doc, cfg.clipLength, rs);
 				check(ok, "makeInterpolationGoodAgain: kernel completes (no RAM failure)");
 				expectDocMatchesEngine(apDoc, doc, "makeInterpolationGoodAgain: nodes match engine");
 			}
@@ -2567,7 +2600,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	}
 
 	// recordLiveValue — the recording branch's node mutation (setNodeAtPos OR homogenizeRegion
-	// + reversed fixup, then current_value=value). No standalone engine method exists (it's inline in
+	// + reversed fixup, then base=value). No standalone engine method exists (it's inline in
 	// setCurrentValueInResponseToUserInput), so — as with setValueForRegion above — a local lambda transcribes the
 	// engine control flow (auto_param.cpp lines ~245-280 + the getOut currentValue=value) while calling the REAL
 	// ap.setNodeAtPos / ap.homogenizeRegion, keeping that half genuinely engine-exercised.
@@ -2586,7 +2619,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			bindOracle(ms, &ap, &apDoc);
 			int32_t leftI;
 			if (doMPE || ticksToClear == 0) {
-				leftI = ap.setNodeAtPos(*(&apDoc), livePos, value, interpL);
+				leftI = ap.setNodeAtPos({}, *(&apDoc), livePos, value, interpL);
 			}
 			else {
 				leftI = ap.homogenizeRegion(deluge::bridge::target_of(*ms, std::nullopt), livePos, ticksToClear, value,
@@ -2599,10 +2632,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					if (iFurtherRight >= static_cast<int32_t>((&apDoc)->nodes.size())) {
 						iFurtherRight -= static_cast<int32_t>((&apDoc)->nodes.size());
 					}
-					(&apDoc)->nodes[iFurtherRight].interpolated = true;
+					(&apDoc)->nodes[iFurtherRight].set_interpolated(true);
 				}
 			}
-			apDoc.current_value = value;
+			set_base(apDoc, 0, value);
 			return leftI;
 		};
 
@@ -2636,7 +2669,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				DocAutoParam doc{};
 				for (const N& n : cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
+					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
 				// Reserve headroom: the engine's homogenizeRegion has a latent dangling-pointer bug on mid-op
 				// reallocation (the DOM port is index-based and immune) — same guard the blocks above use.
@@ -2652,11 +2685,12 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 				int32_t engRet = engineRecordLiveValue(ap, apDoc, ms, c.livePos, c.value, c.ticksToClear, c.doMPE,
 				                                       c.interpL, effLen, c.reversed, c.cut);
-				int32_t domRet = deluge::project::recordLiveValue(doc, c.livePos, c.value, c.ticksToClear, c.doMPE,
-				                                                  c.interpL, effLen, c.reversed,
-				                                                  /*recordingLinearly=*/false, c.cut);
+				int32_t domRet =
+				    deluge::project::recordLiveValue(deluge::project::LaneFrame{}, doc, c.livePos, c.value,
+				                                     c.ticksToClear, c.doMPE, c.interpL, effLen, c.reversed,
+				                                     /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "recordLiveValue: return index matches engine oracle");
-				check(apDoc.current_value == doc.current_value, "recordLiveValue: current_value matches engine");
+				check(base_value(0, apDoc) == base_value(0, doc), "recordLiveValue: current_value matches engine");
 				expectDocMatchesEngine(apDoc, doc, "recordLiveValue: nodes match engine oracle");
 			}
 		}

@@ -210,6 +210,14 @@ public:
 	}
 
 	void writeAbsoluteSyncLevelToFile(Song* song, char const* name, SyncLevel internalValue, bool onNewLine);
+
+	/// @brief Whether this write is a song saving its param layers (our JSON): each track's baselines, and each lane a
+	/// clip holds as its offset from them, a lane holding none left out.
+	[[nodiscard]] bool writesLayers() const { return writesLayers_; }
+	void setWritesLayers(bool writes) { writesLayers_ = writes; }
+
+private:
+	bool writesLayers_{false};
 };
 
 class XMLSerializer : public Serializer, public FileWriter {

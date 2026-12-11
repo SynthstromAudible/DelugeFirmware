@@ -19,6 +19,7 @@
 
 #include "project/param_automation.h"
 
+#include <cstdint>
 #include <vector>
 
 class AutoParam;
@@ -42,13 +43,19 @@ using deluge::project::DocParamSet;
 /// @param paramSet The live set.
 /// @return The set's document form.
 DocParamSet toDocParamSet(ParamSet& paramSet);
+/// @brief What a copy's lanes are over. A copy is in no owner's store: it holds its values over baseline 0
+/// (UNOWNED), or, for a save writing param layers, each lane as its store holds it, an offset from its owner's
+/// baseline (KEPT).
+enum class CopyFrame : uint8_t { UNOWNED, KEPT };
+
 /// @brief Like toDocParamSet, but read the persisted scalar from the DOM store (docForParam), not what plays.
 ///
 /// The store is the authoritative source for saving: every persistent value-setter writes it.
 ///
 /// @param paramSet The live set.
+/// @param frame    What the copy's lanes are over.
 /// @return The set's document form.
-DocParamSet toDocParamSetFromStore(ParamSet& paramSet);
+DocParamSet toDocParamSetFromStore(ParamSet& paramSet, CopyFrame frame = CopyFrame::UNOWNED);
 /// @brief Project a DocParamSet into a live ParamSet, owner-resolving each param's node store.
 ///
 /// @param doc      The document form.
@@ -64,8 +71,9 @@ DocParamManager toDocParamManager(ParamManager& paramManager);
 /// store-sourced either way). Used by the Sound save path.
 ///
 /// @param paramManager The live manager.
+/// @param frame        What the copy's lanes are over.
 /// @return The manager's document form.
-DocParamManager toDocParamManagerFromStore(ParamManager& paramManager);
+DocParamManager toDocParamManagerFromStore(ParamManager& paramManager, CopyFrame frame = CopyFrame::UNOWNED);
 /// @brief Project a document into an already-set-up live `ParamManager`.
 ///
 /// Fills the collections that exist in both the document and the target (the engine builds the collection
@@ -81,8 +89,10 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 /// Nodes come from each CC's current store.
 ///
 /// @param midiParamCollection The live CC collection.
+/// @param frame               What the copy's lanes are over.
 /// @return The CC params' document form.
-std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midiParamCollection);
+std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midiParamCollection,
+                                          CopyFrame frame = CopyFrame::UNOWNED);
 
 // --- DOM-first editing ---
 // The DOM store is the authoritative record. A DOM-first edit mutates the store lane; players hear it when it is

@@ -67,7 +67,8 @@ void PublishCase::setup(std::size_t /*n*/) {
 	}
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(*r.patched.docForParam(kAutomatedParam), 96, 1 << 28, false);
+		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *r.patched.docForParam(kAutomatedParam), 96,
+		                                    1 << 28, false);
 	}
 	r.published = snapshot_of(r);
 }
@@ -76,7 +77,7 @@ void PublishCase::block(std::size_t /*n*/) {
 	PublishRig& r = publish_rig();
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
-		r.patched.docForParam(kEditedParam)->current_value = ++r.value;
+		deluge::project::set_base(*r.patched.docForParam(kEditedParam), 0, ++r.value);
 	}
 	const modulation::LaneSnapshot* next = snapshot_of(r);
 	if (next != nullptr) {

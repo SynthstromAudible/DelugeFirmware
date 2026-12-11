@@ -15,6 +15,7 @@
 
 #include <optional>
 
+#include "support/lane_values.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -101,7 +102,7 @@ describe record_handle("a working copy's handle", ${
 			expect(copy.copy).not_().to_be_null();
 			bool found = false;
 			if (copy.copy != nullptr) {
-				for (const auto& node : copy.copy->nodes) {
+				for (const auto& node : deluge::test::resolved_nodes(*copy.copy)) {
 					found = found || (node.pos == livePos && node.value == kValue);
 				}
 			}

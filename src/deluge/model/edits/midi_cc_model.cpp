@@ -108,7 +108,8 @@ Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t 
 		ccs.collection->followList();
 	}
 	else {
-		project::set_base(*bridge::doc_of(*out), 0); // the expression key's store slot, its persisted source
+		project::set_base(*bridge::doc_of(*out), 0,
+		                  0); // the expression key's store slot (baseline 0), its persisted source
 	}
 	edit.to_listed = listed_kind(to) && holds(list, to);
 	if (listed_kind(to) && !edit.to_listed) {
@@ -120,7 +121,7 @@ Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t 
 		return Error::INSUFFICIENT_RAM;
 	}
 	automation::swap_state(*in, &carried);
-	edit.lane.current_value = carried.base;
+	edit.lane.clip_offset = carried.clip_offset;
 	edit.lane.nodes = std::move(carried.nodes);
 	edit.played = carried.value;
 	return Error::NONE;
@@ -135,7 +136,7 @@ void unmove_lane(::Song& song, const bridge::MidiCcs& ccs, CcEdit& edit) {
 	}
 	AutoParamState carried;
 	carried.nodes = std::move(edit.lane.nodes);
-	carried.base = edit.lane.current_value;
+	carried.clip_offset = edit.lane.clip_offset;
 	carried.value = edit.played;
 	edit.lane = {};
 	edit.played = 0;

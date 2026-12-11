@@ -58,8 +58,8 @@ public:
 	///
 	/// The incremental alternative to a full projectFromStoreAfterRead rebuild (which is the fallback for load and
 	/// coarse invalidation, never this per-edit path). With @p region absent this is the scalar path: it makes the
-	/// store's current_value authoritative and leaves nodes untouched. With @p region present it is the region
-	/// path: it reproduces AutoParam::setValueForRegion's node/current_value mutation via the DOM kernel, which is
+	/// store's base authoritative and leaves nodes untouched. With @p region present it is the region
+	/// path: it reproduces AutoParam::setValueForRegion's node/base mutation via the DOM kernel, which is
 	/// bit-equivalent to it (the engine==DOM matrix in tests/integration/scenarios/drivers/param_projection.cpp).
 	///
 	/// @param model   The project model to patch.

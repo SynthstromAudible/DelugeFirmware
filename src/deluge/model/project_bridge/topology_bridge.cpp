@@ -18,10 +18,12 @@
 #include "model/project_bridge/topology_bridge.h"
 
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
+#include "model/project_bridge/param_build.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -125,6 +127,10 @@ void refresh_topology(::Song& song) {
 	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
 	AudioExcludedSection section;
 	records.assign_lists(std::move(read));
+	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
+	if (!memory::onRenderTier()) {
+		rebase_all_to_owner(song);
+	}
 }
 
 void refresh_topology_if_dirty(::Song& song) {

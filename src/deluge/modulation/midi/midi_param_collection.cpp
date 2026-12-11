@@ -232,7 +232,7 @@ void MIDIParamCollection::stripAutomation() {
 		if (!lane.nodes.empty()) {
 			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, playing);
+			deluge::project::set_base(lane, baselineOf(params[i].cc), playing);
 		}
 	}
 }
@@ -372,7 +372,10 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 void MIDIParamCollection::writeToFile(Serializer& writer) {
 	// Serialize from the value DOM (deluge::project). toDocMidiParams reads each CC's live nodes via docForParam (the
 	// bound tree entry when bound).
-	deluge::bridge::serializeMidiParams(deluge::bridge::toDocMidiParams(*this), writer, true);
+	deluge::bridge::serializeMidiParams(
+	    deluge::bridge::toDocMidiParams(*this, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT
+	                                                                 : deluge::bridge::CopyFrame::UNOWNED),
+	    writer, true);
 }
 
 /*

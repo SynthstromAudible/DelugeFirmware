@@ -23,6 +23,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
+#include "project/baselines.h"
 
 #include <atomic>
 
@@ -100,6 +101,16 @@ LaneTiming lane_timing(const LaneTarget& lane) {
 
 void notify_modified(const ::ModelStackWithAutoParam& stack, const model::LaneChange& change) {
 	stack.paramCollection->notifyParamModifiedInSomeWay(target_of(stack, std::nullopt), change);
+}
+
+project::LaneFrame frame_of(const LaneTarget& target) {
+	if (target.collection != nullptr) {
+		return target.collection->frameOf(target.param_id);
+	}
+	if (target.address && target.song != nullptr) {
+		return {.baseline = project::baseline_for(target.song->project, *target.address)};
+	}
+	return {};
 }
 
 } // namespace deluge::bridge

@@ -25,6 +25,9 @@
 namespace deluge::storage {
 class ValueTreeDeserializer;
 }
+namespace deluge::bridge {
+struct LayeredRead;
+}
 
 class Deserializer {
 public:
@@ -52,4 +55,12 @@ public:
 	/// which checks.
 	/// @return The tree reader, or `nullptr` for a streaming reader.
 	[[nodiscard]] virtual deluge::storage::ValueTreeDeserializer* asTreeReader() { return nullptr; }
+
+	/// @brief The layers a song file being read saves (bridge::LayeredRead), or null where it saves none (an older
+	/// song, a preset): its lanes are then values, and its baselines are taken from them.
+	[[nodiscard]] deluge::bridge::LayeredRead* layeredRead() const { return layeredRead_; }
+	void setLayeredRead(deluge::bridge::LayeredRead* read) { layeredRead_ = read; }
+
+private:
+	deluge::bridge::LayeredRead* layeredRead_{nullptr};
 };

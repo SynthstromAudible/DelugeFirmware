@@ -19,6 +19,7 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
+#include "project/param_layers.h"
 #include "project/param_node.h"
 #include <array>
 #include <cstddef>
@@ -29,62 +30,107 @@
 namespace deluge::project {
 
 /// @brief Value-typed document form of one `AutoParam` — the automation leaf of the param/automation DOM
-/// (docs/dev/param_automation_dom.md).
+/// (docs/dev/param_automation_dom.md), in layers (docs/dev/params.md, "Param value layers").
 ///
-/// `ParamNode` is a `{pos, value, interpolated}` POD; an empty `nodes` means the parameter is unautomated and
-/// `current_value` applies. Patch-cable AutoParams store their node values in the patch-cable range — the projection
-/// copies the stored representation faithfully (no reinterpretation).
+/// The lane's clip value is its owner's baseline plus `clip_offset` (unclamped); each node holds its offset from the
+/// clip value, so changing the clip value moves the curve. A lane with `absolute_nodes` (tempo) holds its nodes'
+/// offsets from 0 instead: its clip value moves no node. An empty `nodes` means the param is unautomated and plays its
+/// clip value. Patch-cable lanes hold values in the patch-cable range, as before.
 struct DocAutoParam {
-	int32_t current_value{0};
-	ParamNodeVector nodes; // OrderedPosVector<ParamNode>: the single runtime store the engine borrows
+	int64_t clip_offset{0};
+	ParamNodeVector nodes; // OrderedPosVector<RelativeParamNode>
+	bool absolute_nodes{false};
 };
 
-/// @brief Set @p lane's base value: what the param plays where it has no automation, and what files save. The
-/// model's one writer of `current_value`; the engine's played value is the AutoParam's.
-constexpr void set_base(DocAutoParam& lane, int32_t value) {
-	lane.current_value = value;
+/// @brief Whether @p lane changes its param: a clip offset or automation. A lane that does not reads as its owner's
+/// baseline and is no entry: a save omits it. The stores stay dense while the engine's collections bind them; they
+/// drop such lanes once P5 retires those collections.
+[[nodiscard]] inline bool held(const DocAutoParam& lane) {
+	return lane.clip_offset != 0 || !lane.nodes.empty();
 }
 
-/// @brief Copy a value and its automation nodes into a DocAutoParam; works on the raw pieces so the model needs no
-/// engine AutoParam.
-/// @param current_value The parameter's current value.
-/// @param nodes         Its automation nodes, ascending by position.
-/// @return The document form. If allocation fails part-way, it holds the nodes copied so far.
-inline DocAutoParam toDocAutoParam(int32_t current_value, const ParamNodeVector& nodes) {
-	DocAutoParam doc;
-	set_base(doc, current_value);
-	(void)doc.nodes.reserveExtra(static_cast<int32_t>(nodes.size()));
-	for (const ParamNode& node : nodes) {
-		// nodes are ascending by pos (copied from an ordered source), so each is the new last node.
-		int32_t i = doc.nodes.insertSorted(node.pos, /*isDefinitelyLast=*/true).value_or(-1);
+/// @brief @p lane's clip value over its owner's @p baseline: what it plays where it has no automation, unclamped.
+[[nodiscard]] constexpr int64_t clip_value(int32_t baseline, const DocAutoParam& lane) {
+	return add_saturating(baseline, lane.clip_offset);
+}
+
+/// @brief What @p lane's node offsets are from: its clip value, or 0 for a lane with absolute nodes.
+[[nodiscard]] constexpr int64_t node_reference(int32_t baseline, const DocAutoParam& lane) {
+	return lane.absolute_nodes ? 0 : clip_value(baseline, lane);
+}
+
+/// @brief @p node's value in @p lane, unclamped.
+[[nodiscard]] constexpr int64_t node_value(int32_t baseline, const DocAutoParam& lane, const RelativeParamNode& node) {
+	return add_saturating(node_reference(baseline, lane), node.offset());
+}
+
+/// @brief Give @p node of @p lane the value @p value: its offset from the lane's reference.
+constexpr void set_node_value(int32_t baseline, const DocAutoParam& lane, RelativeParamNode& node, int64_t value) {
+	node.set_offset(add_saturating(value, -node_reference(baseline, lane)));
+}
+
+/// @brief @p lane's base as an engine value: its clip value, clamped to its param's @p range.
+[[nodiscard]] constexpr int32_t base_value(int32_t baseline, const DocAutoParam& lane, ParamRange range = kFullRange) {
+	return clamp_to(range, clip_value(baseline, lane));
+}
+
+/// @brief Set @p lane's clip value to @p value. Its nodes keep their offsets, so its curve moves with it (a lane with
+/// absolute nodes keeps its curve).
+constexpr void set_clip_value(DocAutoParam& lane, int32_t baseline, int64_t value) {
+	lane.clip_offset = add_saturating(value, -int64_t{baseline});
+}
+
+/// @brief Set @p lane's clip value to @p value and keep its curve where it is: each node keeps its value. What a file
+/// read, a setup default and every gesture outside layered editing write.
+constexpr void set_base(DocAutoParam& lane, int32_t baseline, int64_t value) {
+	if (!lane.absolute_nodes) {
+		const int64_t shift = add_saturating(value, -clip_value(baseline, lane));
+		if (shift != 0) {
+			for (RelativeParamNode& node : lane.nodes) {
+				node.set_offset(add_saturating(node.offset(), -shift));
+			}
+		}
+	}
+	set_clip_value(lane, baseline, value);
+}
+
+/// @brief Make @p lane's nodes absolute (offsets from 0, as tempo's are) or relative (offsets from its clip value),
+/// keeping every node's value.
+constexpr void set_absolute_nodes(DocAutoParam& lane, int32_t baseline, bool absolute) {
+	if (lane.absolute_nodes == absolute) {
+		return;
+	}
+	const int64_t old_reference = node_reference(baseline, lane);
+	lane.absolute_nodes = absolute;
+	const int64_t shift = add_saturating(old_reference, -node_reference(baseline, lane));
+	for (RelativeParamNode& node : lane.nodes) {
+		node.set_offset(add_saturating(node.offset(), shift));
+	}
+}
+
+/// @brief Make @p dest hold @p src's values, its clip value and each node's, in @p dest's own representation (its
+/// absolute_nodes stays). A no-op when they are the same lane.
+/// @param dest          The lane written.
+/// @param dest_baseline Its owner's baseline.
+/// @param src           The lane read.
+/// @param src_baseline  Its owner's baseline.
+/// If allocation fails part-way, @p dest holds the nodes copied so far.
+inline void assign_values(DocAutoParam& dest, int32_t dest_baseline, const DocAutoParam& src, int32_t src_baseline) {
+	if (&dest == &src) {
+		return;
+	}
+	set_clip_value(dest, dest_baseline, clip_value(src_baseline, src));
+	// What turns a source offset into one of dest's: the two references' difference
+	const int64_t shift = add_saturating(node_reference(src_baseline, src), -node_reference(dest_baseline, dest));
+	dest.nodes.clear();
+	for (const RelativeParamNode& node : src.nodes) {
+		// src's nodes are ascending by pos, so each is the new last node.
+		const int32_t i = dest.nodes.insertSorted(node.pos, /*isDefinitelyLast=*/true).value_or(-1);
 		if (i < 0) {
 			break; // allocation failed — leave what we have.
 		}
-		doc.nodes[i] = node;
-	}
-	return doc;
-}
-
-/// @brief Copy a DocAutoParam's value and nodes out into the raw pieces.
-/// @param doc           The document form.
-/// @param current_value Receives the current value.
-/// @param nodes         Receives the nodes; a no-op when it is @p doc's own node store (the engine borrows it).
-inline void fromDocAutoParam(const DocAutoParam& doc, int32_t& current_value, ParamNodeVector& nodes) {
-	current_value = doc.current_value;
-	if (&nodes == &doc.nodes) {
-		// Borrowed: the engine's node store IS doc.nodes, so a copy would clear-then-read the same
-		// vector. The value is set above; the nodes are already current by construction — nothing to copy.
-		return;
-	}
-	nodes.clear();
-	(void)nodes.reserveExtra(static_cast<int32_t>(doc.nodes.size()));
-	for (const ParamNode& node : doc.nodes) {
-		// doc.nodes are ascending by pos (copied from an ordered source), so each is the new last node.
-		int32_t i = nodes.insertSorted(node.pos, /*isDefinitelyLast=*/true).value_or(-1);
-		if (i < 0) {
-			break; // allocation failed — leave what we have, matching AutoParam::readFromFile on OOM.
-		}
-		nodes[i] = node;
+		dest.nodes[i] = node;
+		dest.nodes[i].set_offset(add_saturating(node.offset(), shift));
 	}
 }
 

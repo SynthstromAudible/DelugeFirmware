@@ -33,15 +33,22 @@ namespace deluge::modulation {
 extern std::atomic<uint32_t> publishedBytes;
 #endif
 
-/// @brief One lane as the render plays it: its base and nodes, immutable once made. One allocation in SDRAM, the nodes
-///        after the header.
+/// @brief One lane as the render plays it: its clip offset and nodes (offsets), immutable once made. Its values come
+///        from its owner's baseline when it is played, so a baseline change publishes no lane. One allocation in
+///        SDRAM, the nodes after the header.
 struct PublishedLane {
-	int32_t base;
+	uint32_t clip_offset_low;
+	uint32_t clip_offset_high;
 	uint32_t count;
+	bool absolute_nodes;
 
-	/// @brief The lane as a read-only view.
-	[[nodiscard]] project::LaneView view() const;
-	/// @brief Whether it holds exactly @p lane: the same base and the same nodes.
+	/// @brief The lane's offset from its owner's baseline.
+	[[nodiscard]] int64_t clip_offset() const {
+		return static_cast<int64_t>((uint64_t{clip_offset_high} << 32) | clip_offset_low);
+	}
+	/// @brief The lane as a read-only view, over its owner's baseline and its param's range in @p frame.
+	[[nodiscard]] project::LaneView view(project::LaneFrame frame) const;
+	/// @brief Whether it holds exactly @p lane: the same clip offset and the same nodes.
 	[[nodiscard]] bool equals(const project::DocAutoParam& lane) const;
 
 	/// @brief [interaction] A copy of @p lane.
@@ -50,6 +57,12 @@ struct PublishedLane {
 	/// @brief Free a lane made by copyOf(); the destroy function AudioEngine::retireMemory() takes.
 	static void destroy(void* lane);
 };
+
+#if ALPHA_OR_BETA_VERSION
+/// @brief [interaction] How many lanes PublishedLane::copyOf() has copied (wrapping): a publish that shares every lane
+///        copies none. Counted in alpha and beta builds only, as publishedBytes is.
+[[nodiscard]] uint32_t publishedLaneCopies();
+#endif
 
 /// @brief A collection's lanes as the render plays them, immutable once published: each lane that has nodes, by its
 ///        paramId, which no re-patch or MIDI learn changes, and every lane's base by the same key. One allocation in
@@ -60,16 +73,32 @@ struct alignas(alignof(void*)) LaneSnapshot {
 		const PublishedLane* lane;
 	};
 
-	/// One lane's base, nodes or not.
+	/// One lane's clip offset, nodes or not, and the baseline it is an offset from, published together so the render
+	/// never pairs a new baseline with an old offset.
 	struct Base {
 		int32_t key; ///< the lane's paramId
-		int32_t value;
+		uint32_t clip_offset_low;
+		uint32_t clip_offset_high;
+		int32_t baseline; ///< its owner's baseline for the lane
+
+		[[nodiscard]] int64_t clip_offset() const {
+			return static_cast<int64_t>((uint64_t{clip_offset_high} << 32) | clip_offset_low);
+		}
+		static Base of(int32_t key, int64_t clip_offset, int32_t baseline = 0) {
+			const auto bits = static_cast<uint64_t>(clip_offset);
+			return {.key = key,
+			        .clip_offset_low = static_cast<uint32_t>(bits),
+			        .clip_offset_high = static_cast<uint32_t>(bits >> 32),
+			        .baseline = baseline};
+		}
 	};
 	uint32_t count;      ///< entries, ascending by key; only lanes with nodes
 	uint32_t baseCount;  ///< bases, ascending by key; every lane
 	uint32_t cableCount; ///< a cable set's records, in its routing's order; 0 for any other collection
 	/// A cable set's compiled routing, held while the snapshot lives; null for any other collection.
 	const CompiledRouting* routing_;
+	/// The range its params play within (a cable set's depths, else the full int32 range).
+	project::ParamRange range{project::kFullRange};
 
 	/// @brief The lane published under @p key.
 	/// @return It, or nullptr when that lane has no nodes.
@@ -77,11 +106,16 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	/// @brief Every entry, ascending by key.
 	[[nodiscard]] std::span<const Entry> entries() const;
 
-	/// @brief Every lane's base, ascending by key.
+	/// @brief Every lane's clip offset, ascending by key.
 	[[nodiscard]] std::span<const Base> bases() const;
-	/// @brief The base published under @p key.
+	/// @brief The clip offset published under @p key.
 	/// @return It, or nullopt when the collection has no such lane.
-	[[nodiscard]] std::optional<int32_t> base(int32_t key) const;
+	[[nodiscard]] std::optional<int64_t> clip_offset(int32_t key) const;
+	/// @brief The frame lane @p key plays in: the baseline published with its clip offset (0 when it has none).
+	[[nodiscard]] project::LaneFrame frame(int32_t key) const;
+	/// @brief The value published under @p key: its clip offset over its baseline.
+	/// @return It, or nullopt when the collection has no such lane.
+	[[nodiscard]] std::optional<int32_t> base_value(int32_t key) const;
 	/// @brief A cable set's compiled routing.
 	/// @return It, or nullptr for any other collection, or a cable set with none.
 	[[nodiscard]] const CompiledRouting* routing() const { return routing_; }

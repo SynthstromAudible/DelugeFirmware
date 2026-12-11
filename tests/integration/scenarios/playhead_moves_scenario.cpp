@@ -75,6 +75,7 @@
 #include "project/param_edit.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/lane_values.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -301,7 +302,8 @@ void automateVolume(InstrumentClip* clip) {
 	const int32_t loop = clip->loopLength();
 	deluge::project::DocAutoParam* doc = volume->doc();
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
-		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
+		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *doc, loop * eighth / 8, (eighth - 4) << 27,
+		                                    eighth == 3);
 	}
 	const int32_t unchanged = deluge::players::shownValue(*volume); // the value stays: only automation arrived
 	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = unchanged,
@@ -388,7 +390,7 @@ bool selfTestPublishOutOfMemory() {
 		for (int32_t n = 0; n < kNodes; n++) {
 			const int32_t i = lane.nodes.insertSorted(n * 3).value_or(-1);
 			if (i >= 0) {
-				lane.nodes[i].value = value + n;
+				deluge::test::set_value_of_node(lane, i, value + n);
 			}
 		}
 	};
@@ -402,7 +404,7 @@ bool selfTestPublishOutOfMemory() {
 	const uint32_t failuresBefore = deluge::modulation::publishFailures;
 #endif
 	deluge::memory::failNextAllocationOfSize(sizeof(deluge::modulation::PublishedLane)
-	                                         + (kNodes * sizeof(deluge::project::ParamNode)));
+	                                         + (kNodes * sizeof(deluge::project::RelativeParamNode)));
 	deluge::modulation::publishDirtyLanes(true);
 #if ALPHA_OR_BETA_VERSION
 	counted = deluge::modulation::publishFailures == failuresBefore + 1;
@@ -625,7 +627,8 @@ void prepareMove() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(memory);
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(*volume->doc(), g_clip->loopLength(), 1 << 27, false);
+		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *volume->doc(), g_clip->loopLength(), 1 << 27,
+		                                    false);
 		break;
 	}
 	case Leg::ClipStop: {
@@ -718,9 +721,10 @@ void move() {
 		// The move positioned what plays on the shifted lane, not the one published before the shift
 		alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(laneMemory);
-		g_playsShiftedLane = deluge::players::shownValue(*volume)
-		                     == deluge::project::getValueAtPos(
-		                         *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
+		g_playsShiftedLane =
+		    deluge::players::shownValue(*volume)
+		    == deluge::project::getValueAtPos(deluge::project::LaneFrame{}, *volume->doc(),
+		                                      static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
 		break;
 	}
 	case Leg::RowMute: {
@@ -851,7 +855,7 @@ void printLine() {
 			used += snprintf(line + used, sizeof(line) - used, " render_writes=%u stopped=%d played=%d base=%d", writes,
 			                 currentSong->isClipActive(g_clip) ? 0 : 1,
 			                 deluge::players::shownValue(*expression) == 0 ? 0 : 1,
-			                 expression->doc()->current_value == 0 ? 0 : 1);
+			                 base_value(0, *expression->doc()) == 0 ? 0 : 1);
 		}
 	}
 	if (g_leg == Leg::ClipShift) {

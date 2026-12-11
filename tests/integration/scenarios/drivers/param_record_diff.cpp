@@ -79,6 +79,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
+#include "support/lane_values.h"
 
 // A live scheduler global (playback_handler.cpp). When true, PlaybackHandler::expectEvent() no-ops instead of
 // calling scheduleSwungTick() — which would reach into the RT scheduler that this driver deliberately does not
@@ -93,6 +94,16 @@ using deluge::scenarios::driver::Io;
 Io io{};
 
 namespace params = deluge::modulation::params;
+
+/// @brief The frame of the lane @p stack stands for: its owner's baseline.
+deluge::project::LaneFrame frame_of(const ModelStackWithAutoParam& stack) {
+	return stack.paramCollection->frameOf(stack.paramId);
+}
+
+/// @brief The base of the lane @p stack stands for, over its owner's baseline.
+int32_t base_of(const ModelStackWithAutoParam& stack) {
+	return deluge::project::base_value(frame_of(stack).baseline, *stack.doc());
+}
 
 // Same native load as song_edit_roundtrip: build a Song, deserialize, set currentSong. `xml` must be writable
 // (the reader null-terminates in place) and outlive all uses.
@@ -128,7 +139,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 static void dumpParam(const char* label, ModelStackWithAutoParam* msap) {
 	// The nodes are owner-resolved via the ModelStack (the song-global param is bound to the DOM store), not read
 	// off the engine AutoParam, which holds no pointer into DOM node data.
-	const auto& nodes = msap->doc()->nodes;
+	const std::vector<ParamNode> nodes = deluge::test::resolved_nodes(*msap->doc(), frame_of(*msap).baseline);
 	std::fprintf(io.out, "%s cv=%ld nodes=%d:", label, (long)deluge::players::shownValue(*msap),
 	             (int)std::ssize(nodes));
 	for (int32_t i = 0; i < std::ssize(nodes); i++) {
@@ -320,8 +331,7 @@ struct Take {
 };
 
 Take takeOf(ModelStackWithAutoParam* lane) {
-	return {{lane->doc()->nodes.begin(), lane->doc()->nodes.end()},
-	        lane->doc()->current_value,
+	return {deluge::test::resolved_nodes(*lane->doc(), frame_of(*lane).baseline), base_of(*lane),
 	        deluge::players::shownValue(*lane)};
 }
 
@@ -341,8 +351,8 @@ void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool 
 	const uint32_t undoBefore = renderUndoCallsNow();
 	const uint32_t growthsBefore = renderNodeGrowthsNow();
 	recordScript(msap, clip->loopLength(), mpe);
-	if (msap->doc()->current_value != deluge::players::shownValue(*msap)) {
-		std::fprintf(io.err, "%s: base %ld, played %ld after recording\n", name, (long)msap->doc()->current_value,
+	if (base_of(*msap) != deluge::players::shownValue(*msap)) {
+		std::fprintf(io.err, "%s: base %ld, played %ld after recording\n", name, (long)base_of(*msap),
 		             (long)deluge::players::shownValue(*msap));
 		probeFailed = true;
 	}
@@ -364,8 +374,7 @@ void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool 
 	else {
 		dumpParam("after-undo", msap);
 		if (!(takeOf(msap) == initial)) {
-			std::fprintf(io.err, "%s: undo left base %ld (was %ld)\n", name, (long)msap->doc()->current_value,
-			             (long)initial.base);
+			std::fprintf(io.err, "%s: undo left base %ld (was %ld)\n", name, (long)base_of(*msap), (long)initial.base);
 			probeFailed = true;
 		}
 	}
@@ -469,7 +478,7 @@ void queuedUndoCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) {
 
 /// The value @p lane holds at @p pos of a loop @p len long.
 int32_t valueAt(ModelStackWithAutoParam* lane, int32_t pos, int32_t len) {
-	return deluge::project::getValueAtPos(*lane->doc(), static_cast<uint32_t>(pos), len);
+	return deluge::project::getValueAtPos(frame_of(*lane), *lane->doc(), static_cast<uint32_t>(pos), len);
 }
 
 /// A value recorded into @p lane at @p pos, and the render's next block.
@@ -520,7 +529,8 @@ void deleteWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lan
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
 	const auto& nodes = lane->doc()->nodes;
-	const bool firstGone = std::ranges::none_of(nodes, [&](const ParamNode& node) { return node.pos == len / 8; });
+	const bool firstGone = std::ranges::none_of(
+	    nodes, [&](const deluge::project::RelativeParamNode& node) { return node.pos == len / 8; });
 	const bool kept = applied && firstGone && valueAt(lane, len * 7 / 8, len) == 600000000;
 	std::fprintf(io.err, "delete-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
@@ -589,7 +599,8 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	renderBlockStart();
 	recordAt(lane, 600000000, len / 8);
 	const auto& nodes = lane->doc()->nodes;
-	const bool trimmed = std::ranges::none_of(nodes, [&](const ParamNode& node) { return node.pos >= len / 2; });
+	const bool trimmed = std::ranges::none_of(
+	    nodes, [&](const deluge::project::RelativeParamNode& node) { return node.pos >= len / 2; });
 	const bool kept = applied && trimmed && valueAt(lane, len / 8, len / 2) == 600000000;
 	std::fprintf(io.err, "halve-while-recording: %s\n", kept ? "kept" : "LOST");
 	probeFailed |= !kept;
@@ -625,7 +636,7 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	const int32_t len = clip->loopLength();
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(*lane->doc(), len / 2, 300000000, true);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
@@ -681,7 +692,7 @@ void baseWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const int32_t len = clip->loopLength();
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(*lane->doc(), len / 2, 300000000, true);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	clip->armedForRecording = false;
 	AudioEngine::audioSampleTimer += 100;
@@ -696,7 +707,7 @@ void baseWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	deluge::modulation::commitBeforeJob(*currentSong);
 	clip->armedForRecording = true;
 	const bool latched = valueAt(lane, len / 2, len) == 500000000;
-	const bool kept = lane->doc()->current_value == 500000000;
+	const bool kept = base_of(*lane) == 500000000;
 	std::fprintf(io.err, "base-while-overriding: latch %s, base %s\n", latched ? "wrote" : "DID NOT WRITE",
 	             kept ? "kept" : "LOST");
 	probeFailed |= !latched || !kept;
@@ -732,7 +743,7 @@ void undoWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const int32_t len = clip->loopLength();
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(*lane->doc(), len / 2, 300000000, true);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 300000000, true);
 	}
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
@@ -835,9 +846,9 @@ void clipCases(Song* song) {
 		ModelStackWithAutoParam* lane = synthStack(synth)->getPatchedAutoParamFromId(params::LOCAL_LPF_RESONANCE);
 		const int32_t len = synth->loopLength();
 		std::fprintf(io.out, "case latch len=%ld\n", (long)len);
-		deluge::project::setNodeAtPos(*lane->doc(), 0, 100000000, false);
-		deluge::project::setNodeAtPos(*lane->doc(), len / 2, 700000000, true);
-		deluge::project::setNodeAtPos(*lane->doc(), len * 3 / 4, -200000000, true);
+		deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 100000000, false);
+		deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len / 2, 700000000, true);
+		deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), len * 3 / 4, -200000000, true);
 		AudioEngine::audioSampleTimer += 100;
 		lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
 		                                                      true, len / 8, true, false);
@@ -947,7 +958,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	// snapshot an Action holds for undo; swapState(&state) swaps it with the live param.
 	AutoParamState undoState;
 	undoState.value = deluge::players::shownValue(*msap);
-	undoState.base = msap->doc()->current_value;
+	undoState.clip_offset = msap->doc()->clip_offset;
 
 	const uint32_t undoBefore = renderUndoCallsNow();
 	const uint32_t growthsBefore = renderNodeGrowthsNow();
@@ -960,10 +971,10 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	dumpParam("after-record", msap);
 
 	// The engine edit method also writes the owner's DOM store scalar, so save can read the store. After the recorded
-	// edits, the store's current_value must equal the engine cursor. To stderr so the stdout baseline is unaffected.
-	if (msap->doc()->current_value != deluge::players::shownValue(*msap)) {
-		std::fprintf(io.err, "PHASE1 FAIL: store current_value=%ld != engine currentValue=%ld\n",
-		             (long)msap->doc()->current_value, (long)deluge::players::shownValue(*msap));
+	// edits, the store's base must equal the engine cursor. To stderr so the stdout baseline is unaffected.
+	if (base_of(*msap) != deluge::players::shownValue(*msap)) {
+		std::fprintf(io.err, "PHASE1 FAIL: store current_value=%ld != engine currentValue=%ld\n", (long)base_of(*msap),
+		             (long)deluge::players::shownValue(*msap));
 		return 3;
 	}
 
@@ -986,7 +997,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	std::fprintf(io.out, "case arranger-latch\n");
 	arrangement.playbackStartedAtPos = 0;
 	std::vector<int32_t> positions;
-	for (const ParamNode& node : msap->doc()->nodes) {
+	for (const deluge::project::RelativeParamNode& node : msap->doc()->nodes) {
 		if (node.pos != 0) {
 			positions.push_back(node.pos);
 		}

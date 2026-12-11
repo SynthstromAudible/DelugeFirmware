@@ -82,7 +82,7 @@ void noPitchModKnobs(Sound& sound) {
 void seedPitch(ParamManager& manager) {
 	PatchedParamSet* set = manager.getPatchedParamSet();
 	for (const int32_t p : {params::LOCAL_PITCH_ADJUST, params::LOCAL_OSC_A_PITCH_ADJUST}) {
-		set->params[p].setBase(*set->docForParam(p), kSeeded);
+		set->params[p].setBase(*set->docForParam(p), set->baselineOf(p), kSeeded);
 	}
 }
 

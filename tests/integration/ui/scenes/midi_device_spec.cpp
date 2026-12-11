@@ -457,7 +457,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		const auto recorded = [&](deluge::project::OwnerId owner, const Clip& clip) -> std::optional<int32_t> {
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()});
-			return param != nullptr ? std::optional{param->current_value} : std::nullopt;
+			return param != nullptr ? std::optional{base_value(0, *param)} : std::nullopt;
 		};
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});
 		expect(recorded(deluge::project::OwnerId::drum(*drum->id()), *f.clip)).to_equal(std::optional{want});

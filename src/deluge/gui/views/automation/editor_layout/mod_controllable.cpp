@@ -810,19 +810,19 @@ bool AutomationEditorLayoutModControllable::getAutomationNodeInterpolation(Model
 	if (rightI >= std::ssize(modelStack->doc()->nodes)) {
 		rightI = 0;
 	}
-	ParamNode* rightNode = &modelStack->doc()->nodes[rightI];
+	const deluge::project::RelativeParamNode* rightNode = &modelStack->doc()->nodes[rightI];
 
 	int32_t leftI = rightI - 1;
 	if (leftI < 0) {
 		leftI += std::ssize(modelStack->doc()->nodes);
 	}
-	ParamNode* leftNode = &modelStack->doc()->nodes[leftI];
+	const deluge::project::RelativeParamNode* leftNode = &modelStack->doc()->nodes[leftI];
 
 	if (reversed) {
-		return leftNode->interpolated;
+		return leftNode->interpolated();
 	}
 	else {
-		return rightNode->interpolated;
+		return rightNode->interpolated();
 	}
 }
 

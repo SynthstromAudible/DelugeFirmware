@@ -27,7 +27,7 @@ Error SetPatchCable::apply(Context& ctx) {
 			deluge::automation::project_scalar_from_store(*lane, oldValue, /*isPlaying=*/false);
 		}
 		else {
-			deluge::project::set_base(*deluge::bridge::doc_of(*lane), value_);
+			deluge::project::set_base(*deluge::bridge::doc_of(*lane), deluge::bridge::frame_of(*lane).baseline, value_);
 		}
 		deluge::modulation::postLaneCommand(*lane,
 		                                    {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value_}, 0);

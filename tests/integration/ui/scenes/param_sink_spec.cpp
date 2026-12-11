@@ -78,7 +78,7 @@ bool sink_lands(Song& song, const Target& target, const Addresses& where, int32_
 		return false;
 	}
 	const deluge::project::DocAutoParam* record = song.project.resolveParam(*address);
-	return record == nullptr || record->current_value == word;
+	return record == nullptr || base_value(0, *record) == word;
 }
 
 Addresses on_synth(const spec::SongFixture& synth) {

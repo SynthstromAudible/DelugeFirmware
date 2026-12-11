@@ -615,7 +615,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			PatchedParamSet* patched = row->paramManager.getPatchedParamSet();
 			const auto seed = [&] {
 				for (const int32_t p : {params::LOCAL_PITCH_ADJUST, params::LOCAL_OSC_A_PITCH_ADJUST}) {
-					patched->params[p].setBase(*patched->docForParam(p), 1 << 26);
+					patched->params[p].setBase(*patched->docForParam(p), patched->baselineOf(p), 1 << 26);
 				}
 			};
 			seed();

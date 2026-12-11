@@ -51,7 +51,7 @@ protected:
 struct PlayedSlot {
 	int32_t key{};
 	lane_play::PlayState state{};
-	const project::ParamNode* lane_data{}; ///< the lane's nodes when last looked at (compared, never read)
+	const project::RelativeParamNode* lane_data{}; ///< the lane's nodes when last looked at (compared, never read)
 	int32_t lane_size{};
 	int32_t base{};             ///< the published base when last looked at
 	bool float_interpolation{}; ///< the lane interpolates in float

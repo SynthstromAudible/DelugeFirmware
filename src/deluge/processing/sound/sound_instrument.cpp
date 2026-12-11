@@ -23,6 +23,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
@@ -86,6 +87,10 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 	                                                 : nullptr;
 	Sound::writeToFile(writer, presetClip == nullptr, paramManager, song, arp,
 	                   presetClip != nullptr ? presetArp : ownArp, NULL);
+	if (clipForSavingOutputOnly == nullptr) {
+		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
+		                               deluge::bridge::BaselineHolder::SOUND);
+	}
 
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);
 

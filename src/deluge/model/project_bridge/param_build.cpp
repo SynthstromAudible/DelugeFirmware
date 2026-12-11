@@ -38,6 +38,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/song.h"
 
 namespace deluge::bridge {
@@ -116,7 +117,8 @@ bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
 /// Make @p midi's CCs the ones @p slot names, reading their lanes there. False when out of memory.
 bool build_ccs(project::DocParamManager& slot, MIDIParamCollection& midi) {
 	for (const project::DocMidiParam& cc : slot.midi_params) {
-		if (midi.params.getOrCreateParamFromCC(cc.cc, cc.param.current_value) == nullptr) {
+		if (midi.params.getOrCreateParamFromCC(cc.cc, project::base_value(midi.baselineOf(cc.cc), cc.param))
+		    == nullptr) {
 			return false;
 		}
 	}
@@ -124,14 +126,21 @@ bool build_ccs(project::DocParamManager& slot, MIDIParamCollection& midi) {
 	return true;
 }
 
+/// The baselines a manager built for an owner reads: @p owner's in @p project, or none.
+struct Frame {
+	const project::Baselines* baselines;
+	project::OwnerId owner;
+};
+
 /// Bind @p set to its store in @p slot as it stands there, or, when the slot holds none, make the set's defaults the
-/// slot's store.
-void bind_set(project::DocParamManager& slot, ParamSet& set, ParamCollectionSummary& summary) {
+/// slot's store, each an offset from @p frame's baselines.
+void bind_set(project::DocParamManager& slot, ParamSet& set, ParamCollectionSummary& summary, Frame frame) {
 	std::optional<project::DocParamSet>* store = storeFor(slot, set.getParamKind());
 	if (store == nullptr) {
 		return;
 	}
 	if (store->has_value()) {
+		set.setBaselineOwner(frame.baselines, frame.owner);
 		set.bindDomStoreExternal(&**store);
 		set.projectFromStoreAfterRead(&summary);
 		return;
@@ -139,6 +148,7 @@ void bind_set(project::DocParamManager& slot, ParamSet& set, ParamCollectionSumm
 	set.bindDomStore();
 	*store = *set.domStore();
 	set.bindDomStoreExternal(&**store);
+	set.rebaseTo(frame.baselines, frame.owner);
 }
 
 } // namespace
@@ -150,6 +160,9 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 		return false;
 	}
 	project::DocParamManager& slot = tree_slot(project, key);
+	const std::optional<project::OwnerId> owner_of_lanes = baseline_owner_of(project, key);
+	const Frame frame{.baselines = owner_of_lanes ? &project.baselines : nullptr,
+	                  .owner = owner_of_lanes.value_or(project::OwnerId{})};
 	for (ParamCollectionSummary& summary : into.summaries) {
 		ParamCollection* collection = summary.paramCollection;
 		if (collection == nullptr) {
@@ -160,13 +173,15 @@ bool build_from_model(project::Song& project, const ParamOwner& owner, const Par
 		case params::Kind::Expression: // a clip's or a row's own: it stays with the clip, and is never built here
 			break;
 		case params::Kind::PatchCable:
+			collection->setBaselineOwner(frame.baselines, frame.owner);
 			built = build_cables(slot, *static_cast<PatchCableSet*>(collection));
 			break;
 		case params::Kind::Midi:
+			collection->setBaselineOwner(frame.baselines, frame.owner);
 			built = build_ccs(slot, *static_cast<MIDIParamCollection*>(collection));
 			break;
 		default:
-			bind_set(slot, *static_cast<ParamSet*>(collection), summary);
+			bind_set(slot, *static_cast<ParamSet*>(collection), summary, frame);
 			break;
 		}
 		if (!built) {
@@ -610,6 +625,58 @@ void copy_lanes(project::Song& project, const ParamOwnerKey& from, const ParamOw
 	copy.expression.reset();                 // a clip's expression set is its own, never moved with its lanes
 	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
 	tree_slot(project, to) = std::move(copy);
+}
+
+void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const ParamOwnerKey&, ParamManager&)> visit) {
+	const auto frame = [&](const ParamOwner& owner, const Clip* clip, ParamManager& manager) {
+		if (!manager.containsAnyMainParamCollections()) {
+			return;
+		}
+		if (const std::optional<ParamOwnerKey> key = tree_key_for(owner, clip)) {
+			visit(*key, manager);
+		}
+	};
+	for (Clip* clip : AllClips::everywhere(&song)) {
+		if (clip->output == nullptr) {
+			continue;
+		}
+		frame(clip->output, clip, clip->paramManager);
+		if (clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+			if (row.drum != nullptr) {
+				frame(row.drum, clip, row.paramManager);
+			}
+		}
+	}
+	const auto frame_output = [&](Output& output) {
+		frame(&output, nullptr, output.clipless_slot());
+		if (output.type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit&>(output).drums()) {
+				if (drum->type == DrumType::SOUND) {
+					frame(drum, nullptr, static_cast<SoundDrum*>(drum)->clipless_slot());
+				}
+			}
+		}
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		frame_output(*output);
+	}
+	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+		frame_output(*output);
+	}
+}
+
+void frame_all_by_owner(::Song& song) {
+	for_each_tree_manager(
+	    song, [&](const ParamOwnerKey& key, ParamManager& manager) { frame_by_owner(song.project, key, manager); });
+}
+
+void rebase_all_to_owner(::Song& song) {
+	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	for_each_tree_manager(
+	    song, [&](const ParamOwnerKey& key, ParamManager& manager) { rebase_to_owner(song.project, key, manager); });
 }
 
 } // namespace deluge::bridge

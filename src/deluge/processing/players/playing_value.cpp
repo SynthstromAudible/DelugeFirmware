@@ -85,12 +85,14 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 	};
 	// The model's lane, else the published one (a set whose model holds no store of its own)
 	if (const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
-		return at(project::LaneView::of(*lane), lane->current_value);
+		const int32_t baseline = const_cast<ParamCollection&>(collection).baselineOf(key);
+		const project::ParamRange range = const_cast<ParamCollection&>(collection).paramRange();
+		return at(project::LaneView::of(*lane, baseline, range), project::base_value(baseline, *lane, range));
 	}
 	if (const modulation::LaneSnapshot* published = collection.published()) {
-		if (const std::optional<int32_t> base = published->base(key)) {
+		if (const std::optional<int32_t> base = published->base_value(key)) {
 			const modulation::PublishedLane* lane = published->find(key);
-			return at(lane != nullptr ? lane->view() : project::LaneView{}, *base);
+			return at(lane != nullptr ? lane->view(published->frame(key)) : project::LaneView{}, *base);
 		}
 	}
 	return 0; // a lane neither the model nor its publication holds

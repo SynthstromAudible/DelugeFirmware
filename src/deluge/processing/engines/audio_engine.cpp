@@ -2099,7 +2099,7 @@ void soundPreview(PreviewVolume const& volume) {
 	PatchedParamSet* previewParams = paramManagerForSamplePreview->getPatchedParamSet();
 	// As bases, which its player is bound to again below: the preview has no clip, so its player plays its bases
 	const auto setLevel = [&](int32_t p, int32_t value) {
-		previewParams->params[p].setBase(*previewParams->docForParam(p), value);
+		previewParams->params[p].setBase(*previewParams->docForParam(p), previewParams->baselineOf(p), value);
 	};
 	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), volume.volumePostFX);
 	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume), volume.localVolume);
@@ -2108,7 +2108,8 @@ void soundPreview(PreviewVolume const& volume) {
 	// memory.
 	PatchCableSet* previewCables = paramManagerForSamplePreview->getPatchCableSet();
 	if (previewCables->numPatchCables != 0) {
-		previewCables->patchCables[0].param.setBase(*previewCables->docForParam(0), volume.velocityCableDepth);
+		previewCables->patchCables[0].param.setBase(*previewCables->docForParam(0), deluge::project::kUnownedBaseline,
+		                                            volume.velocityCableDepth);
 		previewCables->setPolarity(0, volume.velocityCablePolarity);
 	}
 

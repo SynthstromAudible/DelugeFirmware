@@ -37,7 +37,7 @@ inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value
 	const std::vector<instruments::classic::CableState> cables =
 	    instruments::classic::decode_cables(patchCables, [&](const serialization::Value& leaf) {
 		    const DocAutoParam amount = lane(leaf);
-		    return !amount.nodes.empty() || amount.current_value != 0;
+		    return !amount.nodes.empty() || base_value(0, amount) != 0;
 	    });
 	std::vector<DocCableDepth> lanes;
 	for (const instruments::classic::CableDepthLeaf& leaf : instruments::classic::depth_leaves(cables)) {

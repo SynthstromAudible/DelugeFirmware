@@ -47,6 +47,7 @@
 #include "model/instrument/live_note.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_held.h"
@@ -238,6 +239,10 @@ Kit::~Kit() {
 bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) {
 
 	Instrument::writeDataToFile(writer, clipForSavingOutputOnly, song);
+	if (clipForSavingOutputOnly == nullptr) {
+		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
+		                               deluge::bridge::BaselineHolder::GLOBAL);
+	}
 
 	ParamManager* paramManager;
 	// saving preset
@@ -463,6 +468,8 @@ doReadDrum:
 			midiInput.readNoteFromTree(*deluge::storage::treeReaderOf(reader).currentValue(), reader);
 			reader.exitTag();
 		}
+		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
+		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
 		else {
 			Error result = deluge::model::readEffectTag(reader, tagName, *effectsOwner(), &paramManager,
 			                                            readAutomationUpToPos, &defaultArpSettings, nullptr, song);

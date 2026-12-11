@@ -432,13 +432,11 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			deluge::edits::recordRanges(*newDrum, 0);
 
 			if (doEnvelopes) {
-				paramManager.getPatchedParamSet()->params[params::LOCAL_ENV_0_ATTACK].setBase(
-				    *paramManager.getPatchedParamSet()->docForParam(params::LOCAL_ENV_0_ATTACK),
-				    deluge::plugin::preset_word(1));
+				paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_ATTACK,
+				                                             deluge::plugin::preset_word(1));
 				if (i != sliceCount - 1) {
-					paramManager.getPatchedParamSet()->params[params::LOCAL_ENV_0_RELEASE].setBase(
-					    *paramManager.getPatchedParamSet()->docForParam(params::LOCAL_ENV_0_RELEASE),
-					    deluge::plugin::preset_word(1));
+					paramManager.getPatchedParamSet()->setBaseOf(params::LOCAL_ENV_0_RELEASE,
+					                                             deluge::plugin::preset_word(1));
 				}
 			}
 
