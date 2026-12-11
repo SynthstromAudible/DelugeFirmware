@@ -112,12 +112,12 @@ void AutomationScene::reset() {
 	menu_view_ = false;
 	x_holding_ = false;
 	held_screen_.reset();
+	press_screen_.reset();
 	// A zoom held at the clip's maximum is held on a clock a fresh start may begin again.
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
 	stop_toggle_blinks();
 	interpolation_blink_off_ = false;
-	pad_selection_blink_off_ = false;
 	row_blink_.reset();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
@@ -153,6 +153,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	model_ = model;
 	x_holding_ = false;
 	held_screen_.reset();
+	press_screen_.reset();
 	// Fold presses left from the last visit are stale.
 	end_fold_presses();
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
@@ -311,7 +312,6 @@ void AutomationScene::blink_shortcuts() {
 		interpolation_blink_off_ = false;
 	}
 	pad_selection_flash_ms_.reset();
-	pad_selection_blink_off_ = false;
 }
 
 bind::LaneWindow AutomationScene::window() const {
@@ -360,7 +360,6 @@ void AutomationScene::to_overview() {
 	// until a `blinkShortcuts` (`blink_shortcuts`) or the toggle starts them again.
 	reset_shortcut_blinking();
 	interpolation_blink_off_ = true;
-	pad_selection_blink_off_ = true;
 	refresh();
 }
 
@@ -488,6 +487,7 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
 			held_screen_.reset();
 			rings_by_input_ = false;
+			press_screen_.reset();
 			return;
 		}
 	}
@@ -584,6 +584,10 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	if (!midi) {
 		held_screen_.reset();
 		rings_by_input_ = true;
+		// A pad let go leaves a value its press drew straight up, as `main`'s release draws nothing.
+		if (event.kind != Kind::Pad || event.on) {
+			press_screen_.reset();
+		}
 	}
 	follow_model();
 	Result r = Result::unhandled();

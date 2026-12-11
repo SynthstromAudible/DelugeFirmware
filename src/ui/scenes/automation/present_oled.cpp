@@ -113,8 +113,18 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	// writes the lane meanwhile.
 	const services::NoteEditSession* s = session();
 	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	// A press's value drawn straight while the song plays stays until the playhead changes the lane, the hold over.
+	if (press_screen_
+	    && (press_screen_->address != *address || (!held && f->shown_knob(*address) != press_screen_->playing_knob))) {
+		press_screen_.reset();
+	}
+	if (press_screen_) {
+		held_screen_ = ParamScreen{.address = *address,
+		                           .value = f->value_text(*address, press_screen_->knob, std::nullopt),
+		                           .automated = lane->automated};
+	}
 	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
-	if (!held || !held_screen_ || held_screen_->address != *address) {
+	else if (!held || !held_screen_ || held_screen_->address != *address) {
 		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
 		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so the knobs'
 		// value replaces a range's two ends. A held press's own gesture draws its screen straight instead, and leaves

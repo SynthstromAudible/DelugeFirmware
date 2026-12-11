@@ -771,8 +771,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		// `main`'s turn moves the knob a step a detent, and both rings to its level, the knob's position plus 64.
 		expect(shown()).to_equal(5, "the turn writes the lane");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(69, "the upper ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(69, "the lower ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(69, "the lower ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(69, "the upper ring");
 		run.feed(Steps{}.down(4, 7));
 		run.settle();
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(128, "a press on the top row: main's nonPatchCablePadPressValues[7]");
@@ -900,15 +900,15 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const std::string held_oled = run.last.oled;
 		// `main`'s press on row 5 sets its value, `nonPatchCablePadPressValues[5]`: 91, the knob's 27.
 		expect(held).to_equal(27, "the press's value");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the upper ring while held");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the lower ring while held");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the lower ring while held");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the upper ring while held");
 		run.feed(Steps{}.up(4, 5));
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(held, "the written value at the knobs' region");
 		expect(run.last.oled).to_equal(held_oled, "the screen keeps the written value");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the upper ring");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the lower ring");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the lower ring");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the upper ring");
 	});
 
 	// `main`'s first write on a CV clip's lane (`AutoParam::setValueForRegion`, the song stopped) sets the lane's value
@@ -928,8 +928,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(int32_t{55 - 64}, "main's nonPatchCablePadPressValues[3]");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(55, "the upper ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the lower ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(55, "the lower ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the upper ring");
 	});
 
 	// A redo of that first write makes the set again, which its player takes before the redo's writes, as the write
@@ -1001,6 +1001,35 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(ring(0)).to_equal(int32_t{18}, "the lower ring: the held pad's row 1, the song playing");
 		expect(ring(1)).to_equal(int32_t{18}, "the upper ring: the held pad's row 1, the song playing");
 		playing.feed(Steps{}.up(3, 1));
+	});
+
+	// `main`'s press while the song plays draws its value straight (`setAutomationParameterValue` → `renderDisplay`),
+	// and the screen and rings move again only when the playhead next changes the lane (`displayAutomation` from
+	// `View::setKnobIndicatorLevels`): the press's value stays up while held and after the release. The emulator probe
+	// t20d2/synth-play.txt on main b6d9dafcd shows it.
+	it("shows a held pad's value while the song plays, and keeps it after the release, as main does", _ {
+		std::string pressed;
+		{
+			RootRun stopped{K::SYNTH};
+			stopped.feed(editor());
+			stopped.feed(Steps{}.down(3, 1));
+			stopped.settle();
+			pressed = stopped.last.oled;
+			stopped.feed(Steps{}.up(3, 1));
+		}
+		RootRun playing{K::SYNTH, true};
+		playing.feed(editor());
+		playing.settle();
+		const std::string before = playing.last.oled;
+		playing.feed(Steps{}.down(3, 1));
+		playing.settle(100);
+		expect(playing.last.oled).not_().to_equal(before, "the press moves the screen");
+		expect(playing.last.oled).to_equal(pressed, "row 1's value while held, as the stopped song's press shows it");
+		playing.feed(Steps{}.up(3, 1));
+		playing.settle(100);
+		expect(playing.last.oled).to_equal(pressed, "and after the release");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(18, "the lower ring after the release");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(18, "the upper ring after the release");
 	});
 
 	it("refuses a rename that names no MIDI owner or no real CC", _ {

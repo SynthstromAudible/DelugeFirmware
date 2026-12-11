@@ -209,6 +209,17 @@ void AutomationScene::show_knobs(const project::ParamAddress& address, int32_t k
 	}
 }
 
+void AutomationScene::keep_press_screen(const project::ParamAddress& address, int32_t knob) {
+	const bind::AutomationFacts* f = facts();
+	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	if (f == nullptr || !clocks) {
+		// Stopped, the knobs' region moved to the press: the lane's own value there is the press's.
+		press_screen_.reset();
+		return;
+	}
+	press_screen_ = PressScreen{.address = address, .knob = knob, .playing_knob = f->shown_knob(address)};
+}
+
 void AutomationScene::show_lane_knobs(bool pad_selected) {
 	const ParamEditor* editor = param_editor();
 	const bind::AutomationFacts* f = facts();
@@ -308,7 +319,6 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	pad_selection_mode_ = true;
 	// `main`'s `blinkPadSelectionShortcut`: a flash at once, its timer set again.
 	pad_selection_flash_ms_.reset();
-	pad_selection_blink_off_ = false;
 	editor->selection = Column{};
 	// The first column selected, the knobs on its middle.
 	const bind::AutomationFacts* f = facts();
@@ -444,6 +454,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		edits->write_region(address, {.pos = start, .length = width}, knob, Interpolation::step());
 		if (!std::holds_alternative<Range>(editor->selection)) {
 			show_knobs(address, knob, false);
+			keep_press_screen(address, knob);
 		}
 	}
 	else {
@@ -529,6 +540,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	                    knob, Interpolation::step());
 	if (range == nullptr) {
 		show_knobs(address, knob, false);
+		keep_press_screen(address, knob);
 	}
 	if (range != nullptr) {
 		// The line between the range's ends again, from their new values.

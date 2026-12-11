@@ -548,6 +548,20 @@ private:
 	/// draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two ends stay on the
 	/// rings until the hold ends or a change other than a param's write draws the screen afresh.
 	bool rings_by_input_ = false;
+	/// @brief A value a press or a held knob's turn drew straight while the song plays.
+	struct PressScreen {
+		project::ParamAddress address;
+		int32_t knob = 0;
+		/// The lane's value at the knobs' region (the playhead's) as it was drawn.
+		std::optional<int32_t> playing_knob;
+	};
+	/// The value a press drew straight while the song plays (`main`'s `setAutomationParameterValue` →
+	/// `renderDisplay`), which stays up, the rings with it, through the hold and after it until the playhead changes
+	/// the lane (`displayAutomation` from `View::setKnobIndicatorLevels`), other input comes, or a change other than a
+	/// param's write draws the screen afresh.
+	std::optional<PressScreen> press_screen_;
+	/// @brief The value @p knob drawn straight for @p address while the song plays, as `main`'s press draws it.
+	void keep_press_screen(const project::ParamAddress& address, int32_t knob);
 	/// @brief The param editor's three lines for @p address's lane, showing @p screen.
 	void draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
 	                       const ParamScreen& screen) const;
@@ -556,8 +570,6 @@ private:
 	/// Whether the interpolation shortcut flashes not at all until `blink_shortcuts` or its toggle starts it again:
 	/// `main`'s `initParameterSelection` unsets its timer, and only `blinkShortcuts` or the toggle set it again.
 	bool interpolation_blink_off_ = false;
-	/// The pad-selection shortcut's, likewise.
-	bool pad_selection_blink_off_ = false;
 	/// The entry of the root switch running (`open_on`), which its open takes.
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.
