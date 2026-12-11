@@ -50,11 +50,12 @@ std::string_view text(const Value* node) {
 	return t != nullptr ? std::string_view(*t) : std::string_view{};
 }
 
-/// Append the cables controlling an outer cable's depth (their destination is set once the outer cable is kept).
+/// Append the cables controlling an outer cable's depth (their destination is set once the outer cable is kept), up
+/// to a full set: a route a clip lost (absent) takes no slot, so its controllers may fill it.
 void decode_depth_controllers(const Value& depth_controlled_by, size_t first, std::vector<CableState>& cables,
                               const AmountTest& contains_something) {
 	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
-		if (cables.size() >= kMaxCables - 1) {
+		if (cables.size() >= kMaxCables) {
 			break;
 		}
 		if (nested.name != "patchCable" || !nested.node->isMap()) {
@@ -146,6 +147,10 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			it->destination = cable_depth;
 		}
 		if (!absent) {
+			// The outer cable takes a slot of its own: its last depth controller gives way when the set is full
+			if (cables.size() >= kMaxCables) {
+				cables.pop_back();
+			}
 			cables.push_back({.source = source, .destination = *destination, .polarity = polarity, .amount = amount});
 		}
 	}

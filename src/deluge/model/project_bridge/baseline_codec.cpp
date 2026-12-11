@@ -39,6 +39,7 @@
 #include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString, stringToSource
 
+#include <algorithm>
 #include <charconv>
 #include <string>
 #include <string_view>
@@ -104,14 +105,19 @@ std::optional<plugin::ParamId> routeOf(std::string_view key) {
 		}
 		start = dot + 1;
 	}
-	if (count < 2) {
+	// A destination and one or two sources: a key with more parts names no route
+	if (count < 2 || std::ranges::count(key, '.') > 2) {
 		return std::nullopt;
 	}
-	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination
+	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination. A name no param
+	// has (GLOBAL_NONE, or the pre-3.2 "range") names no route.
 	const params::ParamType param =
 	    parts[0] == "none" ? static_cast<params::ParamType>(classic::flat_index(classic::kUnknownDestination))
 	                       : params::fileStringToParam(params::Kind::UnpatchedSound, parts[0].c_str(), true);
-	if (param >= params::UNPATCHED_START) {
+	if (param >= params::UNPATCHED_START
+	    || (parts[0] != "none"
+	        && (param == util::to_underlying(params::GLOBAL_NONE)
+	            || param == util::to_underlying(params::PLACEHOLDER_RANGE)))) {
 		return std::nullopt; // a cable goes to a patched param
 	}
 	synth::CableTarget route = synth::CableTarget::param(static_cast<uint8_t>(param));

@@ -32,6 +32,7 @@ CARD_DIRS = (
     "parity",
     "parity-card",
     "parity-songs",
+    "parity-5425",
     "selftest",
     "upstream-5425-save",
 )

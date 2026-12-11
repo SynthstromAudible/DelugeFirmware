@@ -24,6 +24,7 @@
 #include "arp/params.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
@@ -46,7 +47,9 @@
 #include "project/automation_codec.h"
 #include "project/baselines.h"
 #include "project/param_automation.h"
+#include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "serialization/parse_xml.h"
 #include "storage/storage_manager.h"
 
 #include "support/song_load.h"
@@ -55,6 +58,7 @@
 #include "support/spec_main.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -578,6 +582,90 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		expect(pressure.clip_offset).to_equal(int64_t{0x20000000});
 		const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0, true, 0}, {0x300, true, 0x10000000}};
 		expect(nodes_of(pressure.nodes)).to_equal(nodes);
+		// and its automation plays
+		ParamCollectionSummary* summary = note_row.paramManager.getExpressionParamSetSummary();
+		expect(summary).not_().to_be_null();
+		if (summary != nullptr) {
+			expect(summary->whichParamsAreAutomated[0] & 4U).to_equal(4U);
+		}
+	});
+
+	it("reads past each unreadable layered expression string", _ {
+		// upstream's UnreadableXmlStringsLeaveFollowingParametersReadable: version 2 is not read, and a node offset
+		// past what a node holds ends the curve there
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t row = find_element(xml, "noteRow", nth_element(xml, "instrumentClip", 0));
+		xml.replace(xml.find("/>", row), 2,
+		            ">\n<expressionData pitchBendLayered=\"2:00000010\" "
+		            "yExpressionLayered=\"1:0000000500000004w7FFFFFFFFFFFFFFF0000000800000001\" "
+		            "pressureLayered=\"1:0000004D\" />\n</noteRow>");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		auto& clip = *static_cast<InstrumentClip*>(loaded.clips[0]);
+		ExpressionParamSet* expression =
+		    clip.noteRows.empty() ? nullptr : clip.noteRows.begin()->paramManager.getExpressionParamSet();
+		expect(expression).not_().to_be_null();
+		if (expression == nullptr) {
+			return;
+		}
+		std::vector<std::pair<int64_t, std::size_t>> lanes;
+		for (int32_t dimension = 0; dimension < 3; ++dimension) {
+			const project::DocAutoParam& lane = *expression->docForParam(dimension);
+			lanes.emplace_back(lane.clip_offset, lane.nodes.size());
+		}
+		const std::vector<std::pair<int64_t, std::size_t>> expected{{0, 0}, {5, 0}, {77, 0}};
+		expect(lanes).to_equal(expected);
+	});
+
+	it("reads each fixture clip's lanes in the codec as the engine does", _ {
+		// The codec (decode_params) holds a lane over no baseline; the engine's is over its owner's
+		for (const char* name : {"SYNTH_LAYERED.XML", "CABLES_LAYERED.XML"}) {
+			const std::string xml = fixture(name);
+			const LoadedSynth loaded = load_synth(xml);
+			if (loaded.clips.size() != 2) {
+				expect(loaded.clips.size()).to_equal(std::size_t{2});
+				continue;
+			}
+			std::vector<std::string> mismatches;
+			for (int c = 0; c < 2; ++c) {
+				const std::size_t start = xml.find("<soundParams>", nth_element(xml, "instrumentClip", c));
+				const std::size_t end = xml.find("</soundParams>", start) + std::string_view{"</soundParams>"}.size();
+				const auto tree = deluge::serialization::parseXml(xml.substr(start, end - start));
+				const project::ParamRead read{.naming = &classic::kNaming, .arp = std::nullopt, .up_to = kLength,
+				                              .plugins = nullptr};
+				project::DocParamManager store = project::new_store(read);
+				expect(tree.has_value()).to_equal(true);
+				if (!tree || !project::decode_params(*tree->find("soundParams"), read, store)) {
+					mismatches.emplace_back(std::string{name} + ": not decoded");
+					continue;
+				}
+				for (const plugin::ParamInfo& info : classic::kParams) {
+					const project::DocAutoParam* engine = lane_of(*loaded.song, loaded.owner, loaded.clips[c]->id(), info.id);
+					const project::DocAutoParam* codec = store.findEngineParam(info.id);
+					if (engine == nullptr || codec == nullptr) {
+						continue;
+					}
+					const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, info.id);
+					std::vector<std::pair<int32_t, int64_t>> engine_nodes;
+					for (const project::RelativeParamNode& node : engine->nodes) {
+						engine_nodes.emplace_back(node.pos, project::node_value(baseline, *engine, node));
+					}
+					std::vector<std::pair<int32_t, int64_t>> codec_nodes;
+					for (const project::RelativeParamNode& node : codec->nodes) {
+						codec_nodes.emplace_back(node.pos, project::node_value(0, *codec, node));
+					}
+					if (project::clip_value(baseline, *engine) != project::clip_value(0, *codec)
+					    || engine_nodes != codec_nodes) {
+						mismatches.emplace_back(std::string{name} + " clip " + std::to_string(c) + ": "
+						                        + std::string{info.file_name});
+					}
+				}
+			}
+			expect(mismatches).to_equal(std::vector<std::string>{});
+		}
 	});
 
 	it("keeps a #5425 song's saved tempo while it plays at the root's", _ {
@@ -716,6 +804,126 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 
 	// LayeredStringSurvivesCableLoadAndClone, its cable: a clip value past 32 bits and a node, held through a load and a
 	// copy of the clip's set
+	it("loads no route a cable key does not name in full", _ {
+		// upstream's OnlyCanonicalRouteIdsAreValid: a key is a destination and one or two sources, each one we know
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		xml = replaced(xml, find_element(xml, "presetPatchCables"), "<presetPatchCables",
+		               R"(<presetPatchCables nosuch.envelope2="5" lpfFrequency.nosuch="6" lpfFrequency="7" )"
+		               R"(pitch.lfo1.nosuch="8" pitch.lfo1.velocity.note="9")");
+		const LoadedSynth loaded = load_synth(xml);
+		expect(loaded.song).not_().to_be_null();
+		if (loaded.song == nullptr) {
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {268435456, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+	});
+
+	it("reads a route's polarity whichever table comes first", _ {
+		// upstream's ReorderedBaselineFieldsKeepRoutePolarities
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		const std::size_t cables = find_element(xml, "presetPatchCables");
+		const std::size_t polarities = find_element(xml, "presetPatchCablePolarities");
+		const std::size_t polarities_end = xml.find("/>", polarities) + 2;
+		const std::string moved = xml.substr(polarities, polarities_end - polarities);
+		xml.erase(polarities, polarities_end - polarities);
+		xml.insert(cables, moved + "\n");
+		const LoadedSynth loaded = load_synth(xml);
+		expect(loaded.song).not_().to_be_null();
+		if (loaded.song == nullptr) {
+			return;
+		}
+		expect(find_element(xml, "presetPatchCablePolarities")).to_be_less_than(find_element(xml, "presetPatchCables"));
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {268435456, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+	});
+
+	it("reads a route's amount only from a whole number", _ {
+		// upstream's ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole. Upstream drops a route whose amount it passes
+		// over; ours keeps its polarity at amount 0, because our save leaves an amount of 0 out and writes the
+		// polarity alone
+		const LoadedSynth loaded = load_synth(fixture("CABLES_LAYERED.XML"));
+		expect(loaded.song).not_().to_be_null();
+		if (loaded.song == nullptr) {
+			return;
+		}
+		std::string json = spec::with_member(spec::saved_json(*loaded.song), "presetPatchCables",
+		                                     R"({"pan.lfo1":"strong","lpfFrequency.lfo3":1000})");
+		json = spec::with_member(json, "presetPatchCablePolarities", R"({"pan.lfo1":"unipolar","lpfFrequency.lfo3":"unipolar"})");
+		expect(json.empty()).to_equal(false);
+		Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{{0, kUnipolar}, {1000, kUnipolar}};
+		expect(routes_of(*again, owner_of(*spec::first_synth(*again)))).to_equal(routes);
+	});
+
+	it("reads a baseline only from a whole number, XML or JSON", _ {
+		// upstream's ASongsJsonBaselineOfAnotherTypeIsSkippedWhole and ANestedJsonNamedParameterValueIsSkippedWhole
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t table = find_element(xml, "presetPatchedParams");
+		const LoadedSynth loud = load_synth(replaced(xml, table, R"(volume="0")", R"(volume="loud")"));
+		const LoadedSynth unnamed = load_synth(without_line(xml, table, R"(volume="0")"));
+		expect(loud.song).not_().to_be_null();
+		expect(unnamed.song).not_().to_be_null();
+		if (loud.song == nullptr || unnamed.song == nullptr) {
+			return;
+		}
+		// In a #5425 song a value passed over leaves the param unnamed: its baseline is the first clip's
+		expect(loud.song->project.baselines.param(loud.owner, classic::param::kVolume))
+		    .to_equal(unnamed.song->project.baselines.param(unnamed.owner, classic::param::kVolume));
+		const std::string json =
+		    spec::with_member(spec::saved_json(*loud.song), "presetPatchedParams",
+		                      R"({"volume":"loud","pan":true,"lpfResonance":{"future":3},"oscBVolume":[1],"oscAVolume":123})");
+		expect(json.empty()).to_equal(false);
+		Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		const project::OwnerId owner = owner_of(*spec::first_synth(*again));
+		const std::vector<int32_t> values{again->project.baselines.param(owner, classic::param::kOscAVolume),
+		                                  again->project.baselines.param(owner, classic::param::kVolume),
+		                                  again->project.baselines.param(owner, classic::param::kPan),
+		                                  again->project.baselines.param(owner, classic::param::kLpfResonance),
+		                                  again->project.baselines.param(owner, classic::param::kOscBVolume)};
+		expect(values).to_equal(std::vector<int32_t>{123, 0, 0, 0, 0});
+	});
+
+	it("keeps an absent route's depth curve in a clip whose every other cable slot is used", _ {
+		// upstream's ASongKeepsADepthRouteWhosePrimaryRouteIsMissing, with velocity cables filling the set
+		constexpr std::array<std::string_view, 29> kFilled{
+		    "oscAVolume",        "oscBVolume",        "noiseVolume",       "modulator1Volume", "modulator2Volume",
+		    "waveFold",          "modulator1Feedback", "modulator2Feedback", "carrier1Feedback", "carrier2Feedback",
+		    "lpfResonance",      "hpfResonance",      "env1Sustain",       "env2Sustain",      "env3Sustain",
+		    "env4Sustain",       "lpfMorph",          "hpfMorph",          "oscAPhaseWidth",   "oscBPhaseWidth",
+		    "oscAWavetablePosition", "oscBWavetablePosition", "pan",       "lpfFrequency",     "pitch",
+		    "oscAPitch",         "oscBPitch",         "modulator1Pitch",   "modulator2Pitch"};
+		static_assert(kFilled.size() + 3 == kMaxNumPatchCables);
+		std::string cables;
+		for (std::string_view destination : kFilled) {
+			cables += R"(<patchCable source="velocity" destination=")" + std::string{destination}
+			          + R"(" polarity="bipolar" amountLayered="1:04000000" />)" + "\n";
+		}
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		const std::size_t second_clip = nth_element(xml, "instrumentClip", 1);
+		const std::size_t set = xml.find("<patchCables>", second_clip) + std::string_view{"<patchCables>"}.size();
+		xml.insert(set, "\n" + cables);
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(kMaxNumPatchCables);
+		std::vector<int64_t> depths(kFilled.size(), int64_t{1} << 26);
+		depths.insert(depths.end(), {268435456, 805306368, 1073741800});
+		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
+	});
+
 	it("keeps a cable's wide clip value and its node through a load and a copy", _ {
 		std::string xml = fixture("CABLES_LAYERED.XML");
 		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);

@@ -3402,14 +3402,14 @@ expressionParam:
 							paramManager.getMIDIParamCollection()->noteLaneRead();
 						}
 
-						if (expressionParams && !layered) {
-							// Most other times you don't have to think about calling this. It's just because we didn't
-							// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
-							// track of automation.
-							if (param->isAutomated(*readTarget)) {
-								expressionParams->paramHasAutomationNow(summary, paramId);
-							}
+						// Most other times you don't have to think about calling this. It's just because we didn't
+						// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
+						// track of automation. A layered dimension is automated as any other is.
+						if (expressionParams && param->isAutomated(*readTarget)) {
+							expressionParams->paramHasAutomationNow(summary, paramId);
+						}
 
+						if (expressionParams && !layered) {
 							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
 							// firmware
 							if (paramId) {

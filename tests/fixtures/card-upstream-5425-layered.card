@@ -1,0 +1,15 @@
+# The fixture card with the songs #5425's firmware saved (tests/fixtures/upstream_5425) and its MIDI preset. Their
+# samples, which the render songs make (tests/golden/render/songs/make_render_song.py), are stood in for by sums of
+# sines of the same length (6 s): tests/ui-scripts/parity-5425 runs #5425's image and ours on this one card.
+base tests/fixtures/card
+dir SAMPLES/RS
+partials SAMPLES/RS/A.WAV frames=264600 220:0.5,330:0.3
+partials SAMPLES/RS/B.WAV frames=264600 110:0.5,165:0.3
+copy SONGS/SYNTH_LAYERED.XML from=tests/fixtures/upstream_5425/SYNTH_LAYERED.XML
+copy SONGS/KIT_LAYERED.XML from=tests/fixtures/upstream_5425/KIT_LAYERED.XML
+copy SONGS/MIDI_LAYERED.XML from=tests/fixtures/upstream_5425/MIDI_LAYERED.XML
+copy SONGS/CABLES_LAYERED.XML from=tests/fixtures/upstream_5425/CABLES_LAYERED.XML
+copy SONGS/AUDIO_LAYERED.XML from=tests/fixtures/upstream_5425/AUDIO_LAYERED.XML
+copy SONGS/TEMPO_LAYERED.XML from=tests/fixtures/upstream_5425/TEMPO_LAYERED.XML
+dir MIDI
+copy MIDI/MIDI_LAYERED.XML from=tests/fixtures/upstream_5425/MIDI/MIDI_LAYERED.XML

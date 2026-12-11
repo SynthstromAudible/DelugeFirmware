@@ -241,6 +241,101 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 		expect(sent_at_start(*song)).to_equal(uint32_t{1});
 	});
 
+	it("reads a CC table's extremes and passes over keys that name no CC, XML or JSON", _ {
+		// upstream's JsonParameterTablesReadValuesAndLeaveFollowingSibling and UnknownJsonFieldsAreSkippedWithout-
+		// LosingNextParameter: a CC is 0 to 127, so p255 and the full-width ids are passed over, as are p-1 and p1x
+		const std::string xml = replaced(fixture("MIDI_LAYERED.XML"), R"(p1="536870912")",
+		                                 R"(p0="-2147483648" p127="2147483647" p255="42" p4294967295="42" p-1="2" )"
+		                                 R"(p1x="3" p4294967296="9" p2="4")");
+		Song* song = spec::load_song(xml);
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		// CC 1, which the table no longer names, is 0; the track's clips after the table are read
+		const std::vector<std::pair<int32_t, int32_t>> baselines{
+		    {0, INT32_MIN}, {1, 0}, {2, 4}, {74, 0}, {127, INT32_MAX}};
+		MIDIInstrument* midi = first_midi(*song);
+		expect(cc_baselines(*song, *midi)).to_equal(baselines);
+		expect(clips_of(*song, midi).size()).to_equal(std::size_t{2});
+		const std::string json = spec::with_member(
+		    spec::saved_json(*song), "presetMidiValues",
+		    R"({"future":{"nested":1},"p0":-2147483648,"p127":2147483647,"p255":42,"p4294967295":42,"p-1":2,)"
+		    R"("p1x":3,"p4294967296":9,"p2":4})");
+		expect(json.empty()).to_equal(false);
+		Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		// Our JSON's baselines hold only the table's CCs (one it leaves out is 0 all the same)
+		MIDIInstrument* reread = first_midi(*again);
+		const std::vector<std::pair<int32_t, int32_t>> json_baselines{{0, INT32_MIN}, {2, 4}, {127, INT32_MAX}};
+		expect(cc_baselines(*again, *reread)).to_equal(json_baselines);
+		expect(clips_of(*again, reread).size()).to_equal(std::size_t{2});
+	});
+
+	it("makes every CC 0 under an empty CC table, and reads on after it", _ {
+		// upstream's EmptyJsonParameterTableDoesNotConsumeNextValue: a table naming no CC still names the CCs, so none
+		// takes the first clip's value
+		Song* song = spec::load_song(replaced(fixture("MIDI_LAYERED.XML"), R"(p1="536870912")", ""));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		MIDIInstrument* midi = first_midi(*song);
+		const std::vector<std::pair<int32_t, int32_t>> baselines{{1, 0}, {74, 0}};
+		expect(cc_baselines(*song, *midi)).to_equal(baselines);
+		const std::vector<InstrumentClip*> clips = clips_of(*song, midi);
+		expect(clips.size()).to_equal(std::size_t{2});
+		if (clips.size() == 2) {
+			expect(cc_at(clips[0], 1, 0)).to_equal(std::optional<int32_t>{0x20000000});
+		}
+	});
+
+	it("passes over a CC value that is not a whole number, reading the next", _ {
+		// upstream's ANestedJsonParameterValueIsSkippedWhole and AJsonParameterValueOfAnotherTypeIsSkippedWhole. Ours
+		// passes over 1.5 and -2e3 too, where upstream reads 1 and -2: our saves write whole numbers only
+		Song* song = spec::load_song(fixture("MIDI_LAYERED.XML"));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		const std::string json = spec::with_member(
+		    spec::saved_json(*song), "presetMidiValues",
+		    R"({"p2":{"future":3},"p3":4,"p4":[1,{"x":2}],"p5":5,"p6":"x","p7":true,"p8":null,"p9":1.5,)"
+		    R"("p10":-2e3,"p11":11})");
+		Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		const std::vector<std::pair<int32_t, int32_t>> baselines{{3, 4}, {5, 5}, {11, 11}};
+		expect(cc_baselines(*again, *first_midi(*again))).to_equal(baselines);
+	});
+
+	it("plays a layered pitch bend's automation", _ {
+		// A dimension read from `valueLayered` is automated as one read from `value` is
+		const std::string xml = replaced(fixture("MIDI_LAYERED.XML"), "<midiParams>",
+		                                 R"(<midiParams><param cc="bend" valueLayered="1:00000000)"
+		                                 R"(0000000010000000800000C030000000" />)");
+		Song* song = spec::load_song(xml);
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		const std::vector<InstrumentClip*> clips = clips_of(*song, first_midi(*song));
+		expect(clips.size()).to_equal(std::size_t{2});
+		if (clips.size() != 2) {
+			return;
+		}
+		ParamCollectionSummary* summary = clips[0]->paramManager.getExpressionParamSetSummary();
+		expect(summary).not_().to_be_null();
+		if (summary != nullptr) {
+			expect(summary->whichParamsAreAutomated[0] & 1U).to_equal(1U);
+		}
+	});
+
 	it("loads a #5425 MIDI preset's CC baselines", _ {
 		// The song's first clip with no CC lanes, so the preset's values are all it plays
 		Song* song = spec::load_song(replaced(fixture("MIDI_LAYERED.XML"), kFirstClipCcs, ""));

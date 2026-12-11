@@ -4,6 +4,7 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
+#include "project/automation_codec.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
 #include "project/timeline_limits.h"
@@ -105,6 +106,89 @@ describe param_codec("a param element read into a store", ${
 		expect(tempo.absolute_nodes).to_equal(true);
 		expect(tempo.nodes.size()).to_equal(std::size_t{1});
 		expect(tempo.nodes[0].offset()).to_equal(node_value(0, tempo, tempo.nodes[0]));
+	});
+
+	it("reads #5425's layered groups: each param's clip value and its nodes' offsets from it", _ {
+		DocParamManager store = sound_store(R"(<soundParams><layeredPatchedParams lpfFrequency="1:w)"
+		                                    "00000000" "80000000" "80000010" "0000000A"
+		                                    R"("/><layeredUnpatchedParams portamento="1:00000009"/></soundParams>)",
+		                                    "soundParams", false);
+		const DocAutoParam& lpf = *store.findEngineParam(ip::kLpfFrequency);
+		expect(lpf.clip_offset).to_equal(int64_t{1} << 31); // wider than a word: kept whole
+		expect(lpf.nodes.size()).to_equal(std::size_t{1});
+		if (lpf.nodes.size() == 1) {
+			expect(lpf.nodes[0].pos).to_equal(16);
+			expect(lpf.nodes[0].offset()).to_equal(int64_t{10});
+			expect(lpf.nodes[0].interpolated()).to_equal(true);
+		}
+		expect(base_of(store, ip::kPortamento)).to_equal(9);
+	});
+
+	it("leaves a param an unreadable layered string names at its start, and reads the next", _ {
+		DocParamManager store = sound_store(
+		    R"(<soundParams><layeredPatchedParams lpfFrequency="2:00000005" volume="1:00000007"/></soundParams>)",
+		    "soundParams", false);
+		const deluge::plugin::ParamInfo* lpf =
+		    deluge::plugin::find_param(deluge::instruments::classic::kParams, ip::kLpfFrequency);
+		expect(base_of(store, ip::kLpfFrequency)).to_equal(lpf->default_value);
+		expect(base_of(store, ip::kVolume)).to_equal(7); // a layered group names params by file name: the patched volume
+	});
+
+	it("reads a layered tempo's nodes into its absolute lane", _ {
+		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = std::nullopt,
+		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = nullptr};
+		DocParamManager store = new_store(read);
+		(void)decode_params(element_of(R"(<songParams><layeredUnpatchedParams tempo="1:00002EE0)" "00000000"
+		                               "00000BB8" R"("/></songParams>)",
+		                               "songParams"),
+		                    read, store)
+		    .value();
+		const DocAutoParam& tempo = *store.findEngineParam(gp::kTempo);
+		expect(tempo.absolute_nodes).to_equal(true);
+		expect(clip_value(0, tempo)).to_equal(int64_t{12000});
+		expect(tempo.nodes.size()).to_equal(std::size_t{1});
+		if (tempo.nodes.size() == 1) {
+			expect(node_value(0, tempo, tempo.nodes[0])).to_equal(int64_t{15000});
+		}
+	});
+
+	it("reads a plain attribute holding a layered string, and our JSON's layered lane", _ {
+		DocParamManager store = sound_store(R"(<soundParams portamento="1:00000009"/>)", "soundParams", false);
+		expect(base_of(store, ip::kPortamento)).to_equal(9);
+		DocAutoParam lane = decode_automation("0x00000000" "00000005" "80000010", 384).value();
+		lane.clip_offset = int64_t{1} << 40;
+		Value element = Value::makeMap();
+		element.set("lpfFrequency", encode_layered_lane(lane, true));
+		static const CodecPlugins plugins = test::test_plugins();
+		const ParamRead read{.naming = &deluge::instruments::classic::kNaming, .arp = std::nullopt,
+		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = &plugins};
+		DocParamManager json = new_store(read);
+		(void)decode_params(element, read, json).value();
+		const DocAutoParam& lpf = *json.findEngineParam(ip::kLpfFrequency);
+		expect(lpf.clip_offset).to_equal(int64_t{1} << 40);
+		expect(lpf.nodes.size()).to_equal(std::size_t{1});
+		if (lpf.nodes.size() == 1) {
+			expect(lpf.nodes[0].offset()).to_equal(lane.nodes[0].offset());
+		}
+	});
+
+	it("reads a #5425 CC's valueLayered and a dimension's layered name", _ {
+		DocParamManager store;
+		(void)decode_midi_params(element_of(R"(<midiParams><param cc="74" valueLayered="1:10000000"/></midiParams>)",
+		                                    "midiParams"),
+		                         FirmwareVersion::parse("c1.4.0"), 384, 384, store)
+		    .value();
+		expect(store.midi_params.size()).to_equal(std::size_t{1});
+		expect(base_value(0, store.midi_params[0].param)).to_equal(0x10000000);
+		DocParamManager row;
+		(void)decode_expression(element_of(R"(<noteRow><expressionData pitchBendLayered="1:00000003"/></noteRow>)",
+		                                   "noteRow"),
+		                        deluge::project::kMaxSequenceLength, false, row)
+		    .value();
+		expect(row.expression.has_value()).to_equal(true);
+		if (row.expression) {
+			expect(base_value(0, *row.expression->find(deluge::plugin::ParamId{0}))).to_equal(3);
+		}
 	});
 
 	it("reads automation only up to its bound", _ {
