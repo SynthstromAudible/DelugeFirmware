@@ -134,7 +134,7 @@ private:
 			for (Drum* drum = getCurrentKit()->firstDrum; drum != nullptr; drum = drum->next) {
 				if (drum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
-					if (synth_mode::usesAnalogOscillators(soundDrum->synthMode)) {
+					if (synth_mode::hasWarpers(soundDrum->synthMode)) {
 						soundDrum->analogWarpRatios[source_id_] = ratio;
 					}
 				}

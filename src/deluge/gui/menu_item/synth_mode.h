@@ -64,6 +64,7 @@ public:
 	    l10n::String::STRING_FOR_FM,             // SynthMode::FM
 	    l10n::String::STRING_FOR_RINGMOD,        // SynthMode::RINGMOD
 	    l10n::String::STRING_FOR_VIRTUAL_ANALOG, // SynthMode::VIRTUAL_ANALOG
+	    l10n::String::STRING_FOR_PHYSICAL,       // SynthMode::PHYSICAL
 	};
 	static_assert(kOptionNames.size() == kNumSynthModes);
 
