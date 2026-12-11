@@ -375,13 +375,13 @@ public:
 	}
 
 	/// @brief Legacy's horizontal scroll under the view (a row-length turn's) has ended, as
-	/// `TimelineView::scrollFinished`
-	///        ends it: out of `UI_MODE_HORIZONTAL_SCROLL`, the scene's pads written over the ones the scroll left.
+	///        `TimelineView::scrollFinished` ends it: out of `UI_MODE_HORIZONTAL_SCROLL`, the scene's main pads written
+	///        over the ones the scroll left (`main` asks for the main pads alone, `uiNeedsRendering(root, 0xFFFFFFFF,
+	///        0)`).
 	void scrollFinished() override {
 		exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		runtime_().surfaces().take_grid();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		ShellRuntime::armTickSoon();
 	}
 

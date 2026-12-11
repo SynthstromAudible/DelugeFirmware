@@ -284,6 +284,11 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	}
 	if (x == kInterpolationX && y == kInterpolationY) {
 		interpolation_ = !interpolation_;
+		// `main`'s `blinkInterpolationShortcut` as it turns on: a flash at once, its timer set again.
+		if (interpolation_) {
+			interpolation_flash_ms_.reset();
+			interpolation_blink_off_ = false;
+		}
 		Result r = repainted();
 		return with_popup(r, interpolation_ ? l10n::String::STRING_FOR_INTERPOLATION_ENABLED
 		                                    : l10n::String::STRING_FOR_INTERPOLATION_DISABLED);
@@ -301,6 +306,9 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 		return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_OFF);
 	}
 	pad_selection_mode_ = true;
+	// `main`'s `blinkPadSelectionShortcut`: a flash at once, its timer set again.
+	pad_selection_flash_ms_.reset();
+	pad_selection_blink_off_ = false;
 	editor->selection = Column{};
 	// The first column selected, the knobs on its middle.
 	const bind::AutomationFacts* f = facts();

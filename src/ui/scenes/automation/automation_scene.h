@@ -169,6 +169,7 @@ public:
 		}
 		else {
 			stop_toggle_blinks();
+			blink_shortcuts();
 		}
 	}
 	/// @brief The interpolation and pad-selection shortcuts' blinks stopped, as `main` stops them leaving the view:
@@ -176,7 +177,6 @@ public:
 	void stop_toggle_blinks() {
 		interpolation_flash_ms_.reset();
 		pad_selection_flash_ms_.reset();
-		toggle_blinks_off_ = false;
 	}
 	/// @brief Both rings on the param editor's lane at the knobs' position, as `main`'s `displayAutomation` sets them
 	///        from its automation timer, its screen's draw and its explicit calls: not while pad selection is on or a
@@ -195,8 +195,8 @@ public:
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
 	/// @brief The slide asked for or running ends at once, as its last step would.
 	void finish_slides() { slides_.finish(); }
-	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'): an undo's way out
-	///        of the view.
+	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'), as `main`'s
+	///        `resetShortcutBlinking`: an undo's way out of the view, and the overview's selection reset.
 	void reset_shortcut_blinking() {
 		restart_blink();
 		stop_toggle_blinks();
@@ -267,6 +267,9 @@ private:
 	/// @brief The shortcut blink starts again on the next frame, and pad selection's flash with it, as `main`'s
 	///        `blinkShortcuts` restarts them; the interpolation flash keeps its phase.
 	void restart_blink();
+	/// @brief The toggles' shortcut blinks set going again where they are unset, as `main`'s `blinkShortcuts`: an unset
+	///        one flashes at once, a running one keeps its phase, and pad selection's flashes at once either way.
+	void blink_shortcuts();
 	/// @brief The window the lanes are read over: the clip's navigation, or the arrangement's.
 	[[nodiscard]] bind::LaneWindow window() const;
 	/// @brief Select @p target on the owner and show its lane; @p pad the shortcut pad it was pressed on, if any.
@@ -531,8 +534,9 @@ private:
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;
-	/// @brief The param editor's screen's value and automation status.
+	/// @brief The param editor's screen's lane, value and automation status.
 	struct ParamScreen {
+		project::ParamAddress address;
 		bind::ValueText value;
 		bool automated = false;
 	};
@@ -549,9 +553,11 @@ private:
 	                       const ParamScreen& screen) const;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
-	/// Whether the toggles' shortcuts flash not at all until the view's focus comes back or its shortcuts blink again:
-	/// `main`'s SELECT push unsets their timers and starts none.
-	bool toggle_blinks_off_ = false;
+	/// Whether the interpolation shortcut flashes not at all until `blink_shortcuts` or its toggle starts it again:
+	/// `main`'s `initParameterSelection` unsets its timer, and only `blinkShortcuts` or the toggle set it again.
+	bool interpolation_blink_off_ = false;
+	/// The pad-selection shortcut's, likewise.
+	bool pad_selection_blink_off_ = false;
 	/// The entry of the root switch running (`open_on`), which its open takes.
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.

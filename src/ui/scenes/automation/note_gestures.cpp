@@ -203,7 +203,6 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		// `initParameterSelection` goes, its popup cancelled before `show_audition` draws the drum's name below. Its
 		// blinks stop, and none starts again until the next selection's `blinkShortcuts`.
 		to_overview();
-		toggle_blinks_off_ = true;
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
@@ -247,6 +246,7 @@ Result AutomationScene::enter_note_editor() {
 	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
 	s->take(services::NoteSurface::AUTOMATION_NOTES);
 	restart_blink();
+	blink_shortcuts();
 	refresh();
 	return repainted();
 }

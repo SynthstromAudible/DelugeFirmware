@@ -483,9 +483,11 @@ public:
 	}
 
 	void show_audition() override {
-		// The caller's reaction first (a selection cleared queues its popup's cancel), as `main` cancels before
-		// `drawNoteCode` draws.
-		showQueuedNotices();
+		// The caller's reaction to a drum change first (its selection cleared queues its popup's cancel), as `main`
+		// cancels before `drawNoteCode` draws.
+		if (last_.drum_changed) {
+			showQueuedNotices();
+		}
 		show_clip_audition(last_, last_y_);
 		last_ = {};
 	}

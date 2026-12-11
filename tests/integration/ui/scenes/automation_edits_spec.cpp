@@ -14,6 +14,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -40,6 +41,7 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
 
 #include "cppspec.hpp"
@@ -114,6 +116,9 @@ constexpr uint8_t kCc74Y = 4;
 /// @brief A MIDI clip's overview pad for its pitch bend, an expression lane.
 constexpr uint8_t kBendX = 14;
 constexpr uint8_t kBendY = 7;
+/// @brief A sound's pan shortcut.
+constexpr uint8_t kPanX = 6;
+constexpr uint8_t kPanY = 3;
 /// @brief The shortcut cable from the first global LFO onto pitch, which a fresh synth does not hold.
 constexpr uint8_t kCableX = 6;
 constexpr uint8_t kCableY = 2;
@@ -761,14 +766,13 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		const project::ParamAddress lane = selected_lane();
 		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-1); };
-		const int32_t before = shown();
+		expect(shown()).to_equal(0, "the unwritten lane at its centre");
 		run.feed(Steps{}.turn(EncoderRole::GoldLower, 5));
 		run.settle();
-		const int32_t turned = shown();
-		expect(turned).to_be_greater_than(before, "the turn writes the lane");
-		// A ring's level is the knob's position from its bottom: the shown value plus 64.
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(turned + 64, "the upper ring");
-		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(turned + 64, "the lower ring");
+		// `main`'s turn moves the knob a step a detent, and both rings to its level, the knob's position plus 64.
+		expect(shown()).to_equal(5, "the turn writes the lane");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(69, "the upper ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(69, "the lower ring");
 		run.feed(Steps{}.down(4, 7));
 		run.settle();
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(128, "a press on the top row: main's nonPatchCablePadPressValues[7]");
@@ -827,10 +831,22 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			             : Steps{}.down(4, 2));
 			run.settle();
 			const std::string held_oled = run.last.oled;
-			const std::string held_rings = rings();
+			// `main`'s press sets the rings to its value, `nonPatchCablePadPressValues`: row 2's 37, or a range's two
+			// ends, row 1's 18 and row 6's 110.
+			const std::string held_rings = two ? "18 110" : "37 37";
+			expect(rings()).to_equal(held_rings, what + ": the rings the press set");
 			const std::optional<int32_t> knob = deluge::gui::shell_host::automation_facts().shown_knob(lpf());
 			expect(knob.has_value()).to_be_true(what);
 			deluge::gui::shell_host::automation_edits().write_at_knobs(lpf(), knob.value_or(0) > 0 ? -60 : 60);
+			// The CC that wrote it reaches the shell's scenes too, for MIDI learn: not the view's own input.
+			(void)RootRun::scene().handle(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::MidiCc, .channel = 0, .data1 = 21, .data2 = 100},
+			    deluge::ui::shell::UiContext{{},
+			                         {},
+			                         false,
+			                         false,
+			                         deluge::gui::ui::shellRuntime().nowMs(),
+			                         deluge::ui::scenes::deluge_profile()});
 			run.settle();
 			expect(run.last.oled).to_equal(held_oled, what + ": the screen while held");
 			expect(rings()).to_equal(held_rings, what + ": the rings while held");
@@ -840,6 +856,33 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			run.settle();
 			expect(run.last.oled).not_().to_equal(held_oled, what + ": the written value once let go");
 		}
+	});
+
+	// A held press's screen belongs to its lane: another lane selected from outside the view while the pad is held (the
+	// menu's move) draws that lane's own value, as `main`'s selection draws its screen afresh.
+	it("draws another lane's own value when it is selected from outside while a pad is held", _ {
+		const auto pan = [] {
+			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const std::optional<project::ParamTarget> target =
+			    deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
+			return project::PluginParam{.plugin = owner.plugin, .target = target.value_or(project::ParamTarget{})};
+		};
+		std::string fresh;
+		{
+			RootRun run{K::SYNTH};
+			run.feed(Steps{}.pad(kPanX, kPanY));
+			run.settle();
+			fresh = run.last.oled;
+		}
+		RootRun run{K::SYNTH};
+		run.feed(editor().down(4, 2));
+		run.settle();
+		const std::string held = run.last.oled;
+		automation_select_param(pan(), true);
+		run.settle();
+		expect(run.last.oled).not_().to_equal(held, "another lane's screen");
+		expect(run.last.oled).to_equal(fresh, "pan's own screen, as its editor opened afresh shows it");
+		run.feed(Steps{}.up(4, 2));
 	});
 
 	// `main` keeps a MIDI clip's pitch bend at a pad's written value once the pad is let go: the screen and both rings
@@ -855,14 +898,17 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		const int32_t held = shown();
 		const std::string held_oled = run.last.oled;
-		const int32_t held_ring = indicator_leds::knobIndicatorLevels[0];
-		expect(held).not_().to_equal(int32_t{0}, "the press writes off the centre");
+		// `main`'s press on row 5 sets its value, `nonPatchCablePadPressValues[5]`: 91, the knob's 27.
+		expect(held).to_equal(27, "the press's value");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the upper ring while held");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the lower ring while held");
 		run.feed(Steps{}.up(4, 5));
 		deluge::players::playBlock(*currentSong);
 		run.settle();
 		expect(shown()).to_equal(held, "the written value at the knobs' region");
 		expect(run.last.oled).to_equal(held_oled, "the screen keeps the written value");
-		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(held_ring, "the ring");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(91, "the upper ring");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[1])).to_equal(91, "the lower ring");
 	});
 
 	// `main`'s first write on a CV clip's lane (`AutoParam::setValueForRegion`, the song stopped) sets the lane's value
@@ -884,6 +930,28 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(shown()).to_equal(int32_t{55 - 64}, "main's nonPatchCablePadPressValues[3]");
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(55, "the upper ring");
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the lower ring");
+	});
+
+	// A redo of that first write makes the set again, which its player takes before the redo's writes, as the write
+	// itself did: the value shows straight after the redo, a render block between.
+	it("shows a CV clip's first write at its written value again after an undo and a redo, as main does", _ {
+		RootRun run{K::CV};
+		run.feed(cv_editor());
+		run.settle();
+		const project::ParamAddress lane = selected_lane();
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		run.feed(Steps{}.pad(4, 3));
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).to_equal(int32_t{55 - 64}, "the write");
+		(void)actionLogger.undo();
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).not_().to_equal(int32_t{55 - 64}, "the undo takes it back");
+		(void)actionLogger.redo();
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).to_equal(int32_t{55 - 64}, "the redo plays it again at once");
 	});
 
 	// `main`'s range press points a CV clip's params at the second pad's last node (`updateAutomationModPosition`

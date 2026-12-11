@@ -23,6 +23,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -37,6 +38,7 @@
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
 #include "host/chains/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -55,8 +57,6 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
-#include "gui/ui/shell_note_mode.h"
-#include "hid/led/pad_leds.h"
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
 #include "support/spec_main.h"
@@ -2144,12 +2144,21 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		// Stopped: the view's next frame starts it again at once.
 		expect(flashes_at(t0 + kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view closed");
 		expect(flashes_at(t0 + kToggleFlashMs + 40, kInterpolationX, kInterpolationY)).to_equal(0);
-		// Back to the overview restarts it: `main`'s `initParameterSelection` runs `resetShortcutBlinking`, and the
-		// `blinkShortcuts` after it flashes the shortcut at once, the next flash 3 s on.
+		// Back to the overview from outside the view (another drum selected, the menu stepping off its param): `main`'s
+		// `initParameterSelection` unsets the blink's timer and no `blinkShortcuts` follows, so it stays dark.
 		automation_scene().show_overview();
-		expect(flashes_at(t0 + kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(1, "the overview");
-		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(0, "a new phase");
-		expect(flashes_at(t0 + 2 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(1);
+		expect(flashes_at(t0 + kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(0, "the overview");
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(0, "nor 3 s on");
+		// SHIFT + SESSION's overview is `initParameterSelection` then `blinkShortcuts`: a flash at once, the next 3 s on.
+		using deluge::ui::shell::ButtonId;
+		uint32_t ms = diff::kFirstFrameMs + 1000;
+		side.feed(diff::Step::press(ButtonId::Shift, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Session, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Session, false), ++ms);
+		side.feed(diff::Step::press(ButtonId::Shift, false), ++ms);
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 60, kInterpolationX, kInterpolationY)).to_equal(1, "SHIFT+SESSION");
+		expect(flashes_at(t0 + 3 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(0, "a new phase");
+		expect(flashes_at(t0 + 3 * kToggleFlashMs + 60, kInterpolationX, kInterpolationY)).to_equal(1);
 	});
 
 	// `main`'s SELECT push opens the menu through `initParameterSelection`, whose `resetShortcutBlinking` unsets the
@@ -2180,6 +2189,46 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind, "SELECT opened the menu");
 		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
 		expect(flashes_at(t0)).to_equal(0, "under the menu");
+		expect(flashes_at(t0 + kToggleFlashMs)).to_equal(0);
+		expect(flashes_at(t0 + 2 * kToggleFlashMs)).to_equal(0);
+		shellHostUI.closeNow();
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 10)).to_equal(1, "the menu closed");
+	});
+
+	// The menu SELECT opened moving onto a param: `main`'s `selectAutomationViewParameter` puts the view on the
+	// param's lane and starts no blink, so the toggles stay dark until the menu closes.
+	it("flashes no interpolation shortcut as the menu SELECT opened moves onto a param, as main's does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		const auto flashes_at = [](uint32_t now) {
+			deluge::ui::test::GridRig g;
+			g.begin_tick(now);
+			automation_scene().render_grid(g.frame);
+			return static_cast<int>(
+			    std::ranges::count_if(g.flashes.flashes(), [](const deluge::ui::widgets::grid::PadFlash& f) {
+				    return f.x == deluge::ui::scenes::automation::kInterpolationX
+				           && f.y == deluge::ui::scenes::automation::kInterpolationY;
+			    }));
+		};
+		using deluge::ui::scenes::automation::kToggleFlashMs;
+		const std::optional<deluge::project::PluginParam> param = getCurrentClip()->selectedParam;
+		expect(param.has_value()).to_be_true();
+		if (!param) {
+			return;
+		}
+		uint32_t ms = diff::kFirstFrameMs + 1000;
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind, "SELECT opened the menu");
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Overview));
+		// The menu's move onto a param reaches the view through its glue's `automation_select_param`.
+		automation_select_param(*param, true);
+		expect(static_cast<int>(automation_scene().mode()))
+		    .to_equal(static_cast<int>(Mode::Param), "the menu's param shown under it");
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		expect(flashes_at(t0)).to_equal(0, "under the menu, on its param");
 		expect(flashes_at(t0 + kToggleFlashMs)).to_equal(0);
 		expect(flashes_at(t0 + 2 * kToggleFlashMs)).to_equal(0);
 		shellHostUI.closeNow();
@@ -2290,7 +2339,12 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		for (auto& row : PadLEDs::image) {
 			std::fill_n(row, kDisplayWidth, kLeft);
 		}
+		(void)deluge::base::notify::dirty().drain();
 		root().scrollFinished();
+		const deluge::base::notify::DirtySet asked = deluge::base::notify::dirty().drain();
+		expect(asked.has(deluge::base::notify::Dirty::GridMain)).to_be_true("the main pads asked for");
+		expect(asked.has(deluge::base::notify::Dirty::GridSidebar))
+		    .to_be_false("not the sidebar, as main's uiNeedsRendering(root, 0xFFFFFFFF, 0)");
 		expect(isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)).to_be_false("out of the scroll's mode");
 		size_t left = 0;
 		for (const auto& row : PadLEDs::image) {
@@ -2328,6 +2382,16 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		(void)shellHostUI.verticalEncoderAction(2);
 		const deluge::base::notify::DirtySet asked = deluge::base::notify::dirty().drain();
 		expect(asked.has(deluge::base::notify::Dirty::GridSidebar)).to_be_true("the audition column drawn again");
+		// The next frame's audition column: the held pad's row, scrolled 2 up from row 3, lit purple as `main`'s
+		// sidebar draws an auditioned row, and the row it left dark.
+		deluge::ui::test::GridRig g;
+		g.begin_tick(shellRuntime().nowMs() + 1000);
+		automation_scene().render_grid(g.frame);
+		constexpr uint8_t kAuditionColumn = kDisplayWidth + 1;
+		const RGB at5 = g.grid.at(kAuditionColumn, 5);
+		const RGB at7 = g.grid.at(kAuditionColumn, 7);
+		expect(std::array{at5.r, at5.g, at5.b}).to_equal(std::array<uint8_t, 3>{128, 0, 128}, "(17,5) purple");
+		expect(std::array{at7.r, at7.g, at7.b}).to_equal(std::array<uint8_t, 3>{0, 0, 0}, "(17,7) dark");
 		shellHostUI.closeNow();
 	});
 

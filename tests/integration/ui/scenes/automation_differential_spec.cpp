@@ -496,6 +496,18 @@ describe automation_differential("scenes/automation the automation view against 
 			expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview after the mute press");
 			const ::Drum* const after = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			expect(after).not_().to_equal(before, "the mute press selects the other drum");
+			// `main`'s `handleMutePadAction` runs `initParameterSelection` and no `blinkShortcuts`: dark.
+			const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+			for (const uint32_t at : {t0, t0 + 3000}) {
+				deluge::ui::test::GridRig g;
+				g.begin_tick(at);
+				RootRun::scene().render_grid(g.frame);
+				expect(std::ranges::count_if(g.flashes.flashes(),
+				                             [](const deluge::ui::widgets::grid::PadFlash& f) {
+					                             return f.x == kInterpolationX && f.y == kInterpolationY;
+				                             }))
+				    .to_equal(0, "no interpolation flash after the mute press's drum change");
+			}
 		}
 
 		am::Rig rig{K::KIT};
@@ -548,6 +560,34 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.up(kAudition, other).pad(kLpfX, kLpfY));
 		expect(run.last.model).to_contain(std::string{" mode=p "}, "the next selection");
 		expect(interpolation_flashes_at(t0 + 6000)).to_equal(1, "the selection flashes it");
+	});
+
+	// Interpolation turned on while the drum change has its blink unset: `main`'s `toggleAutomationInterpolation` runs
+	// `blinkInterpolationShortcut`, which flashes it at once.
+	it("flashes the interpolation shortcut at once as it is turned on after a drum change, as main does", _ {
+		const auto interpolation_flashes_at = [](uint32_t now) {
+			deluge::ui::test::GridRig g;
+			g.begin_tick(now);
+			RootRun::scene().render_grid(g.frame);
+			return static_cast<int>(
+			    std::ranges::count_if(g.flashes.flashes(), [](const deluge::ui::widgets::grid::PadFlash& f) {
+				    return f.x == kInterpolationX && f.y == kInterpolationY;
+			    }));
+		};
+		const uint8_t other = note_row(K::KIT, 1);
+		RootRun run{K::KIT};
+		run.feed(editor(K::KIT));
+		run.feed(Steps{}.down(kAudition, other));
+		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
+		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+		expect(interpolation_flashes_at(t0)).to_equal(0, "dark after the drum change");
+		run.feed(Steps{}.up(kAudition, other).hold(ButtonId::Shift).pad(kInterpolationX, kInterpolationY));
+		expect(RootRun::scene().interpolation()).to_be_false("SHIFT and its shortcut turned it off");
+		run.feed(Steps{}.pad(kInterpolationX, kInterpolationY).release(ButtonId::Shift));
+		expect(RootRun::scene().interpolation()).to_be_true("and on again");
+		expect(interpolation_flashes_at(t0 + 10)).to_equal(1, "a flash at once");
+		expect(interpolation_flashes_at(t0 + 20)).to_equal(0);
+		expect(interpolation_flashes_at(t0 + 3010)).to_equal(1, "the next 3 s on");
 	});
 
 	// Back into the note editor on a pitch with no row (the clip view's rows scrolled under the selected pad row):

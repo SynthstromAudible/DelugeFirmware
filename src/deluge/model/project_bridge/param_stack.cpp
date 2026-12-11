@@ -44,6 +44,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/clip_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
@@ -489,6 +490,24 @@ bool expression_set_missing(::Song& song, const project::ParamAddress& address) 
 	return summary == nullptr || summary->paramCollection == nullptr;
 }
 
+namespace {
+
+/// The player of @p timeline, an instrument clip its instrument plays, bound to it again: the sets it plays then
+/// include one the clip has just made.
+void bind_clip_player(::TimelineCounter* timeline) {
+	auto* const clip = static_cast<::Clip*>(timeline);
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+		return;
+	}
+	auto* const instrument_clip = static_cast<::InstrumentClip*>(clip);
+	players::ClipPlayer& player = static_cast<::Instrument*>(clip->output)->clip_player();
+	if (player.clip() == instrument_clip) {
+		player.bind(instrument_clip);
+	}
+}
+
+} // namespace
+
 std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held) {
 	if (address.space != project::ParamSpace::EXPRESSION) {
 		return std::nullopt;
@@ -501,9 +520,14 @@ std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddres
 	}
 	ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
 	const bool before = summary->paramCollection != nullptr;
-	if (held && !before
-	    && !holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
-		return std::nullopt;
+	if (held && !before) {
+		if (!holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
+			return std::nullopt;
+		}
+		// The player of the clip takes the set now, before the edit's writes (a redo's included): it then plays them at
+		// once, as `main`'s `AutoParam::setValueForRegion` sets the lane's value, where a bind left to the next block
+		// would drop them and start the set at the clip's position.
+		bind_clip_player(holding.timeline);
 	}
 	if (!held && before && !summary->containsAutomation()) {
 		holding.manager->dropExpressionParamSet();

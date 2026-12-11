@@ -114,6 +114,7 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 		editor->middle_y = kept_middle;
 	}
 	restart_blink();
+	blink_shortcuts();
 	return repainted();
 }
 
@@ -136,9 +137,8 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 	if (!on || !opens) {
 		return handled();
 	}
-	to_overview();
 	// `main`'s `initParameterSelection` unsets the toggles' blink timers, and no `blinkShortcuts` follows the push.
-	toggle_blinks_off_ = true;
+	to_overview();
 	Result r = repainted();
 	if (ports_->transport != nullptr && ports_->transport->recording() == bind::TransportRecording::ARRANGEMENT) {
 		(void)r.actions.push_back(

@@ -1347,11 +1347,6 @@ inline bool ported(const LedgerCase& lc) {
 	return lc.task <= kPortedThrough;
 }
 
-/// @brief The ledger row of the instrument clip's sidebar: its mute and audition columns, which the frozen frames of
-///        the scene's cases in the instrument clip contexts take from legacy's run, and which the scene draws
-///        unmasked.
-constexpr uint16_t kClipSidebarRow = 125;
-
 /// @brief The ledger row a CV clip's param editor screen stands for: `next`'s legacy draws it blank for an expression
 ///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
 constexpr uint16_t kCvEditorScreenRow = 218;
@@ -1377,24 +1372,6 @@ inline diff::Mask mask_of(const LedgerCase& lc) {
 		mask.oled_when = " mode=p ";
 	}
 	return mask;
-}
-
-/// @brief The instrument clip sidebar's pads in @p lc's frames: its mute and audition columns in an instrument clip
-///        context, and in the arrangement's song only while the view is on its synth clip (an undo from the arranger
-///        opens it there, as legacy and `main` do); none elsewhere.
-inline diff::Mask clip_sidebar_pads(const LedgerCase& lc) {
-	diff::Mask pads;
-	const bool arrangement = lc.song == K::ARRANGEMENT;
-	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW || arrangement) {
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			pads.mask_pad(kMute, y, kClipSidebarRow);
-			pads.mask_pad(kAudition, y, kClipSidebarRow);
-		}
-		if (arrangement) {
-			pads.pads_when = " ctx=synth ";
-		}
-	}
-	return pads;
 }
 
 /// @brief A case's name for one run: stopped or playing.

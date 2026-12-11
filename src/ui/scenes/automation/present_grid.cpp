@@ -250,10 +250,10 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 
 	// The toggles' shortcuts, as legacy's `blinkShortcuts`: interpolation's while it is on, outside the note editor;
 	// pad selection's while the editor is in it.
-	flash_every(frame, !toggle_blinks_off_ && interpolation_ && mode() != Mode::Note, interpolation_flash_ms_,
+	flash_every(frame, !interpolation_blink_off_ && interpolation_ && mode() != Mode::Note, interpolation_flash_ms_,
 	            kInterpolationX, kInterpolationY);
-	flash_every(frame, !toggle_blinks_off_ && pad_selection_mode_ && mode() == Mode::Param, pad_selection_flash_ms_,
-	            kPadSelectionX, kPadSelectionY);
+	flash_every(frame, !pad_selection_blink_off_ && pad_selection_mode_ && mode() == Mode::Param,
+	            pad_selection_flash_ms_, kPadSelectionX, kPadSelectionY);
 
 	// The selected param's shortcut blinks while its lane shows.
 	const bind::AutomationFacts* f = facts();

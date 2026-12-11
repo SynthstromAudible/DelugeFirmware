@@ -116,6 +116,8 @@ void AutomationScene::reset() {
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
 	stop_toggle_blinks();
+	interpolation_blink_off_ = false;
+	pad_selection_blink_off_ = false;
 	row_blink_.reset();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
@@ -194,6 +196,8 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		}
 		break;
 	}
+	// `main`'s opening ends in `focusRegained`, whose `blinkShortcuts` sets the toggles' blinks going.
+	blink_shortcuts();
 	// The root takes note edits for the editor it opened on.
 	if (services::NoteEditSession* s = edit_session()) {
 		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
@@ -299,7 +303,15 @@ void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
 	blink_fired_step_ = UINT32_MAX;
 	pad_selection_flash_ms_.reset();
-	toggle_blinks_off_ = false;
+}
+
+void AutomationScene::blink_shortcuts() {
+	if (interpolation_blink_off_) {
+		interpolation_flash_ms_.reset();
+		interpolation_blink_off_ = false;
+	}
+	pad_selection_flash_ms_.reset();
+	pad_selection_blink_off_ = false;
 }
 
 bind::LaneWindow AutomationScene::window() const {
@@ -328,8 +340,9 @@ void AutomationScene::select(project::ParamTarget target, std::optional<bind::Sh
 	}
 	refresh();
 	// `main`'s `handleParameterSelection` restarts the shortcut's blink on every selection, the lane already shown
-	// included.
+	// included, and sets the toggles' blinks going.
 	restart_blink();
+	blink_shortcuts();
 }
 
 void AutomationScene::to_overview() {
@@ -343,8 +356,11 @@ void AutomationScene::to_overview() {
 	}
 	editor_ = Overview{};
 	pad_selection_mode_ = false;
-	// `main`'s `initParameterSelection` resets every shortcut blink, the interpolation flash's phase included.
+	// `main`'s `initParameterSelection` resets every shortcut blink and unsets the toggles' timers: they stay dark
+	// until a `blinkShortcuts` (`blink_shortcuts`) or the toggle starts them again.
 	reset_shortcut_blinking();
+	interpolation_blink_off_ = true;
+	pad_selection_blink_off_ = true;
 	refresh();
 }
 
@@ -484,6 +500,7 @@ void AutomationScene::on_resume() {
 	row_blink_.reset();
 	restart_blink();
 	stop_toggle_blinks();
+	blink_shortcuts();
 	refresh();
 	make_selected_row();
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
@@ -559,9 +576,15 @@ void AutomationScene::navigation_restored() {
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
-	// gesture left them.
-	held_screen_.reset();
-	rings_by_input_ = true;
+	// gesture left them. MIDI reaches the scene only for learning, never as the view's input (`main`'s learned CC
+	// writes its param from outside the view), so a held screen stays through it.
+	using Kind = UiEvent::Kind;
+	const bool midi = event.kind == Kind::MidiNoteOn || event.kind == Kind::MidiCc
+	                  || event.kind == Kind::MidiProgramChange || event.kind == Kind::MidiPitchBend;
+	if (!midi) {
+		held_screen_.reset();
+		rings_by_input_ = true;
+	}
 	follow_model();
 	Result r = Result::unhandled();
 	switch (event.kind) {
@@ -702,6 +725,7 @@ Result AutomationScene::open_cc_rename() {
 		// flash afresh, and the knobs' indicators and the mod LEDs are set again.
 		restart_blink();
 		stop_toggle_blinks();
+		blink_shortcuts();
 		if (ports_->automation_selection != nullptr) {
 			ports_->automation_selection->view_resumed();
 		}
@@ -744,6 +768,7 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 		return handled();
 	}
 	to_overview();
+	blink_shortcuts();
 	// `main`'s view changes the type; LOAD browses no presets outside its hold.
 	track_ops_.type_button(*context_.clip, kind, false);
 	refresh();
@@ -886,6 +911,7 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 				end_note_presses(ctx);
 			}
 			to_overview();
+			blink_shortcuts();
 			return repainted();
 		}
 		if (!on) {
@@ -927,6 +953,7 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		}
 		refresh();
 		to_overview();
+		blink_shortcuts();
 		return repainted();
 	default:
 		return Result::unhandled();
