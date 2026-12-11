@@ -109,14 +109,33 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		// CC) shows its starting value.
 		return;
 	}
-	// `main`'s view sets the rings each time its screen draws while it is current (`renderOLED` →
-	// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so a range's
-	// two ends give way to the knobs' value here. Under a menu its screen does not draw; the automation timer moves
-	// the rings there.
-	show_lane_knobs(true);
-	const bind::ParamLabel label = f->label(*address);
-	const bool automated = lane->automated;
-	const bind::ValueText value = shown_value(*address);
+	// While a pad or range is held the screen and the rings stay as the scene's own input last left them, whatever
+	// writes the lane meanwhile.
+	const services::NoteEditSession* s = session();
+	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	if (!held || !held_screen_) {
+		// `main`'s view sets the rings each time its screen draws while it is current (`renderOLED` →
+		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so a range's
+		// two ends give way to the knobs' value here. Under a menu its screen does not draw; the automation timer
+		// moves the rings there.
+		show_lane_knobs(true);
+		held_screen_ = ParamScreen{.value = shown_value(*address), .automated = lane->automated};
+	}
+	draw_param_screen(frame, *address, *held_screen_);
+	if (!held) {
+		held_screen_.reset();
+	}
+}
+
+void AutomationScene::draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
+                                        const ParamScreen& screen) const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	const bind::ParamLabel label = f->label(address);
+	const bool automated = screen.automated;
+	const bind::ValueText& value = screen.value;
 	views::oled::value_editor(frame,
 	                          {.screen = views::oled::ValueEditor::Param{
 	                               .name = label.name,

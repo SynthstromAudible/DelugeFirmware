@@ -809,6 +809,38 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(run.popups).to_equal(std::string{"popup No automation to copy\npopup No automation to paste\n"});
 	});
 
+	// `main`'s screen and rings follow a write from outside the editor (a learned CC) only through
+	// `displayAutomation`, which a held pad or range gates (`UI_MODE_NOTES_PRESSED`): both stay on the press's value
+	// until the hold ends, and show the written value from then.
+	it("keeps the screen and both rings on a held pad's or range's value through a write from outside, until the "
+	   "hold ends",
+	   _ {
+		const auto rings = [] {
+			return std::format("{} {}", indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]);
+		};
+		for (const bool two : {false, true}) {
+			const std::string what = two ? "range" : "pad";
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.feed(two ? Steps{}.down(kRangeFirstX, kRangeFirstY).down(kRangeSecondX, kRangeSecondY)
+			             : Steps{}.down(4, 2));
+			run.settle();
+			const std::string held_oled = run.last.oled;
+			const std::string held_rings = rings();
+			const std::optional<int32_t> knob = deluge::gui::shell_host::automation_facts().shown_knob(lpf());
+			expect(knob.has_value()).to_be_true(what);
+			deluge::gui::shell_host::automation_edits().write_at_knobs(lpf(), knob.value_or(0) > 0 ? -60 : 60);
+			run.settle();
+			expect(run.last.oled).to_equal(held_oled, what + ": the screen while held");
+			expect(rings()).to_equal(held_rings, what + ": the rings while held");
+			run.settle(100);
+			expect(run.last.oled).to_equal(held_oled, what + ": the screen a while on");
+			run.feed(two ? Steps{}.up(kRangeSecondX, kRangeSecondY).up(kRangeFirstX, kRangeFirstY) : Steps{}.up(4, 2));
+			run.settle();
+			expect(run.last.oled).not_().to_equal(held_oled, what + ": the written value once let go");
+		}
+	});
+
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
 		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kCc74X, kCc74Y));

@@ -215,6 +215,8 @@ public:
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
 	void on_resume() override;
+	/// @brief A change other than a param's write (the transport's, a clip's) draws a held press's screen afresh.
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	/// @brief RECORD's hold and the record-arming view end with the view: the root that comes next times its own.
 	void on_exit() override;
 	/// @brief The next deadline: KIT's alert blink ending, and in the arrangement context the record-arming view's
@@ -529,6 +531,18 @@ private:
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;
+	/// @brief The param editor's screen's value and automation status.
+	struct ParamScreen {
+		bind::ValueText value;
+		bool automated = false;
+	};
+	/// The held press's screen, kept until the scene's own next input, a change other than a param's write, or the
+	/// hold's end: `main` draws a write from outside (a learned CC) only through `displayAutomation`, which a held pad
+	/// gates, so the screen and both rings stay on the press's value through it.
+	std::optional<ParamScreen> held_screen_;
+	/// @brief The param editor's three lines for @p address's lane, showing @p screen.
+	void draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
+	                       const ParamScreen& screen) const;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
 	/// Whether the toggles' shortcuts flash not at all until the view's focus comes back or its shortcuts blink again:

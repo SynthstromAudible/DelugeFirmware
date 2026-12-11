@@ -111,6 +111,7 @@ void AutomationScene::reset() {
 	pad_selection_mode_ = false;
 	menu_view_ = false;
 	x_holding_ = false;
+	held_screen_.reset();
 	// A zoom held at the clip's maximum is held on a clock a fresh start may begin again.
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
@@ -149,6 +150,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
                            const project::Song* model) {
 	model_ = model;
 	x_holding_ = false;
+	held_screen_.reset();
 	// Fold presses left from the last visit are stale.
 	end_fold_presses();
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
@@ -458,6 +460,22 @@ void AutomationScene::on_exit() {
 	arming_follows(was);
 }
 
+void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	using base::notify::Dirty;
+	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
+	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
+	// was through a write, and through the redraws a write asks for.
+	constexpr std::array kWriteOnly{Dirty::GridMain, Dirty::GridSidebar, Dirty::Oled, Dirty::ParamAutomation,
+	                                Dirty::ModTarget};
+	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
+		const auto fact = static_cast<Dirty>(i);
+		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
+			held_screen_.reset();
+			return;
+		}
+	}
+}
+
 void AutomationScene::on_resume() {
 	// Back over the view, as `main`'s focus coming back (`focusRegained` → `blinkShortcuts`, every blink flag cleared
 	// first): the selected param's shortcut blinks afresh, the note editor's row blinks afresh, on, the toggles'
@@ -539,6 +557,8 @@ void AutomationScene::navigation_restored() {
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
+	// The scene's own input may move a held press's screen: the next draw reads it again.
+	held_screen_.reset();
 	follow_model();
 	Result r = Result::unhandled();
 	switch (event.kind) {
