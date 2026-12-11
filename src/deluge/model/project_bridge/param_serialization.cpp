@@ -366,9 +366,15 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		const deluge::plugin::ParamInfo* destination =
 		    deluge::plugin::find_param(deluge::instruments::classic::kParams, cable.route.destination);
 		out.writeAttribute("destination", destination != nullptr ? destination->file_name.data() : "none");
-		out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
-		// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
-		writeLaneMember(out, "amount", laneOf(cableDepths, cables[cable.record]), writeAutomation, nullptr, true);
+		if (cable.absent) {
+			// A route a clip lost while cables still control its depth: no cable, no amount (#5425's form)
+			out.writeAttribute("absent", "1");
+		}
+		else {
+			out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
+			// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
+			writeLaneMember(out, "amount", laneOf(cableDepths, cables[cable.record]), writeAutomation, nullptr, true);
+		}
 
 		// The cables controlling this one's depth, each with its own polarity.
 		if (!cable.depth_controllers.empty()) {

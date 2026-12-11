@@ -147,7 +147,7 @@ void rebase(DocAutoParam& lane, int32_t baseline) {
 
 /// @brief Take into @p out each baseline @p set holds that @p out has none of yet: a param's, a route's (its amount and
 /// polarity) and a CC's, each its lane's value as read (over baseline 0).
-void take_from(const DocParamManager& set, DocBaselines& out) {
+void take_from(const DocParamManager& set, DocBaselines& out, CableDepthOf depth_of) {
 	for (const std::optional<DocParamSet>& block : set.engine_params) {
 		if (!block.has_value()) {
 			continue;
@@ -159,7 +159,10 @@ void take_from(const DocParamManager& set, DocBaselines& out) {
 		}
 	}
 	for (const DocCableDepth& depth : set.cable_depths) {
-		const auto cable = std::ranges::find(set.cables, depth.depth, &DocCable::depth);
+		// The cable list names a cable by the runtime's word, its depth lanes by the depth id
+		const auto cable = std::ranges::find_if(set.cables, [&](const DocCable& entry) {
+			return (depth_of != nullptr ? depth_of(entry.depth) : entry.depth) == depth.depth;
+		});
 		const uint8_t polarity = cable != set.cables.end() ? cable->polarity : RouteBaseline{}.polarity;
 		out.routes.try_emplace(depth.depth, RouteBaseline{.amount = base_value(0, depth.amount), .polarity = polarity});
 	}
@@ -239,15 +242,21 @@ void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named,
 	for (const auto& [owner, sets] : owners_of(song)) {
 		DocBaselines& baselines = song.baselines.by_owner[owner];
 		if (const auto tables = named.find(owner); tables != named.end()) {
-			RouteTake take{.routes_named = tables->second.routes,
+			// With no route table the first sets' cables make the routes, polarities included (#5425's
+			// bindPatchCablePresets): a polarity table alone names none
+			const bool routes_named = tables->second.routes;
+			if (!routes_named) {
+				baselines.routes.clear();
+			}
+			RouteTake take{.routes_named = routes_named,
 			               .ccs_named = tables->second.ccs,
 			               .depth_of = depth_of,
 			               .amounts = {},
-			               .polarities = tables->second.polarities};
+			               .polarities = routes_named ? tables->second.polarities : std::vector<plugin::ParamId>{}};
 			sets.each([&](const DocParamManager& set) { take_named_from(set, baselines, take); });
 		}
 		else {
-			sets.each([&](const DocParamManager& set) { take_from(set, baselines); });
+			sets.each([&](const DocParamManager& set) { take_from(set, baselines, depth_of); });
 		}
 		sets.each([&](DocParamManager& set) { rebase_set(set, baselines); });
 	}

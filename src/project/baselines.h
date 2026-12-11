@@ -94,7 +94,7 @@ using CableDepthOf = plugin::ParamId (*)(plugin::ParamId cable);
 /// the route (its cable's, found through @p depth_of).
 /// @param song     The song, as read.
 /// @param named    Each owner's tables, for a file that names its baselines in part.
-/// @param depth_of How a set's cable list names a cable's depth; needed with @p named.
+/// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
 void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
 
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves

@@ -284,7 +284,8 @@ void MIDIInstrument::readPresetCcValues(Deserializer& reader) {
 	std::ranges::sort(presetCcValues_);
 }
 
-void MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
+std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
+	std::vector<std::pair<uint8_t, int32_t>> given;
 	for (const auto& [cc, value] : presetCcValues_) {
 		if (ccs.params.getParamFromCC(cc) != nullptr) {
 			continue; // the clip's own value stays
@@ -292,7 +293,7 @@ void MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
 		std::vector<deluge::project::DocMidiParam>* list = ccs.domMidi();
 		if (list == nullptr) {
 			D_PRINTLN("MIDI clip's CC collection reads no model list: preset CCs not given"); // a missed bind
-			return;
+			return given;
 		}
 		// The model's list is what the collection reads: the lane is made there, an offset from the CC's baseline
 		const auto at = std::ranges::lower_bound(*list, cc, {}, &deluge::project::DocMidiParam::cc);
@@ -301,8 +302,10 @@ void MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
 			entry.param.clip_offset = int64_t{value} - ccs.baselineOf(cc);
 			list->insert(at, std::move(entry));
 		}
+		given.emplace_back(cc, value);
 		ccs.takeListAdditions();
 	}
+	return given;
 }
 
 void MIDIInstrument::monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) {

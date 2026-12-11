@@ -152,6 +152,23 @@ describe param_codec("a param element read into a store", ${
 		}
 	});
 
+	it("passes over a layered patched group outside a sound, as the engine does", _ {
+		// Only a sound has patched params: a kit's or audio track's `layeredPatchedParams` is not read
+		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = std::nullopt,
+		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = nullptr};
+		DocParamManager store = new_store(read);
+		const int32_t start = base_value(0, *store.findEngineParam(gp::kVolume));
+		(void)decode_params(element_of(R"(<kitParams><layeredPatchedParams volume="1:00000005"/></kitParams>)", "kitParams"),
+		                    read, store)
+		    .value();
+		expect(base_value(0, *store.findEngineParam(gp::kVolume))).to_equal(start);
+		(void)decode_params(
+		    element_of(R"(<kitParams><layeredUnpatchedParams volume="1:00000007"/></kitParams>)", "kitParams"), read,
+		    store)
+		    .value();
+		expect(base_value(0, *store.findEngineParam(gp::kVolume))).to_equal(7);
+	});
+
 	it("reads a plain attribute holding a layered string, and our JSON's layered lane", _ {
 		DocParamManager store = sound_store(R"(<soundParams portamento="1:00000009"/>)", "soundParams", false);
 		expect(base_of(store, ip::kPortamento)).to_equal(9);

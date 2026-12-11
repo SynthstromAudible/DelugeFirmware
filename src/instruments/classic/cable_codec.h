@@ -82,6 +82,9 @@ struct EncodedCable {
 	CableRoute route;
 	Polarity polarity{Polarity::Bipolar};
 	size_t record{};
+	/// The route has no cable of its own (#5425's `absent="1"`): only the cables controlling its depth are written,
+	/// and `record` names its first controller.
+	bool absent{false};
 	struct Controller {
 		PatchSource source{PatchSource::None};
 		Polarity polarity{Polarity::Bipolar};
@@ -91,8 +94,8 @@ struct EncodedCable {
 };
 
 /// @brief The cables a `patchCables` node holds, in the records' order: each cable to a param, followed by the cables
-/// whose destination is its depth, in the records' order. A depth cable is written only beneath the cable it controls,
-/// so one whose cable is absent is not written.
+/// whose destination is its depth, in the records' order. A depth cable whose cable is absent (#5425's `absent="1"`)
+/// is written beneath its route, marked absent, where the first of its route's controllers is.
 /// @param records The clip's cables in the order the save walks them (their `amount` is not read).
 [[nodiscard]] std::vector<EncodedCable> encode_cables(std::span<const CableState> records);
 

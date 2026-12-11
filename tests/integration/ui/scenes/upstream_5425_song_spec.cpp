@@ -768,6 +768,47 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
 	});
 
+	it("takes a route's polarity from its cable in a song saved before layers", _ {
+		// The cables song as a firmware before layers saves it: plain amounts, no layered stamp (its tables and
+		// layered groups are passed over)
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		xml = replaced(xml, 0, R"(earliestCompatibleFirmware="c1.4.0")", R"(earliestCompatibleFirmware="4.1.0-alpha")");
+		for (std::size_t at = xml.find(R"(amountLayered="1:)"); at != std::string::npos;
+		     at = xml.find(R"(amountLayered="1:)", at)) {
+			xml.replace(at, std::string_view{R"(amountLayered="1:)"}.size(), R"(amount="0x)");
+		}
+		const LoadedSynth loaded = load_synth(xml);
+		expect(loaded.song).not_().to_be_null();
+		if (loaded.song == nullptr) {
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {268435456, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+	});
+
+	it("keeps an absent route's depth curves through our own save and load", _ {
+		const LoadedSynth loaded = load_synth(fixture("CABLES_LAYERED.XML"));
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		Song* again = spec::load_song(spec::saved_json(*loaded.song), deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		const std::vector<Clip*> clips = clips_of(*again, spec::first_synth(*again));
+		expect(clips.size()).to_equal(std::size_t{2});
+		if (clips.size() != 2) {
+			return;
+		}
+		const project::OwnerId owner = owner_of(*spec::first_synth(*again));
+		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		expect(depths_of(*again, owner, clips[1]->id())).to_equal(depths);
+		expect(clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+	});
+
 	it("takes the first clip's routes when the song names none", _ {
 		std::string xml = fixture("CABLES_LAYERED.XML");
 		const std::size_t table = find_element(xml, "presetPatchCables");
@@ -784,6 +825,24 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
 		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
 		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
+	});
+
+	it("takes the first clip's polarities over a polarity table when the song names no routes", _ {
+		// #5425's bindPatchCablePresets: with no cable table the first bound clip's cables replace the route table,
+		// polarities included, and a route the polarity table alone names is none
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		const std::size_t table = find_element(xml, "presetPatchCables");
+		xml.erase(table, xml.find("/>", table) + 2 - table);
+		const std::size_t polarities = find_element(xml, "presetPatchCablePolarities");
+		xml = replaced(xml, polarities, R"(pitch.lfo1="unipolar")", R"(pitch.lfo1="bipolar" pan.lfo1="unipolar")");
+		const LoadedSynth loaded = load_synth(xml);
+		expect(loaded.song).not_().to_be_null();
+		if (loaded.song == nullptr) {
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {268435456, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
 	});
 
 	it("makes a route a table leaves out 0, with the first clip's polarity", _ {

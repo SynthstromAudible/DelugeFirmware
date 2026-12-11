@@ -22,6 +22,8 @@
 #include "modulation/midi/midi_param_vector.h"
 #include "modulation/params/param_collection.h"
 #include <memory>
+#include <span>
+#include <utility>
 #include <vector>
 
 class Clip;
@@ -53,6 +55,12 @@ public:
 	/// @brief A load read a CC lane into this collection: the next playback start that can send sends each automated
 	///        CC, changed or not (#5425's: what an external synth last received is unknown).
 	void noteLaneRead() { unsentSinceLoad_ = true; }
+	/// @brief Whether the next playback start that can send sends every automated CC (noteLaneRead()).
+	[[nodiscard]] bool sendsEveryValueAtNextStart() const { return unsentSinceLoad_; }
+	/// @brief Take away the lanes a preset gave (@p given: each CC and the value it was given) that still hold what
+	///        they were given (no nodes, the same value): the clip is leaving the preset they came with. A lane edited
+	///        since is the clip's own and stays.
+	void withdrawPresetValues(std::span<const std::pair<uint8_t, int32_t>> given);
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override;
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,

@@ -50,10 +50,21 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		expect(encoded[1].depth_controllers.empty()).to_equal(true);
 	});
 
-	it("writes no depth cable whose cable is absent", _ {
+	it("writes a depth cable whose cable is absent beneath its route, marked absent", _ {
+		// #5425's absent route: a clip lost the cable while cables still control its depth
 		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, param::kLpfFrequency);
-		const std::vector<CableState> records{{PatchSource::X, depth, Polarity::Bipolar, nullptr}};
-		expect(encode_cables(records).empty()).to_equal(true);
+		const std::vector<CableState> records{{PatchSource::Velocity, param::kVolume, Polarity::Unipolar, nullptr},
+		                                      {PatchSource::X, depth, Polarity::Bipolar, nullptr},
+		                                      {PatchSource::Y, depth, Polarity::Unipolar, nullptr}};
+		const std::vector<EncodedCable> encoded = encode_cables(records);
+		expect(encoded.size()).to_equal(size_t{2});
+		if (encoded.size() == 2) {
+			expect(encoded[0].absent).to_equal(false);
+			expect(encoded[1].route).to_equal(CableRoute{PatchSource::Envelope0, param::kLpfFrequency});
+			expect(encoded[1].absent).to_equal(true);
+			expect(encoded[1].depth_controllers.size()).to_equal(size_t{2});
+			expect(encoded[1].depth_controllers[1].record).to_equal(size_t{2});
+		}
 	});
 
 	it("reads cables and the cables controlling their depth, each with its own polarity", _ {

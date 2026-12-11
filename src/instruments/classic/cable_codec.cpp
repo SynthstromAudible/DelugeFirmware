@@ -158,18 +158,44 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 }
 
 std::vector<EncodedCable> encode_cables(std::span<const CableState> records) {
+	const auto controllers_of = [&](plugin::ParamId depth, EncodedCable& encoded) {
+		for (size_t d = 0; d < records.size(); ++d) {
+			if (records[d].destination == depth) {
+				encoded.depth_controllers.push_back(
+				    {.source = records[d].source, .polarity = records[d].polarity, .record = d});
+			}
+		}
+	};
 	std::vector<EncodedCable> out;
 	for (size_t r = 0; r < records.size(); ++r) {
 		const CableState& cable = records[r];
 		if (is_cable_depth(cable.destination)) {
-			continue; // written beneath the cable whose depth it controls
-		}
-		EncodedCable encoded{.route = {cable.source, cable.destination}, .polarity = cable.polarity, .record = r};
-		const std::optional<plugin::ParamId> depth = cable_depth_id(cable.source, cable.destination);
-		for (size_t d = 0; depth && d < records.size(); ++d) {
-			if (records[d].destination == *depth) {
-				encoded.depth_controllers.push_back({records[d].source, records[d].polarity, d});
+			// Written beneath the cable whose depth it controls; a route with no cable of its own (absent) is written
+			// where its first controller is, marked absent
+			const bool has_cable = std::ranges::any_of(records, [&](const CableState& other) {
+				return !is_cable_depth(other.destination)
+				       && cable_depth_id(other.source, other.destination) == cable.destination;
+			});
+			const bool first = std::ranges::none_of(
+			    records.first(r), [&](const CableState& earlier) { return earlier.destination == cable.destination; });
+			if (const std::optional<CableRoute> route = cable_route(cable.destination); route && !has_cable && first) {
+				EncodedCable encoded{.route = *route,
+				                     .polarity = Polarity::Bipolar,
+				                     .record = r,
+				                     .absent = true,
+				                     .depth_controllers = {}};
+				controllers_of(cable.destination, encoded);
+				out.push_back(std::move(encoded));
 			}
+			continue;
+		}
+		EncodedCable encoded{.route = {.source = cable.source, .destination = cable.destination},
+		                     .polarity = cable.polarity,
+		                     .record = r,
+		                     .absent = false,
+		                     .depth_controllers = {}};
+		if (const std::optional<plugin::ParamId> depth = cable_depth_id(cable.source, cable.destination)) {
+			controllers_of(*depth, encoded);
 		}
 		out.push_back(std::move(encoded));
 	}

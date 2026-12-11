@@ -361,6 +361,36 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 		expect(values).to_equal(expected);
 	});
 
+	it("gives a browsed preset's CC values in place of the last preset's", _ {
+		// Browsing presets changes the clip's instrument each time: the values one preset gave go with it
+		Song* song = spec::load_song(replaced(fixture("MIDI_LAYERED.XML"), kFirstClipCcs, ""));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		spec::make_current(song);
+		InstrumentClip* clip = clips_of(*song, first_midi(*song)).front();
+		const auto browse = [&](std::string_view value) {
+			MIDIInstrument* preset =
+			    load_midi_preset(*song, replaced(fixture("MIDI/MIDI_LAYERED.XML"), R"(p1="536870912")",
+			                                     std::string{"p1=\""} + std::string{value} + "\""));
+			if (preset == nullptr) {
+				return Error::FILE_CORRUPTED;
+			}
+			song->addOutput(preset);
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			return clip->changeInstrument(setupModelStackWithTimelineCounter(memory, song, clip), preset, nullptr,
+			                              InstrumentRemoval::NONE);
+		};
+		std::vector<std::optional<int32_t>> values;
+		for (std::string_view value : {"100000000", "900000000"}) {
+			expect(static_cast<int>(browse(value))).to_equal(static_cast<int>(Error::NONE));
+			values.push_back(cc_at(clip, 1, 0));
+		}
+		const std::vector<std::optional<int32_t>> expected{100000000, 900000000};
+		expect(values).to_equal(expected);
+	});
+
 	it("sends each automated CC at the first play after a load", _ {
 		Song* song = spec::load_song(fixture("MIDI_LAYERED.XML"));
 		expect(song).not_().to_be_null();
@@ -371,6 +401,23 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 		const std::vector<uint32_t> sent{sent_at_start(*song), sent_at_start(*song)};
 		const std::vector<uint32_t> expected{2, 0};
 		expect(sent).to_equal(expected);
+	});
+
+	it("keeps the first-play send in a copy of the CCs made before the first play", _ {
+		// A clip duplicated between the load and the first play sends its CCs at its first play too
+		Song* song = spec::load_song(fixture("MIDI_LAYERED.XML"));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		MIDIParamCollection* ccs = clips_of(*song, first_midi(*song)).front()->paramManager.getMIDIParamCollection();
+		expect(ccs).not_().to_be_null();
+		if (ccs == nullptr) {
+			return;
+		}
+		const MIDIParamCollection copy{*ccs};
+		expect(copy.sendsEveryValueAtNextStart()).to_equal(ccs->sendsEveryValueAtNextStart());
+		expect(copy.sendsEveryValueAtNextStart()).to_equal(true);
 	});
 
 	it("keeps the first-play send for a start that cannot send", _ {

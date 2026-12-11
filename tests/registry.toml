@@ -2916,7 +2916,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**",
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",

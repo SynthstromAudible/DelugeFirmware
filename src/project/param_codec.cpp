@@ -2,6 +2,7 @@
 
 #include "arp/element_names.h"
 #include "arp/params.h"
+#include "plugin/types/plugin_id.h"
 #include "project/automation_codec.h"
 #include "project/expression_names.h"
 #include "project/midi_command.h"
@@ -181,7 +182,9 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			continue;
 		}
 		if (key == kLayeredPatchedTag || key == kLayeredUnpatchedTag) {
-			if (!value.isMap()) {
+			// That group is a sound's alone: the engine passes over a kit's or audio track's
+			const bool is_sound = read.naming != nullptr && read.naming->plugin == plugin::kDelugeInstrument;
+			if (!value.isMap() || (key == kLayeredPatchedTag && !is_sound)) {
 				continue;
 			}
 			for (const auto& [member, leaf] : value.entries()) {

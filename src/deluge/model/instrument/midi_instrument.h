@@ -186,7 +186,8 @@ public:
 	/// @brief Give the CC lanes of @p ccs, a clip's this instrument now plays, the CC values its preset file named
 	///        (#5425's `presetMidiValues`): each CC the clip holds no lane of starts at the preset's value; one it
 	///        holds keeps its own. Made in the model's list the collection reads (none where it reads none).
-	void givePresetCcValues(MIDIParamCollection& ccs) const;
+	/// @return Each CC given a lane, with its value (for MIDIParamCollection::withdrawPresetValues()).
+	[[nodiscard]] std::vector<std::pair<uint8_t, int32_t>> givePresetCcValues(MIDIParamCollection& ccs) const;
 
 	/// @brief An expression change matters when the MIDI it sends moves: pitch bend's 14 bits, or the 7 bits of
 	///        aftertouch and the mod wheel.

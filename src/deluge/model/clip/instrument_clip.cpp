@@ -97,6 +97,7 @@
 #include <new>
 #include <optional>
 #include <ranges>
+#include <string_view>
 #include <utility>
 
 #include "model/project_bridge/topology_bridge.h"
@@ -1861,10 +1862,13 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 			}
 		}
 		if (MIDIParamCollection* ccs = paramManager.getMIDIParamCollection()) {
-			// The clip's lanes play over its new track's baselines, at the values they played, as at every bind
+			// The clip's lanes are framed to the track it is still bound to, at the values they play; the bind's
+			// topology refresh then moves them onto the new track's baselines, keeping those values. The last
+			// preset's values go, unless edited since, and the new one's are given.
 			deluge::bridge::rebase_to_owner(song->project, deluge::bridge::ParamOwnerKey{deluge::project::ClipId{id()}},
 			                                paramManager);
-			static_cast<MIDIInstrument*>(newInstrument)->givePresetCcValues(*ccs);
+			ccs->withdrawPresetValues(presetCcValuesGiven_);
+			presetCcValuesGiven_ = static_cast<MIDIInstrument*>(newInstrument)->givePresetCcValues(*ccs);
 		}
 	}
 	else if (newInstrument->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
@@ -3389,7 +3393,7 @@ expressionParam:
 				}
 				else if (!strcmp(tagName, "value") || !strcmp(tagName, "valueLayered")) {
 					// #5425's layered string (AutoParam::readFromFile reads either), with no pre-V3.2 conversion
-					const bool layered = tagName[5] != '\0';
+					const bool layered = std::string_view{tagName} == "valueLayered";
 					if (param) {
 
 						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)

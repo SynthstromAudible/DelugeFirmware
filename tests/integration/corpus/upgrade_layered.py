@@ -10,6 +10,10 @@ convert_layered scenario). For each song of tests/fixtures/upstream_5425 this co
 
 Usage:
     python3 tests/integration/corpus/upgrade_layered.py
+
+Gate upgrade-layered:
+    each song #5425's firmware saved (tests/fixtures/upstream_5425), converted by the upgrader through the firmware's
+    reader (the convert_layered scenario), must settle, save what it holds, and save what the song itself saves
 """
 
 import os
@@ -44,6 +48,17 @@ def with_drum_ids(xml: str) -> str:
     )
 
 
+# The clip a song opens on: view state, which a round trip (song_roundtrip) leaves out of what it saves
+_OPEN_CLIP = re.compile(
+    rb'"(?:beingEdited|selected)"\s*:\s*1\s*,?\s*|\b(?:beingEdited|selected)="1"\s*'
+)
+
+
+def opens_a_clip(document: bytes) -> bool:
+    """Whether a song names the clip it opens on."""
+    return _OPEN_CLIP.search(document) is not None
+
+
 def main() -> int:
     binary = str(driver.default_binary())
     tool = upgrade_run.build_tool()
@@ -70,7 +85,17 @@ def main() -> int:
                 )
                 failures += 1
                 continue
-            if digest != driver.save_digest(converted.read_bytes()):
+            if opens_a_clip((FIXTURES / name).read_bytes()) != opens_a_clip(
+                converted.read_bytes()
+            ):
+                print(
+                    f"UPGRADE-LAYERED FAIL {name}: the converted song does not open on the clip the song names"
+                )
+                failures += 1
+                continue
+            if digest != driver.save_digest(
+                _OPEN_CLIP.sub(b"", converted.read_bytes())
+            ):
                 print(
                     f"UPGRADE-LAYERED FAIL {name}: the converted song saves other than it holds"
                 )

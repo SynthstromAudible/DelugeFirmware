@@ -41,7 +41,7 @@ constexpr std::string_view kLayeredVersion = "1:";
 constexpr char kWideMarker = 'w';
 
 /// How a layered string's value read: Ended where the string ran out first.
-enum class LayeredRead : uint8_t { Ok, Ended, Invalid };
+enum class ValueRead : uint8_t { Ok, Ended, Invalid };
 
 /// Exactly 8 hex digits, in either case, as 32 bits; nothing for anything else (a sign, a `0x`, a short run).
 std::optional<uint32_t> hex32(std::string_view digits) {
@@ -69,35 +69,35 @@ std::optional<uint32_t> hex32(std::string_view digits) {
 }
 
 /// The value at the front of @p text (8 hex digits, or `w` and 16), consumed.
-LayeredRead read_layered_value(std::string_view& text, int64_t& value) {
+ValueRead read_layered_value(std::string_view& text, int64_t& value) {
 	if (text.empty()) {
-		return LayeredRead::Ended;
+		return ValueRead::Ended;
 	}
 	if (text.front() == kWideMarker) {
 		if (text.size() < 1 + 2 * kBaseWidth) {
-			return LayeredRead::Ended;
+			return ValueRead::Ended;
 		}
 		const std::optional<uint32_t> high = hex32(text.substr(1, kBaseWidth));
 		const std::optional<uint32_t> low = hex32(text.substr(1 + kBaseWidth, kBaseWidth));
 		if (!high || !low) {
-			return LayeredRead::Invalid;
+			return ValueRead::Invalid;
 		}
 		value = std::bit_cast<int64_t>((uint64_t{*high} << 32) | *low);
 		text.remove_prefix(1 + 2 * kBaseWidth);
 	}
 	else {
 		if (text.size() < kBaseWidth) {
-			return LayeredRead::Ended;
+			return ValueRead::Ended;
 		}
 		const std::optional<uint32_t> bits = hex32(text.substr(0, kBaseWidth));
 		if (!bits) {
-			return LayeredRead::Invalid;
+			return ValueRead::Invalid;
 		}
 		value = std::bit_cast<int32_t>(*bits);
 		text.remove_prefix(kBaseWidth);
 	}
-	return value >= -kMaxLayeredStringMagnitude && value <= kMaxLayeredStringMagnitude ? LayeredRead::Ok
-	                                                                                   : LayeredRead::Invalid;
+	return value >= -kMaxLayeredStringMagnitude && value <= kMaxLayeredStringMagnitude ? ValueRead::Ok
+	                                                                                   : ValueRead::Invalid;
 }
 
 /// Calls @p visit(pos, interpolated, offset) for each node of a layered string's curve @p nodes kept as
@@ -115,7 +115,7 @@ void for_each_layered_node(std::string_view nodes, int32_t up_to, const Visit& v
 		}
 		nodes.remove_prefix(kBaseWidth);
 		int64_t offset = 0;
-		if (read_layered_value(nodes, offset) != LayeredRead::Ok) {
+		if (read_layered_value(nodes, offset) != ValueRead::Ok) {
 			return;
 		}
 		const auto pos = static_cast<int32_t>(*word & ~kInterpolatedBit);
@@ -138,7 +138,7 @@ std::expected<LayeredString, LayeredStringError> decode_layered_string(std::stri
 	}
 	text.remove_prefix(kLayeredVersion.size());
 	LayeredString read;
-	if (read_layered_value(text, read.clip_value) != LayeredRead::Ok) {
+	if (read_layered_value(text, read.clip_value) != ValueRead::Ok) {
 		return std::unexpected(LayeredStringError::Unsupported);
 	}
 	// Counted first, so the curve holds exactly its nodes: a string's length bounds them only loosely (a wide offset,

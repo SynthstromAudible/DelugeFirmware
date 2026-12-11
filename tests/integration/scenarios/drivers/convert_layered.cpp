@@ -53,8 +53,7 @@ Error convert(std::string_view text, deluge::storage::DocumentFormat format, std
 	if (error != Error::NONE) {
 		return error;
 	}
-	currentSong = song;
-	song->setCurrentClip(nullptr); // the view's selection is not the song's: a converted file opens on none
+	currentSong = song; // the clip the song opens on stays: the save names it as the file did
 
 	out.resize(kCapacity);
 	const long saved = deluge::scenarios::driver::saveSongCapture(*song, out.data(), kCapacity);

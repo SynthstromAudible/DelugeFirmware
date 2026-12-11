@@ -243,7 +243,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project);
+	project::take_baselines(song.project, {}, depthOfCable);
 	return Error::NONE;
 }
 
