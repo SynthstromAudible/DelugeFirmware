@@ -27,6 +27,7 @@
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"      // deluge_midi_init/_usb_port, deluge_midi_poll_usb_host_event
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
@@ -78,13 +79,6 @@ Device dinDevice() {
 } // namespace
 
 bool differentiatingInputsByDevice = true;
-
-struct USBDev {
-	std::string name{};
-	uint16_t vendorId{};
-	uint16_t productId{};
-};
-std::array<USBDev, DELUGE_USB_NUM_CONTROLLERS> usbDeviceCurrentlyBeingSetUp{};
 
 // This class represents a thing you can send midi too,
 // the virtual cable is an implementation detail
@@ -144,6 +138,9 @@ void slowRoutine() {
 		}
 	}
 
+	// Hosted devices connect and disconnect as the board reports them
+	deluge::midi::usb_endpoints().poll();
+
 	sendMCMsNowIfNeeded(upstreamUSBMIDICable1);
 	sendMCMsNowIfNeeded(upstreamUSBMIDICable2);
 	// port3 is not used for channel data
@@ -151,22 +148,13 @@ void slowRoutine() {
 	for (Device* device : hostedMIDIDevices) {
 		sendMCMsNowIfNeeded(*device);
 
-		// This routine placed here because for whatever reason we can't send sysex from hostedDeviceConfigured
+		// A device's connect hook runs here, on the routine after it connected
 		if (device->connection().freshly_connected) {
 			callSpecificDeviceHook(*device, SpecificDeviceHook::HOOK_ON_CONNECTED);
 			// Must be set to false here or the hook will run forever
 			device->connection().freshly_connected = false;
 		}
 	}
-}
-
-extern "C" void giveDetailsOfDeviceBeingSetUp(int32_t ip, char const* name, uint16_t vendorId, uint16_t productId) {
-
-	usbDeviceCurrentlyBeingSetUp[ip].name = name; // If that fails, it'll just have a 0-length name
-	usbDeviceCurrentlyBeingSetUp[ip].vendorId = vendorId;
-	usbDeviceCurrentlyBeingSetUp[ip].productId = productId;
-
-	D_PRINTLN("name: %s  vendor: %d  product: %d", name, vendorId, productId);
 }
 
 // name can be NULL, or an empty std::string
@@ -288,80 +276,6 @@ void forgetHeldNotes() {
 
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
 static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
-
-// Create the midi device configuration and add to the USB midi array
-extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
-	Device* device = getOrCreateHostedMIDIDeviceFromDetails(&usbDeviceCurrentlyBeingSetUp[ip].name,
-	                                                        usbDeviceCurrentlyBeingSetUp[ip].vendorId,
-	                                                        usbDeviceCurrentlyBeingSetUp[ip].productId);
-
-	usbDeviceCurrentlyBeingSetUp[ip].name.clear(); // Save some memory. Not strictly necessary
-
-	if (!device) {
-		return; // Only if ran out of RAM - i.e. very unlikely.
-	}
-
-	// Associate with USB port
-	ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][midiDeviceNum];
-
-	connectedDevice->setup();
-	int32_t ports = connectedDevice->maxPortConnected;
-	for (int32_t i = 0; i <= ports; i++) {
-		connectedDevice->cable[i] = device;
-	}
-
-	// App policy, from the device's name. (The transport's own per-slot state —
-	// sequence bit, counters, connected flag — is reset below the boundary, from
-	// the HAL enumeration path.)
-	// Neither the Foot Controller nor the LUMI Keys BLOCK is sent MIDI.
-	const std::string_view name{device->name()};
-	connectedDevice->canHaveMIDISent = name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
-	(void)device->routes().add(
-	    {.port = connectedDevice->port, .group = 0, .may_send = connectedDevice->canHaveMIDISent != 0});
-
-	connectedNow(*device, midiDeviceNum);
-	recountSmallestMPEZones(); // Must be called after setting the device's connection slots
-
-	device->connection().freshly_connected = true; // Used to trigger hookOnConnected from the input loop
-	deluge::markMappingDevicesChanged();
-
-	std::string text;
-	text = device->name();
-	text.append(" attached");
-	Error error = Error::NONE;
-	if (error == Error::NONE) {
-		consoleTextIfAllBootedUp(text.c_str());
-	}
-}
-
-extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
-
-	// Not one of ours (e.g. hmidi_detach() didn't find it) - indexing connectedUSBMIDIDevices with it would write out
-	// of bounds
-	if (midiDeviceNum < 0 || midiDeviceNum >= MAX_NUM_USB_MIDI_DEVICES) {
-#if ALPHA_OR_BETA_VERSION
-		FREEZE_WITH_ERROR("E367");
-#endif
-		return;
-	}
-
-	D_PRINTLN("detached MIDI device: %d", midiDeviceNum);
-	ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][midiDeviceNum];
-	int32_t ports = connectedDevice->maxPortConnected;
-	for (int32_t i = 0; i <= ports; i++) {
-		Device* device = connectedDevice->cable[i];
-		if (device) { // Surely always has one?
-			device->connection().slots &= ~(1 << midiDeviceNum);
-			device->routes().remove_on(connectedDevice->port);
-			device->group().forget_sysex(); // a SysEx begun before the detach never ends
-			device->group().forget_held();  // no note-off comes for a note held when it went
-		}
-		connectedDevice->cable[i] = nullptr;
-	}
-	midiEngine.forget_port(connectedDevice->port);
-	recountSmallestMPEZones();
-	deluge::markMappingDevicesChanged();
-}
 
 // called by USB setup
 extern "C" void configuredAsPeripheral(int32_t ip) {
