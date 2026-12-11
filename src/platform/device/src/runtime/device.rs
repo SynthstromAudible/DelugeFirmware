@@ -344,7 +344,7 @@ pub fn start() -> ! {
         // no task that reaches the app is.
         #[cfg(dsp_bench)]
         {
-            let _ = (bench_ran, usb0, usb_to_host_dma, usb_from_host_dma);
+            let _ = (bench_ran, usb0, usb_audio_channels);
             spawner.spawn(bench_park().unwrap());
         }
         #[cfg(not(dsp_bench))]
