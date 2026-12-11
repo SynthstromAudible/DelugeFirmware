@@ -882,6 +882,47 @@ across the main pads, and its status and audition pads beside them.
   `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
   D262 are its differences from `main`, proposed to Kate.
 
+### The automation view (`automation/`)
+
+`AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `gui/views/automation_root.h`. It edits one
+param lane at a time, over a clip or over the arrangement, in one of three modes: the overview (the shortcut pads, one
+per param), the param editor (one lane over 16 columns) and the note editor (one row's notes and velocities). The
+note editor is the instrument clip's alone.
+
+* **Three contexts, one table.** `AutomationContext` is an instrument clip, an audio clip or the arrangement
+  (`ContextKind`). It is rebuilt from the model whenever the scene acts or draws, so a track's type or a kit's
+  selected row changed under it moves the lanes it names. What a context allows (the note editor, the sidebar, the
+  timeline, the buttons' destinations, CROSS SCREEN, the vertical encoder, SELECT's menu root, AFFECT ENTIRE's light)
+  is the constant table `kCapabilities` in `automation/context.h`. Callers ask `caps()` and do not test the kind.
+* **The facts** are read through `bind::AutomationFacts`: a lane over a window, the overview's marks, the walk the
+  select encoder steps, the owner a clip's selection names (`owner_of`), and the screen's labels and value text. The
+  param selection is written through `bind::AutomationSelection`, which `AutomationFacts::selected` reads back. The
+  arrangement context reads its tracks and row audition through `bind::AutomationArrangement`.
+* **The lane edits** are `bind::AutomationEdits`: a region set to a knob, a two-pad line, the knobs' region, a shift,
+  the clears, copy and paste, and a MIDI CC's rename. Each is one undo step; `begin_hold` and `end_hold` bracket a held
+  gesture.
+* **The velocity editor** reads a row's squares through `bind::VelocityFacts` and writes through `bind::VelocityEdits`.
+  Every write joins the hold's open step until `end_step`. A kit under affect entire folds its rows into one, through
+  `FoldStep` and `FoldBars`.
+* **The present steps** are `present_grid.cpp` (the pads, through `views::grid::automation_main` and
+  `automation_sidebar`) and `present_oled.cpp` (the screen, through `views::oled::value_editor`).
+* **Shared shapes** the rest of the tree calls:
+  - `bind::ScaleButton` (`bind/ports/scale_button.h`, on `Ports::scale_button`): the SCALE button's arms, which the
+    scene chooses and the host runs over the current clip.
+  - `services::RecordArming` (`services/record_arming.h`, on `Ports::record_arming`): one record-arming state for the
+    arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
+  - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
+  - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
+  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::cc_rename_asked` and `view_resumed`;
+    `AutomationArrangement::row_audition_changed`.
+  - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
+    `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
+  - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
+    `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
+* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`). `tests/integration/ui/scenes/automation_differential_spec.cpp`
+  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. The rows D300-D318 in
+  `tests/ui-scripts/parity/DIFFERENCES.md` are the view's differences from `main`.
+
 ### The waveform views
 
 The marker editor, the slicer, the audio clip view and the browser's preview draw a sample's waveform on the main

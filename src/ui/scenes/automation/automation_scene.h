@@ -1,14 +1,14 @@
 #pragma once
 /// @file
-/// @brief The automation view as a root scene: a clip's or the arrangement's param lanes, shown as an overview of the
-///        shortcut pads, a param editor over one lane, or a note editor over one row, with the context's sidebar.
+/// @brief The automation scene: a clip's or the arrangement's param lanes, shown as an overview of the shortcut pads, a
+///        param editor over one lane, or a note editor over one row, with the context's sidebar.
 ///
-/// The scene reads what it shows through `bind::AutomationFacts` and writes the param selection through
-/// `bind::AutomationSelection`; its context (`AutomationContext`) is rebuilt from the model whenever it acts or draws,
-/// so a track's type or a kit's row changed under it moves the lanes it names. What a context allows is the
-/// constant table in `automation/context.h`, asked where legacy tested the arrangement or the clip's type. The present
-/// steps are `present_grid.cpp` (the pads, through `views::grid::automation`) and `present_oled.cpp` (the screen,
-/// through `views::oled::value_editor`).
+/// Three contexts (instrument clip, audio clip, arrangement) and three modes (overview, param editor, note editor).
+/// The scene reads its lanes through `bind::AutomationFacts` and its velocity squares through `bind::VelocityFacts`,
+/// writes lane and velocity edits through `bind::AutomationEdits` and `bind::VelocityEdits`, and records the param
+/// selection through `bind::AutomationSelection`. Its context (`AutomationContext`) is rebuilt from the model whenever
+/// it acts or draws, so a track's type or a kit's row changed under it moves the lanes it names. What a context allows
+/// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and `present_oled.cpp`.
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
