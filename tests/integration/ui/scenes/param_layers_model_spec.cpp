@@ -502,6 +502,30 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 	});
 
+	it("saves and reads back the baseline of a cable to no param", _ {
+		// A cable whose destination is "none" plays nothing, but the song keeps it and its amount
+		const std::string clip =
+		    lpf("0x00000064")
+		    + R"(><patchCables><patchCable source="envelope2" destination="none" amount="0x39999984" />)"
+		      R"(</patchCables>)";
+		const Loaded first = load("", {clip});
+		if (first.clips.size() != 1) {
+			expect(first.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		expect(before.routes.size()).to_equal(std::size_t{1});
+		const Loaded again = load_json(saved(*first.song));
+		if (again.clips.size() != 1) {
+			expect(again.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		for (const auto& [depth, route] : before.routes) {
+			expect(route.amount).to_equal(0x39999984);
+			expect(again.song->project.baselines.route(again.owner, depth).amount).to_equal(route.amount);
+		}
+	});
+
 	it("names this build as the earliest firmware that reads a layered save, so an older one refuses it", _ {
 		const Loaded loaded = load("", {lpf("0x000000C8")});
 		// The value a save gives earliestCompatibleFirmware: the quoted string after its key

@@ -74,11 +74,12 @@ void skippedBaseline() {
 }
 
 /// @brief A route's key, as #5425's patchRouteKey: its destination's file name, then its sources from the
-/// destination outward, joined by dots; empty for a route that names none.
+/// destination outward, joined by dots; empty for a route that names none. A cable to no param ("none") keeps its
+/// amount, so it is named too: routeOf() reads it back.
 std::string routeKey(plugin::ParamId depth) {
 	const synth::CableTarget route{cableWordOf(depth)};
 	std::string key = params::paramNameForFile(params::Kind::UnpatchedSound, route.param_index());
-	if (key.empty() || key == "none" || route.is_param()) {
+	if (key.empty() || route.is_param()) {
 		return {};
 	}
 	key += '.';
@@ -106,7 +107,10 @@ std::optional<plugin::ParamId> routeOf(std::string_view key) {
 	if (count < 2) {
 		return std::nullopt;
 	}
-	const params::ParamType param = params::fileStringToParam(params::Kind::UnpatchedSound, parts[0].c_str(), true);
+	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination
+	const params::ParamType param =
+	    parts[0] == "none" ? static_cast<params::ParamType>(classic::flat_index(classic::kUnknownDestination))
+	                       : params::fileStringToParam(params::Kind::UnpatchedSound, parts[0].c_str(), true);
 	if (param >= params::UNPATCHED_START) {
 		return std::nullopt; // a cable goes to a patched param
 	}

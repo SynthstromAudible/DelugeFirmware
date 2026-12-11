@@ -2755,9 +2755,9 @@
  },
  "velocity_dynamics": {
   "frames": 88200,
-  "peak": 284025088,
-  "rms_db": -24.62,
-  "sha256": "cae420cc1b3954fda13ae83af35e87d1cd214db993fcd78555dd56a35fbe46be"
+  "peak": 279633664,
+  "rms_db": -24.75,
+  "sha256": "f39f5edd55bc9a367a8b99f98b5baf7f79d6249204b200c3189549dfb19b3040"
  },
  "voice/cache_aftertouch_pitch": {
   "frames": 88200,

@@ -404,7 +404,7 @@ bool selfTestPublishOutOfMemory() {
 	const uint32_t failuresBefore = deluge::modulation::publishFailures;
 #endif
 	deluge::memory::failNextAllocationOfSize(sizeof(deluge::modulation::PublishedLane)
-	                                         + (kNodes * sizeof(deluge::project::ParamNode)));
+	                                         + (kNodes * sizeof(deluge::project::RelativeParamNode)));
 	deluge::modulation::publishDirtyLanes(true);
 #if ALPHA_OR_BETA_VERSION
 	counted = deluge::modulation::publishFailures == failuresBefore + 1;

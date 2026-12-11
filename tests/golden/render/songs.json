@@ -279,7 +279,7 @@
  "RS_KIT_MIDI_ROWS": {
   "cv": "0:cbf29ce484222325",
   "frames": 384000,
-  "midi": "982:1d428c705cdbbfe0",
+  "midi": "982:7756b3f03b9ae6e8",
   "peak": 142080256,
   "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=3 cc_send=0",
   "rms_db": -31.24,
