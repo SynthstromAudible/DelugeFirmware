@@ -47,6 +47,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_node.h"
 #include "project/song.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -1627,6 +1628,29 @@ describe automation_differential("scenes/automation the automation view against 
 		                                                                     .down(kRangeSecondX, kRangeSecondY)
 		                                                                     .shift_pad(kPanX, kPanY));
 		expect(any_new_ramp({}, switched)).to_be_true("the range's line written on the new lane");
+	});
+
+	// With the device setting that disables the audition pad shortcuts off, a held audition acts as SHIFT does for the
+	// shortcut pads, as `main`'s `shortcutPadAction` reads it: it selects the lane and toggles interpolation. With the
+	// setting on (the default), the same presses are edits.
+	it("takes a held audition as SHIFT for the shortcuts only with the audition shortcuts enabled, as main does", _ {
+		const bool disabled = FlashStorage::automationDisableAuditionPadShortcuts;
+		const auto press = [&](bool shortcuts_disabled) {
+			FlashStorage::automationDisableAuditionPadShortcuts = shortcuts_disabled;
+			RootRun run{K::SYNTH};
+			run.feed(editor(K::SYNTH).down(kAudition, note_row(K::SYNTH, 0)));
+			run.feed(Steps{}.pad(kPanX, kPanY));
+			const std::string lane = run.last.model;
+			run.feed(Steps{}.pad(kInterpolationX, kInterpolationY));
+			return std::pair{lane, run.last.model};
+		};
+		const auto [off_lane, off_interp] = press(false);
+		const auto [on_lane, on_interp] = press(true);
+		FlashStorage::automationDisableAuditionPadShortcuts = disabled;
+		expect(off_lane).to_contain(std::string{"@6,3"}, "the pan lane selected");
+		expect(off_interp).to_contain(std::string{" interp=0 "}, "interpolation toggled");
+		expect(on_lane).not_().to_contain(std::string{"@6,3"}, "the pad is an edit with the shortcuts disabled");
+		expect(on_interp).to_contain(std::string{" interp=1 "}, "interpolation left alone");
 	});
 });
 // clang-format on

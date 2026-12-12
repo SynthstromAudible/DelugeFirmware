@@ -667,23 +667,30 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	    && event.y == 1) {
 		return enter_note_editor();
 	}
+	// SHIFT, or a clip's row held under its audition while the device setting leaves the audition shortcuts on, makes
+	// a pad a shortcut, as `main`'s `shortcutPadAction` reads them.
+	const bool shortcut =
+	    ctx.shift
+	    || (on && context_.kind == ContextKind::InstrumentClip && held != nullptr && held->auditioning()
+	        && !bind::read_device_flag(ports_ != nullptr ? ports_->device : nullptr,
+	                                   project::device_path::kAutomationNoAuditionShortcuts));
 	// The record-arming view open: an editor's pads wait, as legacy's edit pads wait for no UI mode; the overview's
 	// shortcuts and SHIFT's still select.
-	if (arming() && mode() != Mode::Overview && (!ctx.shift || !on)) {
+	if (arming() && mode() != Mode::Overview && (!shortcut || !on)) {
 		return handled();
 	}
 	// A slide running or SCALE held: an editor's pads take no press, as `main`'s edit pads take none in the scroll,
 	// zoom and scale-button modes (`editPadActionUIModes`); the shortcuts still select.
-	if (on && (sliding() || scale_pressed_ms_) && mode() != Mode::Overview && !ctx.shift) {
+	if (on && (sliding() || scale_pressed_ms_) && mode() != Mode::Overview && !shortcut) {
 		return handled();
 	}
-	if (mode() == Mode::Param && (!ctx.shift || !on)) {
+	if (mode() == Mode::Param && (!shortcut || !on)) {
 		return editor_pad(event, ctx);
 	}
-	if (mode() == Mode::Note && (!ctx.shift || !on)) {
+	if (mode() == Mode::Note && (!shortcut || !on)) {
 		return folded() ? fold_pad(event) : note_pad(event, ctx);
 	}
-	if (on && ctx.shift && mode() == Mode::Param && event.x == kRenameX && event.y == kRenameY
+	if (on && shortcut && mode() == Mode::Param && event.x == kRenameX && event.y == kRenameY
 	    && context_.owner.source == ParamSource::Midi) {
 		// SHIFT + the name shortcut over a MIDI clip's lane: its CC's name, once nothing else is held.
 		return idle() ? open_cc_rename() : handled();
@@ -694,13 +701,13 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		return handled();
 	}
 	// SHIFT + the interpolation or pad-selection shortcut toggles it.
-	if (ctx.shift) {
+	if (shortcut) {
 		if (std::optional<Result> toggled = toggle_shortcut(event.x, event.y)) {
 			return *toggled;
 		}
 	}
 	// A press on the overview, or with SHIFT anywhere, selects the pad's param.
-	if (mode() != Mode::Overview && !ctx.shift) {
+	if (mode() != Mode::Overview && !shortcut) {
 		return handled();
 	}
 	const bind::AutomationFacts* f = facts();
