@@ -41,6 +41,8 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/automation_ledger.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -68,6 +70,7 @@
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
+namespace am_ledger = deluge::ui::test::automation_ledger;
 namespace diff = deluge::ui::test::differential;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
@@ -691,6 +694,101 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			}
 		}
 		expect(pinned).to_equal(std::optional{past});
+	});
+
+	context("#5425's editor rows", _ {
+		// instrument_input_tests.cpp: zoomed out once the clip spans columns 0-7, columns 8 on past its end
+		const auto zoomed_out = [] { return Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc); };
+		const auto select_mode = [] {
+			return Steps{}.hold(ButtonId::Shift).pad(am_ledger::kPadSelectionX, am_ledger::kPadSelectionY).release(ButtonId::Shift);
+		};
+		const auto shortcut_lane = [](uint8_t x, uint8_t y) {
+			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[x][y];
+			return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
+		};
+		// The lane's layers after two pads selected on row 4 and both encoders turned
+		const auto two_selected_turned = [&](uint8_t left, uint8_t right) {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()).then(select_mode()));
+			run.settle();
+			const auto before = layers_of(lpf());
+			run.feed(Steps{}
+			             .down(left, 4)
+			             .down(right, 4)
+			             .turn(EncoderRole::GoldUpper, 1)
+			             .turn(EncoderRole::GoldLower, 1)
+			             .up(right, 4)
+			             .up(left, 4));
+			run.settle();
+			return std::pair{before, layers_of(lpf())};
+		};
+
+		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd", _ {
+			const auto [before, after] = two_selected_turned(9, 10);
+			expect(after).to_equal(before);
+			// Two pads in the clip, the same turns: they write
+			const auto [in_before, in_after] = two_selected_turned(2, 5);
+			expect(in_after).not_().to_equal(in_before);
+		});
+
+		it("TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites", _ {
+			RootRun run{K::SYNTH};
+			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
+			run.feed(Steps{}.pad(kCableX, kCableY).then(zoomed_out()));
+			run.settle();
+			const bool opened = lane_held(cable);
+			// A pad past the clip's end, held
+			run.feed(Steps{}.down(10, 4));
+			run.settle(600);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 4));
+			run.settle();
+			const bool held_past = lane_held(cable);
+			// Two pads past the clip's end, selected, the right one turned
+			run.feed(select_mode().down(9, 4).down(10, 4).turn(EncoderRole::GoldUpper, 1).up(10, 4).up(9, 4));
+			run.settle();
+			const bool two_past = lane_held(cable);
+			// A pad in the clip, selected, then turned
+			run.feed(Steps{}.pad(1, 4));
+			run.settle();
+			const bool selected = lane_held(cable);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
+			run.settle();
+			expect(std::array{opened, held_past, two_past, selected, lane_held(cable)})
+			    .to_equal(std::array{false, false, false, false, true});
+		});
+
+		it("SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation", _ {
+			RootRun run{K::SYNTH};
+			const project::ParamAddress pan = shortcut_lane(kPanX, kPanY);
+			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
+			bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+			const ClipColumns columns;
+			// Pan steps up at the second pad, written from the overview
+			edits.write_region(pan, columns.square(0), row_knob(1), project::Interpolation::step());
+			edits.write_region(pan, columns.square(1), row_knob(6), project::Interpolation::step());
+			run.settle();
+			const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, pan);
+			expect(lane.has_value()).to_be_true();
+			if (!lane) {
+				return;
+			}
+			const auto value_at = [&](int32_t pos) {
+				return project::getValueAtPos(deluge::bridge::frame_of(*lane), *deluge::bridge::doc_of(*lane),
+				                              static_cast<uint32_t>(pos), columns.length);
+			};
+			const int32_t second = value_at(columns.pos(1));
+			expect(second).not_().to_equal(value_at(columns.pos(0)));
+			// The cable's lane from the overview, pad-selection mode, the second pad
+			run.feed(Steps{}.pad(kCableX, kCableY).then(select_mode()).pad(1, 4));
+			run.settle();
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithAutoParam* const stack = deluge::test::param_stack_exact(*currentSong, pan, memory);
+			const std::optional<int32_t> auditioned =
+			    stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
+			expect(std::tuple{selected_lane(), auditioned, lane_held(cable)})
+			    .to_equal(std::tuple{cable, std::optional{second}, false});
+		});
 	});
 
 	it("files a single region write as one undo step, the region and its two pinned neighbours its only nodes", _ {

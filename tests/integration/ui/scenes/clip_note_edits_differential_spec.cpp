@@ -987,6 +987,14 @@ std::vector<MainFix> main_fixes() {
 	    // The filter's graph draws its cutoff at the clip value; the turn's popup shows the clip value it set
 	    MainFix{.name = "walk 5 scale_synth (stopped)", .step = 83, .field = "oled"},
 	    MainFix{.name = "walk 1 synth (playing)", .step = 113, .field = "oled"},
+	    // #5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes
+	    // (createParamForWrite). The overview's press on the cable shortcut (step 36) repaints the shell alone, where
+	    // legacy's made the cable on its release (undo 5 to 6) and repainted the grid; later its press shows the route
+	    // at depth 0, where legacy's screen stayed clear until the release made it
+	    MainFix{.name = "walk 2 kit (stopped)",
+	            .step = 36,
+	            .legacy = "repaint main=ffffffff side=ffffffff",
+	            .live = "repaint shell"},
 	};
 }
 

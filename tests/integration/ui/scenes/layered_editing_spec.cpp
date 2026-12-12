@@ -5,6 +5,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
@@ -13,7 +14,10 @@
 #include "model/consequence/consequence.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_clip_value.h"
+#include "model/edits/set_param_value.h"
+#include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -34,8 +38,10 @@
 #include "ui/controls/facts.h"
 #include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/performance/performance_scene.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
@@ -346,6 +352,161 @@ describe layered_editing("Layered editing", ${
 			expect(undo()).to_equal(true);
 			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
 			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
+			spec::make_current(nullptr);
+		});
+	});
+
+	context("#5425's region and editor rows", _ {
+		// track_link_tests.cpp and instrument_input_tests.cpp, unlinked; k = 2^28, the route envelope 1 to the
+		// filter's resonance, the other route velocity to it
+		constexpr int32_t kStrength = 1 << 28;
+		const auto other_of = [](const Loaded& loaded, const Clip* clip) {
+			return project::ParamAddress{.owner = loaded.owner,
+			                             .space = project::ParamSpace::ENGINE,
+			                             .id = deluge::bridge::cable_depth(PatchSource::Velocity, kResonance),
+			                             .clip_id = clip->id()};
+		};
+		const auto make_route = [](Song& song, const project::ParamAddress& address, int32_t strength) {
+			deluge::edits::Context ctx{song, song.project};
+			deluge::edits::SetPatchCable edit{address, strength, deluge::instruments::classic::Polarity::Bipolar};
+			return deluge::edits::apply(ctx, edit);
+		};
+		// A write of @p value over the whole of @p clip's loop, as the automation editor's region write makes it
+		const auto write_loop = [](Song& song, const project::ParamAddress& address, const Clip* clip, int32_t value) {
+			deluge::edits::Context ctx{song, song.project};
+			deluge::edits::SetParamValue edit{address,
+			                                  value,
+			                                  0,
+			                                  clip->loopLength(),
+			                                  deluge::edits::SetParamValue::Resolve::EXACT,
+			                                  true,
+			                                  deluge::edits::SetParamValue::Write::USER,
+			                                  project::Interpolation::step()};
+			return deluge::edits::apply(ctx, edit);
+		};
+
+		it("AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const Clip* clip = loaded.clips[0];
+			const project::ParamAddress route = route_of(loaded, clip);
+			const project::ParamAddress other = other_of(loaded, clip);
+			expect(make_route(song, route, kStrength)).to_equal(Error::NONE);
+			expect(make_route(song, other, kStrength)).to_equal(Error::NONE);
+			seed(song, route, 0, {{.pos = 0, .offset = kStrength}, {.pos = 6, .offset = kStrength * 2}});
+			expect(write_loop(song, route, clip, kStrength / 2)).to_equal(Error::NONE);
+			expect(std::pair{clip_value_of(song, route), clip_value_of(song, other)})
+			    .to_equal(std::pair{std::optional<int64_t>{kStrength / 2}, std::optional<int64_t>{kStrength}});
+			spec::make_current(nullptr);
+		});
+
+		it("WritingZeroOverTheWholeLoopReportsTheRouteGone", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const Clip* clip = loaded.clips[0];
+			const project::ParamAddress other = other_of(loaded, clip);
+			expect(make_route(song, route_of(loaded, clip), kStrength)).to_equal(Error::NONE);
+			expect(make_route(song, other, kStrength)).to_equal(Error::NONE);
+			expect(write_loop(song, route_of(loaded, clip), clip, 0)).to_equal(Error::NONE);
+			expect(std::pair{route_polarity(song, loaded, clip), clip_value_of(song, other)})
+			    .to_equal(std::pair{std::optional<uint8_t>{}, std::optional<int64_t>{kStrength}});
+			spec::make_current(nullptr);
+		});
+
+		it("ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown", _ {
+			// A region write ramps only where its caller asks: a learned knob's, over a held region, steps
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress filter = lpf_of(loaded, loaded.clips[0]);
+			seed(song, filter, 0x20000000, {{.pos = 0, .offset = 0}, {.pos = 72, .offset = 0}});
+			(void)deluge::model::control_write(
+			    song, {.address = filter, .value = 0x60000000, .source = deluge::model::ControlSource::Learned},
+			    {.region_length = 24, .region_pos = 24});
+			const int32_t region = value_at(song, filter, 24);
+			expect(region).not_().to_equal(value_at(song, filter, 0));
+			expect(std::pair{value_at(song, filter, 12), value_at(song, filter, 30)})
+			    .to_equal(std::pair{value_at(song, filter, 0), region});
+			spec::make_current(nullptr);
+		});
+
+		it("PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent", _ {
+			// The song's automated pan, stopped: each detent turns on from the value playing, its automation left
+			Loaded loaded = open({lpf(0x20000000)});
+			Song& song = *loaded.song;
+			const deluge::plugin::ParamId pan_id =
+			    deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_PAN);
+			const project::ParamAddress pan{
+			    .owner = project::OwnerId::song(), .space = project::ParamSpace::ENGINE, .id = pan_id};
+			seed(song, pan, 0, {{.pos = 0, .offset = 0}});
+			if (const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(song, pan)) {
+				lane->collection->notifyParamModifiedInSomeWay(
+				    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
+			}
+			setRootUILowLevel(&performanceView); // the knobs on the song
+			(void)performanceView.opened();
+			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::gui::shell_host::performance_params();
+			const std::optional<int32_t> start = perf.knob_pos(pan_id);
+			expect(start).to_equal(std::optional<int32_t>{0});
+			std::vector<std::optional<int32_t>> turned;
+			for (int detent = 0; detent < 2; ++detent) {
+				const std::optional<int32_t> now = perf.knob_pos(pan_id);
+				expect(perf.set_knob_pos(pan_id, now.value_or(0) + 1)).to_equal(true);
+				turned.push_back(perf.knob_pos(pan_id));
+			}
+			expect(std::pair{turned, offsets_of(song, pan).size()})
+			    .to_equal(std::pair{std::vector<std::optional<int32_t>>{1, 2}, std::size_t{1}});
+			nullifyUIs();
+			spec::make_current(nullptr);
+		});
+
+		it("RedoingALearnedKnobsNewRouteRestoresItsPolarity", _ {
+			// Our polarity switch is a step of its own (cable_edits_spec): two undos take back it and the route, two
+			// redos bring the route back with the polarity chosen
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const Clip* clip = loaded.clips[0];
+			const project::ParamAddress route = route_of(loaded, clip);
+			expect(route_polarity(song, loaded, clip).has_value()).to_be_false();
+			(void)deluge::model::control_write(
+			    song, {.address = route, .value = kStrength, .source = deluge::model::ControlSource::Learned}, {});
+			end_step();
+			const std::optional<uint8_t> created = route_polarity(song, loaded, clip);
+			expect(created.has_value()).to_be_true();
+			if (!created) {
+				spec::make_current(nullptr);
+				return;
+			}
+			const auto chosen = *created == 1 ? deluge::instruments::classic::Polarity::Unipolar
+			                                  : deluge::instruments::classic::Polarity::Bipolar;
+			{
+				deluge::edits::Context ctx{song, song.project};
+				deluge::edits::SetCablePolarity flip{route, chosen};
+				expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);
+			}
+			end_step();
+			expect(undo()).to_equal(true);
+			expect(undo()).to_equal(true);
+			const bool undone = !route_polarity(song, loaded, clip).has_value();
+			expect(redo()).to_equal(true);
+			expect(redo()).to_equal(true);
+			expect(std::pair{undone, route_polarity(song, loaded, clip)})
+			    .to_equal(std::pair{true, std::optional<uint8_t>{static_cast<uint8_t>(chosen)}});
 			spec::make_current(nullptr);
 		});
 	});

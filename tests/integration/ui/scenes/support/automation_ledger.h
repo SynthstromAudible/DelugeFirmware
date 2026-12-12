@@ -1489,6 +1489,20 @@ constexpr std::string_view kHeldPlaying =
     "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
     "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows";
 
+/// @brief #5425's routes made only where something writes: a press, selection or release in the editor makes none,
+///        and the route's lane shows at depth 0 until a write makes it.
+constexpr std::string_view kRouteMadeByWrite =
+    "#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes "
+    "(AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and "
+    "a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)";
+/// @brief A press while the song plays (kHeldPlaying), and #5425's routes made only by a write (kRouteMadeByWrite).
+constexpr std::string_view kHeldPlayingRouteMadeByWrite =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes "
+    "(AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and "
+    "a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)";
+
 /// @brief #5425's layered editing, which `main` does not have: a control over automation edits the clip value and the
 ///        curve moves with it, and a stopped knob shows the clip value it edits.
 constexpr std::string_view kLayeredEditing =
@@ -1553,6 +1567,16 @@ constexpr std::string_view kHeldPlayingLayeredEditor =
 
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
+    ProbedRun{"cable_lane kit_row (stopped)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane synth (stopped)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane_reentry kit_row (stopped)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane_reentry kit_row (playing)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane_reentry synth (stopped)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane_reentry synth (playing)", kRouteMadeByWrite},
+    ProbedRun{"walk_cables kit_row (stopped)", kRouteMadeByWrite},
+    ProbedRun{"walk_cables kit_row (playing)", kRouteMadeByWrite},
+    ProbedRun{"walk_cables synth (stopped)", kRouteMadeByWrite},
+    ProbedRun{"walk_cables synth (playing)", kRouteMadeByWrite},
     ProbedRun{"menu_view_gold_turns_are_the_editors (stopped)", kLayeredEditor},
     ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditor},
     ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditor},
@@ -1582,8 +1606,8 @@ constexpr std::array kProbedRuns{
     ProbedRun{"bipolar_write kit_row (playing)", kHeldPlaying},
     ProbedRun{"bipolar_write midi (playing)", kHeldPlaying},
     ProbedRun{"bipolar_write synth (playing)", kHeldPlaying},
-    ProbedRun{"cable_lane kit_row (playing)", kHeldPlaying},
-    ProbedRun{"cable_lane synth (playing)", kHeldPlaying},
+    ProbedRun{"cable_lane kit_row (playing)", kHeldPlayingRouteMadeByWrite},
+    ProbedRun{"cable_lane synth (playing)", kHeldPlayingRouteMadeByWrite},
     ProbedRun{"clear_all_from_overview arrangement (playing)", kHeldPlaying},
     ProbedRun{"clear_all_from_overview audio (playing)", kHeldPlaying},
     ProbedRun{"clear_all_from_overview cv (playing)", kHeldPlaying},

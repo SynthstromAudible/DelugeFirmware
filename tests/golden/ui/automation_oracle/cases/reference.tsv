@@ -202,8 +202,8 @@ bipolar_write_kit_entire_(stopped).txt	legacy	-
 bipolar_write_midi_(stopped).txt	legacy	-
 bipolar_write_audio_(stopped).txt	legacy	-
 bipolar_write_arrangement_(stopped).txt	legacy	-
-cable_lane_synth_(stopped).txt	legacy	-
-cable_lane_kit_row_(stopped).txt	legacy	-
+cable_lane_synth_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+cable_lane_kit_row_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 shift_lane_synth_(stopped).txt	legacy	-
 shift_lane_kit_row_(stopped).txt	legacy	-
 shift_lane_kit_entire_(stopped).txt	legacy	-
@@ -322,8 +322,8 @@ walk_shift_accelerated_midi_(stopped).txt	legacy	-
 walk_shift_accelerated_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_shift_accelerated_audio_(stopped).txt	legacy	-
 walk_shift_accelerated_arrangement_(stopped).txt	legacy	-
-walk_cables_synth_(stopped).txt	legacy	-
-walk_cables_kit_row_(stopped).txt	legacy	-
+walk_cables_synth_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+walk_cables_kit_row_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 walk_over_range_synth_(stopped).txt	legacy	-
 walk_over_range_kit_row_(stopped).txt	legacy	-
 walk_over_range_kit_entire_(stopped).txt	legacy	-
@@ -358,8 +358,8 @@ menu_view_kit_entire_(stopped).txt	legacy	-
 menu_view_midi_(stopped).txt	legacy	-
 menu_view_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 menu_view_audio_(stopped).txt	legacy	-
-cable_lane_reentry_synth_(stopped).txt	legacy	-
-cable_lane_reentry_kit_row_(stopped).txt	legacy	-
+cable_lane_reentry_synth_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+cable_lane_reentry_kit_row_(stopped).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 rename_midi_cc_midi_(stopped).txt	legacy	-
 note_entry_synth_(stopped).txt	legacy	-
 note_entry_kit_row_(stopped).txt	legacy	-
@@ -784,8 +784,8 @@ bipolar_write_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press 
 bipolar_write_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 bipolar_write_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 bipolar_write_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
-cable_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
-cable_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+cable_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; then #5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+cable_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; then #5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 shift_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 shift_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 shift_lane_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
@@ -904,8 +904,8 @@ walk_shift_accelerated_midi_(playing).txt	legacy	-
 walk_shift_accelerated_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_shift_accelerated_audio_(playing).txt	legacy	-
 walk_shift_accelerated_arrangement_(playing).txt	legacy	-
-walk_cables_synth_(playing).txt	legacy	-
-walk_cables_kit_row_(playing).txt	legacy	-
+walk_cables_synth_(playing).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+walk_cables_kit_row_(playing).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 walk_over_range_synth_(playing).txt	legacy	-
 walk_over_range_kit_row_(playing).txt	legacy	-
 walk_over_range_kit_entire_(playing).txt	legacy	-
@@ -940,8 +940,8 @@ menu_view_kit_entire_(playing).txt	legacy	-
 menu_view_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 menu_view_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 menu_view_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
-cable_lane_reentry_synth_(playing).txt	legacy	-
-cable_lane_reentry_kit_row_(playing).txt	legacy	-
+cable_lane_reentry_synth_(playing).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
+cable_lane_reentry_kit_row_(playing).txt	root_view	#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes (AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)
 rename_midi_cc_midi_(playing).txt	legacy	-
 note_entry_synth_(playing).txt	legacy	-
 note_entry_kit_row_(playing).txt	legacy	-
