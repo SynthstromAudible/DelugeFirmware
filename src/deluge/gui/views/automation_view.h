@@ -133,6 +133,7 @@ public:
 
 	// called by playback_handler.cpp
 	void notifyPlaybackBegun() override;
+	void playbackEnded() override;
 
 	bool interpolation;
 

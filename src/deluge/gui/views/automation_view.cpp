@@ -3261,6 +3261,14 @@ void AutomationView::notifyPlaybackBegun() {
 	}
 }
 
+// called by playback_handler.cpp: the editor shows the clip value again, or the selected pads', in place of the value
+// last played, which the UI timer, due only once a parameter has changed, may not replace.
+void AutomationView::playbackEnded() {
+	if (inAutomationEditor() && getCurrentUI() == this) {
+		displaySelectedAutomation(!display->have7SEG());
+	}
+}
+
 // resets the Parameter Selection which sends you back to the Automation Overview screen
 // these values are saved on a clip basis
 void AutomationView::initParameterSelection(bool updateDisplay) {
