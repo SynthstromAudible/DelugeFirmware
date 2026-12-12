@@ -12,6 +12,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -147,17 +148,18 @@ void for_each_row_reaching(::InstrumentClip& clip, uint32_t pos, Each&& each) {
 
 class HostVelocityFacts final : public bind::VelocityFacts {
 public:
-	[[nodiscard]] bind::VelocityRow row_squares(project::RowAddress address) const override {
+	[[nodiscard]] bind::VelocityRow row_squares(project::RowAddress address, bind::LaneWindow window) const override {
 		bind::VelocityRow out{};
 		const auto* named = std::get_if<project::NoteRowAddress>(&address);
 		const std::optional<bridge::RowTarget> target = named != nullptr ? row_of(*named) : std::nullopt;
 		::InstrumentClip* clip = instrument_clip(std::visit([](const auto& r) { return r.clip; }, address));
 		const int32_t length = target ? bridge::loop_length_of(*target) : clip != nullptr ? clip->loopLength() : 0;
+		const automation::Columns columns = automation::Columns::over(window);
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			const int32_t start = instrumentClipView.getPosFromSquare(x);
-			out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
+			const int32_t start = columns.pos(x);
+			out.past_end[x] = start >= length || !columns.defined(x);
 			out.squares[x].start = static_cast<uint32_t>(std::max<int32_t>(start, 0));
-			out.squares[x].width = static_cast<uint32_t>(square_width(x, length));
+			out.squares[x].width = static_cast<uint32_t>(columns.width(x, length));
 		}
 		if (!target) {
 			return out;
@@ -244,15 +246,16 @@ public:
 		return instrumentClipView.row_address_at(y);
 	}
 
-	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address) const override {
+	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address, bind::LaneWindow window) const override {
 		bind::FoldLayout out{};
 		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
 		const int32_t length = clip != nullptr ? clip->getMaxLength() : 0;
+		const automation::Columns columns = automation::Columns::over(window);
 		for (int32_t x = 0; x <= kDisplayWidth; ++x) {
-			const int32_t start = instrumentClipView.getPosFromSquare(x);
+			const int32_t start = columns.pos(x);
 			out.starts[x] = static_cast<uint32_t>(std::max<int32_t>(start, 0));
 			if (x < kDisplayWidth) {
-				out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
+				out.past_end[x] = start >= length || !columns.defined(x);
 			}
 		}
 		return out;

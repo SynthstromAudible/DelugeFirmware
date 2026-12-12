@@ -56,7 +56,7 @@ project::ClipAddress current_clip() {
 /// @brief Pad row @p y's squares on the current clip.
 bind::VelocityRow squares_on(uint8_t y) {
 	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
-	return facts.row_squares(facts.row_at(current_clip(), y));
+	return facts.row_squares(facts.row_at(current_clip(), y), am::clip_window());
 }
 
 /// @brief Each column's highest velocity on pad row @p y, 0 for an empty square.
@@ -101,7 +101,8 @@ void add_kit_note(size_t row, int32_t x, int32_t velocity) {
 
 /// @brief The fold step over column @p x at the clip's navigation.
 bind::FoldStep fold_step(uint8_t x) {
-	const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+	const bind::FoldLayout layout =
+	    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
 	return {.clip = current_clip(), .pos = layout.starts[x], .end = layout.starts[x + 1]};
 }
 
@@ -270,15 +271,30 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("lays the fold's columns out at the clip's navigation, each spanning to the next's start", _ {
 		OnView rig{K::KIT};
-		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(layout.starts[0]).to_equal(0u);
 		for (size_t x = 0; x < bind::kVelocityColumns; ++x) {
 			expect(layout.starts[x + 1]).to_be_greater_than(layout.starts[x]);
 			expect(layout.past_end[x]).to_be_false(std::format("column {} inside the clip", x));
 		}
 		zoom_out(4);
-		const bind::FoldLayout wide = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+		const bind::FoldLayout wide = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(wide.past_end[15]).to_be_true("zoomed out, the last column lies past the clip's end");
+	});
+
+	// The scene owns the columns: a window the view never zoomed to lays them out, whatever the view shows.
+	it("lays the velocity columns out over the window it is given, not over the clip view's own", _ {
+		OnView rig{K::KIT};
+		bind::LaneWindow window = am::clip_window();
+		window.x_zoom *= 2;
+		window.x_scroll = static_cast<int32_t>(window.x_zoom);
+		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), window);
+		expect(layout.starts[0]).to_equal(window.x_zoom);
+		expect(layout.starts[3]).to_equal(window.x_zoom * 4);
+		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const bind::VelocityRow row = facts.row_squares(facts.row_at(current_clip(), 0), window);
+		expect(row.squares[3].start).to_equal(window.x_zoom * 4);
+		expect(row.squares[3].width).to_equal(window.x_zoom);
 	});
 
 	// Each row with notes hands its squares in row order, coloured by its index in a kit.

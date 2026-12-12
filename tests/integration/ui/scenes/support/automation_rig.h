@@ -27,6 +27,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -49,6 +50,7 @@
 #include "project/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/profile.h"
@@ -185,6 +187,19 @@ struct Rig {
 		base.record_store = false;
 	}
 };
+
+/// @brief The current clip's navigation as the scene reads it for its lanes and its velocity columns.
+[[nodiscard]] inline deluge::ui::scenes::bind::LaneWindow clip_window() {
+	const std::optional<deluge::ui::scenes::bind::ClipNavigation> nav =
+	    deluge::gui::shell_host::clip_facts().clip_navigation();
+	if (!nav) {
+		return {};
+	}
+	return {.x_scroll = nav->x_scroll,
+	        .x_zoom = nav->x_zoom,
+	        .triplets_on = nav->triplets_on,
+	        .triplets_level = nav->triplets_level};
+}
 
 /// @brief The nodes of the lane @p address names, each with its value outright (its owner's baseline, the lane's clip
 ///        offset and its own offset), ascending by position; none where the song holds no such lane.

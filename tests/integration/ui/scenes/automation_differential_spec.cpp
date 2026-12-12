@@ -85,7 +85,7 @@ using am::RootRun;
 int square_velocity(K k, size_t row, uint8_t x) {
 	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
 	const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-	return facts.row_squares(facts.row_at(clip, note_row(k, row))).squares[x].highest;
+	return facts.row_squares(facts.row_at(clip, note_row(k, row)), am::clip_window()).squares[x].highest;
 }
 
 /// @brief Whether a frame's model shows AFFECT ENTIRE's LED lit.
@@ -1150,7 +1150,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0))).squares[2]; };
+		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
 		for (const diff::Step& step : Steps{}.down(2, 3).down(2, 6).up(2, 6).up(2, 3).s) {
 			scene.feed(step, ++at);
@@ -1176,7 +1176,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0))).squares[2]; };
+		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
 		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
 			scene.feed(step, ++at);
@@ -1235,7 +1235,7 @@ describe automation_differential("scenes/automation the automation view against 
 		feed(shortened);
 		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-		expect(static_cast<bool>(facts.row_squares(facts.row_at(clip, row)).past_end[14]))
+		expect(static_cast<bool>(facts.row_squares(facts.row_at(clip, row), am::clip_window()).past_end[14]))
 		    .to_be_true("square 14 is past the row's end");
 		const std::string scene_before = ne::clip_digest(*getCurrentInstrumentClip());
 		const uint8_t scene_default = getCurrentInstrument()->defaultVelocity;

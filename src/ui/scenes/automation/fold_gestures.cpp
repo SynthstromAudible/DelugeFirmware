@@ -125,7 +125,7 @@ void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 	    || ports_->velocity_edits == nullptr) {
 		return;
 	}
-	const bind::FoldLayout layout = ports_->velocity_facts->fold_layout(*context_.clip);
+	const bind::FoldLayout layout = ports_->velocity_facts->fold_layout(*context_.clip, window());
 	if (layout.past_end[x]) {
 		return;
 	}
@@ -229,7 +229,7 @@ views::grid::AutomationGrid::Fold AutomationScene::present_fold() const {
 	if (ports_ == nullptr || ports_->velocity_facts == nullptr || !context_.clip) {
 		return d;
 	}
-	const bind::FoldLayout layout = ports_->velocity_facts->fold_layout(*context_.clip);
+	const bind::FoldLayout layout = ports_->velocity_facts->fold_layout(*context_.clip, window());
 	const std::optional<std::array<FoldColumn, bind::kVelocityColumns>> columns = fold_columns();
 	for (size_t x = 0; x < views::grid::kAutomationColumns; ++x) {
 		if (layout.past_end[x]) {

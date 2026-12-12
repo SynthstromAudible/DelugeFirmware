@@ -8,6 +8,7 @@
 
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 #include <array>
 #include <cstddef>
@@ -104,8 +105,8 @@ struct ScaledStep {
 class VelocityFacts {
 public:
 	virtual ~VelocityFacts() = default;
-	/// @return @p row's squares at its clip's navigation; every square `None` for a pitch with no row yet.
-	[[nodiscard]] virtual VelocityRow row_squares(project::RowAddress row) const = 0;
+	/// @return @p row's squares over @p window; every square `None` for a pitch with no row yet.
+	[[nodiscard]] virtual VelocityRow row_squares(project::RowAddress row, LaneWindow window) const = 0;
 	/// @return @p clip's instrument's default velocity (the screen's value with nothing held, a new note's velocity).
 	[[nodiscard]] virtual uint8_t default_velocity(project::ClipAddress clip) const = 0;
 	/// @return The screen's second line for @p row: a melodic row's note name, a kit row's drum name ("NONE" for a row
@@ -118,8 +119,8 @@ public:
 	                                                                     uint8_t y) const = 0;
 	/// @return The row pad row @p y shows on @p clip: its address, or a melodic pad row's pitch with none.
 	[[nodiscard]] virtual project::RowAddress row_at(project::ClipAddress clip, uint8_t y) const = 0;
-	/// @return @p clip's fold columns at its navigation.
-	[[nodiscard]] virtual FoldLayout fold_layout(project::ClipAddress clip) const = 0;
+	/// @return @p clip's fold columns over @p window.
+	[[nodiscard]] virtual FoldLayout fold_layout(project::ClipAddress clip, LaneWindow window) const = 0;
 	/// @brief Every bar of @p clip's fold into @p into: each row with notes, in row order, its squares at the clip's
 	///        navigation over its own loop, a column with no square there skipped.
 	virtual void fold_bars(project::ClipAddress clip, FoldBars& into) const = 0;

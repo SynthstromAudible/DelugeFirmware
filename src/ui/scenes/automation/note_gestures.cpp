@@ -274,7 +274,7 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 	if (pitch && kit_source(context_.owner.source)) {
 		return;
 	}
-	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row);
+	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row, window());
 	if (row.past_end[x]) {
 		return;
 	}
@@ -556,7 +556,7 @@ views::grid::AutomationGrid::Notes AutomationScene::present_notes() const {
 	if (no_drum || (std::holds_alternative<project::PitchRow>(selected->row) && kit_source(context_.owner.source))) {
 		return d;
 	}
-	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row);
+	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row, window());
 	for (size_t x = 0; x < views::grid::kAutomationColumns; ++x) {
 		if (row.past_end[x]) {
 			d.undefined.columns.set(x);
