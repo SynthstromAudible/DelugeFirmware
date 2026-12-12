@@ -2416,6 +2416,28 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_spec_comparisons"]
 
 [[harness]]
+name = "raw-neon-selftest"
+template = "unittest"
+path = "scripts"
+gates = "the raw-NEON ratchet counts arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register asm outside comments, not the ACLE SIMD32 types"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_raw_neon"]
+
+[[harness]]
+name = "raw-neon"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "raw NEON outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks"
+areas = ["all"]
+run = ["python3", "scripts/check_raw_neon.py"]
+tier = "pr"
+job = "tooling"
+runtime_s = 2
+
+[[harness]]
 name = "fixed-point-raw-selftest"
 template = "unittest"
 path = "scripts"

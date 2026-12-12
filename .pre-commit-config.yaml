@@ -44,6 +44,13 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_fixed_point_raw\.py|fixed_point_raw_allowlist\.txt))
+      - id: raw-neon
+        name: raw-NEON ratchet
+        description: arm_neon.h includes, NEON intrinsics and types, and NEON-register asm outside Argon may only shrink
+        entry: python3 scripts/check_raw_neon.py
+        language: system
+        pass_filenames: false
+        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_raw_neon\.py|raw_neon_allowlist\.txt))
       - id: layers
         name: every include is where scripts/layers.toml allows it
         description: libraries include only what they declare, rule counts only fall, no new src/ directory, no shadowed include path, the legacy tree only shrinks
