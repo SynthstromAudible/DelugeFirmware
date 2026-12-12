@@ -1361,6 +1361,39 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 	}
 }
 
+// after a turn of the horizontal encoder, which can scroll, zoom or change the length: the multi pad press selection
+// exited for the turn is selected again, unless the turn moved its pads' steps or left the right pad past the end. In
+// pad selection mode, the pad left selected is shown (going back to the first pad if it's past the end) whenever the
+// selection or its step changed
+void AutomationEditorLayoutModControllable::updatePadSelectionAfterHorizontalTurn(
+    ModelStackWithAutoParam* modelStackWithParam, int32_t effectiveLength, int32_t rightPadWasSelectedX,
+    bool stepsMoved) {
+	int32_t x_scroll = currentSong->xScroll[getNavSysId()];
+	auto x_zoom = static_cast<int32_t>(currentSong->xZoom[getNavSysId()]);
+
+	if (rightPadWasSelectedX != kNoSelection && !stepsMoved
+	    && getPosFromSquare(rightPadWasSelectedX, x_scroll, x_zoom) < effectiveLength) {
+		getMultiPadPressSelected() = true;
+		getRightPadSelectedX() = rightPadWasSelectedX;
+		return;
+	}
+
+	if (!getPadSelectionOn()) {
+		return;
+	}
+
+	bool left_pad_past_end = getPosFromSquare(getLeftPadSelectedX(), x_scroll, x_zoom) >= effectiveLength;
+	if (left_pad_past_end) {
+		getLeftPadSelectedX() = 0;
+	}
+
+	if (stepsMoved || rightPadWasSelectedX != kNoSelection || left_pad_past_end) {
+		updateAutomationModPosition(modelStackWithParam,
+		                            getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, x_scroll, x_zoom));
+		uiNeedsRendering(getAutomationView());
+	}
+}
+
 } // namespace deluge::gui
 
 //}; // namespace deluge::gui::views::automation::editor_layout

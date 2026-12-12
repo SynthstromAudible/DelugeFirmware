@@ -74,6 +74,8 @@ public:
 	void renderAutomationDisplayForMultiPadPress(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
 	                                             int32_t effectiveLength, int32_t xScroll, int32_t xZoom,
 	                                             int32_t xDisplay = kNoSelection, bool modEncoderAction = false);
+	void updatePadSelectionAfterHorizontalTurn(ModelStackWithAutoParam* modelStackWithParam, int32_t effectiveLength,
+	                                           int32_t rightPadWasSelectedX, bool stepsMoved);
 
 private:
 	void getAutomationParameterName(Clip* clip, OutputType outputType, StringBuf& parameterName);
