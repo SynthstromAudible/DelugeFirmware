@@ -1459,9 +1459,12 @@ void View::setKnobIndicatorLevels() {
 		return; // What's this?
 	}
 
-	// don't update knob indicator levels when you're in automation editor
+	// in the automation editor, the knob indicators show the value its selection has, e.g. once an undo has changed it,
+	// unless a pad held shows its own
 	if ((getRootUI() == &automationView) && automationView.inAutomationEditor()) {
-		automationView.displayAutomation();
+		if (!isUIModeActive(UI_MODE_NOTES_PRESSED)) {
+			automationView.displaySelectedAutomation();
+		}
 		return;
 	}
 

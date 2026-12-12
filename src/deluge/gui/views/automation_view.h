@@ -90,6 +90,9 @@ public:
 	void renderDisplay(int32_t knobPosLeft = kNoSelection, int32_t knobPosRight = kNoSelection,
 	                   bool modEncoderAction = false);
 	void displayAutomation(bool padSelected = false, bool updateDisplay = true);
+	// Shows the value the editor's selection has: in pad selection mode, the selected pad's or the two selected pads',
+	// and otherwise the parameter's (displayAutomation())
+	void displaySelectedAutomation(bool updateDisplay = true);
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		InstrumentClipMinder::renderOLED(canvas);
