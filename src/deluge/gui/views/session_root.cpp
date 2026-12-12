@@ -85,6 +85,9 @@ void SessionRootHooks::focus_regained() {
 	sessionFocusRegained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::session::SessionScene>);
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
                                                deluge::gui::ui::NoLegacyMembers, SessionRootHooks>
     sessionView{

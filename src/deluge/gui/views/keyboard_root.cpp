@@ -73,6 +73,9 @@ void KeyboardRootHooks::focus_regained() {
 	keyboardFocusRegained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::KeyboardScene>);
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene,
                                                deluge::gui::ui::NoLegacyMembers, KeyboardRootHooks>
     keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,

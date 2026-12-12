@@ -314,6 +314,9 @@ void ArrangerRootHooks::focus_regained() {
 	arranger_focus_regained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::arranger::ArrangerScene>);
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
                                                ArrangerRootHooks>
     arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,

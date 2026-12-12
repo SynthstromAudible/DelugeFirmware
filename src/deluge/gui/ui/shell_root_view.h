@@ -273,7 +273,9 @@ concept RootSceneMembers =
     && (!requires { &S::refuses_record_toggle; }
         || requires(const S& s) { { s.refuses_record_toggle() } -> std::same_as<bool>; })
     && (!requires { &S::rows_not_showing; }
-        || requires(const S& s, deluge::project::TrackId track) { { s.rows_not_showing(track) } -> std::same_as<uint32_t>; })
+        || requires(const S& s, deluge::project::TrackId track) {
+               { s.rows_not_showing(track) } -> std::same_as<uint32_t>;
+           })
     && (!requires { &S::playback_ended; } || requires(S& s) { { s.playback_ended(true) } -> std::same_as<void>; });
 
 /// @brief A legacy root view whose body is a scene.

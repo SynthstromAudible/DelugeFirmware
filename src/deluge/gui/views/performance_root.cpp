@@ -88,6 +88,9 @@ void PerformanceRootHooks::focus_regained() {
 	performanceFocusRegained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::performance::PerformanceScene>);
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
                                                deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
     performanceView{&deluge::ui::scenes::performance::performance_scene,

@@ -406,6 +406,9 @@ void AutomationRootHooks::focus_regained() {
 	automation_focus_regained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::automation::AutomationScene>);
+
 PLACE_SDRAM_BSS AutomationRootView automationView{
     &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
     deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,

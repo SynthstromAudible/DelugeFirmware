@@ -51,6 +51,9 @@ void AudioClipRootHooks::focus_regained() {
 	audioClipFocusRegained();
 }
 
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::audio_clip::AudioClipScene>);
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene,
                                                deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
     audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
