@@ -403,19 +403,21 @@ bool MIDIInstrument::isBoundToPresetValues(ParamManager* manager) {
 	       || (hasPresetMidiValues_ && collection->params.boundPresetValues() == presetMidiValues_);
 }
 
-PLACE_SDRAM_TEXT void MIDIInstrument::bindPresetValues(ParamManager* manager) {
+PLACE_SDRAM_TEXT bool MIDIInstrument::bindPresetValues(ParamManager* manager) {
 	if ((manager->summaries[0].paramCollection == nullptr)
 	    || manager->summaries[0].paramCollection->getParamKind() != deluge::modulation::params::Kind::MIDI) {
-		return;
+		return true;
 	}
 	auto* collection = manager->getMIDIParamCollection();
 	if (collection == nullptr) {
-		return;
+		return true;
 	}
 	if (!ensurePresetMidiValues()) {
-		// Without storage every baseline reads as zero, as an unbound collection does.
+		// Without storage every baseline reads as zero, as an unbound collection does. Baselines captured later
+		// may hold edits made meanwhile.
 		collection->params.bindPresetValues(nullptr);
-		return;
+		presets_late_ = true;
+		return false;
 	}
 	if (!hasPresetMidiValues_) {
 		for (int32_t i = 0; i < collection->params.getNumElements(); ++i) {
@@ -430,6 +432,7 @@ PLACE_SDRAM_TEXT void MIDIInstrument::bindPresetValues(ParamManager* manager) {
 		parameterBaselinesChanged();
 	}
 	collection->params.bindPresetValues(presetMidiValues_);
+	return true;
 }
 
 void MIDIInstrument::writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const {

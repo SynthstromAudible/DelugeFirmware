@@ -20,7 +20,9 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/note/note_row.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/params/param_control.h"
 #include "modulation/params/param_node_vector.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "util/functions.h"
@@ -85,8 +87,10 @@ PLACE_SDRAM_TEXT PatchCable* routeCable(ParamCollection* collection, int32_t par
 }
 } // namespace
 
-PLACE_SDRAM_TEXT ConsequenceClipValueChange::ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack)
-    : clip_value_(model_stack->autoParam->getUnclampedClipValue()) {
+PLACE_SDRAM_TEXT ConsequenceClipValueChange::ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack,
+                                                                        bool silent_for_inactive_midi_clips)
+    : clip_value_(model_stack->autoParam->getUnclampedClipValue()),
+      silent_for_inactive_midi_clips_(silent_for_inactive_midi_clips) {
 	type = Consequence::CLIP_VALUE_CHANGE;
 	memcpy(model_stack_memory_.data(), model_stack, sizeof(ModelStackWithParamId));
 	NoteRow* note_row = model_stack->getNoteRowAllowNull();
@@ -138,8 +142,15 @@ PLACE_SDRAM_TEXT Error ConsequenceClipValueChange::revert(TimeType /*time*/, Mod
 	int64_t current = clip->getUnclampedValue();
 	int32_t old_value = param->getCurrentValue();
 	bool automated = param->isAutomated();
-	clip->setUnclampedValue(clip_value_);
+	// Absolute automation, e.g. the song's tempo, kept its values when the clip value changed, so keeps them again.
+	if (automated && deluge::modulation::params::hasAbsoluteAutomation(collection->getParamKind(), stack->paramId)) {
+		param->setUnclampedClipValueKeepingCurve(clip_value_);
+	}
+	else {
+		clip->setUnclampedValue(clip_value_);
+	}
 	clip_value_ = current;
+	MIDIParamCollection::InactiveClipsSilent silent(silent_for_inactive_midi_clips_);
 	collection->notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 	return Error::NONE;
 }

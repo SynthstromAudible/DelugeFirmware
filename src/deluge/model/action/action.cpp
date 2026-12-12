@@ -146,6 +146,11 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 			}
 		}
 
+		// These are deleted below, so each finishes at once.
+		if (type == ActionType::ARRANGEMENT_RECORD && error == Error::NONE) {
+			thisConsequence->actionReverted(time, modelStack);
+		}
+
 		Consequence* nextConsequence = thisConsequence->next;
 
 		// Special case for arrangement-record. See big comment above
@@ -171,6 +176,11 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 
 	if (type != ActionType::ARRANGEMENT_RECORD) {
 		firstConsequence = newFirstConsequence;
+		if (error == Error::NONE) {
+			for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+				cons->actionReverted(time, modelStack);
+			}
+		}
 	}
 
 	return error;
@@ -217,7 +227,8 @@ void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelSta
 	}
 }
 
-PLACE_SDRAM_TEXT bool Action::recordClipValueChange(ModelStackWithAutoParam const* modelStack) {
+PLACE_SDRAM_TEXT bool Action::recordClipValueChange(ModelStackWithAutoParam const* modelStack,
+                                                    bool silentForInactiveMidiClips) {
 	// A snapshot of the whole parameter, or its clip value recorded earlier, already restores what this change
 	// replaces.
 	if (containsConsequenceParamChange(modelStack->paramCollection, modelStack->paramId)) {
@@ -236,7 +247,7 @@ PLACE_SDRAM_TEXT bool Action::recordClipValueChange(ModelStackWithAutoParam cons
 	}
 	// Ownership passes to the action, which destroys and deallocates the consequence.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	addConsequence(new (memory) ConsequenceClipValueChange(modelStack));
+	addConsequence(new (memory) ConsequenceClipValueChange(modelStack, silentForInactiveMidiClips));
 	return true;
 }
 

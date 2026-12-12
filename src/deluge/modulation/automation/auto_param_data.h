@@ -177,6 +177,8 @@ public:
 	int32_t getNodeValue(const ParamNode* node) const;
 	void setNodeValue(ParamNode* node, int32_t value);
 	void setClipValueKeepingCurve(int32_t value);
+	// As setClipValueKeepingCurve(), keeping all of a value past the range, e.g. to give back one undo recorded.
+	void setUnclampedClipValueKeepingCurve(int64_t value);
 	// A song's parameter string, which holds all of the parameter's saved state. Reading returns FILE_UNSUPPORTED,
 	// leaving the parameter as it was, if the string isn't one this firmware reads, and INSUFFICIENT_RAM if it couldn't
 	// hold every node. Either way, it reads to the end of the string.

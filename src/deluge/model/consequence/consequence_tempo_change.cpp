@@ -37,7 +37,7 @@ ConsequenceTempoChange::ConsequenceTempoChange(uint64_t newTimePerBigBefore, uin
     : change(newTimePerBigBefore, newTimePerBigAfter, scalarBefore, scalarAfter) {
 }
 
-Error ConsequenceTempoChange::revert(TimeType time, ModelStack* modelStack) {
+PLACE_SDRAM_TEXT void ConsequenceTempoChange::actionReverted(TimeType time, ModelStack* modelStack) {
 	float oldBPM = playbackHandler.calculateBPM(modelStack->song->getTimePerTimerTickFloat());
 
 	auto* scalar = modelStack->song->paramManager.getUnpatchedParamSet()->getClipValueStorage(
@@ -49,5 +49,4 @@ Error ConsequenceTempoChange::revert(TimeType time, ModelStack* modelStack) {
 	if (oldBPM >= 1000 && newBPM < 1000 && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
 		playbackHandler.forceResetPlayPos(modelStack->song);
 	}
-	return Error::NONE;
 }

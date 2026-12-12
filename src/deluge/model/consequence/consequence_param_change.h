@@ -44,13 +44,13 @@ private:
 	bool paramsBelongToNoteRow;
 };
 
-// A change to a parameter's clip value alone, as a control's edit of the clip value makes. A curve is
+// A change to a parameter's clip value alone, as a reset or a control's edit of the clip value makes. A curve is
 // relative to its clip value, so it is left as it is, and only the value is recorded, whatever automation the
 // parameter has: no copy of its nodes. Reverting exchanges the recorded value with the parameter's current one,
 // recreating a patch route or MIDI CC the change deleted, a route with the polarity it had.
 class ConsequenceClipValueChange final : public Consequence {
 public:
-	explicit ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack);
+	ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack, bool silent_for_inactive_midi_clips);
 	Error revert(TimeType time, ModelStack* model_stack) override;
 	[[nodiscard]] bool records(ParamCollection const* collection, int32_t param_id) const;
 	// A preset save moved the baseline under a clip which keeps its offset, so the recorded value moves with it.
@@ -62,6 +62,7 @@ private:
 	alignas(ModelStackWithParamId) std::array<char, sizeof(ModelStackWithParamId)> model_stack_memory_{};
 	int64_t clip_value_;
 	bool belongs_to_note_row_;
+	bool silent_for_inactive_midi_clips_;
 	// The route's polarity when it last existed. It fits in the padding, so costs nothing.
 	Polarity polarity_{};
 };

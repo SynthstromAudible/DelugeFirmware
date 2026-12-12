@@ -149,6 +149,7 @@ public:
 	using AutoParamData::rebindClipValueAfterMove;
 	using AutoParamData::setClipValueKeepingCurve;
 	using AutoParamData::setCurrentValueBasicForSetup;
+	using AutoParamData::setUnclampedClipValueKeepingCurve;
 	using AutoParamData::storeHeldRamp;
 	void releaseNodes() { nodes.empty(); }
 	void forgetNodes() { nodes.init(); }

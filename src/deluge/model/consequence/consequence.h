@@ -32,6 +32,7 @@ public:
 		PARAM_CHANGE = 3,
 		NOTE_ARRAY_CHANGE = 4,
 		CLIP_VALUE_CHANGE = 5,
+		RESET_PARAM_ENTRY = 6,
 	};
 
 	Consequence();
@@ -39,6 +40,9 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	// Once every consequence of its action has reverted in that direction, e.g. to update state derived from several
+	// of them, as the tempo clock is from the tempo's value and curve.
+	virtual void actionReverted(TimeType /*time*/, ModelStack* /*modelStack*/) {}
 	Consequence* next;
 	uint8_t type;
 };

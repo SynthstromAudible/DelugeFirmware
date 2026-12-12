@@ -70,6 +70,17 @@ PLACE_SDRAM_TEXT void AutoParamData::setClipValueKeepingCurve(int32_t value) {
 	rebaseNodes(int64_t{old_base} - getNodeBase());
 }
 
+PLACE_SDRAM_TEXT void AutoParamData::setUnclampedClipValueKeepingCurve(int64_t value) {
+	if (clipValue() == nullptr) {
+		return;
+	}
+	int32_t old_base = getNodeBase();
+	int32_t current = getCurrentValue();
+	clipValue()->setUnclampedValue(value);
+	setCurveValue(int64_t{current} - getNodeBase());
+	rebaseNodes(int64_t{old_base} - getNodeBase());
+}
+
 PLACE_SDRAM_TEXT void AutoParamData::cloneFrom(AutoParamData* otherParam, bool copyAutomation) {
 	if (copyAutomation) {
 		nodes.cloneFrom(&otherParam->nodes);

@@ -56,6 +56,19 @@ public:
 	Error setupWithPatching();
 	Error setupUnpatched();
 	Error setupMIDI();
+	// Restore clip scalars to their baselines, keeping automation nodes, the current automation offset
+	// and interpolation state. Unautomated zero-strength routes absent from the preset are removed, and
+	// missing preset routes recreated where possible.
+	// Each changed parameter's clip value is recorded into action first, so the reset can be undone.
+	// With apply false, only records into action the values a reset would change, so a failure changes
+	// nothing. Then call it with apply true to reset them. changed, if given, says whether it changed anything,
+	// even if it then failed.
+	Error resetValuesToPreset(ModelStackWithThreeMainThings* modelStack, Action& action, bool apply,
+	                          bool* changed = nullptr);
+	// Both steps of a reset into action, a new one. changed says whether it changed anything: one which didn't,
+	// as nothing differed from its baseline or it failed first, keeps the redo history, and the caller discards
+	// the action. One which did replaces the redo history, and keeps the action even if it then failed.
+	Error resetValuesAsAction(ModelStackWithThreeMainThings* modelStack, Action& action, bool& changed);
 
 	void stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams = false);
 	Error cloneParamCollectionsFrom(ParamManager const* other, bool copyAutomation, bool cloneExpressionParams = false,

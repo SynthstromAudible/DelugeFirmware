@@ -37,8 +37,10 @@ struct MPEOutputMemberChannel {
 
 class MIDIInstrument final : public NonAudioInstrument {
 public:
-	void bindPresetValues(ParamManager* manager) override;
+	bool bindPresetValues(ParamManager* manager) override;
 	bool isBoundToPresetValues(ParamManager* manager) override;
+	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
+	void presetValuesEstablished() override { presets_late_ = false; }
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
 	[[nodiscard]] int32_t getPresetMidiValue(uint8_t cc) const {
 		return presetMidiValues_ != nullptr && cc < kNumPresetMidiValues ? presetMidiValues_[cc] : 0;
@@ -174,6 +176,8 @@ private:
 	// It is allocated in SDRAM on first use; until then every baseline reads as zero.
 	int32_t* presetMidiValues_ = nullptr;
 	bool hasPresetMidiValues_ = false;
+	// Binding failed for memory before the baselines were captured, so a later capture may take edited values.
+	bool presets_late_ = false;
 	Error presetMidiValuesReadError_ = Error::NONE;
 	bool ensurePresetMidiValues();
 	void writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const;
