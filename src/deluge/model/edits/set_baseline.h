@@ -65,7 +65,9 @@ public:
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] Error refusal(Context& ctx) const override;
 	/// Sets the route's strength in @p baselines; a param or CC needs no slot, and changes nothing there.
-	void end_baselines(project::Baselines& baselines) const override;
+	/// A route's: only a route needs a slot.
+	[[nodiscard]] bool may_refuse() const noexcept override;
+	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
 	/// A route's clear frees its slot in every set lacking it.
 	[[nodiscard]] bool frees_slots() const noexcept override;
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {

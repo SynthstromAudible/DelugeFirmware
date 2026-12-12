@@ -416,7 +416,9 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
 			return false;
 		}
-		// A step one of whose records cannot go back as things stand (a route with no slot) stays where it is
+		// A step one of whose records cannot go back as things stand (a route with no slot) stays where it is. What
+		// ran above stands: the take is committed and ended, and a failed record's history settled, as at any undo
+		// pressed
 		if (currentSong != nullptr) {
 			if (const Error refused = toRevert->revert_refusal(*currentSong); refused != Error::NONE) {
 				deluge::base::notify::notice(refused);

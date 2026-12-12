@@ -24,10 +24,12 @@ public:
 
 	/// @return The held inverse's refusal in @p song (ReversibleEdit::refusal); Error::NONE when none is held.
 	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end) const override;
+	/// @return The held inverse's ReversibleEdit::may_refuse.
+	[[nodiscard]] bool revert_may_refuse() const noexcept override { return inverse_ && inverse_->may_refuse(); }
 	/// @brief The held inverse's ReversibleEdit::end_baselines.
-	void revert_end_baselines(deluge::project::Baselines& baselines) const override {
+	void revert_end_baselines(const deluge::project::Baselines& from, deluge::project::Baselines& into) const override {
 		if (inverse_) {
-			inverse_->end_baselines(baselines);
+			inverse_->end_baselines(from, into);
 		}
 	}
 	/// @return The held inverse's ReversibleEdit::frees_slots.

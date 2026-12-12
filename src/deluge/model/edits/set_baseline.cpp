@@ -156,11 +156,19 @@ Error SetBaseline::refusal(Context& ctx) const {
 	           : Error::TooManyPatchCables;
 }
 
-void SetBaseline::end_baselines(project::Baselines& baselines) const {
+bool SetBaseline::may_refuse() const noexcept {
+	return is_route(at_);
+}
+
+void SetBaseline::end_baselines(const project::Baselines& from, project::Baselines& into) const {
 	if (!is_route(at_)) {
 		return;
 	}
-	project::RouteBaseline& route = baselines.by_owner[at_.owner].routes[at_.id];
+	const auto [table, added] = into.by_owner.try_emplace(at_.owner);
+	if (const auto found = from.by_owner.find(at_.owner); added && found != from.by_owner.end()) {
+		table->second = found->second;
+	}
+	project::RouteBaseline& route = table->second.routes[at_.id];
 	route.amount = value_;
 	route.polarity = polarity_.value_or(route.polarity);
 }

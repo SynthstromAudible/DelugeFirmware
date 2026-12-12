@@ -42,8 +42,12 @@ enum class ControlLayer : uint8_t {
 struct ControlContext {
 	int32_t region_length = 0; ///< the span a mod region covers; 0 for none
 	bool pad_selected = false; ///< a pad of the automation editor is held or selected
-	bool note_lock = false;    ///< the control edits notes' params (a note lock)
-	bool performance = false;  ///< a performance view's pad
+	/// The control edits notes' params (a note lock). No caller sets it yet: a note lock writes its notes, never a
+	/// linked address. Kept for #5425's order, which layered editing's callers follow.
+	bool note_lock = false;
+	/// A performance view's pad. No caller sets it yet: a pad writes the song's own params, which no Track Link
+	/// covers. Kept for #5425's order, as note_lock is.
+	bool performance = false;
 };
 
 /// @brief The layer a control of @p address edits under @p context, in #5425's order: a region length or a held pad

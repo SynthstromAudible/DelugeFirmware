@@ -74,9 +74,12 @@ public:
 	/// before the step is undone or redone, so a refused one keeps the step where it was.
 	/// @return The refusal, or Error::NONE where apply() goes ahead.
 	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
-	/// @brief Writes into @p baselines what apply() leaves in the owner's baselines, so a step's pre-check can judge
-	/// each record by the baselines the whole step leaves (Context::step_end). The default changes none.
-	virtual void end_baselines(project::Baselines& /*baselines*/) const {}
+	/// @return Whether refusal() may refuse: a step none of whose records may is undone with no pre-check.
+	[[nodiscard]] virtual bool may_refuse() const noexcept { return false; }
+	/// @brief Writes into @p into what apply() leaves in its owner's baselines, an owner @p into lacks taken from
+	/// @p from first, so a step's pre-check can judge each record by the baselines the whole step leaves
+	/// (Context::step_end), holding only the owners its records touch. The default changes none.
+	virtual void end_baselines(const project::Baselines& /*from*/, project::Baselines& /*into*/) const {}
 	/// @return Whether apply() frees what another record of its step may need (a route's slot): a step reverts such
 	/// records before its others.
 	[[nodiscard]] virtual bool frees_slots() const noexcept { return false; }
