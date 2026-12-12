@@ -45,6 +45,13 @@ DEVTYPE_ETF = 0x32
 ICEREG_JTTRCSEL = 0xFC00F004
 ICEREG_LOCKACCESS = 0xFC00FFB0
 TRCMUX_SEL = 1 << 20
+# The SPI multi-I/O bus controller (SPIBSC0), whose pins P4_2..P4_7 the trace port takes.
+SPIBSC_DRCR = 0x3FEFA00C  # data read control: SSLN (write 1) negates the held SSL
+SPIBSC_CMNSR = (
+    0x3FEFA048  # common status: SSLF (bit 1) while SSL is asserted, TEND (bit 0)
+)
+DRCR_SSLN = 1 << 24
+CMNSR_SSLF = 1 << 1
 
 DAP_ROM = 0xFC000000
 
@@ -298,6 +305,24 @@ def _wait(bus: Bus, addr: int, mask: int, want: int, timeout: float = 1.0) -> bo
 
 def unlock(bus: Bus, base: int) -> None:
     bus.write_u32(base + LAR, LAR_KEY)
+
+
+def release_flash_select(bus: Bus, timeout: float = 1.0) -> int:
+    """Negate the SPI flash's chip select, if a read left it asserted; return CMNSR.
+
+    The loader reads the flash in external-address mode with SSL delay (DRCR.SSLE), which keeps the flash selected
+    after its last read. A selected flash goes on driving its data output, so once TRCMUX_SEL gives its pins to the
+    trace port that output fights a trace data line, which then reads stuck (0x22 for 0x00 in every idle byte), and
+    the decoder never synchronises. Writing DRCR.SSLN ends the read; it changes nothing in the flash.
+    """
+    if not bus.read_u32(SPIBSC_CMNSR) & CMNSR_SSLF:
+        return bus.read_u32(SPIBSC_CMNSR)
+    bus.write_u32(SPIBSC_DRCR, bus.read_u32(SPIBSC_DRCR) | DRCR_SSLN)
+    if not _wait(bus, SPIBSC_CMNSR, CMNSR_SSLF, 0, timeout):
+        raise RuntimeError(
+            f"the SPI flash stays selected (CMNSR 0x{bus.read_u32(SPIBSC_CMNSR):08X})"
+        )
+    return bus.read_u32(SPIBSC_CMNSR)
 
 
 def enable_trace_pins(bus: Bus) -> int:

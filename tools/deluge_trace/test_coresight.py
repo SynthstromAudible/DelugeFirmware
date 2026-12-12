@@ -68,6 +68,24 @@ def rza1_bus() -> FakeBus:
     return bus
 
 
+class FlashBus(FakeBus):
+    """The SPI multi-I/O bus controller in external-address read mode, its SSL held (SSLF) until SSLN is written."""
+
+    def __init__(self, selected: bool, obeys: bool = True) -> None:
+        super().__init__()
+        self.obeys = obeys
+        self.mem[cs.SPIBSC_DRCR] = 0x00010101
+        self.mem[cs.SPIBSC_CMNSR] = 0x2 if selected else 0x1
+
+    def write_u32(self, addr: int, value: int) -> None:
+        self.writes.append((addr, value))
+        if addr == cs.SPIBSC_DRCR:
+            if value & cs.DRCR_SSLN and self.obeys:
+                self.mem[cs.SPIBSC_CMNSR] = 0x1
+            value &= ~cs.DRCR_SSLN  # write-only: reads as 0
+        self.mem[addr] = value
+
+
 class WalkRom(unittest.TestCase):
     def test_finds_the_trace_path_through_the_nested_table(self):
         comps = cs.walk_rom(rza1_bus())
@@ -165,6 +183,22 @@ class Program(unittest.TestCase):
         bus.mem[cs.ICEREG_JTTRCSEL] = 0x00900000
         self.assertEqual(cs.disable_trace_pins(bus), 0x00800000)
         self.assertEqual(bus.writes[0], (cs.ICEREG_LOCKACCESS, cs.LAR_KEY))
+
+    def test_deselects_the_flash_before_the_trace_pins_take_its_pins(self):
+        # The loader's last read leaves the SPI flash selected (SSL delay): its data output then drives a trace line.
+        bus = FlashBus(selected=True)
+        self.assertEqual(cs.release_flash_select(bus), 0x1)  # TEND, SSLF clear
+        self.assertIn((cs.SPIBSC_DRCR, 0x00010101 | cs.DRCR_SSLN), bus.writes)
+
+    def test_leaves_a_deselected_flash_alone(self):
+        bus = FlashBus(selected=False)
+        self.assertEqual(cs.release_flash_select(bus), 0x1)
+        self.assertEqual(bus.writes, [])
+
+    def test_says_so_when_the_flash_stays_selected(self):
+        bus = FlashBus(selected=True, obeys=False)
+        with self.assertRaisesRegex(RuntimeError, "flash stays selected"):
+            cs.release_flash_select(bus, timeout=0.01)
 
 
 if __name__ == "__main__":

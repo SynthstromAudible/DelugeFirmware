@@ -9,7 +9,8 @@ Runs on the machine the J-Trace is plugged into (its trace data needs the probe'
      through the uncached mirror and request the launch, then watch the loader's answer. A refusal, a loader
      that never holds and a request it never takes each end the capture with the reason;
   3. start RTT and wait for the app's first line: the loader has then handed off and no longer reads the SPI
-     flash. Only then set ICEREGJTTRCSEL.TRCMUX_SEL so P4_2..P4_7 carry the trace port. The pins hold the SPI
+     flash. Only then deselect the flash (its SSL, held after the loader's last read, would keep it driving a
+     trace line) and set ICEREGJTTRCSEL.TRCMUX_SEL so P4_2..P4_7 carry the trace port. The pins hold the SPI
      flash's, so nothing may reset the board while they are set: the capture clears them before it ends, and a
      power cycle is needed if that fails (a watchdog reset does not clear them);
   4. find the PTM, funnel, ETF and TPIU from the ROM tables and program them: TPIU 4 bits, continuous
@@ -423,6 +424,9 @@ def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
             rtt.poll(link)
         if rtt.lines and rtt.outcome is None:
             link.halt()
+            # The loader's last flash read can leave the flash selected, driving a pin the trace port is about to
+            # take: deselect it first.
+            meta["cmnsr"] = f"0x{coresight.release_flash_select(bus):08X}"
             pins_set = True
             meta["jttrcsel"] = f"0x{coresight.enable_trace_pins(bus):08X}"
             comps = coresight.walk_rom(bus)
