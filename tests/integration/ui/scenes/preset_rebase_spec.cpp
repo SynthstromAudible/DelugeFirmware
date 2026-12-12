@@ -286,6 +286,13 @@ int64_t value_of(Song& song, const project::OwnerId& owner, const Clip* clip, de
 	return lane != nullptr ? project::clip_value(song.project.baselines.param(owner, id), *lane) : -1;
 }
 
+/// @brief A value a fixed step from @p baseline, on whichever side of it has room: a baseline at either end of the
+/// int32 range has none above it (or below it), and the step must not overflow.
+int32_t a_step_off(int32_t baseline) {
+	constexpr int32_t kStep = 0x04000000;
+	return baseline > 0 ? baseline - kStep : baseline + kStep;
+}
+
 /// Set @p clip's filter frequency of @p owner to @p value as a knob does, one undo step.
 Error set_lpf(Song& song, const project::OwnerId& owner, const Clip* clip, int32_t value) {
 	const project::ParamAddress address{
@@ -615,7 +622,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		// Each drum's row moves off its baseline, so the save has something to move
 		std::vector<int64_t> values;
 		for (const auto& [drum, clip] : rows) {
-			const int32_t value = song->project.baselines.param(drum, ip::kLpfFrequency) + 0x04000000;
+			const int32_t value = a_step_off(song->project.baselines.param(drum, ip::kLpfFrequency));
 			expect(set_lpf(*song, drum, clip, value)).to_equal(Error::NONE);
 			values.push_back(value);
 		}
@@ -655,7 +662,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		}
 		const project::OwnerId drum = project::OwnerId::drum(*saved->id());
 		const project::OwnerId untouched = project::OwnerId::drum(*other->id());
-		const int32_t value = song->project.baselines.param(drum, ip::kLpfFrequency) + 0x04000000;
+		const int32_t value = a_step_off(song->project.baselines.param(drum, ip::kLpfFrequency));
 		const int32_t other_baseline = song->project.baselines.param(untouched, ip::kLpfFrequency);
 		expect(set_lpf(*song, drum, clip, value)).to_equal(Error::NONE);
 		save::DocumentJob job{.kind = save::DocumentKind::KitRow,
