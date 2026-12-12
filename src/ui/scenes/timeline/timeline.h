@@ -87,9 +87,8 @@ namespace deluge::ui::scenes::timeline {
 /// @brief The slide `slide_to` asked for.
 enum class SlideAsked : uint8_t { None, Scroll, Zoom };
 
-/// @brief Asks @p slides for `initiateXZoom`'s zoom from @p before_zoom to @p after_zoom, about the pin square where
-/// the
-///        two views line up (`TimelineView::calculateZoomPinSquares`, 16.16).
+/// @brief Asks @p slides for `initiateXZoom`'s zoom from @p before_zoom to @p after_zoom, about the pin square
+///        where the two views line up (`TimelineView::calculateZoomPinSquares`, 16.16).
 /// @param slides The view's slides.
 /// @param before_scroll The scroll before the move.
 /// @param before_zoom The zoom before the move.
