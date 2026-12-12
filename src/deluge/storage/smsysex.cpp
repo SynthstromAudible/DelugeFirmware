@@ -178,6 +178,17 @@ deluge::deque<SysExDataEntry> SysExQ;
 
 deluge::runtime::JobId smSysex::jobId = deluge::runtime::kNoJob;
 
+void smSysex::connectionGone(const deluge::midi::GroupProtocol& group) {
+	for (SysExDataEntry& entry : SysExQ) {
+		if (&entry.from.group() == &group) {
+			deluge::midi::Device& device = entry.from.device();
+			const deluge::midi::Route was = entry.from.reply_route().value_or(deluge::midi::Route{});
+			entry.from = deluge::midi::GroupRef{
+			    device, device.group(), deluge::midi::Route{.port = was.port, .group = was.group, .may_send = false}};
+		}
+	}
+}
+
 // The following constants assume that the messageID part ranges from 1 to SYSEX_MSGID_MAX
 // and that SYSEX_MSGID_MAX is 1 less than a power of 2.
 // It also assumes that MAX_SYSEX_SESSIONS is also 1 less than a power of 2.

@@ -128,6 +128,9 @@ public:
 	void announce_output_zones(deluge::midi::Device& device);
 	/// @brief Abandons and frees the SysEx senders on @p port: it went away.
 	void forget_port(DelugeMidiPort port);
+	/// @brief A connection's protocol state, @p group, is about to be freed: nothing the engine queued (a SysEx request
+	/// waiting on the card) refers to it after, and no reply goes to the connection.
+	void connection_gone(const deluge::midi::GroupProtocol& group);
 	/// @}
 
 	void sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter);

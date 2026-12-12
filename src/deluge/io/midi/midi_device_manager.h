@@ -87,16 +87,9 @@ deluge::midi::Device* getOrCreateHostedPortFromDetails(std::string* name, uint16
 /// The port number (from 1) a reference to @p device saves: for a port of a several-port endpoint, unless the
 /// reference means @p any_port; else none.
 std::optional<uint8_t> savedHostPort(const deluge::midi::Device& device, bool any_port);
-/// @brief Find the hosted device a device reference names by @p name (if any) and USB ids, creating and listing it if
-///        the Deluge has not seen the device before.
-///
-/// A known device takes the ids or name it is given.
-/// @param name      Device name, or null if the reference carries none.
-/// @param vendorId  USB vendor id.
-/// @param productId USB product id.
-/// @return The hosted device; `nullptr` if it cannot be made.
-/// Port @p port of the endpoint @p name / @p vendorId / @p productId names, both made if none (see
-/// getOrCreateHostedEndpoint). Null when out of RAM.
+/// Port @p port (0-based) of the endpoint @p name / @p vendorId / @p productId names, both made and listed if the
+/// Deluge has not seen them (see getOrCreateHostedEndpoint: a known endpoint takes the name and ids given). Null when
+/// out of RAM.
 deluge::midi::Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId,
                                                              uint8_t port = 0);
 void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const* memory);

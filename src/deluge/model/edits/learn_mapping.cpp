@@ -114,7 +114,8 @@ bool bendAutomated(::ParamManager& params, bool forDrum) {
 /// A kit row's input learned from a note: the row's bend range from the note's channel or zone, and the cable's
 /// velocity-to-level default on the row in every kit clip.
 void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& input) {
-	// A stored device has one group until 5b2, which decides which group a stored device means
+	// A stored device names a port: its bend ranges are the port's saved ones, which follow what its connections
+	// received
 	const deluge::midi::Device& cable = *input.cable;
 	// A CC learned as a note names no channel or zone of the cable's, so it brings no bend range.
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone);
@@ -142,7 +143,8 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 /// A track's input learned from a note: its bend ranges from the note's channel or zone, and, for a synth, the cable's
 /// velocity-to-level default in every clip it plays in.
 void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn& input) {
-	// A stored device has one group until 5b2, which decides which group a stored device means
+	// A stored device names a port: its bend ranges are the port's saved ones, which follow what its connections
+	// received
 	const deluge::midi::Device& cable = *input.cable;
 	// Null for a CV track with no clips.
 	::ParamManager* params = instrument.getParamManager(&ctx.song);

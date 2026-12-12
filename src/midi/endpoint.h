@@ -88,19 +88,20 @@ public:
 		}
 	}
 
-	/// @brief What @p port is called: one port, the endpoint's name; several, the jack names when every one is
-	/// non-empty and distinct (with the endpoint's name before each that does not start with it), else the endpoint's
-	/// name and the port's 1-based number.
+	/// @brief What @p port is called: one port, the endpoint's name; several, its jack name when the device named
+	/// every jack, each distinct and non-empty (with the endpoint's name before one that does not start with it), else
+	/// the endpoint's name and the port's 1-based number. A port past the device's jacks (named by a saved reference
+	/// only) is numbered, and leaves the others their jack names.
 	[[nodiscard]] std::string port_display_name(uint8_t port) const {
 		const size_t count = std::max<size_t>(port_count(), 1);
 		if (count == 1) {
 			return name_;
 		}
-		if (jacks_named(count)) {
+		if (port < jack_count_ && jacks_named(jack_count_)) {
 			const std::string& jack = jacks_[port];
-			return starts_with_name(jack) ? jack : name_ + " " + jack;
+			return starts_with_name(jack) ? jack : joined(jack);
 		}
-		return name_ + " " + std::to_string(port + 1);
+		return joined(std::to_string(port + 1));
 	}
 
 	/// @brief Whether the Deluge sends this endpoint MIDI (not to devices that take none, by name).
@@ -118,6 +119,11 @@ public:
 	void set_seed(const PortSeed& seed) { seed_ = seed; }
 
 private:
+	/// The endpoint's name, then @p suffix; @p suffix alone for an endpoint with no name.
+	[[nodiscard]] std::string joined(const std::string& suffix) const {
+		return name_.empty() ? suffix : name_ + " " + suffix;
+	}
+
 	[[nodiscard]] bool jacks_named(size_t count) const {
 		if (jack_count_ < count) {
 			return false;

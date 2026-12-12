@@ -190,9 +190,8 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
 }
 
-/// @brief Whether a binding to @p bound hears input from @p from: any device when unbound, else @p bound itself, or
-/// (with
-/// @p any_port) any port of @p bound's endpoint.
+/// @brief Whether a binding to @p bound hears input from @p from: any device when unbound, else @p bound itself,
+/// or, with @p any_port, any port of @p bound's endpoint.
 [[nodiscard]] constexpr bool matches_input(const Device* bound, bool any_port, const Device& from) {
 	return bound == nullptr || bound == &from || (any_port && same_endpoint(*bound, from));
 }
@@ -215,7 +214,8 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 }
 
 /// @brief A received message's device, the group it arrived on, and (for a connection of its own, as a hosted unit's)
-/// the route back to that connection, where its SysEx replies go.
+/// the route back to that connection, where its SysEx replies go. A connection's group is freed when it goes: a ref
+/// kept past its message (a queued SysEx request) is re-aimed by MidiEngine::connection_gone.
 class GroupRef {
 public:
 	constexpr GroupRef(Device& device, GroupProtocol& group, std::optional<Route> reply = std::nullopt)

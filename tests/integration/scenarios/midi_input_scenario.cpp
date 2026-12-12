@@ -37,6 +37,7 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/usb_midi_capture.h"
 #include "serialization/release_version.h"
+#include "storage/smsysex.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -743,6 +744,52 @@ void leg_mcm_snapshot() {
 	detach_twins();
 }
 
+// A pitch bend range received from a hosted unit (RPN 0) reaches the port's saved state, which a track learned from the
+// port reads its bend range from.
+void leg_bend_snapshot() {
+	attach_twins();
+	// RPN 0 (pitch bend sensitivity) on channel 3: 48 semitones
+	endpoint_in(0, {{0x0B, 0xB2, 0x65, 0x00}, {0x0B, 0xB2, 0x64, 0x00}, {0x0B, 0xB2, 0x06, 0x30}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::Device* device = hosted_device(0, 0);
+	check("BEND-SNAPSHOT",
+	      {static_cast<uint8_t>(device != nullptr
+	                                ? device->group().expression(deluge::midi::Direction::In).channel_bend_range(2)
+	                                : 0xFF)},
+	      {48});
+	if (device != nullptr) {
+		device->group().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was
+	}
+	detach_twins();
+}
+
+// A Deluge JSON request queued from a unit that is then unplugged is never answered to whatever is plugged into its
+// slot next: its connection's state is gone with it.
+void leg_sysex_after_unplug() {
+	attach_twins();
+	const std::string_view json = R"({"ping":{}})";
+	Bytes request{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x04, 0x01};
+	request.insert(request.end(), json.begin(), json.end());
+	request.push_back(0xF7);
+	endpoint_in(0, sysex_packets(request, 0));
+	playbackHandler.midiRoutine(); // read and queued, not yet answered
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	const DelugeMidiEndpoint other = endpoint("MI-NEXT-IN-SLOT", 1, 1, 0x1234, 0x0008);
+	deluge_host_usb_endpoint_attach(0, &other);
+	playbackHandler.midiRoutine();
+	(void)take_endpoint(0);
+	smSysex::handleNextSysEx();
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	check("SYSEX-AFTER-UNPLUG", {static_cast<uint8_t>(take_endpoint(0).size())}, {0});
+	deluge_host_usb_endpoint_detach(0);
+	detach_twins();
+}
+
 // A global command saved to flash keeps only the device's USB ids, no port: read back, it hears every port of the
 // device.
 void leg_flash_any_port() {
@@ -792,7 +839,9 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_twin_sysex,
                                leg_twin_gone_mid_sysex,
                                leg_mcm_snapshot,
-                               leg_flash_any_port};
+                               leg_flash_any_port,
+                               leg_bend_snapshot,
+                               leg_sysex_after_unplug};
 
 void run_tick() {
 	switch (g_stage) {

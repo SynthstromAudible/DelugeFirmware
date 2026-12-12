@@ -353,17 +353,23 @@ void MidiEngine::send(deluge::midi::Device& device, Message message) {
 	}
 }
 
+void MidiEngine::connection_gone(const deluge::midi::GroupProtocol& group) {
+	smSysex::connectionGone(group);
+}
+
 void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len) {
 	send_sysex(deluge::midi::group_of(device), data, len);
 }
 
 void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
+	// Back on the connection the request came on (one of two identical units), else on the device's first route. A
+	// reply route that may not send (a connection gone, or one the Deluge sends nothing to) drops the reply.
 	const auto routes = from.device().routes().entries();
-	if (routes.empty() && !from.reply_route()) {
+	const std::optional<deluge::midi::Route> reply = from.reply_route();
+	if (reply ? !reply->may_send : routes.empty()) {
 		return;
 	}
-	// Back on the connection the request came on (one of two identical units), else on the device's first route
-	const deluge::midi::Route route = from.reply_route().value_or(routes.front());
+	const deluge::midi::Route route = reply.value_or(routes.front());
 	const int32_t shortest = route.port == DELUGE_MIDI_DIN ? 3 : 6;
 	if (len < shortest || data[0] != 0xf0 || data[len - 1] != 0xf7) {
 		return;
@@ -393,6 +399,31 @@ namespace {
 constexpr uint32_t kPacketsPerRead = 64;
 /// One read's packets, at file scope so the MIDI routine's stack stays as it was.
 PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
+} // namespace
+
+namespace {
+/// Where a reply to what @p connection's @p cable sent goes: that cable, if the Deluge may send on it; else the
+/// connection's first cable (a unit with fewer cables towards it than from it); else nowhere (a route that may not
+/// send).
+deluge::midi::Route replyRouteOf(const ConnectedUSBMIDIDevice& connection, uint8_t cable) {
+	const auto port = static_cast<uint8_t>(connection.port);
+	const auto may_send_on = [&](uint8_t c) {
+		const deluge::midi::Device* device = connection.cable[c];
+		if (device == nullptr) {
+			return false;
+		}
+		const auto routes = device->routes().entries();
+		return std::ranges::any_of(
+		    routes, [&](const deluge::midi::Route& r) { return r.port == port && r.group == c && r.may_send; });
+	};
+	if (may_send_on(cable)) {
+		return {.port = port, .group = cable, .may_send = true};
+	}
+	if (may_send_on(0)) {
+		return {.port = port, .group = 0, .may_send = true};
+	}
+	return {.port = port, .group = cable, .may_send = false};
+}
 } // namespace
 
 void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet) {
@@ -504,10 +535,7 @@ void MidiEngine::checkIncomingUsbMidi() {
 				}
 				// The cable's device and its group: a hosted connection's own, else the device's
 				if (deluge::midi::GroupProtocol* own = device.group[group]) {
-					receivePacket(deluge::midi::GroupRef{*device.cable[group], *own,
-					                                     deluge::midi::Route{.port = static_cast<uint8_t>(device.port),
-					                                                         .group = group,
-					                                                         .may_send = true}},
+					receivePacket(deluge::midi::GroupRef{*device.cable[group], *own, replyRouteOf(device, group)},
 					              receivedPackets[i]);
 				}
 				else {
@@ -537,6 +565,12 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
 		return;
 	}
+	// A hosted connection's input state is its own; the port's saved state (zones and bend ranges, which a track
+	// learned from the port reads) follows what it received, the last connection's winning
+	if (&from.group() != &from.device().group()) {
+		from.device().group().expression(deluge::midi::Direction::In) =
+		    from.group().expression(deluge::midi::Direction::In);
+	}
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 	for (const deluge::midi::BendRangeChange& change : effects.bend_ranges) {
@@ -546,12 +580,6 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 		                                                      whichBendRangeOf(change.kind), change.semitones);
 	}
 	if (effects.configured) {
-		// The port's saved zones follow the configuration its connection received; the last one received wins
-		if (&from.group() != &from.device().group()) {
-			const deluge::midi::MpeZones& in = from.group().zones(deluge::midi::Direction::In);
-			(void)from.device().group().set_zones(deluge::midi::Direction::In, in.lower_last_member(),
-			                                      in.upper_last_member());
-		}
 		MIDIDeviceManager::recountSmallestMPEZones();
 		MIDIDeviceManager::anyChangesToSave = true;
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();

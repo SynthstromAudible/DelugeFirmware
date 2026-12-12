@@ -34,11 +34,11 @@ inline constexpr uint8_t kFirstCcChannel = 18;            ///< the first channel
 inline constexpr uint8_t kFirstProgramChangeChannel = 36; ///< the first channel_or_zone encoding a program change
 /// @}
 
-/// @brief Which MIDI device a command listens to, as a song names it: a fixed port, or a USB device the Deluge hosts,
-/// known by its name and USB ids.
 /// The most ports a hosted device has (USB-MIDI's 16 cables).
 inline constexpr uint8_t kMaxHostPort = 16;
 
+/// @brief Which MIDI device a command listens to, as a song names it: a fixed port, or a USB device the Deluge hosts,
+/// known by its name and USB ids, and (for one of several ports) the port.
 struct MidiDeviceRef {
 	enum class Port : uint8_t {
 		DIN,

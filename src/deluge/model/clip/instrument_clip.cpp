@@ -2129,7 +2129,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		// logic can be found in View::noteOnReceivedForMidiLearn().
 		LearnedMIDI* midiInput = &((MelodicInstrument*)newInstrument)->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
-			// A stored device has one group until 5b2, which decides which group a stored device means
+			// A stored device names a port: its bend ranges are the port's saved ones, which follow what its
+			// connections received
 			deluge::midi::Device& cable = *midiInput->cable;
 
 			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);

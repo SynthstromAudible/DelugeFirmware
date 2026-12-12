@@ -57,6 +57,9 @@ void startReply(JsonSerializer& writer, JsonDeserializer& reader);
 void sendMsg(deluge::midi::GroupRef from, JsonSerializer& writer);
 
 void sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len);
+/// @brief A connection's protocol state, @p group, is about to go: requests queued from it are kept (one may be part
+/// way through a card operation) but answered nowhere, and no longer refer to it.
+void connectionGone(const deluge::midi::GroupProtocol& group);
 void handleNextSysEx();
 /// @brief Handle an sm-sysex `open` request, naming a file by fid for the reads or writes that follow.
 /// @param from   The device and group the request arrived on, which the reply goes back to.

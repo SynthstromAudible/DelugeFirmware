@@ -251,7 +251,11 @@ private:
 	/// @brief Whether a binding listening to @p entry's device hears MIDI from @p from, as LearnedMIDI::equalsCable has
 	/// it.
 	static bool fromDevice(const IndexedEntry& entry, const deluge::midi::Device& from) {
-		return !MIDIDeviceManager::differentiatingInputsByDevice || matches_input(entry.cable, entry.any_port, from);
+		if (!MIDIDeviceManager::differentiatingInputsByDevice) {
+			return true;
+		}
+		// An absent device is a tag, not a device to read: no message arrives on it
+		return entry.cable != absentDevice() && matches_input(entry.cable, entry.any_port, from);
 	}
 
 	[[nodiscard]] std::ranges::subrange<std::vector<Lane>::const_iterator> laneRange(uint32_t kit,

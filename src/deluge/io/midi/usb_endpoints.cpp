@@ -22,6 +22,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
+#include "project/midi_command.h"
 #include "util/notify.h"
 #include <algorithm>
 #include <array>
@@ -38,6 +39,7 @@ namespace {
 /// The one USB controller the hosted slots hang off.
 constexpr int32_t kController = 0;
 static_assert(DELUGE_USB_NUM_CONTROLLERS == 1, "the hosted slots are one controller's");
+static_assert(deluge::project::kMaxHostPort == deluge::midi::Endpoint::kMaxPorts); // a saved port is a cable
 
 /// Cables a connection holds (ConnectedUSBMIDIDevice::cable): every one an endpoint can report.
 constexpr uint8_t kMaxCables = DELUGE_USB_MAX_CABLES;
@@ -195,6 +197,9 @@ void UsbEndpoints::disconnect(uint8_t slot) {
 			device->routes().remove_on(connection.port);
 		}
 		// Its own SysEx in progress and held notes go with it: no end or note-off comes for them
+		if (connection.group[cable] != nullptr) {
+			midiEngine.connection_gone(*connection.group[cable]); // nothing queued keeps it
+		}
 		free_group(connection.group[cable]);
 		connection.cable[cable] = nullptr;
 		connection.group[cable] = nullptr;

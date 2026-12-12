@@ -177,6 +177,27 @@ describe device("device", $ {
 		expect(ports[1].name()).to_equal(std::string{"SQ-1 Sync"});
 	});
 
+	it("keeps the jack names of the ports a device reports when a saved reference adds a port past them", _ {
+		Endpoint sq1{"SQ-1", 1, 2};
+		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
+		sq1.set_jack_names(jacks);
+		const std::vector<Device> ports = ports_of(sq1, 3); // port 3 named by a song, not on the device
+		expect(ports[0].name()).to_equal(std::string{"SQ-1 MIDI"});
+		expect(ports[1].name()).to_equal(std::string{"SQ-1 Sync"});
+		expect(ports[2].name()).to_equal(std::string{"SQ-1 3"});
+	});
+
+	it("names the ports of an endpoint with no name by their jacks or numbers alone", _ {
+		Endpoint unnamed{"", 1, 2};
+		const std::vector<Device> numbered = ports_of(unnamed, 2);
+		expect(numbered[1].name()).to_equal(std::string{"2"});
+		Endpoint jacked{"", 1, 3};
+		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
+		jacked.set_jack_names(jacks);
+		const std::vector<Device> named = ports_of(jacked, 2);
+		expect(named[1].name()).to_equal(std::string{"Sync"});
+	});
+
 	it("numbers ports when jack names repeat or are empty", _ {
 		Endpoint box{"Box", 1, 2};
 		const std::array<std::string_view, 3> jacks{"MIDI", "MIDI", ""};
