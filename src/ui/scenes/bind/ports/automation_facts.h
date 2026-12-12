@@ -19,6 +19,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h" // ShortcutPad
 
 #include <array>
 #include <cstdint>
