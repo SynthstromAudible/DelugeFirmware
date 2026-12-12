@@ -45,8 +45,9 @@ struct BandLimitedTableOscillator {
 	struct Settings {
 		const BandlimitedTable* bands{}; ///< The wave's band set.
 		UQ<32> increment{};              ///< The per-sample phase step.
-		/// The pitch that picks the band: the increment, unless the wave renders faster than the note it band-limits
-		/// for (pulse-width waves: the band tracks the note, the phase advances at the pulse rate).
+		/// The pitch that picks the band: set it to the increment, unless the wave renders faster than the note it
+		/// band-limits for (pulse-width waves: the band tracks the note, the phase advances at the pulse rate). Left at
+		/// 0 it picks the lowest pitch's band, the fullest: a wave above that pitch then aliases.
 		///
 		/// TODO(behavior-changing, deferred): for non-square pulse-width waves this preserves a legacy
 		/// quirk — the band is chosen from the pre-PW note (`selection_increment`) while the wave renders

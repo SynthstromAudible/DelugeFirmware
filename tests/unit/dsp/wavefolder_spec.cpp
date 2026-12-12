@@ -18,12 +18,12 @@ static_assert(processor_kernel<Wavefolder>);
 static_assert(!std::is_polymorphic_v<Wavefolder>);
 
 namespace {
-/// A block of full-range noise, so every fold region is visited.
 /// The folder for @p amount, Q31 raw.
 Mono<Wavefolder> folder_at(int32_t amount) {
 	return Mono<Wavefolder>{Wavefolder::Settings{.amount = Q<31>::from_raw(amount)}};
 }
 
+/// A block of full-range noise, so every fold region is visited.
 std::vector<int32_t> noise_block(uint32_t seed, std::size_t n) {
 	SeededNoise noise{seed};
 	std::vector<int32_t> out(n);

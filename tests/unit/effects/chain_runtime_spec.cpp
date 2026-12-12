@@ -422,10 +422,13 @@ describe chain_transaction("the chain core's type-change transaction", ${
 
 		take(ModFXType::CHORUS, DelayType::OFF);
 		expect(core.mod_fx().holdsRing()).to_equal(true);
+		expect(core.granular().holdsRing()).to_equal(false);
 		expect(core.delay().counted()).to_equal(false);
 
 		take(ModFXType::NONE, DelayType::OFF);
 		expect(core.mod_fx().holdsRing()).to_equal(false);
+		expect(core.granular().holdsRing()).to_equal(false);
+		expect(core.delay().counted()).to_equal(false);
 	});
 });
 // clang-format on

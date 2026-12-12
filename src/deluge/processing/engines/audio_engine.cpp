@@ -1342,7 +1342,8 @@ WindowSinks liveSinks() {
 	        .after_measure =
 	            [] {
 		            setMonitoringMode();
-		            // A hop sets the culling bypass for the next render's setDireness (this render has cleared it)
+		            // A hop sets the culling bypass where the legacy set it (the block clears it before setDireness
+		            // reads it)
 		            bypassCulling = bypassCulling || g_hopBudget.culling_bypassed;
 	            }};
 }
