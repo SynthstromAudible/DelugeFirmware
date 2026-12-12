@@ -56,6 +56,11 @@ public:
 	/// @param x_scroll The first tick shown.
 	/// @param x_zoom   Ticks per square.
 	virtual void set_clip_navigation(int32_t x_scroll, uint32_t x_zoom) = 0;
+	/// @brief Keep the clip views' triplets view as the song's (TRIPLETS), which every clip view draws and the song
+	/// file saves.
+	/// @param on    Whether the triplets view is on.
+	/// @param level Ticks per square the triplets view was turned on at: four thirds of the zoom then.
+	virtual void set_triplets(bool on, uint32_t level) = 0;
 	/// @brief Shift the clip's contents by @p amount ticks, as a Y_ENC turn in a clip view does, with its undo step:
 	///        the automation too unless the device's "shift automation only in the automation view" setting is on.
 	/// @param clip The clip. @param amount Signed ticks, a whole number of squares.

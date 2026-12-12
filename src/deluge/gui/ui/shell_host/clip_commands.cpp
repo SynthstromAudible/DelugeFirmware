@@ -129,6 +129,15 @@ public:
 		}
 	}
 
+	void start_quantize(project::ClipAddress clip) override {
+		if (current_clip_at(clip) == nullptr) {
+			return;
+		}
+		deluge::gui::ui::note_edit::set_silent(true);
+		deluge::gui::views::clip_reassess_all_audition_status();
+		enterUIMode(UI_MODE_QUANTIZE);
+	}
+
 	void stop_quantize(project::ClipAddress clip) override {
 		// Quantize stays while another audition is held
 		if (current_clip_at(clip) == nullptr || deluge::gui::ui::note_edit::auditioned_count() != 0) {

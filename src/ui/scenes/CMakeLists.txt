@@ -128,6 +128,8 @@ add_library(deluge_ui_scenes STATIC
     services/follow.cpp
     # Who holds what for note editing: presses, auditions, the selected row and which surface owns note edits.
     services/note_edit_session.cpp
+    # The tempo encoder's quantize gesture. See `services/quantize_gesture.h`.
+    services/quantize_gesture.cpp
     services/track_ops.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp
@@ -185,6 +187,7 @@ add_library(deluge_ui_scenes STATIC
     instrument_clip/rows.cpp
     instrument_clip/kit_rows.cpp
     instrument_clip/scale.cpp
+    instrument_clip/navigation.cpp
     instrument_clip/words.cpp
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp

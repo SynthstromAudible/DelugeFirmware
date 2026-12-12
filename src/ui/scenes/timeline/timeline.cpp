@@ -42,11 +42,16 @@
 #include "ui/scenes/timeline/timeline.h"
 
 #include "base/divide.h"
+#include "base/notify/notice_queue.h"
+#include "music/note_length.h"
 #include "project/timeline_limits.h"
+#include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/widgets/grid/slides.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include <algorithm>
+#include <string_view>
 
 namespace deluge::ui::scenes::timeline {
 
@@ -458,6 +463,27 @@ SlideAsked slide_to(widgets::grid::Slides& slides, int32_t before_scroll, uint32
 		return SlideAsked::Scroll;
 	}
 	return SlideAsked::None;
+}
+
+void show_zoom_level(uint32_t x_zoom, int32_t input_tick_magnitude) {
+	const music::NoteLengthName name =
+	    music::note_length_name(music::note_magnitude(x_zoom, input_tick_magnitude), "-notes", true);
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	const std::string_view text = name.view();
+	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
+	n.text[text.copy(n.text, len)] = 0;
+	(void)base::notify::notices().push(n);
+}
+
+void show_bars_and_beats(uint32_t ticks, bool count_from_one, int32_t input_tick_magnitude) {
+	const auto one_bar = static_cast<uint32_t>(gfx::grid::increase_magnitude(96, input_tick_magnitude));
+	if (one_bar == 0) {
+		return;
+	}
+	const BarsBeats b = TimelineState::bars_and_beats(ticks, one_bar, count_from_one);
+	using widgets::oled::detail::int_text;
+	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
+	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
 }
 
 } // namespace deluge::ui::scenes::timeline

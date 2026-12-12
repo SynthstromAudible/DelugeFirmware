@@ -264,6 +264,9 @@ public:
 	void selectEncoderAction(int8_t offset) override;
 	/// @brief Route legacy's lowered gold turn to the knobs' service; @see `@par The gold knobs`.
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
+	/// The tempo turn goes to the root scene first when no scene is over it (the instrument clip scene's quantize);
+	/// one it does not take is the tempo's, as `tempoTurned` falls back to `PlaybackHandler::tempoEncoderAction`.
+	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override;
 	/// @brief Nothing: `buttonAction` already fed the press (`Buttons` delivers it twice).
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
 	/// @brief Feed mod button @p whichButton as its matrix button.

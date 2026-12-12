@@ -668,6 +668,9 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		// The `TRIPLETS` arm of the `TimelineView::buttonAction` above (`timeline_view.cpp`).
 		// `TimelineView::setTripletsLEDState` leaves TRIPLETS off for an audio clip, which the root view's focus does.
 		timeline_.toggle_triplets();
+		if (deluge::ui::scenes::bind::ClipWrites* w = clip_writes(); w != nullptr) {
+			w->set_triplets(timeline_.triplets_on, timeline_.triplets_level);
+		}
 		r.handled = true;
 	}
 	// The tail of `AudioClipView::buttonAction` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) sits after the
@@ -1089,20 +1092,9 @@ void AudioClipScene::clip_length_to_sample_length() {
 }
 
 void AudioClipScene::show_zoom_level() const {
-	// The zoom as a note length per column ("16th-notes", "1 bar (per column)"), shown until X goes up: a warning
-	// severity is the persistent text popup, and the X release cancels it.
-	if (model_ == nullptr) {
-		return;
+	if (model_ != nullptr) {
+		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
 	}
-	const deluge::music::NoteLengthName name = deluge::music::note_length_name(
-	    deluge::music::note_magnitude(timeline_.x_zoom, model_->transport.input_tick_magnitude()), "-notes", true);
-	deluge::base::notify::Notice n{.kind = deluge::base::notify::Notice::Kind::Text,
-	                               .severity = deluge::base::notify::Notice::Severity::Warn};
-	const std::string_view text = name.view();
-	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
-	std::copy_n(text.data(), len, n.text);
-	n.text[len] = 0;
-	(void)deluge::base::notify::notices().push(n);
 }
 
 void AudioClipScene::show_bars_and_beats(uint32_t number, bool count_from_one) {

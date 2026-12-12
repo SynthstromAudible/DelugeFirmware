@@ -256,32 +256,15 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 }
 
 void AutomationScene::show_zoom_level() const {
-	if (model_ == nullptr) {
-		return;
+	if (model_ != nullptr) {
+		timeline::show_zoom_level(timeline_.x_zoom, model_->transport.input_tick_magnitude());
 	}
-	const music::NoteLengthName name = music::note_length_name(
-	    music::note_magnitude(timeline_.x_zoom, model_->transport.input_tick_magnitude()), "-notes", true);
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
-	const std::string_view text = name.view();
-	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
-	std::copy_n(text.data(), len, n.text);
-	n.text[len] = 0;
-	(void)base::notify::notices().push(n);
 }
 
 void AutomationScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) const {
-	if (model_ == nullptr) {
-		return;
+	if (model_ != nullptr) {
+		timeline::show_bars_and_beats(ticks, count_from_one, model_->transport.input_tick_magnitude());
 	}
-	const auto one_bar =
-	    static_cast<uint32_t>(gfx::grid::increase_magnitude(96, model_->transport.input_tick_magnitude()));
-	if (one_bar == 0) {
-		return;
-	}
-	const timeline::BarsBeats b = timeline::TimelineState::bars_and_beats(ticks, one_bar, count_from_one);
-	using widgets::oled::detail::int_text;
-	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
-	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
 }
 
 // ---- the pads ----

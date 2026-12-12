@@ -935,6 +935,24 @@ void ShellHostUI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	armTickSoon();
 }
 
+ActionResult ShellHostUI::tempoEncoderAction(int8_t offset, bool /*encoderButtonPressed*/,
+                                             bool /*shiftButtonPressed*/) {
+	// Only the root scene's, with no scene over it, as only the current view's `tempoEncoderAction` is asked; the
+	// lowering holds the tempo button and SHIFT as the scene reads them
+	if (shell().stack().has_input_scene_above_root()) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	deluge::ui::shell::UiEvent turn{deluge::ui::shell::UiEvent::Kind::Encoder};
+	turn.encoder = EncoderRole::Tempo;
+	turn.delta = offset;
+	turn.lowered = true;
+	if (!shell().route_to_root(turn, nowMs())) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	armTickSoon();
+	return ActionResult::DEALT_WITH;
+}
+
 void ShellHostUI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	// `Buttons::buttonAction`'s tail delivers the push here as well as to `buttonAction`, which feeds the knobs'
 	// service; in the automation view's editor it is the view's instead (`SoundEditor::modEncoderButtonAction`).

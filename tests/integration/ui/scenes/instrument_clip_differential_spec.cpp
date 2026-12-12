@@ -220,6 +220,68 @@ std::vector<LedgerCase> cases() {
 	        .back());
 	add(out, "double_length", K::SYNTH, 9, Steps{}.chord({ButtonId::Shift}, ButtonId::XEnc).back());
 	add(out, "triplets", K::SYNTH, 9, Steps{}.tap(ButtonId::Triplets).tap(ButtonId::Triplets));
+	add(out, "quantize_undo_redo", K::SYNTH, 9,
+	    Steps{}
+	        .down(kAudition, s.r0)
+	        .turn(EncoderRole::Tempo, 1)
+	        .turn(EncoderRole::Tempo, 3)
+	        .up(kAudition, s.r0)
+	        .back()
+	        .redo());
+	add(out, "humanize_undo_redo", K::SYNTH, 9,
+	    Steps{}
+	        .down(kAudition, s.r1)
+	        .turn(EncoderRole::Tempo, -1)
+	        .turn(EncoderRole::Tempo, -4)
+	        .up(kAudition, s.r1)
+	        .back()
+	        .redo());
+	add(out, "quantize_held_pads_refused", K::SYNTH, 9,
+	    Steps{}
+	        .down(kAudition, s.r0)
+	        .turn(EncoderRole::Tempo, 1)
+	        .pad(4, s.r1)
+	        .pad(kMute, s.r1)
+	        .turn(EncoderRole::Vertical, 1)
+	        .up(kAudition, s.r0));
+	add(out, "quantize_hint_on_tempo_press", K::SYNTH, 9,
+	    Steps{}.down(kAudition, s.r0).tap(ButtonId::TempoEnc).up(kAudition, s.r0));
+	add(out, "held_press_through_scroll_and_zoom", K::SYNTH, 9,
+	    Steps{}
+	        .down(4, s.r1)
+	        .turn(EncoderRole::Horizontal, 1)
+	        .turn_holding(ButtonId::XEnc, EncoderRole::Horizontal, 1)
+	        .up(4, s.r1));
+	add(out, "clip_length_and_undo", K::SYNTH, 9,
+	    Steps{}
+	        .turn_holding(ButtonId::Shift, EncoderRole::Horizontal, 1)
+	        .turn_holding(ButtonId::Shift, EncoderRole::Horizontal, 1)
+	        .back());
+	add(out, "shift_clip_contents", K::SYNTH, 9,
+	    Steps{}.turn_holding(ButtonId::YEnc, EncoderRole::Horizontal, 1).back());
+	add(out, "screen_transpose_octave", K::SYNTH, 9,
+	    Steps{}
+	        .hold(ButtonId::XEnc)
+	        .turn_holding(ButtonId::YEnc, EncoderRole::Vertical, 1)
+	        .release(ButtonId::XEnc)
+	        .back());
+	add(out, "kit_colour_under_audition", K::KIT, 9,
+	    Steps{}.down(kAudition, k.r1).turn_holding(ButtonId::Shift, EncoderRole::Vertical, 2).up(kAudition, k.r1));
+	add(out, "paste_keeping_notes", K::SYNTH, 9,
+	    Steps{}
+	        .chord({ButtonId::Learn}, ButtonId::XEnc)
+	        .turn(EncoderRole::Horizontal, 1)
+	        .chord({ButtonId::Shift, ButtonId::CrossScreen}, ButtonId::XEnc)
+	        .back());
+	add(out, "pattern_load_browser", K::SYNTH, 9,
+	    Steps{}.hold(ButtonId::Load).tap(ButtonId::XEnc).release(ButtonId::Load).back());
+	add(out, "pattern_save_browser", K::SYNTH, 9,
+	    Steps{}.hold(ButtonId::Save).tap(ButtonId::XEnc).release(ButtonId::Save).back());
+	add(out, "triplets_scroll", K::SYNTH, 9,
+	    Steps{}.tap(ButtonId::Triplets).turn(EncoderRole::Horizontal, 1).tap(ButtonId::Triplets));
+	for (LedgerCase& lc : out) {
+		lc.open = lc.open && lc.ledger_row != 9;
+	}
 
 	// Row 11: screens, pulses, learn.
 	add(out, "learn_mute_and_audition", K::SYNTH, 11,

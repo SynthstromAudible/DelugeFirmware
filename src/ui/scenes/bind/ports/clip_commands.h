@@ -32,6 +32,9 @@ public:
 	/// @param on Whether the pad is pressed.
 	virtual void learn_mute_pad(project::RowAddress row, bool on) = 0;
 	virtual void learn_audition_pad(project::RowAddress row, bool on) = 0;
+	/// @brief The tempo encoder's quantize started over held auditions: they go silent, and the audition pads pressed
+	///        while it runs add rows to it, silent too.
+	virtual void start_quantize(project::ClipAddress clip) = 0;
 	/// @brief The tempo encoder's quantize ended (its audition pad let go). The audition's own release is the caller's.
 	///        Quantize stays while another audition is held.
 	virtual void stop_quantize(project::ClipAddress clip) = 0;

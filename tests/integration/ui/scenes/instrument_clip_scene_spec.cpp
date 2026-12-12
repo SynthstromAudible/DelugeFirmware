@@ -5,7 +5,11 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/note_edit_fakes.h"
+
+#include "fakes.h"
 #include "support/popup_capture.h"
+
+#include "project/device_settings.h"
 
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -18,6 +22,7 @@
 #include "cppspec.hpp"
 
 #include <array>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -72,6 +77,37 @@ struct NamingScreen final : bind::ClipScreen {
 	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
+	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
+	void show_key() override {}
+	bool open_scale_list() override { return false; }
+};
+
+/// @brief A clip screen holding SAVE or LOAD as `held` says, recording the pattern browsers it opens.
+struct HoldingScreen final : bind::ClipScreen {
+	bind::SaveLoadHold held = bind::SaveLoadHold::None;
+	std::vector<std::string> calls;
+	[[nodiscard]] bind::SaveLoadHold hold() const override { return held; }
+	void end_hold() override {
+		held = bind::SaveLoadHold::None;
+		calls.emplace_back("end_hold");
+	}
+	bool open_preset_save() override { return false; }
+	bool open_pattern_save() override {
+		calls.emplace_back("open_pattern_save");
+		return true;
+	}
+	bool open_midi_device_browser(bool) override { return false; }
+	bool open_pattern_load(bind::PatternPaste) override {
+		calls.emplace_back("open_pattern_load");
+		return true;
+	}
+	bool open_preset_load(deluge::project::TrackKind) override { return false; }
+	bool open_menu(bind::MenuOpening) override { return false; }
+	void clear_clip() override {}
+	void navigate_presets(int8_t) override {}
+	[[nodiscard]] bool selecting_midi_cc() const override { return false; }
+	void turn_midi_cc(int8_t, bool) override {}
+	[[nodiscard]] bind::ClipScreenName name(ClipAddress) const override { return {}; }
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
 	void show_key() override {}
 	bool open_scale_list() override { return false; }
@@ -530,7 +566,115 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 		expect(f.holds.calls.back()).to_equal(std::string{"end_press y0"});
 	});
 });
+describe instrument_clip_navigation("scenes/instrument_clip InstrumentClipScene navigation and quantize", ${
+	using Calls = std::vector<std::string>;
+	using Write = deluge::ui::scenes::bind::test::RecordingClipWrites::Call;
+	using deluge::ui::widgets::core::EncoderRole;
+
+	/// @brief The fixture with the commands, writes, clipboard and device bound, quantize on as @p quantize says.
+	struct NavFixture : EditFixture {
+		deluge::ui::scenes::spec::RecordingClipCommands commands;
+		deluge::ui::scenes::bind::test::RecordingClipWrites clip_writes;
+		deluge::ui::scenes::spec::RecordingNoteClipboard clipboard;
+		deluge::ui::scenes::bind::test::FakeDeviceSettings device;
+		HoldingScreen screen;
+		explicit NavFixture(bool quantize = true) {
+			device.values.insert_or_assign(
+			    std::string{deluge::project::device_path::feature(deluge::project::Feature::QUANTIZE)},
+			    deluge::serialization::Value::makeNumber(quantize ? 1 : 0));
+			ports.clip_commands = &commands;
+			ports.clip_writes = &clip_writes;
+			ports.note_clipboard = &clipboard;
+			ports.device = &device;
+			ports.clip_screen = &screen;
+		}
+		/// @return The triplets and navigation writes made, each as "<kind> <value> <zoom>".
+		[[nodiscard]] Calls writes_made() const {
+			Calls out;
+			for (const Write& w : clip_writes.calls) {
+				if (w.kind == Write::Kind::TRIPLETS || w.kind == Write::Kind::NAVIGATION) {
+					out.push_back(std::format("{} {} {}", w.kind == Write::Kind::TRIPLETS ? "triplets" : "navigation",
+					                          w.value, w.x_zoom));
+				}
+			}
+			return out;
+		}
+	};
+
+	it("starts a quantize on the first tempo detent over an audition, quantizes on the next and stops on the release", _ {
+		NavFixture f;
+		f.audition_row0(1000);
+		expect(f.turn(EncoderRole::Tempo, 1, 1010)).to_be_true();
+		expect(f.commands.calls).to_equal(Calls{"start_quantize 0"});
+		expect(f.clip_edits.calls).to_equal(Calls{});
+		expect(f.turn(EncoderRole::Tempo, 1, 1020)).to_be_true();
+		expect(f.clip_edits.calls.size()).to_equal(size_t{1});
+		expect(f.clip_edits.calls[0].starts_with("quantize 0")).to_be_true();
+		f.pad(ic::kAuditionColumn, false, 1030);
+		f.session.audition_release(0);
+		expect(f.commands.calls.back()).to_equal(std::string{"stop_quantize 0"});
+	});
+
+	it("leaves the tempo turn to the tempo with no audition, or with the feature off", _ {
+		NavFixture f;
+		expect(f.turn(EncoderRole::Tempo, 1, 1000)).to_be_false();
+		NavFixture off{false};
+		off.audition_row0(1000);
+		expect(off.turn(EncoderRole::Tempo, 1, 1010)).to_be_false();
+		expect(off.commands.calls).to_equal(Calls{});
+	});
+
+	it("refuses the edit pads while a quantize runs", _ {
+		NavFixture f;
+		f.audition_row0(1000);
+		(void)f.turn(EncoderRole::Tempo, 1, 1010);
+		const size_t holds = f.holds.calls.size();
+		f.pad(3, true, 1020, {}, 1);
+		expect(f.holds.calls.size()).to_equal(holds);
+	});
+
+	it("takes TEMPO's press and release over an audition as the quantize-all hint", _ {
+		NavFixture f;
+		expect(f.button(ButtonId::TempoEnc, true, 1000)).to_be_false();
+		f.audition_row0(1010);
+		expect(f.button(ButtonId::TempoEnc, true, 1020)).to_be_true();
+		expect(f.button(ButtonId::TempoEnc, false, 1030)).to_be_true();
+	});
+
+	it("toggles triplets, writing the song's", _ {
+		NavFixture f;
+		expect(f.button(ButtonId::Triplets, true, 1000)).to_be_true();
+		expect(f.writes_made()).to_equal(Calls{"triplets 1 64"});
+	});
+
+	it("zooms in with X held, writing the song's navigation", _ {
+		NavFixture f;
+		(void)f.button(ButtonId::XEnc, true, 1000);
+		expect(f.turn(EncoderRole::Horizontal, 1, 1010, holding(ButtonId::XEnc))).to_be_true();
+		expect(f.writes_made()).to_equal(Calls{std::format("navigation 0 {}", OneRowClip::kZoom / 2)});
+		expect(f.scene.sliding()).to_be_true();
+	});
+
+	it("copies the screen's notes with LEARN and X, and SHIFT pastes them", _ {
+		NavFixture f;
+		(void)f.button(ButtonId::XEnc, true, 1000, holding(ButtonId::Learn));
+		(void)f.scene.handle(UiEvent{.kind = UiEvent::Kind::Button, .button = ButtonId::XEnc, .on = true},
+		                     UiContext{holding(ButtonId::Learn), {}, true, false, 1010, deluge::ui::scenes::deluge_profile()});
+		expect(f.clipboard.calls.size()).to_equal(size_t{2});
+		expect(f.clipboard.calls[0].starts_with("copy_notes")).to_be_true();
+		expect(f.clipboard.calls[1].starts_with("paste_notes")).to_be_true();
+	});
+
+	it("opens the pattern browsers on X with SAVE or LOAD held, ending the hold", _ {
+		NavFixture f;
+		f.screen.held = bind::SaveLoadHold::Load;
+		(void)f.button(ButtonId::XEnc, true, 1000);
+		f.screen.held = bind::SaveLoadHold::Save;
+		(void)f.button(ButtonId::XEnc, true, 1010);
+		expect(f.screen.calls).to_equal(Calls{"end_hold", "open_pattern_load", "end_hold", "open_pattern_save"});
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows,
-            instrument_clip_kit, instrument_clip_scale)
+            instrument_clip_kit, instrument_clip_scale, instrument_clip_navigation)

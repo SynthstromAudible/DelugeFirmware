@@ -28,6 +28,7 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 
 #include <algorithm>
@@ -107,6 +108,7 @@ inline void configure(ne::Rig& rig, SongKind k, bool playing) {
 	rig.prepare = preparation(k);
 	rig.playing = playing;
 	rig.record_store = false;
+	rig.tempo_button_arm = true;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
 	                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
 }
@@ -192,6 +194,15 @@ struct RunPopups {
 /// @brief The live legacy instrument clip view (`clip_note::LiveSide`), each frame's model carrying the clip view's
 ///        state and the notes the case added; with @p compared, the model is `compared_digest` alone and the popups
 ///        the run's shared capture's, as a case run against the scene reads them.
+/// @brief A frame taken while a UI is open over the clip (a browser, a menu): its screen is the shared shell's guest
+///        on both sides, which the browsers' and menus' own specs compare.
+inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
+	if (scene_over || getCurrentUI() != getRootUI()) {
+		out.oled = session::kUiOverView;
+		out.pads = {};
+	}
+}
+
 class LegacySide final : public diff::Side {
 public:
 	explicit LegacySide(ne::Rig& rig, RunPopups* compared = nullptr) : inner_(rig), compared_(compared) {}
@@ -214,6 +225,7 @@ public:
 			getRootUI()->graphicsRoutine();
 		}
 		diff::Frame out = inner_.frame(at_ms);
+		blank_ui_over_view(out, false);
 		if (compared_ != nullptr) {
 			out.model = compared_digest(start_);
 			out.popups = compared_->take();
@@ -280,6 +292,11 @@ public:
 	}
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {
+		// A legacy UI the host opened over the clip (a pattern browser) is the current UI: it takes the step
+		if (getCurrentUI() != getRootUI()) {
+			inner_.feed(s, case_ms);
+			return;
+		}
 		// The clock as legacy's side runs it; the step itself is the scene's.
 		inner_.feed(diff::Step::turn(ne::kIdle, 0), case_ms);
 		const uint32_t at_ms = epoch_ms_ + case_ms;
@@ -316,6 +333,8 @@ public:
 			break;
 		}
 		lowering_->end_tick(at_ms);
+		// A scroll or zoom slide ends at once: the legacy side's frames are drawn settled
+		scene().finish_slides();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
@@ -324,6 +343,12 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		shell_.boot();
 		shell_.tick(epoch_ms_ + at_ms);
+		// A slide a model change asked for (an undo's navigation) ends at once too, the pads drawn settled
+		if (scene().sliding()) {
+			scene().finish_slides();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			shell_.tick(epoch_ms_ + at_ms);
+		}
 		diff::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
@@ -333,6 +358,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
+		blank_ui_over_view(out, shell_.stack().depth() > 1);
 		out.model = scene_digest(at_ms);
 		out.popups = popups_.take();
 		return out;
@@ -382,6 +408,12 @@ private:
 			if (sr.handled) {
 				return;
 			}
+		}
+		// A tempo turn no scene takes is the tempo's, as `ShellHostUI::tempoEncoderAction` leaves it to `tempoTurned`
+		if (e.kind == deluge::ui::shell::UiEvent::Kind::Encoder
+		    && e.encoder == deluge::ui::widgets::core::EncoderRole::Tempo) {
+			playbackHandler.tempoEncoderAction(e.delta, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			                                   Buttons::isShiftButtonPressed());
 		}
 	}
 

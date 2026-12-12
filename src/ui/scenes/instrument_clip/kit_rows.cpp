@@ -322,7 +322,7 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 	const project::ClipAddress clip = *clip_;
 	// Legacy scrolls with nothing, notes, auditions or a count-in going on, or the drag
 	if (state_.new_kit_row || state_.x_mode || state_.session_held || ctx.held.has(ButtonId::Load)
-	    || ctx.held.has(ButtonId::Save)) {
+	    || ctx.held.has(ButtonId::Save) || quantize_.running()) {
 		return true;
 	}
 	if (s->turns_blocked(services::TurnAxis::VERTICAL) && (s->count() != 0 || s->auditioning())) {

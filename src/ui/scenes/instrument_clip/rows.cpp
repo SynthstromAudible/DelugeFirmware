@@ -43,7 +43,7 @@ Result repainted() {
 bool InstrumentClipScene::auditioning_only(const UiContext& ctx) const {
 	const services::NoteEditSession* s = session();
 	return s != nullptr && s->auditioning() && s->count() == 0 && !state_.session_held && !ctx.held.has(ButtonId::Load)
-	       && !ctx.held.has(ButtonId::Save);
+	       && !ctx.held.has(ButtonId::Save) && !quantize_.running();
 }
 
 std::optional<project::RowAddress> InstrumentClipScene::auditioned_row() const {
@@ -58,7 +58,8 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 	if (!clip_ || s == nullptr || ports_->velocity_facts == nullptr) {
 		return repainted();
 	}
-	const project::RowAddress row = ports_->velocity_facts->row_at(*clip_, event.y);
+	const project::ClipAddress clip = *clip_;
+	const project::RowAddress row = ports_->velocity_facts->row_at(clip, event.y);
 	const bool learning = ctx.held.has(ButtonId::Learn);
 	// Held notes or SESSION take no new mute or audition press.
 	const bool refused = on && (s->count() != 0 || state_.session_held);
@@ -101,7 +102,11 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 	if (creator_pad(event.y, on, ctx)) {
 		return repainted();
 	}
-	return audition(*clip_, event.y, event.velocity, ctx);
+	const Result r = audition(clip, event.y, event.velocity, ctx);
+	if (!on) {
+		quantize_released(clip);
+	}
+	return r;
 }
 
 Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8_t velocity, const UiContext& ctx) {

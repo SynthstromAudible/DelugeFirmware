@@ -21,6 +21,7 @@
 #include "gui/views/audio_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
+#include "base/notify/notice_queue.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -75,6 +76,7 @@ void undoClipScroll(int32_t scroll) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }
 
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
@@ -89,4 +91,5 @@ void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }

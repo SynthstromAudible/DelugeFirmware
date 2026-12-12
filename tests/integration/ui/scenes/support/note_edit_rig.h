@@ -30,6 +30,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
@@ -410,6 +411,9 @@ struct Rig {
 	bool playing = false;
 	/// Whether each frame's model carries the transition store's rows (`store_digest`).
 	bool record_store = false;
+	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
+	/// device. Off where frozen frames recorded without it are compared.
+	bool tempo_button_arm = false;
 	/// Run on the fresh song before the case begins, when a case sets it.
 	void (*prepare)() = nullptr;
 
@@ -860,7 +864,19 @@ public:
 				}
 				break;
 			}
-			(void)ui->buttonAction(session::legacy_button(s.button), s.down);
+			if (ui->buttonAction(session::legacy_button(s.button), s.down) != ActionResult::DEALT_WITH
+			    && rig_.tempo_button_arm && s.button == ButtonId::TempoEnc && s.down) {
+				// The tempo button's own arm, which `Buttons::buttonAction` runs when the view leaves the press
+				if (Buttons::isShiftButtonPressed()) {
+					playbackHandler.commandClearTempoAutomation();
+				}
+				else if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
+					playbackHandler.commandDisplaySwingInterval();
+				}
+				else if (getCurrentUI() != &sessionView && !arrangerIs(getCurrentUI())) {
+					playbackHandler.commandDisplayTempo();
+				}
+			}
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;

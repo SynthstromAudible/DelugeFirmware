@@ -138,6 +138,14 @@ public:
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = x_zoom;
 	}
 
+	void set_triplets(bool on, uint32_t level) override {
+		if (currentSong == nullptr) {
+			return;
+		}
+		currentSong->persistentView.tripletsOn = on;
+		currentSong->persistentView.tripletsLevel = level;
+	}
+
 	bool shift_clip_horizontally(project::ClipAddress clip, int32_t amount) override {
 		if (currentSong == nullptr) {
 			return false;

@@ -114,6 +114,18 @@ void ask_zoom_slide(widgets::grid::Slides& slides, int32_t before_scroll, uint32
 SlideAsked slide_to(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
                     uint32_t after_zoom, bool scroll_slides = true);
 
+/// @brief `TimelineView::displayZoomLevel`: the zoom as a note length per column ("16th-notes"), a persistent popup
+///        until X is let go (a warning severity is the persistent text popup; X's release cancels it).
+/// @param x_zoom               The zoom, in ticks per column.
+/// @param input_tick_magnitude The song's input tick magnitude.
+void show_zoom_level(uint32_t x_zoom, int32_t input_tick_magnitude);
+
+/// @brief `TimelineView::displayNumberOfBarsAndBeats`' popup: "bar : beat : sub-beat" of @p ticks, a temporary popup.
+/// @param ticks                The position or length described.
+/// @param count_from_one       Whether the three count from one (a position) or from zero (a length).
+/// @param input_tick_magnitude The song's input tick magnitude, which sets a bar's 96 ticks.
+void show_bars_and_beats(uint32_t ticks, bool count_from_one, int32_t input_tick_magnitude);
+
 /// @brief `kShortPressTime` (`definitions_cxx.hpp`, `kSampleRate / 2`) in milliseconds.
 ///
 /// Legacy measures the zoom delay in audio samples off `AudioEngine::audioSampleTimer`

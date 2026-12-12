@@ -299,6 +299,9 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	void learn_audition_pad(project::RowAddress row, bool on) override {
 		calls.push_back(std::format("learn_audition_pad {} {}", describe(row), on ? "on" : "off"));
 	}
+	void start_quantize(project::ClipAddress clip) override {
+		calls.push_back(std::format("start_quantize {}", clip.clip_id));
+	}
 	void stop_quantize(project::ClipAddress clip) override {
 		calls.push_back(std::format("stop_quantize {}", clip.clip_id));
 	}

@@ -10,9 +10,11 @@
 
 #include "project/clip_address.h"
 #include "project/song.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -22,6 +24,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
+#include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -74,6 +77,10 @@ public:
 	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
 	/// @brief Every hold of the scene's own ends (the session's presses and auditions are the session's).
 	void reset();
+	/// @brief A scroll or zoom slide running, or asked for.
+	[[nodiscard]] bool sliding() const { return slides_.running(); }
+	/// @brief The slide asked for or running ends at once.
+	void finish_slides() { slides_.finish(); }
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
@@ -225,6 +232,37 @@ private:
 	/// @}
 	/// @return Whether the vertical turn dragged a kit row or scrolled the rows.
 	bool scroll_vertical(int8_t offset, const shell::UiContext& ctx);
+
+	// navigation.cpp
+	/// @brief Legacy's `isNoUIModeActive`: none of the scene's holds, presses, auditions, slides or gestures.
+	[[nodiscard]] bool navigation_idle(const shell::UiContext& ctx) const;
+	/// @brief The timeline written to the song, and the slide from @p before_scroll and @p before_zoom asked for.
+	void publish_timeline(int32_t before_scroll, uint32_t before_zoom);
+	void show_zoom_level() const;
+	void show_bars_and_beats(uint32_t ticks, bool count_from_one) const;
+	/// @return One pad column's width in ticks at the scene's zoom.
+	[[nodiscard]] uint32_t square_ticks() const;
+	/// @return The screen's window of the clip.
+	[[nodiscard]] bind::ClipWindow shown_window() const;
+	bool nav_horizontal(int8_t offset, const shell::UiContext& ctx);
+	void length_turn(int8_t offset, const bind::ClipScreenFacts& screen);
+	/// @brief X pressed: the copy, paste, zoom-out and double arms, and the zoom level shown.
+	/// @return Whether the press was spent, leaving X's own mode unentered.
+	bool x_press(const shell::UiContext& ctx);
+	/// @brief SHIFT + X with nothing else going on: the paste with CROSS SCREEN, else the zoom-out or the double.
+	void shift_x_press(project::ClipAddress clip, const shell::UiContext& ctx);
+	/// @return SAVE's or LOAD's hold: the host's under a legacy root, else the global controls'.
+	[[nodiscard]] bind::SaveLoadHold save_load_hold() const;
+	/// @brief SAVE's or LOAD's hold ended, whichever holds it.
+	void end_save_load_hold();
+	void triplets_button();
+	bool nav_vertical(int8_t offset, const shell::UiContext& ctx);
+	void shift_colour(int8_t offset, const bind::ClipScreenFacts& screen, const shell::UiContext& ctx);
+	[[nodiscard]] bool quantize_feature() const;
+	bool tempo_turn(int8_t offset, const shell::UiContext& ctx);
+	bool tempo_button();
+	/// @brief An audition let go while quantize runs: the host ends it once none is held.
+	void quantize_released(project::ClipAddress clip);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.
 	void set_creator(std::optional<NewKitRow> creator);
 	/// @brief The drag begun or ended, and the UI's legacy mode with it.
@@ -241,6 +279,8 @@ private:
 	std::optional<project::ClipAddress> clip_;
 	InstrumentClipState state_{};
 	timeline::TimelineState timeline_{};
+	widgets::grid::Slides slides_;
+	services::QuantizeGesture quantize_;
 	services::ClipControls clip_controls_;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;

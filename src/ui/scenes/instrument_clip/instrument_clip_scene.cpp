@@ -31,6 +31,8 @@ void InstrumentClipScene::set_ports(const bind::Ports* ports) {
 
 void InstrumentClipScene::reset() {
 	state_ = {};
+	quantize_.reset();
+	slides_.finish();
 }
 
 void InstrumentClipScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
@@ -49,7 +51,10 @@ void InstrumentClipScene::adopt_navigation() {
 }
 
 void InstrumentClipScene::navigation_restored() {
+	const int32_t before_scroll = timeline_.x_scroll;
+	const uint32_t before_zoom = timeline_.x_zoom;
 	adopt_navigation();
+	(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
 }
 
 bool InstrumentClipScene::claims_live_pad(uint8_t x, uint8_t y) const {
@@ -77,8 +82,11 @@ void InstrumentClipScene::focus_regained() {
 }
 
 void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) {
-	(void)dirty;
-	// The facts are read at each draw; a changed clip needs nothing held here dropped.
+	// The facts are read at each draw; a changed clip needs nothing held here dropped. A scroll or zoom an undo put
+	// back is the song's, which the timeline takes.
+	if (dirty.has(base::notify::Dirty::ClipNavigation)) {
+		navigation_restored();
+	}
 }
 
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
@@ -93,6 +101,18 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 		}
 		if ((event.button == ButtonId::Scale && scale_button(event.on, ctx))
 		    || kit_row_button(event.button, event.on, ctx)) {
+			r.handled = true;
+			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+			return r;
+		}
+		if (event.button == ButtonId::TempoEnc && tempo_button()) {
+			r.handled = true;
+			return r;
+		}
+		if (event.button == ButtonId::Triplets) {
+			if (event.on) {
+				triplets_button();
+			}
 			r.handled = true;
 			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 			return r;
@@ -114,6 +134,11 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 			r.handled = true;
 			return r;
 		}
+		// Quantize takes no edit pad and no mute pad, as legacy's pad modes exclude it
+		if (quantize_.running() && event.x <= kMuteColumn) {
+			r.handled = true;
+			return r;
+		}
 		if (event.x < kMainColumns) {
 			return edit_pad(event, ctx);
 		}
@@ -125,11 +150,15 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 		bool held = false;
 		switch (event.encoder) {
 		case widgets::core::EncoderRole::Horizontal:
-			held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx);
+			held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx)
+			       || nav_horizontal(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Vertical:
 			held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx)
-			       || scroll_vertical(event.delta, ctx);
+			       || nav_vertical(event.delta, ctx) || scroll_vertical(event.delta, ctx);
+			break;
+		case widgets::core::EncoderRole::Tempo:
+			held = tempo_turn(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Select:
 			held =
@@ -153,7 +182,7 @@ void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
 	if (on) {
 		// X with LEARN copies; otherwise the press shows a held note's nudge and holds the timeline's X mode, which
 		// the engine's edits still read as legacy's UI mode.
-		if (ctx.held.has(ButtonId::Learn)) {
+		if (x_press(ctx)) {
 			return;
 		}
 		(void)held_x_button();
@@ -247,7 +276,13 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 		}
 	}
 	GridCells cells;
-	views::grid::note_grid(frame, present_grid(cells));
+	const views::grid::NoteGrid grid = present_grid(cells);
+	// A scroll or zoom slides from the pads as they last settled to the new view, as `PadLEDs` slides them
+	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = kMainColumns, .h = kRows};
+	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::note_grid(main, grid); };
+	if (!slides_.step(frame, main_rect, paint)) {
+		slides_.settle(frame, main_rect, paint);
+	}
 	views::grid::clip_sidebar(frame, kMainColumns, present_sidebar());
 }
 
