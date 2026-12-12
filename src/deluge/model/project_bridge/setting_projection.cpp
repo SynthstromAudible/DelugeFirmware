@@ -173,8 +173,9 @@ std::optional<Value> engineReverbValue(std::string_view path) {
 } // namespace
 
 project::SettingGroupId trackGroupOf(std::string_view path) {
-	return path == "name" || path == "bendRange" || path == "bendRangeMPE" ? SettingGroupId::TRACK
-	                                                                       : SettingGroupId::INSTRUMENT_DEVICE;
+	return path == "name" || path == "bendRange" || path == "bendRangeMPE" || path == "trackLink"
+	           ? SettingGroupId::TRACK
+	           : SettingGroupId::INSTRUMENT_DEVICE;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -262,6 +263,9 @@ Error applyTrackSetting(::Output& output, std::string_view path, const Value& va
 	if (path == "name") {
 		output.setName(value.str());
 		return Error::NONE;
+	}
+	if (path == "trackLink") {
+		return Error::NONE; // the record alone holds it: the engine plays no differently
 	}
 	// A clipless track's range goes on the set it plays; a track with a clip plays its clip's, which took the set
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
@@ -888,6 +892,11 @@ void projectCliplessBendRanges(::Output& output) {
 std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	if (path == "name") {
 		return Value::makeScalar(output.name);
+	}
+	if (path == "trackLink") {
+		// The record alone holds it (applyTrackSetting): the engine's value is the record's
+		const deluge::project::DocOutput* record = output.docOutput_;
+		return Value::makeNumber(record != nullptr && record->track_link ? 1 : 0);
 	}
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
 		// The clipless set's; a track with a clip (whose set the clip took), or with none made yet, holds no copy of

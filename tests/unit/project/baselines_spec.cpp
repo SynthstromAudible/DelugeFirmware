@@ -12,6 +12,7 @@
 #include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 using deluge::plugin::ParamId;
 using deluge::project::BackedParamKey;
@@ -114,13 +115,18 @@ describe baselines("an owner's baselines", ${
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(false);
 	});
 
-	it("sets a route baseline with its polarity, and erases it at 0", _ {
+	it("sets a route baseline with its polarity; at 0 it keeps only a polarity other than bipolar", _ {
 		deluge::project::Song song;
 		const OwnerId synth = OwnerId::instrument(7);
 		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0x1000, .polarity = 0});
 		expect(song.baselines.route(synth, kEnvelopeToCutoff).amount).to_equal(0x1000);
 		expect(song.baselines.route(synth, kEnvelopeToCutoff).polarity).to_equal(uint8_t{0});
+		// A cleared route keeps the polarity a linked edit recreating it gives it (#5425's)
 		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 0});
+		expect(std::pair{song.baselines.route(synth, kEnvelopeToCutoff).amount,
+		                 song.baselines.route(synth, kEnvelopeToCutoff).polarity})
+		    .to_equal(std::pair{0, uint8_t{0}});
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 1});
 		expect(song.baselines.by_owner[synth].routes.size()).to_equal(std::size_t{0});
 	});
 

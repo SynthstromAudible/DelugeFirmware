@@ -1,5 +1,5 @@
 {
- "revision": 6,
+ "revision": 7,
  "records": [
   {
    "name": "transport",
@@ -817,6 +817,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1040,6 +1045,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1144,6 +1154,11 @@
     },
     {
      "key": "armedForRecording",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "trackLink",
      "kind": "scalar",
      "form": "bool"
     },
@@ -1290,6 +1305,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1423,6 +1443,11 @@
     },
     {
      "key": "armedForRecording",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "trackLink",
      "kind": "scalar",
      "form": "bool"
     },

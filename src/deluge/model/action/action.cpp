@@ -28,6 +28,9 @@
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/param_address_for.h"
+#include "project/baselines.h"
+#include "util/exceptions.h"
+
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
@@ -131,17 +134,57 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+Error Action::revert_refusal(Song& song) const {
+	bool may_refuse = false;
+	for (const Consequence* c = firstConsequence; c != nullptr && !may_refuse; c = c->next) {
+		may_refuse = c->revert_may_refuse();
+	}
+	if (!may_refuse) {
+		return Error::NONE;
+	}
+	try {
+		// The baselines the step leaves, of the owners it touches: a record needing a slot another record frees fits
+		// once both have gone back
+		deluge::project::Baselines step_end;
+		for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+			c->revert_end_baselines(song.project.baselines, step_end);
+		}
+		for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+			if (const Error error = c->revert_refusal(song, &step_end); error != Error::NONE) {
+				return error;
+			}
+		}
+	} catch (deluge::exception&) {
+		return Error::INSUFFICIENT_RAM; // no room to judge the step: it stays where it is
+	}
+	return Error::NONE;
+}
+
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
+	Error error = Error::NONE;
+	// Records freeing what others need (a route's slot) go first, the rest after, each pass in the list's order. Which
+	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
+	bool two_passes = false;
+	for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+		c->reverts_in_first_pass = c->reverts_first();
+		two_passes = two_passes || c->reverts_in_first_pass;
+	}
+	for (const bool pass : {true, false}) {
+		if (pass && !two_passes) {
+			continue;
+		}
+		for (Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+			// After an error it is too late to stop: call no more reverts
+			if (error == Error::NONE && (!two_passes || c->reverts_in_first_pass == pass)) {
+				error = c->revert(time, modelStack);
+			}
+		}
+	}
+
 	Consequence* thisConsequence = firstConsequence;
 	Consequence* newFirstConsequence = nullptr;
-	Error error = Error::NONE;
-
 	while (thisConsequence) {
-		// After an error it is too late to stop: keep reversing the order, but call no more reverts
-		if (error == Error::NONE) {
-			error = thisConsequence->revert(time, modelStack);
-		}
 		Consequence* nextConsequence = thisConsequence->next;
 		// Reverse the order, for next time we revert this, which will be in the other direction
 		thisConsequence->next = newFirstConsequence;

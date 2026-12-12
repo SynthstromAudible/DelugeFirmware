@@ -67,6 +67,9 @@ public:
 	///        other records, recorded after them (a recording's start, recorded at the commit after its notes).
 	void add_consequence_oldest(ConsequenceRecord record);
 	Error revert(TimeType time, ModelStack* modelStack);
+	/// @brief What reverting this step would refuse with in @p song: the first record's refusal, each judged by the
+	/// baselines the whole step leaves, or Error::NONE.
+	[[nodiscard]] Error revert_refusal(Song& song) const;
 	/// @brief Whether this Action already holds an undo record of the lane at @p address.
 	bool containsConsequenceParamChange(const deluge::project::ParamAddress& address);
 	/// @brief Record the lane @p modelStack names (by its address) unless this Action already holds a record of it;

@@ -1493,6 +1493,9 @@ void Song::adoptOutput(Output* output) {
 	}
 	deluge::project::DocOutput& d = project.output_structure.getOrCreate(*output->id());
 	output->bindDocOutput(&d);
+	if (std::exchange(output->trackLinkPending, false)) {
+		d.track_link = true;
+	}
 	// All 15 Output-hierarchy identity fields are DOM-owned, seeded here so the record is correct at save for a
 	// freshly-loaded, never-edited output.
 	output->seedDocOutputIdentity();
@@ -3850,6 +3853,9 @@ traverseClips:
 	newOutput->armedForRecording = oldOutput->armedForRecording;
 	oldOutput->armedForRecording = false;
 
+	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
+	newOutput->takeTrackLink(*oldOutput);
+
 	// The field copies above (colour/mutedInArrangementMode/soloingInArrangementMode/armedForRecording) bypass the
 	// setters for a bulk cross-Output copy and reset, so reseed both records from their final native values so
 	// neither is stale at save (oldOutput may only be hibernated, not destroyed, below).
@@ -5428,6 +5434,9 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 
 	newOutput->armedForRecording = oldOutput->armedForRecording;
 	oldOutput->armedForRecording = false;
+
+	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
+	newOutput->takeTrackLink(*oldOutput);
 
 	// Reseed both records from their final native values (see the matching comment in the sibling clone block
 	// above); oldOutput may only be hibernated, not destroyed.

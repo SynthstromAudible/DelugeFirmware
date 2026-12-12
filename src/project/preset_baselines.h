@@ -84,7 +84,7 @@ struct PresetRebase {
 /// take the difference of its baselines); every other set keeps its offsets. A cable or CC left at offset 0 with no
 /// automation whose route or CC the save clears plays nothing and goes; a set lacking a CC the save makes nonzero gains
 /// it at offset 0 (it sends it). Every set must then patch its own cables and the routes it lacks within
-/// kMaxRoutesPerSet.
+/// kMaxRoutesPerSet, or no more than it held before (a set loaded past them, which the move does not push further).
 /// @param kept     The sets the preset was written from.
 /// @param depth_of How a set's cable list names a cable's depth.
 [[nodiscard]] std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& song,

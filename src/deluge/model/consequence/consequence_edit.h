@@ -22,6 +22,19 @@ public:
 	///         broken (ActionLogger::note_record_failed), so the rest of the step still reverts.
 	Error revert(TimeType time, ModelStack* model_stack) override;
 
+	/// @return The held inverse's refusal in @p song (ReversibleEdit::refusal); Error::NONE when none is held.
+	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end) const override;
+	/// @return The held inverse's ReversibleEdit::may_refuse.
+	[[nodiscard]] bool revert_may_refuse() const noexcept override { return inverse_ && inverse_->may_refuse(); }
+	/// @brief The held inverse's ReversibleEdit::end_baselines.
+	void revert_end_baselines(const deluge::project::Baselines& from, deluge::project::Baselines& into) const override {
+		if (inverse_) {
+			inverse_->end_baselines(from, into);
+		}
+	}
+	/// @return The held inverse's ReversibleEdit::frees_slots.
+	[[nodiscard]] bool reverts_first() const noexcept override { return inverse_ && inverse_->frees_slots(); }
+
 	/// @return Its own bytes and the held inverse's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + (inverse_ ? inverse_->memory_bytes() : 0);

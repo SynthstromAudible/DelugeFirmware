@@ -582,11 +582,14 @@ void ParamManagerForTimeline::trimToLength(uint32_t newLength, ModelStackWithThr
 void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength,
                                               uint32_t newLength, bool shouldPingpong) {
 
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START
-
-	summary->paramCollection->generateRepeats(modelStackWithParamCollection, oldLength, newLength, shouldPingpong);
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_END
+	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
+		// A cable set holding only a dormant controller's curve (its route cleared) repeats it too
+		PatchCableSet* cables = PatchCableSet::of(summary->paramCollection);
+		if (summary->containsAutomation() || (cables != nullptr && cables->holdsDormantAutomation())) {
+			summary->paramCollection->generateRepeats(modelStack->addParamCollectionSummary(summary), oldLength,
+			                                          newLength, shouldPingpong);
+		}
+	}
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,

@@ -182,6 +182,26 @@ describe preset_baselines("a preset save's baselines", ${
 			expect(song.baselines.route(synth, kRoute).amount).to_equal(0);
 		});
 
+		it("a set loaded over full refuses only a move that pushes it further over", _ {
+			deluge::project::Song song;
+			song.baselines.by_owner[synth].routes[kRoute] = RouteBaseline{.amount = kStrength, .polarity = 1};
+			set_of(song, synth, 1) = set_with(DocAutoParam{});
+			// Clip 2 holds 32 cables of its own and lacks the route: it patches 33 as loaded
+			set_of(song, synth, 2).cables = cables_of(32);
+			expect(deluge::project::patched_count(song.baselines, synth, set_of(song, synth, 2).cables))
+			    .to_equal(std::size_t{33});
+			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
+			WrittenValues same;
+			same.param(synth, kVolume, 100);
+			same.route(synth, kRoute, RouteBaseline{.amount = kStrength, .polarity = 1});
+			expect(refusal_of(deluge::project::prepare_preset_rebase(song, same, kept)))
+			    .to_equal(std::optional<RebaseRefusal>{});
+			WrittenValues more = same;
+			more.route(synth, kReplacement, RouteBaseline{.amount = kStrength, .polarity = 1});
+			expect(refusal_of(deluge::project::prepare_preset_rebase(song, more, kept)))
+			    .to_equal(std::optional{RebaseRefusal::TooManyRoutes});
+		});
+
 		it("a route replaced fits a full clip", _ {
 			deluge::project::Song song;
 			song.baselines.by_owner[synth].routes[kRoute] = RouteBaseline{.amount = kStrength, .polarity = 1};

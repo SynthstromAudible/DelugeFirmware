@@ -30,6 +30,9 @@
 class InstrumentClip;
 class Song;
 class ModelStack;
+namespace deluge::project {
+struct Baselines;
+} // namespace deluge::project
 
 class Consequence {
 public:
@@ -46,6 +49,21 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
+	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
+	/// @param step_end The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p song's.
+	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/,
+	                                           const deluge::project::Baselines* /*step_end*/ = nullptr) const {
+		return Error::NONE;
+	}
+	/// @return Whether revert_refusal() may refuse; the default never does.
+	[[nodiscard]] virtual bool revert_may_refuse() const noexcept { return false; }
+	/// @brief Writes into @p into what revert() leaves in its owner's baselines, an owner @p into lacks taken from
+	/// @p from first; the default changes none.
+	virtual void revert_end_baselines(const deluge::project::Baselines& /*from*/,
+	                                  deluge::project::Baselines& /*into*/) const {}
+	/// @return Whether revert() frees what another record of the step may need, so it goes before the step's others.
+	[[nodiscard]] virtual bool reverts_first() const noexcept { return false; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.
@@ -57,6 +75,8 @@ public:
 	[[nodiscard]] virtual const std::string* filePathNeededForRevert() const { return nullptr; }
 	Consequence* next{};
 	uint8_t type;
+	/// Whether Action::revert takes this record in its first pass: read for every record before any goes back.
+	bool reverts_in_first_pass{};
 };
 
 /// @brief Frees an undo record made by make_consequence(): destroys it and returns its SDRAM.

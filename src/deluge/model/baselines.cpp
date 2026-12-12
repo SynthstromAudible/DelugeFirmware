@@ -80,8 +80,20 @@ void follow_all_baselines(::Song& song) {
 	});
 }
 
-void move_baselines(::Song& song, const project::OwnerId& owner, project::DocBaselines table) {
-	project::replace_baselines(song.project, owner, std::move(table));
+void set_route_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId depth,
+                        project::RouteBaseline route) {
+	project::set_route_baseline(song.project, owner, depth, route);
+	follow_baselines(song, owner);
+}
+
+void set_cc_baseline(::Song& song, const project::OwnerId& owner, uint8_t cc, int32_t value) {
+	project::set_cc_baseline(song.project, owner, cc, value);
+	if (value != 0) {
+		for (const project::OwnerKey& set : project::gain_cc(song.project, owner, cc)) {
+			modulation::markStructureChanged(song, set, modulation::StructureKind::Ccs);
+			modulation::followStructureNow(song, set, modulation::StructureKind::Ccs);
+		}
+	}
 	follow_baselines(song, owner);
 }
 

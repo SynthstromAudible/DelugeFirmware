@@ -1248,6 +1248,7 @@ enum class String : size_t {
 	// #5425's Reset Param Values, in the Actions menus
 	STRING_FOR_RESET_PARAM_VALUES,
 	STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES,
+	STRING_FOR_TRACK_LINK,
 
 	STRING_LAST
 };

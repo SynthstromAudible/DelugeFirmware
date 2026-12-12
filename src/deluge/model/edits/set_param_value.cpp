@@ -73,8 +73,10 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 	return id == classic::param::kCompressorShape;
 }
 
+} // namespace
+
 /// Mark the instrument that owns @p address edited: an INSTRUMENT owner, or the kit holding a DRUM owner.
-void markOwnerEdited(::Song& song, const project::ParamAddress& address) {
+void mark_owner_edited(::Song& song, const project::ParamAddress& address) {
 	using Kind = project::OwnerId::Kind;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const bool owns = address.owner.kind == Kind::INSTRUMENT
@@ -89,7 +91,6 @@ void markOwnerEdited(::Song& song, const project::ParamAddress& address) {
 		}
 	}
 }
-} // namespace
 
 std::optional<bridge::LaneTarget> lane_for(::Song& song, project::ParamAddress& address,
                                            SetParamValue::Resolve resolve) {
@@ -121,7 +122,7 @@ Error SetParamValue::apply(Context& ctx) {
 	}
 	// A learned knob's write marks nothing edited: only a gold knob's does.
 	if (error == Error::NONE && resolve_ == Resolve::WRITE) {
-		markOwnerEdited(ctx.song, address_);
+		mark_owner_edited(ctx.song, address_);
 	}
 	return error;
 }

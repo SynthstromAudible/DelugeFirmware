@@ -35,12 +35,13 @@ struct TreeEntry {
 };
 
 /// @brief The port's own nodes, which `main` never had, so no reference table keys them: the DX7's columns, OSC1's
-///        in DX7 mode (`nodes/sound_dx7.h`), the settings' USB port row, and #5425's Reset Param Values with the song's
-///        Actions submenu holding it. The walk skips them, so no row of `main`'s moves. Each is a recorded difference
-///        (tests/ui-scripts/parity/DIFFERENCES.md).
-inline constexpr std::array<const menu::Node*, 8> kPortOwnNodes{
-    &menu::nodes::dx7_engine, &menu::nodes::dx7_transpose, &menu::nodes::dx7_amp_mod,       &menu::nodes::dx7_phase,
-    &menu::nodes::dx7_level,  &menu::nodes::kUsbPort,      &menu::nodes::kResetParamValues, &menu::nodes::kSongActions};
+///        in DX7 mode (`nodes/sound_dx7.h`), the settings' USB port row, #5425's Reset Param Values with the song's
+///        Actions submenu holding it, and #5425's Track Link. The walk skips them, so no row of `main`'s moves. Each is
+///        a recorded difference (tests/ui-scripts/parity/DIFFERENCES.md).
+inline constexpr std::array<const menu::Node*, 9> kPortOwnNodes{
+    &menu::nodes::dx7_engine,        &menu::nodes::dx7_transpose, &menu::nodes::dx7_amp_mod,
+    &menu::nodes::dx7_phase,         &menu::nodes::dx7_level,     &menu::nodes::kUsbPort,
+    &menu::nodes::kResetParamValues, &menu::nodes::kSongActions,  &menu::nodes::kTrackLink};
 
 /// @brief Whether @p node is one of the port's own (kPortOwnNodes).
 inline bool port_own(const menu::Node& node) {

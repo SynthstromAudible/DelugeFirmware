@@ -14,12 +14,15 @@
 #include "instruments/classic/words.h"
 #include "io/debug/log.h"
 #include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/control_layer.h"
 #include "model/drum/drum.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/set_baseline.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -39,6 +42,7 @@
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -46,15 +50,22 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
+#include "project/baseline_address.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "util/notify.h"
 
+#include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -201,6 +212,92 @@ std::optional<project::ParamAddress> midi_knob_lane(project::ClipAddress clip, c
 	return std::nullopt;
 }
 
+/// @brief The baseline a control of @p address edits, where it edits one (Track Link, control_layer()); else none.
+/// @param address       The lane the control names.
+/// @param region_length The span a mod region covers; 0 for none.
+std::optional<project::BaselineAddress> linked_baseline(const project::ParamAddress& address,
+                                                        int32_t region_length = 0) {
+	if (deluge::model::control_layer(*currentSong, address, {.region_length = region_length})
+	    != deluge::model::ControlLayer::Baseline) {
+		return std::nullopt;
+	}
+	return project::baseline_address_of(currentSong->project, address);
+}
+
+/// @brief Make @p value the baseline at @p at, in the step a param change takes, as `recordUnautomatedParamChange`
+/// opens it: the newest open one of its type joined, a run on one baseline kept as its oldest value; while the song
+/// records, the pass's own.
+Error write_baseline(const project::BaselineAddress& at, int32_t value, std::optional<uint8_t> polarity = {}) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::SetBaseline edit{at, value, polarity};
+	const ActionType type = actionLogger.getParameterChangeActionType();
+	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
+	if (type == ActionType::RECORD) {
+		opening.owner = deluge::playback::current_pass();
+	}
+	return edits::apply(ctx, edit, opening);
+}
+
+/// @brief The polarity a linked write of @p address gives route @p at: the edited clip's own cable's, else @p offered
+/// (a cable menu's), else the baseline's where it has one (none: kept), else its source's default (#5425's).
+std::optional<uint8_t> route_polarity(const project::ParamAddress& address, const project::BaselineAddress& at,
+                                      std::optional<instruments::classic::Polarity> offered) {
+	if (at.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(at.id)) {
+		return std::nullopt;
+	}
+	const project::Song& model = currentSong->project;
+	if (const project::DocParamManager* set = model.backed_params.find(address.owner, address.clip_id)) {
+		const auto own = std::ranges::find(
+		    set->cables, at.id, [](const project::DocCable& cable) { return bridge::depthOfCableWord(cable.depth); });
+		if (own != set->cables.end()) {
+			return own->polarity;
+		}
+	}
+	if (offered) {
+		return std::to_underlying(*offered);
+	}
+	// Asked of the project library: the GUI's copy of a map lookup the render shares would be placed in SDRAM
+	if (model.baselines.holds_route(at.owner, at.id)) {
+		return std::nullopt;
+	}
+	PatchSource source{};
+	deluge::synth::CableTarget target{0};
+	PatchCableSet::dissectParamId(bridge::cableWordOf(at.id), &target, &source);
+	return std::to_underlying(PatchCable::getDefaultPolarity(source));
+}
+
+/// @brief @p error, where a linked write was refused, told to the person: a route with no slot in some clip is "too
+/// many patch cables", as #5425 shows it.
+Error noticed(Error error) {
+	if (error != Error::NONE) {
+		base::notify::notice(error);
+	}
+	return error;
+}
+
+/// @brief Affect Entire under Track Link: each sound drum of @p kit_output with a row in @p clip_id has its own
+/// baseline of @p target set to @p value, one undo step for them all, as `SetKitParamValue` writes each drum's clip.
+/// @return Error::UNSPECIFIED where the kit or the clip is not found, else the first drum's refusal (the drums before
+///         it written), else Error::NONE.
+Error write_kit_baselines(uint32_t kit_output, uint32_t clip_id, project::ParamTarget target, int32_t value) {
+	::Kit* kit = bridge::kitAt(*currentSong, kit_output);
+	auto* clip = static_cast<::InstrumentClip*>(currentSong->clipForId(clip_id));
+	if (kit == nullptr || clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output != kit) {
+		return Error::UNSPECIFIED;
+	}
+	for (::Drum* drum : kit->drums()) {
+		if (drum->type != DrumType::SOUND || !drum->id() || clip->getNoteRowForDrum(drum) == nullptr) {
+			continue;
+		}
+		if (const Error error = write_baseline(
+		        {.owner = project::OwnerId::drum(*drum->id()), .space = target.space, .id = target.id}, value);
+		    error != Error::NONE) {
+			return error;
+		}
+	}
+	return Error::NONE;
+}
+
 } // namespace
 
 HostEditSink& edit_sink() {
@@ -223,11 +320,23 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	Error error = Error::NONE;
 	const Addresses& where = request.where;
+	const std::optional<project::BaselineAddress> baseline = linked_baseline(*address);
 	if (where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
 	    && where.slot->kind == project::SlotAddress::Kind::DRUM) {
-		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit.
-		edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(), request.param_value};
-		error = edits::apply(ctx, edit);
+		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit; linked, each
+		// drum's baseline.
+		if (baseline) {
+			error = noticed(
+			    write_kit_baselines(*where.kit_output, where.clip->clip_id, address->target(), request.param_value));
+		}
+		else {
+			edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(),
+			                             request.param_value};
+			error = edits::apply(ctx, edit);
+		}
+	}
+	else if (baseline) {
+		error = noticed(write_baseline(*baseline, request.param_value));
 	}
 	else {
 		edits::SetParamValue edit{*address, request.param_value};
@@ -254,6 +363,16 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 		return;
 	}
 	const instruments::classic::Polarity polarity = request.polarity;
+	// Under Track Link the strength is the track's route baseline; a polarity edit changes the clip's own cable
+	if (!request.polarity_only) {
+		if (const std::optional<project::BaselineAddress> baseline = linked_baseline(*address)) {
+			if (noticed(write_baseline(*baseline, request.param_value, route_polarity(*address, *baseline, polarity)))
+			    != Error::NONE) {
+				refusals_++;
+			}
+			return;
+		}
+	}
 	if (request.polarity_only) {
 		edits::SetCablePolarity edit{*address, polarity};
 		counted_apply(edit);
@@ -276,6 +395,18 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
                                deluge::ui::controls::Resolution resolution) {
 	if (currentSong == nullptr) {
 		return false;
+	}
+	// Under Track Link the knob moves its track's baseline, every clip following
+	if (const std::optional<project::BaselineAddress> baseline = linked_baseline(address, length)) {
+		if (noticed(write_baseline(*baseline, value, route_polarity(address, *baseline, std::nullopt)))
+		    != Error::NONE) {
+			refusals_++;
+			return false;
+		}
+		if (resolution != deluge::ui::controls::Resolution::Learned) {
+			edits::mark_owner_edited(*currentSong, address);
+		}
+		return true;
 	}
 	// What the knob turns is made and a take recording the clip is written; a gold knob's write also marks the
 	// instrument edited, a learned knob's does not.
@@ -326,6 +457,10 @@ bool HostEditSink::make_param(const project::ParamAddress& address) {
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, address);
 		return found && found->auto_param != nullptr;
+	}
+	// Under Track Link a route is its track's baseline, which every clip plays: no clip's cable is made for it
+	if (linked_baseline(address)) {
+		return true;
 	}
 	project::ParamAddress landed = address;
 	const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*currentSong, landed);
@@ -513,11 +648,21 @@ void HostEditSink::apply(const WriteRequest& request) {
 		return;
 	}
 	if (model) {
+		const bool track_link = model->group == project::SettingGroupId::TRACK && request.target.path == "trackLink";
+		if (track_link) {
+			// A turn after the toggle edits another layer: it starts a step of its own (#5425's TrackLink)
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		}
 		bridge::seedArpRecordAt(*currentSong, *model); // an arp's writers seed its record from the arp first
 		edits::Context ctx{*currentSong, currentSong->project};
 		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
 			return edits::SetSetting{*model, std::move(on), value};
 		});
+		if (track_link) {
+			// The knobs and the controllers show the layer a turn now edits
+			view.setKnobIndicatorLevels();
+			view.sendMidiFollowFeedback();
+		}
 		return;
 	}
 

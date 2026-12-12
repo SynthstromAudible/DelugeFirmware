@@ -10,6 +10,14 @@ ConsequenceEdit::ConsequenceEdit(deluge::edits::Inverse inverse) : inverse_(std:
 	type = Consequence::CONSEQUENCE_EDIT;
 }
 
+Error ConsequenceEdit::revert_refusal(Song& song, const deluge::project::Baselines* step_end) const {
+	if (!inverse_) {
+		return Error::NONE;
+	}
+	deluge::edits::Context ctx{.song = song, .model = song.project, .step_end = step_end};
+	return inverse_->refusal(ctx);
+}
+
 Error ConsequenceEdit::revert(TimeType /*time*/, ModelStack* model_stack) {
 	if (!inverse_) {
 		return Error::INSUFFICIENT_RAM;
