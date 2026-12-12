@@ -26,7 +26,7 @@ such as macOS. CTest runs both binaries with the other tests.
   the value the firmware gives it.
 - **What a stand-in does.** A question about the hardware is answered as the hardware answers with nothing
   connected: no card is in, there's no USB controller, and with no codec no audio runs, so the audio routine has
-  nothing to render and no gate is scheduled. What's sent to hardware with nothing on the other end goes nowhere: the
+  nothing to render, no gate is scheduled and no voice starts, a note waiting for a render to start it in. What's sent to hardware with nothing on the other end goes nowhere: the
   serial ports' buffers are always empty, and the CV outputs' DAC and the output pins take what they're given. The
   timers don't run, so the scheduler's clock and the timers' registers read 0. Anything else fails the test which
   calls it, naming the function (`unbuilt.h`).
