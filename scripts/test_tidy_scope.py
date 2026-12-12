@@ -12,9 +12,12 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
+import check_tidy
 import tidy_scope as ts
 from test_check_layers import TABLE, Repo
 
@@ -309,6 +312,28 @@ class Flags(unittest.TestCase):
         ]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-DLIB", "-MD"])
+
+
+class StagedLines(unittest.TestCase):
+    def test_a_staged_file_that_is_not_utf8_does_not_stop_the_diff_being_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args: str) -> None:
+                subprocess.run(
+                    ["git", *args], cwd=root, check=True, capture_output=True
+                )
+
+            git("init", "-q")
+            (root / "golden.txt").write_bytes(b"popup D\x81-2 MAJOR\n")
+            (root / "lib.cpp").write_text("int a;\nint b;\n")
+            git("add", "-A")
+            saved = check_tidy.REPO, check_tidy._STAGED
+            check_tidy.REPO, check_tidy._STAGED = root, None
+            try:
+                self.assertEqual(check_tidy.staged_lines("lib.cpp"), [[1, 2]])
+            finally:
+                check_tidy.REPO, check_tidy._STAGED = saved
 
 
 if __name__ == "__main__":

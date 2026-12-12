@@ -68,6 +68,8 @@ def staged_lines(path: str) -> list[list[int]]:
             cwd=REPO,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout
         _STAGED = {}
