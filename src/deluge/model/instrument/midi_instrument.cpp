@@ -339,6 +339,8 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		// send CC1 for monophonic expression - monophonic synths won't do anything useful with CC74
 
 		midiEngine.sendCC(this, masterChannel, CC_EXTERNAL_MOD_WHEEL, newValue, getChannel());
+		sendToAdditionalChannels(
+		    [&](int32_t c) { midiEngine.sendCC(this, c, CC_EXTERNAL_MOD_WHEEL, newValue, kMIDIOutputFilterNoMPE); });
 		break;
 	}
 	case Z_PRESSURE: {

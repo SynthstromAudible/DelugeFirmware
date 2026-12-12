@@ -132,8 +132,8 @@ public:
 		return match;
 	}
 	int32_t channelSuffix{-1};
-	// Bit n set means notes, pitch bend and aftertouch are also sent on channel n (0-15). The main channel's bit is
-	// never set. Saved to songs only, not presets
+	// Bit n set means notes, pitch bend, mod wheel and aftertouch are also sent on channel n (0-15). The main
+	// channel's bit is never set. Saved to songs only, not presets
 	uint16_t additionalChannels{0};
 	int32_t lastNoteCode{32767};
 	bool collapseAftertouch{false};
