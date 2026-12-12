@@ -11,7 +11,10 @@ Counts per C/C++ file under src/, comments excluded:
 - a NEON vector type (int32x4_t, uint8x16x3_t, float32x2_t, ...), but not the 32-bit ACLE SIMD32 types (int8x4_t,
   uint8x4_t, int16x2_t, uint16x2_t), which are core-register types fixed_point.h uses for the DSP instructions;
 - inline asm with a NEON register operand (a "w" constraint: "+w", "=w", "w"), the register barrier Argon's
-  Opaque() is for.
+  Opaque() is for;
+- a GCC NEON builtin call (__builtin_neon_...) and a GNU or Clang vector type (vector_size, neon_vector_type).
+NEON mnemonics in an asm string with no "w" operand are not counted: such asm cannot take a vector operand, and the
+house's NEON assembly lives in .s files.
 src/dsp/core/fixed_point_neon.h (its move to Argon waits on LLVM fixes) and the host's arm_neon.h shim
 (src/platform/host/compat/arm_neon.h, which maps the header to SIMDe) are exempt; neon_fm_kernel.s is assembly and is
 not scanned.
@@ -26,8 +29,8 @@ Usage:
     scripts/check_raw_neon.py --write    # rewrite the allowlist; refuses to raise a count or add a file
 
 Gate raw-neon:
-    raw NEON (arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register inline asm) outside Argon,
-    fixed_point_neon.h and the host's arm_neon.h shim only shrinks: no file's count differs from
+    raw NEON (arm_neon.h includes, NEON intrinsics and builtins, NEON and GNU vector types and NEON-register inline
+    asm) outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks: no file's count differs from
     scripts/raw_neon_allowlist.txt (a lower count fails until the list is rewritten), and no new file has any
 """
 
@@ -60,6 +63,9 @@ NEON_INTRINSIC = re.compile(
 NEON_TYPE = re.compile(
     r"(?<![\w.])(?:u?int|float|poly)(?:8|16|32|64)x(?:2|4|8|16)(?:x[234])?_t\b"
 )
+# GCC's NEON builtins (what arm_neon.h's intrinsics expand to) and GNU/Clang vector-type attributes.
+NEON_BUILTIN = re.compile(r"\b__builtin_neon_\w+\s*\(")
+GNU_VECTOR_TYPE = re.compile(r"\b(?:__)?(?:vector_size|neon_vector_type)(?:__)?\s*\(")
 ACLE_SIMD32_TYPE = re.compile(r"^(?:u?int8x4_t|u?int16x2_t)$")
 # An asm statement's operand list: everything to its closing parenthesis on the statement (no nested parentheses
 # beyond the operands' own).
@@ -85,6 +91,7 @@ def count(text: str) -> int:
     """One file's raw NEON sites, comments excluded."""
     code = strip_comments(text)
     sites = len(NEON_INCLUDE.findall(code)) + len(NEON_INTRINSIC.findall(code))
+    sites += len(NEON_BUILTIN.findall(code)) + len(GNU_VECTOR_TYPE.findall(code))
     sites += sum(
         1 for m in NEON_TYPE.finditer(code) if not ACLE_SIMD32_TYPE.match(m.group(0))
     )

@@ -18,7 +18,7 @@
 
 #include "dsp/core/types.h"       // std::span<dsp::Q<31>>
 #include "synth/sources/source.h" // Source, SourceBlock, BlockControls
-#include <algorithm>              // std::fill_n
+#include <algorithm>              // std::ranges::fill
 #include <cstdint>
 
 namespace deluge::synth {
@@ -36,14 +36,14 @@ public:
 		}
 
 		// Stereo voices render mono into a scratch buffer, then pan-fold; mono renders straight into oscBuffer.
-		dsp::Q<31>* render_buffer = block.osc_buffer;
+		const auto num_samples = static_cast<size_t>(block.num_samples);
+		std::span<dsp::Q<31>> render_buffer{block.osc_buffer, num_samples};
 		if (block.stereo_buffer) {
-			render_buffer = block.stereo_scratch.data();
-			std::fill_n(render_buffer, block.num_samples, dsp::Q<31>{});
+			render_buffer = block.stereo_scratch.first(num_samples);
+			std::ranges::fill(render_buffer, dsp::Q<31>{});
 		}
 
-		render_osc_block(block.controls, block,
-		                 std::span<dsp::Q<31>>{render_buffer, static_cast<size_t>(block.num_samples)});
+		render_osc_block(block.controls, block, render_buffer);
 
 		if (block.stereo_buffer) {
 			for (int32_t i = 0; i < block.num_samples; i++) {

@@ -6,8 +6,8 @@
 
 Gate raw-neon-selftest:
     the raw-NEON ratchet counts arm_neon.h and arm_neon_shim.h includes, NEON intrinsic calls, NEON vector types (not
-    the 32-bit ACLE SIMD32 types) and inline asm with a NEON register operand, outside comments; exempts
-    fixed_point_neon.h and the host's arm_neon.h shim; fails on raw NEON in an unlisted file, a grown count, or an
+    the 32-bit ACLE SIMD32 types), inline asm with a NEON register operand, GCC NEON builtin calls and GNU/Clang vector
+    types, outside comments; exempts fixed_point_neon.h and the host's arm_neon.h shim; fails on raw NEON in an unlisted file, a grown count, or an
     entry with headroom left; and refuses to rewrite a count upward
 """
 
@@ -48,6 +48,20 @@ class CountTest(unittest.TestCase):
         )
         self.assertEqual(count('asm("" : "+r"(v));\n'), 0)
         self.assertEqual(count('asm volatile("" ::: "memory");\n'), 0)
+
+    def test_counts_a_neon_builtin_call(self):
+        self.assertEqual(count("x = __builtin_neon_vaddv4si(a, b);\n"), 1)
+
+    def test_counts_a_gnu_vector_type(self):
+        self.assertEqual(
+            count("typedef int v4si __attribute__((vector_size(16)));\n"), 1
+        )
+        self.assertEqual(
+            count("typedef float f4 __attribute__ ((__vector_size__ (16)));\n"), 1
+        )
+        self.assertEqual(
+            count("typedef int n4 __attribute__((neon_vector_type(4)));\n"), 1
+        )
 
     def test_ignores_acle_simd32_types(self):
         self.assertEqual(
