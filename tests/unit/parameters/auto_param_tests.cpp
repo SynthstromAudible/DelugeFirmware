@@ -2,8 +2,10 @@
 #include "memory/general_memory_allocator.h"
 #include "mocks/attribute_io.h"
 #include "mocks/memory.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/automation/auto_param_data.h"
 #include "modulation/params/param_node.h"
+#include "modulation/params/patch_cable_preset_values.h"
 #include "modulation/patch/patch_cable.h"
 #include "storage/preset_save_values.h"
 
@@ -28,6 +30,35 @@ TEST_GROUP(AutoParamTests) {
 		CHECK(param.setNodeAtPos(16, 155, true) >= 0);
 	}
 };
+
+// A curve copied for saving onto a clip value detached from its baseline (AutoParamSnapshot) writes the same layered
+// string the live parameter did when copied, even if the baseline changes or playback moves the live curve during the
+// write: a song file could otherwise pair a clip value and curve from different moments.
+TEST(AutoParamTests, CopiedCurveIsWrittenAgainstADetachedClipValue) {
+	int32_t baseline = 100;
+	ClipParamValue live_clip;
+	live_clip.bindPreset(&baseline);
+	live_clip.setValue(120);
+	AutoParam live;
+	live.bindClipValue(&live_clip);
+	CHECK(live.setNodeAtPos(0, 130, false) >= 0);
+	CHECK(live.setNodeAtPos(16, 170, true) >= 0);
+	CHECK(live.grabValueFromPos(0, 32));
+	MemorySerializer expected;
+	live.writeLayeredToFile(expected);
+	ClipParamValue copy = live_clip;
+	copy.bindPreset(nullptr);
+	AutoParam curve;
+	curve.bindClipValue(&copy);
+	curve.cloneFrom(&live, true);
+	// Neither a baseline change nor playback during the write changes what's written.
+	baseline = 300;
+	parameterBaselinesChanged();
+	CHECK(live.grabValueFromPos(8, 32));
+	MemorySerializer written;
+	curve.writeLayeredToFile(written);
+	STRCMP_EQUAL(expected.bytes.c_str(), written.bytes.c_str());
+}
 
 // A parameter without automation takes its value from its clip value and follows each change to it; otherwise a clip's
 // edits to the parameter wouldn't reach the sound.
@@ -132,6 +163,43 @@ TEST(AutoParamTests, ReadsLegacyDecimalScalarAndRemovesExistingCurve) {
 	CHECK_FALSE(param.isAutomated());
 }
 
+struct BoundParamData {
+	ClipParamValue clipValue;
+	AutoParamData param;
+	BoundParamData() { param.bindClipValue(&clipValue); }
+};
+
+TEST_GROUP(BoundParamDataTests) {
+	int32_t preset = 100;
+	BoundParamData original;
+	BoundParamData copy;
+
+	void setup() override {
+		original.clipValue.bindPreset(&preset);
+		original.clipValue.setValue(125);
+		copy.clipValue.bindPreset(&preset);
+	}
+	void teardown() override {
+		original.param.deleteAutomationBasicForSetup();
+		copy.param.deleteAutomationBasicForSetup();
+	}
+};
+
+// A cloned parameter owns its own nodes and follows its own clip value: changing the copy's clip value or deleting its
+// curve leaves the original's untouched, as a clip copied from another must be independent of it.
+TEST(BoundParamDataTests, AutoParamCloneOwnsIndependentCurveAndScalar) {
+	CHECK(original.param.setNodeAtPos(0, 135, false) >= 0);
+	CHECK(original.param.setNodeAtPos(16, 155, true) >= 0);
+	copy.param.cloneFrom(&original.param, true);
+	CHECK(copy.param.editNodes().getElement(0) != original.param.editNodes().getElement(0));
+	copy.clipValue.setValue(150);
+	CHECK_EQUAL(170, copy.param.getValueAtPos(8, 32));
+	CHECK_EQUAL(145, original.param.getValueAtPos(8, 32));
+	copy.param.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(150, copy.param.getCurrentValue());
+	CHECK_TRUE(original.param.isAutomated());
+}
+
 // Interpolation from the last node to the first wraps across the loop end, so automation ramps smoothly from the end of
 // a clip back to its start rather than jumping.
 TEST(AutoParamTests, InterpolatesAcrossLoopBoundary) {
@@ -215,6 +283,21 @@ TEST(AutoParamTests, UndoAndRedoSwapCurveOwnershipWithoutLosingScalarBinding) {
 	param.swapStateBasicForSetup(&state);
 	CHECK_FALSE(param.isAutomated());
 	CHECK_EQUAL(109, param.getCurrentValue());
+}
+
+// A clone takes its source's current value from the curve, then follows its own clip value: a change to the copy's clip
+// value shifts only the copy, and deleting its automation returns it to its own clip value.
+TEST(BoundParamDataTests, ClonePreservesEvaluatedCurveAndIndependentScalar) {
+	CHECK(original.param.setNodeAtPos(0, 135, false) >= 0);
+	CHECK(original.param.setNodeAtPos(16, 155, true) >= 0);
+	original.param.grabValueFromPos(8, 32);
+	copy.param.cloneFrom(&original.param, true);
+	CHECK_EQUAL(145, copy.param.getCurrentValue());
+	copy.clipValue.setValue(160);
+	CHECK_EQUAL(180, copy.param.getCurrentValue());
+	CHECK_EQUAL(145, original.param.getCurrentValue());
+	copy.param.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(160, copy.param.getCurrentValue());
 }
 
 // Reading a parameter for its clip value (AutoParamData::getValueForClip()), as a collection does, gives the curve's
@@ -411,6 +494,60 @@ TEST(AutoParamTests, UndoPreservesScalarOvershootAfterLinkedBaselineChange) {
 		param.swapStateBasicForSetup(&state);
 		CHECK_EQUAL(direction * 100, param.getCurrentValue());
 	}
+}
+
+// When a full preset's zero-baseline patch cable slot is handed to another route, a clip detached from it first keeps
+// its clip value and automation, and other routes' baselines are untouched, however often the slot is reused and
+// without the table growing; otherwise the new route's baseline would move the old route's values.
+TEST(AutoParamTests, ReusingZeroPresetRouteDoesNotChangeDetachedAutomation) {
+	PatchCablePresetValues values;
+	values.count = kMaxNumPatchCables;
+	for (int i = 0; i < values.count; ++i)
+		values.entries[i] = {static_cast<uint32_t>(i), i + 1};
+	values.entries[0].value = 0;
+	clip.bindPreset(values.find(0));
+	clip.setValue(25);
+	addCurve();
+	const int32_t* surviving = values.find(1);
+	for (uint32_t id = 100; id < 200; ++id) {
+		clip.detachZeroPreset();
+		auto* slot = values.reuseZeroEntry(id);
+		CHECK(slot);
+		*slot = 200;
+		CHECK_EQUAL(25, param.getClipValue());
+		CHECK_EQUAL(135, param.getValueAtPos(0, 32));
+		CHECK_EQUAL(2, *surviving);
+		*slot = 0;
+	}
+	CHECK_EQUAL(kMaxNumPatchCables, values.count);
+}
+
+// Detaching from a zero-baseline slot about to be reused (ClipParamValue::detachFromPreset()) affects only values bound
+// to that slot: another route with a zero baseline stays bound to its own and follows it, e.g. when a later preset save
+// sets it.
+TEST(AutoParamTests, ReusingAZeroPresetSlotLeavesOtherZeroRoutesBound) {
+	PatchCablePresetValues values;
+	values.count = kMaxNumPatchCables;
+	for (int i = 0; i < values.count; ++i) {
+		values.entries[i] = {static_cast<uint32_t>(i), i + 1};
+	}
+	values.entries[0].value = 0;
+	values.entries[1].value = 0;
+	ClipParamValue reused;
+	ClipParamValue unrelated;
+	reused.bindPreset(values.find(0));
+	unrelated.bindPreset(values.find(1));
+	const int32_t* slot = values.zeroEntry();
+	CHECK(slot == values.find(0));
+	reused.detachFromPreset(slot);
+	unrelated.detachFromPreset(slot);
+	auto* storage = values.reuseZeroEntry(100);
+	CHECK(storage == slot);
+	*storage = 300;
+	CHECK_EQUAL(0, reused.getValue());
+	// The other zero route still follows its own baseline, e.g. one a later preset save sets.
+	values.entries[1].value = 40;
+	CHECK_EQUAL(40, unrelated.getValue());
 }
 
 // Undo restores an automated parameter's whole clip offset past a saturated baseline, along with its nodes' relative
@@ -665,6 +802,28 @@ TEST(AutoParamTests, SavingSongDoesNotCaptureOrChangePresetBaseline) {
 	param.writeToFile(writer, true);
 	CHECK_FALSE(saved.find(nullptr, 0).has_value());
 	CHECK_EQUAL(100, preset);
+}
+
+// A layered string read into a temporary parameter, as a patch cable is loaded, then cloned into the clip's own
+// parameter keeps its clip value past the 32-bit range and its node offsets, so the cable's automation follows the
+// baseline as it did when saved.
+TEST(BoundParamDataTests, LayeredStringSurvivesCableLoadAndClone) {
+	original.clipValue.setUnclampedValue(int64_t{INT32_MAX} + 1000);
+	CHECK(original.param.setNodeAtPos(0, INT32_MAX - 30, false) >= 0);
+	MemorySerializer written;
+	original.param.writeLayeredToFile(written);
+	ClipParamValue temporary_scalar;
+	AutoParamData temporary;
+	temporary.bindClipValue(&temporary_scalar);
+	MemoryDeserializer reader;
+	reader.bytes = written.bytes;
+	CHECK(temporary.readLayeredFromFile(reader, 32) == Error::NONE);
+	copy.param.cloneFrom(&temporary, true);
+	temporary.deleteAutomationBasicForSetup();
+	CHECK_EQUAL(int64_t{INT32_MAX} + 1000, copy.clipValue.getUnclampedValue());
+	CHECK_EQUAL(-30, copy.param.editNodes().getElement(0)->offset);
+	preset -= 2000;
+	CHECK_EQUAL(INT32_MAX - 1030, copy.param.getValueAtPos(0, 32));
 }
 
 // The preset save record keeps each parameter's value under its collection and ID, for many parameters of several

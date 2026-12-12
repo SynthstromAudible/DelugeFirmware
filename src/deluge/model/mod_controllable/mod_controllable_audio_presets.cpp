@@ -70,6 +70,11 @@ void ModControllableAudio::freePresets() {
 	}
 }
 
+const PatchCablePresetValues& ModControllableAudio::getPresetPatchCableValues() const {
+	static const PatchCablePresetValues none{};
+	return presets_ != nullptr ? presets_->patchCables : none;
+}
+
 namespace {
 // Binds a manager's collections to no baseline, keeping each clip value.
 PLACE_SDRAM_TEXT void detachPresetValues(ParamManager* manager) {
@@ -78,6 +83,9 @@ PLACE_SDRAM_TEXT void detachPresetValues(ParamManager* manager) {
 		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
 		    || kind == params::Kind::UNPATCHED_GLOBAL) {
 			static_cast<ParamSet*>(summary->paramCollection)->bindPresetValues(nullptr);
+		}
+		else if (kind == params::Kind::PATCH_CABLE) {
+			static_cast<PatchCableSet*>(summary->paramCollection)->bindPresetValues(nullptr);
 		}
 	}
 }
@@ -118,6 +126,63 @@ void writePresetParams(Serializer& writer, const char* tag, params::Kind kind, c
 	writer.closeTag();
 }
 
+// A patch route's baseline name: its destination, then its sources from the nearest to the destination. A route has a
+// baseline only if the preset has it.
+PLACE_SDRAM_TEXT std::array<char, 80> patchRouteKey(uint32_t id) {
+	std::array<char, 80> key{};
+	ParamDescriptor route(static_cast<int32_t>(id));
+	std::array<char const*, 3> parts{
+	    params::paramNameForFile(params::Kind::UNPATCHED_SOUND, route.getJustTheParam()),
+	    sourceToString(route.getTopLevelSource()),
+	    route.hasSecondSource() ? sourceToString(route.getSecondSourceFromTop()) : nullptr,
+	};
+	size_t length = 0;
+	for (char const* part : parts) {
+		size_t part_length = (part != nullptr) ? strlen(part) : 0;
+		if (part_length == 0 || length + part_length + 2 > key.size()) {
+			break;
+		}
+		if (length != 0) {
+			key[length++] = '.';
+		}
+		memcpy(&key[length], part, part_length);
+		length += part_length;
+	}
+	return key;
+}
+
+// The route a name from patchRouteKey() names, or 0, which names none.
+PLACE_SDRAM_TEXT uint32_t patchRouteFromKey(char const* name) {
+	std::array<char, 80> key{};
+	size_t length = strlen(name);
+	if (length >= key.size()) {
+		return 0;
+	}
+	memcpy(key.data(), name, length);
+	std::array<char*, 3> parts{key.data(), nullptr, nullptr};
+	size_t num_parts = 1;
+	for (size_t i = 0; i < length; ++i) {
+		if (key[i] == '.') {
+			if (num_parts == parts.size()) {
+				return 0;
+			}
+			key[i] = 0;
+			parts[num_parts++] = &key[i + 1];
+		}
+	}
+	if (num_parts < 2) {
+		return 0;
+	}
+	params::ParamType param = params::fileStringToParam(params::Kind::UNPATCHED_SOUND, parts[0], true);
+	ParamDescriptor route{};
+	if (num_parts == 2) {
+		route.setToHaveParamAndSource(param, stringToSource(parts[1]));
+	}
+	else {
+		route.setToHaveParamAndTwoSources(param, stringToSource(parts[1]), stringToSource(parts[2]));
+	}
+	return PatchCableSet::isValidParamId(route.data) ? route.data : 0;
+}
 } // namespace
 
 // Clip launches call this, so it stays in internal RAM. A bind covers a whole manager, so one fixed
@@ -153,6 +218,23 @@ PLACE_SDRAM_TEXT void ModControllableAudio::bindPresetValues(ParamManager* manag
 	}
 	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
+		if (kind == params::Kind::PATCH_CABLE) {
+			auto* cables = static_cast<PatchCableSet*>(summary->paramCollection);
+			if (!presets->hasPatchCables) {
+				presets->patchCables.count = cables->numPatchCables;
+				for (int32_t c = 0; c < cables->numPatchCables; ++c) {
+					auto& cable = cables->patchCables[c];
+					presets->patchCables.entries[c] = {.id = static_cast<uint32_t>(PatchCableSet::getParamId(
+					                                       cable.destinationParamDescriptor, cable.from)),
+					                                   .value = cable.clipValue.getValue()};
+				}
+				presets->hasPatchCables = true;
+				// As for fixed parameters below, clips may already be bound to these baselines.
+				parameterBaselinesChanged();
+			}
+			cables->bindPresetValues(&presets->patchCables);
+			continue;
+		}
 
 		bool patched = kind == params::Kind::PATCHED;
 		if (!patched && kind != params::Kind::UNPATCHED_SOUND && kind != params::Kind::UNPATCHED_GLOBAL) {
@@ -211,12 +293,70 @@ PLACE_SDRAM_TEXT int32_t* ModControllableAudio::getPresetValueStorage(params::Ki
 	    && id < static_cast<int32_t>(presets->unpatched.size())) {
 		return &presets->unpatched[id];
 	}
+	if (kind == params::Kind::PATCH_CABLE) {
+		for (int32_t c = 0; c < presets->patchCables.count; ++c) {
+			if (presets->patchCables.entries[c].id == static_cast<uint32_t>(id)) {
+				return &presets->patchCables.entries[c].value;
+			}
+		}
+		if (presets->patchCables.count == kMaxNumPatchCables) {
+			return nullptr;
+		}
+		auto& entry = presets->patchCables.entries[presets->patchCables.count++];
+		entry = {.id = static_cast<uint32_t>(id), .value = 0};
+		return &entry.value;
+	}
 	return nullptr;
+}
+
+PLACE_SDRAM_TEXT int32_t* ModControllableAudio::reuseZeroPresetPatchCable(Song* song, uint32_t id) {
+	// This is only needed when the stable slot table fills. Include undo-backed
+	// clips and detached kit rows: their scalar pointers must not follow a reused ID.
+	// Only bindings to the reused slot detach; other zero-baseline routes keep following the preset.
+	if (presets_ == nullptr) {
+		return nullptr;
+	}
+	const int32_t* slot = presets_->patchCables.zeroEntry();
+	if (slot == nullptr) {
+		return nullptr;
+	}
+	auto detach = [&](ParamManager& manager) {
+		for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+			if (summary->paramCollection->getParamKind() == params::Kind::PATCH_CABLE) {
+				static_cast<PatchCableSet*>(summary->paramCollection)->detachPresetSlot(slot);
+			}
+		}
+	};
+	for (Clip* clip : AllClips::everywhere(song)) {
+		detach(clip->paramManager);
+		if (clip->type == ClipType::INSTRUMENT) {
+			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+			for (int32_t r = 0; r < instrument_clip->noteRows.getNumElements(); ++r) {
+				detach(instrument_clip->noteRows.getElement(r)->paramManager);
+			}
+		}
+	}
+	for (int32_t i = 0; i < song->backedUpParamManagers.getNumElements(); ++i) {
+		auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
+		detach(backup->paramManager);
+	}
+	return presets_->patchCables.reuseZeroEntry(id);
 }
 
 PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& writer) const {
 	if (presets_ == nullptr) {
 		return;
+	}
+	if (presets_->hasPatchCables) {
+		writer.writeOpeningTagBeginning("presetPatchCables");
+		for (int32_t c = 0; c < presets_->patchCables.count; ++c) {
+			const auto& entry = presets_->patchCables.entries[c];
+			std::array<char, 80> key = patchRouteKey(entry.id);
+			if (key[0] != 0) {
+				writer.writeAttribute(key.data(), entry.value);
+			}
+		}
+		writer.closeTag();
 	}
 	writePresetParams(writer, "presetPatchedParams", params::Kind::PATCHED, presets_->patched, presets_->patchedKnown);
 	writePresetParams(writer, "presetUnpatchedParams", unpatchedParamKind_, presets_->unpatched,
@@ -224,6 +364,26 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 }
 
 PLACE_SDRAM_TEXT Error ModControllableAudio::readPresetValuesTag(Deserializer& reader, char const* tagName) {
+	if (strcmp(tagName, "presetPatchCables") == 0) {
+		PresetValues* presets = ensurePresets();
+		if (presets != nullptr) {
+			presets->patchCables.count = 0;
+		}
+		// A route the preset doesn't have has no baseline, which reads as zero.
+		readNamedParameterObject(reader, "presetPatchCables", [&](char const* name, Deserializer& value) {
+			uint32_t id = patchRouteFromKey(name);
+			if (presets != nullptr && id != 0 && presets->patchCables.count < kMaxNumPatchCables
+			    && value.valueIsInteger()) {
+				presets->patchCables.entries.at(presets->patchCables.count++) = {
+				    .id = id, .value = value.readTagOrAttributeValueInt()};
+			}
+		});
+		if (presets != nullptr) {
+			presets->hasPatchCables = true;
+		}
+		parameterBaselinesChanged();
+		return Error::NONE;
+	}
 	if (strcmp(tagName, "presetPatchedParams") == 0 || strcmp(tagName, "presetUnpatchedParams") == 0) {
 		bool patched = strcmp(tagName, "presetPatchedParams") == 0;
 		PresetValues* presets = ensurePresets();
