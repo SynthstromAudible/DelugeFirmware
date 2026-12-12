@@ -413,6 +413,12 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 			lastSelectedParamID = clip->lastSelectedParamID;
 			lastSelectedPatchSource = clip->lastSelectedPatchSource;
 		}
+		// A CV clip's parameter is named without its mod controllable, which isn't audio. The song's, a synth's, a
+		// kit's and an audio clip's are.
+		ModControllableAudio* mod_controllable =
+		    (!getOnArrangerView() && outputType == OutputType::CV)
+		        ? nullptr
+		        : static_cast<ModControllableAudio*>(view.activeModControllableModelStack.modControllable);
 		if (lastSelectedParamKind == params::Kind::PATCH_CABLE) {
 			PatchSource source2 = PatchSource::NONE;
 			ParamDescriptor paramDescriptor;
@@ -435,13 +441,10 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 				parameterName.append(display->haveOLED() ? " -> " : " - ");
 			}
 
-			parameterName.append(params::getPatchedParamShortName(
-			    lastSelectedParamID, (ModControllableAudio*)view.activeModControllableModelStack.modControllable));
+			parameterName.append(params::getPatchedParamShortName(lastSelectedParamID, mod_controllable));
 		}
 		else {
-			parameterName.append(
-			    getParamDisplayName(lastSelectedParamKind, lastSelectedParamID,
-			                        (ModControllableAudio*)view.activeModControllableModelStack.modControllable));
+			parameterName.append(getParamDisplayName(lastSelectedParamKind, lastSelectedParamID, mod_controllable));
 		}
 	}
 	else {
