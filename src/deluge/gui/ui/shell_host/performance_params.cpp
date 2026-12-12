@@ -11,8 +11,7 @@
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/edits/edit.h"
-#include "model/edits/set_param_value.h"
+#include "model/control_write.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -67,11 +66,15 @@ public:
 			return false;
 		}
 		const int32_t value = deluge::modulation::params::value_for_knob(param->kind, param->paramId, knob_pos);
-		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::SetParamValue edit{
-		    deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->paramId), value,
-		    static_cast<int32_t>(view.modPos()), static_cast<int32_t>(view.modLength())};
-		deluge::edits::apply(ctx, edit);
+		// A pad's write is the live value's: the song's own param, at the view's region
+		(void)deluge::model::control_write(
+		    *currentSong,
+		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->paramId),
+		     .value = value,
+		     .source = deluge::model::ControlSource::Performance},
+		    {.region_length = static_cast<int32_t>(view.modLength()),
+		     .performance = true,
+		     .region_pos = static_cast<int32_t>(view.modPos())});
 		return true;
 	}
 

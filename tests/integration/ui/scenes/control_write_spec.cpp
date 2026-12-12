@@ -1,0 +1,219 @@
+// control_write and control_value: one entry for every control's write and read, which resolves the layer the control
+// edits (control_layer) and applies that layer's edit — the track's baseline under Track Link, the region a held pad
+// or a mod region covers, a take while the clip records, the lane's value otherwise.
+
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "instruments/classic/params.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/control_layer.h"
+#include "model/control_write.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/patch_cable_words.h"
+#include "model/song/song.h"
+#include "modulation/automation/record_events.h"
+#include "modulation/params/param.h"
+#include "playback/playback_handler.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+
+#include "support/layered_songs.h"
+#include "support/popup_capture.h"
+#include "support/song_fixture.h"
+#include "support/song_load.h"
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace deluge::ui::scenes;
+using namespace deluge::ui::scenes::spec::layered;
+namespace project = deluge::project;
+namespace ip = deluge::instruments::classic::param;
+namespace params = deluge::modulation::params;
+using deluge::model::ControlContext;
+using deluge::model::ControlSource;
+using deluge::model::ControlWrite;
+
+namespace {
+
+Loaded open(const std::vector<std::string>& clips) {
+	Loaded loaded = load(clips);
+	changeRootUI(&sessionView);
+	return loaded;
+}
+
+void link(Song& song, const Output& output, bool on = true) {
+	song.project.output_structure.find(*output.id())->track_link = on;
+}
+
+project::ParamAddress lpf_of(const Loaded& loaded, const Clip* clip) {
+	return {
+	    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = clip->id()};
+}
+
+project::ParamAddress route_of(const Loaded& loaded, const Clip* clip) {
+	const auto target = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	return {.owner = loaded.owner,
+	        .space = project::ParamSpace::ENGINE,
+	        .id = deluge::bridge::cable_depth(PatchSource::Envelope1, target),
+	        .clip_id = clip->id()};
+}
+
+std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
+	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
+	                       : std::nullopt;
+}
+
+bool automated(Song& song, const project::ParamAddress& address) {
+	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	return lane != nullptr && !lane->nodes.empty();
+}
+
+/// Fill @p clip's set with cables of no route, to a voice's limit.
+void fill(Song& song, const Loaded& loaded, const Clip* clip) {
+	project::DocParamManager* set = song.project.backed_params.find(loaded.owner, clip->id());
+	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
+		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
+	}
+}
+
+/// Saves and restores the transport a case changes.
+struct Transport {
+	uint8_t state = playbackHandler.playbackState;
+	RecordingMode recording = playbackHandler.recording;
+	~Transport() {
+		playbackHandler.playbackState = state;
+		playbackHandler.recording = recording;
+	}
+};
+
+} // namespace
+
+// clang-format off
+describe control_write("control_write", ${
+	it("under Track Link a knob's write edits the baseline, in the parameter-change step", _ {
+		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		link(song, *loaded.synth);
+		const ControlWrite write{.address = lpf_of(loaded, loaded.clips[0]), .value = 0x30000000,
+		                         .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(0x30000000);
+		expect(held(song, lpf_of(loaded, loaded.clips[1]))).to_equal(std::optional<int64_t>{0x30000000});
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(step != nullptr ? std::optional{step->type} : std::nullopt)
+		    .to_equal(std::optional{ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE});
+		expect(deluge::model::control_value(song, write.address, {}))
+		    .to_equal(std::optional<int32_t>{0x30000000});
+		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		spec::make_current(nullptr);
+	});
+
+	it("a write with a mod region writes the region", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+		const ControlWrite write{.address = lpf, .value = 0x40000000, .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {.region_length = 96, .region_pos = 0})).to_equal(Error::NONE);
+		expect(automated(song, lpf)).to_equal(true);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		spec::make_current(nullptr);
+	});
+
+	it("while the clip records a write records automation into it", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		Clip& clip = *loaded.clips[0];
+		const Transport saved;
+		clip.armedForRecording = true;
+		clip.activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const project::ParamAddress lpf = lpf_of(loaded, &clip);
+		expect(deluge::model::control_layer(song, lpf, {})).to_equal(deluge::model::ControlLayer::Live);
+		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		deluge::modulation::commitRecording(song);
+		expect(automated(song, lpf)).to_equal(true);
+		spec::make_current(nullptr);
+	});
+
+	it("an unlinked write sets the lane's value, and the read leaves it to what plays", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+		const ControlWrite write{.address = lpf, .value = 0x30000000, .source = ControlSource::Menu};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::NONE);
+		expect(std::pair{held(song, lpf), automated(song, lpf)})
+		    .to_equal(std::pair{std::optional<int64_t>{0x30000000}, false});
+		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		spec::make_current(nullptr);
+	});
+
+	it("a refused linked write shows too many patch cables", _ {
+		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		link(song, *loaded.synth);
+		fill(song, loaded, loaded.clips[1]);
+		spec::PopupCapture popups;
+		const ControlWrite write{.address = route_of(loaded, loaded.clips[0]), .value = 0x10000000,
+		                         .source = ControlSource::Knob};
+		expect(deluge::model::control_write(song, write, {})).to_equal(Error::TooManyPatchCables);
+		expect(popups.last(spec::PopupEvent::Kind::ERROR_CODE))
+		    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
+		spec::make_current(nullptr);
+	});
+
+	it("a performance pad's write is the live value's", _ {
+		Loaded loaded = open({lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const project::ParamAddress volume =
+		    deluge::bridge::addressOf(project::OwnerId::song(), deluge::plugin::ParamKind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
+		const ControlContext pad{.performance = true};
+		expect(deluge::model::control_layer(song, volume, pad)).to_equal(deluge::model::ControlLayer::Live);
+		const ControlWrite write{.address = volume, .value = 0x10000000, .source = ControlSource::Performance};
+		expect(deluge::model::control_write(song, write, pad)).to_equal(Error::NONE);
+		expect(held(song, volume)).to_equal(std::optional<int64_t>{0x10000000});
+		spec::make_current(nullptr);
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(control_write)

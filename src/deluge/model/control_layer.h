@@ -45,9 +45,12 @@ struct ControlContext {
 	/// The control edits notes' params (a note lock). No caller sets it yet: a note lock writes its notes, never a
 	/// linked address. Kept for #5425's order, which layered editing's callers follow.
 	bool note_lock = false;
-	/// A performance view's pad. No caller sets it yet: a pad writes the song's own params, which no Track Link
-	/// covers. Kept for #5425's order, as note_lock is.
+	/// A performance view's pad: its write is the live value's (control_write's Performance source sets it).
 	bool performance = false;
+	/// MIDI Follow: the control follows what plays, so a turn over automation takes over from the playing value.
+	bool follows_playing = false;
+	/// Where the region a mod region or a held pad covers starts; read with region_length or pad_selected.
+	int32_t region_pos = 0;
 };
 
 /// @brief The layer a control of @p address edits under @p context, in #5425's order: a region length or a held pad

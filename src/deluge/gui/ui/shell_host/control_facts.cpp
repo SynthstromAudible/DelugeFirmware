@@ -7,6 +7,7 @@
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
 #include "model/control_layer.h"
+#include "model/control_write.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -58,8 +59,11 @@ public:
 		}
 		// A read at a held region's position is the region's (its automation there); at the playhead (legacy's
 		// 0xFFFFFFFF, the mod knobs' read with no region held) the control's
-		return shown(address, {.pad_selected = pos != kAtPlayhead},
-		             [&] { return deluge::bridge::paramValueAt(*currentSong, address, pos); });
+		const deluge::model::ControlContext context{.pad_selected = pos != kAtPlayhead};
+		if (deluge::model::control_layer(*currentSong, address, context) == deluge::model::ControlLayer::Baseline) {
+			return deluge::model::control_value(*currentSong, address, context);
+		}
+		return deluge::bridge::paramValueAt(*currentSong, address, pos);
 	}
 	[[nodiscard]] bool stutter_active() const override {
 		return currentSong != nullptr && currentSong->live.stutter.active();
@@ -88,15 +92,6 @@ public:
 	}
 
 private:
-	/// @brief What a control of @p address shows: the layer a turn of it edits (model::control_layer()). Under Track
-	/// Link the baseline, automated or playing; else @p today (the value playing, else the clip value; a route the clip
-	/// lacks reads the baseline it plays). Showing makes nothing.
-	/// @param context The control's context: a region's read shows its automation.
-	/// @param today   Today's read of the layer: none where the clip holds no lane.
-	template <class Read>
-	[[nodiscard]] std::optional<int32_t> shown(const deluge::project::ParamAddress& address,
-	                                           const deluge::model::ControlContext& context, Read&& today) const;
-
 	/// What playing_outputs() and sound_rows() answer, rebuilt by each call.
 	mutable std::vector<deluge::ui::controls::PlayingOutput> outputs_;
 	mutable std::vector<deluge::ui::controls::KitRow> rows_;
@@ -167,35 +162,11 @@ HostControlFacts::playing_address(const deluge::project::ParamAddress& address) 
 	return out;
 }
 
-template <class Read>
-std::optional<int32_t> HostControlFacts::shown(const deluge::project::ParamAddress& address,
-                                               const deluge::model::ControlContext& context, Read&& today) const {
-	using deluge::model::ControlLayer;
-	const ControlLayer layer = deluge::model::control_layer(*currentSong, address, context);
-	if (layer == ControlLayer::Baseline) {
-		if (const std::optional<deluge::project::BaselineAddress> at =
-		        deluge::project::baseline_address_of(currentSong->project, address)) {
-			return deluge::project::baseline_of(currentSong->project.baselines, at->owner, at->space, at->id);
-		}
-	}
-	// A route the clip lacks reads its baseline through the route it plays (c-i's derived route); one with none reads
-	// nothing, which tells a learned knob to make it
-	return today();
-}
-
 std::optional<int32_t> HostControlFacts::param_value(const deluge::project::ParamAddress& address) const {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	return shown(address, {}, [&]() -> std::optional<int32_t> {
-		const std::optional<deluge::bridge::LaneTarget> lane =
-		    deluge::bridge::lane_following_take(*currentSong, address);
-		// A param the owner does not hold yet (a cable not made) comes back as a lane with no param.
-		if (!lane || lane->auto_param == nullptr) {
-			return std::nullopt;
-		}
-		return deluge::players::shownValue(*lane); // what plays now: the player's, where one plays the lane
-	});
+	return deluge::model::control_value(*currentSong, address, {});
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -212,16 +183,19 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 		return std::nullopt;
 	}
 	// A read at a position is a region's (MIDI Follow's while a step edit holds one): its automation there
-	return shown(address, {.pad_selected = pos.has_value()}, [&]() -> std::optional<int32_t> {
-		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
-		if (!lane || lane->auto_param == nullptr) {
-			return std::nullopt;
-		}
-		if (pos) {
-			return deluge::players::valuePossiblyAtPos(*lane, static_cast<int32_t>(*pos));
-		}
-		return deluge::players::shownValue(*currentSong, address);
-	});
+	if (pos) {
+		return deluge::model::control_value(*currentSong, address,
+		                                    {.pad_selected = true, .region_pos = static_cast<int32_t>(*pos)});
+	}
+	if (deluge::model::control_layer(*currentSong, address, {}) == deluge::model::ControlLayer::Baseline) {
+		return deluge::model::control_value(*currentSong, address, {});
+	}
+	// The clip's own lane, not a take's
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
+	if (!lane || lane->auto_param == nullptr) {
+		return std::nullopt;
+	}
+	return deluge::players::shownValue(*currentSong, address);
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {
