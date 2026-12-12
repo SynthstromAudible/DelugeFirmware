@@ -11,6 +11,7 @@
 #include "project/note_params.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::bind {
 
@@ -27,10 +28,11 @@ struct HeldNotes {
 struct AuditionPress {
 	project::ClipAddress clip{};
 	uint8_t y = 0;
-	uint8_t velocity = 0;     ///< the strike, 255 for the instrument's default; 0 for a release
-	bool silent = false;      ///< held without sounding: SHIFT held
-	bool note_editor = false; ///< the note editor shows the row's name already: no note code drawn over it
-	bool keep_row = false;    ///< a release leaves the selected row where it is: a note is held in the note editor
+	bool on = false;                 ///< pressed; false for a release
+	std::optional<uint8_t> velocity; ///< the strike of a press; none for the instrument's default
+	bool silent = false;             ///< held without sounding: SHIFT held
+	bool note_editor = false;        ///< the note editor shows the row's name already: no note code drawn over it
+	bool keep_row = false; ///< a release leaves the selected row where it is: a note is held in the note editor
 	bool operator==(const AuditionPress&) const = default;
 };
 

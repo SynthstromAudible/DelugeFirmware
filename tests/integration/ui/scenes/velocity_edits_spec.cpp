@@ -417,9 +417,9 @@ describe velocity_edits("velocity editor ports", ${
 		instrument->setDefaultVelocity(100);
 		const uint8_t y = ne::kNoteRows[0];
 		bind::NoteHolds& holds = deluge::gui::shell_host::note_holds();
-		(void)holds.audition({.clip = current_clip(), .y = y, .velocity = 255});
+		(void)holds.audition({.clip = current_clip(), .y = y, .on = true});
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(y)).to_equal(std::optional<uint8_t>{100});
-		(void)holds.audition({.clip = current_clip(), .y = y, .velocity = 0});
+		(void)holds.audition({.clip = current_clip(), .y = y});
 	});
 });
 // clang-format on

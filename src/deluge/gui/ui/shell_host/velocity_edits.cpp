@@ -474,8 +474,10 @@ public:
 		}
 		// A press while the tempo encoder quantizes sounds nothing.
 		const bool silent = press.silent || isUIModeActive(UI_MODE_QUANTIZE);
+		// The legacy audition's strike: 0 for a release, 255 for the instrument's default.
+		const int32_t strike = !press.on ? 0 : press.velocity.value_or(255);
 		const ClipAudition done =
-		    audition_clip_row(*clip, press.y, press.velocity, silent, !press.note_editor, !press.keep_row);
+		    audition_clip_row(*clip, press.y, strike, silent, !press.note_editor, !press.keep_row);
 		if (!done.row_found) {
 			return {};
 		}

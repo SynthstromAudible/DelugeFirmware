@@ -41,6 +41,8 @@ using shell::UiEvent;
 /// @brief The sidebar's columns: the mute pads, then the audition pads.
 constexpr uint8_t kMuteX = 16;
 constexpr uint8_t kAuditionX = 17;
+/// @brief The pad event's velocity for a strike at the instrument's default.
+constexpr uint8_t kDefaultStrike = 255;
 /// @brief The velocity shortcut, which a press with a row auditioned opens the note editor from.
 constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
 /// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
@@ -181,12 +183,14 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 			return handled();
 		}
 	}
-	const bind::AuditionResult result = ports_->note_holds->audition({.clip = *context_.clip,
-	                                                                  .y = y,
-	                                                                  .velocity = velocity,
-	                                                                  .silent = ctx.shift,
-	                                                                  .note_editor = notes,
-	                                                                  .keep_row = notes && holding});
+	const bind::AuditionResult result =
+	    ports_->note_holds->audition({.clip = *context_.clip,
+	                                  .y = y,
+	                                  .on = on,
+	                                  .velocity = velocity == kDefaultStrike ? std::nullopt : std::optional{velocity},
+	                                  .silent = ctx.shift,
+	                                  .note_editor = notes,
+	                                  .keep_row = notes && holding});
 	if (ports_->clip_notes != nullptr) {
 		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
 		ports_->clip_notes->set_auditioning(s->auditioning());
