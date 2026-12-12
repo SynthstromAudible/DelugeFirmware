@@ -47,6 +47,13 @@ unnoticed.
 | `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
+| `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
+| `TheAutomationEditorCreatesARouteOnlyForAnEdit` | The automation editor looks a route up without creating it, and shows it at the value a turn edits |
+| `PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent` | Performance view's Select encoder turns on from the value it set, a step a detent |
+| `TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites` | The automation editor's encoder creates no route on a pad past the clip's end, and creates it on a pad in the clip |
+| `ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp` | A learned knob creates no route until MIDI takeover's pickup lets it move the value |
+| `SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation` | Selecting a pad auditions the clip's other automation though the selected route doesn't exist |
+| `RedoingALearnedKnobsNewRouteRestoresItsPolarity` | Redoing a learned knob's edit which created a route recreates it with its polarity |
 | `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` | An edit a recording clip took isn't repeated when the message is handled again for a kit |
 | `AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce` | A knob turned as a count-in ends during a song's write is edited once, as it would have been as it arrived |
 | `ATempoKnobTurnedAsACountInEndsDuringASongWriteRecordsNothing` | The song's tempo, edited as live input, records nothing when a knob which waited is handled after a count-in ends |

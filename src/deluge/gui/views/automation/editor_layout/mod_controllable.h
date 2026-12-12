@@ -94,6 +94,9 @@ public:
 
 	// Automation Lanes Functions
 	int32_t getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack, uint32_t pos);
+	// The position a selected pad shows the parameter at: the middle of the pad selected in pad selection mode, as a
+	// press there shows (handleAutomationParameterChange()), or the region a held note selects. -1 without one.
+	int32_t getSelectedPos(int32_t effectiveLength);
 
 private:
 	uint32_t getSquareWidth(int32_t square, int32_t effectiveLength, int32_t xScroll, int32_t xZoom);
@@ -105,6 +108,7 @@ private:
 	void updateAutomationModPosition(ModelStackWithAutoParam* modelStack, uint32_t squareStart,
 	                                 bool updateDisplay = true, bool updateIndicatorLevels = true);
 
+	static bool createParamForWrite(ModelStackWithAutoParam* modelStack);
 	void handleAutomationSinglePadPress(ModelStackWithAutoParam* modelStackWithParam, Clip* clip, int32_t xDisplay,
 	                                    int32_t yDisplay, int32_t effectiveLength, int32_t xScroll, int32_t xZoom);
 	void handleAutomationParameterChange(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,

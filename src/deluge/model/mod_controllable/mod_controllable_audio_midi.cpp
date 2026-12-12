@@ -140,7 +140,8 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 
 			ModelStackWithAutoParam* modelStackWithParam = getParamFromMIDIKnob(knob, modelStackWithThreeMainThings);
 
-			if (modelStackWithParam && modelStackWithParam->autoParam) {
+			// A route this clip lacks is created by the edit which writes it.
+			if (modelStackWithParam != nullptr && modelStackWithParam->paramCollection != nullptr) {
 				int32_t newKnobPos;
 				int32_t currentValue;
 
@@ -156,7 +157,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				// get current value
 				if (noteLock) {}
 				else if (isStepEditing) {
-					currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
+					currentValue = modelStackWithParam->paramCollection->getValueToShow(modelStackWithParam, modPos);
 				}
 				else {
 					currentValue = modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam);
@@ -363,7 +364,8 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 
 			ModelStackWithAutoParam* modelStackWithParam = getParamFromMIDIKnob(knob, modelStackWithThreeMainThings);
 
-			if (modelStackWithParam->autoParam) {
+			// A route this clip lacks is created by the edit which writes it.
+			if (modelStackWithParam->paramCollection != nullptr) {
 
 				uint32_t value14 = (uint32_t)data1 | ((uint32_t)data2 << 7);
 

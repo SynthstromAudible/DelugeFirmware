@@ -31,6 +31,7 @@
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include <algorithm>
 #include <cstring>
@@ -118,6 +119,12 @@ PLACE_SDRAM_TEXT int32_t ParamCollection::getValueForFollow(ModelStackWithAutoPa
 	                                              : getValueForControl(modelStack);
 }
 
+PLACE_SDRAM_TEXT int32_t ParamCollection::getValueToShow(ModelStackWithAutoParam* modelStack, int32_t pos) {
+	// A route or CC the clip lacks has no automation to read: it shows the value a control reads.
+	return pos >= 0 && modelStack->autoParam != nullptr ? modelStack->autoParam->getValueAtPos(pos, modelStack)
+	                                                    : getValueForFollow(modelStack);
+}
+
 PLACE_SDRAM_TEXT void ParamCollection::setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack) {
 	using namespace deluge::modulation::params;
 	// Absolute automation, e.g. the song's tempo, takes the value as live input does.
@@ -149,9 +156,15 @@ PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelS
 	}
 	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
 	if (param_stack->autoParam == nullptr) {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		// A route the edit would create needs a free cable slot, and anything it creates memory.
+		bool full = getParamKind() == Kind::PATCH_CABLE
+		            && static_cast<PatchCableSet*>(this)->numPatchCables >= kMaxNumPatchCables;
+		display->displayError(full ? Error::TOO_MANY_PATCH_CABLES : Error::INSUFFICIENT_RAM);
 		return;
 	}
+	// A route or MIDI CC the edit has just created has its clip value now, which its undo record keeps with the
+	// route's polarity.
+	clip = getClipValueStorage(modelStack->paramId);
 	if (layer == ControlLayer::REGION) {
 		param_stack->autoParam->setValueForRegion(pos, length, value, param_stack);
 		return;
