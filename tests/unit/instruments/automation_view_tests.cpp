@@ -1418,7 +1418,7 @@ public:
 		playbackHandler.setupPlaybackUsingInternalClock();
 	}
 	~Playback() {
-		playbackHandler.endPlayback();
+		stop();
 		playbackHandler.midiOutClockEnabled = midi_clock_;
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 	}
@@ -1458,6 +1458,24 @@ public:
 			tickSamples(static_cast<int32_t>(window));
 			AudioEngine::audioSampleTimer += window;
 		}
+	}
+	// The play button pressed again: playback ends (PlaybackHandler::endPlayback()).
+	void stop() {
+		if (!stopped_) {
+			playbackHandler.endPlayback();
+			stopped_ = true;
+		}
+	}
+	// What the UI timer does if it's due, as it is once a parameter of the knobs' has changed: it shows the value in
+	// the automation editor, and is done (UITimerManager::routine(), TimerName::DISPLAY_AUTOMATION). Whether it was.
+	static bool runAutomationTimer() {
+		view.handleParamAutomationNotice();
+		if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
+			return false;
+		}
+		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		automationView.displayAutomation();
+		return true;
 	}
 	// What the UI timer does once the automation playing has changed a parameter of the knobs': it shows the value
 	// in the automation editor (UITimerManager::routine(), TimerName::DISPLAY_AUTOMATION).
@@ -1504,6 +1522,7 @@ private:
 	Instruments& world_;
 	Clip* clip_;
 	bool midi_clock_;
+	bool stopped_ = false;
 };
 // The samples a tick takes at the Instruments' tempo, and a step's.
 constexpr uint32_t kSamplesPerTick = 2205;
@@ -1539,6 +1558,38 @@ TEST(AutomationViewTests, PlaybackPlaysEachDrawnStep) {
 	}
 	// Each step after the first changes the parameter, which the UI timer then shows.
 	CHECK(shown_due[1]);
+}
+
+// Playback stopped on a step whose value hasn't changed since the UI timer last showed it: the editor shows the clip
+// value again, on the display and the gold knobs' indicators, as when playback hasn't begun, not the value last played
+// (issue #5460). Nothing playing changes a parameter there, so the UI timer isn't due to show it.
+TEST(AutomationViewTests, StoppingPlaybackShowsTheClipValueAgain) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.now();
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, 0);
+	}
+	int32_t played = -1;
+	bool shown_while_playing = false;
+	bool due_after_stopping = true;
+	std::string stopped;
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play((5 * kSamplesPerStep) + (kSamplesPerStep / 2));
+		played = editor.now();
+		shown_while_playing = Playback::runAutomationTimer();
+		playback.stop();
+		due_after_stopping = Playback::runAutomationTimer();
+		stopped = misrendered({}, {});
+	}
+
+	CHECK(clip_value != 0);
+	LONGS_EQUAL(0, played);
+	CHECK(shown_while_playing);
+	CHECK(!due_after_stopping);
+	STRCMP_EQUAL("", stopped.c_str());
 }
 
 // Played back, a long press's ramp, drawn with interpolation on, rises smoothly through each step, at each step's start
