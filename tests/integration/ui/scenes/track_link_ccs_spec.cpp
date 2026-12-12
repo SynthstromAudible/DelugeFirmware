@@ -121,6 +121,7 @@ describe track_link_ccs("Track Link (CCs)", ${
 
 	it("undo restores the CC baseline and keeps the created CCs", _ {
 		MidiSong loaded = open();
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -140,6 +141,7 @@ describe track_link_ccs("Track Link (CCs)", ${
 		// moves the baseline, and every clip gains the CC. The leg without room is an allocation failure: not ported.
 		it("AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit", _ {
 			MidiSong loaded = open();
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}

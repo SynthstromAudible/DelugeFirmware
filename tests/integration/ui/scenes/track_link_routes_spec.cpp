@@ -16,6 +16,7 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
@@ -25,7 +26,10 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
+#include "storage/flash_storage.h"
+
 #include "support/layered_songs.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -35,6 +39,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -171,12 +176,49 @@ bool redo() {
 	return actionLogger.revert(AFTER, false, false);
 }
 
+constexpr int32_t kStrength = 0x10000000;
+
+/// Three clips of a synth, each its filter at 0x20000000, the synth linked.
+Loaded three() {
+	Loaded loaded = open({lpf(0x20000000), lpf(0x20000000), lpf(0x20000000)});
+	if (loaded.song != nullptr) {
+		link(*loaded.song, *loaded.synth);
+	}
+	return loaded;
+}
+
+/// Give @p clip its own cable of the route at @p value (over the baseline as it stands), unlinked.
+bool own(Loaded& loaded, Clip* clip, int32_t value, CablePolarity polarity = CablePolarity::Bipolar) {
+	link(*loaded.song, *loaded.synth, false);
+	const bool made = patch(*loaded.song, loaded.owner, clip, PatchSource::Envelope1, kResonance, value, polarity);
+	end_step();
+	link(*loaded.song, *loaded.synth);
+	return made;
+}
+
+/// Route @p depth's address in @p clip.
+project::ParamAddress address(const Loaded& loaded, const Clip* clip, deluge::plugin::ParamId depth) {
+	return {.owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = depth, .clip_id = clip->id()};
+}
+
+int32_t amount(const Loaded& loaded, deluge::plugin::ParamId depth) {
+	return loaded.song->project.baselines.route(loaded.owner, depth).amount;
+}
+
+/// Whether @p clip's engine patches @p source to @p target, once the song's pending structure is followed.
+bool patches(const Loaded& loaded, Clip* clip, PatchSource source, CableTarget target) {
+	deluge::modulation::followPendingStructure(*loaded.song).finish();
+	PatchCableSet* cables = clip->paramManager.getPatchCableSet();
+	return cables != nullptr && cables->getPatchCableIndex(source, target) != 255;
+}
+
 } // namespace
 
 // clang-format off
 describe track_link_routes("Track Link (routes)", ${
 	it("a linked strength edit moves the route in every clip, creating nothing", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -191,6 +233,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 	it("refuses a route a full clip has no slot for; a clear needs none", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -212,6 +255,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 	it("a linked clear deletes the cables it leaves without effect, and its undo gives them back", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -240,6 +284,7 @@ describe track_link_routes("Track Link (routes)", ${
 	context("a route the edit creates", _ {
 		it("takes the edited clip's polarity", _ {
 			Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -254,6 +299,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("takes the menu's where the edited clip lacks it", _ {
 			Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -267,6 +313,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("takes the baseline's from a knob, which offers none, a clear having kept it", _ {
 			Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -283,6 +330,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 	it("a cable menu edit under link changes the baseline, not the clip", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -301,6 +349,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 	it("reading a route the clip lacks under link makes no cable", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -315,40 +364,9 @@ describe track_link_routes("Track Link (routes)", ${
 	});
 
 	context("#5425's route tests", _ {
-		constexpr int32_t kStrength = 0x10000000;
-		const auto three = [] {
-			Loaded loaded = open({lpf(0x20000000), lpf(0x20000000), lpf(0x20000000)});
-			if (loaded.song != nullptr) {
-				link(*loaded.song, *loaded.synth);
-			}
-			return loaded;
-		};
-		/// Give @p clip its own cable of the route at @p value (over the baseline as it stands), unlinked.
-		const auto own = [](Loaded& loaded, Clip* clip, int32_t value, CablePolarity polarity = CablePolarity::Bipolar) {
-			link(*loaded.song, *loaded.synth, false);
-			const bool made = patch(*loaded.song, loaded.owner, clip, PatchSource::Envelope1, kResonance, value, polarity);
-			end_step();
-			link(*loaded.song, *loaded.synth);
-			return made;
-		};
-
-		/// Route @p depth's address in @p clip.
-		const auto address = [](const Loaded& loaded, const Clip* clip, deluge::plugin::ParamId depth) {
-			return project::ParamAddress{
-			    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = depth, .clip_id = clip->id()};
-		};
-		const auto amount = [](const Loaded& loaded, deluge::plugin::ParamId depth) {
-			return loaded.song->project.baselines.route(loaded.owner, depth).amount;
-		};
-		/// Whether @p clip's engine patches @p source to @p target, once the song's pending structure is followed.
-		const auto patches = [](const Loaded& loaded, Clip* clip, PatchSource source, CableTarget target) {
-			deluge::modulation::followPendingStructure(*loaded.song).finish();
-			PatchCableSet* cables = clip->paramManager.getPatchCableSet();
-			return cables != nullptr && cables->getPatchCableIndex(source, target) != 255;
-		};
-
 		it("LinkedEditCreatesTheRouteInEveryClip", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -364,6 +382,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("ALinkedEditNeedingAFullClipsSlotChangesNothingButClearingNeedsNone", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -380,6 +399,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("ClearingARouteWithoutABaselineSlotNeedsNone", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -392,6 +412,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingALinkedClearRestoresTheDeletedPolarities", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -410,6 +431,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingALinkedClearDoesntGiveTheRouteToAClipWhichLackedIt", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -429,26 +451,9 @@ describe track_link_routes("Track Link (routes)", ${
 			spec::make_current(nullptr);
 		});
 
-		it("UndoingALinkedClearSucceedsWhenAClipWhichLackedTheRouteIsFull", _ {
-			Loaded loaded = three();
-			if (loaded.clips.size() != 3) {
-				return;
-			}
-			expect(turn(route_of(loaded, loaded.clips[0]), kStrength)).to_be_true();
-			end_step();
-			expect(own(loaded, loaded.clips[0], kStrength)).to_be_true();
-			fill(loaded, loaded.clips[1]);
-			expect(turn(route_of(loaded, loaded.clips[0]), 0)).to_be_true();
-			end_step();
-			expect(undo()).to_be_true();
-			expect(std::pair{baseline(loaded).amount, own_cable(loaded, loaded.clips[1]).has_value()})
-			    .to_equal(std::pair{kStrength, false});
-			expect(own_cable(loaded, loaded.clips[0]).has_value()).to_equal(true);
-			spec::make_current(nullptr);
-		});
-
 		it("UndoingALinkedClearWithoutASlotForTheRouteIsRefused", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -470,6 +475,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingAStrengthChangeThroughZeroRestoresPolarities", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -487,6 +493,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingALinkedClearRebindsARouteWhichKeptItsOffset", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -503,6 +510,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("TheFirstLinkedEditMovesARouteAClipCreatedOnItsOwn", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -515,6 +523,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("ARouteALinkedEditCreatesTakesTheMenusPolarityInEveryClip", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -527,6 +536,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("ARouteALinkedEditCreatesTakesTheEditedRoutesPolarity", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -538,6 +548,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingALinkedEditRestoresTheBaselinePolarity", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -555,6 +566,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingAStrengthEditLeavesAPolaritySavedSince", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -576,6 +588,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("RestoringAPolarityUpdatesTheActiveClip", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -598,6 +611,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingAnActionWhichSwappedRoutesInAFullClip", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -632,6 +646,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("UndoingARouteSwapWithAFullBaselineTable", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -671,6 +686,7 @@ describe track_link_routes("Track Link (routes)", ${
 
 		it("ResetRecreatesALinkedMenuRouteWithTheMenusPolarity", _ {
 			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
 			if (loaded.clips.size() != 3) {
 				return;
 			}
@@ -683,6 +699,110 @@ describe track_link_routes("Track Link (routes)", ${
 			expect(std::pair{own_cable(loaded, loaded.clips[1]).has_value(), baseline(loaded).polarity})
 			    .to_equal(std::pair{false, kUnipolar});
 			expect(plays(loaded, loaded.clips[1])).to_equal(true);
+			spec::make_current(nullptr);
+		});
+	});
+	context("a linked edit's polarity, refusal and undo", _ {
+		it("undoing a sweep through zero gives back the cables its clear took", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength)).to_be_true();
+			end_step();
+			expect(own(loaded, loaded.clips[1], kStrength, CablePolarity::Unipolar)).to_be_true();
+			// One step: down through the zero detent, which clears the route and takes clip 2's cable, and on past it
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength / 2)).to_be_true();
+			expect(turn(route_of(loaded, loaded.clips[0]), 0)).to_be_true();
+			expect(turn(route_of(loaded, loaded.clips[0]), -kStrength / 2)).to_be_true();
+			end_step();
+			expect(undo()).to_be_true();
+			expect(std::pair{baseline(loaded).amount, polarity_of(loaded, loaded.clips[1])})
+			    .to_equal(std::pair{kStrength, std::optional<uint8_t>{kUnipolar}});
+			spec::make_current(nullptr);
+		});
+
+		it("a route a knob creates takes its source's own default polarity", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			const Polarity saved = FlashStorage::defaultPatchCablePolarity;
+			FlashStorage::defaultPatchCablePolarity = Polarity::Unipolar;
+			// The sidechain's polarity is fixed: bipolar, whatever the default
+			const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::Sidechain, kResonance);
+			expect(turn(address(loaded, loaded.clips[0], depth), kStrength)).to_be_true();
+			expect(loaded.song->project.baselines.route(loaded.owner, depth).polarity)
+			    .to_equal(static_cast<uint8_t>(std::to_underlying(PatchCable::getDefaultPolarity(PatchSource::Sidechain))));
+			FlashStorage::defaultPatchCablePolarity = saved;
+			spec::make_current(nullptr);
+		});
+
+		it("a refused linked edit shows too many patch cables", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			fill(loaded, loaded.clips[1]);
+			spec::PopupCapture popups;
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength)).to_be_false();
+			expect(popups.last(spec::PopupEvent::Kind::ERROR_CODE))
+			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
+			spec::make_current(nullptr);
+		});
+
+		it("undoing a route's creation keeps a cable a clip held at no strength", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			expect(own(loaded, loaded.clips[1], 0, CablePolarity::Unipolar)).to_be_true();
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength)).to_be_true();
+			end_step();
+			expect(undo()).to_be_true();
+			expect(std::pair{baseline(loaded).amount, polarity_of(loaded, loaded.clips[1])})
+			    .to_equal(std::pair{0, std::optional<uint8_t>{kUnipolar}});
+			spec::make_current(nullptr);
+		});
+
+		it("a set loaded over full still takes an edit of a route it holds", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			expect(own(loaded, loaded.clips[1], kStrength)).to_be_true();
+			fill(loaded, loaded.clips[1], project::kMaxRoutesPerSet + 1);
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength / 2)).to_be_true();
+			expect(baseline(loaded).amount).to_equal(kStrength / 2);
+			spec::make_current(nullptr);
+		});
+
+		it("undoing a clear is refused where a clip which lacked the route has filled since", _ {
+			Loaded loaded = three();
+			expect(loaded.clips.size()).to_equal(std::size_t{3});
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			expect(turn(route_of(loaded, loaded.clips[0]), kStrength)).to_be_true();
+			end_step();
+			// Clip 3's cable, at the baseline, goes with the clear: its undo gives it back
+			expect(own(loaded, loaded.clips[2], kStrength)).to_be_true();
+			expect(turn(route_of(loaded, loaded.clips[0]), 0)).to_be_true();
+			end_step();
+			expect(own_cable(loaded, loaded.clips[2]).has_value()).to_equal(false);
+			// Clip 2, which played the route it lacked, fills: the route's return would be its 33rd
+			fill(loaded, loaded.clips[1]);
+			expect(undo()).to_be_false();
+			expect(baseline(loaded).amount).to_equal(0);
+			unfill(loaded, loaded.clips[1]);
+			expect(undo()).to_be_true();
+			expect(std::pair{baseline(loaded).amount, own_cable(loaded, loaded.clips[2]).has_value()})
+			    .to_equal(std::pair{kStrength, true});
 			spec::make_current(nullptr);
 		});
 	});

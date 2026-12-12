@@ -108,6 +108,7 @@ struct Transport {
 describe track_link_display("Track Link (what a control shows)", ${
 	it("under link the knob, the menu and MIDI Follow show the baseline while automation plays", _ {
 		Loaded loaded = open({lpf(0x10000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -123,6 +124,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 	it("under link a gold knob with no region held shows the baseline, its clip automated", _ {
 		Loaded loaded = open({lpf(0x10000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -135,6 +137,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 	it("unlinked they show the clip's own value", _ {
 		Loaded loaded = open({lpf(0x10000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -149,6 +152,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 	it("a route the clip lacks shows its baseline and makes no cable, linked or not", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -166,6 +170,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 	it("a refused linked edit shows the strength the route has", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -180,6 +185,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 	it("an edit which deleted a route shows zero", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -200,6 +206,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 		// ARouteTheClipLacksShowsTheValueATurnEdits are the legs above by their effect.
 		it("ShowingARouteTheClipLacksLeavesItsSlotFree", _ {
 			Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -218,6 +225,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 		it("MidiFollowShowsTheSharedBaselineWithTrackLink", _ {
 			Loaded loaded = open({lpf(0x10000000), lpf(0x30000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -230,6 +238,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 
 		it("MidiFollowShowsAClipNotPlayingAtItsClipValue", _ {
 			Loaded loaded = open({lpf(0x10000000), lpf(0x30000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -241,6 +250,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 		it("ControlReadDoesNotCreateMissingCCOrAllocateAutomation", _ {
 			std::string xml = fixture("MIDI_LAYERED.XML");
 			Song* song = spec::load_song(xml);
+			expect(song).not_().to_be_null();
 			if (song == nullptr) {
 				return;
 			}
@@ -252,6 +262,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 				}
 			}
 			const std::vector<Clip*> clips = midi != nullptr ? clips_of(*song, midi) : std::vector<Clip*>{};
+			expect(clips.empty()).to_equal(false);
 			if (clips.empty()) {
 				return;
 			}

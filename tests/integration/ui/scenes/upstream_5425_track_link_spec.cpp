@@ -103,6 +103,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 	it("UndoPreservesScalarOvershootAfterLinkedBaselineChange", _ {
 		for (const int direction : {-1, 1}) {
 			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			if (loaded.clips.empty()) {
 				return;
 			}
@@ -134,6 +135,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 
 	it("UndoPreservesAutomatedScalarOvershootAndRelativeNodes", _ {
 		Loaded loaded = open({kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
 		if (loaded.clips.empty()) {
 			return;
 		}
@@ -158,6 +160,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 	it("RebasedLinkedUndoRestoresTheEffectiveValue", _ {
 		// The track at 0x20000000, the clip 0x05000000 over it
 		Loaded loaded = open({lpf(0x25000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
 		if (loaded.clips.empty()) {
 			return;
 		}
@@ -177,6 +180,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 
 	it("LinkedUndoKeepsWhatARebasedBaselineCannotHoldAsAnOffsetShift", _ {
 		Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -192,6 +196,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 		end_step();
 		// The saved clip sits near the minimum: its value becomes the baseline
 		project::DocAutoParam* lane = song.project.resolveParam(saved);
+		expect(lane).not_().to_be_null();
 		if (lane == nullptr) {
 			return;
 		}
@@ -218,6 +223,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 	it("ALinkedEditOfAFixedParameterBindsNoBoundClip", _ {
 		// #5425 binds no clip again on each linked detent; here a linked edit changes no clip's lanes at all
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}

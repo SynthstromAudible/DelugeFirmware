@@ -301,12 +301,15 @@ bool cables_fit(const Baselines& baselines, const OwnerId& owner, std::span<cons
                 std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of) {
 	const auto lacking = routes_lacking(baselines, owner, cables, depth_of);
 	std::size_t count = cables.size() + lacking.size();
+	bool all_own = !new_routes.empty();
 	for (const plugin::ParamId route : new_routes) {
-		const bool held = holds_route(cables, route, depth_of)
-		                  || std::ranges::contains(lacking, route, &std::pair<plugin::ParamId, RouteBaseline>::first);
-		count += held ? 0 : 1;
+		const bool own = holds_route(cables, route, depth_of);
+		all_own = all_own && own;
+		count +=
+		    own || std::ranges::contains(lacking, route, &std::pair<plugin::ParamId, RouteBaseline>::first) ? 0 : 1;
 	}
-	return count <= kMaxRoutesPerSet;
+	// A set loaded over a voice's routes still edits a route that is its own cable: it plays as before
+	return count <= kMaxRoutesPerSet || all_own;
 }
 
 std::size_t patched_count(const Baselines& baselines, const OwnerId& owner, std::span<const DocCable> cables,

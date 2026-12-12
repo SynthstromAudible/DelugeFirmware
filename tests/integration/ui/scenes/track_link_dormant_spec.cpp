@@ -191,6 +191,7 @@ std::optional<int64_t> held(const Loaded& loaded, uint32_t clip_id) {
 describe track_link_dormant("Track Link (dormant depth curves, copies of whole values)", ${
 	it("a linked clear keeps the curve of the route controlling the cleared route's depth", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -204,6 +205,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 
 	it("RestoringARouteDuringPlaybackPlaysItsDepthAutomation: restoring the route plays the dormant curve", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -217,6 +219,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 
 	it("DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -235,6 +238,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 
 	it("DoublingAClipRepeatsTheDepthCurveOfAClearedRoute", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -253,6 +257,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 
 	it("ShiftingAClipMovesARestoredDormantCurveOnce", _ {
 		Loaded loaded = open({lpf(0x10000000), lpf(0x10000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -274,6 +279,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 	context("an arrangement repeat copies a value a shared-baseline change pushed past its range whole", _ {
 		it("RecordingIntoTheArrangementCopiesAClipValuePastItsRangeWhole", _ {
 			Loaded loaded = open({lpf(0x7FFF0000), lpf(0x10000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -298,6 +304,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 		it("ArrangementRepeatCopiesAnAutomatedValuePastItsRangeWhole", _ {
 			// Clip 1 ramps from 0x7FFF0000 at its start, its curve over a clip value the baseline then pushes past range
 			Loaded loaded = open({R"(lpfFrequency="0x7FFF00007FFF0000000000007FFF000080000300")", lpf(0x10000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}

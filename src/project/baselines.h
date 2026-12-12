@@ -103,7 +103,8 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
                                                                                     CableDepthOf depth_of = nullptr);
 
 /// @brief Whether a set holding @p cables patches, within a voice's kMaxRoutesPerSet, its own cables, @p owner's
-/// nonzero routes in @p baselines it lacks and those of @p new_routes it lacks.
+/// nonzero routes in @p baselines it lacks and those of @p new_routes it lacks. A set already over still fits an edit
+/// whose routes are all its own cables: it plays them as before.
 /// @param new_routes Depth ids.
 [[nodiscard]] bool cables_fit(const Baselines& baselines, const OwnerId& owner, std::span<const DocCable> cables,
                               std::span<const plugin::ParamId> new_routes = {}, CableDepthOf depth_of = nullptr);

@@ -50,16 +50,18 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
 #include "project/setting_group.h"
-#include "storage/flash_storage.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <array>
@@ -237,7 +239,7 @@ Error write_baseline(const project::BaselineAddress& at, int32_t value, std::opt
 }
 
 /// @brief The polarity a linked write of @p address gives route @p at: the edited clip's own cable's, else @p offered
-/// (a cable menu's), else the baseline's where it has one (none: kept), else the default new cable's (#5425's).
+/// (a cable menu's), else the baseline's where it has one (none: kept), else its source's default (#5425's).
 std::optional<uint8_t> route_polarity(const project::ParamAddress& address, const project::BaselineAddress& at,
                                       std::optional<instruments::classic::Polarity> offered) {
 	if (at.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(at.id)) {
@@ -258,26 +260,42 @@ std::optional<uint8_t> route_polarity(const project::ParamAddress& address, cons
 	if (model.baselines.holds_route(at.owner, at.id)) {
 		return std::nullopt;
 	}
-	return std::to_underlying(FlashStorage::defaultPatchCablePolarity);
+	PatchSource source{};
+	deluge::synth::CableTarget target{0};
+	PatchCableSet::dissectParamId(bridge::cableWordOf(at.id), &target, &source);
+	return std::to_underlying(PatchCable::getDefaultPolarity(source));
+}
+
+/// @brief @p error, where a linked write was refused, told to the person: a route with no slot in some clip is "too
+/// many patch cables", as #5425 shows it.
+Error noticed(Error error) {
+	if (error != Error::NONE) {
+		base::notify::notice(error);
+	}
+	return error;
 }
 
 /// @brief Affect Entire under Track Link: each sound drum of @p kit_output with a row in @p clip_id has its own
 /// baseline of @p target set to @p value, one undo step for them all, as `SetKitParamValue` writes each drum's clip.
-/// @return Whether the kit and the clip were found.
-bool write_kit_baselines(uint32_t kit_output, uint32_t clip_id, project::ParamTarget target, int32_t value) {
+/// @return Error::UNSPECIFIED where the kit or the clip is not found, else the first drum's refusal (the drums before
+///         it written), else Error::NONE.
+Error write_kit_baselines(uint32_t kit_output, uint32_t clip_id, project::ParamTarget target, int32_t value) {
 	::Kit* kit = bridge::kitAt(*currentSong, kit_output);
 	auto* clip = static_cast<::InstrumentClip*>(currentSong->clipForId(clip_id));
 	if (kit == nullptr || clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output != kit) {
-		return false;
+		return Error::UNSPECIFIED;
 	}
 	for (::Drum* drum : kit->drums()) {
 		if (drum->type != DrumType::SOUND || !drum->id() || clip->getNoteRowForDrum(drum) == nullptr) {
 			continue;
 		}
-		(void)write_baseline({.owner = project::OwnerId::drum(*drum->id()), .space = target.space, .id = target.id},
-		                     value);
+		if (const Error error = write_baseline(
+		        {.owner = project::OwnerId::drum(*drum->id()), .space = target.space, .id = target.id}, value);
+		    error != Error::NONE) {
+			return error;
+		}
 	}
-	return true;
+	return Error::NONE;
 }
 
 } // namespace
@@ -308,9 +326,8 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit; linked, each
 		// drum's baseline.
 		if (baseline) {
-			error = write_kit_baselines(*where.kit_output, where.clip->clip_id, address->target(), request.param_value)
-			            ? Error::NONE
-			            : Error::UNSPECIFIED;
+			error = noticed(
+			    write_kit_baselines(*where.kit_output, where.clip->clip_id, address->target(), request.param_value));
 		}
 		else {
 			edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(),
@@ -319,7 +336,7 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 		}
 	}
 	else if (baseline) {
-		error = write_baseline(*baseline, request.param_value);
+		error = noticed(write_baseline(*baseline, request.param_value));
 	}
 	else {
 		edits::SetParamValue edit{*address, request.param_value};
@@ -349,7 +366,7 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	// Under Track Link the strength is the track's route baseline; a polarity edit changes the clip's own cable
 	if (!request.polarity_only) {
 		if (const std::optional<project::BaselineAddress> baseline = linked_baseline(*address)) {
-			if (write_baseline(*baseline, request.param_value, route_polarity(*address, *baseline, polarity))
+			if (noticed(write_baseline(*baseline, request.param_value, route_polarity(*address, *baseline, polarity)))
 			    != Error::NONE) {
 				refusals_++;
 			}
@@ -381,7 +398,8 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	}
 	// Under Track Link the knob moves its track's baseline, every clip following
 	if (const std::optional<project::BaselineAddress> baseline = linked_baseline(address, length)) {
-		if (write_baseline(*baseline, value, route_polarity(address, *baseline, std::nullopt)) != Error::NONE) {
+		if (noticed(write_baseline(*baseline, value, route_polarity(address, *baseline, std::nullopt)))
+		    != Error::NONE) {
 			refusals_++;
 			return false;
 		}

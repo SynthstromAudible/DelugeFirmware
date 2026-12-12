@@ -150,6 +150,7 @@ describe track_link_params("Track Link (params)", ${
 
 	it("unlinked, the same turn edits the clip", _ {
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -164,6 +165,7 @@ describe track_link_params("Track Link (params)", ${
 
 	it("a sweep is one undo step and undo restores the baseline", _ {
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -188,6 +190,7 @@ describe track_link_params("Track Link (params)", ${
 
 	it("records automation into a recording clip, not the baseline", _ {
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -203,15 +206,40 @@ describe track_link_params("Track Link (params)", ${
 		(void)turn(first, 0x30000000);
 		deluge::modulation::commitRecording(song); // the take's values land in the clip's lane
 		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(0x20000000);
-		expect(std::pair{nodes_of(song, first).empty(), offset_of(song, first)})
-		    .not_()
-		    .to_equal(std::pair{true, int64_t{0}});
+		expect(nodes_of(song, first).empty()).to_equal(false);
 		clip.armedForRecording = false;
+		spec::make_current(nullptr);
+	});
+
+	it("while another clip records, a linked turn moves the baseline", _ {
+		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		link(song, *loaded.synth);
+		Clip& recording = *loaded.clips[1];
+		Clip& turned = *loaded.clips[0];
+		const Transport saved;
+		recording.armedForRecording = true;
+		turned.armedForRecording = false; // a clip is armed until told otherwise
+		recording.activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		const project::ParamAddress first = lpf_of(loaded.owner, loaded.clips[0]);
+		(void)turn(first, 0x30000000);
+		deluge::modulation::commitRecording(song);
+		expect(std::pair{song.project.baselines.param(loaded.owner, ip::kLpfFrequency), nodes_of(song, first).empty()})
+		    .to_equal(std::pair{0x30000000, true});
+		recording.armedForRecording = false;
+		turned.armedForRecording = true;
 		spec::make_current(nullptr);
 	});
 
 	it("the quantized stutter's rate edits the clip; a free stutter's the baseline", _ {
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -243,6 +271,7 @@ describe track_link_params("Track Link (params)", ${
 
 	it("the song's params are never linked", _ {
 		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
 		if (loaded.clips.size() != 2) {
 			return;
 		}
@@ -403,6 +432,7 @@ describe track_link_params("Track Link (params)", ${
 	it("undoing a linked edit after a preset save moves values by what it did", _ {
 		// Clip 2 at 0x7FFF0000 is saved: the baseline becomes its value
 		Loaded loaded = open({lpf(0x20000000), lpf(0x7FFF0000), lpf(0x20000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{3});
 		if (loaded.clips.size() != 3) {
 			return;
 		}
@@ -414,6 +444,7 @@ describe track_link_params("Track Link (params)", ${
 		end_step();
 		// Clip 3 is past the range: its offset alone holds what it can't play
 		project::DocAutoParam* far = song.project.resolveParam(third);
+		expect(far).not_().to_be_null();
 		if (far == nullptr) {
 			return;
 		}

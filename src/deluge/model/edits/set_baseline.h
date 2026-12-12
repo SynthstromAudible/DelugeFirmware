@@ -52,9 +52,12 @@ public:
 	///                     cannot hold, after a preset save moved the baseline (#5425's offset shift).
 	/// @param restore      Cables a linked clear took out, which this edit (its undo) gives back: refused with
 	///                     Error::TooManyPatchCables where one has no slot.
+	/// @param keeps_cables A route set to 0 takes out no cable: the undo of the route's creation, which made none, so
+	///                     each cable a clip held before it stays.
 	SetBaseline(project::BaselineAddress at, int32_t value, std::optional<uint8_t> polarity = {},
-	            int64_t offset_shift = 0, std::vector<project::ClearedCable> restore = {})
-	    : at_(at), value_(value), polarity_(polarity), offset_shift_(offset_shift), restore_(std::move(restore)) {}
+	            int64_t offset_shift = 0, std::vector<project::ClearedCable> restore = {}, bool keeps_cables = false)
+	    : at_(at), value_(value), polarity_(polarity), offset_shift_(offset_shift), restore_(std::move(restore)),
+	      keeps_cables_(keeps_cables) {}
 
 	/// A route's strength set nonzero needs every set of the owner to patch within a voice's routes, else it is refused
 	/// with Error::TooManyPatchCables, changing nothing. A clear needs no slot: it takes out each set's cable of the
@@ -69,6 +72,9 @@ public:
 		return sizeof(*this) + restore_.capacity() * sizeof(project::ClearedCable);
 	}
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::BASELINE; }
+	/// Keeps its own value, polarity and shift (the oldest), and takes the cables a newer clear in the step took out:
+	/// a sweep through 0 gives them back on undo.
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
 	                    const project::DocBaselines& after) override;
@@ -79,6 +85,7 @@ private:
 	std::optional<uint8_t> polarity_;
 	int64_t offset_shift_;
 	std::vector<project::ClearedCable> restore_;
+	bool keeps_cables_;
 };
 
 } // namespace deluge::edits
