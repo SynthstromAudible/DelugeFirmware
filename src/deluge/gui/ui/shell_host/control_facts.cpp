@@ -3,9 +3,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
+#include "model/control_layer.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -20,6 +22,8 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baseline_address.h"
+#include "project/baselines.h"
 #include "project/param_automation.h"
 #include "ui/controls/facts.h"
 #include "ui/scenes/bind/knob_assignment.h"
@@ -47,7 +51,12 @@ public:
 	                                                      std::optional<uint32_t> pos) const override;
 	[[nodiscard]] std::optional<int32_t> param_value_at(const deluge::project::ParamAddress& address,
 	                                                    uint32_t pos) const override {
-		return currentSong != nullptr ? deluge::bridge::paramValueAt(*currentSong, address, pos) : std::nullopt;
+		if (currentSong == nullptr) {
+			return std::nullopt;
+		}
+		// A read at a position is a region's: its automation there
+		return shown(address, {.pad_selected = true},
+		             [&] { return deluge::bridge::paramValueAt(*currentSong, address, pos); });
 	}
 	[[nodiscard]] bool stutter_active() const override {
 		return currentSong != nullptr && currentSong->live.stutter.active();
@@ -76,6 +85,15 @@ public:
 	}
 
 private:
+	/// @brief What a control of @p address shows: the layer a turn of it edits (model::control_layer()). Under Track
+	/// Link the baseline, automated or playing; else @p today (the value playing, else the clip value), and for a route
+	/// or CC the clip lacks the value a turn edits, its baseline. Showing makes nothing.
+	/// @param context The control's context: a region's read shows its automation.
+	/// @param today   Today's read of the layer: none where the clip holds no lane.
+	template <class Read>
+	[[nodiscard]] std::optional<int32_t> shown(const deluge::project::ParamAddress& address,
+	                                           const deluge::model::ControlContext& context, Read&& today) const;
+
 	/// What playing_outputs() and sound_rows() answer, rebuilt by each call.
 	mutable std::vector<deluge::ui::controls::PlayingOutput> outputs_;
 	mutable std::vector<deluge::ui::controls::KitRow> rows_;
@@ -146,16 +164,43 @@ HostControlFacts::playing_address(const deluge::project::ParamAddress& address) 
 	return out;
 }
 
+template <class Read>
+std::optional<int32_t> HostControlFacts::shown(const deluge::project::ParamAddress& address,
+                                               const deluge::model::ControlContext& context, Read&& today) const {
+	using deluge::model::ControlLayer;
+	const ControlLayer layer = deluge::model::control_layer(*currentSong, address, context);
+	if (layer == ControlLayer::Baseline) {
+		if (const std::optional<deluge::project::BaselineAddress> at =
+		        deluge::project::baseline_address_of(currentSong->project, address)) {
+			return deluge::project::baseline_of(currentSong->project.baselines, at->owner, at->space, at->id);
+		}
+	}
+	const std::optional<int32_t> read = today();
+	if (read || layer == ControlLayer::Live || layer == ControlLayer::Region) {
+		return read;
+	}
+	// A route or CC the clip lacks plays its baseline (0 where it has none): what a turn edits
+	const bool lacks_route = address.space == deluge::project::ParamSpace::ENGINE
+	                         && deluge::instruments::classic::is_cable_depth(address.id);
+	if (lacks_route || address.space == deluge::project::ParamSpace::MIDI_CC) {
+		return deluge::project::baseline_for(currentSong->project, address);
+	}
+	return std::nullopt;
+}
+
 std::optional<int32_t> HostControlFacts::param_value(const deluge::project::ParamAddress& address) const {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_following_take(*currentSong, address);
-	// A param the owner does not hold yet (a cable not made) comes back as a lane with no param.
-	if (!lane || lane->auto_param == nullptr) {
-		return std::nullopt;
-	}
-	return deluge::players::shownValue(*lane); // what plays now: the player's, where one plays the lane
+	return shown(address, {}, [&]() -> std::optional<int32_t> {
+		const std::optional<deluge::bridge::LaneTarget> lane =
+		    deluge::bridge::lane_following_take(*currentSong, address);
+		// A param the owner does not hold yet (a cable not made) comes back as a lane with no param.
+		if (!lane || lane->auto_param == nullptr) {
+			return std::nullopt;
+		}
+		return deluge::players::shownValue(*lane); // what plays now: the player's, where one plays the lane
+	});
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -171,14 +216,17 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
-	if (!lane || lane->auto_param == nullptr) {
-		return std::nullopt;
-	}
-	if (pos) {
-		return deluge::players::valuePossiblyAtPos(*lane, static_cast<int32_t>(*pos));
-	}
-	return deluge::players::shownValue(*currentSong, address);
+	// A read at a position is a region's (MIDI Follow's while a step edit holds one): its automation there
+	return shown(address, {.pad_selected = pos.has_value()}, [&]() -> std::optional<int32_t> {
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
+		if (!lane || lane->auto_param == nullptr) {
+			return std::nullopt;
+		}
+		if (pos) {
+			return deluge::players::valuePossiblyAtPos(*lane, static_cast<int32_t>(*pos));
+		}
+		return deluge::players::shownValue(*currentSong, address);
+	});
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {
