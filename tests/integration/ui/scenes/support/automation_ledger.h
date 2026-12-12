@@ -1789,8 +1789,7 @@ public:
 	CaseDigest& operator=(const CaseDigest&) = delete;
 };
 
-/// @brief The cases `main` decides whose snapshot the parity scripts do not take yet: the note editor's and the
-///        fold's tasks add each one, and any other case must name its snapshot.
+/// @brief The one case `main` decides that no parity snapshot takes yet; any other case must name its snapshot.
 constexpr std::array kAwaitingSnapshot{std::string_view{"note_blurred_adjust"}};
 
 /// @brief Whether the parity script @p emulator names (`<script>` or `<script>:<snapshot>`) exists and, when it names
