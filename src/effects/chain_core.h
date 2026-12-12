@@ -31,6 +31,7 @@
 #include "effects/sidechain.h"
 #include "effects/state.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -67,6 +68,15 @@ struct FxInputs {
 	return mul_as_sat<dsp::Q<31>>(post_fx_volume, send);
 }
 
+/// @brief What a change of effect types takes from the components that hold memory for their type: the mod FX's ring,
+/// the granular's blocks and the delay's tapes. ChainCore::prepare makes it, commit swaps it in, finish frees what it
+/// replaced.
+struct CoreChange {
+	RingChange ring;           ///< The mod FX's ring.
+	GranularBlockChange grain; ///< The granular's State and ring.
+	DelayChange delay;         ///< The delay's tapes.
+};
+
 /// @brief The effect components every home has, and the mod FX, EQ and delay stage they share.
 ///
 /// A home's runtime (FxSection, TrackChain, MasterChain) owns one and adds the components only it has. The owner
@@ -99,6 +109,20 @@ public:
 	[[nodiscard]] const Sidechain& sidechain() const { return sidechain_; }
 	[[nodiscard]] SendAndVolume& send_and_volume() { return send_and_volume_; }
 	[[nodiscard]] const SendAndVolume& send_and_volume() const { return send_and_volume_; }
+
+	/// @brief The first step of a type change: what the mod FX, granular and delay need for @p next's types, allocated
+	/// while the render still runs on the old ones.
+	/// @param next The settings taking effect.
+	/// @return The change, for commit and then finish.
+	[[nodiscard]] CoreChange prepare(const EffectStates& next);
+	/// @brief The second step: swap @p change in for @p next's types. The caller holds the render out for it.
+	/// @param next The settings taking effect, as prepare was given them.
+	/// @param change The change prepare made; it then holds what was replaced.
+	/// @param delay_reserve The frames the delay's tapes reserve beyond its own need.
+	void commit(const EffectStates& next, CoreChange& change, std::size_t delay_reserve = 0);
+	/// @brief The last step, with the render running again: free what @p change replaced.
+	/// @param change The change commit swapped in.
+	void finish(CoreChange& change);
 
 	/// @brief The mod FX (or the granular, when the type in effect is GRAIN), the EQ, then the delay, over @p block in
 	/// place.

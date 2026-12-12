@@ -22,6 +22,24 @@
 
 namespace deluge::effects {
 
+CoreChange ChainCore::prepare(const EffectStates& next) {
+	return {.ring = mod_fx_.prepare(next.mod_fx.type),
+	        .grain = granular_.prepare(next.mod_fx.type),
+	        .delay = delay_.prepare(next.delay.type)};
+}
+
+void ChainCore::commit(const EffectStates& next, CoreChange& change, std::size_t delay_reserve) {
+	mod_fx_.commit(next.mod_fx.type, change.ring);
+	granular_.commit(next.mod_fx.type, change.grain);
+	delay_.commit(next.delay.type, change.delay, delay_reserve);
+}
+
+void ChainCore::finish(CoreChange& change) {
+	delay_.finish(change.delay);
+	granular_.finish(change.grain);
+	mod_fx_.finish(change.ring);
+}
+
 ChainCore::ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter,
                      DelayArena& arena, int32_t last_post_reverb_volume)
     : delay_{arena}, mod_fx_{mod_fx_allocator}, granular_{granular_allocator, enter},

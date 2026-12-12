@@ -173,15 +173,9 @@ inline fx::EffectStates settings(const Workload& w) {
 
 /// The hand-overs an owner makes when its settings take effect: the mod FX's and granular's type, the delay's.
 inline void hand_over(fx::ChainCore& core, const fx::EffectStates& s) {
-	fx::RingChange ring = core.mod_fx().prepare(s.mod_fx.type);
-	core.mod_fx().commit(s.mod_fx.type, ring);
-	core.mod_fx().finish(ring);
-	fx::GranularBlockChange grain = core.granular().prepare(s.mod_fx.type);
-	core.granular().commit(s.mod_fx.type, grain);
-	core.granular().finish(grain);
-	fx::DelayChange delay = core.delay().prepare(s.delay.type);
-	core.delay().commit(s.delay.type, delay);
-	core.delay().finish(delay);
+	fx::CoreChange change = core.prepare(s);
+	core.commit(s, change);
+	core.finish(change);
 }
 
 /// @brief Gives the delay's tapes back as an owner's teardown does.
