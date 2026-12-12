@@ -4,6 +4,9 @@
 ///        row, its blink and the remembered targets are the note-edit session's; scroll, zoom and follow are the
 ///        scene's `timeline::TimelineState`.
 
+#include "ui/scenes/services/note_edit_session.h"
+
+#include <array>
 #include <cstdint>
 
 namespace deluge::ui::scenes::instrument_clip {
@@ -12,6 +15,13 @@ namespace deluge::ui::scenes::instrument_clip {
 struct InstrumentClipState {
 	/// SESSION is held: the sidebar shows the session macros.
 	bool session_held = false;
+	/// The hold has nudged: no new press joins it.
+	bool nudged_since_first_press = false;
+	/// A single press's nudge popup counts from the next square: its note was past half its square at the hold's
+	/// first nudge.
+	bool offsetting_nudge_display = false;
+	/// ticks: each press slot's square's width within its row's loop, which a short release deletes.
+	std::array<uint32_t, services::kMaxEditPresses> press_widths{};
 };
 
 } // namespace deluge::ui::scenes::instrument_clip

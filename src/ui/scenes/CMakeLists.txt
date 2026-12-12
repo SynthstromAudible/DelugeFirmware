@@ -178,6 +178,7 @@ add_library(deluge_ui_scenes STATIC
     audio_clip/present.cpp
     # The instrument clip view, a root scene, and the words it pops up. See
     # `instrument_clip/instrument_clip_scene.h`.
+    instrument_clip/edit_pads.cpp
     instrument_clip/instrument_clip_scene.cpp
     instrument_clip/present.cpp
     instrument_clip/present_oled.cpp

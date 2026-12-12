@@ -127,4 +127,15 @@ std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddres
 	return static_cast<int32_t>(row->getLivePos(stack));
 }
 
+int32_t distance_to_next_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Note& note) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	return clip.getDistanceToNextNote(&note, row_stack_of(memory, song, clip, row));
+}
+
+void reread_after_note_move(::Song& song, ::InstrumentClip& clip) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	clip.expectEvent();
+	clip.reGetParameterAutomation(setupModelStackWithTimelineCounter(memory, &song, &clip));
+}
+
 } // namespace deluge::bridge

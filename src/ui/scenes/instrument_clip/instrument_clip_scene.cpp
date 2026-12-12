@@ -76,11 +76,54 @@ void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) 
 }
 
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
-	(void)ctx;
-	if (event.kind == shell::UiEvent::Kind::Button && event.button == ButtonId::Session) {
-		state_.session_held = event.on;
+	shell::Result r;
+	switch (event.kind) {
+	case shell::UiEvent::Kind::Button:
+	case shell::UiEvent::Kind::EncoderButton:
+		if (event.button == ButtonId::Session) {
+			state_.session_held = event.on;
+		}
+		else if (event.button == ButtonId::XEnc) {
+			// X with notes held: the nudge popup; the press still goes on to the timeline.
+			if (!ctx.shift) {
+				(void)held_x_button(event.on);
+			}
+			// The legacy UI mode X holds, which the engine's edits still read; X with LEARN copies instead.
+			if (ports_ != nullptr && ports_->automation_edits != nullptr
+			    && (!event.on || !ctx.held.has(ButtonId::Learn))) {
+				ports_->automation_edits->x_hold(event.on);
+			}
+		}
+		return r;
+	case shell::UiEvent::Kind::Pad:
+		if (event.x < kMainColumns) {
+			return edit_pad(event, ctx);
+		}
+		return r;
+	case shell::UiEvent::Kind::Encoder: {
+		bool held = false;
+		switch (event.encoder) {
+		case widgets::core::EncoderRole::Horizontal:
+			held = held_horizontal(event.delta, ctx);
+			break;
+		case widgets::core::EncoderRole::Vertical:
+			held = held_vertical(event.delta, ctx);
+			break;
+		case widgets::core::EncoderRole::Select:
+			held = held_select(event.delta, ctx);
+			break;
+		default:
+			break;
+		}
+		if (held) {
+			r.handled = true;
+			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		}
+		return r;
 	}
-	return {};
+	default:
+		return r;
+	}
 }
 
 project::FlashCursor InstrumentClipScene::flash_cursor() const {

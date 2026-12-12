@@ -77,6 +77,7 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 				}
 				if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, *hidden)) {
 					fact.hidden_rows.push_back(*address);
+					fact.hidden_pitches.push_back(static_cast<int16_t>(pitch));
 				}
 			}
 		}

@@ -45,9 +45,6 @@ constexpr uint8_t kAuditionX = 17;
 constexpr uint8_t kDefaultStrike = 255;
 /// @brief The velocity shortcut, which a press with a row auditioned opens the note editor from.
 constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
-/// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
-///        second of 44.1 kHz samples at 44 a millisecond.
-constexpr uint32_t kEditPadTapMs = 501;
 /// @brief How long a select turn's probability or iterance popup stays up after the last turn.
 constexpr uint32_t kProbabilityPopupMs = 500;
 
@@ -436,7 +433,7 @@ void AutomationScene::end_press(services::PressSlot slot, const UiContext& ctx) 
 	if (!released) {
 		return;
 	}
-	if (alone && released->delete_on_release && ctx.now_ms - last_press.value_or(0) < kEditPadTapMs
+	if (alone && released->delete_on_release && ctx.now_ms - last_press.value_or(0) < services::kEditPadTapMs
 	    && ports_->note_writes != nullptr) {
 		const bool blurred = released->kind == services::PressKind::BLURRED_SQUARE;
 		(void)ports_->note_writes->remove(

@@ -123,6 +123,45 @@ private:
 	void present_row(const bind::ClipRowFacts& facts, const bind::RowFact& fact, const bind::ClipScreenFacts& screen,
 	                 const bind::SquareEdges& edges, RowCellBuffers& cells, views::grid::NoteGridRow& out,
 	                 widgets::grid::TickSquare& tick) const;
+	/// @name Edit pads and the held notes' encoders (`edit_pads.cpp`)
+	/// @{
+	/// @brief Where an edit pad's press lands: the screen, the pad row, the row it edits (none where the pad row has
+	///        no row yet) and the hidden accidental it is on.
+	struct PressRow {
+		bind::ClipScreenFacts screen;
+		std::optional<bind::RowFact> fact;
+		std::optional<project::NoteRowAddress> row;
+		std::optional<int16_t> accidental;
+	};
+	[[nodiscard]] shell::Result edit_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	[[nodiscard]] bool edit_pads_allowed() const;
+	[[nodiscard]] std::optional<PressRow> press_row(uint8_t x, uint8_t y, const shell::UiContext& ctx) const;
+	/// @brief The press on row @p y to the right of which a press at @p x is a tail: the row's only press, held long
+	///        enough and left of @p x.
+	[[nodiscard]] std::optional<services::PressSlot> tail_press_of(uint8_t x, uint8_t y, uint32_t now_ms) const;
+	/// @brief The hidden accidental row square @p x shows, if the press goes to it.
+	void route_to_hidden(const bind::ClipRowFacts& facts, const bind::RowFact& fact, uint8_t x, PressRow& out) const;
+	/// @brief A pitch's row made for a press on a pad row with none. @return Whether there is a row to press on.
+	bool make_press_row(PressRow& at, uint32_t start, project::ClipAddress clip);
+	/// @brief The row a press holds, and the hidden accidental it is on.
+	struct HeldRow {
+		project::NoteRowAddress row;
+		std::optional<int16_t> accidental;
+	};
+	void edit_pad_press(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	void hold_square(uint8_t x, uint8_t y, const HeldRow& at, const bind::SquareHold& hold, uint32_t now_ms);
+	void edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end);
+	void edit_pad_release(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief X pressed or released with notes held: the nudge popup shown, or taken down. @return Whether it acted.
+	bool held_x_button(bool on);
+	/// @return Whether the turn was the held notes'.
+	bool held_horizontal(int8_t offset, const shell::UiContext& ctx);
+	bool held_vertical(int8_t offset, const shell::UiContext& ctx);
+	bool held_select(int8_t offset, const shell::UiContext& ctx);
+	void nudge(int32_t offset);
+	/// @brief A single press's note's offset from its square, as the nudge popup shows it.
+	[[nodiscard]] int32_t single_nudge_offset();
+	/// @}
 	[[nodiscard]] services::NoteEditSession* session() const {
 		return ports_ != nullptr ? ports_->note_session : nullptr;
 	}

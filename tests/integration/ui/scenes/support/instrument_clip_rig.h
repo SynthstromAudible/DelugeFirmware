@@ -170,30 +170,53 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	return ne::ui_digest() + " | " + view_digest() + "\n" + note_log(start, clip_notes());
 }
 
+/// @brief The popups of a compared case's run, one capture both sides read: each side's `enter` makes it afresh, so
+///        it is the capture in force (the newest) for that side's whole run, whatever captures the sides hold inside.
+struct RunPopups {
+	std::optional<spec::PopupCapture> capture;
+	void begin() {
+		capture.reset();
+		capture.emplace();
+	}
+	/// @brief The popups since the last take, as a frame holds them.
+	[[nodiscard]] std::string take() {
+		if (!capture) {
+			return {};
+		}
+		std::string out = diff::popups_text(capture->events());
+		capture->clear();
+		return out;
+	}
+};
+
 /// @brief The live legacy instrument clip view (`clip_note::LiveSide`), each frame's model carrying the clip view's
-///        state and the notes the case added; with @p compared, the model is `compared_digest` alone, as a case run
-///        against the scene reads it.
+///        state and the notes the case added; with @p compared, the model is `compared_digest` alone and the popups
+///        the run's shared capture's, as a case run against the scene reads them.
 class LegacySide final : public diff::Side {
 public:
-	explicit LegacySide(ne::Rig& rig, bool compared = false) : inner_(rig), compared_(compared) {}
+	explicit LegacySide(ne::Rig& rig, RunPopups* compared = nullptr) : inner_(rig), compared_(compared) {}
 
 	void enter() override {
 		inner_.enter();
 		start_ = clip_notes();
+		if (compared_ != nullptr) {
+			compared_->begin();
+		}
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		if (compared_ && getRootUI() != nullptr) {
+		if (compared_ != nullptr && getRootUI() != nullptr) {
 			// The main loop runs the root's graphics routine before it renders (its tick squares); the clock is
 			// brought to the frame's time first.
 			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
 			getRootUI()->graphicsRoutine();
 		}
 		diff::Frame out = inner_.frame(at_ms);
-		if (compared_) {
+		if (compared_ != nullptr) {
 			out.model = compared_digest(start_);
+			out.popups = compared_->take();
 		}
 		else {
 			out.model += " | " + view_digest() + "\n" + note_log(start_, clip_notes());
@@ -203,7 +226,7 @@ public:
 
 private:
 	cn::LiveSide inner_;
-	bool compared_;
+	RunPopups* compared_;
 	std::vector<NoteKey> start_;
 };
 
@@ -212,14 +235,16 @@ private:
 ///        step routed to the scene, each frame read off the fake surfaces with the model `compared_digest`.
 class SceneSide final : public diff::Side {
 public:
-	explicit SceneSide(ne::Rig& rig)
-	    : inner_(rig), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	SceneSide(ne::Rig& rig, RunPopups& popups)
+	    : inner_(rig), popups_(popups), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::gui::shell_host::host_ports();
 		scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
+		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
+		popups_.capture.reset();
 		shell_.set_services({});
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -251,7 +276,7 @@ public:
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt, &currentSong->project);
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind, 0});
 		shell_.tick(epoch_ms_);
-		popups_.clear();
+		popups_.begin();
 	}
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {
@@ -309,8 +334,7 @@ public:
 			}
 		}
 		out.model = compared_digest(start_);
-		out.popups = diff::popups_text(popups_.events());
-		popups_.clear();
+		out.popups = popups_.take();
 		return out;
 	}
 
@@ -324,7 +348,7 @@ private:
 		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
 		    lowering_->profile(), lowering_.get()};
 		const deluge::ui::shell::Result r = scene().handle(e, ctx);
-		popups_.take(r);
+		popups_.capture->take(r);
 		if (r.handled) {
 			return;
 		}
@@ -332,7 +356,7 @@ private:
 		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
 		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
 			const deluge::ui::shell::Result sr = service->handle(e, ctx);
-			popups_.take(sr);
+			popups_.capture->take(sr);
 			if (sr.handled) {
 				return;
 			}
@@ -341,7 +365,7 @@ private:
 
 	cn::LiveSide inner_;
 	std::vector<NoteKey> start_;
-	spec::PopupCapture popups_;
+	RunPopups& popups_;
 	deluge::ui::scenes::bind::Ports ports_{};
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;

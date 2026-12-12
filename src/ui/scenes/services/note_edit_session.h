@@ -21,6 +21,9 @@ inline constexpr size_t kMaxEditPresses = 8;
 inline constexpr size_t kNoteRowsOnScreen = 8;
 /// @brief How long an edit pad must be down to count as held rather than a tap or chord.
 inline constexpr uint32_t kEditPadHoldMs = 80;
+/// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
+///        second of 44.1 kHz samples at 44 a millisecond.
+inline constexpr uint32_t kEditPadTapMs = 501;
 
 /// @brief Which surface takes note edits now. A root surface (`CLIP_GRID`, `AUTOMATION_NOTES`, `AUTOMATION_PARAMS`) is
 ///        set by the clip view that is the root; a menu surface (`MENU_NOTE`, `MENU_NOTE_ROW`) lies over it while the

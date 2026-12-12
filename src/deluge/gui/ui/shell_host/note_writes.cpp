@@ -10,8 +10,10 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -32,7 +34,12 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
 #include "music/accidental_display.h"
+#include "playback/move_section.h"
+#include "playback/playback_handler.h"
+#include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "storage/flash_storage.h"
@@ -53,6 +60,122 @@ namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
+
+/// @brief Where a press places its note and how long: the square's start, or 0 where a time-synced sample's note on
+///        an empty row first makes the row (or the clip) its length.
+struct PressLength {
+	uint32_t start = 0;
+	uint32_t length = 0;
+	std::optional<int32_t> stretch_to;
+};
+
+/// @brief The note a press on the square [@p start, @p start + @p width) of @p target's row places: the square's
+///        width; a time-synced sample's, the loop's length halved while even then doubled past the sample's; a kit's
+///        cut or looping sample's, its length; never past the clip's wrap-edit level.
+PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32_t width) {
+	::InstrumentClip& clip = *target.clip;
+	::NoteRow& note_row = *target.row;
+	const int32_t effective_length = bridge::loop_length_of(target);
+	PressLength out{.start = start, .length = width};
+	Sound* sound = nullptr;
+	ParamManagerForTimeline* param_manager = nullptr;
+	if (clip.output->type == OutputType::SYNTH) {
+		sound = static_cast<SoundInstrument*>(clip.output);
+		param_manager = &clip.paramManager;
+	}
+	else if (clip.output->type == OutputType::KIT && note_row.drum != nullptr
+	         && note_row.drum->type == DrumType::SOUND) {
+		sound = static_cast<SoundDrum*>(note_row.drum);
+		param_manager = &note_row.paramManager;
+	}
+	if (sound != nullptr) {
+		const int32_t y_note = clip.output->type == OutputType::KIT ? 60 : note_row.y();
+		uint32_t sample_length = sound->hasAnyTimeStretchSyncing(param_manager, true, y_note);
+		if (sample_length != 0) {
+			const uint32_t sample_ticks = (static_cast<uint64_t>(sample_length) << 32)
+			                              / currentSong->project.transport.samples_per_timer_tick_big;
+			uint32_t desired = effective_length;
+			while ((desired & 1) == 0) {
+				desired >>= 1;
+			}
+			while (desired * 1.41 < sample_ticks) {
+				desired <<= 1;
+			}
+			if (note_row.hasNoNotes() && !clip.wrapEditing && desired > static_cast<uint32_t>(effective_length)) {
+				out.start = 0;
+				out.stretch_to = static_cast<int32_t>(desired);
+			}
+			out.length = desired;
+		}
+		else if (clip.output->type == OutputType::KIT) {
+			bool any_looping = false;
+			sample_length = sound->hasCutOrLoopModeSamples(param_manager, y_note, &any_looping);
+			if (sample_length != 0) {
+				out.length =
+				    any_looping
+				        ? static_cast<uint32_t>((static_cast<uint64_t>(sample_length) << 32)
+				                                / currentSong->project.transport.samples_per_timer_tick_big)
+				        : static_cast<uint32_t>(
+				              static_cast<int32_t>((sample_length - 2) / currentSong->getTimePerTimerTickFloat()) + 1);
+			}
+		}
+		out.length = std::max(out.length, width);
+	}
+	out.length = std::min(out.length, clip.getWrapEditLevel());
+	return out;
+}
+
+/// @brief @p kind as the port names it.
+bind::SquarePress square_press_of(SquarePress kind) {
+	switch (kind) {
+	case SquarePress::PLACED:
+		return bind::SquarePress::Placed;
+	case SquarePress::HEAD:
+		return bind::SquarePress::Head;
+	case SquarePress::BLURRED:
+		return bind::SquarePress::Blurred;
+	case SquarePress::TAIL:
+		return bind::SquarePress::Tail;
+	case SquarePress::EXTENDED:
+		return bind::SquarePress::Extended;
+	}
+	return bind::SquarePress::Placed;
+}
+
+/// @brief After a nudge moved the held notes: with one press, the knobs on its note's region; with several, on the
+///        whole clip; the playing clip's events and automation read again.
+void knobs_on_held_note() {
+	::InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip == nullptr) {
+		return;
+	}
+	std::optional<note_edit::Press> single;
+	if (note_edit::count() == 1) {
+		for (uint8_t slot = 0; slot < note_edit::kSlots && !single; slot++) {
+			single = note_edit::at(slot);
+		}
+	}
+	bool region_set = false;
+	if (single) {
+		const std::optional<bridge::RowTarget> target =
+		    bridge::row_target(*currentSong, note_edit::span_of(*single).row);
+		Note* note =
+		    target ? target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(single->pos)))
+		           : nullptr;
+		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
+			view.setModRegion(note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note),
+			                  target->address);
+			region_set = true;
+		}
+	}
+	if (!region_set) {
+		view.setModRegion();
+	}
+	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)) {
+		deluge::playback::MoveSection section{"HostNoteWrites::nudge_held"};
+		bridge::reread_after_note_move(*currentSong, *clip);
+	}
+}
 
 /// Per press slot, the whole MPE of the note a ride or move found no place for, or whose new gap cut its MPE short:
 /// put down with the note on the press's next move. Dropped when the press ends.
@@ -197,6 +320,84 @@ public:
 			return std::nullopt;
 		}
 		return moved_by(*held_slots(notes), [&] { scroll_note_rows(clip, rows); });
+	}
+
+	std::optional<bind::SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
+	                                             bool extend_previous) override {
+		const std::optional<bridge::RowTarget> target =
+		    currentSong != nullptr ? bridge::row_target(*currentSong, row) : std::nullopt;
+		if (!target) {
+			return std::nullopt;
+		}
+		const int32_t effective_length = bridge::loop_length_of(*target);
+		if (static_cast<int32_t>(start) >= effective_length) {
+			return std::nullopt;
+		}
+		const uint32_t width = std::min(end, static_cast<uint32_t>(effective_length)) - start;
+		const PressLength sized = press_length(*target, start, width);
+		const std::optional<SquarePress> kind =
+		    shell_host::press_square(row, static_cast<int32_t>(sized.start), static_cast<int32_t>(width),
+		                             static_cast<int32_t>(sized.length), extend_previous, sized.stretch_to);
+		// The notes the press reaches, found again after any write.
+		const std::optional<bridge::RowTarget> after = bridge::row_target(*currentSong, row);
+		if (!kind.has_value() || !after) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			return std::nullopt;
+		}
+		::NoteRow& note_row = *after->row;
+		const edits::Square reached =
+		    edits::classify_square(note_row, bridge::loop_length_of(*after), sized.start, width, /*allow_tails=*/true);
+		const auto note_at = [&](int32_t pos) {
+			Note* found = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos));
+			return found != nullptr && found->pos == pos ? found : nullptr;
+		};
+		Note* first =
+		    *kind == SquarePress::PLACED ? note_at(static_cast<int32_t>(sized.start)) : note_at(reached.first);
+		Note* last = *kind == SquarePress::PLACED ? first : note_at(reached.last);
+		if (first == nullptr || last == nullptr) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			return std::nullopt;
+		}
+		return bind::SquareHold{.kind = square_press_of(*kind),
+		                        .start = sized.start,
+		                        .width = width,
+		                        .first = static_cast<uint32_t>(first->pos),
+		                        .last = static_cast<uint32_t>(last->pos),
+		                        .last_length = static_cast<uint32_t>(last->getLength()),
+		                        .velocity = static_cast<uint8_t>(first->getVelocity()),
+		                        .probability = static_cast<uint8_t>(first->getProbability()),
+		                        .iterance = first->getIterance(),
+		                        .fill = static_cast<project::FillMode>(first->getFill())};
+	}
+
+	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
+	                                   uint32_t square_start, uint32_t square_end) override {
+		const std::optional<bridge::RowTarget> target =
+		    currentSong != nullptr ? bridge::row_target(*currentSong, row) : std::nullopt;
+		if (!target) {
+			return std::nullopt;
+		}
+		const uint32_t width =
+		    std::min(square_end, static_cast<uint32_t>(bridge::loop_length_of(*target))) - square_start;
+		const std::optional<int32_t> length_after =
+		    shell_host::press_tail(row, blurred, static_cast<int32_t>(pos), static_cast<int32_t>(length),
+		                           static_cast<int32_t>(square_start), static_cast<int32_t>(width));
+		if (length_after.has_value() && target->clip->output->type == OutputType::KIT) {
+			select_drum(target->row->drum);
+		}
+		return length_after.transform([](int32_t l) { return static_cast<uint32_t>(l); });
+	}
+
+	std::optional<bool> nudge_held(int32_t offset) override {
+		const std::expected<bool, Error> nudged = nudge_held_notes(offset);
+		if (!nudged.has_value()) {
+			display->displayError(nudged.error());
+			return std::nullopt;
+		}
+		if (offset != 0) {
+			knobs_on_held_note();
+		}
+		return *nudged;
 	}
 
 	/// @brief Drop the MPE kept for the press in @p slot, whose press begins or ends.

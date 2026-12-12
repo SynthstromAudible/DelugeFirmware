@@ -458,7 +458,26 @@ public:
 			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
 			                  bridge::address_of(*clip, row));
 		}
+		// The MPE played while the note is held edits it.
+		if (held.slot.has_value()) {
+			shell_host::forget_held_note_expression(*held.slot);
+			shell_host::mpe_capture_begin(*held.slot);
+		}
 		instrumentClipView.reassessAuditionStatus(held.y);
+	}
+
+	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
+		::InstrumentClip* found = instrument_clip(project::ClipId{clip.clip_id});
+		if (found != nullptr) {
+			static_cast<Instrument*>(found->output)->setDefaultVelocity(velocity);
+		}
+	}
+
+	void press_without_row(project::ClipAddress clip) override {
+		::InstrumentClip* found = instrument_clip(project::ClipId{clip.clip_id});
+		if (found != nullptr && found->output->type == OutputType::KIT) {
+			shell_host::select_drum(nullptr);
+		}
 	}
 
 	void release(uint8_t y, bool last) override {

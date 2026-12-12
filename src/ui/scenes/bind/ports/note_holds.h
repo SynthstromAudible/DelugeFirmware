@@ -21,6 +21,8 @@ struct HeldNotes {
 	uint32_t first_note = 0;   ///< ticks: the first note's start
 	uint32_t width = 0;        ///< ticks: the square's width
 	uint8_t y = 0;             ///< the pad's row
+	/// The press's slot in the session, whose held note the MPE played while it is held edits; none for none.
+	std::optional<uint8_t> slot;
 	bool operator==(const HeldNotes&) const = default;
 };
 
@@ -54,6 +56,10 @@ public:
 	///        row's sound reassessed; with @p last (no press left), the knobs back on the whole clip and the hold's
 	///        `NOTE_EDIT` step closed.
 	virtual void release(uint8_t y, bool last) = 0;
+	/// @brief An edit pad let go without deleting: its note's velocity becomes the instrument's default.
+	virtual void set_default_velocity(project::ClipAddress clip, uint8_t velocity) = 0;
+	/// @brief An edit pad pressed on a kit's pad row with no row: no drum is selected.
+	virtual void press_without_row(project::ClipAddress clip) = 0;
 	/// @brief An audition pad pressed or released on its clip's row: the row sounded or stopped, recorded while the
 	///        song records (what the render changed in the take recorded first), the row selected in the session.
 	/// @return What the press changed of the selection; nothing for a kit row with no drum, which does nothing.

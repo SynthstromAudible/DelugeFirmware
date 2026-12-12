@@ -46,6 +46,8 @@ struct RowFact {
 	std::optional<music::PitchRange> hidden;
 	/// The rows of those pitches the clip has, lowest pitch first: what the washed-out notes are read from.
 	base::FixedVector<project::NoteRowAddress, kMaxHiddenRows> hidden_rows;
+	/// Each of `hidden_rows`' pitches, in the same order.
+	base::FixedVector<int16_t, kMaxHiddenRows> hidden_pitches;
 	bool operator==(const RowFact&) const = default;
 };
 

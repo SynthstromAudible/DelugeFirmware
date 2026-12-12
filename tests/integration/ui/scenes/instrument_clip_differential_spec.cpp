@@ -60,7 +60,7 @@ std::vector<LedgerCase> cases() {
 
 	// Row 1: edit pads and the held-note encoders.
 	add(out, "place_and_delete", K::SYNTH, 1, Steps{}.pad(2, s.r0).pad(2, s.r0));
-	add(out, "tail_by_second_pad", K::SYNTH, 1, Steps{}.down(2, s.r1).pad(6, s.r1).up(2, s.r1));
+	add(out, "tail_by_second_pad", K::SYNTH, 1, Steps{}.down(2, s.r1).wait(120).pad(6, s.r1).up(2, s.r1));
 	add(out, "held_velocity", K::SYNTH, 1,
 	    Steps{}.down(4, s.r0).wait(120).turn(EncoderRole::Horizontal, 3).up(4, s.r0));
 	add(out, "held_semitone", K::SYNTH, 1,
@@ -70,6 +70,9 @@ std::vector<LedgerCase> cases() {
 	add(out, "held_probability", K::SYNTH, 1,
 	    Steps{}.down(4, s.r0).turn(EncoderRole::Select, -2).wait(200).up(4, s.r0));
 	add(out, "delete_on_scroll", K::SYNTH, 1, Steps{}.down(6, s.r2).turn(EncoderRole::Horizontal, 1).up(6, s.r2));
+	for (LedgerCase& lc : out) {
+		lc.open = false;
+	}
 
 	// Row 2: auditions, mute and the selected row.
 	add(out, "audition_and_release", K::SYNTH, 2, Steps{}.down(kAudition, s.r1).wait(100).up(kAudition, s.r1));
@@ -191,9 +194,10 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 
 	it("matches the legacy view on every ported case, stopped and playing", _ {
 		const QuantizeSettingGuard quantize;
+		ic::RunPopups popups;
 		ne::Rig rig{ne::SongKind::SYNTH};
-		ic::LegacySide legacy{rig, /*compared=*/true};
-		ic::SceneSide scene{rig};
+		ic::LegacySide legacy{rig, &popups};
+		ic::SceneSide scene{rig, popups};
 		for (const bool playing : {false, true}) {
 			for (const LedgerCase& lc : cases()) {
 				if (lc.open) {

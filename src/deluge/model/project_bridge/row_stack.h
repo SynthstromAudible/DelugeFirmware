@@ -31,6 +31,7 @@
 
 class InstrumentClip;
 class Kit;
+class Note;
 class NoteRow;
 class Song;
 class ModelStackWithNoteRow;
@@ -124,5 +125,12 @@ namespace deluge::bridge {
 ///        length or direction).
 /// @return The position; nullopt for no such row, or a row the clip's position stands for.
 [[nodiscard]] std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddress address);
+
+/// @brief Ticks from @p note on @p row to the next note the knobs' region stops at: on a kit's row with affect-entire
+///        off, the row's next note; otherwise the next note of any row of @p clip.
+[[nodiscard]] int32_t distance_to_next_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Note& note);
+
+/// @brief @p clip's notes moved while it plays: its next event and its automation read again.
+void reread_after_note_move(::Song& song, ::InstrumentClip& clip);
 
 } // namespace deluge::bridge

@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/track_audition.h"
@@ -195,12 +196,38 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	}
 };
 
+/// @brief A recording `bind::NoteHolds`: every call is a line in `calls`; an audition answers nothing changed.
+struct RecordingNoteHolds final : bind::NoteHolds {
+	std::vector<std::string> calls;
+
+	void hold(const bind::HeldNotes& held) override {
+		calls.push_back(std::format("hold {} y{} w{}{}", describe(held.notes), held.y, held.width,
+		                            held.slot.has_value() ? std::format(" s{}", *held.slot) : std::string{}));
+	}
+	void release(uint8_t y, bool last) override {
+		calls.push_back(std::format("release y{}{}", y, last ? " last" : ""));
+	}
+	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
+		calls.push_back(std::format("default_velocity {} v{}", clip.clip_id, velocity));
+	}
+	void press_without_row(project::ClipAddress clip) override {
+		calls.push_back(std::format("press_without_row {}", clip.clip_id));
+	}
+	bind::AuditionResult audition(const bind::AuditionPress& press) override {
+		calls.push_back(std::format("audition y{} {}", press.y, press.on ? "on" : "off"));
+		return {};
+	}
+	void show_audition() override { calls.push_back("show_audition"); }
+};
+
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.
 struct RecordingNoteWrites final : bind::NoteWrites {
 	std::vector<std::string> calls;
-	std::optional<bind::PlacedNote> placed; ///< what `place` answers
-	bool written = true;                    ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
-	std::optional<bind::MovedNotes> moved;  ///< what `move_by_semitone` and `ride_scroll` answer
+	std::optional<bind::PlacedNote> placed;  ///< what `place` answers
+	bool written = true;                     ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
+	std::optional<bind::MovedNotes> moved;   ///< what `move_by_semitone` and `ride_scroll` answer
+	std::optional<bind::SquareHold> pressed; ///< what `press_square` answers
+	std::optional<uint32_t> tailed;          ///< what `press_tail` answers
 
 	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
@@ -232,6 +259,22 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 	                                            int32_t rows) override {
 		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
 		return moved;
+	}
+	std::optional<bind::SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
+	                                             bool extend_previous) override {
+		calls.push_back(std::format("press_square {} {}..{}{}", describe(project::RowAddress{row}), start, end,
+		                            extend_previous ? " extend" : ""));
+		return pressed;
+	}
+	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
+	                                   uint32_t square_start, uint32_t square_end) override {
+		calls.push_back(std::format("press_tail {}{} {}+{} {}..{}", describe(project::RowAddress{row}),
+		                            blurred ? " blurred" : "", pos, length, square_start, square_end));
+		return tailed;
+	}
+	std::optional<bool> nudge_held(int32_t offset) override {
+		calls.push_back(std::format("nudge_held {:+}", offset));
+		return written;
 	}
 };
 

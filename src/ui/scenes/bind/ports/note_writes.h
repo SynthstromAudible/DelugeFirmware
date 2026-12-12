@@ -33,6 +33,30 @@ struct PlacedNote {
 	bool operator==(const PlacedNote&) const = default;
 };
 
+/// @brief What an edit pad's press found on its square, or made there.
+enum class SquarePress : uint8_t {
+	Placed,   ///< a note placed on the empty square (a tail reaching in cut there, on a row with no tails)
+	Head,     ///< one note starts in the square
+	Blurred,  ///< several notes start in the square
+	Tail,     ///< a note's tail reaches into the square
+	Extended, ///< the note before the empty square lengthened through it (X held, on a row with tails)
+};
+
+/// @brief An edit pad's press on a square of the clip grid: what it found or made, and the notes it holds.
+struct SquareHold {
+	SquarePress kind = SquarePress::Placed;
+	uint32_t start = 0;       ///< ticks: the square's start (0 where a time-synced sample's note set the row's length)
+	uint32_t width = 0;       ///< ticks: the square's width, within the row's loop
+	uint32_t first = 0;       ///< ticks: the first note's start
+	uint32_t last = 0;        ///< ticks: the last note's start
+	uint32_t last_length = 0; ///< ticks: the last note's length
+	uint8_t velocity = 0;     ///< the first note's
+	uint8_t probability = 0;  ///< the first note's
+	project::Iterance iterance{};
+	project::FillMode fill = project::FillMode::OFF;
+	bool operator==(const SquareHold&) const = default;
+};
+
 /// @brief The clip grid's note placement: what a press, a second press, a release and the held-note encoders do to
 ///        notes. Each write is one undo step; a held turn extends its open step.
 class NoteWrites {
@@ -66,6 +90,26 @@ public:
 	virtual std::optional<MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) = 0;
 	virtual std::optional<MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
 	                                              int32_t rows) = 0;
+	/// @brief An edit pad pressed on the square [@p start, @p end) of @p row, in the press session's NOTE_EDIT step,
+	///        which every press opens or joins: an empty square takes a note the square's width (a time-synced
+	///        sample's note: its length, an empty row first made that long), or with @p extend_previous on a row with
+	///        tails the note before it is lengthened through it.
+	/// @return What the square holds; none when the square is past the row's loop, or (shown as an error) the place
+	///         found no room.
+	virtual std::optional<SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
+	                                               bool extend_previous) = 0;
+	/// @brief A second pad pressed on the square [@p square_start, @p square_end) to the right of a held press on
+	///        @p row, in the hold's step: the held note (at @p pos, @p length long; a @p blurred press's, the last note
+	///        starting before the square's end) taken up to the square's start, or through it when it did not reach
+	///        it, stopping at the row's next note.
+	/// @return The held note's length after; none for a blurred press with no note before the square's end.
+	virtual std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
+	                                           uint32_t square_start, uint32_t square_end) = 0;
+	/// @brief Every held press's note nudged by @p offset ticks (clamped to ±1) in the hold's NOTE_NUDGE step, the
+	///        presses carried with their notes, the knobs moved to a single press's note; 0 moves nothing. An error
+	///        that stops the nudge is shown.
+	/// @return Whether a note moved; none when an error stopped the nudge.
+	virtual std::optional<bool> nudge_held(int32_t offset) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind
