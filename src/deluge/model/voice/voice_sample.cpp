@@ -32,6 +32,7 @@
 #include "model/voice/voice_sample_stretch_port.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/render_scratch.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
@@ -39,8 +40,6 @@
 #include <algorithm>
 
 extern "C" {}
-
-extern deluge::dsp::Q<31> spareRenderingBuffer[][SSI_TX_BUFFER_NUM_SAMPLES];
 
 void VoiceSample::beenUnassigned(bool wontBeUsedAgain) {
 	unassignAllReasons(wontBeUsedAgain);
@@ -1272,7 +1271,7 @@ readNonTimestretched:
 
 		// Or, if yes time stretching
 		else [[likely]] {
-			deluge::dsp::Q<31>* const tempBuffer = spareRenderingBuffer[1];
+			deluge::dsp::Q<31>* const tempBuffer = deluge::render::stretch_temp().data();
 			deluge::dsp::Q<31>* stretchedWritePos = outputBufferWritePos;
 			int32_t stretchedChannels = numChannelsInOutputBuffer;
 

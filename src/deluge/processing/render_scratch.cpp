@@ -37,16 +37,15 @@ std::array<dsp::Q<31>, kFilterScratchSamples> filter_parallel{};
 /// In internal SRAM: the sources read it every sample of a synced block.
 PLACE_INTERNAL_FRUNK dsp::Q<31> osc_sync[SSI_TX_BUFFER_NUM_SAMPLES + 4] __attribute__((aligned(CACHE_LINE_SIZE)));
 
-} // namespace
-
-} // namespace deluge::render
-
-/// The engine's shared render scratch: voices render their stereo, ring-mod and osc-sync work in it. In internal SRAM.
-PLACE_INTERNAL_FRUNK deluge::dsp::Q<31> spareRenderingBuffer[deluge::render::kSpareRenderingRows]
-                                                            [SSI_TX_BUFFER_NUM_SAMPLES]
+/// The voices' working rows (voice_rows() and the views over them). In internal SRAM: a voice reads and writes them
+/// every sample.
+PLACE_INTERNAL_FRUNK dsp::Q<31> voice_scratch[kSpareRenderingRows][SSI_TX_BUFFER_NUM_SAMPLES]
     __attribute__((aligned(CACHE_LINE_SIZE)));
 
-namespace deluge::render {
+/// A Sound's voice mix (sound_mix()).
+alignas(CACHE_LINE_SIZE) std::array<dsp::Q<31>, SSI_TX_BUFFER_NUM_SAMPLES * 2> sound_mix_storage{};
+
+} // namespace
 
 dsp::fixed::FilterScratch filter_scratch() {
 	return {.fade = filter_fade, .parallel = filter_parallel};
@@ -54,6 +53,31 @@ dsp::fixed::FilterScratch filter_scratch() {
 
 std::span<dsp::Q<31>> osc_sync_scratch() {
 	return osc_sync;
+}
+
+std::array<std::span<dsp::Q<31>>, kSpareRenderingRows> voice_rows() {
+	return {voice_scratch[0], voice_scratch[1], voice_scratch[2], voice_scratch[3]};
+}
+
+std::span<dsp::Q<31>> stretch_temp() {
+	// Rows 1 and 2 are adjacent in the one array, so they read as one span
+	return {&voice_scratch[1][0], SSI_TX_BUFFER_NUM_SAMPLES * 2};
+}
+
+std::span<dsp::Q<31>> stereo_scratch() {
+	// Rows 2 and 3 are adjacent in the one array, so they read as one span
+	return {&voice_scratch[2][0], SSI_TX_BUFFER_NUM_SAMPLES * 2};
+}
+
+std::span<dsp::Q<31>> sound_mix() {
+	return sound_mix_storage;
+}
+
+std::span<dsp::StereoSample> output_capture() {
+	// The rows' words as stereo frames: a StereoSample is two Q<31>, standard layout, with no padding
+	static_assert(sizeof(dsp::StereoSample) == 2 * sizeof(dsp::Q<31>));
+	return {reinterpret_cast<dsp::StereoSample*>(&voice_scratch[0][0]),
+	        kSpareRenderingRows * SSI_TX_BUFFER_NUM_SAMPLES / 2};
 }
 
 } // namespace deluge::render

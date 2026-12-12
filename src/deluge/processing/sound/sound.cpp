@@ -118,9 +118,6 @@ using deluge::synth::SourceSlot;
 
 namespace params = deluge::modulation::params;
 
-// Defined in processing/render_scratch.cpp: the render scratch shared engine-wide, handed to each voice's render.
-extern deluge::dsp::Q<31> spareRenderingBuffer[][SSI_TX_BUFFER_NUM_SAMPLES];
-
 namespace {
 /// Sounds destroyed while they still had live voices. Always on; relaxed, because it is evidence, not synchronisation:
 /// a Sound may be destroyed on one tier while the count is read on another.
@@ -1857,9 +1854,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Render each voice into a local buffer here
 	bool voice_rendered_in_stereo = renderingVoicesInStereo(modelStackWithSoundFlags);
 
-	// FIXME(@stellar-aria): if we have simulataneous sounds rendering, they'll overwrite
-	// each other in this buffer. It probably should be object or thread-local
-	alignas(CACHE_LINE_SIZE) static deluge::dsp::Q<31> sound_memory[SSI_TX_BUFFER_NUM_SAMPLES * 2];
+	deluge::dsp::Q<31>* const sound_memory = deluge::render::sound_mix().data();
 	std::fill_n(sound_memory, output.size() * (voice_rendered_in_stereo ? 2 : 1), deluge::dsp::Q<31>{});
 
 	std::span sound_mono{sound_memory, output.size()};
@@ -1922,6 +1917,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		voiceHost_.benchFrames = sound_mono.size();
 #endif
 		// Without the USB interrupt's time: it lands in a Sound's voices by chance, and is not what they cost
+		const auto voice_rows = deluge::render::voice_rows();
 		const uint32_t voicesStart = deluge_work_cycle_count();
 		const uint32_t voicesRendered =
 		    synth_.voices().render(controlBlock, synth_.config(), blockValues,
@@ -1931,8 +1927,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		                               .sound_in_stereo = voice_rendered_in_stereo,
 		                               .pan_at_voice_level = applyingPanAtVoiceLevel,
 		                               .pitch_adjust = hostBlock.pitch_adjust,
-		                               .spare_buffers = {spareRenderingBuffer[0], spareRenderingBuffer[1],
-		                                                 spareRenderingBuffer[2], spareRenderingBuffer[3]},
+		                               .spare_buffers = {voice_rows[0].data(), voice_rows[1].data(),
+		                                                 voice_rows[2].data(), voice_rows[3].data()},
 		                               .filter_scratch = deluge::render::filter_scratch(),
 		                               .sync_scratch = deluge::render::osc_sync_scratch(),
 		                               .noise = &deluge::synth_noise,

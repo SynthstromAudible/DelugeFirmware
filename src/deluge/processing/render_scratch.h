@@ -18,8 +18,10 @@
 #pragma once
 
 #include "definitions_cxx.hpp" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -34,8 +36,31 @@
 
 namespace deluge::render {
 
-/// @brief The rows of the spare rendering buffer, each SSI_TX_BUFFER_NUM_SAMPLES samples: the voices' working rows.
+/// @brief The voices' working rows, each SSI_TX_BUFFER_NUM_SAMPLES samples, in internal SRAM.
 inline constexpr std::size_t kSpareRenderingRows = 4;
+
+/// @brief The voices' four working rows, contiguous and in order. Row 0 is the voice's osc buffer, which runs on into
+/// row 1 when the voice renders in stereo (2 × SSI_TX_BUFFER_NUM_SAMPLES samples, its frames interleaved); the FM and
+/// ring-mod engines work in rows 2 and 3. A voice holds them only while it renders.
+[[nodiscard]] std::array<std::span<dsp::Q<31>>, kSpareRenderingRows> voice_rows();
+
+/// @brief Rows 1 and 2 as one span of 2 × SSI_TX_BUFFER_NUM_SAMPLES samples: a time-stretched sample's heads mix into
+/// it while it writes its cache, a stereo source's frames interleaved, held inside one voice's sample render. It
+/// overlaps the second half of a stereo osc buffer (row 1) and the first half of the stereo scratch (row 2).
+[[nodiscard]] std::span<dsp::Q<31>> stretch_temp();
+
+/// @brief Rows 2 and 3 as one span of 2 × SSI_TX_BUFFER_NUM_SAMPLES samples: a voice's stereo source renders mono into
+/// it (a stereo-unison sample uses all of it). The FM and ring-mod engines use the same rows; a voice runs one engine.
+[[nodiscard]] std::span<dsp::Q<31>> stereo_scratch();
+
+/// @brief A Sound's voice mix: 2 × SSI_TX_BUFFER_NUM_SAMPLES samples (a stereo block) of its own, apart from the rows.
+/// One Sound renders at a time, so one backing serves them all.
+[[nodiscard]] std::span<dsp::Q<31>> sound_mix();
+
+/// @brief The output stage's capture for the OUTPUT recorders: the whole of the voice rows read as
+/// 2 × SSI_TX_BUFFER_NUM_SAMPLES stereo frames. It aliases the rows: the output stage writes it only after every
+/// voice of the block has rendered, and no voice renders again until the next block.
+[[nodiscard]] std::span<dsp::StereoSample> output_capture();
 
 /// @brief The scratch every filter set shares (the voices' and the host chains'): room for a stereo block of
 /// SSI_TX_BUFFER_NUM_SAMPLES frames each for the fades and for the parallel route's copy.
