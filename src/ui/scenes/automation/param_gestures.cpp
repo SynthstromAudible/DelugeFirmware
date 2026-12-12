@@ -38,14 +38,13 @@ namespace deluge::ui::scenes::automation {
 
 namespace {
 
+using bind::kNodeWidth;
 using shell::ButtonId;
 using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
 
-/// @brief The ticks one automation node spans: a range's ends are written one node wide.
-constexpr int32_t kNodeWidth = 3;
 /// @brief The lowest knob position a gold turn reaches: a cable's depth swings to -192.
 constexpr int32_t kKnobMin = -64;
 constexpr int32_t kCableKnobMin = -192;
@@ -159,9 +158,7 @@ int32_t AutomationScene::column_width(uint8_t x, int32_t length) const {
 }
 
 int32_t AutomationScene::column_middle(uint8_t x, int32_t length) const {
-	const int32_t width = column_width(x, length);
-	const int32_t start = timeline_.pos_from_square(x);
-	return width != kNodeWidth ? start + (width >> 1) : start;
+	return bind::column_middle(timeline_.pos_from_square(x), column_width(x, length));
 }
 
 int32_t AutomationScene::range_end(const Range& range, int32_t length) const {

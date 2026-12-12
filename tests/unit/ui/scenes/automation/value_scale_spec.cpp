@@ -1,5 +1,6 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
 
 #include "cppspec.hpp"
@@ -151,6 +152,21 @@ describe value_scale_velocity("automation::ValueScale velocities", ${
 		}
 	});
 });
+
+// `main`'s `getMiddlePosFromSquare`: a column's start plus half its width, its start alone at a node's width, the sum
+// unsigned so a negative width past the clip's end wraps.
+describe value_scale_middle("automation column middle", ${
+	it("takes the start plus half the width, and the start alone at a node's width", _ {
+		expect(deluge::ui::scenes::bind::column_middle(96, 48)).to_equal(120);
+		expect(deluge::ui::scenes::bind::column_middle(96, 3)).to_equal(96);
+	});
+
+	it("wraps as an unsigned sum when the width is negative past the clip's end", _ {
+		const auto wrapped = static_cast<int32_t>(uint32_t{1000} + (static_cast<uint32_t>(-6) >> 1));
+		expect(deluge::ui::scenes::bind::column_middle(1000, -6)).to_equal(wrapped);
+		expect(wrapped).to_be_less_than(0);
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(value_scale_spec, value_scale_press, value_scale_rows, value_scale_velocity)
+DELUGE_SPEC(value_scale_spec, value_scale_press, value_scale_rows, value_scale_velocity, value_scale_middle)

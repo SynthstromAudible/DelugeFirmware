@@ -49,4 +49,18 @@ struct LaneWindow {
 	bool operator==(const LaneWindow&) const = default;
 };
 
+/// @brief The ticks one automation node spans: a range's ends are written one node wide.
+inline constexpr int32_t kNodeWidth = 3;
+
+/// @brief The tick a column reads and writes with a single pad: its start plus half its @p width, its start alone when
+///        the width is a node's. Past the clip's end the width is negative and the unsigned sum wraps, as the legacy
+///        view's `getMiddlePosFromSquare` does.
+/// @param start The tick at the column's left edge.
+/// @param width The column's ticks, cut at the lane's end.
+[[nodiscard]] constexpr int32_t column_middle(int32_t start, int32_t width) {
+	const auto begin = static_cast<uint32_t>(start);
+	const auto span = static_cast<uint32_t>(width);
+	return static_cast<int32_t>(width != kNodeWidth ? begin + (span >> 1) : begin);
+}
+
 } // namespace deluge::ui::scenes::bind
