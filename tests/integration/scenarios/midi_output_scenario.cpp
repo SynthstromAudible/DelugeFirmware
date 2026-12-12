@@ -996,6 +996,19 @@ void leg_sysex_port_recount() {
 	check("SYSEX-PORT-RECOUNT", {with}, {without});
 }
 
+// A real LUMI Keys BLOCK is a device the Deluge sends no music to, but its own configuration (zones, colours, scale)
+// is still sent to it: the policy drops music and replies, not what the device's driver addresses to it.
+void leg_lumi_block_config() {
+	fresh();
+	const DelugeMidiEndpoint lumi = endpoint("LUMI Keys BLOCK", 1, 1, 0x2af4, 0x0e00);
+	deluge_host_usb_endpoint_attach(2, &lumi);
+	connect_routines();
+	const uint8_t configured = lumi_sysex_count(drain_endpoint(2, 20));
+	check("LUMI-BLOCK-CONFIG", {static_cast<uint8_t>(configured > 0)}, {1});
+	deluge_host_usb_endpoint_detach(2);
+	connect_routines();
+}
+
 constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_usb_kinds,
                                leg_din_sysex,
@@ -1038,7 +1051,8 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_port_clock_off,
                                leg_sysex_port_broadcast,
                                leg_sysex_port_announce,
-                               leg_sysex_port_recount};
+                               leg_sysex_port_recount,
+                               leg_lumi_block_config};
 
 void run_tick() {
 	switch (g_stage) {

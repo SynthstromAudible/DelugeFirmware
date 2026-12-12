@@ -48,8 +48,8 @@ enum class UpstreamPort : uint8_t { Midi, Mpe, Sysex };
 struct Route {
 	uint8_t port = 0;
 	uint8_t group = 0;
-	bool may_send =
-	    true; ///< The connection can carry output on this cable; whether the Deluge sends is the port's policy.
+	/// The connection can carry output on this cable; whether the Deluge sends is the port's policy.
+	bool may_send = true;
 	constexpr bool operator==(const Route&) const = default;
 };
 
@@ -137,7 +137,8 @@ public:
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
 	/// @brief A hosted device's name as shown (its endpoint's name for a one-port endpoint, else per port).
 	[[nodiscard]] const std::string& name() const { return name_; }
-	/// @brief A hosted device's endpoint and which of its ports this is (0-based); null for the others.
+	/// @brief The endpoint (the computer's, or a hosted device's) and which of its ports this is (0-based, the cable);
+	/// null for DIN.
 	[[nodiscard]] constexpr const Endpoint* endpoint() const { return endpoint_; }
 	[[nodiscard]] constexpr uint8_t port() const { return port_; }
 	[[nodiscard]] uint16_t vendor_id() const { return endpoint_ != nullptr ? endpoint_->vendor_id() : 0; }
@@ -194,7 +195,7 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	}
 }
 
-/// @brief Whether @p a and @p b are ports of one hosted endpoint.
+/// @brief Whether @p a and @p b are ports of one endpoint (the computer's, or one hosted device's).
 [[nodiscard]] constexpr bool same_endpoint(const Device& a, const Device& b) {
 	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
 }

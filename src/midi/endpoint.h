@@ -48,8 +48,9 @@ struct PortSeed {
 /// @brief Which connection an endpoint is: the computer the Deluge is plugged into, or a USB device it hosts.
 enum class EndpointKind : uint8_t { Computer, Hosted };
 
-/// @brief What the Deluge sends to a port: nothing, its SysEx replies only, or everything (broadcasts, sends addressed
-/// to the device, replies).
+/// @brief What the Deluge sends to a port: nothing (no music and no replies; only the SysEx the device's own driver
+/// addresses to it, as a LUMI's configuration), its SysEx replies only, or everything (broadcasts, sends addressed to
+/// the device, replies).
 enum class Sends : uint8_t { Nothing, RepliesOnly, Everything };
 
 /// @brief What the Deluge takes from a port: everything, or SysEx only (every other message dropped on arrival).
@@ -125,7 +126,6 @@ public:
 		return joined(std::to_string(port + 1));
 	}
 
-	/// @brief Whether the Deluge sends this endpoint MIDI (not to devices that take none, by name).
 	/// @brief What the Deluge sends to @p port and takes from it (the default past the last port).
 	[[nodiscard]] constexpr PortPolicy policy(uint8_t port) const {
 		return port < kMaxPorts ? policies_[port] : PortPolicy{};

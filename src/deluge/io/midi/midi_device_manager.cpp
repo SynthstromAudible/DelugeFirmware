@@ -314,14 +314,14 @@ void configuredAsPeripheral(int32_t ip) {
 	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
 
 	connectedDevice->setup();
-	uint8_t cable = 0;
+	// Each port on its own cable, its index on the endpoint
 	forEachComputerPort([&](Device& port) {
+		const uint8_t cable = port.port();
 		connectedDevice->cable[cable] = &port;
 		(void)port.routes().add({.port = connectedDevice->port, .group = cable, .may_send = true});
 		connectedNow(port, 0);
-		cable++;
+		connectedDevice->maxPortConnected = std::max<int32_t>(connectedDevice->maxPortConnected, cable);
 	});
-	connectedDevice->maxPortConnected = cable - 1;
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }

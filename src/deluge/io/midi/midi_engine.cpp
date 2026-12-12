@@ -374,9 +374,12 @@ void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, i
 void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
 	// Back on the connection the request came on (one of two identical units), else on the device's first route. A
 	// reply route that may not send (a connection gone, or one the Deluge sends nothing to) drops the reply.
+	// A device the Deluge sends nothing to gets no replies; what is addressed to it unasked (its own configuration, as
+	// a LUMI's) still goes.
 	const auto routes = from.device().routes().entries();
 	const std::optional<deluge::midi::Route> reply = from.reply_route();
-	if (from.device().policy().sends == deluge::midi::Sends::Nothing || (reply ? !reply->may_send : routes.empty())) {
+	const bool unanswered = reply && from.device().policy().sends == deluge::midi::Sends::Nothing;
+	if (unanswered || (reply ? !reply->may_send : routes.empty())) {
 		return;
 	}
 	const deluge::midi::Route route = reply.value_or(routes.front());

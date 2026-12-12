@@ -257,7 +257,7 @@ def ensure_midi_port(type, midi, port, default_port_index=0, prefer=None):
     # The Deluge's first port (Deluge MIDI) unless told otherwise; the second is its MPE port, the third its SysEx
     # port. A tool that names a port to `prefer` ("Deluge SysEx") gets it by name; where the names are lost (Windows
     # 10's class driver lists "Deluge", "MIDIIN2 (Deluge)", ...) the third of three Deluge ports; on firmware with
-    # fewer ports, the first.
+    # fewer ports, the first. With two Deluges plugged in (six ports, names lost) it cannot tell: pass the port.
     if port is None:
         deluge_ports = []
         for i, p in enumerate(midi.get_ports()):
