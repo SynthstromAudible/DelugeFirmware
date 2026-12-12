@@ -20,6 +20,7 @@
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -124,7 +125,9 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 	lane->collection->notifyParamModifiedInSomeWay(
 	    *lane, {.before = before, .after = after, .automated_before = automated, .automated_now = automated});
 	// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
-	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	if (copiedByReverbSidechain(*lane)) {
+		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	}
 
 	// A route holding nothing — no strength, no automation, no baseline under it — goes, on the clip its output plays
 	if (route) {

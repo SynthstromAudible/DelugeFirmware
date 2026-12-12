@@ -59,6 +59,8 @@ public:
 
 	/// A route the set lacks needs its slot: refused with Error::TooManyPatchCables, changing nothing, without one.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// The lane it edits.
+	[[nodiscard]] const project::ParamAddress& address() const noexcept { return address_; }
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_VALUE; }
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;

@@ -40,6 +40,12 @@ namespace {
 /// A positional read's position with no region held: the playhead (`View::setModRegion`'s default).
 constexpr uint32_t kAtPlayhead = 0xFFFFFFFF;
 
+/// Whether a control at @p layer reads a scalar (the baseline or the clip value) that control_value() answers, rather
+/// than what plays.
+constexpr bool reads_scalar(deluge::model::ControlLayer layer) {
+	return layer == deluge::model::ControlLayer::Baseline || layer == deluge::model::ControlLayer::ClipValue;
+}
+
 /// The knobs' reads, answered from the running app: params' live values, stutter, note tails, the playing outputs and
 /// the params' rows.
 class HostControlFacts final : public deluge::ui::controls::Facts {
@@ -60,8 +66,19 @@ public:
 		// A read at a held region's position is the region's (its automation there); at the playhead (legacy's
 		// 0xFFFFFFFF, the mod knobs' read with no region held) the control's
 		const deluge::model::ControlContext context{.pad_selected = pos != kAtPlayhead};
-		if (deluge::model::control_layer(*currentSong, address, context) == deluge::model::ControlLayer::Baseline) {
+		if (reads_scalar(deluge::model::control_layer(*currentSong, address, context))) {
 			return deluge::model::control_value(*currentSong, address, context);
+		}
+		return deluge::bridge::paramValueAt(*currentSong, address, pos);
+	}
+	[[nodiscard]] std::optional<int32_t> param_value_shown(const deluge::project::ParamAddress& address,
+	                                                       uint32_t pos) const override {
+		if (currentSong == nullptr || pos != kAtPlayhead) {
+			return param_value_at(address, pos);
+		}
+		// #5425's view: a stopped knob shows the value a turn edits; a playing one the value its automation plays
+		if (reads_scalar(deluge::model::control_layer(*currentSong, address, {}))) {
+			return deluge::model::control_value(*currentSong, address, {.follows_playing = true});
 		}
 		return deluge::bridge::paramValueAt(*currentSong, address, pos);
 	}
@@ -187,7 +204,7 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 		return deluge::model::control_value(*currentSong, address,
 		                                    {.pad_selected = true, .region_pos = static_cast<int32_t>(*pos)});
 	}
-	if (deluge::model::control_layer(*currentSong, address, {}) == deluge::model::ControlLayer::Baseline) {
+	if (reads_scalar(deluge::model::control_layer(*currentSong, address, {}))) {
 		return deluge::model::control_value(*currentSong, address, {});
 	}
 	// The clip's own lane, not a take's

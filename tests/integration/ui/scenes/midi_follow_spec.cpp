@@ -39,6 +39,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/value_records.h"
 #include "ui/controls/knob_math.h"
 
 #include <algorithm>
@@ -130,7 +131,7 @@ size_t writeCount() {
 	size_t count = 0;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			count += step->type == Consequence::PARAM_CHANGE ? 1 : 0;
+			count += spec::value_record_address(*step).has_value() ? 1 : 0;
 		}
 	}
 	return count;

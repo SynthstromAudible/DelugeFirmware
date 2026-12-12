@@ -2,6 +2,8 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -11,17 +13,26 @@
 #include "model/consequence/consequence.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/set_clip_value.h"
+#include "model/instrument/kit.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
+#include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_node.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
@@ -46,6 +57,7 @@ namespace ip = deluge::instruments::classic::param;
 namespace params = deluge::modulation::params;
 using deluge::synth::CablePolarity;
 using deluge::synth::CableTarget;
+using deluge::ui::controls::Resolution;
 
 namespace {
 
@@ -185,6 +197,76 @@ Loaded fixture() {
 	}
 	return loaded;
 }
+
+const deluge::ui::controls::Facts& facts() {
+	return deluge::gui::shell_host::control_facts();
+}
+
+/// A gold knob's (or, with @p resolution, a learned knob's) turn of @p address to @p value, through the app's sink.
+bool turn(const project::ParamAddress& address, int32_t value, Resolution resolution = Resolution::Knob,
+          int32_t pos = 0, int32_t length = 0) {
+	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, pos, length, resolution);
+}
+
+/// The synth's filter menu set to @p value on @p clip.
+bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value) {
+	const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *loaded.synth->id()},
+	                            .clip = project::ClipAddress{clip->id()}};
+	return deluge::gui::shell_host::host_ports().writes->write(
+	    {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
+	     .where = where,
+	     .param_value = value});
+}
+
+/// The route's cable menu set to @p value on @p clip.
+bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
+	const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *loaded.synth->id()},
+	                            .clip = project::ClipAddress{clip->id()}};
+	return deluge::gui::shell_host::host_ports().writes->write(
+	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route_of(loaded, clip).id},
+	     .where = where,
+	     .param_value = value,
+	     .polarity = deluge::instruments::classic::Polarity::Bipolar});
+}
+
+void link(Song& song, const Output& output, bool on = true) {
+	song.project.output_structure.find(*output.id())->track_link = on;
+}
+
+/// Whether the lane's player holds an override (a knob's value over the automation it plays).
+bool overridden(Song& song, const project::ParamAddress& address) {
+	return deluge::players::playingOverride(song, address).value_or(false);
+}
+
+/// The newest undo step's records of an edit (a ReversibleEdit's inverse).
+std::size_t edit_records_of_newest_step() {
+	std::size_t edits = 0;
+	if (const Action* step = actionLogger.firstAction[BEFORE]) {
+		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+			edits += c->type == Consequence::CONSEQUENCE_EDIT ? 1 : 0;
+		}
+	}
+	return edits;
+}
+
+/// Saves and restores the transport a case changes.
+struct Transport {
+	uint8_t state = playbackHandler.playbackState;
+	RecordingMode recording = playbackHandler.recording;
+	~Transport() {
+		playbackHandler.playbackState = state;
+		playbackHandler.recording = recording;
+	}
+	static void play() { playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE; }
+	static void stop() { playbackHandler.playbackState = 0; }
+	/// Play with @p clip armed and recording.
+	static void record(Clip& clip) {
+		clip.armedForRecording = true;
+		clip.activeIfNoSolo = true;
+		play();
+		playbackHandler.recording = RecordingMode::NORMAL;
+	}
+};
 
 } // namespace
 
@@ -332,6 +414,333 @@ describe layered_editing("Layered editing", ${
 			expect(undo()).to_be_true();
 			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
 			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
+			spec::make_current(nullptr);
+		});
+	});
+
+	context("controls over automation", _ {
+		it("AutomatedControlReadsChoosePresetClipOrLiveValue", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			expect(facts().param_value(lpf)).to_equal(std::optional<int32_t>{125});
+			link(song, *loaded.synth);
+			expect(facts().param_value(lpf)).to_equal(std::optional<int32_t>{100});
+			link(song, *loaded.synth, false);
+			const Transport saved;
+			Transport::record(clip);
+			expect(facts().param_value(lpf)).to_equal(std::optional<int32_t>{deluge::players::shownValue(song, lpf)});
+			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
+		it("a knob's indicator shows the clip value stopped, as a turn reads it", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			constexpr uint32_t kAtPlayhead = 0xFFFFFFFF;
+			expect(std::pair{facts().param_value_shown(lpf, kAtPlayhead), facts().param_value_at(lpf, kAtPlayhead)})
+			    .to_equal(std::pair{std::optional<int32_t>{125}, std::optional<int32_t>{125}});
+			spec::make_current(nullptr);
+		});
+
+		it("ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(facts().param_value(lpf)).to_equal(std::optional<int32_t>{0x20000000});
+			expect(facts().param_value(route_of(loaded, loaded.clips[0]))).to_equal(std::optional<int32_t>{});
+			expect(route_polarity(song, loaded, loaded.clips[0])).to_equal(std::optional<uint8_t>{});
+			expect(offsets_of(song, lpf)).to_equal(std::vector<int64_t>{});
+			spec::make_current(nullptr);
+		});
+
+		it("a gold knob over automation moves the curve, stopped", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(turn(lpf, 150)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
+			expect(value_at(song, lpf, 8)).to_equal(170);
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("a gold knob over automation moves the curve while playing, with no override", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			end_step();
+			const Transport saved;
+			Transport::play();
+			expect(turn(lpf, 150)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
+			expect(overridden(song, lpf)).to_equal(false);
+			end_step();
+			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			spec::make_current(nullptr);
+		});
+
+		it("a turn over automation while playing is saved with the song", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			{
+				const Transport saved;
+				Transport::play();
+				expect(turn(lpf, 150)).to_equal(true);
+				end_step();
+			}
+			Song* again = spec::load_song(spec::saved_json(song), deluge::storage::DocumentFormat::JSON);
+			expect(again).not_().to_be_null();
+			if (again == nullptr) {
+				return;
+			}
+			SoundInstrument* synth = spec::first_synth(*again);
+			const std::vector<Clip*> clips = clips_of(*again, synth);
+			expect(clips.size()).to_equal(std::size_t{1});
+			if (synth == nullptr || clips.size() != 1) {
+				return;
+			}
+			const project::ParamAddress reloaded{.owner = project::OwnerId::instrument(*synth->id()),
+			                                     .space = project::ParamSpace::ENGINE,
+			                                     .id = ip::kLpfFrequency,
+			                                     .clip_id = clips[0]->id()};
+			expect(std::pair{clip_value_of(*again, reloaded), offsets_of(*again, reloaded)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
+			spec::make_current(nullptr);
+		});
+
+		it("a run of turns while playing undoes in one step to the curve it moved", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			end_step();
+			const Transport saved;
+			Transport::play();
+			for (const int32_t value : {150, 160, 170}) {
+				expect(turn(lpf, value)).to_equal(true);
+			}
+			end_step();
+			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			expect(undo()).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), value_at(song, lpf, 8)})
+			    .to_equal(std::pair{std::optional<int64_t>{125}, 145});
+			spec::make_current(nullptr);
+		});
+
+		it("a menu's write over automation moves the curve", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(menu_write(loaded, loaded.clips[0], 150)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("a cable menu's strength over an automated route moves its curve", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress route = route_of(loaded, loaded.clips[0]);
+			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, k)).to_be_true();
+			seed(song, route, k, {{0, 64}});
+			expect(cable_menu(loaded, loaded.clips[0], 2 * k)).to_equal(true);
+			expect(std::pair{clip_value_of(song, route), offsets_of(song, route)})
+			    .to_equal(std::pair{std::optional<int64_t>{2 * k}, std::vector<int64_t>{64}});
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("a learned knob over automation moves the curve and marks nothing edited", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			loaded.synth->editedByUser = false;
+			expect(turn(lpf, 150, Resolution::Learned)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
+			expect(loaded.synth->editedByUser).to_equal(false);
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("an unautomated knob turn records the clip value alone", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			end_step();
+			expect(turn(lpf, 0x30000000)).to_equal(true);
+			end_step();
+			expect(std::pair{records_of_newest_step(), edit_records_of_newest_step()})
+			    .to_equal(std::pair{std::pair{std::size_t{1}, std::size_t{0}}, std::size_t{1}});
+			expect(undo()).to_equal(true);
+			expect(clip_value_of(song, lpf)).to_equal(std::optional<int64_t>{0x20000000});
+			spec::make_current(nullptr);
+		});
+
+		it("a held pad or a mod region still writes the region", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			end_step();
+			expect(turn(lpf, 150, Resolution::Knob, 0, 8)).to_equal(true);
+			actionLogger.closeAction(ActionType::NOTE_EDIT);
+			// The region's step snapshots the lane, as a pad's write always has
+			expect(std::pair{value_at(song, lpf, 0), records_of_newest_step()})
+			    .to_equal(std::pair{150, std::pair{std::size_t{1}, std::size_t{1}}});
+			spec::make_current(nullptr);
+		});
+
+		it("while recording a turn still records", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			const Transport saved;
+			Transport::record(clip);
+			expect(turn(lpf, 0x30000000)).to_equal(true);
+			deluge::modulation::commitRecording(song);
+			expect(offsets_of(song, lpf).empty()).to_equal(false);
+			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
+		it("a run of turns across the count-in's end is a clip-value step, then a take", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			end_step();
+			const Transport saved;
+			expect(turn(lpf, 0x30000000)).to_equal(true);
+			expect(turn(lpf, 0x31000000)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), edit_records_of_newest_step()})
+			    .to_equal(std::pair{std::optional<int64_t>{0x31000000}, std::size_t{1}});
+			Transport::record(clip);
+			expect(turn(lpf, 0x40000000)).to_equal(true);
+			deluge::modulation::commitRecording(song);
+			expect(offsets_of(song, lpf).empty()).to_equal(false);
+			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
+		it("affect entire moves each drum's clip value in one step", _ {
+			Song* song = spec::load_song(doubled_kit_song());
+			expect(song).not_().to_be_null();
+			if (song == nullptr) {
+				return;
+			}
+			spec::make_current(song);
+			changeRootUI(&sessionView);
+			Kit* kit = nullptr;
+			for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+				if (output->type == OutputType::KIT) {
+					kit = static_cast<Kit*>(output);
+					break;
+				}
+			}
+			const std::vector<Clip*> clips = kit != nullptr ? clips_of(*song, kit) : std::vector<Clip*>{};
+			std::vector<Drum*> drums;
+			if (kit != nullptr) {
+				for (Drum* drum : kit->drums()) {
+					if (drum->type == DrumType::SOUND && drum->id()) {
+						drums.push_back(drum);
+					}
+				}
+			}
+			expect(std::pair{clips.size(), drums.size()}).to_equal(std::pair{std::size_t{2}, std::size_t{2}});
+			if (clips.size() != 2 || drums.size() != 2) {
+				return;
+			}
+			const auto lpf_for = [&](const Drum* drum) {
+				return project::ParamAddress{.owner = project::OwnerId::drum(*drum->id()),
+				                             .space = project::ParamSpace::ENGINE,
+				                             .id = ip::kLpfFrequency,
+				                             .clip_id = clips[0]->id()};
+			};
+			const project::ParamAddress automated = lpf_for(drums[0]);
+			const project::ParamAddress plain = lpf_for(drums[1]);
+			const std::optional<int64_t> automated_before = clip_value_of(*song, automated);
+			const std::optional<int64_t> plain_before = clip_value_of(*song, plain);
+			seed(*song, automated, automated_before.value_or(0), {{0, 64}});
+			end_step();
+			const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::DRUM, *drums[0]->id()},
+			                            .kit_output = *kit->id(),
+			                            .affect_entire = true,
+			                            .clip = project::ClipAddress{clips[0]->id()}};
+			expect(deluge::gui::shell_host::host_ports().writes->write(
+			           {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
+			            .where = where,
+			            .param_value = 0x30000000}))
+			    .to_equal(true);
+			end_step();
+			expect(std::pair{clip_value_of(*song, automated), clip_value_of(*song, plain)})
+			    .to_equal(std::pair{std::optional<int64_t>{0x30000000}, std::optional<int64_t>{0x30000000}});
+			expect(offsets_of(*song, automated)).to_equal(std::vector<int64_t>{64});
+			expect(edit_records_of_newest_step()).to_equal(std::size_t{2});
+			expect(undo()).to_equal(true);
+			expect(std::pair{clip_value_of(*song, automated), clip_value_of(*song, plain)})
+			    .to_equal(std::pair{automated_before, plain_before});
 			spec::make_current(nullptr);
 		});
 	});

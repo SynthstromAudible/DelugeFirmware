@@ -1489,8 +1489,33 @@ constexpr std::string_view kHeldPlaying =
     "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
     "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows";
 
+/// @brief #5425's layered editing, which `main` does not have: a control over automation edits the clip value and the
+///        curve moves with it, and a stopped knob shows the clip value it edits.
+constexpr std::string_view kLayeredEditing =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value "
+    "(View::setKnobIndicatorLevels)";
+
+/// @brief A held press's rings (kHeldRings), then #5425's layered editing (kLayeredEditing).
+constexpr std::string_view kHeldRingsLayered =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of "
+    "a held pad and a held range on main b6d9dafcd show, stopped and playing; then #5425 (upstream-pr/5425 "
+    "9bdd98940), layered editing: a stopped knob shows the clip value it edits (View::setKnobIndicatorLevels)";
+
+/// @brief A press while the song plays (kHeldPlaying), then #5425's layered editing (kLayeredEditing).
+constexpr std::string_view kHeldPlayingLayered =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP)";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
+    ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditing},
+    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditing},
+    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditing},
+    ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditing},
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_then_knobs cv (stopped)", kCvRangeGrab},
@@ -1501,7 +1526,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"walk cv seed 5 (stopped)", kCvRangeGrab},
     ProbedRun{"range_gold_turns_show_both_ends (stopped)", kHeldRings},
     ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRings},
-    ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRings},
+    ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRingsLayered},
     ProbedRun{"menu_view_timer_puts_the_rings_back (playing)", kHeldRings},
     ProbedRun{"bipolar_write arrangement (playing)", kHeldPlaying},
     ProbedRun{"bipolar_write audio (playing)", kHeldPlaying},
@@ -1601,7 +1626,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"menu_view audio (playing)", kHeldPlaying},
     ProbedRun{"menu_view cv (playing)", kHeldPlaying},
     ProbedRun{"menu_view midi (playing)", kHeldPlaying},
-    ProbedRun{"menu_write_over_editor_steps (playing)", kHeldPlaying},
+    ProbedRun{"menu_write_over_editor_steps (playing)", kHeldPlayingLayered},
     ProbedRun{"middle_press arrangement (playing)", kHeldPlaying},
     ProbedRun{"middle_press audio (playing)", kHeldPlaying},
     ProbedRun{"middle_press cv (playing)", kHeldPlaying},
@@ -1713,8 +1738,8 @@ constexpr std::array kProbedRuns{
     ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlaying},
     ProbedRun{"walk kit_row seed 2 (playing)", kHeldPlaying},
     ProbedRun{"walk midi seed 4 (playing)", kHeldPlaying},
-    ProbedRun{"walk synth seed 1 (playing)", kHeldPlaying},
-    ProbedRun{"walk synth seed 8 (playing)", kHeldPlaying},
+    ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayered},
+    ProbedRun{"walk synth seed 8 (playing)", kHeldPlayingLayered},
 };
 
 /// @brief The evidence @p run was frozen again on, if a probe moved it.

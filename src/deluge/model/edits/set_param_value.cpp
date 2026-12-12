@@ -54,6 +54,8 @@ deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTa
 	}
 	return r;
 }
+} // namespace
+
 /// Whether the reverb's sidechain copies the param @p lane names: any owner's sidechain shape, the song's or a global
 /// effectable's sidechain volume, or a sound's cable from the sidechain to its reverb send.
 bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
@@ -72,8 +74,6 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 	}
 	return id == classic::param::kCompressorShape;
 }
-
-} // namespace
 
 /// Mark the instrument that owns @p address edited: an INSTRUMENT owner, or the kit holding a DRUM owner.
 void mark_owner_edited(::Song& song, const project::ParamAddress& address) {

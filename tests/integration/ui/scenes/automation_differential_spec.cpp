@@ -114,8 +114,12 @@ std::string nodes_text(const std::vector<project::ParamNode>& nodes) {
 
 /// @brief Whether any of @p after's nodes that @p before does not hold is ramped to.
 bool any_new_ramp(const std::vector<project::ParamNode>& before, const std::vector<project::ParamNode>& after) {
+	// A ramp is new where no node ramped at its position before: a write that moves the whole curve (#5425's layered
+	// editing) moves its ramps' values, and makes no ramp
 	return std::ranges::any_of(after, [&](const project::ParamNode& node) {
-		return node.interpolated && std::ranges::find(before, node) == before.end();
+		return node.interpolated && std::ranges::none_of(before, [&](const project::ParamNode& was) {
+			       return was.pos == node.pos && was.interpolated;
+		       });
 	});
 }
 

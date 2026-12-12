@@ -42,6 +42,7 @@
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/value_records.h"
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
@@ -176,8 +177,8 @@ std::vector<ParamAddress> writes() {
 	std::vector<ParamAddress> out;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			if (step->type == Consequence::PARAM_CHANGE) {
-				out.push_back(static_cast<const ConsequenceParamChange*>(step)->address);
+			if (const std::optional<ParamAddress> address = spec::value_record_address(*step)) {
+				out.push_back(*address);
 			}
 		}
 	}

@@ -46,6 +46,8 @@ public:
 	[[nodiscard]] uint64_t merge_scope() const noexcept { return inverse_ ? inverse_->merge_scope() : 0; }
 	/// @return The held inverse, or null.
 	[[nodiscard]] deluge::edits::ReversibleEdit* inverse() noexcept { return inverse_.get(); }
+	/// @return The held inverse, or null.
+	[[nodiscard]] const deluge::edits::ReversibleEdit* inverse() const noexcept { return inverse_.get(); }
 
 private:
 	deluge::edits::Inverse inverse_;
