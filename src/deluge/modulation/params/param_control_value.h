@@ -27,7 +27,9 @@ namespace deluge::modulation::params {
 // Scalar reads accept a null automation pointer: callers need not resolve AutoParamData.
 int32_t readControlValue(ControlLayer layer, const ClipParamValue* scalar, const AutoParamData* automation,
                          int32_t missingValue = 0);
-// Data operation used after the collection has recorded undo. Returns the previous effective value for notification.
-// Neither the curve nor its interpolation/override state is changed.
+// A control's edit of a clip value, made after the collection has recorded undo. Returns the previous effective value
+// for notification. Neither the curve nor its interpolation/override state is changed. Only the parameter bound to the
+// clip value reads it, so the edit isn't announced: the collection then updates just that parameter
+// (ParamCollection::clipValueChanged()).
 int32_t setClipValueFromControl(ClipParamValue& scalar, const AutoParamData& automation, int32_t value);
 } // namespace deluge::modulation::params

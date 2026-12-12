@@ -30,10 +30,16 @@ public:
 	AutoParamSnapshot& operator=(const AutoParamSnapshot&) = delete;
 	AutoParamSnapshot(AutoParamSnapshot&&) = delete;
 	AutoParamSnapshot& operator=(AutoParamSnapshot&&) = delete;
-	~AutoParamSnapshot() = default;
+	~AutoParamSnapshot() {
+		UnannouncedParameterChanges unannounced;
+		param_.deleteAutomationBasicForSetup();
+	}
 
 	/// Copies live, whose clip value is clip, if it has one. Returns false if there wasn't memory to copy its curve.
+	/// Nothing but the writer reads the copy, so neither taking nor freeing it announces a change: that would make
+	/// every collection, e.g. those of the clips playing while the song saves, resolve its render values again.
 	bool take(AutoParam& live, const ClipParamValue* clip) {
+		UnannouncedParameterChanges unannounced;
 		if (clip != nullptr) {
 			clip_ = *clip;
 			clip_.bindPreset(nullptr);

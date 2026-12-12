@@ -77,8 +77,14 @@ Error ParamManager::setupMIDI() {
 }
 
 Error ParamManager::setupUnpatched() {
+	// Alone, the set's resolved values take a block of their own, keeping the set in the 1 KB size class.
 	void* memory_unpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
 	if (memory_unpatched == nullptr) {
+		return Error::INSUFFICIENT_RAM;
+	}
+	void* memory_resolved = GeneralMemoryAllocator::get().allocMaxSpeed(UnpatchedParamSet::kResolvedBytes);
+	if (memory_resolved == nullptr) {
+		delugeDealloc(memory_unpatched);
 		return Error::INSUFFICIENT_RAM;
 	}
 
@@ -86,7 +92,8 @@ Error ParamManager::setupUnpatched() {
 	summaries[1] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
+	summaries[0].paramCollection =
+	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
 	summaries[2] = {0};
 	expressionParamSetOffset = 1;
 	return Error::NONE;
@@ -95,7 +102,7 @@ Error ParamManager::setupUnpatched() {
 Error ParamManager::setupWithPatching() {
 	// The main collections are always allocated, moved and freed together, so they share one
 	// allocation: one block in the allocator's size classes rather than three.
-	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet));
+	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
 	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
 	auto* memory =
 	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(patch_cables_offset + sizeof(PatchCableSet)));
@@ -110,7 +117,7 @@ Error ParamManager::setupWithPatching() {
 	summaries[3] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
+	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0], nullptr);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[1].paramCollection = new (memory_patched) PatchedParamSet(&summaries[1]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
@@ -208,6 +215,33 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 
 	// The main collections share one allocation, as when set up; expression params have their own.
 	ParamCollectionSummary const* other_main_end = &other->summaries[other->expressionParamSetOffset];
+	// Storage a collection keeps in a block of its own comes first, so failing to get it allocates nothing else.
+	std::array<void*, PARAM_COLLECTIONS_STORAGE_NUM> separate{};
+	auto free_separate = [&] {
+		for (void*& block : separate) {
+			if (block != nullptr) {
+				delugeDealloc(block);
+				block = nullptr;
+			}
+		}
+	};
+	for (auto const* summary = otherSummary; summary != otherStopAt; summary++) {
+		uint32_t size = summary->paramCollection->separateStorageSize();
+		auto& block = separate.at(summary - other->summaries);
+		if (size != 0) {
+			block = GeneralMemoryAllocator::get().allocMaxSpeed(size);
+			if (block == nullptr) {
+				free_separate();
+				if (this == other) {
+					for (auto& own : summaries) {
+						own = ParamCollectionSummary{};
+					}
+					expressionParamSetOffset = 0;
+				}
+				return Error::INSUFFICIENT_RAM;
+			}
+		}
+	}
 	uint32_t main_size = 0;
 	for (auto const* summary = otherSummary; summary != other_main_end; summary++) {
 		main_size += alignCollection(summary->paramCollection->objectSize);
@@ -238,6 +272,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 			if (main_memory != nullptr) {
 				delugeDealloc(main_memory);
 			}
+			free_separate();
 
 			if (this == other) {
 				// beenCloned() runs on a shallow copy of a NoteRow, so none of these pointers - expression included -
@@ -261,6 +296,9 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 	while (otherSummary != otherStopAt) {
 
 		memcpy(newSummary->paramCollection, otherSummary->paramCollection, otherSummary->paramCollection->objectSize);
+		if (void* block = separate.at(otherSummary - other->summaries); block != nullptr) {
+			newSummary->paramCollection->adoptSeparateStorage(block);
+		}
 
 		newSummary->paramCollection->beenCloned(
 		    copyAutomation, reverseDirectionWithLength); // Ignore error - just means automation doesn't get cloned.
@@ -686,11 +724,3 @@ void ParamManagerForTimeline::expectNoFurtherTicks(ModelStackWithThreeMainThings
             paramCollection++;
         } while (*paramCollection);
  */
-
-// Playback summaries are maintained by the same notification path that schedules automation.
-int32_t ParamManager::getPatchedValueForRender(int32_t p) {
-	return patchedRenderValues().get(p);
-}
-int32_t ParamManager::getUnpatchedValueForRender(int32_t p) {
-	return unpatchedRenderValues().get(p);
-}

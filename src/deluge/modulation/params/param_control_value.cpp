@@ -33,7 +33,7 @@ int32_t readControlValue(ControlLayer layer, const ClipParamValue* scalar, const
 
 int32_t setClipValueFromControl(ClipParamValue& scalar, const AutoParamData& automation, int32_t value) {
 	int32_t previous = automation.getCurrentValue();
-	scalar.setValue(value);
+	scalar.setValueForOwner(value);
 	return previous;
 }
 } // namespace deluge::modulation::params

@@ -8,6 +8,7 @@
 #include "modulation/params/patch_cable_preset_values.h"
 #include "modulation/patch/patch_cable.h"
 #include "storage/preset_save_values.h"
+#include <array>
 
 TEST_GROUP(AutoParamTests) {
 	int32_t preset = 100;
@@ -333,6 +334,110 @@ TEST(AutoParamTests, RenderReadReusesCurveValueUntilABaselineChanges) {
 	clip.setValue(160);
 	CHECK_EQUAL(180, param.getValueForRender());
 	CHECK_EQUAL(180, param.getCurrentValue());
+}
+
+// A control's edit of a clip value written without announcing it (ClipParamValue::setValueForOwner()) updates just its
+// parameter's render value and its collection's slot, with or without a curve, and leaves the global versions alone, so
+// other collections, e.g. other playing tracks', don't all resolve their values again.
+TEST(AutoParamTests, OwnerClipValueEditUpdatesOnlyItsParameter) {
+	addCurve();
+	param.grabValueFromPos(8, 32);
+	int32_t slot = param.getValueForRender();
+	CHECK_EQUAL(145, slot);
+	uint32_t baseline = parameter_baseline_epoch;
+	uint32_t version = parameter_value_epoch;
+	// A control writes the value without announcing it, then its collection updates just this parameter.
+	clip.setValueForOwner(160);
+	param.clipValueChangedLocally(&slot);
+	CHECK_EQUAL(180, slot);
+	CHECK_EQUAL(180, param.getValueForRender());
+	CHECK_EQUAL(180, param.getCurrentValue());
+	CHECK_EQUAL(baseline, parameter_baseline_epoch);
+	CHECK_EQUAL(version, parameter_value_epoch);
+	// Without a curve, the resolved value is the clip value.
+	param.deleteAutomationBasicForSetup();
+	clip.setValueForOwner(130);
+	param.clipValueChangedLocally(&slot);
+	CHECK_EQUAL(130, slot);
+	CHECK_EQUAL(130, param.getCurrentValue());
+}
+
+// Outside a playback scope, playback taking a value from the curve, a clip value edit and an announced baseline change
+// each advance the value version, so collections know to refresh their resolved render values rather than render stale
+// ones.
+TEST(AutoParamTests, ValueChangesOutsidePlaybackAdvanceTheValueVersion) {
+	addCurve();
+	uint32_t version = parameter_value_epoch;
+	param.grabValueFromPos(0, 32);
+	CHECK(parameter_value_epoch != version);
+	version = parameter_value_epoch;
+	clip.setValue(130);
+	CHECK(parameter_value_epoch != version);
+	version = parameter_value_epoch;
+	parameterBaselinesChanged();
+	CHECK(parameter_value_epoch != version);
+}
+
+// Within a collection's playback scope (ParameterPlaybackScope), the parameter it advances writes its new value to the
+// collection's slot without advancing the value version, as does a node added without changing its value, while any
+// other parameter's change is still announced. Once the scope ends, the parameter's changes are announced again;
+// otherwise each tick would make every collection refresh, or a change would be missed.
+TEST(AutoParamTests, PlaybackScopeWritesItsParameterWithoutAdvancingTheVersion) {
+	addCurve();
+	param.grabValueFromPos(0, 32);
+	ClipParamValue other_clip;
+	other_clip.setValue(10);
+	AutoParamData other;
+	other.bindClipValue(&other_clip);
+	CHECK(other.setNodeAtPos(0, 20, false) >= 0);
+	int32_t slot = 0;
+	{
+		ParameterPlaybackScope scope(param, &slot);
+		uint32_t version = parameter_value_epoch;
+		param.grabValueFromPos(8, 32);
+		CHECK_EQUAL(version, parameter_value_epoch);
+		CHECK_EQUAL(145, slot);
+		CHECK_EQUAL(slot, param.getValueForRender());
+		// Any other parameter changing still announces itself.
+		other.grabValueFromPos(0, 32);
+		CHECK(parameter_value_epoch != version);
+		// A structural edit of a curve which keeps nodes leaves its current value, so it announces nothing, e.g.
+		// each node a knob turn records.
+		version = parameter_value_epoch;
+		CHECK(param.setNodeAtPos(24, 150, false) >= 0);
+		CHECK_EQUAL(version, parameter_value_epoch);
+		CHECK_EQUAL(slot, param.getValueForRender());
+	}
+	uint32_t version = parameter_value_epoch;
+	param.grabValueFromPos(0, 32);
+	CHECK(parameter_value_epoch != version);
+	other.deleteAutomationBasicForSetup();
+}
+
+// When a nested playback scope ends, the outer scope's parameter again writes its own slot without announcing a change;
+// otherwise its later values would be missing from its collection's render values. A scope without a slot exempts its
+// parameter's changes from announcement without writing any slot.
+TEST(AutoParamTests, NestedPlaybackScopesRestoreTheOuterParameter) {
+	addCurve();
+	// A standalone value, as MIDI and unbound cables use.
+	AutoParamData other;
+	int32_t outer_slot = 0;
+	int32_t inner_slot = 0;
+	ParameterPlaybackScope outer(param, &outer_slot);
+	{
+		ParameterPlaybackScope inner(other, &inner_slot);
+		other.setCurrentValueBasicForSetup(40);
+		CHECK_EQUAL(40, inner_slot);
+	}
+	uint32_t version = parameter_value_epoch;
+	param.setCurrentValueBasicForSetup(70);
+	CHECK_EQUAL(version, parameter_value_epoch);
+	CHECK_EQUAL(70, outer_slot);
+	// A null slot exempts the change without recording it.
+	ParameterPlaybackScope unrendered(other, nullptr);
+	other.setCurrentValueBasicForSetup(50);
+	CHECK_EQUAL(version, parameter_value_epoch);
+	CHECK_EQUAL(40, inner_slot);
 }
 
 // A curve left allocated without nodes, as an edit may briefly leave one, renders the clip value rather than the value
