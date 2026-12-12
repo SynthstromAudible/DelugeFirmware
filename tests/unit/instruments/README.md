@@ -10,10 +10,15 @@ They cover how each instrument passes a message on, and MIDI Follow's way to a p
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
 in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
-and, in `oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
+in `automation_view_tests.cpp`, the automation view as its documentation describes it; and, in
+`oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
+
+The automation editor's tests check a value they change everywhere the editor shows it: each pad of the grid, the
+display and the gold knobs' indicators (`misrendered()`, in `automation_editor.h`), so none can show another value
+unnoticed.
 
 | Test | Shows |
 | --- | --- |
@@ -30,6 +35,61 @@ value tests are for.
 | `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
+
+## The automation view
+
+The automation view's tests drive it through its pads, buttons and encoders, as its documentation describes
+(`website/src/content/docs/features/automation_view.mdx`), on a synth's parameters and routes, a kit's row and the kit,
+a MIDI clip's CC and the arrangement.
+
+| Test | Shows |
+| --- | --- |
+| `AParameterWithoutAutomationShowsDimly` | A parameter without automation shows its value on every step, dimly, and "not automated" |
+| `APadSetsItsStepToItsRowsValue` | A pad sets its step to its row's value, from 0 to 128, which the display shows as the menu does, and automates the parameter |
+| `TwoPadsInAColumnSetItsStepBetweenThem` | Two pads in one column set its step to the middle of their rows' ranges |
+| `ARoutesPadsRunFromMinusFiftyToFifty` | A route's pads run from -50 to 50, and its two middle pads together set it to 0 |
+| `ALongPressRampsSmoothlyWithInterpolation` | A long press ramps from its first pad to its second, smoothly through each step with interpolation on |
+| `ALongPressStepsWithoutInterpolation` | Shift and the interpolation pad turn interpolation off, and a long press then ramps in steps |
+| `AGoldKnobTurnsAHeldPadsStep` | A gold knob turned while a pad is held turns that pad's step, and no other |
+| `ALongPressesGoldKnobsTurnItsEnds` | The gold knobs turn a long press's start and end, re-ramping between them |
+| `AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation` | A gold knob turned with no pad held turns every step of a parameter without automation, leaving it without |
+| `PadSelectionModesShortcutEntersAndLeavesIt` | Shift and the pad selection pad enter pad selection mode, the cursor on the first pad, and leave it |
+| `APadInPadSelectionModeSelectsItsStep` | In pad selection mode a pad selects its step rather than setting it, and the gold knobs turn it |
+| `ALongPressInPadSelectionModeSelectsTwoPads` | In pad selection mode a long press selects two pads, each knob's indicator showing one; a pad between them held shows its value, and a pad tapped is selected alone |
+| `ShiftingMovesOnlyTheShownParametersAutomation` | The vertical encoder held and the horizontal turned shift the shown parameter's automation a step, wrapping round, and no other's |
+| `LearnAndAGoldKnobsPressCopyAndPasteAutomation` | Learn and a gold knob's press copy automation, and with shift paste it onto another parameter; the overview shows both automated |
+| `LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation` | Learn and the horizontal encoder's press copy and paste automation too |
+| `ShiftAndAGoldKnobsPressDeleteAutomation` | Shift and a gold knob's press delete automation, leaving the last pad's value |
+| `TheHorizontalEncoderAndBackDeleteAutomation` | The horizontal encoder held and back pressed delete automation too |
+| `ShiftAndTheHorizontalEncoderChangeTheClipsLength` | Shift and the horizontal encoder shorten and lengthen the clip a step at a time, the grid greying past its end |
+| `ShiftAndTheHorizontalEncodersPressDoubleTheClip` | Shift and the horizontal encoder's press double the clip, its automation repeated |
+| `SelectAndShortcutPadsChooseTheParameter` | Select and a parameter's shortcut pad choose the parameter shown, and Affect Entire goes back to the overview |
+| `AnOverviewPadOpensItsParameter` | On the overview, a parameter's pad opens it in the editor |
+| `AGoldKnobTurnsAHeldRoutesStep` | A gold knob turns a route's held step, its indicators from the middle |
+| `AKitsEditorEditsItsRowOrTheKit` | A kit's editor edits its selected row's sound, or with Affect Entire the kit's own parameters |
+| `AMidiClipsCCRunsToOneHundredAndTwentySeven` | A MIDI clip's CC runs from 0 to 127, which its display shows as is |
+| `TheArrangementsEditorEditsTheSongsParameters` | The arrangement's editor edits the song's parameters, the grid greying past the arrangement's end |
+| `ShiftingInTheClipViewLeavesAutomation` | Shifting the notes in the clip view leaves automation, by default |
+| `ClearingInTheClipViewLeavesAutomation` | Clearing the notes in the clip view leaves automation, by default |
+| `NudgingANoteLeavesAutomation` | Nudging a note in the clip view leaves automation, by default |
+
+The integrated tests chain the view's gestures and the firmware's other parts as a user would, checking what's shown
+at each step:
+
+| Test | Shows |
+| --- | --- |
+| `AutomationDrawnInTheViewSurvivesTheClipViewAndASave` | The clip button goes from the clip view to the automation view's overview, where a parameter's pad opens it; what's drawn there survives going back to the clip view and returning, and a save and load, which reopens the editor on it |
+| `ATwoPageClipsPagesAreDrawnAndShownApart` | A clip two pages long: each page is drawn and shown apart, the horizontal encoder scrolling a page a detent and no further than the last |
+| `ZoomingOutShowsBothPagesOnOne` | Zoomed out, both pages show on one; zoomed back in, one page again |
+| `PadSelectionsCursorStaysOnItsColumnThroughAScroll` | Pad selection mode's cursor stays on its column through a scroll, and the gold knobs turn that column's step on the page scrolled to |
+| `APageCopiedPastesOntoAnother` | A page copied and pasted on another is drawn there |
+| `EachEditIsUndoneAndRedone` | Back undoes a pad, a long press, a held pad's gold knob turn and a deletion in turn, each shown as it was, and shift and back redo them |
+| `LengthChangesAreUndoneAndRedone` | Back undoes a change of the clip's length and a doubling, zooming back, and shift and back redo them |
+| `PlaybackPlaysEachDrawnStep` | Played back on the internal clock, a parameter drawn in steps takes each step's value as playback reaches it, which the display and the gold knobs' indicators show |
+| `PlaybackPlaysALongPresssRampSmoothly` | Played back, a long press's ramp rises smoothly through each step, from the value drawn at its start |
+
+A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
+synth's automation interpolated through each render window between them.
 
 ## Values
 
@@ -92,7 +152,7 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
   stored, which checks the CC or knob that sets them but not how they render. A kit's arp also clears its chord
   polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read them as
   converted.
-- Automation's values during playback, and note locks.
+- Automation's values during playback, but for the automation view's playback tests, and note locks.
 - MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
   wheel's test covers, but no test sends one.
 - The MIDI engine before it hands a message over: running status, the cables' own handling, MIDI thru.
