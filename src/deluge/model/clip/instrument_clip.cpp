@@ -4347,7 +4347,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.values);
+					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
 				}
 			}
 			// Otherwise the file named the drum by its id
@@ -4429,7 +4429,7 @@ haveNoDrum:
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.values);
+					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
 				}
 			}
 			noteRowCount++;
@@ -4479,7 +4479,7 @@ haveNoDrum:
 		// resolves each clip's output, before anything has played or edited the set.
 		if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
 			if (ArpParamSet* arp = paramManager.getArpParamSet()) {
-				arp->set_words(arpSettings.values);
+				arp->set_words(arpSettings.host_values);
 			}
 		}
 

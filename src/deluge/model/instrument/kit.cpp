@@ -864,12 +864,13 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 namespace {
 /// @brief Give the kit's own arp its arp set's values for this block, less those the kit's arp does not play (so a
 ///        followed CC cannot move them).
-void playKitArpValues(ArpeggiatorSettings& arp, const deluge::players::ParamReads& reads) {
-	arp.values = reads.arp_values();                              // every kit's sets hold its arp's set
+void playKitArpValues(ArpeggiatorBase& arp, const deluge::players::ParamReads& reads) {
+	deluge::arp::Values values = reads.arp_values();              // every kit's sets hold its arp's set
 	constexpr int32_t kOff = std::numeric_limits<int32_t>::min(); // an unsigned field's 0
-	arp.values.set(deluge::arp::param::kChordPolyphony, kOff);
-	arp.values.set(deluge::arp::param::kChordProbability, kOff);
-	arp.values.set(deluge::arp::param::kSpreadOctave, kOff);
+	values.set(deluge::arp::param::kChordPolyphony, kOff);
+	values.set(deluge::arp::param::kChordProbability, kOff);
+	values.set(deluge::arp::param::kSpreadOctave, kOff);
+	arp.play_by(values);
 }
 } // namespace
 
@@ -882,10 +883,10 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 	rederive_arp();
 	const deluge::players::ManagerReads kitReads{*paramManager};
 	const deluge::players::ParamReads& reads = track_reads(kitReads);
-	playKitArpValues(*arpSettings, reads);
+	playKitArpValues(arpeggiator, reads);
 
 	if (arpSettings->mode != ArpMode::OFF) {
-		uint32_t gateThreshold = arpSettings->values.unsigned_word(deluge::arp::param::kGate);
+		uint32_t gateThreshold = arpeggiator.values().unsigned_word(deluge::arp::param::kGate);
 		// The kit's arp set holds the rate as the knob, Q31 (playKitArpValues copied the same word).
 		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
 		    ArpeggiatorSettings::rate_from_knob(reads.arp_knob(deluge::arp::param::kRate)));
@@ -980,14 +981,15 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
 		// The row's arp plays its own set's values: the kit's clip player's, where it plays them
 		if (const std::optional<deluge::arp::Values> played = clip_player().row_arp_values(*thisNoteRow)) {
-			nonAudioDrum->arpSettings.values = *played;
+			nonAudioDrum->arpeggiator.play_by(*played);
 		}
 
 		if (nonAudioDrum->arpSettings.mode != ArpMode::OFF) {
-			uint32_t gateThreshold = nonAudioDrum->arpSettings.values.unsigned_word(deluge::arp::param::kGate);
+			const deluge::arp::Values& values = nonAudioDrum->arpeggiator.values();
+			uint32_t gateThreshold = values.unsigned_word(deluge::arp::param::kGate);
 			// The arp's stored rate word is the knob, Q31.
-			uint32_t phaseIncrement = nonAudioDrum->arpSettings.getPhaseIncrement(ArpeggiatorSettings::rate_from_knob(
-			    deluge::dsp::Q<31>::from_raw(nonAudioDrum->arpSettings.values[deluge::arp::param::kRate])));
+			uint32_t phaseIncrement = nonAudioDrum->arpSettings.getPhaseIncrement(
+			    ArpeggiatorSettings::rate_from_knob(deluge::dsp::Q<31>::from_raw(values[deluge::arp::param::kRate])));
 
 			ArpReturnInstruction instruction;
 			nonAudioDrum->arpeggiator.render(&nonAudioDrum->arpSettings, &instruction, output.size(), gateThreshold,
@@ -1266,7 +1268,7 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	rederive_arp();
 	const deluge::players::ManagerReads kitReads{*paramManager};
-	playKitArpValues(*arpSettings, track_reads(kitReads));
+	playKitArpValues(arpeggiator, track_reads(kitReads));
 
 	ArpReturnInstruction kitInstruction;
 	int32_t ticksTilNextKitArpEvent =

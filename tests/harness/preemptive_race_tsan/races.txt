@@ -22,7 +22,6 @@
 
 intrinsic	DEEP	third_party/printf/printf\.c	-	printf's buffer, written by more than one tier; the SUMMARY site is a bare intercept
 intrinsic	DEEP	core::ffi::c_str::strlen::runtime	-	strlen intercept inside CStr; the SUMMARY site is a bare intercept
-intrinsic	DEEP	playKitArpValues	-	the kit's arp settings copied whole by playKitArpValues against ArpeggiatorSettings::cloneFrom; the SUMMARY site is a bare __tsan_memcpy (the race is the open deluge::arp::Values::set row)
 
 open	third_party/printf/printf.c	^_out_buffer$	audio×interaction	state: global 'logDebug::buffer'
 open	src/deluge/gui/ui/ui.cpp	^getCurrentUI\(\)$	audio×interaction	state: global 'uiNavigationHierarchy'
@@ -45,7 +44,6 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::getNumSamplesL
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::getReverbParamsFromSong\(Song\*\)$	audio×interaction	state: global 'AudioEngine::reverbSidechainVolume'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setMonitoringMode\(\)$	audio×interaction	state: globals 'AudioEngine::(anonymous namespace)::foregroundSource', 'AudioEngine::(anonymous namespace)::foregroundRecorderPtr'
 open	src/deluge/processing/sound/sound.cpp	^Sound::renderingVoicesInStereo\(ModelStackWithSoundFlags\*\)$	audio×interaction	state: global 'AudioEngine::renderInStereo'
-open	src/deluge/modulation/arpeggiator.cpp	^ArpeggiatorSettings::updateParamsFromUnpatchedParamSet\(UnpatchedParamSet\*\)$	audio×interaction	state: arpeggiator settings written by the UI while the render reads them (seen in the 2026-09-26 probe, 10+ hits; not in the 10-run triage)
 open	src/deluge/modulation/arpeggiator.cpp	^ArpeggiatorSettings::cloneFrom\(ArpeggiatorSettings const\*\)$	audio×interaction	state: arpeggiator settings copied while the render reads them (2026-09-26 probe; not in the 10-run triage)
 open	src/deluge/gui/ui_timer_manager.cpp	^UITimerManager::routine\(\)$	audio×interaction	state: AudioEngine::audioSampleTimer read by the UI timer routine while audio writes it (2026-09-26 probe; not in the 10-run triage)
 
@@ -69,7 +67,6 @@ open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::actionSwungTick\
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::tickSongFinalizeWindows\(unsigned long&\)$	audio×interaction	state: global 'playbackHandler' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/clip/instrument_clip.cpp	^InstrumentClip::processCurrentPos\(ModelStackWithTimelineCounter\*, unsigned int\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/instrument/kit.cpp	^Kit::getArpSettings\(InstrumentClip\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
-open	src/arp/values.h	^deluge::arp::Values::set\(deluge::plugin::ParamId, int\)$	audio×interaction	state: the kit's ArpeggiatorSettings (heap: HOST_INTERNAL), written by the render's playKitArpValues (Kit::setupAndRenderArpPreOutput) while a song load's Kit::beenEdited clones them (ArpeggiatorSettings::cloneFrom, from Song::markAllInstrumentsAsEdited in SongLoader::tickFinish); first catalogued 2026-12-09 (P5-4a2c2b's gate; on next too: 2 of 15 control runs)
 open	src/deluge/model/note/note_row.cpp	^NoteRow::processCurrentPos\(ModelStackWithNoteRow\*, int, PendingNoteOnList\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/song/song.cpp	^Song::isClipActive\(Clip const\*\) const$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/playback/mode/arrangement.cpp	^Arrangement::getPosAtWhichClipWillCut\(ModelStackWithTimelineCounter const\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
@@ -120,7 +117,7 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     where audio last read): Song::Song, the effects owners, AutoParam, FilterSet, the ladders' Linked, DelayBuffer,
 #     DelayTape, RmsFeedbackCompressor (ctor, setBlend), readButtonsAndPads — the cross-tier
 #     lifetime class: objects freed with no handover from the render. Candidate fix: retire + epoch reclamation.
-#   Arpeggiator settings: ArpeggiatorSettings::updateParamsFromUnpatchedParamSet, cloneFrom
+#   Arpeggiator settings: ArpeggiatorSettings::cloneFrom
 #   UI timers (audioSampleTimer read by the timer routine): UITimerManager::routine, workOutNextEventTime,
 #     setTimerSamples
 #   The playback handler and the sequencer tick (playbackHandler, the song's clips): actionTimerTick,

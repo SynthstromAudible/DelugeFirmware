@@ -88,7 +88,7 @@ project::ArpRecord arpRecordOf(const ArpeggiatorSettings& settings, bool hostVal
 		// The host values are the engine's numbers: word + 2^31 for every value but the gate and the rate.
 		for (const arp::Param& p : arp::kParams) {
 			project::set_host_value(record, std::string{"arpeggiator/"} + std::string{p.setting_name},
-			                        arp::field_of_word(p.info.id, settings.values[p.info.id]));
+			                        arp::field_of_word(p.info.id, settings.host_values[p.info.id]));
 		}
 	}
 	return record;
@@ -120,7 +120,7 @@ void applyArpRecord(ArpeggiatorSettings& settings, const project::ArpRecord& rec
 		for (const arp::Param& p : arp::kParams) {
 			if (const std::optional<int32_t> field =
 			        project::host_value(record, std::string{"arpeggiator/"} + std::string{p.setting_name})) {
-				settings.values.set(p.info.id, arp::word_of_field(p.info.id, *field));
+				settings.host_values.set(p.info.id, arp::word_of_field(p.info.id, *field));
 			}
 		}
 	}
