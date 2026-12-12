@@ -16,6 +16,7 @@
 class Action;
 
 namespace deluge::project {
+struct Baselines;
 struct DocBaselines;
 struct OwnerId;
 struct OwnerKey;
@@ -73,6 +74,12 @@ public:
 	/// before the step is undone or redone, so a refused one keeps the step where it was.
 	/// @return The refusal, or Error::NONE where apply() goes ahead.
 	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
+	/// @brief Writes into @p baselines what apply() leaves in the owner's baselines, so a step's pre-check can judge
+	/// each record by the baselines the whole step leaves (Context::step_end). The default changes none.
+	virtual void end_baselines(project::Baselines& /*baselines*/) const {}
+	/// @return Whether apply() frees what another record of its step may need (a route's slot): a step reverts such
+	/// records before its others.
+	[[nodiscard]] virtual bool frees_slots() const noexcept { return false; }
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;

@@ -332,6 +332,21 @@ describe track_link_routes("Track Link (routes)", ${
 			return made;
 		};
 
+		/// Route @p depth's address in @p clip.
+		const auto address = [](const Loaded& loaded, const Clip* clip, deluge::plugin::ParamId depth) {
+			return project::ParamAddress{
+			    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = depth, .clip_id = clip->id()};
+		};
+		const auto amount = [](const Loaded& loaded, deluge::plugin::ParamId depth) {
+			return loaded.song->project.baselines.route(loaded.owner, depth).amount;
+		};
+		/// Whether @p clip's engine patches @p source to @p target, once the song's pending structure is followed.
+		const auto patches = [](const Loaded& loaded, Clip* clip, PatchSource source, CableTarget target) {
+			deluge::modulation::followPendingStructure(*loaded.song).finish();
+			PatchCableSet* cables = clip->paramManager.getPatchCableSet();
+			return cables != nullptr && cables->getPatchCableIndex(source, target) != 255;
+		};
+
 		it("LinkedEditCreatesTheRouteInEveryClip", _ {
 			Loaded loaded = three();
 			if (loaded.clips.size() != 3) {
@@ -556,6 +571,101 @@ describe track_link_routes("Track Link (routes)", ${
 			expect(undo()).to_be_true();
 			expect(undo()).to_be_true();
 			expect(baseline(loaded).polarity).to_equal(kBipolar);
+			spec::make_current(nullptr);
+		});
+
+		it("RestoringAPolarityUpdatesTheActiveClip", _ {
+			Loaded loaded = three();
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			Clip* a = loaded.clips[0];
+			loaded.song->setCurrentClip(a);
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			end_step();
+			expect(own(loaded, a, kStrength, CablePolarity::Unipolar)).to_be_true();
+			expect(turn(route_of(loaded, a), 0)).to_be_true();
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			end_step();
+			expect(undo()).to_be_true();
+			// The engine of the clip playing, read without following the song's pending structure
+			PatchCableSet* cables = a->paramManager.getPatchCableSet();
+			const uint8_t c = cables != nullptr ? cables->getPatchCableIndex(PatchSource::Envelope1, kResonance) : 255;
+			expect(c != 255 ? std::optional{static_cast<int>(cables->patchCables[c].polarity)} : std::nullopt)
+			    .to_equal(std::optional{static_cast<int>(Polarity::Unipolar)});
+			spec::make_current(nullptr);
+		});
+
+		it("UndoingAnActionWhichSwappedRoutesInAFullClip", _ {
+			Loaded loaded = three();
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			const CableTarget hpf = CableTarget::param(params::LOCAL_HPF_FREQ);
+			const deluge::plugin::ParamId second = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, kResonance);
+			const deluge::plugin::ParamId added = deluge::bridge::cable_depth(PatchSource::Envelope1, hpf);
+			Clip* a = loaded.clips[0];
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			expect(turn(address(loaded, a, second), kStrength)).to_be_true();
+			end_step();
+			// Clip 1's own cables and the two routes it lacks fill it
+			fill(loaded, a, project::kMaxRoutesPerSet - 2);
+			expect(turn(route_of(loaded, a), 0)).to_be_true();
+			expect(turn(address(loaded, a, added), kStrength)).to_be_true();
+			expect(turn(address(loaded, a, second), 0)).to_be_true();
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			end_step();
+			expect(undo()).to_be_true();
+			expect(std::array{amount(loaded, route()), amount(loaded, second), amount(loaded, added)})
+			    .to_equal(std::array{kStrength, kStrength, 0});
+			expect(std::array{patches(loaded, a, PatchSource::Envelope1, kResonance),
+			                  patches(loaded, a, PatchSource::LfoGlobal1, kResonance),
+			                  patches(loaded, a, PatchSource::Envelope1, hpf)})
+			    .to_equal(std::array{true, true, false});
+			expect(redo()).to_be_true();
+			expect(std::array{amount(loaded, second), amount(loaded, added)}).to_equal(std::array{0, kStrength});
+			expect(std::array{patches(loaded, a, PatchSource::LfoGlobal1, kResonance),
+			                  patches(loaded, a, PatchSource::Envelope1, hpf)})
+			    .to_equal(std::array{false, true});
+			spec::make_current(nullptr);
+		});
+
+		it("UndoingARouteSwapWithAFullBaselineTable", _ {
+			Loaded loaded = three();
+			if (loaded.clips.size() != 3) {
+				return;
+			}
+			// #5425's otherRoute: envelopes 2 and 3 to the sound's params in turn, none of them Envelope 1's
+			const auto other = [](int32_t i) {
+				return deluge::bridge::cable_depth(i % 2 == 0 ? PatchSource::Envelope2 : PatchSource::Envelope3,
+				                                   CableTarget::param(params::LOCAL_OSC_A_VOLUME + (i / 2)));
+			};
+			const deluge::plugin::ParamId added = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, kResonance);
+			const deluge::plugin::ParamId cleared = other(0);
+			Clip* a = loaded.clips[0];
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			// Nonzero routes fill every clip, each of which lacks all of them
+			for (int32_t i = 0; i < 2 * static_cast<int32_t>(project::kMaxRoutesPerSet)
+			                    && project::patched_count(loaded.song->project.baselines, loaded.owner, {})
+			                           < project::kMaxRoutesPerSet;
+			     i++) {
+				(void)turn(address(loaded, a, other(i)), kStrength);
+			}
+			end_step();
+			expect(project::patched_count(loaded.song->project.baselines, loaded.owner, {}))
+			    .to_equal(std::size_t{project::kMaxRoutesPerSet});
+			expect(turn(route_of(loaded, a), 0)).to_be_true();
+			expect(turn(address(loaded, a, added), kStrength)).to_be_true();
+			expect(turn(address(loaded, a, cleared), 0)).to_be_true();
+			expect(turn(route_of(loaded, a), kStrength)).to_be_true();
+			end_step();
+			expect(undo()).to_be_true();
+			expect(std::array{amount(loaded, cleared), amount(loaded, added)}).to_equal(std::array{kStrength, 0});
+			expect(std::array{patches(loaded, a, PatchSource::Envelope2, CableTarget::param(params::LOCAL_OSC_A_VOLUME)),
+			                  patches(loaded, a, PatchSource::LfoGlobal1, kResonance)})
+			    .to_equal(std::array{true, false});
+			expect(redo()).to_be_true();
+			expect(std::array{amount(loaded, added), amount(loaded, cleared)}).to_equal(std::array{kStrength, 0});
 			spec::make_current(nullptr);
 		});
 

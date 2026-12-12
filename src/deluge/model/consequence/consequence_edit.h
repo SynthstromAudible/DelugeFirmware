@@ -23,7 +23,15 @@ public:
 	Error revert(TimeType time, ModelStack* model_stack) override;
 
 	/// @return The held inverse's refusal in @p song (ReversibleEdit::refusal); Error::NONE when none is held.
-	[[nodiscard]] Error revert_refusal(Song& song) const override;
+	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end) const override;
+	/// @brief The held inverse's ReversibleEdit::end_baselines.
+	void revert_end_baselines(deluge::project::Baselines& baselines) const override {
+		if (inverse_) {
+			inverse_->end_baselines(baselines);
+		}
+	}
+	/// @return The held inverse's ReversibleEdit::frees_slots.
+	[[nodiscard]] bool reverts_first() const noexcept override { return inverse_ && inverse_->frees_slots(); }
 
 	/// @return Its own bytes and the held inverse's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {

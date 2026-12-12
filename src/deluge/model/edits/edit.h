@@ -6,7 +6,8 @@ class Action;
 class Song;
 namespace deluge::project {
 class Song;
-}
+struct Baselines;
+} // namespace deluge::project
 
 namespace deluge::edits {
 
@@ -19,6 +20,10 @@ struct Context {
 	/// The undo step the Edit being applied records into (null when none): an Edit driving engine functions passes it
 	/// for their automation records.
 	Action* step = nullptr;
+	/// The baselines an undo step leaves once every record of it has gone back (null outside a step's pre-check): a
+	/// record's refusal is judged by them, so a step which freed one route's slot and took another for a third still
+	/// goes back, its slot-freeing records first (ReversibleEdit::frees_slots).
+	const deluge::project::Baselines* step_end = nullptr;
 };
 
 /// @brief A reified forward mutation of persistent state.

@@ -30,6 +30,9 @@
 class InstrumentClip;
 class Song;
 class ModelStack;
+namespace deluge::project {
+struct Baselines;
+} // namespace deluge::project
 
 class Consequence {
 public:
@@ -48,7 +51,15 @@ public:
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
 	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
 	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
-	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/) const { return Error::NONE; }
+	/// @param step_end The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p song's.
+	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/,
+	                                           const deluge::project::Baselines* /*step_end*/ = nullptr) const {
+		return Error::NONE;
+	}
+	/// @brief Writes into @p baselines what revert() leaves in them; the default changes none.
+	virtual void revert_end_baselines(deluge::project::Baselines& /*baselines*/) const {}
+	/// @return Whether revert() frees what another record of the step may need, so it goes before the step's others.
+	[[nodiscard]] virtual bool reverts_first() const noexcept { return false; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.

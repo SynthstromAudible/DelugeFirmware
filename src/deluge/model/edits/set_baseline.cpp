@@ -110,18 +110,34 @@ Error SetBaseline::refusal(Context& ctx) const {
 		return Error::NONE;
 	}
 	const project::Song& model = ctx.model;
+	// Within an undo step, judged by what the whole step leaves: its slot-freeing records go back first
+	const project::Baselines& baselines = ctx.step_end != nullptr ? *ctx.step_end : model.baselines;
 	if (!restore_.empty()) {
 		// An undone clear: each cable it took out needs its slot back
 		const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
 		const project::RouteBaseline next{.amount = value_, .polarity = polarity_.value_or(route.polarity)};
-		return project::cleared_cables_fit(model, at_.owner, at_.id, next, restore_, bridge::depthOfCableWord)
+		return project::cleared_cables_fit(model, baselines, at_.owner, at_.id, next, restore_,
+		                                   bridge::depthOfCableWord)
 		           ? Error::NONE
 		           : Error::TooManyPatchCables;
 	}
 	const std::array routes{at_.id};
-	return value_ == 0 || project::routes_fit(model, at_.owner, routes, bridge::depthOfCableWord)
+	return value_ == 0 || project::routes_fit(model, baselines, at_.owner, routes, bridge::depthOfCableWord)
 	           ? Error::NONE
 	           : Error::TooManyPatchCables;
+}
+
+void SetBaseline::end_baselines(project::Baselines& baselines) const {
+	if (!is_route(at_)) {
+		return;
+	}
+	project::RouteBaseline& route = baselines.by_owner[at_.owner].routes[at_.id];
+	route.amount = value_;
+	route.polarity = polarity_.value_or(route.polarity);
+}
+
+bool SetBaseline::frees_slots() const noexcept {
+	return is_route(at_) && value_ == 0 && restore_.empty();
 }
 
 uint64_t SetBaseline::merge_scope() const noexcept {

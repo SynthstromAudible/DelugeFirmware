@@ -61,6 +61,10 @@ public:
 	/// route holding nothing of its own, which its undo gives back.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] Error refusal(Context& ctx) const override;
+	/// Sets the route's strength in @p baselines; a param or CC needs no slot, and changes nothing there.
+	void end_baselines(project::Baselines& baselines) const override;
+	/// A route's clear frees its slot in every set lacking it.
+	[[nodiscard]] bool frees_slots() const noexcept override;
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + restore_.capacity() * sizeof(project::ClearedCable);
 	}
