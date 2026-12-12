@@ -65,6 +65,11 @@ public:
 	// edits.
 	bool controlFollowsPlayingValue(ModelStackWithAutoParam const* modelStack);
 	int32_t getValueForFollow(ModelStackWithAutoParam const* modelStack);
+	// The value every control shows of the parameter, and picks up from: its knob indicator, the automation editor,
+	// performance view, MIDI Follow. At pos, where a pad, region or held note selects one (pos >= 0), its automation's
+	// value there; otherwise getValueForFollow(), so a clip selected while another plays shows the clip value a turn
+	// edits, not the last value its automation reached.
+	int32_t getValueToShow(ModelStackWithAutoParam* modelStack, int32_t pos);
 	// Sets a value a controller following the parameter sent. One following the value playing sets the clip value
 	// under the curve so the curve plays that value, moving the rest of the curve with it.
 	void setValueFromFollow(int32_t value, ModelStackWithAutoParam const* modelStack);
