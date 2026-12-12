@@ -188,7 +188,7 @@ void CalibrationLoop::block(std::size_t n) {
 void AmplitudeCase::setup(std::size_t n) {
 	spans_ = spans(n);
 	fill_inputs();
-	vca_ = dsp::fixed::Amplitude{kRamp};
+	vca_ = dsp::Mono<dsp::fixed::Amplitude>{dsp::fixed::Amplitude::of(kRamp)};
 }
 
 void AmplitudeCase::block(std::size_t /*n*/) {

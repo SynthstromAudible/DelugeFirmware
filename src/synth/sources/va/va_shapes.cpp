@@ -16,6 +16,7 @@
  */
 #include "synth/sources/va/va_shapes.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/mono.h"
 #include "dsp/core/ramp.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/analog_square.h"
@@ -160,7 +161,7 @@ Resolved resolve_multiply(Phasor original, const BlockControls& controls, uint32
 /// out = (scratch · amplitude) + out — the DSP library Amplitude mixer with a ramped amplitude vector. The hard-sync
 /// arms render the wave into `scratch`, then mix it into `output`'s prior contents (the normal voice path).
 void mix_through_vca(Ramp amplitude, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
-	fixed::Amplitude vca{amplitude};
+	dsp::Mono<fixed::Amplitude> vca{fixed::Amplitude::of(amplitude)};
 	vca.render_block(scratch, output, output);
 }
 
@@ -208,7 +209,8 @@ void render_band_limited(const fixed::BandlimitedTable& bands, UQ<32> selection_
 	else {
 		fixed::BandLimitedTableOscillator osc{bands, phasor.phase(), phasor.increment(), selection_increment};
 		render_through_vca(
-		    osc, [&] { return fixed::Amplitude{amplitude}; }, Standalone::Direct, apply_amplitude, output, scratch);
+		    osc, [&] { return dsp::Mono<fixed::Amplitude>{fixed::Amplitude::of(amplitude)}; }, Standalone::Direct,
+		    apply_amplitude, output, scratch);
 	}
 }
 

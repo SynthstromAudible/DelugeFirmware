@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
+#include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
 
@@ -76,7 +77,8 @@ void WavetableSource::render_block(const BlockControls& controls, std::span<dsp:
 
 	if (controls.apply_amplitude) {
 		// The wavetable's amplitude is pre-shifted <<3 (as the legacy renderOsc did); out = scratch*amp + out.
-		deluge::dsp::fixed::Amplitude vca{scale_shl_wrap<3>(controls.amplitude)};
+		deluge::dsp::Mono<deluge::dsp::fixed::Amplitude> vca{
+		    deluge::dsp::fixed::Amplitude::of(scale_shl_wrap<3>(controls.amplitude))};
 		vca.render_block(scratch, output, output);
 	}
 

@@ -16,53 +16,75 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/mixer.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
 #include <argon.hpp>
-#include <arm_neon.h>
+#include <cstddef>
 #include <type_traits>
 
 namespace deluge::dsp::fixed {
 
-/// @brief The voice VCA, expressed as a mixer: scales a raw wave block by a per-sample
-/// ramped amplitude and sums it into the existing mix — `out = (raw * amp) + mix`.
+/// @brief The voice VCA, as a mixer kernel: scales a raw wave block by a per-sample ramped amplitude and sums it into
+/// the existing mix — `out = (raw * amp) + mix`.
 ///
 /// The amplitude arrives as Q31 (each wave pre-shifts the voice's amplitude, see docs/dev/fixed_point.md, "Gain") and
 /// is held at Q30, one fewer bit: four samples' amplitudes `amp + increment·{1,2,3,4}`, each reformatted. The doubling
 /// multiply of a Q31 sample by the Q30 amplitude is Q30, summed into a mix read as Q30, as CrudeAmplitude's is. The
 /// legacy `Oscillator::applyAmplitudeVectorToBuffer` computes the same bits.
-class Amplitude : public Mixer<Amplitude, Q<31>> {
-	QVec<30> amplitude_;           ///< The next four samples' amplitudes.
-	QVec<30> amplitude_increment_; ///< Four samples' increments at Q30: the Q31 increment × 4 / 2.
+///
+/// As @ref SendAndVolume does with its gains, the coefficients hold the block's ramp and @ref prepare starts the loop
+/// on it, so every block starts at the settings' amplitude: the voice builds its VCA for one block.
+struct Amplitude {
+	using value_type = Q<31>;   ///< A sample.
+	using step_type = QVec<31>; ///< Four samples per step.
 
-public:
-	/// @brief Starts the ramp at @p amplitude, rising by @p amplitude_increment per sample.
-	/// @details The ramp positions `amp + increment·{1,2,3,4}` are integer multiples (`vmla.i32`, wrapping).
-	/// @param amplitude           the starting amplitude (pre-shifted by the caller)
-	/// @param amplitude_increment the per-sample amplitude step
-	Amplitude(Q<31> amplitude, Q<31> amplitude_increment)
-	    : amplitude_{as_floor<QVec<30>>(QVec<31>::from_raw(
-	          Argon<int32_t>{amplitude.raw()}.MultiplyAdd(amplitude_increment.raw(), int32x4_t{1, 2, 3, 4})))},
-	      // Four samples' rise at Q30: the Q31 increment × 4 is its bits × 2 read as Q30
-	      amplitude_increment_{QVec<30>::splat(reinterpret_bits<Q<30>>(scale_shl_wrap<1>(amplitude_increment)))} {}
+	/// @brief The block's ramp.
+	struct Settings {
+		Q<31> amplitude{}; ///< The starting amplitude (pre-shifted by the caller).
+		Q<31> increment{}; ///< The per-sample amplitude step.
+	};
+	/// @brief The ramp, four samples at a time.
+	struct Coefficients {
+		/// The first four samples' amplitudes, `amp + increment·{1,2,3,4}` as integer multiples (wrapping), reformatted
+		/// to Q30.
+		QVec<30> start{};
+		QVec<30> increment{}; ///< Four samples' rise at Q30: the Q31 increment × 4 is its bits × 2 read as Q30.
+	};
+	/// @brief Where the ramp stands.
+	struct State {
+		QVec<30> amplitude{}; ///< The next four samples' amplitudes.
+	};
 
-	/// Build from an amplitude @ref deluge::dsp::Ramp (its value + per-sample increment).
-	explicit Amplitude(Ramp ramp) : Amplitude(ramp.value(), ramp.increment()) {}
+	/// @brief The settings for an amplitude @ref deluge::dsp::Ramp: its value and per-sample increment.
+	[[nodiscard]] static constexpr Settings of(Ramp ramp) {
+		return {.amplitude = ramp.value(), .increment = ramp.increment()};
+	}
 
-	/// @param raw the freshly-generated wave block (read-only), Q31
-	/// @param mix the existing mix to accumulate into, Q30
-	/// @return raw scaled by the (advancing) amplitude, summed with mix, Q30
-	[[gnu::always_inline]] QVec<31> render(QVec<31> raw, QVec<31> mix) {
-		const QVec<30> scaled = mul_doubling_sat(amplitude_, raw);
-		amplitude_ = add_wrap(amplitude_, amplitude_increment_);
+	/// @brief The ramp for @p s.
+	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+		return {.start = as_floor<QVec<30>>(QVec<31>::from_raw(
+		            Argon<int32_t>{s.amplitude.raw()}.MultiplyAdd(s.increment.raw(), Argon<int32_t>::Iota(1)))),
+		        .increment = QVec<30>::splat(reinterpret_bits<Q<30>>(scale_shl_wrap<1>(s.increment)))};
+	}
+
+	/// @brief Starts the block's ramp at the settings' amplitude.
+	[[nodiscard, gnu::always_inline]] static EmptyBlock prepare(const Coefficients& c, State& s, std::size_t /*n*/) {
+		s.amplitude = c.start;
+		return {};
+	}
+
+	/// @brief Four samples: @p raw (Q31) scaled by the advancing amplitude, summed with @p mix (Q30); the sum, Q30.
+	[[nodiscard, gnu::always_inline]] static QVec<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s,
+	                                                       QVec<31> raw, QVec<31> mix) {
+		const QVec<30> scaled = mul_doubling_sat(s.amplitude, raw);
+		s.amplitude = add_wrap(s.amplitude, c.increment);
 		// The mix block holds Q30 words, the sum's format
 		return reinterpret_bits<QVec<31>>(add_wrap(scaled, reinterpret_bits<QVec<30>>(mix)));
 	}
 };
-static_assert(block_mixer<Amplitude>, "the VCA mixes a block");
+static_assert(mixer_kernel<Amplitude>, "the VCA mixes a block");
 static_assert(!std::is_polymorphic_v<Amplitude>, "the VCA mixes a block without a vptr");
 
 } // namespace deluge::dsp::fixed

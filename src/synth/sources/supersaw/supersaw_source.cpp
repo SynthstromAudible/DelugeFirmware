@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/supersaw/supersaw_source.h"
+#include "dsp/core/mono.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h" // get_table_number
 #include "dsp/fixed/vca/amplitude.h"
 
@@ -39,7 +40,8 @@ void SupersawSource::render_into(const BlockControls& controls, dsp::UQ<32> phas
 
 	if (controls.apply_amplitude) {
 		// The supersaw comes out at a quarter of a saw's level; out = scratch*amp + out.
-		deluge::dsp::fixed::Amplitude vca{scale_shl_wrap<2>(controls.amplitude)};
+		deluge::dsp::Mono<deluge::dsp::fixed::Amplitude> vca{
+		    deluge::dsp::fixed::Amplitude::of(scale_shl_wrap<2>(controls.amplitude))};
 		vca.render_block(std::span<const dsp::Q<31>>{scratch.data(), num_samples}, output, output);
 	}
 }

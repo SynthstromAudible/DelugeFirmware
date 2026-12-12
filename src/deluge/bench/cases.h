@@ -275,10 +275,10 @@ private:
 };
 
 /// @brief The band-limited VCA, `Amplitude`, mixing input_a (the raw wave) into input_b (the mix) into the output.
-/// @details **Timed state:** a mid-level ramp, a quarter of full scale (2^29) rising 1,024 per sample. A fresh
-/// Amplitude is built from it at setup and runs every block from there, as one long block. Over a whole run (at most
-/// kSamplesPerRun samples) the ramp rises by under 9 · 10^6, so it stays mid-level and never saturates: every block is
-/// the same arithmetic on the same inputs.
+/// @details **Timed state:** a mid-level ramp, a quarter of full scale (2^29) rising 1,024 per sample. The VCA is built
+/// from it at setup, and each block starts the ramp again from there, as the voice's VCA starts each of its blocks. The
+/// ramp rises by under 9 · 10^6 even over a whole run's samples (kSamplesPerRun), so it stays mid-level and never
+/// saturates: every block is the same arithmetic on the same inputs.
 class AmplitudeCase {
 public:
 	/// @brief The ramp the VCA is built from: a start of 2^29, a quarter of full scale (Q31), rising 1,024 per sample.
@@ -294,7 +294,7 @@ public:
 	[[nodiscard]] static constexpr dsp::Ramp ramp() { return kRamp; }
 
 private:
-	dsp::fixed::Amplitude vca_{kRamp};
+	dsp::Mono<dsp::fixed::Amplitude> vca_{dsp::fixed::Amplitude::of(kRamp)};
 	BlockSpans spans_{};
 };
 static_assert(AmplitudeCase::kRamp.value().raw() > 0 && AmplitudeCase::kRamp.increment().raw() > 0);
