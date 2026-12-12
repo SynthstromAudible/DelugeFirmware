@@ -87,6 +87,9 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.down(kAudition, s.r0).turn_holding(ButtonId::YEnc, EncoderRole::Vertical, 2).up(kAudition, s.r0));
 	add(out, "mute_pad", K::KIT, 2, Steps{}.pad(kMute, k.r1).pad(kMute, k.r1));
 	add(out, "audition_selects_kit_row", K::KIT, 2, Steps{}.pad(kAudition, k.r2).pad(kAudition, k.r0));
+	for (LedgerCase& lc : out) {
+		lc.open = false;
+	}
 
 	// Row 5: kit rows.
 	add(out, "kit_row_drag", K::KIT, 5,

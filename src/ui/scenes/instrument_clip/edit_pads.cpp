@@ -314,17 +314,12 @@ bool InstrumentClipScene::held_horizontal(int8_t offset, const UiContext& ctx) {
 	return true;
 }
 
-bool InstrumentClipScene::held_x_button(bool on) {
+bool InstrumentClipScene::held_x_button() {
 	const services::NoteEditSession* s = session();
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held) {
 		return false;
 	}
-	if (on) {
-		nudge(0);
-	}
-	else {
-		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-	}
+	nudge(0);
 	return true;
 }
 

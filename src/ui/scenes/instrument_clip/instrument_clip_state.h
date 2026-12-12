@@ -15,6 +15,8 @@ namespace deluge::ui::scenes::instrument_clip {
 struct InstrumentClipState {
 	/// SESSION is held: the sidebar shows the session macros.
 	bool session_held = false;
+	/// X holds the timeline's X mode (pressed without LEARN), which its release ends, taking any popup down.
+	bool x_mode = false;
 	/// The hold has nudged: no new press joins it.
 	bool nudged_since_first_press = false;
 	/// A single press's nudge popup counts from the next square: its note was past half its square at the hold's

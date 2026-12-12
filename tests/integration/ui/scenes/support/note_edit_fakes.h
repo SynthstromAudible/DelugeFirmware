@@ -217,7 +217,7 @@ struct RecordingNoteHolds final : bind::NoteHolds {
 		calls.push_back(std::format("audition y{} {}", press.y, press.on ? "on" : "off"));
 		return {};
 	}
-	void show_audition() override { calls.push_back("show_audition"); }
+	void show_audition(bool again) override { calls.push_back(again ? "show_audition again" : "show_audition"); }
 };
 
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.

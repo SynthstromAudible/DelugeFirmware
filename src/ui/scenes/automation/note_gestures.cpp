@@ -209,7 +209,7 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
 		ports_->clip_commands->stop_quantize(*context_.clip);
 	}
-	ports_->note_holds->show_audition();
+	ports_->note_holds->show_audition(/*again=*/true);
 	follow_model();
 	return repainted();
 }

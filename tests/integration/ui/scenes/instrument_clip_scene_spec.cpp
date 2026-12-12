@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -103,12 +104,31 @@ struct OneRowClip final : bind::ClipRowFacts {
 	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override { return std::nullopt; }
 };
 
+/// @brief Pad row @p y shows `OneRowClip::kRow` on row 0, nothing elsewhere.
+struct RowAt final : bind::VelocityFacts {
+	[[nodiscard]] bind::VelocityRow row_squares(deluge::project::RowAddress, bind::LaneWindow) const override {
+		return {};
+	}
+	[[nodiscard]] uint8_t default_velocity(ClipAddress) const override { return 64; }
+	[[nodiscard]] std::string row_name(ClipAddress, std::optional<deluge::project::RowAddress>) const override {
+		return {};
+	}
+	[[nodiscard]] std::optional<int32_t> scroll_to_selected_drum(ClipAddress, uint8_t) const override {
+		return std::nullopt;
+	}
+	[[nodiscard]] deluge::project::RowAddress row_at(ClipAddress, uint8_t y) const override;
+	[[nodiscard]] bind::FoldLayout fold_layout(ClipAddress, bind::LaneWindow) const override { return {}; }
+	void fold_bars(ClipAddress, bind::FoldBars&) const override {}
+};
+
 /// @brief The scene opened on `OneRowClip`, its edits recorded.
 struct EditFixture {
 	OneRowClip rows;
 	deluge::ui::scenes::spec::RecordingNoteWrites writes;
 	deluge::ui::scenes::spec::RecordingNoteHolds holds;
 	deluge::ui::scenes::spec::RecordingNoteEdits edits;
+	deluge::ui::scenes::spec::RecordingNoteRowEdits row_edits;
+	RowAt row_at;
 	deluge::ui::scenes::services::NoteEditSession session;
 	const deluge::project::Song song{};
 	bind::Ports ports{};
@@ -120,6 +140,8 @@ struct EditFixture {
 		ports.note_holds = &holds;
 		ports.note_edits = &edits;
 		ports.note_session = &session;
+		ports.note_row_edits = &row_edits;
+		ports.velocity_facts = &row_at;
 		scene.set_ports(&ports);
 		scene.open(ClipAddress{}, &song);
 		scene.timeline().x_zoom = OneRowClip::kZoom;
@@ -129,6 +151,11 @@ struct EditFixture {
 	void pad(uint8_t x, bool on, uint32_t ms, const ButtonSet& held = {}) {
 		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = 0, .velocity = uint8_t(on ? 100 : 0)},
 		                   UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()});
+	}
+	/// @brief Row 0's audition held, as the host's audition records it in the session.
+	void audition_row0(uint32_t ms) {
+		pad(ic::kAuditionColumn, true, ms);
+		session.audition_press(0, deluge::project::RowAddress{OneRowClip::kRow});
 	}
 	/// @brief A turn of @p encoder by @p delta at @p ms, with @p held down.
 	bool turn(deluge::ui::widgets::core::EncoderRole encoder, int8_t delta, uint32_t ms, const ButtonSet& held = {}) {
@@ -148,6 +175,13 @@ bind::SquareHold head_at(uint32_t pos, uint32_t length) {
 	        .last = pos,
 	        .last_length = length,
 	        .velocity = 90};
+}
+
+deluge::project::RowAddress RowAt::row_at(ClipAddress, uint8_t y) const {
+	if (y == 0) {
+		return OneRowClip::kRow;
+	}
+	return deluge::project::PitchRow{.pitch = static_cast<int16_t>(60 + y)};
 }
 
 ButtonSet holding(ButtonId b) {
@@ -293,6 +327,42 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		expect(f.writes.calls.empty()).to_be_true();
 	});
 });
+
+describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute and audition pads", ${
+	it("auditions a row, drawing its note code once, and ends the audition on release", _ {
+		EditFixture f;
+		f.pad(ic::kAuditionColumn, true, 1000);
+		f.pad(ic::kAuditionColumn, false, 1100);
+		expect(f.holds.calls).to_equal(
+		    std::vector<std::string>{"audition y0 on", "show_audition", "audition y0 off", "show_audition"});
+	});
+
+	it("turns the auditioned row's length, and with X held its rotation", _ {
+		EditFixture f;
+		f.audition_row0(1000);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, -1, 1050)).to_be_true();
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 1, 1100, holding(ButtonId::XEnc)))
+		    .to_be_true();
+		expect(f.row_edits.calls).to_equal(std::vector<std::string>{"change_length 0.3 -1", "rotate 0.3 +1"});
+	});
+
+	it("turns the auditioned row's euclidean events with Y held", _ {
+		EditFixture f;
+		f.audition_row0(1000);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 2, 1050, holding(ButtonId::YEnc))).to_be_true();
+		expect(f.row_edits.calls).to_equal(std::vector<std::string>{"change_euclidean_events 0.3 +2"});
+	});
+
+	it("presses a row's mute pad, but not while a note is held", _ {
+		EditFixture f;
+		f.pad(ic::kMuteColumn, true, 1000);
+		expect(f.row_edits.calls).to_equal(std::vector<std::string>{"mute_pad 0.3"});
+		f.writes.pressed = head_at(2 * OneRowClip::kZoom, OneRowClip::kZoom);
+		f.pad(2, true, 1100);
+		f.pad(ic::kMuteColumn, true, 1150);
+		expect(f.row_edits.calls.size()).to_equal(size_t{1});
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads)
+DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows)

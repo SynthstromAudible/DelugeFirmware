@@ -66,7 +66,9 @@ public:
 	virtual AuditionResult audition(const AuditionPress& press) = 0;
 	/// @brief The last audition press's note code or drum name on the screen, and SESSION's LED alerted while another
 	///        clip of the instrument plays: after the caller's own reaction (a selection cleared takes its popup down).
-	virtual void show_audition() = 0;
+	/// @param again Draw the note code again over the one the press drew (the automation view's second draw); the
+	///        clip view draws it once.
+	virtual void show_audition(bool again) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

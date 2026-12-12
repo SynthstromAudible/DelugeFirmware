@@ -1,0 +1,184 @@
+/// @file
+/// @brief The instrument clip scene's mute and audition pads, and the encoders that edit an auditioned row.
+///
+/// | Held | Input | Arm |
+/// |---|---|---|
+/// | LEARN | mute or audition pad | learns the pad (`ClipCommands::learn_mute_pad`, `learn_audition_pad`) |
+/// | SAVE | audition pad down | the row's kit row saved |
+/// | nothing, or an audition | audition pad | `NoteHolds::audition`: the row sounds and is selected (silent with
+/// SHIFT); its release ends it | | nothing, or an audition | mute pad down | `NoteRowEdits::mute_pad` | | an audition
+/// only | horizontal turn | the row's length (`change_length`); with X held, its rotation (`rotate`) | | an audition
+/// only | vertical turn with Y held | the row's euclidean events | | an audition only | select turn | the row's
+/// probability or iterance | | an audition only | Y pressed | the euclidean count shown; its release takes it down | |
+/// an audition | X released | the rotation's release stamped (a length turn soon after is the rotation's) |
+///
+/// Held notes, or SESSION, refuse an audition or mute press; their releases always end their holds.
+
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+
+#include "base/notify/notice_queue.h"
+#include "ui/scenes/services/note_edit_session.h"
+
+#include <optional>
+
+namespace deluge::ui::scenes::instrument_clip {
+
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+
+namespace {
+
+Result repainted() {
+	Result r;
+	r.handled = true;
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+} // namespace
+
+bool InstrumentClipScene::auditioning_only(const UiContext& ctx) const {
+	const services::NoteEditSession* s = session();
+	return s != nullptr && s->auditioning() && s->count() == 0 && !state_.session_held && !ctx.held.has(ButtonId::Load)
+	       && !ctx.held.has(ButtonId::Save);
+}
+
+std::optional<project::RowAddress> InstrumentClipScene::auditioned_row() const {
+	const services::NoteEditSession* s = session();
+	const std::optional<services::SelectedRow> selected = s != nullptr ? s->selected_row() : std::nullopt;
+	return selected.transform([](const services::SelectedRow& r) { return r.row; });
+}
+
+Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& ctx) {
+	const bool on = event.velocity != 0;
+	services::NoteEditSession* s = session();
+	if (!clip_ || s == nullptr || ports_->velocity_facts == nullptr) {
+		return repainted();
+	}
+	const project::RowAddress row = ports_->velocity_facts->row_at(*clip_, event.y);
+	const bool learning = ctx.held.has(ButtonId::Learn);
+	// Held notes or SESSION take no new mute or audition press.
+	const bool refused = on && (s->count() != 0 || state_.session_held);
+	if (event.x == kMuteColumn) {
+		if (learning) {
+			if (ports_->clip_commands != nullptr) {
+				ports_->clip_commands->learn_mute_pad(row, on);
+			}
+			return repainted();
+		}
+		if (on && !refused && !ctx.held.has(ButtonId::XEnc) && !ctx.held.has(ButtonId::Load)
+		    && !ctx.held.has(ButtonId::Save) && ports_->note_row_edits != nullptr) {
+			ports_->note_row_edits->mute_pad(row);
+		}
+		return repainted();
+	}
+	if (learning) {
+		if (ports_->clip_commands != nullptr) {
+			ports_->clip_commands->learn_audition_pad(row, on);
+		}
+		return repainted();
+	}
+	if (ctx.held.has(ButtonId::Save)) {
+		if (const auto* named = std::get_if<project::NoteRowAddress>(&row);
+		    on && named != nullptr && ports_->clip_commands != nullptr) {
+			(void)ports_->clip_commands->save_kit_row(*named);
+		}
+		return repainted();
+	}
+	if (refused) {
+		return repainted();
+	}
+	return audition(*clip_, event.y, event.velocity, ctx);
+}
+
+Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8_t velocity, const UiContext& ctx) {
+	services::NoteEditSession* s = session();
+	if (ports_->note_holds == nullptr) {
+		return repainted();
+	}
+	(void)ports_->note_holds->audition({.clip = clip,
+	                                    .y = y,
+	                                    .on = velocity != 0,
+	                                    .velocity = velocity,
+	                                    .silent = ctx.shift,
+	                                    .note_editor = false,
+	                                    .keep_row = false});
+	if (ports_->clip_notes != nullptr) {
+		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
+		ports_->clip_notes->set_auditioning(s->auditioning());
+	}
+	ports_->note_holds->show_audition(/*again=*/false);
+	return repainted();
+}
+
+bool InstrumentClipScene::audition_horizontal(int8_t offset, const UiContext& ctx) {
+	const std::optional<project::RowAddress> row = auditioning_only(ctx) ? auditioned_row() : std::nullopt;
+	if (!row || ports_->note_row_edits == nullptr) {
+		return false;
+	}
+	if (ctx.held.has(ButtonId::XEnc)) {
+		ports_->note_row_edits->rotate(*row, offset);
+	}
+	else {
+		ports_->note_row_edits->change_length(*row, offset);
+	}
+	return true;
+}
+
+bool InstrumentClipScene::audition_vertical(int8_t offset, const UiContext& ctx) {
+	if (!ctx.held.has(ButtonId::YEnc) || ctx.held.has(ButtonId::XEnc) || !auditioning_only(ctx)) {
+		return false;
+	}
+	if (const std::optional<project::RowAddress> row = auditioned_row(); row && ports_->note_row_edits != nullptr) {
+		ports_->note_row_edits->change_euclidean_events(*row, offset);
+	}
+	return true;
+}
+
+bool InstrumentClipScene::audition_select(int8_t offset, const UiContext& ctx) {
+	if (!auditioning_only(ctx) || ctx.held.has(ButtonId::XEnc) || ctx.held.has(ButtonId::SelectEnc)) {
+		return false;
+	}
+	const std::optional<project::RowAddress> row = auditioned_row();
+	if (row && ports_->automation_edits != nullptr && ports_->note_edits != nullptr) {
+		if (const std::optional<project::RowParam> param =
+		        ports_->automation_edits->row_probability_or_iterance(offset)) {
+			ports_->note_edits->change_row(*row, {.param = *param, .offset = offset, .through_custom = false});
+		}
+	}
+	return true;
+}
+
+bool InstrumentClipScene::audition_button(ButtonId button, bool on, const UiContext& ctx) {
+	services::NoteEditSession* s = session();
+	if (s == nullptr || !s->auditioning()) {
+		return false;
+	}
+	if (button == ButtonId::XEnc) {
+		// X's release ends a rotation.
+		if (!on) {
+			s->horizontal_released(ctx.now_ms);
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
+		return !on;
+	}
+	if (s->count() != 0) {
+		return false;
+	}
+	if (button == ButtonId::YEnc && auditioning_only(ctx)) {
+		if (!on) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
+		else if (const std::optional<project::RowAddress> row = auditioned_row();
+		         row && ports_->note_row_edits != nullptr) {
+			// The count shown; nothing changes.
+			ports_->note_row_edits->change_euclidean_events(*row, 0);
+		}
+		return true;
+	}
+	return false;
+}
+
+} // namespace deluge::ui::scenes::instrument_clip

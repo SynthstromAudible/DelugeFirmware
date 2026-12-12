@@ -4,6 +4,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/divide.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/melodic_instrument.h"
@@ -26,6 +27,16 @@
 namespace deluge::gui::shell_host {
 
 namespace {
+
+/// @brief @p note's pitch class, 0 to 11, by a reciprocal multiply: the A9 has no integer divide, and a key's root
+///        carries every transpose added to it.
+uint8_t pitch_class_of(int32_t note) {
+	int32_t r = note - (dsp::divide_by_small(note, kOctaveSize) * kOctaveSize);
+	if (r < 0) {
+		r += kOctaveSize;
+	}
+	return static_cast<uint8_t>(r);
+}
 
 namespace bind = deluge::ui::scenes::bind;
 
@@ -119,6 +130,7 @@ public:
 			return out;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
+		const int32_t row_count = kit ? clip->getNumNoteRows() : 0;
 		std::optional<music::SpelledKey> key;
 		if (!kit && clip->isScaleModeClip()) {
 			key.emplace(currentSong->project.scale.key);
@@ -128,7 +140,7 @@ public:
 			int32_t note = 0;
 			if (kit) {
 				const int32_t index = y + y_scroll;
-				if (index < 0 || index >= static_cast<int32_t>(clip->noteRows.size())) {
+				if (index < 0 || index >= row_count) {
 					continue;
 				}
 				row = &clip->noteRows[index];
@@ -230,12 +242,12 @@ public:
 		return bind::ClipScreenFacts{
 		    .y_scroll = clip->yScroll,
 		    .scale_mode = clip->isScaleModeClip(),
-		    .root = static_cast<uint8_t>(key.rootNote % kOctaveSize),
+		    .root = pitch_class_of(key.rootNote),
 		    .scale = key.getCurrentScale(),
 		    .loop_length = static_cast<uint32_t>(clip->loopLength()),
 		    .max_zoom = static_cast<uint32_t>(clip->getMaxZoom()),
 		    .kit = kit,
-		    .kit_rows = kit ? static_cast<int32_t>(clip->noteRows.size()) : 0,
+		    .kit_rows = kit ? clip->getNumNoteRows() : 0,
 		    .affect_entire = kit && clip->affectEntire,
 		    .recording = clip->getCurrentlyRecordingLinearly(),
 		    .playing = playing,

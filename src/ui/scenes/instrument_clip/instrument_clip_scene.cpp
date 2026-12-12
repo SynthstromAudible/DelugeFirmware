@@ -3,11 +3,15 @@
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
+#include "base/notify/notice_queue.h"
+
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
+
+#include <utility>
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -84,33 +88,31 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 			state_.session_held = event.on;
 		}
 		else if (event.button == ButtonId::XEnc) {
-			// X with notes held: the nudge popup; the press still goes on to the timeline.
-			if (!ctx.shift) {
-				(void)held_x_button(event.on);
-			}
-			// The legacy UI mode X holds, which the engine's edits still read; X with LEARN copies instead.
-			if (ports_ != nullptr && ports_->automation_edits != nullptr
-			    && (!event.on || !ctx.held.has(ButtonId::Learn))) {
-				ports_->automation_edits->x_hold(event.on);
-			}
+			x_button(event.on, ctx);
+		}
+		else if (event.button == ButtonId::YEnc) {
+			(void)audition_button(event.button, event.on, ctx);
 		}
 		return r;
 	case shell::UiEvent::Kind::Pad:
 		if (event.x < kMainColumns) {
 			return edit_pad(event, ctx);
 		}
+		if (event.x == kMuteColumn || event.x == kAuditionColumn) {
+			return sidebar_pad(event, ctx);
+		}
 		return r;
 	case shell::UiEvent::Kind::Encoder: {
 		bool held = false;
 		switch (event.encoder) {
 		case widgets::core::EncoderRole::Horizontal:
-			held = held_horizontal(event.delta, ctx);
+			held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Vertical:
-			held = held_vertical(event.delta, ctx);
+			held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Select:
-			held = held_select(event.delta, ctx);
+			held = held_select(event.delta, ctx) || audition_select(event.delta, ctx);
 			break;
 		default:
 			break;
@@ -123,6 +125,29 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 	}
 	default:
 		return r;
+	}
+}
+
+void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
+	if (on) {
+		// X with LEARN copies; otherwise the press shows a held note's nudge and holds the timeline's X mode, which
+		// the engine's edits still read as legacy's UI mode.
+		if (ctx.held.has(ButtonId::Learn)) {
+			return;
+		}
+		(void)held_x_button();
+		state_.x_mode = true;
+		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
+			ports_->automation_edits->x_hold(true);
+		}
+		return;
+	}
+	(void)audition_button(ButtonId::XEnc, false, ctx);
+	if (std::exchange(state_.x_mode, false)) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
+			ports_->automation_edits->x_hold(false);
+		}
 	}
 }
 

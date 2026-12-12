@@ -510,12 +510,13 @@ public:
 		return {.row_changed = done.row_changed, .drum_changed = done.drum_changed};
 	}
 
-	void show_audition() override {
+	void show_audition(bool again) override {
 		// The caller's reaction to a drum change first (its selection cleared queues its popup's cancel), as `main`
 		// cancels before `drawNoteCode` draws.
 		if (last_.drum_changed) {
 			showQueuedNotices();
 		}
+		last_.note_code = last_.note_code && again;
 		show_clip_audition(last_, last_y_);
 		last_ = {};
 	}

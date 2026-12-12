@@ -152,8 +152,10 @@ private:
 	void hold_square(uint8_t x, uint8_t y, const HeldRow& at, const bind::SquareHold& hold, uint32_t now_ms);
 	void edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end);
 	void edit_pad_release(uint8_t x, uint8_t y, const shell::UiContext& ctx);
-	/// @brief X pressed or released with notes held: the nudge popup shown, or taken down. @return Whether it acted.
-	bool held_x_button(bool on);
+	/// @brief X pressed or released: legacy's clip view arms, then the timeline's X mode.
+	void x_button(bool on, const shell::UiContext& ctx);
+	/// @brief X pressed with notes held: the nudge popup shown. @return Whether it acted.
+	bool held_x_button();
 	/// @return Whether the turn was the held notes'.
 	bool held_horizontal(int8_t offset, const shell::UiContext& ctx);
 	bool held_vertical(int8_t offset, const shell::UiContext& ctx);
@@ -161,6 +163,20 @@ private:
 	void nudge(int32_t offset);
 	/// @brief A single press's note's offset from its square, as the nudge popup shows it.
 	[[nodiscard]] int32_t single_nudge_offset();
+	/// @}
+	/// @name Mute and audition pads and the auditioned row's encoders (`instrument_clip/rows.cpp`)
+	/// @{
+	[[nodiscard]] shell::Result sidebar_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	[[nodiscard]] shell::Result audition(project::ClipAddress clip, uint8_t y, uint8_t velocity,
+	                                     const shell::UiContext& ctx);
+	/// @brief Legacy's "auditioning exclusively": a row auditioned, no notes, SESSION, LOAD or SAVE held.
+	[[nodiscard]] bool auditioning_only(const shell::UiContext& ctx) const;
+	[[nodiscard]] std::optional<project::RowAddress> auditioned_row() const;
+	/// @return Whether the turn or button was the auditioned row's.
+	bool audition_horizontal(int8_t offset, const shell::UiContext& ctx);
+	bool audition_vertical(int8_t offset, const shell::UiContext& ctx);
+	bool audition_select(int8_t offset, const shell::UiContext& ctx);
+	bool audition_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
 	/// @}
 	[[nodiscard]] services::NoteEditSession* session() const {
 		return ports_ != nullptr ? ports_->note_session : nullptr;
