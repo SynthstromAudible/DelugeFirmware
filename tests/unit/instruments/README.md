@@ -34,6 +34,7 @@ unnoticed.
 | `ATurnThatScrollsNothingKeepsTwoSelectedPads` | A turn of the horizontal encoder that scrolls nothing leaves two pads selected in pad selection mode as they were |
 | `ScrollingShowsTheStepUnderTheSelectedPad` | A scroll to another page shows the value of the step now under the selected pad, on the display and both knob indicators |
 | `APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone` | A pad of two selected, tapped, is selected alone and shows its value at its step's middle, as a pad selected alone does, not at its edge |
+| `TurningOneEndOfTwoSelectedPadsLeavesTheOther` | Turning one end of two pads selected, however far, leaves the other end's value as it was |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown` | A learned knob turned while its clip is step-edited sets the region as a step, also with the automation editor shown and its interpolation on |
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
