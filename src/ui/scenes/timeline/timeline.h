@@ -74,8 +74,10 @@
 /// whose host names the slot, and `adopt` copies what that answers: no scene spells the slot itself.
 // clang-format on
 
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 
+#include <array>
 #include <cstdint>
 
 namespace deluge::ui::widgets::grid {
@@ -83,6 +85,9 @@ class Slides;
 } // namespace deluge::ui::widgets::grid
 
 namespace deluge::ui::scenes::timeline {
+
+/// @brief The tick position of each pad column's left edge, and the right edge of the last one.
+using SquareEdges = std::array<int32_t, deluge::ui::gfx::grid::kDelugeGrid.main_cols + 1>;
 
 /// @brief The slide `slide_to` asked for.
 enum class SlideAsked : uint8_t { None, Scroll, Zoom };
@@ -224,6 +229,11 @@ struct TimelineState {
 	///        (`TimelineView::getPosFromSquare(square, localScroll)`).
 	/// @param square Pad column.
 	[[nodiscard]] int32_t pos_from_square(int32_t square) const;
+
+	/// @brief Every column edge at once, from this state's own scroll and zoom.
+	/// @return `pos_from_square(x)` for each x from 0 to the grid's width, inclusive. A triplet column that
+	///         represents no time has its two edges equal.
+	[[nodiscard]] SquareEdges square_edges() const;
 
 	/// @brief `TimelineView::getSquareFromPos(pos, rightOnSquare, xScroll, xZoom)`.
 	/// @param pos              Tick position.

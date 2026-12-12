@@ -7,6 +7,7 @@
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -44,6 +45,7 @@
 #include "util/string.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -165,8 +167,8 @@ public:
 			return out;
 		}
 		::NoteRow& row = *target->row;
-		SquareInfo info[kDisplayWidth];
-		row.getRowSquareInfo(length, info);
+		std::array<SquareInfo, kDisplayWidth> info{};
+		row.getRowSquareInfo(length, song_clip_timeline().square_edges(), info);
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			bind::VelocitySquare& square = out.squares[x];
 			if (out.past_end[x] || info[x].numNotes == 0 || info[x].firstNote == nullptr) {
@@ -267,6 +269,7 @@ public:
 			return;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
+		const deluge::ui::scenes::timeline::SquareEdges edges = song_clip_timeline().square_edges();
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); ++i) {
 			::NoteRow& row = clip->noteRows[i];
 			const std::optional<project::NoteRowAddress> named =
@@ -275,8 +278,8 @@ public:
 			if (!target) {
 				continue;
 			}
-			SquareInfo info[kDisplayWidth];
-			row.getRowSquareInfo(bridge::loop_length_of(*target), info);
+			std::array<SquareInfo, kDisplayWidth> info{};
+			row.getRowSquareInfo(bridge::loop_length_of(*target), edges, info);
 			// The clip view's colour for the row: a kit's by its index, a melodic row's by its pitch.
 			const int32_t hue_index = (kit ? i : row.y()) + clip->colourOffset() + row.getColourOffset(clip);
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {

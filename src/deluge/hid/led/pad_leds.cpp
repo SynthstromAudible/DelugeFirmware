@@ -24,6 +24,7 @@
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -400,9 +401,8 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 	// expanding, and does the reverse when collapsing.
 	uint16_t keyboardSessionBlend = keyboardSidebarMorphing ? smoothProgress(65535 - clippedProgress) : 0;
 
-	int32_t greyStart =
-	    instrumentClipView.getSquareFromPos(clipLength - 1, NULL, currentSong->persistentView.xScroll[NAVIGATION_CLIP])
-	    + 1;
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	int32_t greyStart = timeline.square_from_pos(clipLength - 1) + 1;
 	int32_t xEnd = std::min(kDisplayWidth, greyStart);
 
 	int32_t greyTop, greyBottom;
@@ -443,7 +443,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			}
 
 			// Or if it's greyed out cos of triplets...
-			if (!instrumentClipView.isSquareDefined(col, currentSong->persistentView.xScroll[NAVIGATION_CLIP])) {
+			if (!timeline.square_defined(col)) {
 				for (int32_t yDisplay = greyBottom; yDisplay < greyTop; yDisplay++) {
 					PadLEDs::image[yDisplay][col] = gui::colours::grey;
 				}
@@ -944,14 +944,14 @@ void timerRoutine() {
 				if (explodeAnimationDirection == 1) {
 					if (clip->onAutomationClipView) {
 						changeRootUI(&automation_root_view()); // We want to fade the sidebar in
-						anyZoomingDone = instrumentClipView.zoomToMax(true);
+						anyZoomingDone = deluge::gui::shell_host::clip_arrival_zoom(true);
 						if (anyZoomingDone) {
 							uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 						}
 					}
 					else if (clip->type == ClipType::INSTRUMENT) {
 						changeRootUI(&instrumentClipView); // We want to fade the sidebar in
-						anyZoomingDone = instrumentClipView.zoomToMax(true);
+						anyZoomingDone = deluge::gui::shell_host::clip_arrival_zoom(true);
 						if (anyZoomingDone) {
 							uiNeedsRendering(&instrumentClipView, 0, 0xFFFFFFFF);
 						}
@@ -1161,7 +1161,7 @@ void renderClipExpandOrCollapse() {
 			if (clip->onAutomationClipView && !onKeyboardScreen) {
 				changeRootUI(&automation_root_view());
 				// If we need to zoom in horizontally because the Clip's too short...
-				bool anyZoomingDone = instrumentClipView.zoomToMax(true);
+				bool anyZoomingDone = deluge::gui::shell_host::clip_arrival_zoom(true);
 				if (anyZoomingDone) {
 					uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 				}
@@ -1173,7 +1173,7 @@ void renderClipExpandOrCollapse() {
 				else {
 					changeRootUI(&instrumentClipView);
 					// If we need to zoom in horizontally because the Clip's too short...
-					bool anyZoomingDone = instrumentClipView.zoomToMax(true);
+					bool anyZoomingDone = deluge::gui::shell_host::clip_arrival_zoom(true);
 					if (anyZoomingDone) {
 						uiNeedsRendering(&instrumentClipView, 0, 0xFFFFFFFF);
 					}

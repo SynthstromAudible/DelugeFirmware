@@ -29,6 +29,7 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
@@ -1918,7 +1919,7 @@ void InstrumentClipView::clear_press_caches(uint8_t slot) {
 
 void InstrumentClipView::read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay) {
 	std::array<SquareInfo, kDisplayWidth> row{};
-	noteRow.getRowSquareInfo(effectiveLength, row.data());
+	noteRow.getRowSquareInfo(effectiveLength, deluge::gui::shell_host::song_clip_timeline().square_edges(), row);
 	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 		if (const std::optional<note_edit::Press> press = note_edit::at(slot);
 		    press && press->y == yDisplay && press->x < kDisplayWidth) {
@@ -2112,7 +2113,8 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 		// ok there's a note row, so there's notes somewhere
 		// check if we're pressing on a square that has notes in it
 		SquareInfo square;
-		row->getSquareInfo(x, row_stack->getLoopLength(), square);
+		row->getSquareInfo(x, row_stack->getLoopLength(), deluge::gui::shell_host::song_clip_timeline().square_edges(),
+		                   square);
 		if (!square.numNotes) {
 			// we pressed on a square which as no notes, so no selection return
 			return;

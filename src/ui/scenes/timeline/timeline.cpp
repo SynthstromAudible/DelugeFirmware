@@ -105,6 +105,14 @@ int32_t TimelineState::pos_from_square(int32_t square) const {
 	return pos_from_square(square, x_scroll, x_zoom);
 }
 
+SquareEdges TimelineState::square_edges() const {
+	SquareEdges edges{};
+	for (int32_t x = 0; x < std::ssize(edges); ++x) {
+		edges[x] = pos_from_square(x);
+	}
+	return edges;
+}
+
 int32_t TimelineState::square_from_pos(int32_t pos, bool* right_on_square, int32_t scroll, uint32_t zoom) const {
 	// `TimelineView::getSquareFromPos(pos, rightOnSquare, xScroll, xZoom)` (`timeline_view.cpp`).
 	int32_t posRelativeToScroll = pos - scroll;

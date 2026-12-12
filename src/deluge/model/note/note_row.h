@@ -325,10 +325,18 @@ public:
 	                            bool allowNoteTails);
 	int32_t processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ticksSinceLast,
 	                          PendingNoteOnList* pendingNoteOnList);
-	void initRowSquareInfo(SquareInfo rowSquareInfo[kDisplayWidth], bool anyNotes);
-	void initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x);
-	void getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo[kDisplayWidth]);
-	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo);
+	/// @brief A window's column edges: the tick at each pad column's left edge, then the last column's right edge, as
+	///        the viewing scene's timeline answers them. A triplet column that represents no time has its edges equal.
+	using SquareEdges = std::span<const int32_t, kDisplayWidth + 1>;
+	void initRowSquareInfo(std::span<SquareInfo, kDisplayWidth> rowSquareInfo, bool anyNotes, SquareEdges edges);
+	void initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x, SquareEdges edges);
+	/// @brief What each displayed square of this row holds in the window @p edges describes.
+	/// @param effectiveLength The row's length in ticks.
+	/// @param edges           The window's column edges.
+	/// @param out             One entry per pad column.
+	void getRowSquareInfo(int32_t effectiveLength, SquareEdges edges, std::span<SquareInfo, kDisplayWidth> out);
+	/// @brief What square @p x of this row holds in the window @p edges describes.
+	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edges, SquareInfo& squareInfo);
 	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,

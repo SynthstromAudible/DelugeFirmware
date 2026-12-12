@@ -16,7 +16,6 @@
  */
 #include "model/note/note_row.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
@@ -261,20 +260,20 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 }
 
 // initialize row square info array before we iterate through the note row to store square info
-void NoteRow::initRowSquareInfo(SquareInfo rowSquareInfo[kDisplayWidth], bool anyNotes) {
+void NoteRow::initRowSquareInfo(std::span<SquareInfo, kDisplayWidth> rowSquareInfo, bool anyNotes, SquareEdges edges) {
 	for (int32_t x = 0; x < kDisplayWidth; x++) {
-		initSquareInfo(rowSquareInfo[x], anyNotes, x);
+		initSquareInfo(rowSquareInfo[x], anyNotes, x, edges);
 	}
 }
 
-void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x) {
+void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x, SquareEdges edges) {
 	squareInfo.firstNote = nullptr;
 	// if there's notes, get square boundaries (start and end pos)
 	// so that we can compare where notes are relative to the square
 	// e.g. are they inside the square, extending into the square (tail), etc.
 	if (anyNotes) {
-		squareInfo.squareStartPos = instrumentClipView.getPosFromSquare(x);
-		squareInfo.squareEndPos = instrumentClipView.getPosFromSquare(x + 1);
+		squareInfo.squareStartPos = edges[x];
+		squareInfo.squareEndPos = edges[x + 1];
 	}
 	// if there's no notes, no need to get square position info
 	// because we won't be checking for note placement relative to square
@@ -293,10 +292,11 @@ void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x) {
 }
 
 /// get info about squares for display at current zoom level
-void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo[kDisplayWidth]) {
+void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareEdges edges,
+                               std::span<SquareInfo, kDisplayWidth> rowSquareInfo) {
 	bool anyNotes = std::ssize(notes);
 
-	initRowSquareInfo(rowSquareInfo, anyNotes);
+	initRowSquareInfo(rowSquareInfo, anyNotes, edges);
 
 	// if there are notes, we'll iterate through the note row to store info about each note found
 	// in each square of the note row currently displayed on the grid
@@ -304,11 +304,12 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo
 	if (anyNotes) {
 		// find the end position of the last square at current xZoom and xScroll resolution
 		// it will be the minimum of the width of the grid (kDisplayWidth) or the note row length
-		int32_t lastNoteSquareEndPos = std::min(instrumentClipView.getPosFromSquare(kDisplayWidth), effectiveLength);
+		int32_t lastNoteSquareEndPos = std::min(edges[kDisplayWidth], effectiveLength);
 
-		// find the last square that we will iterate from
-		int32_t lastSquare = instrumentClipView.getSquareFromPos(lastNoteSquareEndPos - 1, NULL,
-		                                                         currentSong->persistentView.xScroll[NAVIGATION_CLIP]);
+		// find the last square that we will iterate from: the last whose left edge is at or before the tick before
+		// that end (a column of no time shares its left edge with the next, which is the one found)
+		const int32_t lastSquare =
+		    static_cast<int32_t>(std::ranges::upper_bound(edges, lastNoteSquareEndPos - 1) - edges.begin()) - 1;
 
 		// Start by finding the last note to begin *before the right-edge* of the note row displayed
 		int32_t i = notes.firstAtOrAfter(lastNoteSquareEndPos) - 1;
@@ -334,10 +335,10 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo
 }
 
 /// get info about the notes in this square at current zoom level
-void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo) {
+void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edges, SquareInfo& squareInfo) {
 	bool anyNotes = std::ssize(notes);
 
-	initSquareInfo(squareInfo, anyNotes, x);
+	initSquareInfo(squareInfo, anyNotes, x, edges);
 
 	if (anyNotes) {
 		// don't process this square if the note row is shorter

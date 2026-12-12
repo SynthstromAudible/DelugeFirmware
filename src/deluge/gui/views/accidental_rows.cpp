@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/accidental_rows.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/views/instrument_clip_view.h"
@@ -61,8 +62,10 @@ std::optional<int16_t> AccidentalRows::Layout::pressedHiddenYNote(int32_t yDispl
 	}
 	SquareInfo square;
 	bool rowNote = false;
+	const deluge::ui::scenes::timeline::SquareEdges edges =
+	    deluge::gui::shell_host::song_clip_timeline().square_edges();
 	if (inScaleRow != nullptr) {
-		inScaleRow->getSquareInfo(xDisplay, inScaleLoopLength, square);
+		inScaleRow->getSquareInfo(xDisplay, inScaleLoopLength, edges, square);
 		rowNote = square.numNotes > 0;
 	}
 	std::array<int32_t, 12> withNote{};
@@ -72,7 +75,7 @@ std::optional<int16_t> AccidentalRows::Layout::pressedHiddenYNote(int32_t yDispl
 		if (row == nullptr) {
 			continue;
 		}
-		row->getSquareInfo(xDisplay, deluge::bridge::loop_length_of(*clip_, *row), square);
+		row->getSquareInfo(xDisplay, deluge::bridge::loop_length_of(*clip_, *row), edges, square);
 		if (square.numNotes > 0) {
 			withNote[count++] = y;
 		}
