@@ -205,6 +205,9 @@ public:
 	/// @brief A track's row auditioned (@p held) or let go: the UI mode the arranger's audition holds, which the
 	///        buttons, the knobs and the session's launches read.
 	virtual void row_audition_changed(bool held) { (void)held; }
+	/// @brief Whether a row's audition is held, the view's own or the arranger's on a row with no track: the UI mode
+	///        `main`'s leaves and pads wait for.
+	[[nodiscard]] virtual bool row_audition_held() const { return false; }
 };
 
 /// @brief Where the automation view goes when it is left for a view no `RootViews` request reaches as it does: each

@@ -1652,6 +1652,22 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(on_lane).not_().to_contain(std::string{"@6,3"}, "the pad is an edit with the shortcuts disabled");
 		expect(on_interp).to_contain(std::string{" interp=1 "}, "interpolation left alone");
 	});
+
+	// An empty arrangement row's audition press is the arranger's: once the track it makes has landed, the arranger
+	// holds it through the UI mode while the pad is down. The view refuses CLIP, SESSION and KEYBOARD while the mode
+	// lasts, as `main`'s do, and its pads do nothing.
+	it("refuses a leave while the arranger holds a row's audition under it, as main does", _ {
+		RootRun run{K::ARRANGEMENT};
+		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		for (const ButtonId b : {ButtonId::Clip, ButtonId::Session, ButtonId::Keyboard}) {
+			run.feed(Steps{}.tap(b));
+			expect(run.last.model)
+			    .to_contain(std::string{" root=t "}, std::format("the view is still the root after button {}", static_cast<int>(b)));
+		}
+		currentUIMode = UI_MODE_NONE;
+		run.feed(Steps{}.tap(ButtonId::Session));
+		expect(run.last.model).not_().to_contain(std::string{" root=t "}, "the view leaves once nothing is held");
+	});
 });
 // clang-format on
 

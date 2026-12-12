@@ -256,6 +256,9 @@ bool shortcut_cable(int32_t index) {
 ///        the clip's type change since it was made left invalid is cleared, and a kit's affect-entire follows the
 ///        param selected (a kit-wide param's lane is the kit's, a drum's the row's).
 void automation_opening() {
+	// A press the arranger took on an empty row before the view was left ended under another root; its release is
+	// not this view's to take.
+	g_arranger_audition_row.reset();
 	if (scene().next_from() == From::ARRANGEMENT) {
 		return;
 	}

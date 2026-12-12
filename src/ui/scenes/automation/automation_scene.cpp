@@ -473,7 +473,12 @@ Result AutomationScene::leave(Leave to) {
 
 bool AutomationScene::idle() const {
 	const services::NoteEditSession* s = session();
-	return !track_audition_ && (s == nullptr || (s->count() == 0 && !s->auditioning()));
+	return !track_audition_ && !arranger_row_held() && (s == nullptr || (s->count() == 0 && !s->auditioning()));
+}
+
+bool AutomationScene::arranger_row_held() const {
+	return ports_ != nullptr && ports_->automation_arrangement != nullptr
+	       && ports_->automation_arrangement->row_audition_held();
 }
 
 void AutomationScene::on_exit() {
@@ -657,8 +662,8 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		}
 		return Result::unhandled();
 	}
-	// An arrangement row's audition held: the main pads do nothing.
-	if (track_audition_) {
+	// An arrangement row's audition held, the view's or the arranger's on an empty row: the main pads do nothing.
+	if (track_audition_ || arranger_row_held()) {
 		return handled();
 	}
 	// The velocity shortcut with a row auditioned: the note editor, from any mode.

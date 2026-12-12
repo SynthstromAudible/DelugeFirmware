@@ -807,6 +807,8 @@ public:
 	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
 
 	void row_audition_changed(bool held) override { arrangerRowAuditionModeFollows(held); }
+
+	[[nodiscard]] bool row_audition_held() const override { return arrangerRowAuditionModeHeld(); }
 };
 
 } // namespace

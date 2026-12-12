@@ -265,6 +265,10 @@ void arrangerRowAuditionModeFollows(bool held) {
 	}
 }
 
+bool arrangerRowAuditionModeHeld() {
+	return currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+}
+
 void arrangerArmingModeFollows(bool arming) {
 	// Only the automation view holds the mode: the arranger's root and the performance view over it read the view
 	// from the arranger's scene. Its end clears the mode whatever the root, should it end as the view is left.

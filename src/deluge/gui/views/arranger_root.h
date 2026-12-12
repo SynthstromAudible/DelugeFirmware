@@ -91,6 +91,8 @@ void arrangerArmingModeFollows(bool arming);
 /// @brief A track's row audition's mode is the UI's while @p held, under another root drawing the arranger's sidebar,
 ///        as the arranger's view holds it; let go, the mode ends unless the UI holds another.
 void arrangerRowAuditionModeFollows(bool held);
+/// @brief Whether a track's row audition holds the UI's mode, the arranger's own press on an empty row included.
+[[nodiscard]] bool arrangerRowAuditionModeHeld();
 /// @brief A press (@p velocity nonzero) or release on the arranger's audition pad in row @p y, under the root @p ui
 ///        drawing the arranger's sidebar, taken as the arranger's own audition pad takes it.
 ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui);
