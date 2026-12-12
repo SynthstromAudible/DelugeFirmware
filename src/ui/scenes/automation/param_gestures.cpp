@@ -601,7 +601,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		}
 		return repainted();
 	}
-	if (context_.kind == ContextKind::AudioClip) {
+	if (context_.caps().length_arms) {
 		if (ctx.held.has(ButtonId::YEnc) && idle_now) {
 			return audio_length_to_sample();
 		}
@@ -717,7 +717,7 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 		}
 		return with_popup(r, offset < 0 ? l10n::String::STRING_FOR_SHIFT_LEFT : l10n::String::STRING_FOR_SHIFT_RIGHT);
 	}
-	if (context_.kind == ContextKind::AudioClip && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
+	if (context_.caps().length_arms && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
 		return clip_length_turn(offset, bind::ResizeKind::NO_STRETCH);
 	}
 	// A row auditioned with no pad held: the row's length, as the clip view's turn under an audition.
@@ -743,7 +743,7 @@ Result AutomationScene::timeline_horizontal(int8_t offset, const UiContext& ctx)
 		}
 		return r;
 	}
-	if (no_mode && ctx.shift && !ctx.held.has(ButtonId::YEnc) && context_.kind != ContextKind::Arrangement) {
+	if (no_mode && ctx.shift && !ctx.held.has(ButtonId::YEnc) && context_.caps().timeline == Timeline::Clip) {
 		// SHIFT: the clip's length, a square at a time, as the clip views' turn; an audio clip's sample stretches.
 		return clip_length_turn(offset, bind::ResizeKind::STRETCH);
 	}

@@ -670,8 +670,7 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	}
 	// The velocity shortcut with a row auditioned: the note editor, from any mode.
 	const services::NoteEditSession* held = session();
-	if (on && context_.kind == ContextKind::InstrumentClip && held != nullptr && held->auditioning() && event.x == 15
-	    && event.y == 1) {
+	if (on && context_.allows(Mode::Note) && held != nullptr && held->auditioning() && event.x == 15 && event.y == 1) {
 		return enter_note_editor();
 	}
 	// SHIFT, or a clip's row held under its audition while the device setting leaves the audition shortcuts on, makes
