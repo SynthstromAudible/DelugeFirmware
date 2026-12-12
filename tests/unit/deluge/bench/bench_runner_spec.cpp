@@ -529,6 +529,7 @@ const std::vector<std::string_view> kPitchShiftCaseNames{
     "sample_read_native_stereo16",
     "sample_read_native_stereo24",
     "sample_read_native_condense16",
+    "sample_read_native_condense24",
     "stretch_voice_pitched",
     "stretch_voice_unpitched",
     "pitch_shift_up7",
