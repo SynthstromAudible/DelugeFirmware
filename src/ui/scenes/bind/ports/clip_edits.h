@@ -27,15 +27,57 @@ enum class KitRowEnd : uint8_t {
 	Highest, ///< above its highest row
 };
 
+/// @brief Who presents a scale-mode change: what the host does beyond the clip's own rows.
+enum class ScalePresentation : uint8_t {
+	Scene,      ///< the scene redraws and shows the key itself; the host moves only the clip's rows and scroll
+	ClipScreen, ///< the clip screen's whole entry or exit: the MIDI-transpose refusal, the key and colours shown, the
+	            ///< LEDs and the device hook
+};
+
+/// @brief Where a scale-mode entry puts the root note, and who presents it.
+///
+/// A default entry has the song's default root, pinned where it shows. A root note is for
+/// ScalePresentation::Scene and a pad row for ScalePresentation::ClipScreen.
+struct ScaleEntry {
+	ScalePresentation presentation{ScalePresentation::Scene};
+	std::optional<int8_t> root_note; ///< the root's note, the scroll kept on the same notes
+	std::optional<uint8_t> pad_row;  ///< the root is this pad row's pitch, that row kept where it is
+
+	/// @return The scene's entry on @p root, or on the default root with none, its scroll kept on the same notes.
+	[[nodiscard]] static constexpr ScaleEntry scene_on(std::optional<int8_t> root) {
+		return {.presentation = ScalePresentation::Scene, .root_note = root, .pad_row = std::nullopt};
+	}
+	/// @return The clip screen's entry on pad row @p y's pitch, or on the default root with none.
+	[[nodiscard]] static constexpr ScaleEntry clip_screen_on(std::optional<uint8_t> y) {
+		return {.presentation = ScalePresentation::ClipScreen, .root_note = std::nullopt, .pad_row = y};
+	}
+	bool operator==(const ScaleEntry&) const = default;
+};
+
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.
 class ClipEdits {
 public:
 	virtual ~ClipEdits() = default;
-	/// @brief Put @p clip in scale mode on @p root (the song's root when none), its rows moved onto the scale and its
-	///        scroll kept on the same notes: one undo step.
-	virtual bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) = 0;
-	/// @brief Take @p clip out of scale mode, its scroll kept on the same notes.
-	virtual bool exit_scale_mode(project::ClipAddress clip) = 0;
+	/// @brief Put @p clip in scale mode as @p entry says, its rows moved onto the scale: one undo step. Under
+	///        ScalePresentation::ClipScreen, a MIDI clip on the transpose channel under chromatic control refuses it
+	///        with CAN'T ENTER SCALE.
+	/// @return Whether @p clip is the current instrument clip, so the host ran the entry.
+	virtual bool enter_scale_mode(project::ClipAddress clip, ScaleEntry entry) = 0;
+	/// @brief Take @p clip out of scale mode, its scroll kept on the root note when one is on screen (under
+	///        ScalePresentation::Scene, on the same notes).
+	virtual bool exit_scale_mode(project::ClipAddress clip, ScalePresentation presentation) = 0;
+	/// @brief SCALE pressed with no other arm taking it: the UI's scale-button mode, which the sidebar's audition pads
+	///        draw under, and the default root note (the song's key root) taken now and flashing on them, toggled by
+	///        its timer from here on. Acts only while @p clip is the current instrument clip.
+	virtual bool hold_scale_button(project::ClipAddress clip) = 0;
+	/// @brief SCALE let go: the scale-button mode ended. The flash's timer runs on; the sidebar draws it only under the
+	///        mode.
+	virtual void release_scale_button() = 0;
+	/// @brief Pad row @p y's pitch the song's root, that row kept where it is; the key shown. One undo step.
+	virtual bool root_from_row(project::ClipAddress clip, uint8_t y) = 0;
+	/// @brief The song's scale learned from the notes of the clips in scale mode, @p clip put in scale mode first when
+	///        it is out of it; "USER" shown. One undo step.
+	virtual bool learn_user_scale(project::ClipAddress clip) = 0;
 	/// @brief Move the song's key to @p root, @p clip's scroll kept on the same notes: one undo step.
 	virtual bool change_root_note(project::ClipAddress clip, int8_t root) = 0;
 	/// @brief Cycle the song's scale to the next: one undo step.

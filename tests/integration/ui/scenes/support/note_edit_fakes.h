@@ -304,12 +304,26 @@ struct RecordingClipEdits final : bind::ClipEdits {
 	std::optional<project::KitRowId> flipped{};       ///< the kit row `flip_drum` answers
 	std::vector<project::NoteRowAddress> quantized{}; ///< the rows `quantize` answers it changed
 
-	bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) override {
-		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id, root ? std::to_string(*root) : "-"));
+	bool enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
+		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id,
+		                            entry.root_note ? std::to_string(*entry.root_note) : "-"));
 		return done;
 	}
-	bool exit_scale_mode(project::ClipAddress clip) override {
+	bool exit_scale_mode(project::ClipAddress clip, bind::ScalePresentation) override {
 		calls.push_back(std::format("exit_scale_mode {}", clip.clip_id));
+		return done;
+	}
+	bool hold_scale_button(project::ClipAddress clip) override {
+		calls.push_back(std::format("hold_scale_button {}", clip.clip_id));
+		return done;
+	}
+	void release_scale_button() override { calls.push_back("release_scale_button"); }
+	bool root_from_row(project::ClipAddress clip, uint8_t y) override {
+		calls.push_back(std::format("root_from_row {} {}", clip.clip_id, y));
+		return done;
+	}
+	bool learn_user_scale(project::ClipAddress clip) override {
+		calls.push_back(std::format("learn_user_scale {}", clip.clip_id));
 		return done;
 	}
 	bool change_root_note(project::ClipAddress clip, int8_t root) override {

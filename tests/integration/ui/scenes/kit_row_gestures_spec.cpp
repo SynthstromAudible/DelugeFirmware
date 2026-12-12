@@ -459,9 +459,11 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			pclose(nm);
 		}
 		expect(members).to_equal(std::vector<std::string>{
-		    "InstrumentClipView::enterDrumCreator", "InstrumentClipView::handleInstrumentChange",
-		    "InstrumentClipView::setupChangingOfRootNote", "InstrumentClipView::setupForExitingScaleMode",
-		    "InstrumentClipView::setupForEnteringScaleMode"});
+		    "InstrumentClipView::exitScaleMode", "InstrumentClipView::enterScaleMode",
+		    "InstrumentClipView::enterDrumCreator", "InstrumentClipView::commandFlashRootNote",
+		    "InstrumentClipView::commandChangeRootNote", "InstrumentClipView::commandLearnUserScale",
+		    "InstrumentClipView::handleInstrumentChange", "InstrumentClipView::setupChangingOfRootNote",
+		    "InstrumentClipView::setupForExitingScaleMode", "InstrumentClipView::setupForEnteringScaleMode"});
 	});
 });
 // clang-format on

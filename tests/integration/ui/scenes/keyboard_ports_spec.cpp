@@ -86,10 +86,10 @@ describe keyboard_ports("the host's keyboard ports", $ {
 	it("enters and leaves scale mode through the scale edits (an empty clip moves no notes, so files no step)", _ {
 		spec::SongFixture f = fresh();
 		f.clip->inScaleMode = false;
-		expect(host::clip_edits().enter_scale_mode(address(f), std::nullopt)).to_equal(true);
+		expect(host::clip_edits().enter_scale_mode(address(f), deluge::ui::scenes::bind::ScaleEntry::scene_on(std::nullopt))).to_equal(true);
 		expect(f.clip->inScaleMode).to_equal(true);
 		expect(undo_steps()).to_equal(0);
-		expect(host::clip_edits().exit_scale_mode(address(f))).to_equal(true);
+		expect(host::clip_edits().exit_scale_mode(address(f), deluge::ui::scenes::bind::ScalePresentation::Scene)).to_equal(true);
 		expect(f.clip->inScaleMode).to_equal(false);
 	});
 

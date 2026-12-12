@@ -216,8 +216,6 @@ void automation_params_drum_changed();
 /// @}
 /// @brief The automation view's leaves no `root_views()` request performs as it does, after the tick as they are.
 [[nodiscard]] deluge::ui::scenes::bind::AutomationLeaves& automation_leaves();
-/// @brief The clip screen's SCALE button bodies over the current instrument clip (`shell_host/scale_button.cpp`).
-[[nodiscard]] deluge::ui::scenes::bind::ScaleButton& scale_button();
 
 /// @brief The session the root view (from the performance view).
 void sessionAsRoot();

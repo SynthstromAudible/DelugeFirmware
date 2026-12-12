@@ -907,8 +907,10 @@ note editor is the instrument clip's alone.
 * **The present steps** are `present_grid.cpp` (the pads, through `views::grid::automation_main` and
   `automation_sidebar`) and `present_oled.cpp` (the screen, through `views::oled::value_editor`).
 * **Shared shapes** the rest of the tree calls:
-  - `bind::ScaleButton` (`bind/ports/scale_button.h`, on `Ports::scale_button`): the SCALE button's arms, which the
-    scene chooses and the host runs over the current clip.
+  - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
+    `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
+    current clip. `ScalePresentation` says who presents a scale-mode change: the keyboard scene (`Scene`) redraws
+    itself, the automation view (`ClipScreen`) takes the clip screen's whole entry or exit.
   - `services::RecordArming` (`services/record_arming.h`, on `Ports::record_arming`): one record-arming state for the
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
