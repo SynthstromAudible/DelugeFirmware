@@ -59,27 +59,19 @@ void EffectsBinding::bind(deluge::effects::EffectStates* record) {
 
 void EffectsBinding::project(deluge::effects::ChainCore& core, std::size_t delayReserve,
                              std::optional<ModFXParam> modFXParam) {
-	const ModFXType type = effects().mod_fx.type;
-	deluge::effects::RingChange ring = core.mod_fx().prepare(type);
-	deluge::effects::GranularBlockChange grain = core.granular().prepare(type);
-	const deluge::effects::DelayType delayType = effects().delay.type;
-	deluge::effects::DelayChange delayChange = core.delay().prepare(delayType);
+	deluge::effects::CoreChange change = core.prepare(effects());
 	{
 		AudioExcludedSection section; // the render reads the copy, the ring, the grain's blocks and the delay's arena
 		render_effects_ = effects();
 		if (modFXParam) {
 			render_mod_fx_param_ = *modFXParam;
 		}
-		core.mod_fx().commit(render_effects_.mod_fx.type, ring);
+		core.commit(render_effects_, change, delayReserve);
 		noteStructuralEdit(StructuralContainer::MOD_FX_RING);
-		core.granular().commit(render_effects_.mod_fx.type, grain);
 		noteStructuralEdit(StructuralContainer::GRAIN_BLOCK);
-		core.delay().commit(delayType, delayChange, delayReserve);
 		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
 	}
-	core.delay().finish(delayChange);
-	core.granular().finish(grain);
-	core.mod_fx().finish(ring);
+	core.finish(change);
 }
 
 } // namespace deluge::model

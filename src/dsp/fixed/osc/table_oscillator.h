@@ -16,11 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
 #include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/generator.h"
-#include "dsp/core/phasor.h"
+#include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include <argon.hpp>
 #include <cstddef>
@@ -30,51 +28,53 @@
 
 namespace deluge::dsp::fixed {
 
-/// @brief A band-limited wavetable oscillator: a stateful generator that advances its own
-/// q32 phase and reads a Table with 4-lane linear interpolation. Backs the band-limited
-/// saw / square / triangle / analog waves (only the Table differs).
+/// @brief A wavetable oscillator, as a generator kernel: it advances its UQ32 phase and reads a @ref Table with 4-lane
+/// linear interpolation. Backs the band-limited saw / square / triangle / analog waves (only the Table differs).
 ///
-/// render() is the exact legacy `waveRenderingFunctionGeneral` math — the same per-lane
-/// {value, value+1} read and `value + (next-value)·fraction` interpolation — so it is
-/// bit-exact, raw (no amplitude/mix; that is the Amplitude mixer's job). The block fill
-/// comes from the Generator mixin (render() per 4-lane chunk). The owned phase is the
-/// fill phase; the caller still owns the persistent per-voice phase.
-class TableOscillator : public Generator<TableOscillator, Q<31>> {
-	const int16_t* samples_;
-	int32_t magnitude_;
-	Phasor phasor_;
+/// The step is the exact legacy `waveRenderingFunctionGeneral` math — the same per-lane {value, value+1} read and
+/// `value + (next-value)·fraction` interpolation — so it is bit-exact, raw (no amplitude/mix; that is the Amplitude
+/// kernel's job). The phase pre-increments, as @ref deluge::dsp::Phasor::advance does. A block that is not a lane
+/// multiple ends with a whole vector step, so the phase advances by whole vectors.
+struct TableOscillator {
+	using value_type = Q<31>;   ///< A sample.
+	using step_type = QVec<31>; ///< Four samples per step.
 
-public:
-	TableOscillator(Table table, UQ<32> phase, UQ<32> increment)
-	    : samples_{table.samples.data()}, magnitude_{table.magnitude}, phasor_{phase, increment} {}
+	/// @brief The table and the pitch.
+	struct Settings {
+		Table table{};      ///< The band read.
+		UQ<32> increment{}; ///< The per-sample phase step.
+	};
+	/// @brief The table's samples and size, and the pitch.
+	struct Coefficients {
+		const int16_t* samples{}; ///< The table's first entry.
+		int32_t magnitude{};      ///< log2 of the table's size.
+		UQ<32> increment{};       ///< The per-sample phase step.
+	};
+	/// @brief Where the oscillator stands.
+	struct State {
+		UQ<32> phase{}; ///< The phase last stepped to.
+	};
 
-	/// Jump the phase (e.g. a hard-sync reset between windows). See @ref deluge::dsp::Phasor::seek.
-	void seek(UQ<32> phase) { phasor_.seek(phase); }
-
-	/// The live phase — lets a persistent oscillator's phase be read back (e.g. to persist per voice or feed a
-	/// hard-sync master) instead of the caller owning it.
-	[[nodiscard]] UQ<32> phase() const { return phasor_.phase(); }
-
-	/// Change the per-sample phase step for the next block (pitch change), keeping the accumulated phase.
-	void set_increment(UQ<32> increment) { phasor_.set_increment(increment); }
-
-	/// Swap the band/table this reads, keeping the accumulated phase — the band-limited oscillator uses this to
-	/// re-select its band when the pitch changes between blocks.
-	void setTable(Table table) {
-		samples_ = table.samples.data();
-		magnitude_ = table.magnitude;
+	/// @brief The table and pitch for @p s. Configuring keeps the phase: a pitch or band change between blocks.
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
+		return {.samples = s.table.samples.data(), .magnitude = s.table.magnitude, .increment = s.increment};
 	}
 
-	[[gnu::always_inline]] QVec<31> render() {
+	/// @brief Jump the phase to @p phase (a hard-sync reset between windows, or a voice's persisted phase).
+	static void seek(State& s, UQ<32> phase) { s.phase = phase; }
+
+	/// @brief The next four samples.
+	[[nodiscard, gnu::always_inline]] static QVec<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
 		// Per lane: the high bits of the phase pick a table entry, the next bits are the
 		// interpolation fraction. `value_pair` packs {entry, next entry} into one 32-bit word.
 		Argon<uint32_t> value_pair = 0U;
 		ArgonHalf<uint16_t> fraction = 0U;
 
 		dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
-			uint32_t phase = phasor_.advance().raw();
-			fraction[i] = phase >> (32 - 16 - magnitude_);
-			uint32_t index = phase >> (32 - magnitude_);
+			s.phase = add_wrap(s.phase, c.increment);
+			uint32_t phase = s.phase.raw();
+			fraction[i] = phase >> (32 - 16 - c.magnitude);
+			uint32_t index = phase >> (32 - c.magnitude);
 			// Read the {entry, next-entry} interpolation pair as one word (the table is flat
 			// int16, so `index << 1` is the byte offset of entry `index`). `index` is phase-driven, so
 			// it is odd half the time and the word is then 2 (mod 4): a `uint32_t*` would promise a
@@ -83,7 +83,7 @@ public:
 			// unaligned half regardless of SCTLR.A. Copying the bytes states the true alignment and
 			// still loads in one instruction.
 			uint32_t pair;
-			std::memcpy(&pair, reinterpret_cast<const std::byte*>(samples_) + (index << 1), sizeof(pair));
+			std::memcpy(&pair, reinterpret_cast<const std::byte*>(c.samples) + (index << 1), sizeof(pair));
 			value_pair[i] = pair;
 		});
 
@@ -97,7 +97,7 @@ public:
 		return mla_doubling_wide_sat(from_q16(entry), slope, weight);
 	}
 };
-static_assert(block_generator<TableOscillator>, "a table oscillator fills a block");
-static_assert(!std::is_polymorphic_v<TableOscillator>, "a table oscillator fills a block without a vptr");
+static_assert(generator_kernel<TableOscillator>, "a table oscillator generates a block");
+static_assert(!std::is_polymorphic_v<TableOscillator>, "a table oscillator generates a block without a vptr");
 
 } // namespace deluge::dsp::fixed

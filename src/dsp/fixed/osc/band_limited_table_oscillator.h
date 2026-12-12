@@ -16,74 +16,64 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
-#include "dsp/core/generator.h"
+#include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/table_oscillator.h"
-#include <argon.hpp>
-#include <cstdint>
 #include <type_traits>
 
 namespace deluge::dsp::fixed {
 
-/// @brief A band-limited wavetable oscillator: it picks the right band of a @ref BandlimitedTable
-/// for its pitch and renders it.
+/// @brief A band-limited wavetable oscillator, as a generator kernel: its coefficients pick the band of a
+/// @ref BandlimitedTable for the pitch, and it renders that band as a @ref TableOscillator.
 ///
-/// The band depends only on the phase increment (pitch), which is fixed for the block, so the
-/// band is selected once at construction and the rest is exactly a @ref TableOscillator over it.
-/// This pulls the per-wave band selection (the old `get_table_number` + table-array indexing /
-/// triangle ladder) into the kernel's self-selecting BandlimitedTable; the oscillator just pairs
-/// it with the increment. Owns a seekable phase (via TableOscillator) so it composes with
-/// @ref SyncedOscillator for hard sync.
+/// The band depends only on the pitch, which is fixed for the block, so it is selected once per configure; the rest
+/// is exactly a TableOscillator over it, State and step included, so it composes with @ref SyncedOscillator for hard
+/// sync. Configuring at a new pitch re-selects the band and keeps the phase, bit-identical to a fresh oscillator at
+/// that pitch and phase.
 ///
-/// Band selection and render rate are usually the same increment, but pulse-width waves render at
-/// a rewritten (faster) increment while their band-limiting must still target the perceived pitch;
-/// the four-argument constructor decouples the two (see @p selection_increment).
-/// The band ladder picks a band from an increment's word (its magnitude), so it takes the increments raw.
-class BandLimitedTableOscillator : public Generator<BandLimitedTableOscillator, Q<31>> {
-	const BandlimitedTable* bands_; ///< the wave's band set, retained so the band can be re-selected per block
-	TableOscillator oscillator_;
+/// Band selection and render rate are usually the same increment, but pulse-width waves render at a rewritten
+/// (faster) increment while their band-limiting must still target the perceived pitch, so the settings carry the two
+/// apart (see @ref Settings::selection_increment). The band ladder picks a band from an increment's word (its
+/// magnitude), so it takes the increment raw.
+struct BandLimitedTableOscillator {
+	using value_type = Q<31>;                           ///< A sample.
+	using step_type = QVec<31>;                         ///< Four samples per step.
+	using Coefficients = TableOscillator::Coefficients; ///< The band selected, and the pitch.
+	using State = TableOscillator::State;               ///< Where the oscillator stands.
 
-public:
-	BandLimitedTableOscillator(const BandlimitedTable& bands, UQ<32> phase, UQ<32> increment)
-	    : bands_{&bands}, oscillator_{bands.select(increment.raw()), phase, increment} {}
+	/// @brief The band set and the pitch.
+	struct Settings {
+		const BandlimitedTable* bands{}; ///< The wave's band set.
+		UQ<32> increment{};              ///< The per-sample phase step.
+		/// The pitch that picks the band: set it to the increment, unless the wave renders faster than the note it
+		/// band-limits for (pulse-width waves: the band tracks the note, the phase advances at the pulse rate). Left at
+		/// 0 it picks the lowest pitch's band, the fullest: a wave above that pitch then aliases.
+		///
+		/// TODO(behavior-changing, deferred): for non-square pulse-width waves this preserves a legacy
+		/// quirk — the band is chosen from the pre-PW note (`selection_increment`) while the wave renders
+		/// at the faster post-PW `increment`, so it is mildly *under*-band-limited and can alias a touch.
+		/// This matches the original `get_table_number(phaseIncrementForCalculations)` behavior (which
+		/// carried the same TODO) and is bit-exact; selecting on `increment` instead is arguably more
+		/// correct but audibly changes every PW patch, so it must wait for a deliberate re-baseline.
+		UQ<32> selection_increment{};
+	};
 
-	/// @param selection_increment the pitch used to pick the band, when it differs from the render
-	/// increment (pulse-width waves: the band tracks the note, the phase advances at the pulse rate).
-	///
-	/// TODO(behavior-changing, deferred): for non-square pulse-width waves this preserves a legacy
-	/// quirk — the band is chosen from the pre-PW note (`selection_increment`) while the wave renders
-	/// at the faster post-PW `increment`, so it is mildly *under*-band-limited and can alias a touch.
-	/// This matches the original `get_table_number(phaseIncrementForCalculations)` behavior (which
-	/// carried the same TODO) and is bit-exact; selecting on `increment` instead is arguably more
-	/// correct but audibly changes every PW patch, so it must wait for a deliberate re-baseline.
-	BandLimitedTableOscillator(const BandlimitedTable& bands, UQ<32> phase, UQ<32> increment,
-	                           UQ<32> selection_increment)
-	    : bands_{&bands}, oscillator_{bands.select(selection_increment.raw()), phase, increment} {}
-
-	void seek(UQ<32> phase) { oscillator_.seek(phase); }
-
-	/// The live phase — for persisting/reading a persistent oscillator's phase across blocks.
-	[[nodiscard]] UQ<32> phase() const { return oscillator_.phase(); }
-
-	/// Set the per-block pitch, **re-selecting the band** for the new increment (bit-identical to constructing a
-	/// fresh oscillator at that increment). Keeps the accumulated phase.
-	void set_increment(UQ<32> increment) {
-		oscillator_.set_increment(increment);
-		oscillator_.setTable(bands_->select(increment.raw()));
+	/// @brief The band for @p s's selection pitch, read at its increment.
+	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
+		return TableOscillator::coefficients(
+		    {.table = s.bands->select(s.selection_increment.raw()), .increment = s.increment});
 	}
 
-	/// As above but with a separate band-selection pitch (pulse-width waves render faster than the note they
-	/// band-limit for; see the four-argument constructor).
-	void set_increment(UQ<32> increment, UQ<32> selection_increment) {
-		oscillator_.set_increment(increment);
-		oscillator_.setTable(bands_->select(selection_increment.raw()));
-	}
+	/// @brief Jump the phase to @p phase. See @ref TableOscillator::seek.
+	static void seek(State& s, UQ<32> phase) { TableOscillator::seek(s, phase); }
 
-	[[gnu::always_inline]] QVec<31> render() { return oscillator_.render(); }
+	/// @brief The next four samples of the selected band.
+	[[nodiscard, gnu::always_inline]] static QVec<31> step(const Coefficients& c, const EmptyBlock& b, State& s) {
+		return TableOscillator::step(c, b, s);
+	}
 };
-static_assert(block_generator<BandLimitedTableOscillator>, "a band-limited oscillator fills a block");
+static_assert(generator_kernel<BandLimitedTableOscillator>, "a band-limited oscillator generates a block");
 static_assert(!std::is_polymorphic_v<BandLimitedTableOscillator>,
-              "a band-limited oscillator fills a block without a vptr");
+              "a band-limited oscillator generates a block without a vptr");
 
 } // namespace deluge::dsp::fixed

@@ -17,42 +17,38 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
-#include "dsp/core/phasor.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/mono.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower
-#include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <type_traits>
 
 namespace deluge::dsp::fixed {
 
-/// @brief Hard sync, as a component: a generator that wraps a generator.
+/// @brief Hard sync, as a component: a block generator that drives a generator kernel.
 ///
-/// It emits the wrapped `Osc`'s wave but forces it to restart at every @ref Resetter
-/// crossover, crossfading each restart seam with a half-sine — so the audible oscillator is
-/// slaved to the master's frequency (the classic "sync" timbre). `Osc` is any block generator
-/// that owns a seekable @ref deluge::dsp::Phasor — it must expose `seek(uint32_t)` and
-/// `render_block(Buffer)` — e.g. @ref TableOscillator.
+/// It emits the kernel's wave but forces it to restart at every @ref Resetter crossover, crossfading each restart seam
+/// with a half-sine — so the audible oscillator is slaved to the master's frequency (the classic "sync" timbre).
+/// @p K is a generator kernel with a seekable phase: a `seek(State&, UQ<32>)` event, as @ref TableOscillator,
+/// @ref BandLimitedTableOscillator and @ref PulseOscillator have.
 ///
-/// The node owns the wrapped oscillator (by value, called directly), the resetter, and the audible
-/// phase; it is itself a plain @ref block_generator with no vptr, reaching runtime selection through
-/// @ref AsBlock like any other generator. render_block() is written out rather than synthesised from a
-/// per-lane render(), because sync windows are irregular and inherently block-level. It composes a shared
-/// @ref SyncWindower (which owns the window split + seam crossfade) and, for each window it yields,
-/// just restarts the wrapped oscillator at the window's phase (it carries no position-indexed
-/// state, so the window offset is ignored).
+/// The node holds the kernel (through @ref deluge::dsp::Mono), the resetter, and the audible phase; it is itself a
+/// plain @ref block_generator with no vptr. render_block() is written out rather than built from a step, because sync
+/// windows are irregular and inherently block-level. It composes a shared @ref SyncWindower (which owns the window
+/// split + seam crossfade) and, for each window it yields, restarts the kernel at the window's phase (the kernel
+/// carries no position-indexed state, so the window offset is ignored).
 ///
 /// This is the cleaned, exact replacement for the legacy `renderOscSync` plus its
 /// 4-sample-overshoot `storageFunction` callback (the windowing/crossfade arithmetic, now in
 /// @ref SyncWindower, is transcribed verbatim → bit-identical; the only change is each window is
 /// filled to its precise length instead of overshooting into a padded scratch buffer).
-template <typename Osc>
+template <generator_kernel K>
 class SyncedOscillator {
-	Osc oscillator_;
+	Mono<K> oscillator_;
 	Resetter resetter_;
 	UQ<32> phase_; ///< audible oscillator phase; reset to the seam fade position at each crossover
 	UQ<32> phase_increment_;
@@ -61,29 +57,26 @@ class SyncedOscillator {
 public:
 	using value_type = Q<31>; ///< Wave samples.
 
-	SyncedOscillator(Osc oscillator, UQ<32> phase, UQ<32> phase_increment, Resetter resetter, UQ<32> retrigger_phase)
-	    : oscillator_{oscillator}, resetter_{resetter}, phase_{phase}, phase_increment_{phase_increment},
+	/// @param settings The kernel's settings: its table and pitch.
+	/// @param phase The audible phase to start from.
+	/// @param phase_increment The audible per-sample phase step.
+	/// @param resetter The master whose crossovers restart the wave.
+	/// @param retrigger_phase The phase the wave restarts at.
+	SyncedOscillator(const K::Settings& settings, UQ<32> phase, UQ<32> phase_increment, Resetter resetter,
+	                 UQ<32> retrigger_phase)
+	    : oscillator_{settings}, resetter_{resetter}, phase_{phase}, phase_increment_{phase_increment},
 	      retrigger_phase_{retrigger_phase} {}
 
 	/// The audible phase after rendering — what the voice stores back to continue next block.
 	[[nodiscard]] UQ<32> phase() const { return phase_; }
 
-	/// Set the per-block pitch: the audible increment and the master (resetter) increment, forwarding the audible
-	/// increment to the wrapped oscillator (which re-selects its band if it is band-limited). Keeps both phases.
-	void set_increment(UQ<32> phase_increment, UQ<32> resetter_increment) {
-		phase_increment_ = phase_increment;
-		resetter_.phase_increment = resetter_increment;
-		oscillator_.set_increment(phase_increment);
-	}
-
-	/// @brief Fill @p output with the synced wave, one wrapped-oscillator block per sync window.
+	/// @brief Fill @p output with the synced wave, one kernel block per sync window.
 	void render_block(dsp::Buffer<Q<31>> output) {
-		// Each sync window is just the wrapped oscillator restarted at the window's phase; the
-		// shared windower owns the split + seam crossfade. The wrapped oscillator carries no
-		// position-indexed state, so the window offset is ignored.
+		// Each sync window is just the kernel restarted at the window's phase; the shared windower owns the split +
+		// seam crossfade.
 		SyncWindower windower{output, resetter_, phase_, phase_increment_, retrigger_phase_};
 		while (std::optional<SyncWindower::Window> window = windower.next()) {
-			oscillator_.seek(window->phasor.phase());
+			oscillator_.template on<&K::seek>(window->phasor.phase());
 			oscillator_.render_block(window->output);
 		}
 		phase_ = windower.phase();

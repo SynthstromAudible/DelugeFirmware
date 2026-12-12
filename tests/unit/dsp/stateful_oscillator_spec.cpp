@@ -16,8 +16,8 @@
  */
 
 // Pins the *stateful* contract the DSP library oscillators gained: phase persists across blocks, and per-block
-// param updates (set_increment / setTable) are bit-identical to constructing a fresh oscillator. This is the
-// foundation the persistent voice model relies on; the band-reselect-on-set_increment case is the key hazard.
+// param updates (configure) are bit-identical to constructing a fresh oscillator. This is the
+// foundation the persistent voice model relies on; the band reselected by configure is the key hazard.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
 #include "dsp/core/buffer_view.h"
@@ -27,6 +27,7 @@
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
+#include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
 #include <cppspec.hpp>
@@ -44,9 +45,15 @@ using deluge::dsp::fixed::saw_bandlimited_table;
 using deluge::dsp::fixed::square_bandlimited_table;
 using deluge::dsp::fixed::Table;
 using deluge::dsp::fixed::TableOscillator;
-using Buffer = deluge::dsp::fixed::Buffer;
+using oscillator_kernels::at_phase;
+using oscillator_kernels::next;
 
 constexpr std::size_t kN = 16; // a render block
+
+/// The saw's band-limited oscillator at @p increment, its band selected for it.
+BandLimitedTableOscillator::Settings band_limited(uint32_t increment) {
+	return {.bands = &saw_bandlimited_table(), .increment = uq(increment), .selection_increment = uq(increment)};
+}
 
 template <typename Osc>
 std::array<int32_t, kN> block(Osc& osc) {
@@ -65,40 +72,41 @@ describe stateful_oscillator("the DSP library stateful oscillators", ${
 	context("TableOscillator", _ {
 		it("persisting across two blocks equals reseeding a fresh oscillator", _ {
 			std::array<int16_t, 8> table{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
-			TableOscillator persistent{Table{table, kMag}, uq(0u), uq(kInc)};
+			const TableOscillator::Settings settings{.table = Table{table, kMag}, .increment = uq(kInc)};
+			auto persistent = at_phase<TableOscillator>(settings, uq(0u));
 			block(persistent);                       // block 1
 			auto cont = block(persistent);           // block 2 (continues)
 
-			TableOscillator first{Table{table, kMag}, uq(0u), uq(kInc)};
+			auto first = at_phase<TableOscillator>(settings, uq(0u));
 			block(first);
-			TableOscillator reseeded{Table{table, kMag}, first.phase(), uq(kInc)};
+			auto reseeded = at_phase<TableOscillator>(settings, first.state().phase);
 			expect(cont).to_equal(block(reseeded));
 		});
 
-		it("set_increment then render equals constructing fresh at the new increment + phase", _ {
+		it("configure at a new increment then render equals a fresh oscillator at it and the phase", _ {
 			std::array<int16_t, 8> table{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
-			TableOscillator a{Table{table, kMag}, uq(0u), uq(kInc)};
+			auto a = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc)}, uq(0u));
 			block(a);
-			a.set_increment(uq(kInc2));
+			a.configure({.table = Table{table, kMag}, .increment = uq(kInc2)});
 			auto got = block(a);
 
-			TableOscillator b{Table{table, kMag}, uq(0u), uq(kInc)};
+			auto b = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc)}, uq(0u));
 			block(b);
-			TableOscillator fresh{Table{table, kMag}, b.phase(), uq(kInc2)};
+			auto fresh = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc2)}, b.state().phase);
 			expect(got).to_equal(block(fresh));
 		});
 
-		it("setTable swaps the band, keeping the phase", _ {
+		it("configure with a new table swaps the band, keeping the phase", _ {
 			std::array<int16_t, 8> tableA{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
 			std::array<int16_t, 8> tableB{7000, 6000, 5000, 4000, 3000, 2000, 1000, 0};
-			TableOscillator a{Table{tableA, kMag}, uq(0u), uq(kInc)};
+			auto a = at_phase<TableOscillator>({.table = Table{tableA, kMag}, .increment = uq(kInc)}, uq(0u));
 			block(a);
-			a.setTable(Table{tableB, kMag});
+			a.configure({.table = Table{tableB, kMag}, .increment = uq(kInc)});
 			auto got = block(a);
 
-			TableOscillator b{Table{tableA, kMag}, uq(0u), uq(kInc)};
+			auto b = at_phase<TableOscillator>({.table = Table{tableA, kMag}, .increment = uq(kInc)}, uq(0u));
 			block(b);
-			TableOscillator fresh{Table{tableB, kMag}, b.phase(), uq(kInc)};
+			auto fresh = at_phase<TableOscillator>({.table = Table{tableB, kMag}, .increment = uq(kInc)}, b.state().phase);
 			expect(got).to_equal(block(fresh));
 		});
 	});
@@ -106,33 +114,52 @@ describe stateful_oscillator("the DSP library stateful oscillators", ${
 	// The primary hazard: a band-limited oscillator must re-select its band when the pitch changes, and that must
 	// be bit-identical to constructing fresh at the new pitch. Two widely different increments pick different bands.
 	context("BandLimitedTableOscillator", _ {
-		it("set_increment re-selects the band, equalling a fresh oscillator at the new pitch", _ {
+		it("configure at a new pitch re-selects the band, equalling a fresh oscillator at it", _ {
 			constexpr uint32_t kLow = 0x00200000u;
 			constexpr uint32_t kHigh = 0x30000000u;
-			BandLimitedTableOscillator a{saw_bandlimited_table(), uq(0u), uq(kLow)};
+			auto a = at_phase<BandLimitedTableOscillator>(band_limited(kLow), uq(0u));
 			block(a);
-			a.set_increment(uq(kHigh));
+			a.configure(band_limited(kHigh));
 			auto got = block(a);
 
-			BandLimitedTableOscillator b{saw_bandlimited_table(), uq(0u), uq(kLow)};
+			auto b = at_phase<BandLimitedTableOscillator>(band_limited(kLow), uq(0u));
 			block(b);
-			BandLimitedTableOscillator fresh{saw_bandlimited_table(), b.phase(), uq(kHigh)};
+			auto fresh = at_phase<BandLimitedTableOscillator>(band_limited(kHigh), b.state().phase);
 			expect(got).to_equal(block(fresh));
 		});
 	});
 
 	context("PulseOscillator", _ {
 		it("persisting across two blocks equals reseeding a fresh oscillator", _ {
-			Table band = square_bandlimited_table().select(kInc);
-			constexpr uint32_t kOffset = 0x40000000u;
-			PulseOscillator persistent{band, uq(0u), uq(kInc), uq(kOffset)};
+			const PulseOscillator::Settings settings{
+			    .table = square_bandlimited_table().select(kInc), .increment = uq(kInc), .phase_offset = uq(0x40000000u)};
+			auto persistent = at_phase<PulseOscillator>(settings, uq(0u));
 			block(persistent);
 			auto cont = block(persistent);
 
-			PulseOscillator first{band, uq(0u), uq(kInc), uq(kOffset)};
+			auto first = at_phase<PulseOscillator>(settings, uq(0u));
 			block(first);
-			PulseOscillator reseeded{band, first.phase(), uq(kInc), uq(kOffset)};
+			auto reseeded = at_phase<PulseOscillator>(settings, first.state().phase);
 			expect(cont).to_equal(block(reseeded));
+		});
+	});
+
+	// A block that is not a lane multiple ends with one more whole vector step, as the deleted Generator mixin did: seven
+	// samples are two vectors, so the phase stands eight increments on.
+	context("a partial block", _ {
+		it("advances a whole vector on a partial block", _ {
+			std::array<int16_t, 8> table{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
+			auto table_osc = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc2)}, uq(0u));
+			auto band_osc = at_phase<BandLimitedTableOscillator>(band_limited(kInc2), uq(0u));
+			auto pulse_osc = at_phase<PulseOscillator>(
+			    {.table = square_bandlimited_table().select(kInc2), .increment = uq(kInc2), .phase_offset = uq(0u)},
+			    uq(0u));
+			next<7>(table_osc);
+			next<7>(band_osc);
+			next<7>(pulse_osc);
+			expect(table_osc.state().phase.raw()).to_equal(8 * kInc2);
+			expect(band_osc.state().phase.raw()).to_equal(8 * kInc2);
+			expect(pulse_osc.state().phase.raw()).to_equal(8 * kInc2);
 		});
 	});
 

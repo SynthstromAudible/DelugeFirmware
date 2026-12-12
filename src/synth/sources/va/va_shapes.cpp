@@ -16,6 +16,7 @@
  */
 #include "synth/sources/va/va_shapes.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/mono.h"
 #include "dsp/core/ramp.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/analog_square.h"
@@ -160,7 +161,7 @@ Resolved resolve_multiply(Phasor original, const BlockControls& controls, uint32
 /// out = (scratch · amplitude) + out — the DSP library Amplitude mixer with a ramped amplitude vector. The hard-sync
 /// arms render the wave into `scratch`, then mix it into `output`'s prior contents (the normal voice path).
 void mix_through_vca(Ramp amplitude, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
-	fixed::Amplitude vca{amplitude};
+	dsp::Mono<fixed::Amplitude> vca{fixed::Amplitude::of(amplitude)};
 	vca.render_block(scratch, output, output);
 }
 
@@ -197,18 +198,23 @@ void render_band_limited(const fixed::BandlimitedTable& bands, UQ<32> selection_
                          std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch, Phasor& phasor) {
 	if (sync) {
 		std::span<dsp::Q<31>> dst = apply_amplitude ? scratch : output;
-		fixed::SyncedOscillator osc{
-		    fixed::BandLimitedTableOscillator{bands, phasor.phase(), phasor.increment(), selection_increment},
-		    phasor.phase(), phasor.increment(),
-		    fixed::Resetter{.phase = sync->phase(), .phase_increment = sync->increment()}, retrigger};
+		fixed::SyncedOscillator<fixed::BandLimitedTableOscillator> osc{
+		    {.bands = &bands, .increment = phasor.increment(), .selection_increment = selection_increment},
+		    phasor.phase(),
+		    phasor.increment(),
+		    fixed::Resetter{.phase = sync->phase(), .phase_increment = sync->increment()},
+		    retrigger};
 		osc.render_block(dst);
 		phasor.seek(osc.phase());
 		mix_through_vca(amplitude, output, scratch);
 	}
 	else {
-		fixed::BandLimitedTableOscillator osc{bands, phasor.phase(), phasor.increment(), selection_increment};
+		auto osc = dsp::Mono<fixed::BandLimitedTableOscillator>{
+		    {.bands = &bands, .increment = phasor.increment(), .selection_increment = selection_increment}};
+		osc.on<&fixed::BandLimitedTableOscillator::seek>(phasor.phase());
 		render_through_vca(
-		    osc, [&] { return fixed::Amplitude{amplitude}; }, Standalone::Direct, apply_amplitude, output, scratch);
+		    osc, [&] { return dsp::Mono<fixed::Amplitude>{fixed::Amplitude::of(amplitude)}; }, Standalone::Direct,
+		    apply_amplitude, output, scratch);
 	}
 }
 
@@ -223,23 +229,26 @@ void render_perfect_pulse(Ramp amplitude, uint32_t pulse_width, UQ<32> band_sele
 	const UQ<32> phase = scale_shr_floor<1>(phasor.phase());
 	const UQ<32> increment = scale_shr_floor<1>(phasor.increment());
 	// The band ladder picks a band from the increment's word
-	fixed::PulseOscillator pulse{fixed::square_bandlimited_table().select(band_select.raw()), phase, increment,
-	                             phase_offset};
+	const fixed::PulseOscillator::Settings pulse_settings{
+	    .table = fixed::square_bandlimited_table().select(band_select.raw()),
+	    .increment = increment,
+	    .phase_offset = phase_offset};
 	if (sync) {
 		std::span<dsp::Q<31>> dst = apply_amplitude ? scratch : output;
-		fixed::SyncedOscillator osc{pulse, phase, increment,
-		                            fixed::Resetter{.phase = sync->phase(), .phase_increment = sync->increment()},
-		                            retrigger};
+		fixed::SyncedOscillator<fixed::PulseOscillator> osc{
+		    pulse_settings, phase, increment,
+		    fixed::Resetter{.phase = sync->phase(), .phase_increment = sync->increment()}, retrigger};
 		osc.render_block(dst);
 		phasor.seek(scale_shl_wrap<1>(osc.phase()));
 		mix_through_vca(amplitude, output, scratch);
 	}
-	else if (apply_amplitude) {
-		pulse.render_block(scratch);
-		mix_through_vca(amplitude, output, scratch);
-	}
 	else {
-		pulse.render_block(output);
+		auto pulse = dsp::Mono<fixed::PulseOscillator>{pulse_settings};
+		pulse.on<&fixed::PulseOscillator::seek>(phase);
+		pulse.render_block(apply_amplitude ? scratch : output);
+		if (apply_amplitude) {
+			mix_through_vca(amplitude, output, scratch);
+		}
 	}
 }
 

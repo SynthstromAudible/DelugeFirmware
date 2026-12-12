@@ -17,8 +17,8 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/generator.h" // Buffer
 #include "dsp/core/phasor.h"
+#include "dsp/core/types.h"           // Buffer
 #include "dsp/fixed/osc/sine_table.h" // kSineTable
 #include "dsp/fixed/sync/resetter.h"  // resetter_reciprocal
 #include <cstddef>

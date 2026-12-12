@@ -38,9 +38,8 @@ namespace deluge::dsp::fixed {
 /// The amplitude is Q31, **pre-incremented** each sample (`amplitude += increment; out = mac(...)`), wrapping. The
 /// product of the Q31 wave and amplitude is Q30, accumulated into the mix as it comes: the mix is in whatever format
 /// the voice sums at, read as Q30 for the accumulate. It is a plain
-/// @ref block_mixer with no vptr; the arithmetic is per sample, but it keeps a hand-written block loop rather than a
-/// scalar `render(raw, mix)` under the @ref Mixer mixin.
-/// @todo Give it a scalar `render` under the @ref Mixer mixin.
+/// @ref block_mixer with no vptr; the arithmetic is per sample, but it keeps a hand-written block loop.
+/// @todo Make it a mixer kernel, as @ref Amplitude is.
 class CrudeAmplitude {
 	Q<31> amplitude_;
 	Q<31> increment_;

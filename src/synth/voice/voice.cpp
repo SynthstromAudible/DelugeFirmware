@@ -18,6 +18,7 @@
 #include "synth/voice/voice.h"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/mono.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
 #include "dsp/fixed/sample_format.h"
@@ -453,8 +454,9 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	if (did_stereo_temp_buffer) {
 		const std::span<dsp::Q<31>> stereo{osc_buffer, osc_buffer + (num_samples << 1)};
 		if (matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values) > Q<31>{}) {
-			dsp::fixed::Wavefolder{matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}.render_block(
-			    stereo, stereo);
+			dsp::Mono<dsp::fixed::Wavefolder>{
+			    {.amount = matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}}
+			    .render_block(stereo, stereo);
 		}
 		filter_set_.render_stereo(stereo, args.filter_scratch, *noise_);
 		if (cfg.clipping_amount == 0u) {
@@ -468,8 +470,9 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 		const std::span<dsp::Q<31>> mono{osc_buffer, osc_buffer + num_samples};
 		// wavefolding pre filter
 		if (matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values) > Q<31>{}) {
-			dsp::fixed::Wavefolder{matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}.render_block(
-			    mono, mono);
+			dsp::Mono<dsp::fixed::Wavefolder>{
+			    {.amount = matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}}
+			    .render_block(mono, mono);
 		}
 		filter_set_.render_mono(mono, args.filter_scratch, *noise_);
 		if (cfg.clipping_amount == 0u) {

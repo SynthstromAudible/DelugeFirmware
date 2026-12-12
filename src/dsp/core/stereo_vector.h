@@ -30,7 +30,7 @@ namespace deluge::dsp {
 
 /// @brief A vector's worth of stereo frames, one Q31 vector per channel.
 /// @details The SIMD stereo form of a @ref StereoSample component: its `render` takes and returns a
-/// StereoVector, and the mixins fill a block of interleaved frames from it, de-interleaving on load and
+/// StereoVector, and Mono's loop fills a block of interleaved frames from it, de-interleaving on load and
 /// re-interleaving on store. Lane `i` of @ref l and of @ref r belong to the same frame.
 struct StereoVector {
 	QVec<31> l; ///< The left channel of each frame.

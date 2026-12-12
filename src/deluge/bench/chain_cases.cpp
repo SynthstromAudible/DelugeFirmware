@@ -73,14 +73,12 @@ void release(effects::ChainCore& core) {
 	core.delay().finish(off);
 }
 
-/// @brief The hand-overs an owner makes when its settings take effect: the mod FX's ring and the delay's slot.
+/// @brief The hand-overs an owner makes when its settings take effect: the mod FX's ring, the granular's blocks (none,
+/// for the rig's chorus) and the delay's slot.
 void hand_over(effects::ChainCore& core) {
-	effects::RingChange ring = core.mod_fx().prepare(rig.settings.mod_fx.type);
-	core.mod_fx().commit(rig.settings.mod_fx.type, ring);
-	core.mod_fx().finish(ring);
-	effects::DelayChange delay = core.delay().prepare(rig.settings.delay.type);
-	core.delay().commit(rig.settings.delay.type, delay);
-	core.delay().finish(delay);
+	effects::CoreChange change = core.prepare(rig.settings);
+	core.commit(rig.settings, change);
+	core.finish(change);
 }
 
 /// @return The mod FX, EQ and delay inputs, the delay's working state set up on @p core's delay as an owner sets it

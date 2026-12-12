@@ -401,6 +401,36 @@ describe chain_tails("a chain's effect tails", ${
 		expect(core.has_tail(ModFXType::CHORUS)).to_equal(true);
 	});
 });
+
+describe chain_transaction("the chain core's type-change transaction", ${
+	it("holds what each transaction's types need and nothing else", _ {
+		DelayArena arena{cw::kArenaMemory};
+		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		ChainCore& core = section.core();
+		const auto take = [&](ModFXType mod_fx, DelayType delay) {
+			EffectStates next{};
+			next.mod_fx.type = mod_fx;
+			next.delay.type = delay;
+			CoreChange change = core.prepare(next);
+			core.commit(next, change);
+			core.finish(change);
+		};
+
+		take(ModFXType::GRAIN, DelayType::ANALOG);
+		expect(core.granular().holdsRing()).to_equal(true);
+		expect(core.delay().counted()).to_equal(true);
+
+		take(ModFXType::CHORUS, DelayType::OFF);
+		expect(core.mod_fx().holdsRing()).to_equal(true);
+		expect(core.granular().holdsRing()).to_equal(false);
+		expect(core.delay().counted()).to_equal(false);
+
+		take(ModFXType::NONE, DelayType::OFF);
+		expect(core.mod_fx().holdsRing()).to_equal(false);
+		expect(core.granular().holdsRing()).to_equal(false);
+		expect(core.delay().counted()).to_equal(false);
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(chain_runtime_spec, chain_runtime, chain_tails)
+DELUGE_SPEC(chain_runtime_spec, chain_runtime, chain_tails, chain_transaction)

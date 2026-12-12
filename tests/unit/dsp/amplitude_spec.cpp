@@ -23,6 +23,7 @@
 // function (which rounds the block up to whole vectors) at -m32 and -m64.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "raw_words.h"
 #include <arm_neon.h>
@@ -31,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -55,10 +57,29 @@ public:
 } // namespace reference
 
 namespace {
+using deluge::dsp::EmptyBlock;
+using deluge::dsp::Mono;
 using deluge::dsp::Q;
 using deluge::dsp::QVec;
 using deluge::dsp::typed_view;
 using deluge::dsp::fixed::Amplitude;
+
+/// The settings for a ramp from @p amplitude rising by @p increment per sample, Q31 raw.
+Amplitude::Settings settings(int32_t amplitude, int32_t increment) {
+	return {.amplitude = Q<31>::from_raw(amplitude), .increment = Q<31>::from_raw(increment)};
+}
+
+/// The kernel stepped a vector at a time, as a block's loop steps it after one prepare.
+struct Vca {
+	Amplitude::Coefficients c;
+	Amplitude::State s{};
+
+	Vca(Q<31> amplitude, Q<31> increment)
+	    : c{Amplitude::coefficients({.amplitude = amplitude, .increment = increment})} {
+		std::ignore = Amplitude::prepare(c, s, 4);
+	}
+	QVec<31> render(QVec<31> raw, QVec<31> mix) { return Amplitude::step(c, EmptyBlock{}, s, raw, mix); }
+};
 
 std::uint32_t xorshift(std::uint32_t& s) {
 	s ^= s << 13;
@@ -76,7 +97,7 @@ std::size_t reference_mismatches() {
 	for (int k = 0; k < (1 << 12); ++k) {
 		const auto amplitude = static_cast<int32_t>(xorshift(s)) >> 1;
 		const int32_t increment = k % 4 == 0 ? 0 : static_cast<int32_t>(xorshift(s)) >> 7;
-		Amplitude vca{Q<31>::from_raw(amplitude), Q<31>::from_raw(increment)};
+		Vca vca{Q<31>::from_raw(amplitude), Q<31>::from_raw(increment)};
 		reference::Amplitude expected{amplitude, increment};
 		for (int block = 0; block < 4; ++block) {
 			std::array<int32_t, 4> raw{};
@@ -104,7 +125,7 @@ std::size_t reference_mismatches() {
 
 // Apply a fresh VCA to one broadcast 4-lane vector: out = (raw * amp) + mix.
 int32x4_t applyOnce(int32_t amplitude, int32_t increment, int32_t raw, int32_t mix) {
-	Amplitude vca{Q<31>::from_raw(amplitude), Q<31>::from_raw(increment)};
+	Vca vca{Q<31>::from_raw(amplitude), Q<31>::from_raw(increment)};
 	return vca.render(QVec<31>::from_raw(Argon<int32_t>{raw}), QVec<31>::from_raw(Argon<int32_t>{mix})).raw();
 }
 
@@ -116,7 +137,7 @@ constexpr std::array<int32_t, 7> kMix{0x01000000,  -0x02000000, 0x00ABCDEF, 0x10
 // A fresh VCA over the first n samples, mixed in place into the mix (as the voice calls it).
 std::vector<int32_t> mixBlock(int32_t amplitude, int32_t increment, std::size_t n) {
 	std::vector<int32_t> out(kMix.begin(), kMix.begin() + static_cast<std::ptrdiff_t>(n));
-	Amplitude vca{Q<31>::from_raw(amplitude), Q<31>::from_raw(increment)};
+	Mono<Amplitude> vca{settings(amplitude, increment)};
 	vca.render_block(typed_view(std::span{kRaw}.first(n)), typed_view(std::span{out}), typed_view(std::span{out}));
 	return out;
 }
@@ -183,6 +204,24 @@ describe amplitude_vca("deluge::dsp::fixed Amplitude (VCA mixer)", ${
 			expect(mixBlock(0x30000000 + (5 * 0x00400000), 0x00400000, 7))
 			    .to_equal(std::vector<int32_t>{432013311, -242221056, 70911698, -153092096, 198159755, 39393560,
 			                                   -216006656});
+		});
+		it("advances a whole vector on a partial block", _ {
+			Mono<Amplitude> vca{settings(0x20000000, 0x00800000)};
+			std::vector<int32_t> out(kMix.begin(), kMix.end());
+			vca.render_block(typed_view(std::span{kRaw}), typed_view(std::span{out}), typed_view(std::span{out}));
+			const Amplitude::Coefficients& c = vca.coefficients();
+			// Seven samples are two vector steps: the ramp stands two vectors' rise past its start
+			const int32_t start = c.start.raw().to_array()[0];
+			const int32_t rise = c.increment.raw().to_array()[0];
+			expect(vca.state().amplitude.raw().to_array()[0]).to_equal(start + (2 * rise));
+		});
+		it("starts each block's ramp at the settings' amplitude", _ {
+			Mono<Amplitude> vca{settings(0x30000000, 0x00400000)};
+			std::vector<int32_t> first(kMix.begin(), kMix.end());
+			std::vector<int32_t> second(kMix.begin(), kMix.end());
+			vca.render_block(typed_view(std::span{kRaw}), typed_view(std::span{first}), typed_view(std::span{first}));
+			vca.render_block(typed_view(std::span{kRaw}), typed_view(std::span{second}), typed_view(std::span{second}));
+			expect(second).to_equal(first);
 		});
 	});
 });

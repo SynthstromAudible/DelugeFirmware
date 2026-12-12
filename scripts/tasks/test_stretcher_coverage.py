@@ -5,6 +5,7 @@ Run directly with:
     python3 scripts/tasks/test_stretcher_coverage.py
 """
 
+import re
 import sys
 import tempfile
 import types
@@ -82,6 +83,20 @@ class ScopeTest(unittest.TestCase):
         for key in sc.SCOPE:
             with self.subTest(key=key):
                 self.assertTrue((root / key).is_file())
+
+    def test_every_prefix_names_a_function_its_file_defines(self):
+        # A prefix whose function went is matched by nothing, and the report drops it without a word.
+        root = Path(__file__).resolve().parents[2]
+        for key, prefixes in sc.SCOPE.items():
+            if prefixes is None:
+                continue
+            source = (root / key).read_text()
+            for prefix in prefixes:
+                name = prefix.rsplit("::", 1)[-1].removesuffix("(")
+                with self.subTest(key=key, prefix=prefix):
+                    self.assertRegex(
+                        source, rf"(?m)^\S[^;\n]*\b{re.escape(name)}\([^;]*$"
+                    )
 
 
 class SeamsTest(unittest.TestCase):

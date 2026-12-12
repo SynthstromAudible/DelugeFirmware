@@ -52,7 +52,7 @@ struct StereoSample { q31 l, r; };                     // one interleaved frame
   library, for one) needs no Argon on its include path. The SIMD stereo form,
   `StereoVector`, lives in `core/stereo_vector.h`.
 
-## Layer 2: concepts, mixins and dispatch (`core/`)
+## Layer 2: concepts and dispatch (`core/`)
 
 ### Concepts (`core/concepts.h`)
 
@@ -83,90 +83,47 @@ The `sample_*` concepts take `value_type` (`q31`), so a SIMD component, whose
 `render` takes and returns a `QVec<F>` (four `Q<F>` lanes), satisfies only the `block_*` concept and
 is asserted against that. Vector-aware `sample_*` concepts are a follow-up.
 
-### Mixins (`core/generator.h`, `core/processor.h`, `core/mixer.h`)
+### Components are kernels
 
-**New components are kernels.** Every new component, and every component a
-rewrite moves, is written as a kernel and wrapped by `Mono`, `Stereo` or
-`Control` (see [Kernels](#kernels-corekernelh-coremodeh)). The mixins described
-here remain for the existing oscillators, `Amplitude` and `Wavefolder` until they move onto
-kernels (see [Remaining work](#remaining-work)); no new component uses them. The
-in-place and inlining rules below bind the wrappers in the same way, and so does
-the tail rule, with one difference: a wrapper running a kernel that declares
-`kPartialStepAdvancesByCount` advances its state on the partial step by the
-active-lane count, not by a whole vector (see
-[The partial step](#the-partial-step)).
-
-`Generator<D, T>`, `Processor<D, T>` and `Mixer<D, T>` are **non-virtual CRTP
-mixins**: they add no vptr and no state. Each supplies `render_block` from the
-component's `render`. The component writes only `render`, `[[gnu::always_inline]]`,
-and the mixin picks the path from `render`'s signature. A component never names
-a path.
-
-| `render` takes and returns | Path | Fill |
-|---|---|---|
-| `Argon<T>` (arithmetic `T`) | SIMD | `argon::vectorize::for_each` |
-| `StereoVector` (`T` is `StereoSample`) | SIMD stereo | `argon::vectorize::for_each_interleaved<q31, 2>`: de-interleave on load, re-interleave on store (`vld2`/`vst2`) |
-| `T` (`q31`, `f32`, `StereoSample`) | scalar | a plain index loop over raw pointers |
+Every component is a kernel (see [Kernels](#kernels-corekernelh-coremodeh)),
+driven by `Mono`, `Stereo` or `Control`, or by `Linked`, `Poly` or `Bank` over
+them. A kernel writes only its arithmetic; the wrapper's loop picks the path
+(scalar, SIMD, SIMD stereo) from the kernel's `step_type`, and its block call is
+not virtual. There are no CRTP mixins and no virtual block interfaces: a
+component chosen at runtime is a `std::variant` of concrete ones, or a kernel's
+modes (see [Modes](#modes)).
 
 **Everything per sample is `[[gnu::always_inline]]`.** The app's translation
 units inline only the cheapest calls, at an inline threshold of 5 at compile time
 and at the ThinLTO link (`CMakeLists.txt`), so a function above that stays a
-call unless it is `always_inline`. The mixins are header templates instantiated in those
+call unless it is `always_inline`. The wrappers are header templates instantiated in those
 translation units, so the DSP library's own `-finline-functions` does not reach
-them. The mixins' per-step lambdas are therefore `[[gnu::always_inline]]` and
-their scalar path is a plain loop with no library calls in it, and every
-function a component calls per sample or per vector (its `render`, the
+them. Every function a kernel calls per sample or per vector (its `step`, the
 `Phasor` accessors, `dsp::constexpr_for` and its lane lambdas, the noise
-step) is `[[gnu::always_inline]]` as well. Code that runs once per block needs
+step) is therefore `[[gnu::always_inline]]`. Code that runs once per block needs
 no attribute.
 
-**The tail rule.** `render_block` writes every sample of the block, whatever its
-length. On the SIMD paths a block that is not a lane multiple ends with one
-partial step:
-- `Generator` calls `render()` once more and stores only the lanes inside the
-  block, so `render()` runs exactly `ceil(size / lanes)` times and a generator's
-  state advances by whole vectors, the partial one included.
-- `Processor` and `Mixer` load the lanes past the end as zero, run them through
-  `render` with the rest, and do not store them. A stateful SIMD processor or
-  mixer therefore advances once on the partial step; an owner that keeps one
-  across blocks accounts for that (the VCA, `Amplitude`, is built per block).
-
-Argon's `for_each` and `for_each_interleaved` keep the partial step's data in the
-vector registers on NEON: the tail is a predicated load and store, with no
-transfer of lanes to core registers.
+**The tail rule.** A wrapper writes every sample of the block, whatever its
+length; a block that is not a lane multiple ends with one partial step (see
+[The partial step](#the-partial-step)).
 
 **In place.** Each step loads before it stores, so a processor's `in` and `out`,
-or a mixer's `out` and either input, may be the same buffer. The app calls
+or a mixer's `out` and either input, may be the same buffer. The voice calls
 `render_block(in, out)` with `in` and `out` the same buffer; every path gives the
 same result in place as out of place.
 
-**Writing `render_block` directly.** The existing components that write
-`render_block` themselves do so because their arithmetic is not per sample:
-irregular sync windows (`SyncedOscillator`, `WavetableSyncOscillator`) and
-wavetable cycle chunks (`WavetableOscillator`). Such a component satisfies only
-the `block_*` concept and follows the same tail and in-place rules. In new code,
-arithmetic that is per sample or per vector is a kernel's `step`, and
-arithmetic that reads a whole block, shapes it and writes it back (the delay's
-tape I/O) is a staged kernel's `process`; neither is a hand-written
-`render_block`.
+**Writing `render_block` directly.** The components that write `render_block`
+themselves do so because their arithmetic is not per sample: irregular sync
+windows (`SyncedOscillator`, `WavetableSyncOscillator`) and wavetable cycle chunks
+(`WavetableOscillator`). Such a component satisfies only the `block_*` concept
+and follows the same tail and in-place rules. Arithmetic that is per sample or
+per vector is a kernel's `step`, and arithmetic that reads a whole block, shapes
+it and writes it back (the delay's tape I/O) is a staged kernel's `process`;
+neither is a hand-written `render_block`.
 
 The crude oscillators and `CrudeAmplitude` are per-sample arithmetic that still
-carries hand-written block loops; they move onto kernels with the rest of the
-mixin components, and they are not a precedent.
-
-### Runtime selection (`core/as_block.h`)
-
-`BlockGenerator<T>`, `BlockProcessor<T>` and `BlockMixer<T>` are the virtual
-block interfaces, for a component chosen at runtime. **`AsBlock<C>` is the only
-route to them**: it holds a concrete component by value and implements the
-interface its `block_*` concept names. The block call is virtual; everything
-inside it stays inlined, so the virtual cost is paid once per block (32 to 128
-samples), never per sample.
-
-No component inherits a virtual interface. The synth's oscillator shapes
-(`src/synth/sources/va/va_shapes.cpp`) instantiate components statically;
-no oscillator registry exists yet; when it does, it will be the first user of
-`AsBlock`.
+carries hand-written block loops; they move onto kernels next, and they are not
+a precedent.
 
 ## Kernels (`core/kernel.h`, `core/mode.h`)
 
@@ -1337,8 +1294,7 @@ overloads it on non-const `Coefficients`.
 - **SIMD stereo.** A stereo kernel whose `step_type` is `StereoVector` (one
   `QVec<31>` per channel, lane `i` of each the same frame) gets NEON's
   interleaved loads and stores from `Mono`'s loop, so its arithmetic runs on
-  whole channel vectors with no shuffles. The existing mixin components get the
-  same from the mixins when their `render` takes and returns `StereoVector`.
+  whole channel vectors with no shuffles.
 
 ## Noise (`fixed/noise/`)
 
@@ -2390,17 +2346,16 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
 
 ## Remaining work
 
-- **The mixin→kernel move.** The oscillators, `Amplitude` and `Wavefolder`, and the crude
-  oscillators and `CrudeAmplitude` with their hand-written loops, move onto
-  kernels wrapped by `Mono`. The `Generator`, `Processor` and `Mixer` mixins go
-  once nothing uses them.
+- **The crude components.** The table and pulse oscillators, `Amplitude` and
+  `Wavefolder` are kernels, and the mixins are gone (done). The crude oscillators
+  and `CrudeAmplitude`, with their hand-written loops, move onto kernels wrapped
+  by `Mono` next.
 - **The rest of the kernel form.** Not implemented yet: `U` (the unroll factor
   of the wrappers' loops; stateful vector kernels opt in with `split`/`merge`,
   checked bit-exact against U = 1). `U` is chosen from device cycle-per-sample
   measurements, as each `Linked` use's N is.
 - **The oscillator registry.** The `OscType` choice becomes a block-level
-  registry composing generator, band selection, sync and `Amplitude` behind
-  `AsBlock`.
+  registry composing generator, band selection, sync and `Amplitude`.
 - **Vector-aware `sample_*` concepts**, so SIMD components satisfy the composite
   concepts.
 - **The voicing split.** When an L1 engine plays the modal resonator, the string, the
@@ -2647,7 +2602,7 @@ gates:
   comes in as the block's Context or a `Cong&`, never from a global.)
 - Is a block-rate signal a control kernel, and are its events functions on its
   State?
-- Is there a hand-written `render_block` (or a new mixin `render`) where a kernel
+- Is there a hand-written `render_block` where a kernel
   belongs? Per-sample or per-vector arithmetic is a kernel's `step`, and
   block-staged arithmetic (the delay's tape I/O) a staged kernel's `process`,
   wrapped by `Mono` or `Stereo`, and a block-rate signal a control kernel's
@@ -2677,10 +2632,10 @@ gates:
   app's inliner judges them cheap enough. An Argon load that
   returns a `std::array` of vectors (an interleaved stereo load) goes through
   `detail::to_stereo` (`core/stereo_vector.h`), a `__builtin_bit_cast`, as
-  `Mono` and the mixins do; any other such result is bit-cast the same way. A
+  `Mono` does; any other such result is bit-cast the same way. A
   kernel's own arrays (taps, a history, a window) are `std::array`s, read by
   subscript or through a pointer taken once per step.
-- Is every function on the per-sample path, the wrapper and mixin glue included,
+- Is every function on the per-sample path, the wrapper glue included,
   `[[gnu::always_inline]]`? The app's translation units inline only
   the cheapest calls, so anything else can be an out-of-line call per sample
   or per vector in the shipping image.

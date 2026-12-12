@@ -22,7 +22,9 @@
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/constexpr_for.h"
+#include "dsp/core/phasor.h"
 #include "dsp/fixed/osc/table_oscillator.h"
+#include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <arm_neon.h>
 #include <array>
@@ -75,6 +77,9 @@ public:
 namespace {
 using deluge::dsp::fixed::Table;
 using deluge::dsp::fixed::TableOscillator;
+using oscillator_kernels::at_phase;
+using oscillator_kernels::next;
+using oscillator_kernels::step;
 
 // magnitude 2 -> index = phase >> 30, in [0, 4); reads entry + neighbour, so an 8-entry
 // table is comfortably in bounds.
@@ -111,10 +116,10 @@ std::size_t reference_mismatches() {
 	for (int k = 0; k < (1 << 10); ++k) {
 		const uint32_t phase = xorshift(s);
 		const uint32_t increment = xorshift(s) >> (k % 8);
-		TableOscillator osc{Table{table, 8}, uq(phase), uq(increment)};
+		auto osc = at_phase<TableOscillator>({.table = Table{table, 8}, .increment = uq(increment)}, uq(phase));
 		reference::TableOscillator expected{Table{table, 8}, phase, increment};
 		for (int block = 0; block < 4; ++block) {
-			const auto got = osc.render().raw().to_array();
+			const auto got = next<4>(osc);
 			const auto want = expected.render().to_array();
 			for (std::size_t i = 0; i < 4; ++i) {
 				bad += got[i] != want[i] ? 1 : 0;
@@ -136,39 +141,31 @@ describe table_oscillator("deluge::dsp::fixed TableOscillator", ${
 			// value1 == value2 -> difference 0 -> output is exactly value << 16.
 			std::array<int16_t, 8> table{};
 			table.fill(0x0123);
-			TableOscillator osc{Table{table, kMag}, uq(0u), uq(kInc)};
-			int32x4_t out = osc.render().raw();
-			expect(vgetq_lane_s32(out, 0)).to_equal(0x01230000);
-			expect(vgetq_lane_s32(out, 1)).to_equal(0x01230000);
-			expect(vgetq_lane_s32(out, 2)).to_equal(0x01230000);
-			expect(vgetq_lane_s32(out, 3)).to_equal(0x01230000);
+			auto osc = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc)}, uq(0u));
+			expect(next<4>(osc)).to_equal(std::array<int32_t, 4>{0x01230000, 0x01230000, 0x01230000, 0x01230000});
 		});
 	});
 
 	context("a rising ramp table", _ {
 		it("interpolates within the table's value range", _ {
 			std::array<int16_t, 8> table{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
-			TableOscillator osc{Table{table, kMag}, uq(0u), uq(kInc)};
-			int32x4_t out = osc.render().raw();
-			expect(vgetq_lane_s32(out, 0)).to_be_between(int32_t{0}, int32_t{7000} << 16);
-			expect(vgetq_lane_s32(out, 3)).to_be_between(int32_t{0}, int32_t{7000} << 16);
+			auto osc = at_phase<TableOscillator>({.table = Table{table, kMag}, .increment = uq(kInc)}, uq(0u));
+			const auto out = next<4>(osc);
+			expect(out[0]).to_be_between(int32_t{0}, int32_t{7000} << 16);
+			expect(out[3]).to_be_between(int32_t{0}, int32_t{7000} << 16);
 		});
 	});
 
 	context("render_block", _ {
-		it("fills the buffer with the same samples render() produces", _ {
+		it("fills the buffer with the samples the kernel's step produces", _ {
 			std::array<int16_t, 8> table{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
+			const TableOscillator::Settings settings{.table = Table{table, kMag}, .increment = uq(kInc)};
 
-			TableOscillator a{Table{table, kMag}, uq(0u), uq(kInc)};
-			int32x4_t expected = a.render().raw();
+			TableOscillator::State state{};
+			const auto expected = step<TableOscillator>(settings, state);
 
-			TableOscillator b{Table{table, kMag}, uq(0u), uq(kInc)};
-			std::array<int32_t, 4> buf{};
-			b.render_block(deluge::dsp::typed_view(std::span{buf}));
-
-			expect(buf[0]).to_equal(vgetq_lane_s32(expected, 0));
-			expect(buf[1]).to_equal(vgetq_lane_s32(expected, 1));
-			expect(buf[3]).to_equal(vgetq_lane_s32(expected, 3));
+			auto osc = at_phase<TableOscillator>(settings, uq(0u));
+			expect(next<4>(osc)).to_equal(expected);
 		});
 	});
 });

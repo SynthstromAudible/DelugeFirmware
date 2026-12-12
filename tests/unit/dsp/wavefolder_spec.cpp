@@ -1,5 +1,6 @@
 #include "dsp/core/buffer_view.h"
-#include "dsp/core/concepts.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/mono.h"
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/shaping/wavefolder.h"
 #include "reference_wavefold.h"
@@ -13,10 +14,15 @@
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;
 
-static_assert(processor<Wavefolder>);
+static_assert(processor_kernel<Wavefolder>);
 static_assert(!std::is_polymorphic_v<Wavefolder>);
 
 namespace {
+/// The folder for @p amount, Q31 raw.
+Mono<Wavefolder> folder_at(int32_t amount) {
+	return Mono<Wavefolder>{Wavefolder::Settings{.amount = Q<31>::from_raw(amount)}};
+}
+
 /// A block of full-range noise, so every fold region is visited.
 std::vector<int32_t> noise_block(uint32_t seed, std::size_t n) {
 	SeededNoise noise{seed};
@@ -36,7 +42,7 @@ describe wavefolder("the wavefolder", ${
 			auto expected = noise_block(9 + static_cast<uint32_t>(amount), 257);
 			auto actual = expected;
 			reference_wavefold::foldBufferPolyApproximation(expected.data(), expected.data() + expected.size(), amount);
-			Wavefolder{Q<31>::from_raw(amount)}.render_block(typed_view(std::span{actual}), typed_view(std::span{actual}));
+			folder_at(amount).render_block(typed_view(std::span{actual}), typed_view(std::span{actual}));
 			mismatches += expected != actual ? 1 : 0;
 		}
 		expect(mismatches).to_equal(0);
@@ -45,7 +51,7 @@ describe wavefolder("the wavefolder", ${
 	it("renders a block as it renders each sample", _ {
 		const auto in = noise_block(3, 64);
 		std::vector<int32_t> block(64);
-		Wavefolder folder{Q<31>::from_raw(0x30000000)};
+		Mono<Wavefolder> folder = folder_at(0x30000000);
 		folder.render_block(typed_view(std::span{in}), typed_view(std::span{block}));
 		int32_t mismatches = 0;
 		for (std::size_t i = 0; i < in.size(); i++) {
@@ -55,7 +61,16 @@ describe wavefolder("the wavefolder", ${
 	});
 
 	it("folds silence to silence", _ {
-		expect(Wavefolder{Q<31>::from_raw(0x40000000)}.render(Q<31>{}).raw()).to_equal(0);
+		expect(folder_at(0x40000000).render(Q<31>{}).raw()).to_equal(0);
+	});
+
+	it("folds every sample of an odd-length stereo block in place", _ {
+		// Seven interleaved frames, as the voice hands its stereo buffer over: fourteen samples
+		auto expected = noise_block(21, 14);
+		auto actual = expected;
+		reference_wavefold::foldBufferPolyApproximation(expected.data(), expected.data() + expected.size(), 0x30000000);
+		folder_at(0x30000000).render_block(typed_view(std::span{actual}), typed_view(std::span{actual}));
+		expect(actual).to_equal(expected);
 	});
 });
 // clang-format on

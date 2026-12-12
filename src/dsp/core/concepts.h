@@ -24,9 +24,9 @@
 /// @brief The component concepts: generator, processor, mixer, control generator.
 ///
 /// These describe the *static* interface a component exposes — a per-sample/vector
-/// `render(...)` (the inlined hot path) and a block `render_block(...)`. Runtime
-/// selection is done through the separate virtual block interfaces (BlockGenerator /
-/// BlockProcessor / BlockMixer), which a component reaches only through AsBlock.
+/// `render(...)` (the inlined hot path) and a block `render_block(...)`. A DSP component is a kernel
+/// (dsp/core/kernel.h), driven by Mono, Linked, Poly or Bank; these concepts describe what such a driver,
+/// or a hand-written block component, offers its caller.
 namespace deluge::dsp {
 
 /// @brief Fills a block of samples it generates itself (e.g. an oscillator).

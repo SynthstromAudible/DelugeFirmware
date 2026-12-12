@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts/tasks"))
 # own files: the stretcher, the time-stretch and sample-read components, the port and the read lease), else the
 # prefixes of the demangled names of the app's functions that drive them: those that call into the stretcher or the read
 # head, branch on whether a voice has a stretcher, or keep the hop budget and the culling bypass a hop sets
-# (renderAudio and renderAudioForStemExport start the budget's routine; setDireness passes bypassCulling to cullVoices).
+# (renderWindow starts the budget's routine and stepWindow drives it; setDireness passes bypassCulling to cullVoices).
 SCOPE: dict[str, tuple[str, ...] | None] = {
     "src/synth/sources/sample/sample_stretcher.h": None,
     "src/synth/sources/sample/sample_stretcher.cpp": None,
@@ -93,8 +93,8 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
     "src/deluge/processing/engines/audio_engine.cpp": (
         "AudioEngine::solicitStretcher(",
         "AudioEngine::stretcherUnassigned(",
-        "AudioEngine::renderAudio(",
-        "AudioEngine::renderAudioForStemExport(",
+        "AudioEngine::(anonymous namespace)::renderWindow(",
+        "AudioEngine::(anonymous namespace)::stepWindow(",
         "AudioEngine::setDireness(",
         "AudioEngine::cullVoices(",
     ),
