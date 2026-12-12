@@ -280,6 +280,9 @@ expressionParam:
 	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
 
 	// Only an edit creates a CC the clip lacks: looking one up to show it, or to find out about it, creates nothing.
+	// A linked edit of a CC this clip lacks creates it in every clip sharing the output, once all of them have room
+	// (Output::linkedEditCreatesRoute()), so a control doesn't create it here first: a refused edit would leave it in
+	// this clip only.
 	return summary->paramCollection->getAutoParamFromId(modelStackWithParamId, allowCreation);
 }
 

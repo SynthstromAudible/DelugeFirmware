@@ -23,6 +23,7 @@
 class InstrumentClip;
 class Song;
 class ModelStack;
+class PatchingReservation;
 
 class Consequence {
 public:
@@ -33,6 +34,7 @@ public:
 		NOTE_ARRAY_CHANGE = 4,
 		CLIP_VALUE_CHANGE = 5,
 		RESET_PARAM_ENTRY = 6,
+		PRESET_PARAM_CHANGE = 7,
 	};
 
 	Consequence();
@@ -43,6 +45,12 @@ public:
 	// Once every consequence of its action has reverted in that direction, e.g. to update state derived from several
 	// of them, as the tempo clock is from the tempo's value and curve.
 	virtual void actionReverted(TimeType /*time*/, ModelStack* /*modelStack*/) {}
+	// Called for every consequence of an action before any reverts: reserves the patching of each patch cable set
+	// the revert will add a route to or delete one from, so no revert of the action fails midway for that memory.
+	// TOO_MANY_PATCH_CABLES without a cable slot for a route it restores, and INSUFFICIENT_RAM without the memory.
+	virtual Error reservePatching(TimeType /*time*/, ModelStack* /*modelStack*/, PatchingReservation& /*reservation*/) {
+		return Error::NONE;
+	}
 	Consequence* next;
 	uint8_t type;
 };

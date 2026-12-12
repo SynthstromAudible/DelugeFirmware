@@ -6,7 +6,8 @@ A test's CC or pitch bend enters where the MIDI engine hands it to the firmware,
 `PlaybackHandler::midiCCReceived()` or `pitchBendReceived()`, and everything from there to the parameter is the
 firmware's code.
 
-They cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
+The parameter tests (`../parameters`) send the same input to a synth, for what it does to the parameters. These
+cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
 in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
@@ -44,7 +45,7 @@ unnoticed.
 | `MidiFollowRecordsArrangementAutomationIntoTheTake` | A CC MIDI Follow sends during arrangement recording records into the take, not the session clip |
 | `AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan` | Each waiting MIDI Follow message starts from where the last left the parameter |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
-| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
+| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
@@ -67,6 +68,11 @@ unnoticed.
 | `AMidiFollowTrackMuteIsntRepeatedForAnEditWhichWaited` | A Track channel's mute toggles its clip once |
 | `AMidiFollowTrackSoloIsntRepeatedForAnEditWhichWaited` | A Track channel's solo is done once |
 | `AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers` | A clip added to the arrangement during a song's write leaves the others' positions as they're written |
+| `ANewInstrumentsParametersAreBoundToItsBaselines` | A new synth's, kit's, drum's and audio output's parameters are bound to their owner's baselines |
+| `ADeletedKitRowsDrumGetsItsParametersBack` | A kit row is deleted; a row given the drum again gets its parameters back from the song's backups |
+| `ARowInAnotherClipIsBoundToTheSameDrum` | A second kit clip's row for the same drum is bound to it, and with Track Link follows its knob |
+| `AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft` | A clip is deleted from the song view; a new clip of the synth takes what it left |
+| `AnInstrumentIsReplacedInASongWhichGoesOn` | A new synth replaces the song's; the track keeps its learned knob and its Track Link |
 
 The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
 for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one
@@ -183,6 +189,13 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
 
 ## What isn't covered
 
+- Deleting an instrument's last clip, which removes the instrument from the song or puts it away (hibernation),
+  and bringing one back. The tests delete a kit row, a second clip, and replace a synth.
+- Three of the calls which bind parameters to their owner's baselines can't be told apart by these tests: in
+  `Song::backUpParamManager()`, in `Clip::solicitParamManager()` where it finds a backup, and in
+  `NoteRow::setDrum()`. Removing any one changes no result here, as the parameters arrive bound already: a binding
+  survives being moved to the backups and being cloned. Each would matter for parameters which arrive from another
+  owner, which no test here makes.
 - No audio is rendered and no note is played. The value tests read what rendering reads, before the DSP turns it
   into sound.
 - The conversions rendering does inline, which a test can't reach without the firmware moving each into a function

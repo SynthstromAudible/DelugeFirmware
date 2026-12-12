@@ -9,6 +9,7 @@ add_executable(ParameterTests
   midi_param_tests.cpp
   parameter_io_tests.cpp
   parameter_save_tests.cpp
+  track_link_tests.cpp
   parameter_control_value_tests.cpp
   param_render_values_tests.cpp
   ../../32bit_unit_tests/container/lazy_param_node_vector.cpp)

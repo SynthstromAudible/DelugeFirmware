@@ -16,7 +16,8 @@
  */
 
 // MIDI CCs and pitch bend as the MIDI engine hands them over, offered to the parameters they're learned to, and
-// held while a song is written (Output::SongWrite). Apart from the rest of the playback handler.
+// held while a song is written (Output::SongWrite). Apart from the rest of the playback handler, so that the host
+// tests build and run it.
 #include "definitions_cxx.hpp"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"

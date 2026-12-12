@@ -37,8 +37,11 @@
 #include "util/algorithm/quick_sorter.h"
 #include "util/d_stringbuf.h"
 #include "util/misc.h"
+#include <algorithm>
 #include <array>
+#include <span>
 #include <string.h>
+#include <utility>
 
 namespace params = deluge::modulation::params;
 
@@ -172,7 +175,166 @@ void PatchCableSet::refreshResolved() const {
 #endif
 }
 
-void PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStack) {
+namespace {
+// Destination tables of the max size we might need, or none if there isn't memory for both.
+bool allocateDestinations(std::array<Destination*, 2>& tables) {
+	for (auto& table : tables) {
+		table = static_cast<Destination*>(
+		    GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Destination) * (kMaxNumPatchCables + 1)));
+		if (table == nullptr) {
+			for (auto* allocated : tables) {
+				if (allocated != nullptr) {
+					delugeDealloc(allocated);
+				}
+			}
+			tables = {};
+			return false;
+		}
+	}
+	return true;
+}
+} // namespace
+
+PatchingReservation::PatchingReservation() : previous_(active), serial_(next_serial++) {
+	active = this;
+}
+
+PatchingReservation::~PatchingReservation() {
+	for (auto& entry : std::span(entries_, count_)) {
+		if (entry.installed) {
+			entry.set->fitReservedDestinations();
+		}
+		else {
+			for (auto* table : entry.tables) {
+				delugeDealloc(table);
+			}
+		}
+	}
+	if (entries_ != nullptr) {
+		delugeDealloc(entries_);
+	}
+	active = previous_;
+}
+
+bool PatchingReservation::add(PatchCableSet* set) {
+	if (find(set) != nullptr) {
+		return true;
+	}
+	if (count_ == capacity_) {
+		int32_t capacity = std::max(8_i32, capacity_ * 2);
+		auto* grown = static_cast<Entry*>(GeneralMemoryAllocator::get().allocLowSpeed(sizeof(Entry) * capacity));
+		if (grown == nullptr) {
+			return false;
+		}
+		std::copy_n(entries_, count_, grown);
+		if (entries_ != nullptr) {
+			delugeDealloc(entries_);
+		}
+		entries_ = grown;
+		capacity_ = capacity;
+	}
+	std::array<Destination*, 2> tables{};
+	if (!allocateDestinations(tables)) {
+		return false;
+	}
+	entries_[count_++] = {.set = set, .tables = tables, .installed = false, .routes = 0};
+	return true;
+}
+
+Error PatchingReservation::addRoute(PatchCableSet* set) {
+	Entry const* reserved = find(set);
+	if (set->numPatchCables + (reserved != nullptr ? reserved->routes : 0) >= kMaxNumPatchCables) {
+		return Error::TOO_MANY_PATCH_CABLES;
+	}
+	if (!add(set)) {
+		return Error::INSUFFICIENT_RAM;
+	}
+	++find(set)->routes;
+	return Error::NONE;
+}
+
+bool PatchingReservation::removeRoute(PatchCableSet* set) {
+	if (!add(set)) {
+		return false;
+	}
+	--find(set)->routes;
+	return true;
+}
+
+PatchingReservation::Entry* PatchingReservation::find(const PatchCableSet* set) {
+	for (PatchingReservation* reservation = active; reservation != nullptr; reservation = reservation->previous_) {
+		for (auto& entry : std::span(reservation->entries_, reservation->count_)) {
+			if (entry.set == set) {
+				return &entry;
+			}
+		}
+	}
+	return nullptr;
+}
+
+void PatchCableSet::fitReservedDestinations() {
+	for (auto& table : destinations) {
+		if (table == nullptr) {
+			continue;
+		}
+		int32_t count = 0;
+		while (table[count].sources != 0) {
+			++count;
+		}
+		if (count == 0) {
+			delugeDealloc(table);
+			table = nullptr;
+		}
+		else if (count < kMaxNumPatchCables) {
+			GeneralMemoryAllocator::get().shortenRight(table, sizeof(Destination) * (count + 1));
+		}
+	}
+}
+
+namespace {
+// Cables patching can't use now, e.g. controlling the depth of a route a linked clear removed, aren't flagged as
+// automated, but keep their curves for when they're usable again. An edit of the clip's timeline changes theirs too.
+// One an edit flagged since, e.g. undoing the deletion of its automation, the flagged pass visits instead.
+template <typename Visit>
+void forEachDormantCurve(PatchCableSet& cables, uint32_t const* automated, Visit const& visit) {
+	for (int32_t c = cables.numUsablePatchCables; std::cmp_less(c, cables.numPatchCables); ++c) {
+		bool flagged = (automated[c >> 5] & (uint32_t{1} << (c & 31))) != 0;
+		if (!flagged && cables.patchCables[c].param.isAutomated()) {
+			visit(c);
+		}
+	}
+}
+} // namespace
+
+std::optional<Polarity> PatchCableSet::routePolarity(int32_t paramId) {
+	PatchSource source = PatchSource::NOT_AVAILABLE;
+	ParamDescriptor destination;
+	dissectParamId(paramId, &destination, &source);
+	uint8_t c = getPatchCableIndex(source, destination);
+	return c != 255 ? std::optional(patchCables[c].polarity) : std::nullopt;
+}
+
+bool PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStack, bool keepPatchingOnFailure) {
+	std::array<Destination*, 2> tables{};
+	// A reserved set takes its reserved tables, then rebuilds into them in place.
+	PatchingReservation::Entry* reserved = PatchingReservation::find(this);
+	bool in_place = reserved != nullptr && reserved->installed;
+	if (reserved != nullptr && !reserved->installed) {
+		tables = reserved->tables;
+		reserved->installed = true;
+	}
+	// Allocated first, so failing changes nothing; only valid while the usable cables keep their places.
+	else if (!in_place && keepPatchingOnFailure && !allocateDestinations(tables)) {
+		return false;
+	}
+	// The routes whose automation playback follows, by ID, as the cables move below.
+	std::array<int32_t, kMaxNumPatchCables> playing{};
+	int32_t num_playing = 0;
+	for (int32_t c = 0; std::cmp_less(c, numPatchCables); ++c) {
+		if ((modelStack->summary->whichParamsAreAutomated[c >> 5] & (uint32_t{1} << (c & 31))) != 0) {
+			playing.at(num_playing++) = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+		}
+	}
 	// Cables may have been added, moved or removed directly. Ramps are held by cable index.
 	storeHeldRamps();
 	parameterValuesChanged();
@@ -180,27 +342,18 @@ void PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStac
 		bindPresetValues(presetValues_);
 	}
 
-	// Deallocate any old memory
-	freeDestinationMemory(false);
-
-	// Allocate new memory - max size we might need
-	for (int32_t g = 0; g < 2; g++) {
-		destinations[g] =
-		    (Destination*)GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Destination) * (kMaxNumPatchCables + 1));
-
-		// If couldn't...
-		if (!destinations[g]) {
-
-			// If we'd got the first one successfully, deallocate it again
-			if (g == 1) {
-				delugeDealloc(destinations[0]);
-				destinations[0] = nullptr;
-			}
-
-			// And get out
-			return;
+	if (in_place) {
+		tables = {destinations[GLOBALITY_LOCAL], destinations[GLOBALITY_GLOBAL]};
+	}
+	else {
+		// Deallocate any old memory
+		freeDestinationMemory(false);
+		if (reserved == nullptr && !keepPatchingOnFailure && !allocateDestinations(tables)) {
+			return false;
 		}
 	}
+	destinations[GLOBALITY_LOCAL] = tables[GLOBALITY_LOCAL];
+	destinations[GLOBALITY_GLOBAL] = tables[GLOBALITY_GLOBAL];
 
 	int32_t numPotentiallyUsablePatchCables = numPatchCables;
 
@@ -299,6 +452,15 @@ goAgainWithoutIncrement:
 	// Finish stuff up, for each globality
 	for (int32_t globality = 0; globality < 2; globality++) {
 
+		// A reserved set keeps its full-size tables, empty or not, until the reservation ends.
+		if (reserved != nullptr) {
+			destinations[globality][numDestinations[globality]].sources = 0;
+			destinations[globality][numDestinations[globality]].destinationParamDescriptor.setToNull();
+			if (numDestinations[globality] == 0) {
+				continue;
+			}
+		}
+
 		// If no Destinations here at all, free memory
 		if (!numDestinations[globality]) {
 			delugeDealloc(destinations[globality]);
@@ -309,7 +471,7 @@ goAgainWithoutIncrement:
 		else {
 
 			// Probably shorten memory, from max size which we allocated
-			if (numDestinations[globality] < kMaxNumPatchCables) {
+			if (reserved == nullptr && numDestinations[globality] < kMaxNumPatchCables) {
 				GeneralMemoryAllocator::get().shortenRight(destinations[globality],
 				                                           sizeof(Destination) * (numDestinations[globality] + 1));
 			}
@@ -382,19 +544,44 @@ goAgainWithoutIncrement:
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 
+	bool newly_playing = false;
+	TimelineCounter* timeline = modelStack->getTimelineCounterAllowNull();
+	bool following = timeline != nullptr && playbackHandler.isEitherClockActive() && timeline->isPlayingAutomationNow();
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 
 		if (patchCables[c].param.isAutomated()) {
 			flagCable(modelStack->summary->whichParamsAreAutomated, c);
 			prepareRampSteps(kMaxNumPatchCables);
 
-			int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+			int32_t param_id = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+			bool starts_playing = std::ranges::find(std::span(playing).first(num_playing), param_id)
+			                      == std::span(playing).first(num_playing).end();
+			newly_playing = newly_playing || starts_playing;
+			if (starts_playing && following) {
+				// Its curve may have passed nodes while playback wasn't following it, so take it up from where
+				// playback is now, as starting playback does: possibly past the last event the clip processed.
+				ParameterPlaybackScope scope(patchCables[c].param.data(), &resolvedStrengths_.at(c));
+				patchCables[c].param.setPlayPos(modelStack->getLivePos(),
+				                                modelStack->addAutoParam(param_id, &patchCables[c].param),
+				                                modelStack->isCurrentlyPlayingReversed());
+			}
 			if (patchCables[c].param.hasInterpolationIncrement(
-			        shouldInterpolateWithFloat(modelStack->addParamId(paramId)))) {
+			        shouldInterpolateWithFloat(modelStack->addParamId(param_id)))) {
 				flagCable(modelStack->summary->whichParamsAreInterpolating, c);
 			}
 		}
 	}
+	// Curves of cables patching can't use now aren't played, but edits of the clip's timeline still visit them.
+	bool dormant = false;
+	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated, [&](int32_t) { dormant = true; });
+	modelStack->summary->whichParamsAreAutomated[kDormantCurvesWord] = static_cast<uint32_t>(dormant);
+	// Automation playback wasn't following, e.g. of a route controlling the depth of one restored: its next node may
+	// come before the event playback expects next.
+	if (newly_playing) {
+		ticksTilNextEvent = 0;
+		modelStack->paramManager->expectAutomationEvent(modelStack);
+	}
+	return true;
 }
 
 // Searches unusable ones too
@@ -489,14 +676,23 @@ uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, ParamDescriptor dest
 	else {
 		c = numPatchCables++;
 claimPatchCable:
-		// A route a clip creates plays nothing until edited, as the clip without it did.
-		patchCables[c].initAmount(0);
+		// A route a clip creates plays nothing until edited, as the clip without it did, unless Track Link has the
+		// clip's routes follow the shared baselines.
+		int32_t initial = 0;
+		if (presetValues_ != nullptr && modelStack != nullptr && modelStack->timelineCounterIsSet()
+		    && modelStack->getTimelineCounter() != modelStack->song
+		    && static_cast<Clip*>(modelStack->getTimelineCounter())->output->trackLink) {
+			initial = *presetValues_->find(getParamId(destinationParamDescriptor, from));
+		}
+		patchCables[c].initAmount(initial);
 		patchCables[c].from = from;
 		patchCables[c].destinationParamDescriptor = destinationParamDescriptor;
 		patchCables[c].setDefaultPolarity();
-		// Re-setup the patching, to place this cable where it needs to be
-		if (modelStack) {
-			setupPatching(modelStack);
+		// Re-setup the patching, to place this cable where it needs to be. The new cable is past the usable ones,
+		// so without memory for that, the patching stays as it was and the cable goes again.
+		if (modelStack != nullptr && !setupPatching(modelStack, true)) {
+			numPatchCables--;
+			return 255;
 		}
 
 		// And since that will have shuffled the cables around, we need to get our one's index again
@@ -512,30 +708,38 @@ claimPatchCable:
 	return 255;
 }
 
-PLACE_SDRAM_TEXT void PatchCableSet::deleteRoute(ModelStackWithParamCollection const* modelStack, int32_t paramId) {
+PLACE_SDRAM_TEXT bool PatchCableSet::deleteRoute(ModelStackWithParamCollection const* modelStack, int32_t paramId) {
 	PatchSource source = PatchSource::NOT_AVAILABLE;
 	ParamDescriptor destination;
 	dissectParamId(paramId, &destination, &source);
 	uint8_t c = getPatchCableIndex(source, destination);
 	if (c == 255) {
-		return;
+		return true;
 	}
 	// Patching writes further fields, such as a param ID, onto the stack it's given, so give it a full-sized copy.
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	copyModelStack(memory.data(), modelStack, sizeof(ModelStackWithParamCollection));
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-	deletePatchCable(reinterpret_cast<ModelStackWithParamCollection*>(memory.data()), c);
+	if (!deletePatchCable(reinterpret_cast<ModelStackWithParamCollection*>(memory.data()), c)) {
+		return false;
+	}
 	if (!modelStack->timelineCounterIsSet()
 	    || static_cast<Clip*>(modelStack->getTimelineCounter())->isActiveOnOutput()) {
 		static_cast<Sound*>(modelStack->modControllable)
 		    ->recalculatePatchingToParam(destination.getJustTheParam(),
 		                                 static_cast<ParamManagerForTimeline*>(modelStack->paramManager));
 	}
+	return true;
 }
 
-void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c) {
+bool PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c) {
 	if (c >= numPatchCables) {
-		return; // Could probably happen. (Still?)
+		return true; // Could probably happen. (Still?)
+	}
+	// Rebuilding the patching finds the deleted cable among the unusable ones, so it mustn't fail midway.
+	PatchingReservation reservation;
+	if (!reservation.add(this)) {
+		return false;
 	}
 	// Ramps are held by cable index.
 	storeHeldRamps();
@@ -555,6 +759,10 @@ void PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelS
 		}
 	}
 	numPatchCables--;
+	// The slot now past the end still holds the deleted cable, or a copy of the one moved out of it, whose clip value
+	// points at a baseline its output can free.
+	patchCables[numPatchCables].clipValue = ClipParamValue{};
+	return true;
 }
 
 bool PatchCableSet::patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings const* modelStack) {
@@ -735,6 +943,9 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 	patchCables[c].param.generateRepeats(oldLength, newLength, shouldPingpong);
 
 	FOR_EACH_PARAM_END
+
+	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated,
+	                    [&](int32_t c) { patchCables[c].param.generateRepeats(oldLength, newLength, shouldPingpong); });
 }
 
 void PatchCableSet::appendParamCollection(ModelStackWithParamCollection* modelStack,
@@ -754,6 +965,15 @@ void PatchCableSet::appendParamCollection(ModelStackWithParamCollection* modelSt
 	}
 
 	FOR_EACH_PARAM_END
+
+	forEachDormantCurve(*otherPatchCableSet, otherModelStack->summary->whichParamsAreAutomated, [&](int32_t c) {
+		const PatchCable& other = otherPatchCableSet->patchCables[c];
+		int32_t i = getPatchCableIndex(other.from, other.destinationParamDescriptor);
+		if (i != 255) {
+			patchCables[i].param.appendParam(&otherPatchCableSet->patchCables[c].param, oldLength,
+			                                 reverseThisRepeatWithLength, pingpongingGenerally);
+		}
+	});
 
 	ticksTilNextEvent = 0;
 }
@@ -783,6 +1003,11 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 
 	FOR_EACH_PARAM_END
 
+	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated, [&](int32_t c) {
+		int32_t param_id = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+		patchCables[c].param.trimToLength(newLength, action, modelStack->addAutoParam(param_id, &patchCables[c].param));
+	});
+
 	if (maySetupPatching && anyStoppedBeingAutomated) {
 		// In case the absence of automation here, presumably in conjunction with a value of 0, means this Cable is now
 		// inconsequential and can be deleted.
@@ -797,6 +1022,8 @@ void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack,
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 	patchCables[c].param.shiftHorizontally(amount, effectiveLength);
 	FOR_EACH_PARAM_END
+	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated,
+	                    [&](int32_t c) { patchCables[c].param.shiftHorizontally(amount, effectiveLength); });
 }
 
 AutoParam* PatchCableSet::getParam(ModelStackWithParamCollection const* modelStack, PatchSource s,
@@ -853,7 +1080,9 @@ void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWith
 	// The source's ramps stay with it.
 	forgetRampSteps();
 	int32_t c;
-	for (c = 0; c < numUsablePatchCables; c++) {
+	// Every cable, including one patching can't use now, e.g. a route controlling the depth of a route a linked clear
+	// removed, which becomes usable again once the route returns.
+	for (c = 0; std::cmp_less(c, numPatchCables); c++) {
 		patchCables[c].param.rebindClipValueAfterMove(&patchCables[c].clipValue);
 		patchCables[c].param.beenCloned(copyAutomation, reverseDirectionWithLength);
 	}
@@ -1475,6 +1704,12 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 	FOR_EACH_PARAM_END
 
+	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated, [&](int32_t c) {
+		int32_t param_id = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
+		patchCables[c].param.nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action,
+		                                                     modelStack->addAutoParam(param_id, &patchCables[c].param));
+	});
+
 	if (anyStoppedBeingAutomated) {
 		// In case the absence of automation here, presumably in conjunction with a value of 0, means this Cable is now
 		// inconsequential and can be deleted.
@@ -1558,7 +1793,8 @@ ClipParamValue* PatchCableSet::getClipValueStorage(int32_t paramId) {
 
 int32_t PatchCableSet::getValueForControl(int32_t paramId, ModelStackWithThreeMainThings const* modelStack) {
 	using namespace deluge::modulation::params;
-	auto layer = controlLayer(Kind::PATCH_CABLE, true, controlsEditClipValue(modelStack), false);
+	auto layer = controlLayer(Kind::PATCH_CABLE, true, controlsEditClipValue(modelStack),
+	                          getLinkedOutput(modelStack) != nullptr);
 	// A route this clip doesn't have plays nothing, unless the control edits the shared baseline.
 	int32_t baseline = (layer == ControlLayer::PRESET && presetValues_ != nullptr) ? *presetValues_->find(paramId) : 0;
 	auto* automation = layer == ControlLayer::LIVE ? getParam(paramId) : nullptr;
