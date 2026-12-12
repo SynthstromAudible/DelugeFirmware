@@ -3259,6 +3259,11 @@ void AutomationView::notifyPlaybackBegun() {
 	if (!onArrangerView && getCurrentClip()->type != ClipType::AUDIO) {
 		instrumentClipView.reassessAllAuditionStatus();
 	}
+	// The editor shows the value playing once the first tick has played it, which, if the sound already has it, changes
+	// no parameter to make the UI timer due.
+	if (inAutomationEditor()) {
+		uiTimerManager.setTimer(TimerName::DISPLAY_AUTOMATION, 25);
+	}
 }
 
 // called by playback_handler.cpp: the editor shows the clip value again, or the selected pads', in place of the value
