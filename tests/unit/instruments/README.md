@@ -126,6 +126,8 @@ at each step:
 | `ZoomingOutShowsBothPagesOnOne` | Zoomed out, both pages show on one; zoomed back in, one page again |
 | `PadSelectionsCursorStaysOnItsColumnThroughAScroll` | Pad selection mode's cursor stays on its column through a scroll, and the gold knobs turn that column's step on the page scrolled to |
 | `APageCopiedPastesOntoAnother` | A page copied and pasted on another is drawn there |
+| `PastingOnAPagePastTheClipsEndPastesNothing` | A row longer than its clip lets the editor scroll to a page past the clip's end; pasted there, automation pastes nothing, leaving no node past the end, and the display says "Can't paste automation"; a pad pressed afterwards edits its step |
+| `PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing` | The clip view scrolls past the clip's end to a longer row's too; learn, shift and a gold knob's press paste nothing there, leaving no node past the end, and the display says "Can't paste automation" |
 | `EachEditIsUndoneAndRedone` | Back undoes a pad, a long press, a held pad's gold knob turn and a deletion in turn, each shown as it was, and shift and back redo them |
 | `LengthChangesAreUndoneAndRedone` | Back undoes a change of the clip's length and a doubling, zooming back, and shift and back redo them |
 | `PlaybackPlaysEachDrawnStep` | Played back on the internal clock, a parameter drawn in steps takes each step's value as playback reaches it, which the display and the gold knobs' indicators show |

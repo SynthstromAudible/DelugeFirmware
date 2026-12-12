@@ -1186,6 +1186,119 @@ TEST(AutomationViewTests, APageCopiedPastesOntoAnother) {
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// A row made longer than its clip lets the editor scroll to a page past the clip's end, which it greys. Automation
+// pasted there has nowhere in the clip to go, so the editor says it can't paste and pastes nothing, leaving no node
+// past the clip's end for the next pad pressed to find ("iiii", AutoParam::homogenizeRegion()). The clip is 15 steps
+// long, so that page starts a step past its end. The nodes are checked before that pad is pressed, so a failure leaves
+// no pad held for the next test.
+TEST(AutomationViewTests, PastingOnAPagePastTheClipsEndPastesNothing) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, 180);
+	for (int32_t x = 0; x < 15; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	// To the clip view, where an audition pad held and the horizontal encoder turned make its row two steps longer
+	// than the clip (InstrumentClipView::editNoteRowLength()), and back to the automation view's overview.
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	const bool in_clip_view = deluge::gui::getRootUI() == &instrumentClipView;
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 127);
+	instrumentClipView.horizontalEncoderAction(2);
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 0);
+	finishAnimations();
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	tap(kLpfPad[0], kLpfPad[1]);
+	const bool in_editor = automationView.inAutomationEditor();
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	scroll(1);
+	const int32_t page_start = world.song->xScroll[NAVIGATION_CLIP];
+	firmware_host::popupTextShown().clear();
+	press(button::SHIFT);
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	release(button::SHIFT);
+	const AutoParam* lpf = editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	int32_t last_node = -1;
+	for (int32_t i = 0; i < lpf->nodeCount(); ++i) {
+		last_node = std::max(last_node, lpf->nodeAt(i)->pos);
+	}
+	CHECK(in_clip_view);
+	CHECK(in_editor);
+	LONGS_EQUAL(192, page_start);
+	CHECK(last_node < 180);
+	CHECK(before == editor.steps());
+	STRCMP_EQUAL("Can't paste automation", firmware_host::popupTextShown().c_str());
+	scroll(-1);
+	tap(2, 5);
+
+	LONGS_EQUAL(kRowValues[5], editor.at(24));
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// The clip view scrolls past the clip's end too, to a longer row's. Learn and a gold knob's press, with shift, paste
+// there the automation the gold knob's parameter had copied, and as in the editor, nothing lands in the clip: the
+// clip view says it can't paste and pastes nothing. The gold knobs are on LPF resonance and frequency (mode 1).
+TEST(AutomationViewTests, PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, 180);
+	for (int32_t x = 0; x < 15; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	const bool in_clip_view = deluge::gui::getRootUI() == &instrumentClipView;
+	*world.synth->getModKnobMode() = 1;
+	press(button::LEARN);
+	instrumentClipView.modEncoderButtonAction(1, true);
+	instrumentClipView.modEncoderButtonAction(1, false);
+	release(button::LEARN);
+	const bool copied = instrumentClipView.copiedParamAutomation.nodes != nullptr;
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 127);
+	instrumentClipView.horizontalEncoderAction(2);
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 0);
+	finishAnimations();
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	instrumentClipView.horizontalEncoderAction(1);
+	finishAnimations();
+	const int32_t page_start = world.song->xScroll[NAVIGATION_CLIP];
+	firmware_host::popupTextShown().clear();
+	press(button::SHIFT);
+	press(button::LEARN);
+	instrumentClipView.modEncoderButtonAction(1, true);
+	instrumentClipView.modEncoderButtonAction(1, false);
+	release(button::LEARN);
+	release(button::SHIFT);
+	const AutoParam* lpf = editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	int32_t last_node = -1;
+	for (int32_t i = 0; i < lpf->nodeCount(); ++i) {
+		last_node = std::max(last_node, lpf->nodeAt(i)->pos);
+	}
+	const std::array<int32_t, kDisplayWidth> after = editor.steps();
+	const std::string popup = firmware_host::popupTextShown();
+	// The clip view's copy outlives the clip it came from, until the next copy.
+	if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
+		delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);
+		instrumentClipView.copiedParamAutomation = {};
+	}
+
+	CHECK(in_clip_view);
+	CHECK(copied);
+	LONGS_EQUAL(192, page_start);
+	CHECK(last_node < 180);
+	CHECK(before == after);
+	STRCMP_EQUAL("Can't paste automation", popup.c_str());
+}
+
 // Back undoes each of the editor's edits in turn, a pad, a long press, a pad's gold knob turn and a deletion, each
 // shown as it was; shift and back redo them.
 TEST(AutomationViewTests, EachEditIsUndoneAndRedone) {

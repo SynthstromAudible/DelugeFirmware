@@ -50,6 +50,8 @@ Error& shownError();
 int32_t& notificationsShown();
 // The last text the firmware showed as its console's, e.g. "Clip multiplied", which a test resets.
 std::string& consoleTextShown();
+// The last popup's text the firmware showed, e.g. "Automation pasted", which a test resets.
+std::string& popupTextShown();
 
 // Playback running on the internal clock in session, as pressing play starts it, for as long as this lives. The audio
 // routine which would move it on isn't built (unbuilt_audio.cpp): a test says how many swung ticks the clock is past
