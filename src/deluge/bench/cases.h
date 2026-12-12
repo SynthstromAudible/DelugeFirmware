@@ -351,12 +351,12 @@ public:
 	/// @param n Block size, in samples (frames for the stereo and lanes cases); the size passed to setup().
 	void block(std::size_t n);
 	/// @return The pulse's phase.
-	[[nodiscard]] dsp::UQ<32> phase() const { return pulse_.phase(); }
+	[[nodiscard]] dsp::UQ<32> phase() const { return pulse_.state().phase; }
 
 private:
-	dsp::fixed::PulseOscillator pulse_{make()};
+	dsp::Mono<dsp::fixed::PulseOscillator> pulse_{make()};
 	BlockSpans spans_{};
-	[[nodiscard]] static dsp::fixed::PulseOscillator make();
+	[[nodiscard]] static dsp::Mono<dsp::fixed::PulseOscillator> make();
 };
 
 /// @brief The band-limited saw, `BandLimitedTableOscillator`, rendering into the output.
@@ -374,12 +374,12 @@ public:
 	/// @param n Block size, in samples (frames for the stereo and lanes cases); the size passed to setup().
 	void block(std::size_t n);
 	/// @return The oscillator's phase.
-	[[nodiscard]] dsp::UQ<32> phase() const { return oscillator_.phase(); }
+	[[nodiscard]] dsp::UQ<32> phase() const { return oscillator_.state().phase; }
 
 private:
-	dsp::fixed::BandLimitedTableOscillator oscillator_{make()};
+	dsp::Mono<dsp::fixed::BandLimitedTableOscillator> oscillator_{make()};
 	BlockSpans spans_{};
-	[[nodiscard]] static dsp::fixed::BandLimitedTableOscillator make();
+	[[nodiscard]] static dsp::Mono<dsp::fixed::BandLimitedTableOscillator> make();
 };
 
 /// @brief The crude saw, `CrudeSaw<Phasor>`, rendering into the output.

@@ -23,6 +23,7 @@
 #include "dsp/core/buffer_view.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
+#include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
 #include <cppspec.hpp>
@@ -40,13 +41,12 @@ constexpr int32_t kMag = 2;           // index = phase >> 30, in [0, 4)
 constexpr uint32_t kInc = 0x08000000; // audible oscillator phase increment
 constexpr std::size_t kBlock = 16;    // samples per render
 constexpr std::array<int16_t, 8> kTable{0, 1000, 2000, 3000, 4000, 5000, 6000, 7000};
+const TableOscillator::Settings kSettings{.table = Table{kTable, kMag}, .increment = uq(kInc)};
 
 // A plain (un-synced) render of the wrapped oscillator, for comparison.
 std::array<int32_t, kBlock> plainRender() {
-	TableOscillator osc{Table{kTable, kMag}, uq(0u), uq(kInc)};
-	std::array<int32_t, kBlock> out{};
-	osc.render_block(deluge::dsp::typed_view(std::span{out}));
-	return out;
+	auto osc = oscillator_kernels::at_phase<TableOscillator>(kSettings, uq(0u));
+	return oscillator_kernels::next<kBlock>(osc);
 }
 } // namespace
 
@@ -56,7 +56,7 @@ describe synced_oscillator("deluge::dsp::fixed SyncedOscillator", ${
 		// ~4096 samples per resetter cycle, so no crossover in 16 samples: pure passthrough.
 		it("renders the wrapped oscillator unchanged", _ {
 			Resetter slow{uq(0u), uq(0x00100000u)};
-			SyncedOscillator osc{TableOscillator{Table{kTable, kMag}, uq(0u), uq(kInc)}, uq(0u), uq(kInc), slow, uq(0u)};
+			SyncedOscillator<TableOscillator> osc{kSettings, uq(0u), uq(kInc), slow, uq(0u)};
 			std::array<int32_t, kBlock> out{};
 			osc.render_block(deluge::dsp::typed_view(std::span{out}));
 			expect(out).to_equal(plainRender());
@@ -64,7 +64,7 @@ describe synced_oscillator("deluge::dsp::fixed SyncedOscillator", ${
 
 		it("advances the phase by the whole block", _ {
 			Resetter slow{uq(0u), uq(0x00100000u)};
-			SyncedOscillator osc{TableOscillator{Table{kTable, kMag}, uq(0u), uq(kInc)}, uq(0u), uq(kInc), slow, uq(0u)};
+			SyncedOscillator<TableOscillator> osc{kSettings, uq(0u), uq(kInc), slow, uq(0u)};
 			std::array<int32_t, kBlock> out{};
 			osc.render_block(deluge::dsp::typed_view(std::span{out}));
 			expect(osc.phase().raw()).to_equal(static_cast<uint32_t>(kInc * kBlock));
@@ -75,7 +75,7 @@ describe synced_oscillator("deluge::dsp::fixed SyncedOscillator", ${
 		// 8 samples per resetter cycle: the first crossover lands at sample 8 within the block.
 		it("matches the un-synced wave up to the first crossover, then restarts", _ {
 			Resetter fast{uq(0u), uq(0x20000000u)};
-			SyncedOscillator osc{TableOscillator{Table{kTable, kMag}, uq(0u), uq(kInc)}, uq(0u), uq(kInc), fast, uq(0u)};
+			SyncedOscillator<TableOscillator> osc{kSettings, uq(0u), uq(kInc), fast, uq(0u)};
 			std::array<int32_t, kBlock> out{};
 			osc.render_block(deluge::dsp::typed_view(std::span{out}));
 

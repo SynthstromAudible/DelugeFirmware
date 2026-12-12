@@ -205,11 +205,12 @@ void CrudeAmplitudeCase::block(std::size_t /*n*/) {
 	vca_.render_block(spans_.a, spans_.b, spans_.out);
 }
 
-dsp::fixed::PulseOscillator PulseCase::make() {
-	// The voice picks a pulse's band for 0.6 times the note's increment.
+dsp::Mono<dsp::fixed::PulseOscillator> PulseCase::make() {
+	// The voice picks a pulse's band for 0.6 times the note's increment. A fresh kernel stands at phase 0.
 	const auto band_select = static_cast<uint32_t>(uint64_t{kA4Increment} * 3 / 5);
-	return dsp::fixed::PulseOscillator{dsp::fixed::square_bandlimited_table().select(band_select), dsp::UQ<32>{},
-	                                   kIncrement, kPhaseOffset};
+	return dsp::Mono<dsp::fixed::PulseOscillator>{{.table = dsp::fixed::square_bandlimited_table().select(band_select),
+	                                               .increment = kIncrement,
+	                                               .phase_offset = kPhaseOffset}};
 }
 
 void PulseCase::setup(std::size_t n) {
@@ -221,8 +222,10 @@ void PulseCase::block(std::size_t /*n*/) {
 	pulse_.render_block(spans_.out);
 }
 
-dsp::fixed::BandLimitedTableOscillator BandLimitedTableCase::make() {
-	return dsp::fixed::BandLimitedTableOscillator{dsp::fixed::saw_bandlimited_table(), dsp::UQ<32>{}, kIncrement};
+dsp::Mono<dsp::fixed::BandLimitedTableOscillator> BandLimitedTableCase::make() {
+	// A fresh kernel stands at phase 0
+	return dsp::Mono<dsp::fixed::BandLimitedTableOscillator>{
+	    {.bands = &dsp::fixed::saw_bandlimited_table(), .increment = kIncrement, .selection_increment = kIncrement}};
 }
 
 void BandLimitedTableCase::setup(std::size_t n) {
@@ -273,10 +276,14 @@ void SyncedPulseCase::block(std::size_t n) {
 	const dsp::UQ<32> phase = scale_shr_floor<1>(audible_phase_);
 	constexpr auto kIncrement = dsp::UQ<32>::from_raw(kAudibleIncrement >> 1);
 	constexpr auto kBandSelect = static_cast<uint32_t>(uint64_t{kAudibleIncrement} * 3 / 5);
-	const dsp::fixed::PulseOscillator pulse{dsp::fixed::square_bandlimited_table().select(kBandSelect), phase,
-	                                        kIncrement, kPhaseOffset};
-	dsp::fixed::SyncedOscillator synced{pulse, phase, kIncrement,
-	                                    dsp::fixed::Resetter{master_.phase(), master_.increment()}, dsp::UQ<32>{}};
+	dsp::fixed::SyncedOscillator<dsp::fixed::PulseOscillator> synced{
+	    {.table = dsp::fixed::square_bandlimited_table().select(kBandSelect),
+	     .increment = kIncrement,
+	     .phase_offset = kPhaseOffset},
+	    phase,
+	    kIncrement,
+	    dsp::fixed::Resetter{master_.phase(), master_.increment()},
+	    dsp::UQ<32>{}};
 	synced.render_block(spans_.out);
 	audible_phase_ = scale_shl_wrap<1>(synced.phase());
 	// The master advances by the block, as the pulse's resetter does within it.

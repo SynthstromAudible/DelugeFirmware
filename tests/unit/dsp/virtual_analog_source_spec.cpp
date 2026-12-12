@@ -31,6 +31,7 @@
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/sync/synced_phasor.h"
 #include "dsp/fixed/tables/sine_small.h"
+#include "oscillator_kernels.h"
 #include "util/lookuptables/lookuptables.h" // sineWaveSmall
 #include <array>
 #include <cppspec.hpp>
@@ -65,6 +66,16 @@ std::array<int32_t, kN> renderKernel(Osc osc) {
 	std::array<int32_t, kN> out{};
 	osc.render_block(deluge::dsp::typed_view(std::span{out}));
 	return out;
+}
+
+/// The band-limited oscillator over @p bands at @p increment from @p phase, its band selected for @p increment.
+std::array<int32_t, kN> renderBandLimited(const deluge::dsp::fixed::BandlimitedTable& bands, uint32_t phase,
+                                          uint32_t increment) {
+	using deluge::dsp::fixed::BandLimitedTableOscillator;
+	auto osc = oscillator_kernels::at_phase<BandLimitedTableOscillator>(
+	    {.bands = &bands, .increment = UQ<32>::from_raw(increment), .selection_increment = UQ<32>::from_raw(increment)},
+	    UQ<32>::from_raw(phase));
+	return oscillator_kernels::next<kN>(osc);
 }
 
 std::array<int32_t, kN> renderEngine(Wave wave, uint32_t phase, uint32_t increment, const BlockControls& controls) {
@@ -110,8 +121,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 		static const deluge::dsp::fixed::Band kSineBand[] = {{deluge::dsp::fixed::tables::kSineSmall.data(), 8, 0xFFFFFFFFu}};
 		static const deluge::dsp::fixed::BandlimitedTable kSineTable{kSineBand};
 		auto got = renderEngine(Wave::Sine, kPhase, kInc, standalone(7));
-		auto raw = renderKernel(deluge::dsp::fixed::BandLimitedTableOscillator{kSineTable, UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc),
-		                                                                 UQ<32>::from_raw(kInc)});
+		auto raw = renderBandLimited(kSineTable, kPhase, kInc);
 		for (std::size_t i = 0; i < kN; ++i) {
 			expect(got[i]).to_equal(raw[i]); // Standalone::Direct
 		}
@@ -130,9 +140,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 
 	it("analog SAW stays band-limited when CPU is fine", _ {
 		auto got = renderEngine(Wave::AnalogSaw, kPhase, kInc, standalone(0));
-		auto raw = renderKernel(deluge::dsp::fixed::BandLimitedTableOscillator{
-		    deluge::dsp::fixed::analog_saw_bandlimited_table(), UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc),
-		    UQ<32>::from_raw(kInc)});
+		auto raw = renderBandLimited(deluge::dsp::fixed::analog_saw_bandlimited_table(), kPhase, kInc);
 		for (std::size_t i = 0; i < kN; ++i) {
 			expect(got[i]).to_equal(raw[i]); // Standalone::Direct
 		}

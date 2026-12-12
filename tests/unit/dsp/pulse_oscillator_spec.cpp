@@ -21,7 +21,9 @@
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/constexpr_for.h"
+#include "dsp/core/phasor.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
+#include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
 #include <cppspec.hpp>
@@ -103,6 +105,14 @@ public:
 namespace {
 using deluge::dsp::fixed::PulseOscillator;
 using deluge::dsp::fixed::Table;
+using oscillator_kernels::at_phase;
+using oscillator_kernels::next;
+using oscillator_kernels::step;
+
+/// The pulse over @p table at @p increment, its two squares @p offset apart.
+PulseOscillator::Settings pulse(Table table, uint32_t increment, uint32_t offset) {
+	return {.table = table, .increment = uq(increment), .phase_offset = uq(offset)};
+}
 
 constexpr int32_t kMag = 3;           // index = phase >> 29, in [0, 8)
 constexpr uint32_t kInc = 0x08000000; // phase increment
@@ -159,10 +169,10 @@ std::size_t reference_mismatches() {
 		const uint32_t increment = xorshift(s) >> (k % 8);
 		const uint32_t random_offset = xorshift(s);
 		for (const uint32_t offset : {0U, 0x8000'0000U, random_offset}) {
-			PulseOscillator osc{Table{table, 8}, uq(phase), uq(increment), uq(offset)};
+			auto osc = at_phase<PulseOscillator>(pulse(Table{table, 8}, increment, offset), uq(phase));
 			reference::PulseOscillator expected{Table{table, 8}, phase, increment, offset};
 			for (int block = 0; block < 4; ++block) {
-				const auto got = osc.render().raw().to_array();
+				const auto got = next<4>(osc);
 				const auto want = expected.render().to_array();
 				for (std::size_t i = 0; i < 4; ++i) {
 					bad += got[i] != want[i] ? 1 : 0;
@@ -174,9 +184,9 @@ std::size_t reference_mismatches() {
 	// lane there, on the table's adjacent INT16_MIN entries (index 200), with and without the fraction's top bit.
 	for (const uint32_t phase : {200U << 24, (200U << 24) | 0x0080'0000U}) {
 		for (const uint32_t offset : {0U, 0x8000'0000U}) {
-			PulseOscillator osc{Table{table, 8}, uq(phase), uq(0), uq(offset)};
+			auto osc = at_phase<PulseOscillator>(pulse(Table{table, 8}, 0, offset), uq(phase));
 			reference::PulseOscillator expected{Table{table, 8}, phase, 0, offset};
-			const auto got = osc.render().raw().to_array();
+			const auto got = next<4>(osc);
 			const auto want = expected.render().to_array();
 			for (std::size_t i = 0; i < 4; ++i) {
 				bad += got[i] != want[i] ? 1 : 0;
@@ -187,10 +197,8 @@ std::size_t reference_mismatches() {
 }
 
 std::array<int32_t, 4> renderOnce(uint32_t offset) {
-	PulseOscillator osc{Table{kTable, kMag}, uq(0u), uq(kInc), uq(offset)};
-	std::array<int32_t, 4> out{};
-	osc.render().raw().StoreTo(out.data());
-	return out;
+	auto osc = at_phase<PulseOscillator>(pulse(Table{kTable, kMag}, kInc, offset), uq(0u));
+	return next<4>(osc);
 }
 } // namespace
 
@@ -200,16 +208,13 @@ describe pulse_oscillator("deluge::dsp::fixed PulseOscillator", ${
 		expect(reference_mismatches()).to_equal(std::size_t{0});
 	});
 	context("render_block", _ {
-		it("fills the buffer with the same samples render() produces", _ {
-			PulseOscillator a{Table{kTable, kMag}, uq(0u), uq(kInc), uq(0x60000000u)};
-			std::array<int32_t, 4> expected{};
-			a.render().raw().StoreTo(expected.data());
+		it("fills the buffer with the samples the kernel's step produces", _ {
+			const auto settings = pulse(Table{kTable, kMag}, kInc, 0x60000000u);
+			PulseOscillator::State state{};
+			const auto expected = step<PulseOscillator>(settings, state);
 
-			PulseOscillator b{Table{kTable, kMag}, uq(0u), uq(kInc), uq(0x60000000u)};
-			std::array<int32_t, 4> buf{};
-			b.render_block(deluge::dsp::typed_view(std::span{buf}));
-
-			expect(buf).to_equal(expected);
+			auto osc = at_phase<PulseOscillator>(settings, uq(0u));
+			expect(next<4>(osc)).to_equal(expected);
 		});
 	});
 
@@ -224,14 +229,13 @@ describe pulse_oscillator("deluge::dsp::fixed PulseOscillator", ${
 				for (uint32_t phase : {0U, 0x12345678U, 0xFFFF1234U}) {
 					for (uint32_t increment : {0x12345U, 0x1020304U}) {
 						for (uint32_t offset : {0U, 0x13579BDFU, 0xF0001234U}) {
-							PulseOscillator osc{Table{table, magnitude}, uq(phase), uq(increment), uq(offset)};
-							std::array<int32_t, 4> actual{};
-							osc.render().raw().StoreTo(actual.data());
+							auto osc = at_phase<PulseOscillator>(pulse(Table{table, magnitude}, increment, offset), uq(phase));
+							const auto actual = next<4>(osc);
 							for (uint32_t lane = 0; lane < 4; ++lane) {
 								expect(actual[lane]).to_equal(
 								    referencePulse(phase + increment * (lane + 1), offset, table.data(), magnitude));
 							}
-							expect(osc.phase().raw()).to_equal(phase + increment * 4);
+							expect(osc.state().phase.raw()).to_equal(phase + increment * 4);
 						}
 					}
 				}

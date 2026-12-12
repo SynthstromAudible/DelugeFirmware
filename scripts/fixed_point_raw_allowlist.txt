@@ -101,7 +101,7 @@ src/dsp/fixed/interpolation/table_interpolation.h raw=0 boundary=4
 src/dsp/fixed/mix/output_fold.h raw=0 boundary=9
 src/dsp/fixed/mix/track_monitor.h raw=0 boundary=2
 src/dsp/fixed/mod_fx/mod_fx_kernel.h raw=0 boundary=32
-src/dsp/fixed/osc/band_limited_table_oscillator.h raw=0 boundary=4
+src/dsp/fixed/osc/band_limited_table_oscillator.h raw=0 boundary=1
 src/dsp/fixed/osc/crude_oscillators.h raw=0 boundary=7
 src/dsp/fixed/osc/pulse_oscillator.h raw=0 boundary=8
 src/dsp/fixed/osc/sine.cpp raw=1 boundary=4

@@ -16,11 +16,9 @@
  */
 #pragma once
 
-#include "dsp/core/concepts.h"
 #include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/generator.h"
-#include "dsp/core/phasor.h"
+#include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include <argon.hpp>
 #include <cstddef>
@@ -31,48 +29,57 @@
 
 namespace deluge::dsp::fixed {
 
-/// @brief The perfect (mathematical) pulse / variable-width-square oscillator: a stateful
-/// generator that reads a band-limited square @ref Table twice — once at the phase, once at a
-/// phase offset by the pulse width — and ring-modulates the two, giving a square whose duty
-/// cycle is set by the offset. Backs OscType::Square when a pulse width is set.
+/// @brief The perfect (mathematical) pulse / variable-width-square oscillator, as a generator kernel: it reads a
+/// band-limited square @ref Table twice — once at the phase, once at a phase offset by the pulse width — and
+/// ring-modulates the two, giving a square whose duty cycle is set by the offset. Backs OscType::Square when a pulse
+/// width is set.
 ///
-/// render() is the exact legacy `waveRenderingFunctionPulse` math, raw (no amplitude/mix —
-/// that is the Amplitude mixer's job, applied with the same vqdmulhq arithmetic as the
-/// TableOscillator path). The seekable phase lets a @ref SyncedOscillator drive the pulse
-/// under hard sync, exactly as the legacy renderOscSync did. Bit-exact, structural only.
-class PulseOscillator : public Generator<PulseOscillator, Q<31>> {
-	const int16_t* samples_;
-	int32_t magnitude_;
-	Phasor phasor_;
-	/// The phase distance between the two squares, its word as the loop steps it; sets the duty cycle.
-	uint32_t phase_offset_;
+/// The step is the exact legacy `waveRenderingFunctionPulse` math, raw (no amplitude/mix — that is the Amplitude
+/// kernel's job, applied with the same vqdmulhq arithmetic as the TableOscillator path). The seekable phase lets a
+/// @ref SyncedOscillator drive the pulse under hard sync, exactly as the legacy renderOscSync did. Bit-exact.
+struct PulseOscillator {
+	using value_type = Q<31>;   ///< A sample.
+	using step_type = QVec<31>; ///< Four samples per step.
 
-	static constexpr int16_t kMin = std::numeric_limits<int16_t>::min();
-	static constexpr int16_t kMax = std::numeric_limits<int16_t>::max();
+	/// @brief The square's band, the pitch and the width.
+	struct Settings {
+		Table table{};         ///< The band-limited square read.
+		UQ<32> increment{};    ///< The per-sample phase step.
+		UQ<32> phase_offset{}; ///< The phase between the two squares; sets the duty cycle.
+	};
+	/// @brief The table's samples and size, the pitch and the width, as the step reads them.
+	struct Coefficients {
+		const int16_t* samples{}; ///< The table's first entry.
+		int32_t magnitude{};      ///< log2 of the table's size.
+		UQ<32> increment{};       ///< The per-sample phase step.
+		uint32_t phase_offset{};  ///< The phase between the two squares, its word as the loop steps it.
+	};
+	/// @brief Where the oscillator stands.
+	struct State {
+		UQ<32> phase{}; ///< The phase last stepped to.
+	};
 
-public:
-	PulseOscillator(Table table, UQ<32> phase, UQ<32> increment, UQ<32> phase_offset)
-	    : samples_{table.samples.data()}, magnitude_{table.magnitude}, phasor_{phase, increment},
-	      phase_offset_{phase_offset.raw()} {}
+	/// @brief The table, pitch and width for @p s. Configuring keeps the phase.
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
+		return {.samples = s.table.samples.data(),
+		        .magnitude = s.table.magnitude,
+		        .increment = s.increment,
+		        .phase_offset = s.phase_offset.raw()};
+	}
 
-	/// Jump the phase (e.g. a hard-sync reset between windows). See @ref deluge::dsp::Phasor::seek.
-	void seek(UQ<32> phase) { phasor_.seek(phase); }
+	/// @brief Jump the phase to @p phase (a hard-sync reset between windows, or a voice's persisted phase).
+	static void seek(State& s, UQ<32> phase) { s.phase = phase; }
 
-	/// The live phase — for reading back a persistent oscillator's phase across blocks.
-	[[nodiscard]] UQ<32> phase() const { return phasor_.phase(); }
-
-	/// Change the per-sample phase step for the next block (pitch change), keeping the accumulated phase.
-	void set_increment(UQ<32> increment) { phasor_.set_increment(increment); }
-
-	[[gnu::always_inline]] QVec<31> render() {
-		const uint32_t phase = phasor_.phase().raw();
-		const uint32_t increment = phasor_.increment().raw();
+	/// @brief The next four samples.
+	[[nodiscard, gnu::always_inline]] static QVec<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& s) {
+		const uint32_t phase = s.phase.raw();
+		const uint32_t increment = c.increment.raw();
 
 		// Interpolation fractions for the two squares: A at the phase, B at the offset phase. Each is the 16 phase bits
 		// just below the table index; the strengths below take the 15 they need.
 		Argon<uint32_t> phase_vector = Argon<uint32_t>{phase}.MultiplyAdd(Argon<uint32_t>{1U, 2U, 3U, 4U}, increment);
-		Argon<uint32_t> offset_vector = phase_vector + phase_offset_;
-		const int32_t fraction_shift = 32 - magnitude_ - 16;
+		Argon<uint32_t> offset_vector = phase_vector + c.phase_offset;
+		const int32_t fraction_shift = 32 - c.magnitude - 16;
 		ArgonHalf<int16_t> fraction_a = (phase_vector >> fraction_shift).Narrow().As<int16_t>();
 		ArgonHalf<int16_t> fraction_b = (offset_vector >> fraction_shift).Narrow().As<int16_t>();
 
@@ -84,13 +91,13 @@ public:
 		Argon<uint32_t> pair_b{0U};
 		dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
 			uint32_t here = phase + increment * (i + 1);
-			uint32_t index_a = here >> (32 - magnitude_);
+			uint32_t index_a = here >> (32 - c.magnitude);
 			uint32_t word_a;
-			std::memcpy(&word_a, reinterpret_cast<const std::byte*>(samples_) + (index_a << 1), sizeof(word_a));
+			std::memcpy(&word_a, reinterpret_cast<const std::byte*>(c.samples) + (index_a << 1), sizeof(word_a));
 			pair_a[i] = word_a;
-			uint32_t index_b = (here + phase_offset_) >> (32 - magnitude_);
+			uint32_t index_b = (here + c.phase_offset) >> (32 - c.magnitude);
 			uint32_t word_b;
-			std::memcpy(&word_b, reinterpret_cast<const std::byte*>(samples_) + (index_b << 1), sizeof(word_b));
+			std::memcpy(&word_b, reinterpret_cast<const std::byte*>(c.samples) + (index_b << 1), sizeof(word_b));
 			pair_b[i] = word_b;
 		});
 		const auto pairs_a = Q16x2Vec<15>::from_raw(pair_a);
@@ -112,11 +119,15 @@ public:
 
 		// Ring-modulate the two squares: the rounded doubling product, then << 1 restores full scale (wrapping).
 		const QVec<31> output = scale_shl_wrap<1>(mul_doubling_r_sat(square_a, square_b));
-		phasor_.seek(UQ<32>::from_raw(phase + increment * 4));
+		s.phase = UQ<32>::from_raw(phase + increment * 4);
 		return output;
 	}
+
+private:
+	static constexpr int16_t kMin = std::numeric_limits<int16_t>::min();
+	static constexpr int16_t kMax = std::numeric_limits<int16_t>::max();
 };
-static_assert(block_generator<PulseOscillator>, "a pulse oscillator fills a block");
-static_assert(!std::is_polymorphic_v<PulseOscillator>, "a pulse oscillator fills a block without a vptr");
+static_assert(generator_kernel<PulseOscillator>, "a pulse oscillator generates a block");
+static_assert(!std::is_polymorphic_v<PulseOscillator>, "a pulse oscillator generates a block without a vptr");
 
 } // namespace deluge::dsp::fixed
