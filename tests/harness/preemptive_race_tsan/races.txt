@@ -50,6 +50,7 @@ open	src/deluge/gui/ui_timer_manager.cpp	^UITimerManager::routine\(\)$	audio×in
 open	src/deluge/deluge.cpp	^inputRoutine\(\)$	audio×interaction	state: global 'AudioEngine::renderInStereo' (render-routine global read by the input routine; first seen in the C1 gate run)
 open	src/deluge/model/fx/chain_inputs.cpp	^deluge::model::hostFxInputs\(	audio×interaction	state: global 'AudioEngine::renderInStereo' (render-routine global, read per block to choose the delay's ping-pong routing)
 open	src/deluge/gui/ui/load/song_loader.cpp	^SongLoader::isLoadingSong\(\) const$	audio×interaction	state: global 'songLoader' (load state polled across tiers; first seen in the C1 gate run)
+open	src/deluge/io/midi/midi_engine.h	^MidiEngine::setOutputStamp\(unsigned int\)$	audio×interaction	state: global 'midiEngine' (outputStamp_, set by the render where it is in its window while the interaction tier's sends read it, e.g. sendStart from setupPlaybackUsingInternalClock; MIDI out at the render's stamp, 2026-11-27); first seen 2026-12-12 (1 of 15 runs on next)
 open	library/core/src/str/validations.rs	^core::str::validations::run_utf8_validation$	-	state: a string validated while another tier writes it (its tiers are not recorded)
 open	src/deluge/model/song/song.cpp	^Song::renderAudio\(std::span<(deluge::dsp::)?StereoSample, 18446744073709551615ul>, (int|deluge::dsp::Fixed<int, 31>)\*, int\)$	audio×interaction	state: global 'AudioEngine::firstRecorder' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27; the reverb buffer's type widened to Fixed<int, 31>* on next, 2026-12, which the pattern now takes)
 open	src/deluge/gui/ui/ui.cpp	^changeRootUI\(UI\*\)$	audio×interaction	state: global 'uiNavigationHierarchy' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
@@ -111,6 +112,7 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #   The recorder list and monitoring (AudioEngine::firstRecorder, the foreground recording): getNewRecorder, setMonitoringMode,
 #     Song::renderAudio, SampleRecorder::feedAudio, AudioEngine::setForegroundRecording, AudioEngine::outputStage
 #   Debug log buffer (logDebug::buffer): printf _out_buffer
+#   The MIDI output stamp (midiEngine's outputStamp_, set by the render, read by every send): MidiEngine::setOutputStamp
 #   Memory the render read, freed and reused by the interaction tier (heap arena; TSan sees a constructor writing
 #     where audio last read): Song::Song, the effects owners, AutoParam, FilterSet, the ladders' Linked, DelayBuffer,
 #     DelayTape, RmsFeedbackCompressor (ctor, setBlend), readButtonsAndPads — the cross-tier

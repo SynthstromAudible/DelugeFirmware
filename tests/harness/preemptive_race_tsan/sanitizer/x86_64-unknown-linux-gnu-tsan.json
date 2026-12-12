@@ -19,6 +19,18 @@
   "metadata": {
     "description": "64-bit Linux (kernel 3.2+, glibc 2.17+)",
     "host_tools": true,
+    "standard_library_support": {
+      "default": [
+        "core",
+        "alloc",
+        "std"
+      ],
+      "supported": [
+        "core",
+        "alloc",
+        "std"
+      ]
+    },
     "std": true,
     "tier": 1
   },
@@ -54,6 +66,7 @@
     "unpacked",
     "off"
   ],
+  "supports-fentry": true,
   "supports-xray": true,
   "target-family": [
     "unix"
