@@ -1,4 +1,8 @@
 #pragma once
+
+/// @file
+/// @brief A grid row's colour, from the colour index the row names.
+
 #include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
