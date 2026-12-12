@@ -704,6 +704,11 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (!target) {
 		return handled();
 	}
+	// A note held in the note editor ends with the switch, as `main`'s `handleParameterSelection` ends the note
+	// editor's pad presses first.
+	if (mode() == Mode::Note) {
+		end_note_presses(ctx);
+	}
 	select(*target, bind::ShortcutPad{.x = event.x, .y = event.y});
 	return repainted();
 }

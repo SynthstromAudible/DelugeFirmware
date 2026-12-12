@@ -1564,6 +1564,20 @@ describe automation_differential("scenes/automation the automation view against 
 			expect(rows.navigation().x_scroll).to_equal(left_at, "the screen stays where playback left it");
 		}
 	});
+
+	// SHIFT with a shortcut over the note editor switches to the param editor: `main`'s `handleParameterSelection`
+	// ends the held note presses first (`endNoteEditorPadPresses`), so the note stops and its edit step closes.
+	it("lets a held note go as SHIFT and a shortcut switch the note editor to a param editor, as main does", _ {
+		RootRun run{K::SYNTH};
+		run.feed(note_editor(K::SYNTH).down(4, 3));
+		auto& session = deluge::gui::ui::shared_note_edit_session();
+		expect(static_cast<int>(session.count())).to_equal(1, "the note held");
+		run.feed(Steps{}.shift_pad(kLpfX, kLpfY));
+		expect(run.last.model).to_contain(std::string{" mode=p "}, "the param editor");
+		expect(static_cast<int>(session.count())).to_equal(0, "the held note let go by the switch");
+		run.feed(Steps{}.up(4, 3));
+		expect(static_cast<int>(session.count())).to_equal(0, "its release takes nothing");
+	});
 });
 // clang-format on
 
