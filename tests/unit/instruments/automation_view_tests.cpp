@@ -1592,6 +1592,40 @@ TEST(AutomationViewTests, StoppingPlaybackShowsTheClipValueAgain) {
 	STRCMP_EQUAL("", stopped.c_str());
 }
 
+// Playback started on a step whose value the sound already has, e.g. as the last stop left it: the editor shows the
+// value playing, as anywhere else, though nothing playing changes a parameter there to make the UI timer due.
+TEST(AutomationViewTests, StartingPlaybackShowsTheValuePlaying) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.now();
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, 0);
+	}
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play(kSamplesPerStep / 2);
+		Playback::runAutomationTimer();
+	}
+	Playback::runAutomationTimer();
+	const std::string stopped = misrendered({}, {});
+	int32_t played = -1;
+	std::string playing;
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play(kSamplesPerStep / 2);
+		played = editor.now();
+		Playback::runAutomationTimer();
+		playing = misrendered({}, {});
+	}
+
+	CHECK(clip_value != 0);
+	STRCMP_EQUAL("", stopped.c_str());
+	LONGS_EQUAL(0, played);
+	STRCMP_EQUAL("", playing.c_str());
+}
+
 // Played back, a long press's ramp, drawn with interpolation on, rises smoothly through each step, at each step's start
 // at the value drawn there.
 TEST(AutomationViewTests, PlaybackPlaysALongPresssRampSmoothly) {

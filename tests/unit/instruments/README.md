@@ -133,6 +133,7 @@ at each step:
 | `PlaybackPlaysEachDrawnStep` | Played back on the internal clock, a parameter drawn in steps takes each step's value as playback reaches it, which the display and the gold knobs' indicators show |
 | `PlaybackPlaysALongPresssRampSmoothly` | Played back, a long press's ramp rises smoothly through each step, from the value drawn at its start |
 | `StoppingPlaybackShowsTheClipValueAgain` | Playback stopped on a step whose value the UI timer has already shown: the display and the gold knobs' indicators show the clip value again, not the value last played (issue #5460) |
+| `StartingPlaybackShowsTheValuePlaying` | Playback started on a step whose value the sound already has, as the last stop left it: the display and the gold knobs' indicators show the value playing |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
