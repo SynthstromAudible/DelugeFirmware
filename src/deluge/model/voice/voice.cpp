@@ -452,6 +452,7 @@ activenessDetermined:
 	}
 
 	previouslyIgnoredNoteOff = false;
+	sustainDeferredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
 	filterGainLastTime = 0;
 
@@ -701,6 +702,7 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 }
 
 void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage) {
+	sustainDeferredNoteOff = false;
 
 	for (int32_t s = 0; s < kNumSources; s++) {
 		guides[s].noteOffReceived = true;
