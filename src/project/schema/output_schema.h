@@ -224,6 +224,7 @@ inline constexpr std::array kCommonFields{
     output_scalar<[](auto& view) -> auto& { return view.output->muted_in_arrangement; }>("mutedInArrangement"),
     output_scalar<[](auto& view) -> auto& { return view.output->soloing_in_arrangement; }>("soloingInArrangement"),
     output_scalar<[](auto& view) -> auto& { return view.output->armed_for_recording; }>("armedForRecording"),
+    output_scalar<[](auto& view) -> auto& { return view.output->track_link; }>("trackLink"),
 };
 inline constexpr std::array kPresetFields{
     output_scalar<[](auto& view) -> auto& { return view.output->dir_path; }>("folder"),

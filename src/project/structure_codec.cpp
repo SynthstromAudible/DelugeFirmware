@@ -389,6 +389,9 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 	if (auto v = int_of(o.find("isArmedForRecording"))) {
 		output.armed_for_recording = *v != 0;
 	}
+	if (auto v = int_of(o.find("trackLink"))) { // #5425's songs; a preset holds none, and we write songs as JSON
+		output.track_link = *v != 0;
+	}
 	if (auto v = int_of(o.find("activeModFunction"))) {
 		output.mod_knob_mode = static_cast<uint8_t>(*v);
 	}
