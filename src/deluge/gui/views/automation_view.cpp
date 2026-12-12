@@ -2332,11 +2332,18 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE; // Just be safe - maybe not necessary
 	}
 
+	// exit multi pad press selection but keep single pad press selection (if it's selected), unless the turn leaves the
+	// multi pad press's steps where they were (updatePadSelectionAfterHorizontalTurn())
+	int32_t right_pad_was_selected_x = kNoSelection;
 	if (inAutomationEditor()) {
-		// exit multi pad press selection but keep single pad press selection (if it's selected)
+		if (multiPadPressSelected) {
+			right_pad_was_selected_x = rightPadSelectedX;
+		}
 		multiPadPressSelected = false;
 		rightPadSelectedX = kNoSelection;
 	}
+	int32_t x_scroll_before = currentSong->xScroll[navSysId];
+	uint32_t x_zoom_before = currentSong->xZoom[navSysId];
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
@@ -2429,6 +2436,20 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	// Or, let parent deal with it
 	else {
 		ActionResult result = ClipView::horizontalEncoderAction(offset);
+		if (inAutomationEditor()) {
+			if (onArrangerView) {
+				modelStackWithParam = currentSong->getModelStackWithParam(modelStackWithThreeMainThings,
+				                                                          currentSong->lastSelectedParamID);
+			}
+			else {
+				modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, getCurrentClip());
+			}
+			bool steps_moved =
+			    currentSong->xScroll[navSysId] != x_scroll_before || currentSong->xZoom[navSysId] != x_zoom_before;
+			automationEditorLayoutModControllable.updatePadSelectionAfterHorizontalTurn(
+			    modelStackWithParam, getEffectiveLength(modelStackWithTimelineCounter), right_pad_was_selected_x,
+			    steps_moved);
+		}
 		return result;
 	}
 }
