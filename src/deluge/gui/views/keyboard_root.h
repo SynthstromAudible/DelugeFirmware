@@ -34,9 +34,12 @@ class Instrument;
 
 /// @brief The keyboard view's hooks (`deluge::gui::ui::RootHooks`' set).
 struct KeyboardRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::ContextType>;
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::ContextType,
+	                                            deluge::gui::ui::root_hook::FocusRegained>;
 	/// @brief The keyboard is an instrument clip's view: the menus and knobs take it as the instrument clip view.
 	static UIType context_type() { return UIType::INSTRUMENT_CLIP; }
+	/// @brief The shared `View` takes its focus with the knobs on the clip; a MIDI-transpose clip leaves scale mode.
+	static void focus_regained();
 };
 
 /// @brief The keyboard view, which legacy code roots (`changeRootUI(&keyboardScreen)`) and compares against.

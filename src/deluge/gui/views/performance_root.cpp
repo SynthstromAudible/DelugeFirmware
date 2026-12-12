@@ -84,6 +84,10 @@ void PerformanceRootHooks::graphics_routine() {
 	deluge::gui::shell_host::performanceRootGraphicsRoutine();
 }
 
+void PerformanceRootHooks::focus_regained() {
+	performanceFocusRegained();
+}
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
                                                deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
     performanceView{&deluge::ui::scenes::performance::performance_scene,
@@ -91,8 +95,7 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::
                     deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
                                                     .knobs = UIModControllableContext::SONG,
                                                     .clip_minder = false,
-                                                    .triplets = true},
-                    &performanceFocusRegained};
+                                                    .triplets = true}};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {

@@ -47,11 +47,18 @@ void audioClipFocusRegained() {
 
 } // namespace
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> audioClipView{
-    &deluge::ui::scenes::audio_clip::audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-    deluge::gui::ui::RootViewTraits{
-        .type = UIType::AUDIO_CLIP, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = false},
-    &audioClipFocusRegained};
+void AudioClipRootHooks::focus_regained() {
+	audioClipFocusRegained();
+}
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene,
+                                               deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
+    audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
+                  deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
+                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
+                                                  .knobs = UIModControllableContext::CLIP,
+                                                  .clip_minder = true,
+                                                  .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
 	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {

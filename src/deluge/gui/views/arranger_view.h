@@ -27,9 +27,12 @@
 
 /// @brief The arranger's hooks (`deluge::gui::ui::RootHooks`' set).
 struct ArrangerRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine>;
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine,
+	                                            deluge::gui::ui::root_hook::FocusRegained>;
 	/// @brief The root view's graphics routine, the follow stepping by the scene's own mode.
 	static void graphics_routine();
+	/// @brief The arranger's half of its focus on the shared legacy `View` and the LEDs.
+	static void focus_regained();
 };
 
 /// @brief The arranger's root view, which the code outside the arranger roots (`changeRootUI(&arrangerView)`) and

@@ -81,13 +81,16 @@ void SessionRootHooks::graphics_routine() {
 	}
 }
 
+void SessionRootHooks::focus_regained() {
+	sessionFocusRegained();
+}
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
                                                deluge::gui::ui::NoLegacyMembers, SessionRootHooks>
     sessionView{
         &deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
         deluge::gui::ui::RootViewTraits{
-            .type = UIType::SESSION, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true},
-        &sessionFocusRegained};
+            .type = UIType::SESSION, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true}};
 
 namespace {
 

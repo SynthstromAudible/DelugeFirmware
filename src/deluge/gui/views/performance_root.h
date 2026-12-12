@@ -33,7 +33,8 @@ class PerformanceScene;
 struct PerformanceRootHooks : deluge::gui::ui::RootHooks {
 	using hooks = deluge::gui::ui::RootHookList<
 	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::ModEncoderTurned,
-	    deluge::gui::ui::root_hook::ModEncoderPushed, deluge::gui::ui::root_hook::GraphicsRoutine>;
+	    deluge::gui::ui::root_hook::ModEncoderPushed, deluge::gui::ui::root_hook::GraphicsRoutine,
+	    deluge::gui::ui::root_hook::FocusRegained>;
 	/// @brief `PerformanceView::getUIContextType`: the arranger when the view was entered from it, else the session.
 	static UIType context_type();
 	/// @brief `PerformanceView::modEncoderAction`'s tail, on the scene; its display drawn now.
@@ -42,6 +43,8 @@ struct PerformanceRootHooks : deluge::gui::ui::RootHooks {
 	static bool mod_encoder_pushed(uint8_t which, bool on);
 	/// @brief The performance view's own graphics routine outside the scene.
 	static void graphics_routine();
+	/// @brief The performance view's half of its focus on the shared legacy state.
+	static void focus_regained();
 };
 
 /// @brief The performance view, which legacy code roots (`changeRootUI(&performanceView)`) and compares against.

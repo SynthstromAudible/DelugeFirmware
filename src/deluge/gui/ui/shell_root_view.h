@@ -80,6 +80,7 @@ struct ModEncoderPushed;
 struct GraphicsRoutine;
 struct AffectEntire;
 struct PadTaken;
+struct FocusRegained;
 } // namespace root_hook
 
 /// @brief A hooks type's list of the hooks it provides (`root_hook` names).
@@ -116,6 +117,9 @@ struct RootHookList {};
 /// * `static bool pad_taken(int32_t x, int32_t y, int32_t velocity)` (`root_hook::PadTaken`) -- a pad the view hands
 ///   to a legacy path of its own ahead of the scene, whether or not it is the current UI; true takes the pad. Else
 ///   none.
+/// * `static void focus_regained()` (`root_hook::FocusRegained`) -- the view's half of its focus coming back on the
+///   shared legacy `View` (the knobs onto its clip), which the scene, below `View`, cannot take; after the shell's
+///   held buttons are brought to the hardware's. Else nothing.
 ///
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
@@ -168,6 +172,10 @@ concept HasAffectEntire = requires {
 	{ H::affect_entire() } -> std::same_as<bool>;
 };
 template <typename H>
+concept HasFocusRegained = requires {
+	{ H::focus_regained() } -> std::same_as<void>;
+};
+template <typename H>
 concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
 	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
 };
@@ -195,6 +203,8 @@ template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::AffectEntire, H> = HasAffectEntire<H>;
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::FocusRegained, H> = HasFocusRegained<H>;
 
 /// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
 template <typename Hook, typename H>
@@ -219,6 +229,8 @@ template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::AffectEntire, H> = requires { &H::affect_entire; };
 template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::FocusRegained, H> = requires { &H::focus_regained; };
 
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
@@ -244,13 +256,25 @@ inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
 using AllRootHooks =
     RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
                  root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
-                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken>;
+                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
 template <typename H>
 concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H::hooks; }
                         && kRootHooksProvided<typename H::hooks, H> && kRootHooksListed<AllRootHooks, H>;
+
+/// @brief Whether scene @p S, if it names the member a root view reads of it by name, gives it the signature the root
+///        view reads: a member named with another signature would otherwise go unread. A scene need not have any of
+///        them.
+template <typename S>
+concept RootSceneMembers =
+    (!requires { &S::refuses_reversion; } || requires(const S& s) { { s.refuses_reversion() } -> std::same_as<bool>; })
+    && (!requires { &S::refuses_record_toggle; }
+        || requires(const S& s) { { s.refuses_record_toggle() } -> std::same_as<bool>; })
+    && (!requires { &S::rows_not_showing; }
+        || requires(const S& s, deluge::project::TrackId track) { { s.rows_not_showing(track) } -> std::same_as<uint32_t>; })
+    && (!requires { &S::playback_ended; } || requires(S& s) { { s.playback_ended(true) } -> std::same_as<void>; });
 
 /// @brief A legacy root view whose body is a scene.
 ///
@@ -268,20 +292,16 @@ concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H
 ///         `graphics_routine_unhosted`, when it declares one.
 /// @tparam Hooks The view's hooks (`RootHooks`' set): a hooks type whose list names exactly the hooks it provides.
 template <typename SceneT, typename LegacyMembers = NoLegacyMembers, RootHooksType Hooks = NoRootHooks>
+requires RootSceneMembers<SceneT>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
-	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
-	///        which the scene, below `View`, cannot.
-	using FocusHook = void (*)();
-
 	/// @param scene    The scene's singleton.
 	/// @param kind     The kind it is registered under.
 	/// @param traits   The legacy view's own answers about itself.
-	/// @param focus    The `View` half of a focus coming back, or null.
 	/// @param runtime  The shell it hosts the scene on.
-	ShellRootView(SceneT& (*scene)(), deluge::ui::shell::SceneKind kind, RootViewTraits traits, FocusHook focus,
+	ShellRootView(SceneT& (*scene)(), deluge::ui::shell::SceneKind kind, RootViewTraits traits,
 	              ShellRuntime& (*runtime)() = &shellRuntime)
-	    : scene_(scene), kind_(kind), traits_(traits), focus_(focus), runtime_(runtime) {}
+	    : scene_(scene), kind_(kind), traits_(traits), runtime_(runtime) {}
 
 	/// @return The scene.
 	[[nodiscard]] SceneT& scene() const { return scene_(); }
@@ -350,8 +370,8 @@ public:
 
 	void focusRegained() override {
 		releaseStaleButtons();
-		if (focus_ != nullptr) {
-			focus_();
+		if constexpr (HasFocusRegained<Hooks>) {
+			Hooks::focus_regained();
 		}
 		ShellRuntime& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.
@@ -793,7 +813,6 @@ private:
 	SceneT& (*scene_)();
 	deluge::ui::shell::SceneKind kind_;
 	RootViewTraits traits_;
-	FocusHook focus_;
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;

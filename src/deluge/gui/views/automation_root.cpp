@@ -402,14 +402,17 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 	return true;
 }
 
+void AutomationRootHooks::focus_regained() {
+	automation_focus_regained();
+}
+
 PLACE_SDRAM_BSS AutomationRootView automationView{
     &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
     deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
                                     .knobs = UIModControllableContext::CLIP,
                                     .clip_minder = true,
                                     .triplets = true,
-                                    .blank_while_leaving = true},
-    &automation_focus_regained};
+                                    .blank_while_leaving = true}};
 
 AutomationRootView& automation_scene_root() {
 	return automationView;

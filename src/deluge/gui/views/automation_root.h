@@ -41,13 +41,12 @@ class UI;
 /// @brief The automation root view's hooks (`deluge::gui::ui::RootHooks`' set): its answers that depend on what it
 ///        shows, its gold-knob claim and push, its model writes as it opens and its own graphics routine.
 struct AutomationRootHooks : deluge::gui::ui::RootHooks {
-	using hooks =
-	    deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::KnobsNow, deluge::gui::ui::root_hook::ClipMinderNow,
-	                                  deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
-	                                  deluge::gui::ui::root_hook::ModEncoderClaimed,
-	                                  deluge::gui::ui::root_hook::ModEncoderPushed,
-	                                  deluge::gui::ui::root_hook::GraphicsRoutine,
-	                                  deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken>;
+	using hooks = deluge::gui::ui::RootHookList<
+	    deluge::gui::ui::root_hook::KnobsNow, deluge::gui::ui::root_hook::ClipMinderNow,
+	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
+	    deluge::gui::ui::root_hook::ModEncoderClaimed, deluge::gui::ui::root_hook::ModEncoderPushed,
+	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::AffectEntire,
+	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained>;
 	/// @brief The song's knobs in the arrangement, the clip's otherwise.
 	static UIModControllableContext knobs_now();
 	/// @brief A clip screen except in the arrangement.
@@ -69,6 +68,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	/// @brief The arrangement overview's audition pad on a row with no track is the arranger's, as `main`'s view hands
 	///        it on: a track is made there and held while the pad is down. Its release follows it.
 	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
+	/// @brief `main`'s `focusRegained` statements on the shared legacy state.
+	static void focus_regained();
 };
 
 /// @brief The automation scene as a legacy root view.

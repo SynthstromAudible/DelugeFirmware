@@ -42,11 +42,14 @@ enum class SessionMacroKind : int8_t;
 
 /// @brief The session view's hooks (`deluge::gui::ui::RootHooks`' set).
 struct SessionRootHooks : deluge::gui::ui::RootHooks {
-	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine>;
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine,
+	                                            deluge::gui::ui::root_hook::FocusRegained>;
 	/// @brief The session view's own graphics routine (`SessionView::graphicsRoutine`'s halves outside the scene):
 	///        the compressor's LEDs, the VU meter and the tempo the screen shows, and the rows' tick squares sent
 	///        beside the frame.
 	static void graphics_routine();
+	/// @brief The session view's half of its focus on the shared legacy state.
+	static void focus_regained();
 };
 
 /// @brief The session view, which legacy code roots (`changeRootUI(&sessionView)`) and compares against.

@@ -77,11 +77,18 @@ namespace {
 /// @brief How often the focus hook ran: the `View` half of the root view's focus.
 int g_focus_hooks = 0;
 
-ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> testAudioClipRoot{
-    &audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-    deluge::gui::ui::RootViewTraits{
-        .type = UIType::AUDIO_CLIP, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = false},
-    [] { g_focus_hooks++; }};
+/// @brief The spec root's hooks: the focus hook counts its runs.
+struct CountingFocusHooks : deluge::gui::ui::RootHooks {
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::FocusRegained>;
+	static void focus_regained() { g_focus_hooks++; }
+};
+
+ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers, CountingFocusHooks>
+    testAudioClipRoot{&audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
+                      deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
+                                                      .knobs = UIModControllableContext::CLIP,
+                                                      .clip_minder = true,
+                                                      .triplets = false}};
 
 namespace hooks_guard {
 
@@ -95,6 +102,31 @@ namespace root_hook = deluge::gui::ui::root_hook;
 template <typename H>
 concept RootTakes =
     requires { typename ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, NoLegacyMembers, H>; };
+
+/// @brief Whether a root view takes @p S as its scene.
+template <typename S>
+concept RootTakesScene = requires { typename ShellRootView<S>; };
+
+/// A scene whose optional members, named as the root view reads them, have the signatures it expects.
+struct WellFormedScene {
+	[[nodiscard]] bool refuses_reversion() const;
+	[[nodiscard]] bool refuses_record_toggle() const;
+	[[nodiscard]] uint32_t rows_not_showing(deluge::project::TrackId track) const;
+	void playback_ended(bool shown);
+};
+/// A scene that names an optional member with the wrong signature, which would otherwise go uncalled.
+struct WrongReversion {
+	[[nodiscard]] int refuses_reversion(int) const;
+};
+struct WrongRows {
+	[[nodiscard]] uint32_t rows_not_showing(int track) const;
+};
+struct WrongPlaybackEnded {
+	void playback_ended();
+};
+struct WrongRecordToggle {
+	[[nodiscard]] int refuses_record_toggle() const;
+};
 
 struct Listed : RootHooks {
 	using hooks = RootHookList<root_hook::GraphicsRoutine, root_hook::ModEncoderPushed>;
@@ -121,6 +153,16 @@ struct UnlistedWrongSignature : RootHooks {
 	using hooks = RootHookList<>;
 	static int graphics_routine();
 };
+/// The list names `focus_regained`, which is misspelt.
+struct MisspeltFocus : RootHooks {
+	using hooks = RootHookList<root_hook::FocusRegained>;
+	static void focus_regain();
+};
+/// The focus hook with a wrong signature.
+struct WrongFocus : RootHooks {
+	using hooks = RootHookList<root_hook::FocusRegained>;
+	static bool focus_regained();
+};
 /// No list.
 struct NoList : RootHooks {
 	static void graphics_routine();
@@ -138,8 +180,17 @@ static_assert(!RootTakes<Misspelt>);
 static_assert(!RootTakes<WrongSignature>);
 static_assert(!RootTakes<Unlisted>);
 static_assert(!RootTakes<UnlistedWrongSignature>);
+static_assert(RootTakes<CountingFocusHooks>);
+static_assert(!RootTakes<MisspeltFocus>);
+static_assert(!RootTakes<WrongFocus>);
 static_assert(!RootTakes<NoList>);
 static_assert(!RootTakes<NotDerived>);
+
+static_assert(RootTakesScene<WellFormedScene>);
+static_assert(!RootTakesScene<WrongReversion>);
+static_assert(!RootTakesScene<WrongRows>);
+static_assert(!RootTakesScene<WrongPlaybackEnded>);
+static_assert(!RootTakesScene<WrongRecordToggle>);
 
 } // namespace hooks_guard
 

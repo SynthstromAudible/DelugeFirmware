@@ -98,7 +98,7 @@ void pads_into_fade_store() {
 ///        automation view's arranger context over, the knobs on the song unless an instance is held (a track's
 ///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
 ///        arrangement, and an implode's fade ending on the scene's pads.
-void focus_regained() {
+void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	view.focusRegained();
 	if (!arranger_scene().held_instance()) {
@@ -310,13 +310,17 @@ void ArrangerRootHooks::graphics_routine() {
 	graphics_routine_following(true);
 }
 
+void ArrangerRootHooks::focus_regained() {
+	arranger_focus_regained();
+}
+
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
                                                ArrangerRootHooks>
-    arrangerView{
-        &arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-        deluge::gui::ui::RootViewTraits{
-            .type = UIType::ARRANGER, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = false},
-        &focus_regained};
+    arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
+                 deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+                                                 .knobs = UIModControllableContext::SONG,
+                                                 .clip_minder = false,
+                                                 .triplets = false}};
 
 void arrangerFrameUnderAnotherRoot() {
 	arrangerView.graphicsRoutine();
