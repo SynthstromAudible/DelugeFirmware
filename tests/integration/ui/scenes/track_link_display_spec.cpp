@@ -177,8 +177,9 @@ describe track_link_display("Track Link (what a control shows)", ${
 		expect(turn(route_of(loaded, loaded.clips[0]), 0)).to_be_true();
 		end_step();
 		expect(facts().param_value(route_of(loaded, loaded.clips[0]))).to_equal(std::optional{0});
+		// Unlinked the clip holds no route: no value, which a learned knob reads as one to make
 		link(*loaded.song, *loaded.synth, false);
-		expect(facts().param_value(route_of(loaded, loaded.clips[0]))).to_equal(std::optional{0});
+		expect(facts().param_value(route_of(loaded, loaded.clips[0]))).to_equal(std::optional<int32_t>{});
 		spec::make_current(nullptr);
 	});
 

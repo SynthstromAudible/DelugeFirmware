@@ -3,7 +3,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
-#include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -86,8 +85,8 @@ public:
 
 private:
 	/// @brief What a control of @p address shows: the layer a turn of it edits (model::control_layer()). Under Track
-	/// Link the baseline, automated or playing; else @p today (the value playing, else the clip value), and for a route
-	/// or CC the clip lacks the value a turn edits, its baseline. Showing makes nothing.
+	/// Link the baseline, automated or playing; else @p today (the value playing, else the clip value; a route the clip
+	/// lacks reads the baseline it plays). Showing makes nothing.
 	/// @param context The control's context: a region's read shows its automation.
 	/// @param today   Today's read of the layer: none where the clip holds no lane.
 	template <class Read>
@@ -175,17 +174,9 @@ std::optional<int32_t> HostControlFacts::shown(const deluge::project::ParamAddre
 			return deluge::project::baseline_of(currentSong->project.baselines, at->owner, at->space, at->id);
 		}
 	}
-	const std::optional<int32_t> read = today();
-	if (read || layer == ControlLayer::Live || layer == ControlLayer::Region) {
-		return read;
-	}
-	// A route or CC the clip lacks plays its baseline (0 where it has none): what a turn edits
-	const bool lacks_route = address.space == deluge::project::ParamSpace::ENGINE
-	                         && deluge::instruments::classic::is_cable_depth(address.id);
-	if (lacks_route || address.space == deluge::project::ParamSpace::MIDI_CC) {
-		return deluge::project::baseline_for(currentSong->project, address);
-	}
-	return std::nullopt;
+	// A route the clip lacks reads its baseline through the route it plays (c-i's derived route); one with none reads
+	// nothing, which tells a learned knob to make it
+	return today();
 }
 
 std::optional<int32_t> HostControlFacts::param_value(const deluge::project::ParamAddress& address) const {
