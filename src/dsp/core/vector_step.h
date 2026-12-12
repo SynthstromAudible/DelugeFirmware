@@ -28,8 +28,8 @@
 #include <type_traits>
 
 /// @file
-/// @brief The vectors a block loop steps, and how one step loads and stores them: the vocabulary Mono and the
-/// component mixins share.
+/// @brief The vectors a block loop steps, and how one step loads and stores them: the vocabulary of Mono's
+/// loop.
 namespace deluge::dsp {
 
 namespace detail {

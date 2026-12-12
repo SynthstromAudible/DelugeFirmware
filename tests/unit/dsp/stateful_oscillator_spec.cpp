@@ -144,7 +144,7 @@ describe stateful_oscillator("the DSP library stateful oscillators", ${
 		});
 	});
 
-	// A block that is not a lane multiple ends with one more whole vector step, as the mixins stepped it: seven
+	// A block that is not a lane multiple ends with one more whole vector step, as the Generator mixin did: seven
 	// samples are two vectors, so the phase stands eight increments on.
 	context("a partial block", _ {
 		it("advances a whole vector on a partial block", _ {

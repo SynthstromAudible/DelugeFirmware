@@ -56,11 +56,8 @@ src/deluge/storage/audio/stream/convert.cpp raw=0 boundary=1
 src/deluge/storage/wave_table/wave_table_cycle_reader.cpp raw=0 boundary=1
 src/deluge/util/functions.h raw=0 boundary=4
 src/dsp/core/fixed_point_lanes.h raw=0 boundary=5
-src/dsp/core/generator.h raw=0 boundary=2
-src/dsp/core/mixer.h raw=0 boundary=2
 src/dsp/core/mono.h raw=0 boundary=2
 src/dsp/core/phasor.h raw=0 boundary=2
-src/dsp/core/processor.h raw=0 boundary=2
 src/dsp/fixed/curves/exp_curve.h raw=0 boundary=6
 src/dsp/fixed/curves/instant_tan.h raw=0 boundary=5
 src/dsp/fixed/curves/param_curve.h raw=0 boundary=10
