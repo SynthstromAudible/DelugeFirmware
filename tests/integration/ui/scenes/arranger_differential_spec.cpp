@@ -1923,6 +1923,42 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		}
 	});
 
+	// A press the arranger took on an empty row ended under the arranger: the automation view's next open does not take
+	// that row's release as its own, so the audition the row's track now gets from the view is let go with it.
+	it("drops a row press the arranger took under the automation view and ended elsewhere, as the view opens", _ {
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		side.song = ar::SongKind::ARRANGED;
+		side.settle = true;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto tap = [&](ButtonId b) {
+			side.feed(diff::Step::press(b, true), ++at);
+			side.feed(diff::Step::press(b, false), ++at);
+		};
+		tap(ButtonId::Clip);
+		expect(automation_on_arranger_view()).to_be_true("the arranger context");
+		const auto row = static_cast<uint8_t>(currentSong->getNumOutputs() - currentSong->persistentView.arrangementYScroll);
+		(void)matrixDriver.padAction(kAudition, row, 64); // the automation view hands it to the arranger
+		ar::settle_loads();
+		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION),
+		                                                 "the arranger holds the track it made");
+		// The hold ends as the view is left with the pad down: the release lands under the arranger.
+		currentUIMode = UI_MODE_NONE;
+		tap(ButtonId::Session);
+		ar::ShimSide::back_to_arranger(arrangerView);
+		(void)matrixDriver.padAction(kAudition, row, 0);
+		tap(ButtonId::Clip);
+		expect(automation_on_arranger_view()).to_be_true("the view again");
+		// The row is a track's now: its press is the view's own audition, and its release must reach the view, which
+		// then lets the view be left.
+		(void)matrixDriver.padAction(kAudition, row, 64);
+		(void)matrixDriver.padAction(kAudition, row, 0);
+		tap(ButtonId::Session);
+		expect(static_cast<int>(getRootUI()->getUIType())).not_().to_equal(static_cast<int>(UIType::AUTOMATION));
+	});
+
 	it("learns a track's input from a note while LEARN and its audition pad are held, the note reaching the learn "
 	   "through the root view", _ {
 		ar::Rig rig;

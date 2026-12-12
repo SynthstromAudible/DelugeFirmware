@@ -1668,6 +1668,21 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.tap(ButtonId::Session));
 		expect(run.last.model).not_().to_contain(std::string{" root=t "}, "the view leaves once nothing is held");
 	});
+
+	// The arranger's hold on an empty row lasts: the view's main pads do nothing under it, as main's.
+	it("takes no main pad while the arranger holds a row's audition under it, as main does", _ {
+		const std::string untouched = [] {
+			RootRun run{K::ARRANGEMENT};
+			run.feed(Steps{}.pad(kLpfX, kLpfY));
+			return run.last.model;
+		}();
+		RootRun run{K::ARRANGEMENT};
+		expect(untouched).to_contain(std::string{" mode=p "}, "a main pad selects a param when nothing is held");
+		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		run.feed(Steps{}.pad(kLpfX, kLpfY));
+		expect(run.last.model).to_contain(std::string{" mode=o "}, "the pad is refused while the hold lasts");
+		currentUIMode = UI_MODE_NONE;
+	});
 });
 // clang-format on
 
