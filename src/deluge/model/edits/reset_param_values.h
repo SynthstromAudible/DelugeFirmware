@@ -77,4 +77,8 @@ private:
 /// @return Error::NONE, or the refusal.
 [[nodiscard]] Error reset_param_values(Context& ctx, const project::OwnerKey& set);
 
+/// @brief Have the player follow @p set's lanes, which went from @p before to what the model now holds: each lane
+///        republished, each cable that came or went patched again at once, the CCs followed.
+void follow_param_set(::Song& song, const project::OwnerKey& set, const project::DocParamManager& before);
+
 } // namespace deluge::edits

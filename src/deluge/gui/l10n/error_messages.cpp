@@ -79,6 +79,9 @@ std::string_view error_message(Error error) {
 	case Error::TOO_MANY_OPEN_STREAMS:
 		return getView(STRING_FOR_ERROR_TOO_MANY_OPEN_STREAMS);
 
+	case Error::TooManyPatchCables:
+		return getView(STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES);
+
 	default:
 		return getView(STRING_FOR_ERROR_GENERIC);
 	}

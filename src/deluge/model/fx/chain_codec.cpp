@@ -22,6 +22,7 @@
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
 #include "model/fx/chain_params.h"
+#include "model/preset_rebase.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -269,6 +270,8 @@ void writeGlobalParamAttributes(Serializer& writer, ParamManager* paramManager, 
 	if (ArpParamSet* set = paramManager->getArpParamSet()) {
 		arp = bridge::toDocParamSetFromStore(*set, copyFrameOf(writer));
 	}
+	// A kit preset records what it writes of the kit's own params, which its save makes the baselines
+	const save::WrittenScope written{writer, *paramManager, {&unpatched}};
 	bridge::serializeGlobalEffectableParamAttributes(unpatched, writer, writeAutomation, valuesForOverride,
 	                                                 arp ? &*arp : nullptr);
 }
@@ -277,6 +280,7 @@ void writeGlobalParamTags(Serializer& writer, ParamManager* paramManager, bool w
                           int32_t* valuesForOverride) {
 	project::DocParamSet unpatched =
 	    bridge::toDocParamSetFromStore(*paramManager->getUnpatchedParamSet(), copyFrameOf(writer));
+	const save::WrittenScope written{writer, *paramManager, {&unpatched}};
 	bridge::serializeGlobalEffectableParamTags(unpatched, writer, writeAutomation, valuesForOverride);
 }
 

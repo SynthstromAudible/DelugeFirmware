@@ -12,11 +12,15 @@
 #include "storage/save_dispatch.h"
 
 #include <cstdint>
+#include <memory>
 
 class Clip;
 class Instrument;
 class ParamManagerForTimeline;
 class SoundDrum;
+namespace deluge::save {
+struct WrittenValues;
+}
 
 namespace deluge::gui::save {
 
@@ -37,11 +41,13 @@ struct DocumentJob {
 	SoundDrum* drum = nullptr;                 ///< KitRow: what is saved
 	ParamManagerForTimeline* params = nullptr; ///< KitRow: the row's params
 	bool selected_drum_only = false;           ///< Pattern: the selected drum's row alone, not the whole clip
+	/// InstrumentPreset, KitRow: what serialize() wrote of each owner, which after_write() makes its baselines.
+	std::shared_ptr<deluge::save::WrittenValues> written;
 };
 
 /// @brief Build @p job's document in the shared serialiser, which is in memory mode with the prolog written.
 /// @return False when there is nothing to write.
-[[nodiscard]] bool serialize(const DocumentJob& job);
+[[nodiscard]] bool serialize(DocumentJob& job);
 
 /// @brief Check @p job may be saved as @p request asks, before anything is built; shows why not.
 /// @return False to refuse.

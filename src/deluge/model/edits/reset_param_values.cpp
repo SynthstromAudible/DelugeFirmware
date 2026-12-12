@@ -75,9 +75,9 @@ std::optional<int64_t> tempo_of(project::Song& model, const project::OwnerKey& s
 	return project::clip_value(model.baselines.param(project::OwnerId::song(), host::chains::param::kTempo), *lane);
 }
 
-/// The player follows @p set's lanes, which went from @p before to what the model now holds: each lane republished,
-/// each cable that came or went patched again, the CCs followed.
-void follow(::Song& song, const project::OwnerKey& set, const project::DocParamManager& before) {
+} // namespace
+
+void follow_param_set(::Song& song, const project::OwnerKey& set, const project::DocParamManager& before) {
 	modulation::markLanesChanged(song, set, project::ParamSpace::ENGINE);
 	const project::DocParamManager* now = lanes_of(song.project, set);
 	if (now == nullptr) {
@@ -106,8 +106,6 @@ void follow(::Song& song, const project::OwnerKey& set, const project::DocParamM
 	}
 }
 
-} // namespace
-
 std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 	project::DocParamManager* lanes = lanes_of(ctx.model, set_);
 	if (lanes == nullptr) {
@@ -118,7 +116,7 @@ std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 	Inverse inverse = make_inverse<RestoreParamSet>(set_, *lanes, clock_now);
 	const project::DocParamManager before = *lanes;
 	*lanes = lanes_;
-	follow(ctx.song, set_, before);
+	follow_param_set(ctx.song, set_, before);
 	if (clock_) {
 		RestoreTempo tempo{*clock_};
 		(void)tempo.apply(ctx);
@@ -160,7 +158,7 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 	if (!project::reset_offsets(*lanes, ctx.model.baselines, baseline_owner(ctx.model, set_), depth_of)) {
 		return Inverse{make_inverse<RestoreParamSet>(set_, before, std::nullopt)};
 	}
-	follow(ctx.song, set_, before);
+	follow_param_set(ctx.song, set_, before);
 	// A tempo the reset moved is the clock's: undo puts the clock back with it
 	const bool moves_clock = tempo_before != tempo_of(ctx.model, set_);
 	if (moves_clock) {

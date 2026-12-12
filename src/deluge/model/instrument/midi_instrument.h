@@ -222,6 +222,9 @@ private:
 
 	/// @brief Read a preset file's `presetMidiValues` (`p` and a CC number, each a value) into presetCcValues_.
 	void readPresetCcValues(Deserializer& reader);
+	/// @brief Write a preset's `presetMidiValues`: each CC @p clip holds at its value, each it lacks at the track's
+	/// baseline, those nonzero (#5425's); a preset save records each it writes.
+	void writePresetCcValues(Serializer& writer, Clip& clip, const Song& song) const;
 
 	deluge::fast_map<uint8_t, std::string> labels{};
 	/// The CC values a #5425 preset file named, by CC (given to a clip by givePresetCcValues()).

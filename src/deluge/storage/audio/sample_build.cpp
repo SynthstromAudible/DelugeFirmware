@@ -308,6 +308,8 @@ namespace {
 	// number for it. If one is ever needed, give it its own byte -- do not reuse 35, which is
 	// LOAD_IN_PROGRESS and means something a caller acts on differently.
 	case Error::LISTING_DEFERRED:
+	// A preset save's refusal (#5425's): never an audio load's
+	case Error::TooManyPatchCables:
 		break;
 	}
 }

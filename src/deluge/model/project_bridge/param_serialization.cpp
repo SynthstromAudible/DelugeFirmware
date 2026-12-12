@@ -22,6 +22,7 @@
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/engine_params.h"
+#include "model/preset_rebase.h"
 
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
@@ -72,6 +73,8 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	// The override arrays are a global effectable's, indexed by its runtime index: its store's position for the id
 	const size_t p = *doc.indexOf(id);
 	const DocAutoParam& param = doc.params[p];
+	// What a preset holds of it: its value written, or (left out) the value it holds now, which a load leaves
+	deluge::save::record_param(out, doc, id, deluge::project::base_value(deluge::project::kUnownedBaseline, param));
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
 	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes.empty()
 	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) == 0u) {
@@ -170,14 +173,25 @@ void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Seri
 	writeDocParamAsAttribute(unpatched, "volume", gp::kVolume, out, writeAutomation, false, ovr);
 	writeDocParamAsAttribute(unpatched, "pan", gp::kPan, out, writeAutomation, false, ovr);
 
+	// A preset leaving one out holds the value it has now, which a load leaves: recorded as written
+	const auto leftOut = [&](ParamId id) {
+		deluge::save::record_param(out, unpatched, id,
+		                           deluge::project::base_value(deluge::project::kUnownedBaseline, *unpatched.find(id)));
+	};
 	if (docContainsSomething(*unpatched.find(gp::kPitchAdjust), 0)) {
 		writeDocParamAsAttribute(unpatched, "pitchAdjust", gp::kPitchAdjust, out, writeAutomation, false, ovr);
+	}
+	else {
+		leftOut(gp::kPitchAdjust);
 	}
 	// A layered save reads an absent lane back as offset 0, not as the volume's "off" (its minimum): it writes it
 	// always
 	if (out.writesLayers() || docContainsSomething(*unpatched.find(gp::kSidechainCompressorVolume), 0x80000000u)) {
 		writeDocParamAsAttribute(unpatched, "sidechainCompressorVolume", gp::kSidechainCompressorVolume, out,
 		                         writeAutomation, false, ovr);
+	}
+	else {
+		leftOut(gp::kSidechainCompressorVolume);
 	}
 
 	writeDocParamAsAttribute(unpatched, "sidechainCompressorShape", ip::kCompressorShape, out, writeAutomation, false,
@@ -331,6 +345,11 @@ deluge::synth::CableTarget destinationOf(const deluge::synth::CableRecord& cable
 	return cable.target;
 }
 
+/// The depth id of @p cable's route.
+deluge::plugin::ParamId depthIdOf(const deluge::synth::CableRecord& cable) {
+	return cable_depth(cable.source, destinationOf(cable));
+}
+
 /// The lane of @p cable's depth; an empty one when the table has none.
 const DocAutoParam& laneOf(const std::vector<DocCableDepth>& lanes, const deluge::synth::CableRecord& cable) {
 	static const DocAutoParam kEmpty{};
@@ -368,6 +387,9 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		const deluge::plugin::ParamInfo* destination =
 		    deluge::plugin::find_param(deluge::instruments::classic::kParams, cable.route.destination);
 		out.writeAttribute("destination", destination != nullptr ? destination->file_name.data() : "none");
+		// A route with no strength, or none, loads as nothing, and so do the routes controlling its depth: a preset
+		// records them at 0
+		bool loadsAsNothing = cable.absent;
 		if (cable.absent) {
 			// A route a clip lost while cables still control its depth: no cable, no amount (#5425's form)
 			out.writeAttribute("absent", "1");
@@ -375,7 +397,12 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		else {
 			out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
 			// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
-			writeLaneMember(out, "amount", laneOf(cableDepths, cables[cable.record]), writeAutomation, nullptr, true);
+			const DocAutoParam& amount = laneOf(cableDepths, cables[cable.record]);
+			writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
+			const int32_t written = deluge::project::base_value(deluge::project::kUnownedBaseline, amount);
+			loadsAsNothing = written == 0;
+			deluge::save::record_route(out, depthIdOf(cables[cable.record]),
+			                           {.amount = written, .polarity = static_cast<uint8_t>(cable.polarity)});
 		}
 
 		// The cables controlling this one's depth, each with its own polarity.
@@ -386,7 +413,13 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				out.writeOpeningTagBeginning("patchCable", true);
 				out.writeAttribute("source", sourceToString(d.source));
 				out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(d.polarity)).data());
-				writeLaneMember(out, "amount", laneOf(cableDepths, cables[d.record]), writeAutomation, nullptr, true);
+				const DocAutoParam& amount = laneOf(cableDepths, cables[d.record]);
+				writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
+				deluge::save::record_route(
+				    out, depthIdOf(cables[d.record]),
+				    {.amount =
+				         loadsAsNothing ? 0 : deluge::project::base_value(deluge::project::kUnownedBaseline, amount),
+				     .polarity = static_cast<uint8_t>(d.polarity)});
 				out.closeTag(true);
 			}
 			out.writeArrayEnding("depthControlledBy");

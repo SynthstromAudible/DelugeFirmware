@@ -53,6 +53,7 @@
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
+#include "model/preset_rebase.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -2494,10 +2495,13 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 			}
 		}
 	}
-	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
-	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
-	                                     cables.cableRecords(withDerived).records(), doc.cable_depths, writer,
-	                                     writeAutomation, doc.arp ? &*doc.arp : nullptr, mode);
+	const deluge::project::DocParamSet& patched = **deluge::bridge::storeFor(doc, params::Kind::Patched);
+	const deluge::project::DocParamSet& unpatched = **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound);
+	// A preset records what it writes of the sound's owner, which its save makes the baselines
+	const deluge::save::WrittenScope written{writer, *paramManager, {&patched, &unpatched}};
+	deluge::bridge::serializeSoundParams(patched, unpatched, cables.cableRecords(withDerived).records(),
+	                                     doc.cable_depths, writer, writeAutomation, doc.arp ? &*doc.arp : nullptr,
+	                                     mode);
 }
 
 void Sound::deriveConfig() {

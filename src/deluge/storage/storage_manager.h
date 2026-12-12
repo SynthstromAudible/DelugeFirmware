@@ -159,6 +159,10 @@ protected:
 	bool fileAccessFailedDuringWrite{};
 };
 
+namespace deluge::save {
+struct WrittenValues;
+}
+
 class Serializer {
 public:
 	virtual void writeAttribute(char const* name, int32_t number, bool onNewLine = true) = 0;
@@ -216,8 +220,13 @@ public:
 	[[nodiscard]] bool writesLayers() const { return writesLayers_; }
 	void setWritesLayers(bool writes) { writesLayers_ = writes; }
 
+	/// @brief Where a preset save's writers record the values they write (save::WrittenValues); null: none is.
+	[[nodiscard]] deluge::save::WrittenValues* writtenValues() const { return writtenValues_; }
+	void setWrittenValues(deluge::save::WrittenValues* values) { writtenValues_ = values; }
+
 private:
 	bool writesLayers_{false};
+	deluge::save::WrittenValues* writtenValues_{nullptr};
 };
 
 class XMLSerializer : public Serializer, public FileWriter {
