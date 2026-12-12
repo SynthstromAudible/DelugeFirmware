@@ -997,8 +997,28 @@ void renderMaster(std::span<StereoSample> renderingBuffer, const deluge::effects
 void renderSamplePreview(size_t numSamples);
 void renderReverb(size_t numSamples);
 void tickSongFinalizeWindows(size_t& numSamples);
-void renderAudio(size_t numSamples);
-void renderAudioForStemExport(size_t numSamples);
+
+namespace {
+
+/// @brief What a window's render does differently live and in a stem export: the stages it includes and the sinks
+/// around the shared render.
+/// @details Plain function pointers: every sink reads the engine's globals, so nothing is captured and nothing can
+/// dangle.
+struct WindowSinks {
+	bool song_fx;                 ///< The reverb and the master's post stage render.
+	bool sample_preview;          ///< The sample preview renders.
+	bool immediate_output_stamps; ///< Events the window emits are stamped now (an offline export's).
+	/// The window just rendered, before it is measured. Live: the metronome. Stem export: the recorder feed.
+	void (*before_measure)(std::span<StereoSample> window);
+	/// After the measure. Live: monitoring and a hop's culling bypass. Stem export: no monitoring.
+	void (*after_measure)();
+};
+
+WindowSinks liveSinks();
+WindowSinks stemExportSinks();
+void stepWindow(size_t& numSamples, const WindowSinks& sinks);
+
+} // namespace
 void dumpAudioLog();
 
 static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t frames);
@@ -1130,21 +1150,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 		}
 
 		size_t numSamples = frames - produced;
-		if (currentSong != nullptr) {
-			deluge::modulation::applyRecordEvents(*currentSong);
-#if defined(DELUGE_STREAM_BENCH)
-			const uint32_t playersStart = deluge::bench::render_profile::cycles();
-#endif
-			deluge::players::playBlock(*currentSong);
-#if defined(DELUGE_STREAM_BENCH)
-			deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
-#endif
-		}
-		tickSongFinalizeWindows(numSamples);
-
-		numSamplesLastTime = numSamples;
-
-		renderAudio(numSamples);
+		stepWindow(numSamples, liveSinks());
 
 		endWindowOutputs(numSamples);
 
@@ -1270,7 +1276,11 @@ deluge::dsp::Q<27> metronomeVolumePostFx() {
 
 } // namespace
 
-void renderAudio(size_t numSamples) {
+namespace {
+
+/// @brief Render the window of @p numSamples into renderingMemory: the song and its master, the reverb, the preview,
+/// each as @p sinks includes it; the sinks; the level; and the window handed to the output.
+void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
@@ -1285,91 +1295,105 @@ void renderAudio(size_t numSamples) {
 	g_hopBudget.new_routine();
 	usbInputMonitoredByTrack = false;
 
-	// Render audio for song: its outputs, then its master around the reverb and the sample preview.
+	// Render audio for song: its outputs, then its master around the reverb and the sample preview; without the song's
+	// effects, only the master's half before the reverb.
 	if (currentSong != nullptr) {
 		const deluge::effects::MasterChainInputs master =
 		    currentSong->renderAudio(renderingBuffer, reverbBuffer.data(), sideChainHitPending);
 		renderMaster(renderingBuffer, master, [&]() -> std::optional<deluge::effects::MasterPostInputs> {
+			if (!sinks.song_fx) {
+				return std::nullopt;
+			}
 			renderReverb(numSamples);
-			renderSamplePreview(numSamples);
+			if (sinks.sample_preview) {
+				renderSamplePreview(numSamples);
+			}
 			return deluge::model::masterPostInputs(*currentSong);
 		});
 	}
 	else {
-		renderReverb(numSamples);
-		renderSamplePreview(numSamples);
-		masterVolumeAdjustmentL = kMasterVolumeWithoutSong;
-		masterVolumeAdjustmentR = kMasterVolumeWithoutSong;
-	}
-
-	metronome.render(renderingBuffer, metronomeVolumePostFx());
-
-	approxRMSLevel = envelopeFollower.measure(renderingBuffer);
-
-	setMonitoringMode();
-
-	renderingBufferOutputPos = renderingMemory.begin();
-	// A hop sets the culling bypass where the legacy set it (the render clears it before setDireness reads it)
-	bypassCulling = bypassCulling || g_hopBudget.culling_bypassed;
-	renderingBufferOutputEnd = renderingMemory.begin() + numSamples;
-}
-
-void renderAudioForStemExport(size_t numSamples) {
-	std::span renderingBuffer{renderingMemory.data(), numSamples};
-	std::span reverbBuffer{reverbMemory.data(), numSamples};
-
-	memset(&renderingMemory, 0, renderingBuffer.size_bytes());
-	std::ranges::fill(reverbBuffer, deluge::dsp::Q<31>{});
-
-	if (sideChainHitPending) {
-		timeLastSideChainHit = audioSampleTimer;
-		sizeLastSideChainHit = sideChainHitPending;
-	}
-
-	g_hopBudget.new_routine();
-	usbInputMonitoredByTrack = false;
-
-	// Render audio for song: its outputs, then its master, around the reverb when the export takes the song's effects;
-	// without them, only the master's half before the reverb.
-	if (currentSong != nullptr) {
-		const deluge::effects::MasterChainInputs master =
-		    currentSong->renderAudio(renderingBuffer, reverbBuffer.data(), sideChainHitPending);
-		renderMaster(renderingBuffer, master, [&]() -> std::optional<deluge::effects::MasterPostInputs> {
-			if (!stemExport.includeSongFX) {
-				return std::nullopt;
-			}
+		if (sinks.song_fx) {
 			renderReverb(numSamples);
-			return deluge::model::masterPostInputs(*currentSong);
-		});
-	}
-	else if (stemExport.includeSongFX) {
-		renderReverb(numSamples);
-		masterVolumeAdjustmentL = kMasterVolumeWithoutSong;
-		masterVolumeAdjustmentR = kMasterVolumeWithoutSong;
-	}
-
-	// Feed the just-rendered block to the offline stem recorder. Two recorder channels
-	// reach the offline path: OFFLINE_OUTPUT (a MIXDOWN with song FX — post-FX master)
-	// and MIX (per-instrument TRACK / FX-less export — the pre-song-FX mix, which here is
-	// just the one un-muted instrument). Both want `renderingBuffer`; only the FX stage
-	// above differs. Without feeding the MIX recorder, a TRACK export's recorder never
-	// reaches its loop-end, never finalises (recordingSource stays MIX), and the export
-	// loops forever rendering silence past the arrangement end.
-	SampleRecorder* recorder = foregroundRecorderPtr;
-	if (recorder && (recorder->mode == AudioInputChannel::OFFLINE_OUTPUT || recorder->mode == AudioInputChannel::MIX)) {
-		// continue feeding audio if we're not finished recording
-		if (recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
-			recorder->feedAudio(renderingBuffer, true);
+		}
+		if (sinks.sample_preview) {
+			renderSamplePreview(numSamples);
+		}
+		if (sinks.song_fx) {
+			masterVolumeAdjustmentL = kMasterVolumeWithoutSong;
+			masterVolumeAdjustmentR = kMasterVolumeWithoutSong;
 		}
 	}
 
+	sinks.before_measure(renderingBuffer);
+
 	approxRMSLevel = envelopeFollower.measure(renderingBuffer);
 
-	inputMonitor.decide({});
+	sinks.after_measure();
 
 	renderingBufferOutputPos = renderingMemory.begin();
 	renderingBufferOutputEnd = renderingMemory.begin() + numSamples;
 }
+
+WindowSinks liveSinks() {
+	return {.song_fx = true,
+	        .sample_preview = true,
+	        .immediate_output_stamps = false,
+	        .before_measure = [](std::span<StereoSample> window) { metronome.render(window, metronomeVolumePostFx()); },
+	        .after_measure =
+	            [] {
+		            setMonitoringMode();
+		            // A hop sets the culling bypass for the next render's setDireness (this render has cleared it)
+		            bypassCulling = bypassCulling || g_hopBudget.culling_bypassed;
+	            }};
+}
+
+WindowSinks stemExportSinks() {
+	return {
+	    .song_fx = stemExport.includeSongFX,
+	    .sample_preview = false,
+	    .immediate_output_stamps = true,
+	    // Feed the just-rendered block to the offline stem recorder. Two recorder channels reach the offline path:
+	    // OFFLINE_OUTPUT (a MIXDOWN with song FX — post-FX master) and MIX (per-instrument TRACK / FX-less export —
+	    // the pre-song-FX mix, which here is just the one un-muted instrument). Both want the window; only the FX
+	    // stage differs. Without feeding the MIX recorder, a TRACK export's recorder never reaches its loop-end,
+	    // never finalises (recordingSource stays MIX), and the export loops forever rendering silence past the
+	    // arrangement end.
+	    .before_measure =
+	        [](std::span<StereoSample> window) {
+		        SampleRecorder* recorder = foregroundRecorderPtr;
+		        if (recorder != nullptr
+		            && (recorder->mode == AudioInputChannel::OFFLINE_OUTPUT || recorder->mode == AudioInputChannel::MIX)
+		            // continue feeding audio if we're not finished recording
+		            && recorder->status < RecorderStatus::FINISHED_CAPTURING_BUT_STILL_WRITING) {
+			        recorder->feedAudio(window, true);
+		        }
+	        },
+	    .after_measure = [] { inputMonitor.decide({}); }};
+}
+
+/// @brief One window: the song's recorded values and players, its finalize ticks (which may shorten @p numSamples to
+/// end at the next sequencer event), then the render.
+void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
+	if (currentSong != nullptr) {
+		deluge::modulation::applyRecordEvents(*currentSong);
+#if defined(DELUGE_STREAM_BENCH)
+		const uint32_t playersStart = deluge::bench::render_profile::cycles();
+#endif
+		deluge::players::playBlock(*currentSong);
+#if defined(DELUGE_STREAM_BENCH)
+		deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
+#endif
+	}
+	if (sinks.immediate_output_stamps) {
+		useImmediateOutputStamps();
+	}
+	tickSongFinalizeWindows(numSamples);
+
+	numSamplesLastTime = numSamples;
+	renderWindow(numSamples, sinks);
+}
+
+} // namespace
 
 void tickSongFinalizeWindows(size_t& numSamples) {
 	// If a timer-tick is due during or directly after this window of audio samples (and playback is not still being
@@ -1746,15 +1770,7 @@ uint32_t routine() {
 				// The interaction tier runs this block's render work, as deluge_app_render's block holds it: the
 				// recorded values, the ticks and the render. It is the render tier while it does.
 				deluge::memory::RenderBlock renderBlock;
-				if (currentSong != nullptr) {
-					deluge::modulation::applyRecordEvents(*currentSong);
-					deluge::players::playBlock(*currentSong);
-				}
-				useImmediateOutputStamps();
-				tickSongFinalizeWindows(numSamples);
-
-				numSamplesLastTime = numSamples;
-				renderAudioForStemExport(numSamples);
+				stepWindow(numSamples, stemExportSinks());
 			}
 			sideChainHitPending = 0;
 			audioSampleTimer += numSamples;
