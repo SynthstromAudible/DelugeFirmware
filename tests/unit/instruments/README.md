@@ -96,6 +96,7 @@ at each step:
 | `LengthChangesAreUndoneAndRedone` | Back undoes a change of the clip's length and a doubling, zooming back, and shift and back redo them |
 | `PlaybackPlaysEachDrawnStep` | Played back on the internal clock, a parameter drawn in steps takes each step's value as playback reaches it, which the display and the gold knobs' indicators show |
 | `PlaybackPlaysALongPresssRampSmoothly` | Played back, a long press's ramp rises smoothly through each step, from the value drawn at its start |
+| `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
 synth's automation interpolated through each render window between them.
