@@ -735,6 +735,10 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 			int32_t knob_pos = getAutomationParameterKnobPos(modelStackWithParam, static_cast<uint32_t>(square_start));
 
 			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knob_pos, offset);
+			// As for an unselected pad: rewriting an unmoved step would lose any part of it past the range.
+			if (new_knob_pos == knob_pos) {
+				return false;
+			}
 
 			setAutomationParameterValue(modelStackWithParam, new_knob_pos, square_start, xDisplay, effectiveLength,
 			                            xScroll, xZoom, true);
@@ -768,24 +772,32 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 		if (modelStackWithParam->getTimelineCounter()
 		    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 
-			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, view.modPos);
+			int32_t value = modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam);
+			int32_t knob_pos = modelStackWithParam->paramCollection->paramValueToKnobPos(value, modelStackWithParam);
 
-			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knob_pos, offset);
+			// A turn past the end of the range moves nothing. Writing the displayed value back would lose any part of
+			// the value hidden past the range, e.g. a clip strength saturated by a raised shared baseline.
+			if (new_knob_pos == knob_pos) {
+				return;
+			}
 
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
-			modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
-			    newValue, modelStackWithParam, static_cast<int32_t>(view.modPos), static_cast<int32_t>(view.modLength));
+			// Selected pads have their own step-editing path. With no selection, edit the
+			// clip scalar layer (or the live value where the collection has none), or record
+			// automation when recording is active.
+			modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
 			}
 
 			if (!playbackHandler.isEitherClockActive() || !modelStackWithParam->autoParam->isAutomated()) {
-				int32_t knob_pos = new_knob_pos + kKnobPosOffset;
-				renderDisplay(knob_pos, kNoSelection, true);
-				setAutomationKnobIndicatorLevels(modelStackWithParam, knob_pos, knob_pos);
+				int32_t display_knob_pos = new_knob_pos + kKnobPosOffset;
+				renderDisplay(display_knob_pos, kNoSelection, true);
+				setAutomationKnobIndicatorLevels(modelStackWithParam, display_knob_pos, display_knob_pos);
 			}
 
 			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
@@ -963,6 +975,10 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
                                                                         int32_t xScroll, int32_t xZoom,
                                                                         bool modEncoderAction) {
 
+	if (squareStart < 0 || squareStart >= effectiveLength) {
+		return;
+	}
+
 	int32_t newValue = modelStack->paramCollection->knobPosToParamValue(knobPos, modelStack);
 
 	uint32_t squareWidth = 0;
@@ -974,6 +990,11 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	}
 	else {
 		squareWidth = getSquareWidth(xDisplay, effectiveLength, xScroll, xZoom);
+	}
+
+	// An empty region is not a scalar edit and must not create boundary nodes either.
+	if (squareWidth == 0) {
+		return;
 	}
 
 	// if you're doing a single pad press, you don't want the values around that single press position
@@ -988,21 +1009,20 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->setLiveValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart,
-		                                                     kParamNodeWidth, true, around);
+		modelStack->autoParam->setValueForRegion(squareNodeLeftStart, kParamNodeWidth, currentValue, modelStack,
+		                                         ActionType::NOTE_EDIT, around);
 	}
 
 	// create a node to the right with the current interpolation status
 	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
 	if (squareNodeRightStart < effectiveLength) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
-		modelStack->autoParam->setLiveValuePossiblyForRegion(currentValue, modelStack, squareNodeRightStart,
-		                                                     kParamNodeWidth, true, around);
+		modelStack->autoParam->setValueForRegion(squareNodeRightStart, kParamNodeWidth, currentValue, modelStack,
+		                                         ActionType::NOTE_EDIT, around);
 	}
 
 	// the single pad we're changing steps, so that the nodes around it don't also change
-	modelStack->autoParam->setLiveValuePossiblyForRegion(newValue, modelStack, squareStart,
-	                                                     static_cast<int32_t>(squareWidth));
+	modelStack->autoParam->setValueForRegion(squareStart, squareWidth, newValue, modelStack);
 
 	if (!getOnArrangerView()) {
 		modelStack->getTimelineCounter()->instrumentBeenEdited();
@@ -1032,8 +1052,8 @@ void AutomationEditorLayoutModControllable::setAutomationKnobIndicatorLevels(Mod
 	// if you're dealing with a patch cable which has a -128 to +128 range
 	// we'll need to convert it to a 0 - 128 range for purpose of rendering on knob indicators
 	if (kind == params::Kind::PATCH_CABLE) {
-		knobPosLeft = view.convertPatchCableKnobPosToIndicatorLevel(knobPosLeft);
-		knobPosRight = view.convertPatchCableKnobPosToIndicatorLevel(knobPosRight);
+		knobPosLeft = View::convertPatchCableKnobPosToIndicatorLevel(knobPosLeft);
+		knobPosRight = View::convertPatchCableKnobPosToIndicatorLevel(knobPosRight);
 	}
 
 	bool isBlinking = indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1);
@@ -1208,7 +1228,7 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 	int32_t secondPadLeftEdge = getPosFromSquare(secondPadX, xScroll, xZoom);
 
-	if (effectiveLength <= 0 || secondPadLeftEdge > effectiveLength) {
+	if (effectiveLength <= 0 || secondPadLeftEdge >= effectiveLength) {
 		return;
 	}
 
@@ -1260,27 +1280,35 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 		// these values will serve as "key frames" for the interpolation to flow through
 		for (int32_t x = firstPadX; x <= secondPadX; x++) {
 
-			int32_t newKnobPos = 0;
-			uint32_t squareWidth = 0;
+			int32_t new_knob_pos = 0;
+			int32_t square_width = 0;
 
 			// we've already set the value for the very first node corresponding to the first pad above
 			// now we will set the value for the remaining nodes within the first pad
 			if (x == firstPadX) {
 				squareStart = getPosFromSquare(x, xScroll, xZoom) + kParamNodeWidth;
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom) - kParamNodeWidth;
+				square_width =
+				    static_cast<int32_t>(getSquareWidth(x, effectiveLength, xScroll, xZoom)) - kParamNodeWidth;
 			}
 
 			// we've already set the value for the very last node corresponding to the second pad above
 			// now we will set the value for the remaining nodes within the second pad
 			else if (x == secondPadX) {
 				squareStart = getPosFromSquare(x, xScroll, xZoom);
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom) - kParamNodeWidth;
+				square_width =
+				    static_cast<int32_t>(getSquareWidth(x, effectiveLength, xScroll, xZoom)) - kParamNodeWidth;
 			}
 
 			// now we will set the values for the nodes between the first and second pad's pressed
 			else {
 				squareStart = getPosFromSquare(x, xScroll, xZoom);
-				squareWidth = getSquareWidth(x, effectiveLength, xScroll, xZoom);
+				square_width = static_cast<int32_t>(getSquareWidth(x, effectiveLength, xScroll, xZoom));
+			}
+
+			// Endpoints were already written above. At the smallest zoom there may be
+			// no remaining region; do not reinterpret it as a clip or preset edit.
+			if (square_width <= 0) {
+				continue;
 			}
 
 			// linear interpolation formula to calculate the value of the pads
@@ -1290,8 +1318,8 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			                                      * ((secondPadValueFloat - firstPadValueFloat)
 			                                         / ((secondPadXFloat - firstPadXFloat) / kParamNodeWidth))));
 
-			newKnobPos = static_cast<int32_t>(newKnobPosFloat);
-			newKnobPos = newKnobPos - kKnobPosOffset;
+			new_knob_pos = static_cast<int32_t>(newKnobPosFloat);
+			new_knob_pos = new_knob_pos - kKnobPosOffset;
 
 			// if interpolation is off, values for nodes in between first and second pad will not be set
 			// in a staggered/step fashion
@@ -1299,9 +1327,9 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 			// set value for pads in between
 			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
-			modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
-			    newValue, modelStackWithParam, squareStart, static_cast<int32_t>(squareWidth), true, line);
+			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
+			modelStackWithParam->autoParam->setValueForRegion(squareStart, square_width, newValue, modelStackWithParam,
+			                                                  ActionType::NOTE_EDIT, line);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
@@ -1323,7 +1351,7 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 
 	int32_t secondPadLeftEdge = getPosFromSquare(getRightPadSelectedX(), xScroll, xZoom);
 
-	if (effectiveLength <= 0 || secondPadLeftEdge > effectiveLength) {
+	if (effectiveLength <= 0 || secondPadLeftEdge >= effectiveLength) {
 		return;
 	}
 

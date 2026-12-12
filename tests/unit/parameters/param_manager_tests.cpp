@@ -5,9 +5,12 @@
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "storage/storage_manager.h"
 #include "util/algorithm/quick_sorter.h"
+#include "util/db_shift.h"
 #include <array>
 #include <cstdint>
+#include <string>
 
 namespace {
 using namespace parameter_test;
@@ -38,12 +41,12 @@ void checkPatchedLayout(ParamManager& manager) {
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.setNodeAtPos(0, value, false) >= 0);
 }
-// Set a live parameter's initial value, as firmware setup does.
-void setupValue(AutoParam& param, int32_t value) {
-	param.setCurrentValueBasicForSetup(value);
+// A parameter's value is its clip value until it's automated.
+void setupValue(ParamSet* set, int32_t value) {
+	set->getClipValueStorage(0)->setValue(value);
 }
 int32_t firstNodeValue(AutoParam const& param) {
-	return param.nodeAt(0)->value;
+	return param.getNodeValue(param.nodeAt(0));
 }
 // Give every concrete collection owned data. The real destructors must release
 // these allocations; clearing the manager's pointers alone cannot pass the test.
@@ -77,10 +80,10 @@ TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	CHECK_EQUAL(1, allocationAttempts());
 	CHECK_EQUAL(1, held());
 	checkPatchedLayout(manager);
-	setupValue(manager.getUnpatchedParamSet()->params[0], 123);
-	setupValue(manager.getPatchedParamSet()->params[0], 456);
-	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->getValue(0));
-	CHECK_EQUAL(456, manager.getPatchedParamSet()->getValue(0));
+	setupValue(manager.getUnpatchedParamSet(), 123);
+	setupValue(manager.getPatchedParamSet(), 456);
+	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(456, manager.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK_EQUAL(0, manager.getPatchCableSet()->numPatchCables);
 }
 
@@ -113,7 +116,7 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	populateCollections(manager);
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
-	setupValue(expression->params[0], 77);
+	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
 	CHECK_EQUAL(2, held());
@@ -122,7 +125,7 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	CHECK_EQUAL(2, held());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(77, expression->getValue(0));
+	CHECK_EQUAL(77, expression->params[0].getCurrentValue());
 	CHECK_EQUAL(1, manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0]);
 	checkPatchedLayout(manager);
 }
@@ -189,7 +192,7 @@ TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
 TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpression) {
 	ParamManager source;
 	CHECK(source.setupUnpatched() == Error::NONE);
-	setupValue(source.getUnpatchedParamSet()->params[0], 55);
+	setupValue(source.getUnpatchedParamSet(), 55);
 	CHECK(source.ensureExpressionParamSetExists());
 	ParamManager destination;
 	CHECK(destination.setupWithPatching() == Error::NONE);
@@ -198,7 +201,7 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	auto* expression = destination.getExpressionParamSet();
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
-	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->getValue(0));
+	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
 	CHECK_EQUAL(4, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
@@ -407,15 +410,109 @@ TEST(ParamManagerTests, EmptyAndExpressionOnlyManagersCanBeCloned) {
 TEST(ParamManagerTests, CloneWithoutAutomationKeepsValuesButDoesNotShareNodes) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
+	// Nodes are relative to the clip value, so set it before the curve exists.
+	setupValue(source.getPatchedParamSet(), 99);
 	populateCollections(source);
-	setupValue(source.getPatchedParamSet()->params[0], 99);
 	ParamManager destination;
 	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
-	CHECK_EQUAL(99, destination.getPatchedParamSet()->getValue(0));
+	CHECK_EQUAL(99, destination.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK(!destination.getUnpatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchCableSet()->patchCables[0].param.isAutomated());
 	CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
+}
+
+// A clone keeps an unautomated clip value's whole offset from its preset, even the part hidden while a raised preset
+// saturates it, so when the preset returns the clone reads the same value as the original rather than a clamped one.
+TEST(ParamManagerTests, CloneKeepsAnUnautomatedParameterSaturatedOffset) {
+	ParamManager source;
+	CHECK(source.setupWithPatching() == Error::NONE);
+	int32_t preset = 0;
+	auto* clip = source.getPatchedParamSet()->getClipValueStorage(0);
+	clip->bindPreset(&preset);
+	clip->setValue(INT32_MAX - 10);
+	// A shared baseline change saturates the clip value, hiding part of its offset.
+	preset = 100;
+	parameterBaselinesChanged();
+	ParamManager destination;
+	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
+	preset = 0;
+	parameterBaselinesChanged();
+	CHECK_EQUAL(INT32_MAX - 10, source.getPatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(INT32_MAX - 10, destination.getPatchedParamSet()->params[0].getCurrentValue());
+}
+
+// A JSON expression data object loads its pitch bend automation and leaves the reader at the field after it, so the
+// clip's following fields still load.
+TEST(ParamManagerTests, JsonExpressionDataLoadsAutomationAndTheFollowingField) {
+	std::string json = R"({"expressionData":{"pitchBend":"0x000000640000006400000000"},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("expressionData", reader.readNextTagOrAttributeName());
+	ParamManager manager;
+	CHECK(manager.ensureExpressionParamSetExists());
+	auto* summary = manager.getExpressionParamSetSummary();
+	manager.getExpressionParamSet()->readFromFile(reader, summary, 2147483647);
+	CHECK_EQUAL(1, manager.getExpressionParamSet()->params[0].nodeCount());
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// An empty JSON expression data object loads no automation and doesn't consume the field after it, here the bend
+// range, which would otherwise be lost.
+TEST(ParamManagerTests, EmptyJsonExpressionDataLeavesTheFollowingField) {
+	std::string json = R"({"expressionData":{},"bendRange":7})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("expressionData", reader.readNextTagOrAttributeName());
+	ParamManager manager;
+	CHECK(manager.ensureExpressionParamSetExists());
+	manager.getExpressionParamSet()->readFromFile(reader, manager.getExpressionParamSetSummary(), 2147483647);
+	CHECK_EQUAL(0, manager.getExpressionParamSet()->params[0].nodeCount());
+	STRCMP_EQUAL("bendRange", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(7, reader.readTagOrAttributeValueInt());
+}
+
+// Converting an old song's automated value converts its clip value too, which removing the automation leaves.
+TEST(ParamManagerTests, ShiftingAnAutomatedValueShiftsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	setupValue(patched, 100);
+	addNode(patched->params[0], 300);
+	patched->params[0].shiftValues(50);
+	CHECK_EQUAL(350, firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(150, patched->params[0].getCurrentValue());
+}
+
+// Shifting an automated volume by decibels (ParamSet::shiftParamVolumeByDB()), as an old song's resonance compensation
+// does, shifts its clip value as well as its nodes, so removing the automation leaves the compensated volume.
+TEST(ParamManagerTests, ShiftingAnAutomatedVolumeShiftsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	constexpr int32_t volume = 1 << 28;
+	constexpr float db = -3.0F;
+	setupValue(patched, volume);
+	addNode(patched->params[0], volume * 2);
+	patched->shiftParamVolumeByDB(0, db);
+	CHECK_EQUAL(shiftVolumeByDB(volume * 2, db), firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(shiftVolumeByDB(volume, db), patched->params[0].getCurrentValue());
+}
+
+// Converting an old MIDI song's automated aftertouch to channel pressure converts its clip value too.
+TEST(ParamManagerTests, ConvertingAutomatedAftertouchConvertsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	setupValue(patched, 0);
+	addNode(patched->params[0], 1 << 29);
+	patched->params[0].transposeCCValuesToChannelPressureValues();
+	CHECK_EQUAL((1 << 28) + (1 << 30), firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(1 << 30, patched->params[0].getCurrentValue());
 }
 
 // The collection source links QuickSorter. Exercise its host pointer arithmetic

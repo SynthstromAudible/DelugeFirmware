@@ -18,17 +18,23 @@
 #include "io/debug/log.h"
 #include "modulation/automation/auto_param_data.h"
 #include "modulation/params/param_node.h"
+#include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
+#include "util/d_stringbuf.h"
+#include <algorithm>
 #include <array>
+#include <bit>
+#include <charconv>
+#include <optional>
+#include <utility>
 
-void AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, const int32_t* valueForOverride) {
+int32_t AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, const int32_t* valueForOverride) {
 	std::array<char, 9> buffer_storage{};
 	char* buffer = buffer_storage.data();
 
 	writer.write("0x");
 
-	int32_t value_now = ((valueForOverride != nullptr) && isAutomated()) ? *valueForOverride : currentValue;
+	int32_t value_now = ((valueForOverride != nullptr) && isAutomated()) ? *valueForOverride : getCurrentValue();
 
 	intToHex(value_now, buffer);
 	writer.write(buffer);
@@ -37,7 +43,7 @@ void AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, const 
 
 		for (int32_t i = 0; i < nodes.getNumElements(); i++) {
 			ParamNode* this_node = nodes.getElement(i);
-			intToHex(this_node->value, buffer);
+			intToHex(getNodeValue(this_node), buffer);
 			writer.write(buffer);
 
 			uint32_t pos = this_node->pos;
@@ -48,6 +54,7 @@ void AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, const 
 			writer.write(buffer);
 		}
 	}
+	return value_now;
 }
 
 // Returns error code.
@@ -77,7 +84,7 @@ Error AutoParamData::readFromFile(Deserializer& reader, int32_t readAutomationUp
 
 		for (int32_t i = 2; i < 12 && ((buffer[i] = reader.readNextCharOfTagOrAttributeValue()) != 0); i++) {}
 		buffer[11] = 0;
-		currentValue = stringToInt(buffer);
+		setCurrentValueBasicForSetup(stringToInt(buffer));
 		return Error::NONE;
 	}
 
@@ -88,7 +95,7 @@ Error AutoParamData::readFromFile(Deserializer& reader, int32_t readAutomationUp
 	if (hex_chars == nullptr) {
 		return Error::NONE;
 	}
-	currentValue = static_cast<int32_t>(hexToIntFixedLength(hex_chars, 8));
+	setCurrentValueBasicForSetup(static_cast<int32_t>(hexToIntFixedLength(hex_chars, 8)));
 
 	return readAutomationFromFile(reader, readAutomationUpToPos);
 }
@@ -161,7 +168,7 @@ Error AutoParamData::readAutomationFromFile(Deserializer& reader, int32_t readAu
 				return Error::INSUFFICIENT_RAM;
 			}
 			ParamNode* node = nodes.getElement(node_i);
-			node->value = value;
+			setNodeValue(node, value);
 			node->interpolated = interpolated;
 
 			num_elements_to_allocate_for--;
@@ -182,7 +189,193 @@ Error AutoParamData::readLegacyAutomationEndpoint(int32_t value, bool interpolat
 	}
 	first_node = nodes.getElement(0);
 	first_node->pos = 0;
-	first_node->value = value;
+	setNodeValue(first_node, value);
 	first_node->interpolated = interpolated;
 	return Error::NONE;
+}
+
+namespace {
+// A value in a parameter string: 8 hex digits when it fits in 32 bits, else 'w' and 16, as two's complement.
+void writeLayeredValue(Serializer& writer, int64_t value) {
+	std::array<char, 9> buffer{};
+	if (value == static_cast<int32_t>(value)) {
+		intToHex(static_cast<int32_t>(value), buffer.data());
+		writer.write(buffer.data());
+		return;
+	}
+	auto bits = static_cast<uint64_t>(value);
+	writer.write("w");
+	intToHex(static_cast<int32_t>(bits >> 32), buffer.data());
+	writer.write(buffer.data());
+	intToHex(static_cast<int32_t>(bits), buffer.data());
+	writer.write(buffer.data());
+}
+
+enum class ValueRead { OK, END, INVALID };
+
+// END means the string has ended, and its closing quote has been read.
+// 8 hex digits, in either case, as 32 bits. Anything else, e.g. a song editor's typo, is corrupt, rather than read as
+// some other value.
+std::optional<uint32_t> readHex32(const char* chars) {
+	uint32_t value = 0;
+	auto [end, error] = std::from_chars(chars, chars + 8, value, 16);
+	return (error == std::errc{} && end == chars + 8) ? std::optional(value) : std::nullopt;
+}
+
+ValueRead readLayeredValue(Deserializer& reader, int64_t& value) {
+	const char* first = reader.readNextCharsOfTagOrAttributeValue(1);
+	if (first == nullptr) {
+		return ValueRead::END;
+	}
+	if (*first == 'w') {
+		const char* chars = reader.readNextCharsOfTagOrAttributeValue(16);
+		if (chars == nullptr) {
+			return ValueRead::END;
+		}
+		std::optional<uint32_t> high = readHex32(chars);
+		std::optional<uint32_t> low = readHex32(chars + 8);
+		if (!high.has_value() || !low.has_value()) {
+			return ValueRead::INVALID;
+		}
+		value = std::bit_cast<int64_t>((uint64_t{*high} << 32) | *low);
+	}
+	else {
+		std::array<char, 8> digits{};
+		digits[0] = *first;
+		const char* rest = reader.readNextCharsOfTagOrAttributeValue(7);
+		if (rest == nullptr) {
+			return ValueRead::END;
+		}
+		std::copy_n(rest, 7, digits.begin() + 1);
+		std::optional<uint32_t> bits = readHex32(digits.data());
+		if (!bits.has_value()) {
+			return ValueRead::INVALID;
+		}
+		value = std::bit_cast<int32_t>(*bits);
+	}
+	// Valid layer values fit comfortably here. Reject corrupt values which could overflow node storage,
+	// interpolation or baseline arithmetic.
+	constexpr int64_t limit = ParamNodeOffset::kMax / 8;
+	return (value >= -limit && value <= limit) ? ValueRead::OK : ValueRead::INVALID;
+}
+
+// Reads the rest of a string which hasn't ended, so the next field can be read.
+void skipRestOfValue(Deserializer& reader) {
+	while (reader.readNextCharsOfTagOrAttributeValue(1) != nullptr) {}
+}
+} // namespace
+
+// A song's parameter string, version 1: "1:", the clip value, then each node's position, with bit 31 set if it's
+// interpolated, as 8 hex digits, and its offset from the clip value. It holds all of the parameter's saved state.
+void AutoParamData::writeLayeredToFile(Serializer& writer) const {
+	writer.write("1:");
+	writeLayeredValue(writer, getUnclampedClipValue());
+	for (int32_t i = 0; i < nodes.getNumElements(); ++i) {
+		const ParamNode* node = nodes.getElement(i);
+		std::array<char, 9> position{};
+		uint32_t pos = node->pos;
+		if (node->interpolated) {
+			pos |= uint32_t{1} << 31;
+		}
+		intToHex(static_cast<int32_t>(pos), position.data());
+		writer.write(position.data());
+		writeLayeredValue(writer, node->offset);
+	}
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+Error AutoParamData::readLayeredFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
+	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
+		return Error::FILE_UNSUPPORTED;
+	}
+	const char* version = reader.readNextCharsOfTagOrAttributeValue(2);
+	if (version == nullptr) {
+		return Error::FILE_UNSUPPORTED;
+	}
+	int64_t clip_value = 0;
+	ValueRead read =
+	    (version[0] == '1' && version[1] == ':') ? readLayeredValue(reader, clip_value) : ValueRead::INVALID;
+	if (read != ValueRead::OK) {
+		// A later version, or a corrupt string, leaves the parameter as it was.
+		if (read == ValueRead::INVALID) {
+			skipRestOfValue(reader);
+		}
+		return Error::FILE_UNSUPPORTED;
+	}
+	deleteAutomationBasicForSetup();
+	if (clipValue() != nullptr) {
+		clipValue()->setUnclampedValue(clip_value);
+	}
+	else {
+		setStandaloneValue(ClipParamValue::resolve(clip_value));
+	}
+	Error error = Error::NONE;
+	bool ended = false;
+	int32_t prev_pos = -1;
+	// How many more nodes there's room reserved for. A node is 16 characters, or 25 with a wide offset, so the
+	// characters left before the end of the cluster bound the nodes it still holds. Reserving room for them at once,
+	// as the legacy reader does, saves growing the curve as each is read. It's more than the curve needs if its
+	// offsets are wide or the read stops at readAutomationUpToPos, so what's left over is given back below.
+	int32_t reserved = 0;
+	while (readAutomationUpToPos != 0) {
+		if (reserved <= 0) {
+			int32_t chars_remaining = reader.getNumCharsRemainingInValueBeforeEndOfCluster();
+			if (chars_remaining > 0) {
+				reserved = ((chars_remaining - 1) / 16) + 1;
+				// Without the memory, inserting a node fails below.
+				static_cast<void>(nodes.ensureEnoughSpaceAllocated(reserved));
+			}
+		}
+		--reserved;
+		const char* position = reader.readNextCharsOfTagOrAttributeValue(8);
+		if (position == nullptr) {
+			ended = true;
+			break;
+		}
+		std::optional<uint32_t> read_pos = readHex32(position);
+		if (!read_pos.has_value()) {
+			break;
+		}
+		uint32_t pos = *read_pos;
+		bool interpolated = (pos & (uint32_t{1} << 31)) != 0;
+		pos &= ~(uint32_t{1} << 31);
+		int64_t offset = 0;
+		read = readLayeredValue(reader, offset);
+		if (read != ValueRead::OK) {
+			ended = read == ValueRead::END;
+			break;
+		}
+		if (std::cmp_less_equal(pos, prev_pos)) {
+			continue;
+		}
+		if (std::cmp_greater_equal(pos, readAutomationUpToPos)) {
+			break;
+		}
+		prev_pos = static_cast<int32_t>(pos);
+		int32_t node_i = nodes.insertAtKey(prev_pos, true);
+		if (node_i == -1) {
+			error = Error::INSUFFICIENT_RAM;
+			break;
+		}
+		ParamNode* node = nodes.getElement(node_i);
+		node->offset = offset;
+		node->interpolated = interpolated;
+	}
+	if (!ended) {
+		skipRestOfValue(reader);
+	}
+	// Playback sets the value from the curve wherever it starts; until then, use the loop's start.
+	if (isAutomated()) {
+		// Normal growth keeps a few spare nodes too, so a few left over aren't worth a copy.
+		constexpr int32_t spare_nodes_kept = 8;
+		if (reserved > spare_nodes_kept) {
+			nodes.releaseUnusedSpace();
+		}
+		setCurveValue(getOffsetAtPos(0, readAutomationUpToPos));
+	}
+	else {
+		// Room reserved for nodes which weren't read, e.g. all past the read limit, goes again.
+		deleteAutomationBasicForSetup();
+	}
+	return error;
 }

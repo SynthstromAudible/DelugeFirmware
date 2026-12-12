@@ -22,7 +22,9 @@
 #include "model/note/note_row.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_node_vector.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "util/functions.h"
+#include <cstring>
 #include <new>
 
 ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* modelStack, bool stealData) {
@@ -40,7 +42,7 @@ Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSo
 	// we swap our stored state with that of the param in question - like, actually swap the pointer to the
 	// ParamNodeVector, so it's real efficient!
 
-	if (paramsBelongToNoteRow && !refreshNoteRowPointers()) {
+	if (paramsBelongToNoteRow && !refreshNoteRowPointers(modelStack)) {
 		return Error::NONE; // The NoteRow is gone, and these params with it
 	}
 
@@ -52,7 +54,7 @@ Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSo
 // NoteRows are stored by value in the Clip's NoteRowVector, which moves them when rows are added or removed, so the
 // NoteRow, ParamManager and summary pointers copied when this was recorded can be stale by now. The ParamCollection
 // itself is allocated separately and doesn't move, so find the NoteRow whose ParamManager holds it now.
-bool ConsequenceParamChange::refreshNoteRowPointers() {
+bool ConsequenceParamChange::refreshNoteRowPointers(ModelStackWithParamId& modelStack) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack.getTimelineCounter());
 	for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
 		NoteRow* noteRow = clip->noteRows.getElement(i);
@@ -66,4 +68,78 @@ bool ConsequenceParamChange::refreshNoteRowPointers() {
 		}
 	}
 	return false;
+}
+
+namespace {
+// The cable of the route a patch cable parameter ID names, if the clip has it.
+PLACE_SDRAM_TEXT PatchCable* routeCable(ParamCollection* collection, int32_t param_id) {
+	if (collection->getParamKind() != deluge::modulation::params::Kind::PATCH_CABLE) {
+		return nullptr;
+	}
+	auto* cables = static_cast<PatchCableSet*>(collection);
+	PatchSource source = PatchSource::NOT_AVAILABLE;
+	ParamDescriptor destination;
+	PatchCableSet::dissectParamId(param_id, &destination, &source);
+	uint8_t c = cables->getPatchCableIndex(source, destination);
+	return c != 255 ? &cables->patchCables[c] : nullptr;
+}
+} // namespace
+
+PLACE_SDRAM_TEXT ConsequenceClipValueChange::ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack)
+    : clip_value_(model_stack->autoParam->getUnclampedClipValue()) {
+	type = Consequence::CLIP_VALUE_CHANGE;
+	memcpy(model_stack_memory_.data(), model_stack, sizeof(ModelStackWithParamId));
+	NoteRow* note_row = model_stack->getNoteRowAllowNull();
+	belongs_to_note_row_ = note_row != nullptr && model_stack->paramManager == &note_row->paramManager;
+	if (PatchCable* cable = routeCable(model_stack->paramCollection, model_stack->paramId); cable != nullptr) {
+		polarity_ = cable->polarity;
+	}
+}
+
+PLACE_SDRAM_TEXT bool ConsequenceClipValueChange::records(ParamCollection const* collection, int32_t param_id) const {
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	auto const* stack = reinterpret_cast<ModelStackWithParamId const*>(model_stack_memory_.data());
+	return stack->paramCollection == collection && stack->paramId == param_id;
+}
+
+PLACE_SDRAM_TEXT Error ConsequenceClipValueChange::revert(TimeType /*time*/, ModelStack* /*model_stack*/) {
+	if (belongs_to_note_row_ && !ConsequenceParamChange::refreshNoteRowPointers(recorded())) {
+		return Error::NONE; // The NoteRow is gone, and these params with it
+	}
+	// Recreating a route sets up patching, which writes onto the stack it's given, up to a full-sized one. Work on a
+	// copy, so the recorded parameter stays the one the next undo or redo acts on.
+	alignas(ModelStackWithAutoParam) std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	memcpy(memory.data(), model_stack_memory_.data(), sizeof(ModelStackWithParamId));
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	auto* stack = reinterpret_cast<ModelStackWithParamId*>(memory.data());
+	ParamCollection* collection = stack->paramCollection;
+	// A route the change deleted comes back with the polarity it had, and one the revert deletes keeps its polarity
+	// here for the next.
+	PatchCable* cable = routeCable(collection, stack->paramId);
+	bool recreated = cable == nullptr;
+	Polarity polarity = cable != nullptr ? cable->polarity : polarity_;
+	ModelStackWithAutoParam* param_stack = collection->getAutoParamFromId(stack, true);
+	AutoParam* param = param_stack->autoParam;
+	if (param == nullptr) {
+		return Error::INSUFFICIENT_RAM;
+	}
+	ClipParamValue* clip = collection->getClipValueStorage(param_stack->paramId);
+	if (clip == nullptr) {
+		return Error::NONE;
+	}
+	if (recreated) {
+		cable = routeCable(collection, stack->paramId);
+	}
+	if (recreated && cable != nullptr && PatchCable::hasPolarity(cable->from)) {
+		// Rendering reads the polarity directly, so no patching setup is needed.
+		cable->polarity = polarity_;
+	}
+	polarity_ = polarity;
+	int64_t current = clip->getUnclampedValue();
+	int32_t old_value = param->getCurrentValue();
+	bool automated = param->isAutomated();
+	clip->setUnclampedValue(clip_value_);
+	clip_value_ = current;
+	collection->notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
+	return Error::NONE;
 }

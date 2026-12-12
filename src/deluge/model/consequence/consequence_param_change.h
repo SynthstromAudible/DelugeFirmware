@@ -20,7 +20,10 @@
 #include "model/consequence/consequence.h"
 #include "model/model_stack.h"
 #include "modulation/automation/auto_param.h"
+#include <array>
 #include <cstdint>
+
+enum class Polarity : uint8_t;
 
 class ConsequenceParamChange final : public Consequence {
 public:
@@ -32,9 +35,33 @@ public:
 		ModelStackWithParamId modelStack; // TODO: yikes, is this safe? What about NoteRow pointers etc?
 	};
 	AutoParamState state;
+	// NoteRows are stored by value and move when rows are added or removed. Point a copied stack whose
+	// collection belongs to a NoteRow at that row again; false if the row is gone, with its parameters.
+	static bool refreshNoteRowPointers(ModelStackWithParamId& modelStack);
 
 private:
 	// True if the param lives in the ParamManager of modelStack's NoteRow (kit row params, note expression)
 	bool paramsBelongToNoteRow;
-	bool refreshNoteRowPointers();
+};
+
+// A change to a parameter's clip value alone, as a control's edit of the clip value makes. A curve is
+// relative to its clip value, so it is left as it is, and only the value is recorded, whatever automation the
+// parameter has: no copy of its nodes. Reverting exchanges the recorded value with the parameter's current one,
+// recreating a patch route or MIDI CC the change deleted, a route with the polarity it had.
+class ConsequenceClipValueChange final : public Consequence {
+public:
+	explicit ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack);
+	Error revert(TimeType time, ModelStack* model_stack) override;
+	[[nodiscard]] bool records(ParamCollection const* collection, int32_t param_id) const;
+	// A preset save moved the baseline under a clip which keeps its offset, so the recorded value moves with it.
+	void shift(int64_t difference) { clip_value_ += difference; }
+
+private:
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	ModelStackWithParamId& recorded() { return *reinterpret_cast<ModelStackWithParamId*>(model_stack_memory_.data()); }
+	alignas(ModelStackWithParamId) std::array<char, sizeof(ModelStackWithParamId)> model_stack_memory_{};
+	int64_t clip_value_;
+	bool belongs_to_note_row_;
+	// The route's polarity when it last existed. It fits in the padding, so costs nothing.
+	Polarity polarity_{};
 };

@@ -1,0 +1,259 @@
+#include "CppUTest/TestHarness.h"
+#include "model/mod_controllable/mod_controllable_audio.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
+#include "processing/sound/sound_drum.h"
+#include "storage/parameter_value_io.h"
+#include <array>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace params = deluge::modulation::params;
+
+TEST_GROUP(ParameterIOTests){};
+
+// A JSON parameter table reads every value across the full 32-bit range of IDs and values, and leaves the reader at the
+// field after it, so the rest of the song or preset still loads.
+TEST(ParameterIOTests, JsonParameterTablesReadValuesAndLeaveFollowingSibling) {
+	std::string json = R"({"presetMidiValues":{"p0":-2147483648,"p255":2147483647,"p4294967295":42},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("presetMidiValues", reader.readNextTagOrAttributeName());
+	std::array<int32_t, 256> values{};
+	bool read_full_width_id = false;
+	readParameterValueObject(reader, "presetMidiValues", [&](uint32_t id, int32_t value) {
+		if (id < values.size()) {
+			values[id] = value;
+		}
+		else {
+			UNSIGNED_LONGS_EQUAL(UINT32_MAX, id);
+			CHECK_EQUAL(42, value);
+			read_full_width_id = true;
+		}
+	});
+	CHECK(read_full_width_id);
+	CHECK_EQUAL(INT32_MIN, values[0]);
+	CHECK_EQUAL(INT32_MAX, values[255]);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// An empty JSON parameter table stores nothing and doesn't consume the field after it, which would otherwise be lost or
+// misread.
+TEST(ParameterIOTests, EmptyJsonParameterTableDoesNotConsumeNextValue) {
+	std::string json = R"({"presetMidiValues":{},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("presetMidiValues", reader.readNextTagOrAttributeName());
+	readParameterValueObject(reader, "presetMidiValues", [](uint32_t, int32_t) { FAIL("Empty table"); });
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// Fields of a JSON parameter table which aren't valid IDs, e.g. a later format's nested object, a negative, malformed
+// or overflowing ID, are skipped whole, so the parameters and fields after them still load.
+TEST(ParameterIOTests, UnknownJsonFieldsAreSkippedWithoutLosingNextParameter) {
+	std::string json = R"({"values":{"future":{"nested":1},"p-1":2,"p1x":3,"p4294967296":9,"p2":4},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("values", reader.readNextTagOrAttributeName());
+	int count = 0;
+	readParameterValueObject(reader, "values", [&](uint32_t id, int32_t value) {
+		CHECK_EQUAL(2, id);
+		CHECK_EQUAL(4, value);
+		++count;
+	});
+	CHECK_EQUAL(1, count);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+}
+
+// Skipping an unknown field ignores braces and escaped quotes inside its strings; counting them would end the skip in
+// the wrong place, losing the parameters and fields after it.
+TEST(ParameterIOTests, UnknownJsonValuesIgnoreBracesAndQuotesInStrings) {
+	std::string json = R"({"values":{"future":{"nested":"}","escaped":"\"{"},"note":"a\"}b","p2":4},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("values", reader.readNextTagOrAttributeName());
+	int count = 0;
+	readParameterValueObject(reader, "values", [&](uint32_t id, int32_t value) {
+		CHECK_EQUAL(2, id);
+		CHECK_EQUAL(4, value);
+		++count;
+	});
+	CHECK_EQUAL(1, count);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// An unknown field whose value is true, false or null is skipped whole, without consuming the parameter or field after
+// it.
+TEST(ParameterIOTests, UnknownJsonLiteralsDoNotConsumeFollowingParameters) {
+	std::string json = R"({"values":{"enabled":true,"disabled":false,"optional":null,"p2":4},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("values", reader.readNextTagOrAttributeName());
+	int count = 0;
+	readParameterValueObject(reader, "values", [&](uint32_t id, int32_t value) {
+		CHECK_EQUAL(2, id);
+		CHECK_EQUAL(4, value);
+		++count;
+	});
+	CHECK_EQUAL(1, count);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// An unknown field's number is skipped whole, in any form, not only as an integer.
+TEST(ParameterIOTests, UnknownJsonNumbersDoNotConsumeFollowingParameters) {
+	std::string json = R"({"values":{"future":1.5,"later":-2.5e+3,"other":4E-2,"p2":4},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("values", reader.readNextTagOrAttributeName());
+	int count = 0;
+	readParameterValueObject(reader, "values", [&](uint32_t id, int32_t value) {
+		CHECK_EQUAL(2, id);
+		CHECK_EQUAL(4, value);
+		++count;
+	});
+	CHECK_EQUAL(1, count);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
+// A known parameter's value which is an object or array, as a later format might write, is skipped whole: read as a
+// number, it would leave the reader inside it, losing the parameters and fields after it.
+TEST(ParameterIOTests, ANestedJsonParameterValueIsSkippedWhole) {
+	std::string json = R"({"presetMidiValues":{"p2":{"future":3},"p3":4,"p4":[1,{"x":2}],"p5":5},"next":17})";
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("presetMidiValues", reader.readNextTagOrAttributeName());
+	std::array<int32_t, 8> values{};
+	std::array<bool, 8> read{};
+	readParameterValueObject(reader, "presetMidiValues", [&](uint32_t id, int32_t value) {
+		if (id < values.size()) {
+			values.at(id) = value;
+			read.at(id) = true;
+		}
+	});
+	CHECK_FALSE(read.at(2));
+	CHECK_FALSE(read.at(4));
+	CHECK_EQUAL(4, values.at(3));
+	CHECK_EQUAL(5, values.at(5));
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A value of another type than a table holds, e.g. a later format's string or a boolean, or one of an ID the table
+// doesn't hold, is skipped whole: read as an integer it would leave the rest of the value for the next name, losing the
+// parameters and fields after it. A number with a fraction or exponent reads as its integer digits.
+TEST(ParameterIOTests, AJsonParameterValueOfAnotherTypeIsSkippedWhole) {
+	std::string json =
+	    R"({"presetMidiValues":{"p999":"future","p1":true,"p2":1.5,"p3":null,"p4":"x","p5":4,"p6":-2e3},"next":17})";
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("presetMidiValues", reader.readNextTagOrAttributeName());
+	std::array<int32_t, 8> values{};
+	std::array<bool, 8> read{};
+	readParameterValueObject(
+	    reader, "presetMidiValues", [&](uint32_t id) { return id < values.size(); },
+	    [&](uint32_t id, int32_t value) {
+		    values.at(id) = value;
+		    read.at(id) = true;
+	    });
+	CHECK_FALSE(read.at(1));
+	CHECK(read.at(2));
+	CHECK_EQUAL(1, values.at(2));
+	CHECK_FALSE(read.at(3));
+	CHECK_FALSE(read.at(4));
+	CHECK_EQUAL(4, values.at(5));
+	CHECK_EQUAL(-2, values.at(6));
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A song's baselines which aren't the integers they're written as, e.g. a later format's strings, are skipped whole,
+// keeping the baselines and fields after them (ModControllableAudio::readPresetValuesTag()).
+TEST(ParameterIOTests, ASongsJsonBaselineOfAnotherTypeIsSkippedWhole) {
+	auto key = [](int32_t p) { return std::string(params::paramKeyForFile(params::Kind::PATCHED, p)); };
+	std::string json = R"({"presetPatchedParams":{")" + key(params::LOCAL_VOLUME) + R"(":"loud",")"
+	                   + key(params::LOCAL_PAN) + R"(":true,")" + key(params::LOCAL_OSC_A_VOLUME)
+	                   + R"(":123},"next":17})";
+	SoundDrum sound;
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	char const* tag = reader.readNextTagOrAttributeName();
+	CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
+	CHECK_EQUAL(123, sound.getPresetValue(params::Kind::PATCHED, params::LOCAL_OSC_A_VOLUME));
+	CHECK_EQUAL(0, sound.getPresetValue(params::Kind::PATCHED, params::LOCAL_PAN));
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A song's layered parameter which isn't the string it's written as, e.g. a number, is skipped whole: read as a string
+// it would run on to the next quote, into the parameters after it (ModControllableAudio::readParamTagFromFile()).
+TEST(ParameterIOTests, ALayeredJsonParameterOfAnotherTypeIsSkippedWhole) {
+	auto key = [](int32_t p) {
+		return std::string(params::paramKeyForFile(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_START + p));
+	};
+	std::string json = R"({"layeredUnpatchedParams":{")" + key(params::UNPATCHED_BASS) + R"(":5,")"
+	                   + key(params::UNPATCHED_TREBLE) + R"(":"1:0000004D"},"next":17})";
+	ParamManagerForTimeline manager;
+	CHECK(manager.setupUnpatched() == Error::NONE);
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	char const* tag = reader.readNextTagOrAttributeName();
+	CHECK(ModControllableAudio::readParamTagFromFile(reader, tag, &manager, 0));
+	UnpatchedParamSet* set = manager.getUnpatchedParamSet();
+	CHECK_EQUAL(0, set->params[params::UNPATCHED_BASS].getCurrentValue());
+	CHECK_EQUAL(77, set->params[params::UNPATCHED_TREBLE].getCurrentValue());
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A table keyed by name, as a song's baselines are, skips a nested value whole too, keeping the fields after it.
+TEST(ParameterIOTests, ANestedJsonNamedParameterValueIsSkippedWhole) {
+	std::string json = R"({"presetPatchedParams":{"volume":{"future":3},"pan":4},"next":17})";
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("presetPatchedParams", reader.readNextTagOrAttributeName());
+	std::vector<std::pair<std::string, int32_t>> read;
+	readNamedParameterObject(reader, "presetPatchedParams", [&](char const* name, Deserializer& value) {
+		std::string key = name;
+		read.emplace_back(key, value.readTagOrAttributeValueInt());
+	});
+	CHECK_EQUAL(1, static_cast<int>(read.size()));
+	STRCMP_EQUAL("pan", read.at(0).first.c_str());
+	CHECK_EQUAL(4, read.at(0).second);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+// NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
+
+// An XML parameter table is read by the same reader as JSON, getting the same values and leaving the following element
+// to be read, so both formats load a song's parameters alike.
+TEST(ParameterIOTests, XmlParameterTablesUseTheSameReaderAndPreserveSiblings) {
+	std::string xml = "<values p0=\"-100\" p255=\"200\"/><next>17</next>";
+	XMLDeserializer reader;
+	reader.fileClusterBuffer = xml.data();
+	reader.fileReadBufferCurrentPos = 0;
+	reader.currentReadBufferEndPos = xml.size();
+	STRCMP_EQUAL("values", reader.readNextTagOrAttributeName());
+	std::array<int32_t, 256> values{};
+	readParameterValueObject(reader, "values", [&](uint32_t id, int32_t value) {
+		if (id < values.size()) {
+			values[id] = value;
+		}
+	});
+	CHECK_EQUAL(-100, values[0]);
+	CHECK_EQUAL(200, values[255]);
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
