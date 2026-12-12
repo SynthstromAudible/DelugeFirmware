@@ -71,6 +71,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/square.h"
+#include "model/instrument/audition_holds.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -198,6 +199,16 @@ void hold_display_row(uint8_t y, RowHold how) {
 	case RowHold::RESUME:
 		note_edit::audition_resume(y, id, row, pitch);
 		break;
+	}
+	if (how != RowHold::SELECT) {
+		// A kit row's drum is held in the model while its pad is, so a choking drum spares it.
+		const NoteRow* shown = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
+		if (shown != nullptr && shown->drum != nullptr) {
+			deluge::model::live_note::audition_hold(y, *shown->drum);
+		}
+		else {
+			deluge::model::live_note::audition_release(y);
+		}
 	}
 }
 
@@ -4856,24 +4867,6 @@ void InstrumentClipView::noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) 
 			}
 		}
 	}
-}
-
-bool InstrumentClipView::isDrumAuditioned(Drum* drum) {
-
-	if (getCurrentOutputType() != OutputType::KIT) {
-		return false;
-	}
-
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		if (note_edit::row_auditioned(yDisplay)) {
-			NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong);
-			if (noteRow && noteRow->drum == drum) {
-				return true;
-			}
-		}
-	}
-
-	return false;
 }
 
 bool InstrumentClipView::getAffectEntire() {

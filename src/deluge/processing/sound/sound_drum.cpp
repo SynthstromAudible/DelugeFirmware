@@ -17,13 +17,11 @@
 
 #include "processing/sound/sound_drum.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
-#include "gui/views/view.h"
 #include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/audition_holds.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -184,9 +182,8 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 void SoundDrum::choke(ModelStackWithSoundFlags* modelStack) {
 	if (config().voicing.polyphony == PolyphonyMode::Choke) {
 
-		// Don't choke it if it's auditioned
-		if ((getRootUI() == &instrumentClipView || automation_is(getRootUI()))
-		    && instrumentClipView.isDrumAuditioned(this)) {
+		// The clip grid's audition pads keep the drums they hold sounding
+		if (deluge::model::live_note::auditioned(*this)) {
 			return;
 		}
 

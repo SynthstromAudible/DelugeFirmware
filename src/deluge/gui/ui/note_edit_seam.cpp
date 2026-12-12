@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
+#include "model/instrument/audition_holds.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <span>
@@ -249,10 +250,12 @@ void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::Not
 
 void audition_release(uint8_t y) {
 	session().audition_release(y);
+	model::live_note::audition_release(y);
 }
 
 void end_auditions() {
 	session().end_auditions();
+	model::live_note::audition_release_all();
 }
 
 bool row_auditioned(uint8_t y) {
