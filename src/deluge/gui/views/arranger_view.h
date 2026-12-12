@@ -25,6 +25,19 @@
 #include "gui/views/arranger_root.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 
+/// @brief The arranger's hooks (`deluge::gui::ui::RootHooks`' set).
+struct ArrangerRootHooks : deluge::gui::ui::RootHooks {
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine,
+	                                            deluge::gui::ui::root_hook::FocusRegained>;
+	/// @brief The root view's graphics routine, the follow stepping by the scene's own mode.
+	static void graphics_routine();
+	/// @brief The arranger's half of its focus on the shared legacy `View` and the LEDs.
+	static void focus_regained();
+};
+
 /// @brief The arranger's root view, which the code outside the arranger roots (`changeRootUI(&arrangerView)`) and
-///        compares against, with the arranger's traits and the members the automation view's arranger context calls.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers> arrangerView;
+///        compares against, with the arranger's traits and hooks and the members the automation view's arranger
+///        context calls.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
+                                      ArrangerRootHooks>
+    arrangerView;

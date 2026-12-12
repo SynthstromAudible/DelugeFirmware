@@ -4,7 +4,7 @@
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -52,7 +52,7 @@ deluge::ui::scenes::menu::MenuContext::RootGreyout menuRootGreyout() {
 	case UIType::KEYBOARD_SCREEN:
 		return RootGreyout::Nothing;
 	case UIType::AUTOMATION:
-		return automationView.inAutomationEditor() ? RootGreyout::Nothing : RootGreyout::SpareSidebar;
+		return automation_in_automation_editor() ? RootGreyout::Nothing : RootGreyout::SpareSidebar;
 	case UIType::INSTRUMENT_CLIP:
 		return RootGreyout::InstrumentClip;
 	default:

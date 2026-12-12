@@ -3,10 +3,11 @@
 ///        takes it, and the instrument clip's rows just off the screen (none for an audio clip).
 
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -15,12 +16,10 @@
 namespace deluge::gui::shell_host {
 namespace {
 
-/// @brief The automation view in the clip's context: an open draws the store before `AutomationView::opened`, which
-///        would otherwise draw the arranger's automation left from its last visit.
+/// @brief The automation view in the clip's context: an open draws the store before the view opens, which would
+///        otherwise draw the arranger's automation left from its last visit.
 void clip_context() {
-	automationView.onArrangerView = false;
-	automationView.navSysId = automationView.getNavSysId();
-	automationView.setAutomationParamType();
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 }
 
 /// @brief Store rows 0 and 9: an instrument clip's rows just off the screen, which the automation view's animations
@@ -43,27 +42,25 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	switch (use) {
 	case FrameUse::EXPLODE:
 		clip_context();
-		if (clip.type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-		}
+		// The pads recalculate the clip's row colours, which its off-screen rows are drawn in.
+		automation_transition_pads(image, occupancy);
 		off_screen_rows(clip);
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
 		break;
 	case FrameUse::EXPAND:
 		clip_context();
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
+		automation_transition_pads(image, occupancy);
 		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::COLLAPSE:
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
+		automation_transition_pads(image, occupancy);
 		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::IMPLODE:
 		copy_image_into_store();
 		// The off-screen rows come from the view only while it is the UI the user sees.
-		if (clip.type == ClipType::INSTRUMENT && getCurrentUI() == &automationView) {
+		if (clip.type == ClipType::INSTRUMENT && automation_is(getCurrentUI())) {
 			instrumentClipView.fillOffScreenImageStores();
 		}
 		break;

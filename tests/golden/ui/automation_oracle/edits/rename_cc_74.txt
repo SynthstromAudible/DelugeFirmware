@@ -1,0 +1,2 @@
+lanes: | sel song=- c0=0:2:74@11,4 c1=- | type=P undo=0 redo=0 last=-
+label: CUTOFF edited=1

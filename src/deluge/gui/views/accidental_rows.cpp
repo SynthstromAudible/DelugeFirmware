@@ -22,6 +22,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 
 namespace note_edit = deluge::gui::ui::note_edit;
@@ -32,10 +33,6 @@ namespace {
 RGB accidentalColour(RGB c) {
 	const RGB grey = RGB::monochrome((c.r + c.g + c.b) / 3);
 	return RGB::average(c, grey).adjustFractional(3, 4);
-}
-
-int32_t loopLengthOf(const InstrumentClip& clip, NoteRow& row) {
-	return row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : clip.loopLength();
 }
 
 } // namespace
@@ -75,7 +72,7 @@ std::optional<int16_t> AccidentalRows::Layout::pressedHiddenYNote(int32_t yDispl
 		if (row == nullptr) {
 			continue;
 		}
-		row->getSquareInfo(xDisplay, loopLengthOf(*clip_, *row), square);
+		row->getSquareInfo(xDisplay, deluge::bridge::loop_length_of(*clip_, *row), square);
 		if (square.numNotes > 0) {
 			withNote[count++] = y;
 		}
@@ -135,7 +132,8 @@ void AccidentalRows::render(deluge::music::PitchRange hidden, RGB rowColour, boo
 		RGB hiddenImage[kDisplayWidth + kSideBarWidth];
 		uint8_t hiddenMask[kDisplayWidth + kSideBarWidth];
 		row->renderRow(view, colour, colour.forTail(), colour.forBlur(), hiddenImage, hiddenMask, true,
-		               loopLengthOf(*clip, *row), allowNoteTails, renderWidth, xScroll, xZoom, 0, renderWidth, false);
+		               deluge::bridge::loop_length_of(*clip, *row), allowNoteTails, renderWidth, xScroll, xZoom, 0,
+		               renderWidth, false);
 		// The in-scale note wins any shared square
 		for (int32_t x = 0; x < renderWidth; x++) {
 			if (hiddenMask[x] != 0 && occupancyMask[x] == 0) {

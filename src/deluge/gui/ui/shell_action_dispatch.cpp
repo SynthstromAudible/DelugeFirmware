@@ -31,7 +31,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
@@ -297,9 +297,9 @@ void performMenuAction(const MenuActionRequest& req) {
 		// `audioClipView.setClipLengthEqualToSampleLength()`). The item that files it hangs off the audio-clip root,
 		// which `menu::context_for` picks only for an audio clip, so the current clip is one. The automation view over
 		// an audio clip makes the edit with its own scroll, zoom and popups; the audio clip scene, its.
-		if (getRootUI() == &automationView) {
-			if (::Clip* clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::AUDIO) {
-				automationView.setAudioClipLengthToSampleLength(*static_cast<AudioClip*>(clip));
+		if (automation_is(getRootUI())) {
+			if (const ::Clip* clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::AUDIO) {
+				automation_audio_clip_length_to_sample();
 			}
 		}
 		else {

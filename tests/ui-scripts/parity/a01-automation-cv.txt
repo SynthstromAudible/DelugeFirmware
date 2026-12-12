@@ -1,0 +1,129 @@
+# The automation view on a CV clip (CV makes the boot clip a CV clip). CLIP opens the overview, whose only lanes are the
+# expression params; each expression shortcut selects its lane, a single pad, a range and a gold knob write one with
+# interpolation on and off; the select walk through the lanes and the select push into the menu and BACK; a shortcut
+# that is no lane selects nothing. Every snapshot has a 1 s window.
+# card: content/bare.img
+100    snapshot boot
+300    button Cv down
+320    button Cv up
+1600   button Clip down
+1620   button Clip up
+2520   snapshot overview
+2820   pad 14 7 down
+2860   pad 14 7 up
+3760   snapshot shortcut_14_7
+4060   pad 4 3 down
+4100   pad 4 3 up
+5000   snapshot lane0_single
+5300   pad 1 5 down
+5400   pad 6 5 down
+5500   pad 6 5 up
+5600   pad 1 5 up
+6600   snapshot lane0_range
+6900   encoder GoldLower +4
+8000   snapshot lane0_knob
+8300   button Shift down
+8500   pad 0 6 down
+8540   pad 0 6 up
+8700   button Shift up
+9600   snapshot interp_off
+9900   pad 5 2 down
+9940   pad 5 2 up
+10840  snapshot single_off
+11140  pad 8 6 down
+11240  pad 12 6 down
+11340  pad 12 6 up
+11440  pad 8 6 up
+12440  snapshot range_off
+12740  encoder GoldLower -3
+13840  snapshot knob_off
+14140  button Shift down
+14340  pad 0 6 down
+14380  pad 0 6 up
+14540  button Shift up
+15440  snapshot interp_on_again
+15740  button Shift down
+15940  button Clip down
+16040  button Clip up
+16140  button Shift up
+17040  snapshot lane0_back_overview
+17340  pad 15 7 down
+17380  pad 15 7 up
+18280  snapshot shortcut_15_7
+18580  pad 4 3 down
+18620  pad 4 3 up
+19520  snapshot lane1_single
+19820  pad 1 5 down
+19920  pad 6 5 down
+20020  pad 6 5 up
+20120  pad 1 5 up
+21120  snapshot lane1_range
+21420  encoder GoldLower +4
+22520  snapshot lane1_knob
+22820  button Shift down
+23020  button Clip down
+23120  button Clip up
+23220  button Shift up
+24120  snapshot lane1_back_overview
+24420  pad 15 0 down
+24460  pad 15 0 up
+25360  snapshot shortcut_15_0
+25660  pad 4 3 down
+25700  pad 4 3 up
+26600  snapshot lane2_single
+26900  pad 1 5 down
+27000  pad 6 5 down
+27100  pad 6 5 up
+27200  pad 1 5 up
+28200  snapshot lane2_range
+28500  encoder GoldLower +4
+29600  snapshot lane2_knob
+29900  button Shift down
+30100  button Clip down
+30200  button Clip up
+30300  button Shift up
+31200  snapshot lane2_back_overview
+31500  pad 14 0 down
+31540  pad 14 0 up
+32440  snapshot shortcut_14_0
+32740  pad 8 7 down
+32780  pad 8 7 up
+33680  snapshot shortcut_8_7
+33980  pad 0 0 down
+34020  pad 0 0 up
+34920  snapshot shortcut_0_0
+35220  button Shift down
+35420  button Clip down
+35520  button Clip up
+35620  button Shift up
+36520  snapshot overview_again
+36820  pad 14 7 down
+36860  pad 14 7 up
+37760  snapshot lane0_again
+38060  encoder Select +2
+39160  snapshot walk_0
+39460  encoder Select +1
+40560  snapshot walk_1
+40860  encoder Select +1
+41960  snapshot walk_2
+42260  encoder Select +1
+43360  snapshot walk_3
+43660  encoder Select +1
+44760  snapshot walk_4
+45060  encoder Select +1
+46160  snapshot walk_5
+46460  encoder Select -1
+47560  snapshot walk_back_0
+47860  encoder Select -1
+48960  snapshot walk_back_1
+49260  encoder Select -1
+50360  snapshot walk_back_2
+50660  button SelectEnc down
+50760  button SelectEnc up
+51660  snapshot menu
+51960  button Back down
+52060  button Back up
+52960  snapshot menu_back
+53260  button Clip down
+53280  button Clip up
+54180  snapshot clip_view

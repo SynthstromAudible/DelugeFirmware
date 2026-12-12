@@ -46,5 +46,6 @@ these differences.
 | `clip_sidebar` | `clip_sidebar` (`ClipSidebar`: an instrument clip's mute and audition pads per row with the edited row's blink, or both columns black, and the session macros in the first while SESSION is held) | the audio clip view; the rows for the instrument clip scene (scene branch) |
 | `note_grid` | `note_grid` (`NoteGrid`: each row's notes, the accidentals behind an in-scale row, the undefined area, the note editor's held and pulsing notes, the tick squares) | the instrument clip scene (scene branch) |
 | `favourites` | `favourites` (`FavouritePads`: the favourites row's colours, the bank row's beneath it or none, and the favourite and bank to flash; returns each row's `Response`) | the file browser |
+| `automation` | `automation` (`AutomationGrid`: the overview's marks, the param editor's value bars, the note editor's velocity bars or its fold's pads, each editor's undefined area, and the context's clip or track sidebar) |  |
 
 Specs: `tests/unit/ui/views/grid/`.

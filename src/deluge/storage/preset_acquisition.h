@@ -54,7 +54,7 @@ enum class PresetConsumer : uint8_t {
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
 	                        ///< which has to acquire an instrument for the new track.
 	ViewChangeType,         ///< View::changeOutputType(), reached via InstrumentClipView::changeOutputType()
-	                        ///< -- the KIT/SYNTH buttons on InstrumentClipView, AutomationView and
+	                        ///< -- the KIT/SYNTH buttons on InstrumentClipView, the automation view and
 	                        ///< KeyboardScreen all route through it (handleInstrumentChange()), as do
 	                        ///< InstrumentClipView's own MIDI/CV buttons. Runs InstrumentClipView's full
 	                        ///< tail: InstrumentClipMinder's LEDs, plus recolour + repaint.
@@ -74,7 +74,7 @@ enum class PresetConsumer : uint8_t {
 	                        ///< replaces discarded createNewInstrument()'s bool too.
 	ViewNewInstrument,      ///< InstrumentClipView::createNewInstrument(), reached via
 	                        ///< handleInstrumentChange() -- the shift/FM new-instrument buttons on
-	                        ///< InstrumentClipView and AutomationView route through it (KeyboardScreen's
+	                        ///< InstrumentClipView and the automation view route through it (KeyboardScreen's
 	                        ///< own shift/FM buttons use KeyboardNewInstrument instead). Runs
 	                        ///< InstrumentClipView's full tail: recolour + repaint, plus
 	                        ///< enterDrumCreator() for a new Kit.

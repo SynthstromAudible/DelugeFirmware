@@ -69,7 +69,7 @@ float shownTempo = 0;
 
 } // namespace
 
-void sessionRootGraphicsRoutine() {
+void SessionRootHooks::graphics_routine() {
 	deluge::gui::shell_host::updateCompressorLeds();
 	view.potentiallyRenderAndSendVUMeter();
 	// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
@@ -81,14 +81,19 @@ void sessionRootGraphicsRoutine() {
 	}
 }
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene> sessionView{
-    &deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::SESSION,
-                                    .knobs = UIModControllableContext::SONG,
-                                    .clip_minder = false,
-                                    .triplets = true,
-                                    .graphics_routine = &sessionRootGraphicsRoutine},
-    &sessionFocusRegained};
+void SessionRootHooks::focus_regained() {
+	sessionFocusRegained();
+}
+
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::session::SessionScene>);
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
+                                               deluge::gui::ui::NoLegacyMembers, SessionRootHooks>
+    sessionView{
+        &deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
+        deluge::gui::ui::RootViewTraits{
+            .type = UIType::SESSION, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = true}};
 
 namespace {
 

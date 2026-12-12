@@ -281,4 +281,17 @@ describe title_note_w("ui::widgets::oled::title_note", $ {
 		expect_golden(self, "ui/widgets/title_note_64.pbm", r64.pbm());
 	});
 });
-DELUGE_SPEC(text_spec, text_widgets, title_note_w)
+
+describe row_text_w("ui::widgets::oled row_text", $ {
+	// A row of a column is the same draw as the rect written out by hand: the first line's y, the pitch times the row,
+	// the frame's width and the font's height.
+	it("draws a row as the text in its rect, the pitch times the row below the first", _ {
+		uitest::Rig48 by_row;
+		row_text(by_row.frame, 3, 2, 12, "HELLO", TextStyle{.font = FontId::Apple7, .align = Align::Centre});
+		uitest::Rig48 by_rect;
+		text(by_rect.frame, Rect{0, 27, by_rect.frame.bounds().w, 9}, "HELLO",
+		     TextStyle{.font = FontId::Apple7, .align = Align::Centre});
+		expect(by_row.pbm()).to_equal(by_rect.pbm());
+	});
+});
+DELUGE_SPEC(text_spec, text_widgets, title_note_w, row_text_w)

@@ -221,6 +221,10 @@ public:
 	///        nothing on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
 	/// @param now_ms When the shell took over.
 	void seed_shift(bool pressed, bool stuck, uint32_t now_ms);
+	/// @brief Take up @p b as held with no event: pressed while a legacy view was the root, which never fed the shell.
+	///        Its press is used up (it was legacy's); its release reaches the scene as any release does.
+	/// @param b The button. @param now_ms When the shell took it up.
+	void adopt_held(ButtonId b, uint32_t now_ms);
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }

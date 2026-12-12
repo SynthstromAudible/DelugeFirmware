@@ -5,7 +5,9 @@
 ///        view state the clip keeps.
 
 #include "project/clip_address.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -38,6 +40,36 @@ struct ClipNavigation {
 	bool operator==(const ClipNavigation&) const = default;
 };
 
+/// @brief One pad row of an instrument clip's sidebar: what its mute and audition pads show of the row there.
+struct ClipSidebarRowFact {
+	bool has_row{false};            ///< a note row is on the pad row (a melodic clip's pitch may have none yet)
+	bool muted{false};              ///< the row is muted
+	PadColour colour{};             ///< the row's colour, which its audition pad shows
+	bool root_note{false};          ///< a melodic clip's pitch here is the song's root note
+	bool default_root_flash{false}; ///< SCALE held, the default root note's flash on, and this pitch is that note
+	bool selected_drum{false};      ///< a kit's row whose drum is the kit's selected drum
+	bool mute_learned{false};       ///< the row's drum has a MIDI mute command
+	bool mute_learn_held{false};    ///< the row's drum's mute command is the one held for MIDI learn
+	bool input_learned{false};      ///< the drum's, or the melodic instrument's, MIDI input is assigned
+	bool input_learn_held{false};   ///< the instrument's input, or this row's drum's, is held for MIDI learn
+	bool within_range{false};       ///< the pitch lies in the range a range-dependent menu edits
+	bool operator==(const ClipSidebarRowFact&) const = default;
+};
+
+/// @brief An instrument clip's sidebar, as its model and the host's modes and settings hold it.
+struct ClipSidebarFact {
+	bool kit{false};                      ///< the clip plays a kit
+	bool affect_entire_hides_drum{false}; ///< a kit under affect-entire, with no clip view the current UI (a menu over
+	                                      ///< it): the selected drum's audition pad shows nothing
+	bool scale_mode_button{false};        ///< the scale-mode button is held
+	bool selecting_ranges{false};         ///< a range-dependent menu is open
+	bool note_row_editor{false};          ///< the note-row editor menu is open over the clip
+	PadColour active{};                   ///< the playing row's mute pad colour (the pad colour setting)
+	PadColour muted{};                    ///< the muted row's mute pad colour (the pad colour setting)
+	std::array<ClipSidebarRowFact, 8> rows{}; ///< by pad row, 0 at the bottom
+	bool operator==(const ClipSidebarFact&) const = default;
+};
+
 /// @brief A clip's facts, answered by the host.
 class ClipFacts {
 public:
@@ -63,6 +95,9 @@ public:
 	/// @brief The song's clip navigation: the scroll, the zoom and the triplets view every clip view starts from.
 	/// @return The navigation; none with no song.
 	[[nodiscard]] virtual std::optional<ClipNavigation> clip_navigation() const = 0;
+	/// @brief What the instrument clip @p clip's sidebar shows, at its rows on screen now.
+	/// @return The sidebar's facts; none where the song holds no such instrument clip.
+	[[nodiscard]] virtual std::optional<ClipSidebarFact> clip_sidebar(project::ClipAddress clip) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -136,7 +136,7 @@ public:
 	/// The state is legacy's `ledStates[]` shadow from the moment the guest first took the LED, the same
 	/// `returnToState` rule legacy's own blinker folds back by (`blinkLed` records it and `updateBlinkingLedStates`
 	/// folds back to it, both in `hid/led/indicator_leds.cpp`). An LED legacy has started blinking since is left to
-	/// that blinker.
+	/// that blinker, and one legacy has written over the guest's last value since keeps legacy's write.
 	/// @param board_led An `indicator_leds::LED` value.
 	void release_led(uint8_t board_led) override;
 	void set_indicator(uint8_t which, const deluge::ui::widgets::core::KnobIndicator& indicator) override;
@@ -217,6 +217,8 @@ private:
 	std::array<bool, kLegacyLeds> held_{};
 	/// Legacy's `ledStates[]` value for each held LED, read when the guest took it.
 	std::array<bool, kLegacyLeds> legacyState_{};
+	/// The value the guest last wrote to each held LED.
+	std::array<bool, kLegacyLeds> guestState_{};
 	/// libdeluge display index of the `SurfaceRole::Main` surface, or -1 if this board has none
 	/// that legacy's single `OLED::main` can hold. Resolved once in the constructor.
 	int8_t mainIndex_ = -1;

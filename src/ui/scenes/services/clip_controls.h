@@ -9,6 +9,7 @@
 /// clearing the clip, stepping presets and a MIDI CC's choice through `bind::ClipScreen`, whose host runs the arm's
 /// body as legacy's minder runs it.
 
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/shell/scene.h"
@@ -18,6 +19,11 @@
 #include <cstdint>
 
 namespace deluge::ui::scenes::services {
+
+/// @brief The horizontal encoder's push while SAVE or LOAD is held (@p hold): the clip's pattern browser on @p screen,
+///        saving, or loading as CROSS SCREEN (no overwrite) or SCALE (no scaling) held in @p ctx says. The caller ends
+///        the hold. Nothing for no hold.
+void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx);
 
 class ClipControls {
 public:

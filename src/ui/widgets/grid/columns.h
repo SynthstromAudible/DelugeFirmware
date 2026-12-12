@@ -218,9 +218,9 @@ bool macro_wants_arm_flash(const MacroCell& cell);
 void macros(GridFrame& f, int32_t x, std::span<const MacroCell> rows, int32_t selected);
 
 // ---------------------------------------------------------------------------------------------
-// Velocity column -- AutomationEditorLayoutNoteVelocity::renderNoteSquare
-// (gui/views/automation/editor_layout/note/velocity.cpp, reached from
-// AutomationEditorLayoutNote::renderNoteEditor, editor_layout/note.cpp)
+// Velocity column -- main's renderNoteSquare
+// (origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp, reached from
+// main's renderNoteEditor, origin/main:src/deluge/gui/views/automation/editor_layout/note.cpp)
 // ---------------------------------------------------------------------------------------------
 
 /// @brief The four `squareInfo.squareType` values `NoteRow::getSquareInfo` can produce that the
@@ -276,7 +276,7 @@ inline constexpr std::array<RGB, kColumnRows> kVelocityRowBlur{
 /// than a caller-supplied colour. The square type is a genuine model read --
 /// `SquareInfo::squareType`, filled by `NoteRow::getSquareInfo` -- so it becomes a field here.
 struct VelocityData {
-	/// `squareInfo.averageVelocity` (velocity.cpp, passed as `value`), 0..127.
+	/// The square's highest velocity, 0..127.
 	uint8_t velocity = 0;
 	/// `squareInfo.squareType` (velocity.cpp).
 	NoteSquare square = NoteSquare::None;
@@ -314,8 +314,8 @@ RGB velocity_colour(const VelocityData& data, int32_t y);
 void velocity_column(GridFrame& f, int32_t x, const VelocityData& data);
 
 // ---------------------------------------------------------------------------------------------
-// Automation column -- AutomationEditorLayoutModControllable::renderAutomationColumn
-// (gui/views/automation/editor_layout/mod_controllable.cpp) and the two square renderers
+// Automation column -- main's renderAutomationColumn
+// (origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp) and the two square renderers
 // it dispatches to (bipolar and unipolar)
 // ---------------------------------------------------------------------------------------------
 
@@ -382,6 +382,14 @@ struct AutomationData {
 	/// the caller resolves it.
 	bool pad_selected = false;
 };
+
+/// @brief Whether the bar lights row @p y: a unipolar bar from the bottom up and never at 0; a bipolar bar or a cable
+///        outward from its middle (64, a cable's 0), only in the half its value points into, nothing at the middle.
+///
+/// The one rule the bar's colours and the scenes' own tests read.
+/// @param data The column's automation data; only its value, `bipolar` and `patch_cable` count.
+/// @param y    Row index in `[0, kColumnRows)`.
+[[nodiscard]] bool automation_row_lit(const AutomationData& data, int32_t y);
 
 /// @brief The colour of automation row @p y.
 ///

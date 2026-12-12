@@ -65,7 +65,6 @@ ROOT_UI_GLOBALS = (
     "keyboardScreen",
     # the rename UIs `rename::RenameScene` replaces (`gui/ui/rename/`)
     "renameClipUI",
-    "renameMidiCCUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `LEGACY_WAVEFORM_GLOBALS` is: `--audit-symbols` checks each is a
@@ -280,7 +279,7 @@ LEGACY_PORT_SEAMS = (
     # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
     # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
     # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so `instrument_clip_view.cpp`
-    # and `automation_view.cpp` include it without an exclusion, and this seam too is one translation unit wide.
+    # and the legacy views include it without an exclusion, and this seam too is one translation unit wide.
     "src/deluge/gui/ui/note_edit_seam.cpp",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
@@ -628,24 +627,9 @@ RULES = [
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),
     (
-        # The two clip views switch to each other through the root views' host (shell_host::open_* over
-        # bind::RootViews) and read the note-edit session and the clip helpers, never each other's object, class or
-        # header: the automation and instrument clip lanes each replace one view without touching the other. These
-        # rows count the other view's `#include` lines too. One row per glob: the checker matches one glob per row.
-        "clip-views-name-each-other",
-        "src/deluge/gui/views/automation_view.*",
-        "symbol-or-include",
-        INSTRUMENT_CLIP_VIEW_NAMES,
-        "2026-12-02-note-edit-session-design.md",
-    ),
-    (
-        "clip-views-name-each-other",
-        "src/deluge/gui/views/automation/**",
-        "symbol-or-include",
-        INSTRUMENT_CLIP_VIEW_NAMES,
-        "2026-12-02-note-edit-session-design.md",
-    ),
-    (
+        # The instrument clip view switches to the automation view through the root views' host (shell_host::open_*
+        # over bind::RootViews) and reads the note-edit session and the clip helpers, never the automation view's
+        # object, class or header. The row counts its `#include` lines too.
         "clip-views-name-each-other",
         "src/deluge/gui/views/instrument_clip_view.*",
         "symbol-or-include",
@@ -988,14 +972,11 @@ RULES = [
     ),
     (
         # The arranger's root view is the arranger scene: code outside it asks `arranger_root.h`'s functions, or
-        # compares against or roots `arrangerView` by address, and calls none of its members. The automation view's
-        # arranger context and the pad driver's fade still call members by name (the mixin keeps them working until
-        # the automation view is a scene); the arranger's root defines them.
+        # compares against or roots `arrangerView` by address, and calls none of its members; the arranger's root
+        # defines them.
         "arranger-view-members",
         (
             "src/**",
-            "src/deluge/gui/views/automation_view.cpp",
-            "src/deluge/hid/led/pad_leds.cpp",
             "src/deluge/gui/views/arranger_root.*",
         ),
         "symbol",

@@ -1,0 +1,203 @@
+# Two writes that reach the automation editor from outside it. A CC learned onto the LPF frequency (the sound menu,
+# LEARN held, the CC played) and the menu's value turned over the editor (the LPF page's menu view, a Select turn),
+# with interpolation on and off, after a range write has left the editor's interpolation flags set: with nothing held,
+# with a pad held and with two held, the CC and the menu write the param's value, and the editor's grid shows whether
+# the write ramps. Then a single pad's write and undo (BACK), the undo depth read through a second and a third undo,
+# and a redo (SHIFT + BACK); a range write undone and redone. Every snapshot has a 1 s window.
+# card: content/bare.img
+100    snapshot boot
+300    button Shift down
+550    pad 8 7 down
+590    pad 8 7 up
+690    button Shift up
+2090   snapshot lpf_menu
+2390   button Learn down
+2640   cc 1 21 64
+2890   button Learn up
+4040   snapshot learned
+4340   button Back down
+4460   button Back up
+4660   button Back down
+4780   button Back up
+5680   snapshot menu_closed
+5980   button Clip down
+6000   button Clip up
+6900   snapshot overview
+7200   pad 8 7 down
+7240   pad 8 7 up
+8140   snapshot lpf_editor
+8440   pad 2 4 down
+8540   pad 6 4 down
+8640   pad 6 4 up
+8740   pad 2 4 up
+9740   snapshot range_left_flags
+10040  cc 1 21 0
+10940  snapshot cc_0_on
+11240  cc 1 21 127
+12140  snapshot cc_127_on
+12440  cc 1 21 64
+13340  snapshot cc_64_on
+13640  pad 10 6 down
+13940  cc 1 21 100
+14840  snapshot cc_pad_held_on
+15140  cc 1 21 20
+16040  snapshot cc_pad_held_on_2
+16340  pad 10 6 up
+17540  snapshot cc_pad_released_on
+17840  pad 12 2 down
+18040  pad 15 2 down
+18340  cc 1 21 120
+19240  snapshot cc_range_held_on
+19540  pad 15 2 up
+19740  pad 12 2 up
+20940  snapshot cc_range_released_on
+21240  button Shift down
+21440  pad 0 6 down
+21480  pad 0 6 up
+21640  button Shift up
+22540  snapshot interp_off
+22840  cc 1 21 100
+23740  snapshot cc_100_off
+24040  cc 1 21 10
+24940  snapshot cc_10_off
+25240  pad 10 6 down
+25540  cc 1 21 110
+26440  snapshot cc_pad_held_off
+26740  pad 10 6 up
+27940  snapshot cc_pad_released_off
+28240  pad 12 2 down
+28440  pad 15 2 down
+28740  cc 1 21 5
+29640  snapshot cc_range_held_off
+29940  pad 15 2 up
+30140  pad 12 2 up
+31340  snapshot cc_range_released_off
+31640  button Shift down
+31840  pad 0 6 down
+31880  pad 0 6 up
+32040  button Shift up
+32940  snapshot interp_on_again
+33240  button Clip down
+33260  button Clip up
+34160  snapshot clip_view_again
+34460  button Shift down
+34660  pad 8 7 down
+34700  pad 8 7 up
+34860  button Shift up
+35760  snapshot lpf_page
+36060  button Clip down
+36080  button Clip up
+36980  snapshot menu_view
+37280  encoder Select +2
+38380  snapshot menu_view_value_up
+38680  encoder Select -4
+39780  snapshot menu_view_value_down
+40080  pad 5 3 down
+41280  snapshot menu_view_pad_held
+41580  encoder Select +2
+42680  snapshot menu_view_pad_value_up
+42980  encoder Select -4
+44080  snapshot menu_view_pad_value_down
+44380  pad 5 3 up
+45580  snapshot menu_view_pad_released
+45880  pad 8 5 down
+46080  pad 12 5 down
+46380  encoder Select +2
+47480  snapshot menu_view_range_value_up
+47780  pad 12 5 up
+47980  pad 8 5 up
+49180  snapshot menu_view_range_released
+49480  button Shift down
+49680  pad 0 6 down
+49720  pad 0 6 up
+49880  button Shift up
+50780  snapshot menu_view_interp_off
+51080  encoder Select +2
+52180  snapshot menu_view_off_value_up
+52480  encoder Select -4
+53580  snapshot menu_view_off_value_down
+53880  pad 5 3 down
+54180  encoder Select +2
+55280  snapshot menu_view_off_pad_value_up
+55580  pad 5 3 up
+56780  snapshot menu_view_off_pad_released
+57080  pad 8 5 down
+57280  pad 12 5 down
+57580  encoder Select +2
+58680  snapshot menu_view_off_range_value_up
+58980  pad 12 5 up
+59180  pad 8 5 up
+60380  snapshot menu_view_off_range_released
+60680  button Shift down
+60880  pad 0 6 down
+60920  pad 0 6 up
+61080  button Shift up
+61980  snapshot menu_view_interp_on_again
+62280  button Back down
+62400  button Back up
+63300  snapshot menu_closed_in_view
+63600  button Shift down
+63800  button Clip down
+63900  button Clip up
+64000  button Shift up
+64900  snapshot overview_again
+65200  pad 8 7 down
+65240  pad 8 7 up
+66140  snapshot lpf_fresh
+66440  button XEnc down
+66690  button Back down
+66790  button Back up
+66890  button XEnc up
+67890  snapshot cleared
+68190  pad 4 3 down
+68230  pad 4 3 up
+69130  snapshot write_a
+69430  pad 9 5 down
+69470  pad 9 5 up
+70370  snapshot write_b
+70670  button Back down
+70770  button Back up
+71670  snapshot undo1
+71970  button Back down
+72070  button Back up
+72970  snapshot undo2
+73270  button Back down
+73370  button Back up
+74270  snapshot undo3
+74570  button Back down
+74670  button Back up
+75570  snapshot undo4
+75870  button Shift down
+76120  button Back down
+76220  button Back up
+76320  button Shift up
+77720  snapshot redo1
+78020  button Shift down
+78270  button Back down
+78370  button Back up
+78470  button Shift up
+79870  snapshot redo2
+80170  button Shift down
+80420  button Back down
+80520  button Back up
+80620  button Shift up
+82020  snapshot redo3
+82320  pad 1 2 down
+82420  pad 7 2 down
+82520  pad 7 2 up
+82620  pad 1 2 up
+83620  snapshot range_write
+83920  button Back down
+84020  button Back up
+84920  snapshot range_undo1
+85220  button Back down
+85320  button Back up
+86220  snapshot range_undo2
+86520  button Shift down
+86770  button Back down
+86870  button Back up
+86970  button Shift up
+88370  snapshot range_redo1
+88670  button Clip down
+88690  button Clip up
+89590  snapshot clip_view

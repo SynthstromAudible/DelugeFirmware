@@ -23,6 +23,7 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
@@ -46,11 +47,21 @@ void audioClipFocusRegained() {
 
 } // namespace
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> audioClipView{
-    &deluge::ui::scenes::audio_clip::audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-    deluge::gui::ui::RootViewTraits{
-        .type = UIType::AUDIO_CLIP, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = false},
-    &audioClipFocusRegained};
+void AudioClipRootHooks::focus_regained() {
+	audioClipFocusRegained();
+}
+
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::audio_clip::AudioClipScene>);
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene,
+                                               deluge::gui::ui::NoLegacyMembers, AudioClipRootHooks>
+    audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
+                  deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
+                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
+                                                  .knobs = UIModControllableContext::CLIP,
+                                                  .clip_minder = true,
+                                                  .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
 	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {
@@ -59,6 +70,10 @@ void undoClipScroll(int32_t scroll) {
 	else if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
+	}
+	else if (automation_is(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		automation_navigation_restored();
 	}
 }
 
@@ -69,5 +84,9 @@ void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 	else if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
+	}
+	else if (automation_is(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		automation_navigation_restored();
 	}
 }

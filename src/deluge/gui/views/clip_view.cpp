@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -152,10 +152,10 @@ ActionResult ClipView::horizontalEncoderAction(int32_t offset) {
 
 		// Always shift automation when in Automation View
 		// or also shift automation when default setting to only shift automation in Automation View is false
-		bool shiftAutomation = (currentUI == &automationView || !FlashStorage::automationShift);
+		bool shiftAutomation = (automation_is(currentUI) || !FlashStorage::automationShift);
 
 		// Always shift Notes and MPE when you're not in Automation View
-		bool shiftSequenceAndMPE = (currentUI != &automationView);
+		bool shiftSequenceAndMPE = (!automation_is(currentUI));
 
 		// One step per run of shifts on this clip; shifted() reports "nothing moved", in which case we bail without
 		// rendering.

@@ -61,6 +61,7 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/markers.cpp
   grid/instance_row.cpp
   grid/rows.cpp
+  grid/param_shortcut_overview.cpp
   grid/shortcut_blink.cpp
   grid/scroll_transition.cpp
   grid/vertical_transition.cpp

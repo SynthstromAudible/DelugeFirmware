@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/instrument_clip_view.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/colour/colour.h"
@@ -29,6 +30,7 @@
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -2600,7 +2602,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	bool isKit = outputType == OutputType::KIT;
 
-	bool inAutomationView = automation_root();
+	bool in_automation_view = automation_root();
 	bool inNoteRowEditor = deluge::gui::ui::noteRowEditorOpen();
 	bool inAutomationNoteEditor = automation_notes_root();
 
@@ -2625,8 +2627,8 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 	// on any auditioned notes - remembering that the one we're shifting (if we are) was left on before
 	const auto scroll = [&] {
 		const std::optional<project::NoteRowAddress> dragged =
-		    draggingNoteRow && !inAutomationView ? deluge::bridge::address_of(*clip, clip->noteRows[noteRowToShiftI])
-		                                         : std::nullopt;
+		    draggingNoteRow && !in_automation_view ? deluge::bridge::address_of(*clip, clip->noteRows[noteRowToShiftI])
+		                                           : std::nullopt;
 		if (!dragged.has_value() || !deluge::gui::shell_host::move_kit_row(*dragged, scrollAmount)) {
 			clip->yScroll += scrollAmount;
 		}
@@ -2641,7 +2643,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 		                                                  currentClipIsActive, renderDisplay, updateDrumSelection);
 	};
 	// Held notes ride the scroll onto the rows then under their pads (note rows aren't moved around in automation view)
-	if (draggingNote && !inAutomationView) {
+	if (draggingNote && !in_automation_view) {
 		deluge::gui::shell_host::ride_held_notes({.clip_id = clip->id()}, scroll);
 	}
 	else {
@@ -4275,29 +4277,35 @@ shiftAllColour:
 
 uint32_t InstrumentClipView::shift_auditioned_row_colours(int32_t offset) {
 	uint32_t rows = 0;
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		if (note_edit::row_auditioned(yDisplay)) {
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, modelStack);
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-			if (noteRow) { // This is fine. If we were in Kit mode, we could only be auditioning if
-				           // there was a NoteRow already
-				noteRow->setColourOffset(noteRow->colourOffset() + offset);
-				if (noteRow->colourOffset() >= 72) {
-					noteRow->setColourOffset(noteRow->colourOffset() - 72);
-				}
-				if (noteRow->colourOffset() < 0) {
-					noteRow->setColourOffset(noteRow->colourOffset() + 72);
-				}
-				recalculateColour(yDisplay);
-				rows |= (1 << yDisplay);
-			}
+	for (uint8_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
+		// A kit row can only be auditioned while it has a NoteRow, so each one here moves.
+		if (note_edit::row_auditioned(yDisplay) && shift_row_colour(row_address_at(yDisplay), offset).has_value()) {
+			rows |= (1 << yDisplay);
 		}
 	}
 	return rows;
+}
+
+std::optional<int32_t> InstrumentClipView::shift_row_colour(project::RowAddress row, int32_t offset) {
+	const std::optional<deluge::bridge::RowTarget> target =
+	    deluge::gui::shell_host::row_for_edit(row, /*create=*/false);
+	NoteRow* noteRow = target.has_value() ? target->row : nullptr;
+	if (noteRow == nullptr) {
+		return std::nullopt;
+	}
+	int32_t colourOffset = noteRow->colourOffset() + offset;
+	if (colourOffset >= 72) {
+		colourOffset -= 72;
+	}
+	if (colourOffset < 0) {
+		colourOffset += 72;
+	}
+	noteRow->setColourOffset(static_cast<int8_t>(colourOffset));
+	const std::optional<int32_t> y = row_display_y(row);
+	if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
+		recalculateColour(static_cast<uint8_t>(*y));
+	}
+	return y;
 }
 
 static const uint32_t noteNudgeUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, 0};
@@ -4491,6 +4499,12 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 
 	// root UI in case called from automation note editor
 	uiNeedsRendering(getCurrentUI(), screen_rows_drawing(changed), 0);
+	if (automation_notes_root() && !changed.empty()) {
+		// The automation view's scene draws its pads from the notes, every row of them the held row's: the row mask
+		// above reaches only the views that draw from it.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 
 	note_edit::mark_row_edited();
 }
@@ -5192,18 +5206,6 @@ void clip_recalculate_colours() {
 	instrumentClipView.recalculateColours();
 }
 
-void clip_set_led_states() {
-	instrumentClipView.setLedStates();
-}
-
-void clip_graphics_routine() {
-	instrumentClipView.graphicsRoutine();
-}
-
-void clip_draw_note_code(uint8_t y_display) {
-	instrumentClipView.drawNoteCode(y_display);
-}
-
 void clip_draw_drum_name(Drum* drum) {
 	instrumentClipView.drawDrumName(drum);
 }
@@ -5212,79 +5214,12 @@ void clip_needs_rendering(uint32_t main_rows, uint32_t side_rows) {
 	uiNeedsRendering(&instrumentClipView, main_rows, side_rows);
 }
 
-void clip_mod_encoder_button(uint8_t which_mod_encoder, bool on) {
-	instrumentClipView.modEncoderButtonAction(which_mod_encoder, on);
-}
-
-ActionResult clip_scale_button(bool on) {
-	return instrumentClipView.handleScaleButtonAction(on);
-}
-
-bool clip_instrument_change(OutputType output_type, deluge::storage::PresetConsumer new_instrument_consumer,
-                            deluge::storage::PresetConsumer change_type_consumer) {
-	return instrumentClipView.handleInstrumentChange(output_type, new_instrument_consumer, change_type_consumer);
-}
-
-bool clip_change_output_type(OutputType new_output_type, deluge::storage::PresetConsumer consumer) {
-	return instrumentClipView.changeOutputType(new_output_type, consumer);
-}
-
-void clip_update_multi_range_menu(int32_t velocity, int32_t y_display, Instrument* instrument) {
-	instrumentClipView.potentiallyUpdateMultiRangeMenu(velocity, y_display, instrument);
-}
-
-bool clip_start_auditioning_row(int32_t velocity, int32_t y_display, bool shift_button_down, bool is_kit,
-                                NoteRow* note_row_on_active_clip, Drum* drum, bool display_note_code) {
-	return instrumentClipView.startAuditioningRow(velocity, y_display, shift_button_down, is_kit,
-	                                              note_row_on_active_clip, drum, display_note_code);
-}
-
-void clip_finish_auditioning_row(int32_t y_display, ModelStackWithNoteRow* model_stack,
-                                 NoteRow* note_row_on_active_clip, bool change_row_selection) {
-	instrumentClipView.finishAuditioningRow(y_display, model_stack, note_row_on_active_clip, change_row_selection);
-}
-
 void clip_reassess_all_audition_status() {
 	instrumentClipView.reassessAllAuditionStatus();
 }
 
-void clip_record_audition_pad(bool clip_is_active_on_instrument, int32_t velocity, int32_t y_display,
-                              Instrument* instrument, bool is_kit,
-                              ModelStackWithTimelineCounter* model_stack_with_timeline_counter,
-                              ModelStackWithNoteRow* model_stack_with_note_row_on_current_clip, Drum* drum) {
-	instrumentClipView.potentiallyRecordAuditionPadAction(clip_is_active_on_instrument, velocity, y_display, instrument,
-	                                                      is_kit, model_stack_with_timeline_counter,
-	                                                      model_stack_with_note_row_on_current_clip, drum);
-}
-
-NoteRow* clip_note_row_on_active_clip(int32_t y_display, Instrument* instrument, bool clip_is_active_on_instrument,
-                                      ModelStackWithNoteRow* model_stack_with_note_row_on_current_clip, Drum* drum) {
-	return instrumentClipView.getNoteRowOnActiveClip(y_display, instrument, clip_is_active_on_instrument,
-	                                                 model_stack_with_note_row_on_current_clip, drum);
-}
-
-void clip_note_row_changed(InstrumentClip* clip, NoteRow* note_row) {
-	instrumentClipView.noteRowChanged(clip, note_row);
-}
-
 void clip_set_selected_drum(Drum* drum, bool should_redraw_stuff, Kit* selected_kit, bool should_send_midi_feedback) {
 	instrumentClipView.setSelectedDrum(drum, should_redraw_stuff, selected_kit, should_send_midi_feedback);
-}
-
-uint8_t clip_selected_row_y() {
-	return InstrumentClipView::selected_row_y();
-}
-
-void clip_blink_selected_row(int32_t which_main_rows) {
-	instrumentClipView.blinkSelectedNoteRow(which_main_rows);
-}
-
-void clip_reset_selected_row_blinking() {
-	instrumentClipView.resetSelectedNoteRowBlinking();
-}
-
-project::RowAddress clip_row_address_at(uint8_t y) {
-	return instrumentClipView.row_address_at(y);
 }
 
 std::optional<int32_t> clip_row_display_y(const project::RowAddress& row) {
@@ -5329,28 +5264,8 @@ bool clip_automation_notes_root() {
 	return automation_notes_root();
 }
 
-uint32_t clip_shift_auditioned_row_colours(int32_t offset) {
-	return instrumentClipView.shift_auditioned_row_colours(offset);
-}
-
-void clip_edit_pad_action(bool state, uint8_t y_display, uint8_t x_display, uint32_t x_zoom) {
-	instrumentClipView.editPadAction(state, y_display, x_display, x_zoom);
-}
-
-std::optional<uint8_t> clip_begin_edit_pad_press(const note_edit::Press& press) {
-	return instrumentClipView.begin_edit_pad_press(press);
-}
-
-std::optional<note_edit::Press> clip_end_edit_pad_press(uint8_t slot) {
-	return instrumentClipView.end_edit_pad_press(slot);
-}
-
-void clip_check_all_edit_pad_presses_ended(bool may_render_sidebar) {
-	instrumentClipView.checkIfAllEditPadPressesEnded(may_render_sidebar);
-}
-
-void clip_end_all_edit_pad_presses() {
-	instrumentClipView.endAllEditPadPresses();
+std::optional<int32_t> clip_shift_row_colour(project::RowAddress row, int32_t offset) {
+	return instrumentClipView.shift_row_colour(row, offset);
 }
 
 std::optional<uint8_t> clip_press_square_velocity(uint8_t slot) {

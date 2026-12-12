@@ -13,7 +13,7 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 
@@ -796,13 +796,13 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::pad(17, 1, true), ++ms);
 		(void)side.frame(ms);
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(true);
-		automationView.onArrangerView = true;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
 		(void)side.frame(ms);
 		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		currentUIMode = UI_MODE_NONE;
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -1221,11 +1221,11 @@ Exit exit_through(std::string_view name, const std::vector<diff::Step>& steps, S
 /// @brief The song came from the arranger (its automation view off, or on).
 void from_arranger() {
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-	automationView.onArrangerView = false;
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 }
 void from_arranger_automation() {
 	currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
-	automationView.onArrangerView = true;
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
 }
 void from_session() {
 }
@@ -1250,7 +1250,7 @@ describe performance_exits(
 	        "goes back to the arranger's automation view on KEYBOARD when the song came from it", _ {
 		        const Exit e = exit_through("exit_keyboard_automation", Steps{}.tap(ButtonId::Keyboard).s,
 		                                    from_arranger_automation);
-		        automationView.onArrangerView = false;
+		        automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		        expect(e.shim_root).to_equal(e.legacy_root);
 		        expect(e.shim_root).to_equal(static_cast<int>(UIType::AUTOMATION));
 	        });

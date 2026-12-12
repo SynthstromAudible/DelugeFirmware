@@ -238,6 +238,43 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 	                   stale_side);
 }
 
+/// @brief The repaint digest under a root the shell draws (the automation view): the shell draws the whole grid when it
+///        draws, so what is checked is the rows whose pads changed in a step the shell drew no grid in (`stale`).
+///        @p drew is whether the step drew the grid.
+[[nodiscard]] inline std::string shell_repaint_digest(bool drew, const diff::Frame& now,
+                                                      const std::optional<diff::Frame>& before) {
+	const uint32_t asked = drew ? 0xFFFFFFFF : 0;
+	const std::string digest = repaint_digest({asked, asked}, now, before);
+	return "repaint shell" + digest.substr(digest.find(" stale="));
+}
+
+/// @brief @p frames, legacy's frozen ones, with each repaint digest taken under the automation view (`root=t`) read as
+///        the shell's (`shell_repaint_digest`): legacy's masks were its own view's mechanism, and its stale rows stay
+///        compared. A step that asked for any main row drew all eight, as the automation view's `renderMainPads` draws
+///        every row whatever rows are asked for and the pad driver sends every column
+///        (`origin/main:src/deluge/gui/views/automation_view.cpp`), so it leaves no main row stale; the digest, which
+///        counted the rows not asked for as stale, is read that way.
+[[nodiscard]] inline std::vector<diff::Frame> shell_hosted_repaints(std::vector<diff::Frame> frames) {
+	constexpr std::string_view kMain = "repaint main=";
+	constexpr std::string_view kStale = " stale=";
+	for (diff::Frame& f : frames) {
+		if (f.model.find(" root=t ") == std::string::npos) {
+			continue;
+		}
+		const size_t at = f.model.find(kMain);
+		const size_t stale = f.model.find(kStale, at);
+		if (at == std::string::npos || stale == std::string::npos) {
+			continue;
+		}
+		const bool asked_main = f.model.compare(at + kMain.size(), 8, "00000000") != 0;
+		if (asked_main) {
+			f.model.replace(stale + kStale.size(), 2, "00");
+		}
+		f.model.replace(at, stale - at, "repaint shell");
+	}
+	return frames;
+}
+
 /// @brief The live legacy views as the note-editing rig drives them (`note_edit::LiveSide`), each case from the same
 ///        noise seed and with no repaint pending, each frame's model carrying the repaint digest and the LEDs, a mod
 ///        button and a gold knob's push routed as the button routine routes them, and `kUndoWalk` answered with the
@@ -251,6 +288,7 @@ public:
 		deluge_seed_noise(kNoiseSeed);
 		(void)take_repaint_masks();
 		before_.reset();
+		grid_renders_ = deluge::gui::ui::shellRuntime().shell().grid_renders();
 		undo_log_.clear();
 	}
 
@@ -292,9 +330,21 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		diff::Frame out = inner_.frame(at_ms);
-		const std::string repaint = repaint_digest(take_repaint_masks(), out, before_);
+		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks();
+		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
+		const std::string repaint = automation_is(getRootUI())
+		                                ? shell_repaint_digest(renders != grid_renders_, out, before_)
+		                                : repaint_digest(masks, out, before_);
+		grid_renders_ = renders;
 		before_ = out;
+		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
+		// off; the frozen frames hold them as legacy's blinkers. A menu over the view on the shared shell blinks as the
+		// guest's menu did, which the frozen frames read as the indicator's state.
+		deluge::ui::test::session::g_digest_shell_blinks =
+		    getCurrentUI() == getRootUI() && automation_is(getRootUI())
+		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
 		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::legacy_leds());
+		deluge::ui::test::session::g_digest_shell_blinks = false;
 		if (!undo_log_.empty()) {
 			out.model += "\n" + undo_log_;
 			undo_log_.clear();
@@ -305,6 +355,8 @@ public:
 private:
 	ne::LiveSide inner_;
 	std::optional<diff::Frame> before_;
+	/// The shell's grid draws as of the last frame.
+	uint32_t grid_renders_ = 0;
 	std::string undo_log_;
 };
 

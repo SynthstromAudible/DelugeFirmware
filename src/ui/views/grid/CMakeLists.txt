@@ -3,6 +3,7 @@
 add_library(deluge_ui_views_grid STATIC
   arrangement.cpp
   audio_clip.cpp
+  automation.cpp
   blink.cpp
   clip_sidebar.cpp
   session_grid.cpp

@@ -1074,7 +1074,10 @@ void ShellHostUI::tickShell(uint32_t now) {
 	// itself under `SoundEditor`, through legacy's walk down from the top (which this UI answers "not mine" for them).
 	using deluge::ui::shell::holds;
 	using deluge::ui::shell::PadRegions;
-	if (const PadRegions redrawn = surfaces().take_root_redraws(); redrawn != PadRegions::None) {
+	// A root scene a legacy root view has since replaced is left at the bottom unhosted: its pads are no one's.
+	if (const PadRegions redrawn = surfaces().take_root_redraws();
+	    redrawn != PadRegions::None && runtime_.rootHost() != nullptr
+	    && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()) {
 		uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
 		                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
 	}

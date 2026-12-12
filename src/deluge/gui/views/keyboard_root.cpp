@@ -47,11 +47,6 @@ void keyboardFocusRegained() {
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }
 
-/// @brief The keyboard is an instrument clip's view: the menus and knobs take it as the instrument clip view.
-UIType keyboardContext() {
-	return UIType::INSTRUMENT_CLIP;
-}
-
 /// @brief The keyboard redrawn, if it is the root.
 void redraw_if_root() {
 	if (getRootUI() != &keyboardScreen) {
@@ -74,14 +69,20 @@ void on_root(F change) {
 
 } // namespace
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen{
-    &keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
-                                    .knobs = UIModControllableContext::CLIP,
-                                    .clip_minder = true,
-                                    .triplets = true,
-                                    .context_type = &keyboardContext},
-    &keyboardFocusRegained};
+void KeyboardRootHooks::focus_regained() {
+	keyboardFocusRegained();
+}
+
+// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
+static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::KeyboardScene>);
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene,
+                                               deluge::gui::ui::NoLegacyMembers, KeyboardRootHooks>
+    keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
+                   deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN,
+                                                   .knobs = UIModControllableContext::CLIP,
+                                                   .clip_minder = true,
+                                                   .triplets = true}};
 
 void keyboardExitAuditionMode() {
 	on_root([](auto& scene) { scene.exit_audition(); });

@@ -22,6 +22,7 @@
 #include "ui/scenes/services/view_state.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace deluge::project {
@@ -170,6 +171,11 @@ struct MenuContext {
 	///        this layer may not read: the menu's opener sets it, and the host again whenever the root changes.
 	bool root_is_automation = false;
 
+	/// @brief The MIDI CC the automation view's param editor has selected, which its CC rename edits the label of
+	///        (`rename::TargetId::MidiCc`); none for any other context. The CC rename's opener sets it, from the
+	///        selected param, which this layer may not read.
+	std::optional<uint8_t> midi_cc;
+
 	/// @brief False where `setup()` would have returned `false` outright: a kit whose selected `SoundDrum` has no note
 	///        row (the `noteRow == nullptr` return of `SoundEditor::setup` in
 	///        `origin/main:src/deluge/gui/ui/sound_editor.cpp`), and a kit with neither affect-entire nor a selected
@@ -225,7 +231,7 @@ struct MenuContext {
 ///                                what both writers of that member set it from (the `SELECT_ENC` arm of
 ///                                `InstrumentClipMinder::buttonAction` in
 ///                                `origin/main:src/deluge/model/clip/instrument_clip_minder.cpp`,
-///                                `AutomationView::handleSelectEncoderButtonAction` in
+///                                `handleSelectEncoderButtonAction` in
 ///                                `origin/main:src/deluge/gui/views/automation_view.cpp`); the kit-row grid shortcut
 ///                                (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) is the caller that passes false
 ///                                with affect-entire on, and it is why this is an argument rather than a re-read of the

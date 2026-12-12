@@ -3,10 +3,11 @@
 /// @file
 /// @brief The clipboard's host (`bind::NoteClipboard`), and what the legacy callers reach of it: the clip view's
 ///        gestures, the pattern files' write (`document_jobs.cpp`) and read, and the clear a pattern visit without
-///        scaling starts each pattern from (both `pattern_loader.cpp`), and the automation editor's own clipboard.
+///        scaling starts each pattern from (both `pattern_loader.cpp`).
 ///
-/// The host holds three clipboards: the notes (which a pattern file is written from and read into), the automation
-/// the clip view's knobs copy, and the automation the automation view's editor copies; each copy replaces only its own.
+/// The host holds two clipboards: the notes (which a pattern file is written from and read into) and the automation
+/// the clip view's knobs copy; each copy replaces only its own. The automation view's editor keeps its own, in its
+/// lane edits' host (`automation_edits()`).
 
 #include "base/error.h"
 #include "project/param_address.h"
@@ -61,17 +62,8 @@ Error read_pattern(Deserializer& reader, deluge::ui::scenes::bind::ClipWindow wi
 ///        @p selected_drum_only), its automation kept, in the newest `PATTERN_PASTE` step: what a pattern visit
 ///        without scaling starts each pattern from.
 void clear_for_pattern(bool selected_drum_only);
-/// @brief Every clipboard the host holds emptied (the notes, the knobs' automation and the automation editor's), as
-///        at boot.
+/// @brief Every clipboard the host holds emptied (the notes, the knobs' automation and the automation editor's), as at
+///        boot.
 void forget_note_clipboard();
-
-/// @brief The automation of @p lane, the param the automation view's editor shows, over [@p start, @p end) copied
-///        into the editor's clipboard, in place of what it held; none for no lane. A popup says whether there was any.
-void copy_lane_automation(std::optional<project::ParamAddress> lane, int32_t start, int32_t end);
-/// @brief The editor's clipboard pasted onto @p lane over [@p start, @p end), scaled to it: one `AUTOMATION_PASTE`
-///        undo step, a playing song's automation re-read. A popup says so, or that there is nothing to paste or no
-///        param to paste onto.
-/// @return Whether it was pasted, which the editor redraws for.
-bool paste_lane_automation(std::optional<project::ParamAddress> lane, int32_t start, int32_t end);
 
 } // namespace deluge::gui::shell_host

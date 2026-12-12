@@ -10,6 +10,8 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -31,6 +33,7 @@
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
@@ -40,6 +43,7 @@
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/scale_button.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
@@ -57,6 +61,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -64,6 +69,7 @@
 namespace deluge::ui::scenes::services {
 class Follow;
 class NoteEditSession;
+class RecordArming;
 } // namespace deluge::ui::scenes::services
 
 namespace deluge::ui::scenes::bind {
@@ -131,9 +137,21 @@ struct Ports {
 	/// @brief The shell's one note-edit session. Not a port: the shared state every note surface reads and writes,
 	///        which the host owns and hands every scene with the ports.
 	services::NoteEditSession* note_session{nullptr};
+	const AutomationFacts* automation{nullptr};             ///< what the automation view shows, read by address
+	AutomationSelection* automation_selection{nullptr};     ///< where the automation view's param selection goes
+	AutomationEdits* automation_edits{nullptr};             ///< the automation editor's lane edits
+	AutomationArrangement* automation_arrangement{nullptr}; ///< the arrangement context's frame and track screen
+	const VelocityFacts* velocity_facts{nullptr};           ///< what the velocity editor reads of a row's squares
+	VelocityEdits* velocity_edits{nullptr};                 ///< the velocity editor's sets, scales and ramps
+	NoteHolds* note_holds{nullptr};                         ///< the model and the sound around held pads
 	/// @brief The shell's one arrangement follow. Not a port: the play-cursor follow the arranger and the automation
 	///        view's arranger context share, which the host owns and hands every scene with the ports.
 	services::Follow* follow{nullptr};
+	/// @brief The shell's one record-arming view. Not a port: RECORD's hold and the arming view the arranger and the
+	///        automation view's arranger context share, which the host owns and hands every scene with the ports.
+	services::RecordArming* record_arming{nullptr};
+	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
+	ScaleButton* scale_button{nullptr};           ///< the clip screen's SCALE button: its mode, scale mode, the root
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

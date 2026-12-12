@@ -1,0 +1,445 @@
+# The automation view on a kit under AFFECT ENTIRE. KIT makes the boot clip a kit (the select encoder loads kit 001)
+# with notes on its first three rows. With no row selected CLIP opens the overview with the permanent popup SELECT A
+# ROW OR AFFECT ENTIRE; AFFECT ENTIRE turned on shows the kit's own params, a shortcut selects the kit LPF frequency,
+# and a single pad, a range and a gold knob write, with interpolation on and off; the select walk and the select push
+# into the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Then the velocity
+# fold: the second row's note editor adds notes in columns 3, 4 (at 110), 7 and 11, so columns 0 to 12 each have a note
+# starting; from the clip view with AFFECT ENTIRE on, the velocity shortcut opens the editor folded. A press scales
+# column 4's two rows by one ratio, a press on an empty column does nothing, two pads in one column take their
+# midpoint, the horizontal encoder fine-tunes two pads held in one column (once on ours, twice on `main`), AFFECT
+# ENTIRE with an audition held does nothing, and a ramp over 13 columns from 37 to 91 puts column 7 on its exact tie,
+# 69, read back in the unfolded row's editor after AFFECT ENTIRE unfolds it. Then the relative scale's ties: square 4
+# set to 110 on the second row and 55 on the first, folded and pressed to 55, the first row's 27.5 read in the clip
+# view (a held note's first detent shows its velocity): 28. Last, square 13 given 18 on the first row and 37 on the
+# second, folded, fine-tuned to 19 and 38 and pressed to 127: the first row's 63.5 reads 63 on `main`. The kit's rows
+# take random colours, so the added notes' pads, and from the fold on every main pad, compare as lit or unlit only.
+# Every snapshot has a 1 s window.
+# card: content/bare.img
+100    snapshot boot
+400    random_colour 17 0
+400    random_colour 17 1
+400    random_colour 17 2
+400    random_colour 0 0
+400    random_colour 4 0
+400    random_colour 8 0
+400    random_colour 12 0
+400    random_colour 2 1
+400    random_colour 6 1
+400    random_colour 10 1
+400    random_colour 1 2
+400    random_colour 5 2
+400    random_colour 9 2
+1000   button Kit down
+1020   button Kit up
+2470   encoder Select +1
+6700   snapshot kit_loaded
+7000   pad 0 0 down
+7040   pad 0 0 up
+7190   pad 4 0 down
+7230   pad 4 0 up
+7380   pad 8 0 down
+7420   pad 8 0 up
+7570   pad 12 0 down
+7610   pad 12 0 up
+7760   pad 2 1 down
+7800   pad 2 1 up
+7950   pad 6 1 down
+7990   pad 6 1 up
+8140   pad 10 1 down
+8180   pad 10 1 up
+8330   pad 1 2 down
+8370   pad 1 2 up
+8520   pad 5 2 down
+8560   pad 5 2 up
+8710   pad 9 2 down
+8750   pad 9 2 up
+9800   snapshot kit_notes
+10100  button Clip down
+10120  button Clip up
+11020  snapshot no_row_overview
+11320  button AffectEntire down
+11340  button AffectEntire up
+12240  snapshot entire_overview
+12540  pad 8 7 down
+12580  pad 8 7 up
+13480  snapshot entire_lpf
+13780  pad 4 3 down
+13820  pad 4 3 up
+14720  snapshot single_on
+15020  pad 1 5 down
+15120  pad 6 5 down
+15220  pad 6 5 up
+15320  pad 1 5 up
+16320  snapshot range_on
+16620  encoder GoldLower +4
+17720  snapshot knob_on
+18020  button Shift down
+18220  pad 0 6 down
+18260  pad 0 6 up
+18420  button Shift up
+19320  snapshot interp_off
+19620  pad 5 2 down
+19660  pad 5 2 up
+20560  snapshot single_off
+20860  pad 8 6 down
+20960  pad 12 6 down
+21060  pad 12 6 up
+21160  pad 8 6 up
+22160  snapshot range_off
+22460  encoder GoldLower -3
+23560  snapshot knob_off
+23860  button Shift down
+24060  pad 0 6 down
+24100  pad 0 6 up
+24260  button Shift up
+25160  snapshot interp_on_again
+25460  button Shift down
+25660  pad 8 6 down
+25700  pad 8 6 up
+25860  button Shift up
+26760  snapshot entire_res
+27060  pad 3 6 down
+27100  pad 3 6 up
+28000  snapshot res_single
+28300  encoder Select +2
+29400  snapshot walk_0
+29700  encoder Select +1
+30800  snapshot walk_1
+31100  encoder Select +1
+32200  snapshot walk_2
+32500  encoder Select +1
+33600  snapshot walk_3
+33900  encoder Select +1
+35000  snapshot walk_4
+35300  encoder Select +1
+36400  snapshot walk_5
+36700  encoder Select +1
+37800  snapshot walk_6
+38100  encoder Select +1
+39200  snapshot walk_7
+39500  encoder Select +1
+40600  snapshot walk_8
+40900  encoder Select +1
+42000  snapshot walk_9
+42300  encoder Select +1
+43400  snapshot walk_10
+43700  encoder Select +1
+44800  snapshot walk_11
+45100  encoder Select +1
+46200  snapshot walk_12
+46500  encoder Select +1
+47600  snapshot walk_13
+47900  encoder Select +1
+49000  snapshot walk_14
+49300  encoder Select +1
+50400  snapshot walk_15
+50700  encoder Select +1
+51800  snapshot walk_16
+52100  encoder Select +1
+53200  snapshot walk_17
+53500  encoder Select +1
+54600  snapshot walk_18
+54900  encoder Select +1
+56000  snapshot walk_19
+56300  encoder Select +1
+57400  snapshot walk_20
+57700  encoder Select +1
+58800  snapshot walk_21
+59100  encoder Select +1
+60200  snapshot walk_22
+60500  encoder Select +1
+61600  snapshot walk_23
+61900  encoder Select +1
+63000  snapshot walk_24
+63300  encoder Select +1
+64400  snapshot walk_25
+64700  encoder Select +1
+65800  snapshot walk_26
+66100  encoder Select +1
+67200  snapshot walk_27
+67500  encoder Select +1
+68600  snapshot walk_28
+68900  encoder Select +1
+70000  snapshot walk_29
+70300  encoder Select +3
+71400  snapshot fast_0
+71700  encoder Select +3
+72800  snapshot fast_1
+73100  encoder Select +3
+74200  snapshot fast_2
+74500  encoder Select +3
+75600  snapshot fast_3
+75900  button SelectEnc down
+76000  button SelectEnc up
+76900  snapshot menu
+77200  button Back down
+77300  button Back up
+78200  snapshot menu_back
+78500  button Back down
+78600  button Back up
+79500  snapshot menu_back2
+79800  button AffectEntire down
+79820  button AffectEntire up
+80720  snapshot entire_off_in_editor
+81020  button AffectEntire down
+81040  button AffectEntire up
+81940  snapshot entire_on_again
+82240  button Shift down
+82440  button Clip down
+82540  button Clip up
+82640  button Shift up
+83540  snapshot entire_overview_again
+83840  button AffectEntire down
+83860  button AffectEntire up
+84760  snapshot no_row_again
+85060  button Clip down
+85080  button Clip up
+85980  snapshot clip_view
+86300  pad 17 1 down
+86600  pad 15 1 down
+86640  pad 15 1 up
+86900  pad 17 1 up
+87900  snapshot fold_row_editor
+88200  pad 4 6 down
+88240  pad 4 6 up
+88440  pad 3 3 down
+88480  pad 3 3 up
+88680  pad 7 3 down
+88720  pad 7 3 up
+88920  pad 11 3 down
+88960  pad 11 3 up
+89960  snapshot fold_row_added
+90250  random_colour 3 1
+90250  random_colour 4 1
+90250  random_colour 7 1
+90250  random_colour 11 1
+90260  button Clip down
+90280  button Clip up
+91180  snapshot fold_clip_view
+91480  button AffectEntire down
+91500  button AffectEntire up
+92400  snapshot fold_clip_entire_on
+92650  random_colour 0 1
+92650  random_colour 0 2
+92650  random_colour 0 3
+92650  random_colour 0 4
+92650  random_colour 0 5
+92650  random_colour 0 6
+92650  random_colour 0 7
+92650  random_colour 1 0
+92650  random_colour 1 1
+92650  random_colour 1 3
+92650  random_colour 1 4
+92650  random_colour 1 5
+92650  random_colour 1 6
+92650  random_colour 1 7
+92650  random_colour 2 0
+92650  random_colour 2 2
+92650  random_colour 2 3
+92650  random_colour 2 4
+92650  random_colour 2 5
+92650  random_colour 2 6
+92650  random_colour 2 7
+92650  random_colour 3 0
+92650  random_colour 3 2
+92650  random_colour 3 3
+92650  random_colour 3 4
+92650  random_colour 3 5
+92650  random_colour 3 6
+92650  random_colour 3 7
+92650  random_colour 4 2
+92650  random_colour 4 3
+92650  random_colour 4 4
+92650  random_colour 4 5
+92650  random_colour 4 6
+92650  random_colour 4 7
+92650  random_colour 5 0
+92650  random_colour 5 1
+92650  random_colour 5 3
+92650  random_colour 5 4
+92650  random_colour 5 5
+92650  random_colour 5 6
+92650  random_colour 5 7
+92650  random_colour 6 0
+92650  random_colour 6 2
+92650  random_colour 6 3
+92650  random_colour 6 4
+92650  random_colour 6 5
+92650  random_colour 6 6
+92650  random_colour 6 7
+92650  random_colour 7 0
+92650  random_colour 7 2
+92650  random_colour 7 3
+92650  random_colour 7 4
+92650  random_colour 7 5
+92650  random_colour 7 6
+92650  random_colour 7 7
+92650  random_colour 8 1
+92650  random_colour 8 2
+92650  random_colour 8 3
+92650  random_colour 8 4
+92650  random_colour 8 5
+92650  random_colour 8 6
+92650  random_colour 8 7
+92650  random_colour 9 0
+92650  random_colour 9 1
+92650  random_colour 9 3
+92650  random_colour 9 4
+92650  random_colour 9 5
+92650  random_colour 9 6
+92650  random_colour 9 7
+92650  random_colour 10 0
+92650  random_colour 10 2
+92650  random_colour 10 3
+92650  random_colour 10 4
+92650  random_colour 10 5
+92650  random_colour 10 6
+92650  random_colour 10 7
+92650  random_colour 11 0
+92650  random_colour 11 2
+92650  random_colour 11 3
+92650  random_colour 11 4
+92650  random_colour 11 5
+92650  random_colour 11 6
+92650  random_colour 11 7
+92650  random_colour 12 1
+92650  random_colour 12 2
+92650  random_colour 12 3
+92650  random_colour 12 4
+92650  random_colour 12 5
+92650  random_colour 12 6
+92650  random_colour 12 7
+92650  random_colour 13 0
+92650  random_colour 13 1
+92650  random_colour 13 2
+92650  random_colour 13 3
+92650  random_colour 13 4
+92650  random_colour 13 5
+92650  random_colour 13 6
+92650  random_colour 13 7
+92650  random_colour 14 0
+92650  random_colour 14 1
+92650  random_colour 14 2
+92650  random_colour 14 3
+92650  random_colour 14 4
+92650  random_colour 14 5
+92650  random_colour 14 6
+92650  random_colour 14 7
+92650  random_colour 15 0
+92650  random_colour 15 1
+92650  random_colour 15 2
+92650  random_colour 15 3
+92650  random_colour 15 4
+92650  random_colour 15 5
+92650  random_colour 15 6
+92650  random_colour 15 7
+92700  pad 17 1 down
+93000  pad 15 1 down
+93040  pad 15 1 up
+93300  pad 17 1 up
+94300  snapshot fold_kit_folded
+94600  pad 4 5 down
+95600  snapshot fold_scale_held
+95700  pad 4 5 up
+96700  snapshot fold_scale_row1_value
+97000  pad 14 5 down
+97040  pad 14 5 up
+98040  snapshot fold_empty_column
+98340  pad 8 7 down
+98440  pad 8 5 down
+99440  snapshot fold_two_pads_held
+99540  pad 8 5 up
+99640  pad 8 7 up
+100640 pad 6 5 down
+100740 pad 6 6 down
+101040 encoder Horizontal +1
+102140 snapshot fold_two_pads_fine
+102240 pad 6 6 up
+102340 pad 6 5 up
+103340 pad 17 1 down
+103640 button AffectEntire down
+103660 button AffectEntire up
+104560 snapshot fold_toggle_audition_held
+104860 pad 17 1 up
+105860 pad 0 2 down
+105960 pad 12 5 down
+106960 snapshot fold_ramp13_held
+107060 pad 12 5 up
+107160 pad 0 2 up
+108160 button AffectEntire down
+108180 button AffectEntire up
+109080 snapshot fold_kit_unfolded
+109380 pad 7 4 down
+110380 snapshot fold_ramp13_step7
+110480 pad 7 4 up
+111480 snapshot fold_end
+111780 pad 4 6 down
+111820 pad 4 6 up
+112820 snapshot scale_tie_row1_110
+113120 button Clip down
+113140 button Clip up
+114040 snapshot scale_tie_clip_view
+114340 pad 17 0 down
+114640 pad 15 1 down
+114680 pad 15 1 up
+114940 pad 17 0 up
+115940 snapshot scale_tie_row0_editor
+116240 pad 4 3 down
+116280 pad 4 3 up
+117280 snapshot scale_tie_row0_55
+117580 button AffectEntire down
+117600 button AffectEntire up
+118500 snapshot scale_tie_folded
+118800 pad 4 3 down
+119800 snapshot scale_tie_held
+119900 pad 4 3 up
+120900 snapshot scale_tie_scaled
+121200 button Clip down
+121220 button Clip up
+122120 snapshot scale_tie_clip_view_back
+122420 pad 4 0 down
+122720 encoder Horizontal +1
+123820 snapshot scale_tie_row0_velocity
+123920 pad 4 0 up
+124920 snapshot scale_tie_end
+125220 button AffectEntire down
+125240 button AffectEntire up
+126140 snapshot scale_div_entire_off
+126440 pad 17 0 down
+126740 pad 15 1 down
+126780 pad 15 1 up
+127040 pad 17 0 up
+128040 snapshot scale_div_row0_editor
+128340 pad 13 1 down
+128380 pad 13 1 up
+129380 snapshot scale_div_row0_18
+129680 button Clip down
+129700 button Clip up
+130600 snapshot scale_div_clip_view
+130900 pad 17 1 down
+131200 pad 15 1 down
+131240 pad 15 1 up
+131500 pad 17 1 up
+132500 snapshot scale_div_row1_editor
+132800 pad 13 2 down
+132840 pad 13 2 up
+133840 snapshot scale_div_row1_37
+134140 button AffectEntire down
+134160 button AffectEntire up
+135060 snapshot scale_div_folded
+135360 pad 13 2 down
+135660 encoder Horizontal +1
+136760 snapshot scale_div_nudged
+136860 pad 13 2 up
+137160 pad 13 7 down
+138160 snapshot scale_div_held
+138260 pad 13 7 up
+139260 snapshot scale_div_scaled
+139560 button Clip down
+139580 button Clip up
+140480 snapshot scale_div_clip_view_back
+140780 pad 13 0 down
+141080 encoder Horizontal +1
+142180 snapshot scale_div_row0_velocity
+142280 pad 13 0 up
+143280 snapshot scale_div_end

@@ -30,7 +30,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -309,7 +309,7 @@ void setUIForLoadedSong(Song* song) {
 	// If in a Clip-minder view
 	if (currentClip && song->runtimeView.inClipMinderViewOnLoad) {
 		if (currentClip->onAutomationClipView) {
-			newUI = &automationView;
+			newUI = &automation_root_view();
 		}
 		else if (currentClip->type == ClipType::INSTRUMENT) {
 			if (((InstrumentClip*)currentClip)->onKeyboardScreen) {
@@ -340,6 +340,13 @@ void setUIForLoadedSong(Song* song) {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
+void setUIForNewSong(Song* song) {
+	// The automation view's arrangement context belongs to the song it was entered on: a song that comes in starts
+	// the view on its clip. A failed load's surviving song keeps it (setUIForLoadedSong alone).
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+	setUIForLoadedSong(song);
+}
+
 void setupBlankSong() {
 	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
 	if (songMemory == nullptr) {
@@ -367,7 +374,7 @@ void setupBlankSong() {
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
-	setUIForLoadedSong(currentSong);
+	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	deluge::gui::instrumentLoad.songMadeCurrent();
 }

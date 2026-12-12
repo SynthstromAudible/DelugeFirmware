@@ -5,7 +5,6 @@
 #include "model/drum/drum.h"
 #include "model/edits/cable_model.h"
 #include "model/instrument/kit.h"
-#include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/slot_bridge.h"

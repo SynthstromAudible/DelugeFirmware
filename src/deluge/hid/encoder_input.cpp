@@ -20,7 +20,7 @@
 #include "extern.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
@@ -141,7 +141,7 @@ bool interpretEncoders() {
 
 			case 2: // tempo
 				if ((getCurrentUI() == &instrumentClipView
-				     || (getCurrentUI() == &automationView && automationView.inNoteEditor()))
+				     || (automation_is(getCurrentUI()) && automation_in_note_editor()))
 				    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize)
 				           == RuntimeFeatureStateToggle::On) {
 					instrumentClipView.tempoEncoderAction(saturatedDelta,

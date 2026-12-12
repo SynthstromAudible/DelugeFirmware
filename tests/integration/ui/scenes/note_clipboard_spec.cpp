@@ -17,6 +17,7 @@
 
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "io/file.hpp"
@@ -29,6 +30,7 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 
 #include "support/clip_note_rig.h"
@@ -373,17 +375,22 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		const std::optional<deluge::project::ParamAddress> frequency = deluge::gui::ui::root_knobs::knob_address(1);
 		const std::optional<deluge::project::ParamAddress> resonance = deluge::gui::ui::root_knobs::knob_address(0);
 
-		host::copy_lane_automation(std::nullopt, 0, 384);
+		// The editor's windows: 16 columns of 24 ticks (0 to 384) and of 12 (0 to 192).
+		constexpr deluge::ui::scenes::bind::LaneWindow kWhole{.x_scroll = 0, .x_zoom = 24};
+		constexpr deluge::ui::scenes::bind::LaneWindow kHalf{.x_scroll = 0, .x_zoom = 12};
+		deluge::ui::scenes::bind::AutomationEdits& editor = host::automation_edits();
+
+		expect(editor.copy(*resonance, kWhole)).to_be_false();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to copy"});
 		expect(host::note_clipboard().copy_automation(window(0, 384), 1)).to_be_true();
 		(void)run.popups();
-		expect(host::paste_lane_automation(resonance, 0, 192)).to_be_false();
+		expect(editor.paste(*resonance, kHalf)).to_be_false();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: No automation to paste"});
 		expect(lane(0)).to_equal(std::string{"-"});
 
-		host::copy_lane_automation(frequency, 0, 384);
+		expect(editor.copy(*frequency, kWhole)).to_be_true();
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation copied"});
-		expect(host::paste_lane_automation(resonance, 0, 192)).to_be_true();
+		expect(editor.paste(*resonance, kHalf)).to_be_true();
 		expect(lane(0)).to_equal(std::string{kResonancePasted});
 		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Automation pasted"});
 		expect(newest_step_type()).to_equal(kAutomationPaste);

@@ -29,6 +29,14 @@ struct ClipScreenName {
 	std::string_view info; ///< "Section N", or "N: name"
 };
 
+/// @brief How SELECT opens the menu: over the clip, or (from the automation view's arrangement context) over the song;
+///        and whether a note is held under pad selection there, which opens the note editor's root.
+struct MenuOpening {
+	bool arrangement = false;
+	bool note_editor = false;
+	bool operator==(const MenuOpening&) const = default;
+};
+
 /// @brief The clip screen's arm bodies. The app runs each as legacy does; a spec records them.
 class ClipScreen {
 public:
@@ -49,8 +57,9 @@ public:
 	/// @brief LOAD + SYNTH, KIT or MIDI: the preset load browser for @p kind, refused (false) where the clip would
 	///        change to or from a kit while it or its output holds notes.
 	virtual bool open_preset_load(project::TrackKind kind) = 0;
-	/// @brief SELECT: the clip's menu (the kit's global FX when affect-entire).
-	virtual bool open_menu() = 0;
+	/// @brief SELECT: the clip's menu (the kit's global FX when affect-entire), its root as @p opening says. Opening a
+	///        clip's root wipes the undo log; the song's does not.
+	virtual bool open_menu(MenuOpening opening = {}) = 0;
 	/// @brief BACK with the horizontal encoder held: the clip cleared, its notes or all of it as the setting says, with
 	///        legacy's popup naming which.
 	virtual void clear_clip() = 0;

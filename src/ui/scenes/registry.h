@@ -25,9 +25,9 @@
 /// `FirstApp + 13` the pattern load browser (`pattern_load::kPatternLoadSceneKind`), `FirstApp + 14` the performance
 /// view
 /// (`performance::kPerformanceSceneKind`), `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`) and
-/// `FirstApp + 16` the session view (`session::kSessionSceneKind`) and `FirstApp + 17` the arranger
-/// (`arranger::kArrangerSceneKind`). `FirstApp + 18` (the instrument clip view) and `FirstApp + 19` (the automation
-/// view) are reserved for the root scenes still to port; each registers its own kind.
+/// `FirstApp + 16` the session view (`session::kSessionSceneKind`), `FirstApp + 17` the arranger
+/// (`arranger::kArrangerSceneKind`) and `FirstApp + 19` the automation view (`automation::kAutomationSceneKind`).
+/// `FirstApp + 18` (the instrument clip view) is reserved for the root scene still to port; it registers its own kind.
 
 #include "ui/shell/scene.h"
 
@@ -132,6 +132,10 @@ menu::MenuScene& menu_scene();
 ///         `by_kind[SceneKind::FirstApp + 11]` is `&song_load::song_load_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 12]` is `&preset_load::preset_load_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 13]` is `&pattern_load::pattern_load_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 14]` is `&performance::performance_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 15]` is `&keyboard::keyboard_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 16]` is `&session::session_scene()`, whose
+///         `by_kind[SceneKind::FirstApp + 19]` is `&automation::automation_scene()`, whose
 ///         `by_kind[SceneKind::Screensaver]` is `&overlay::screensaver_scene()` (the one
 ///         shell-owned kind an application fills in -- see the note above), and whose every other
 ///         slot is null.

@@ -74,6 +74,9 @@ void wireShellGuestServices();
 ///        has no ordering constraint of its own; call it at boot.
 void wireShellClipCloneViews();
 
+/// @brief Whether the settings menu SHIFT + SELECT opened is over a root view on the shared shell, the input's top.
+[[nodiscard]] bool settingsMenuOverRoot();
+
 /// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
 ///        whether the root is the keyboard screen or the automation view (`MenuScene::set_root_facts`), the two
 ///        `ViewState` blocks, and the song the learn, the global controls and the knobs read (a root view ticks the
@@ -86,6 +89,11 @@ void refreshShellRootFacts();
 ///        be freed. The next root view's open,
 ///        or the guest's, gives them the new one.
 void forgetShellServicesSong();
+
+/// @brief After a shell tick: `currentUIMode` takes the learn mode the shell's LEARN began or ended, as `main`'s
+///        `View::startMIDILearn` and `endMIDILearn` set it, for legacy's readers of the mode. Only the learn service's
+///        own changes move it, so a learn a legacy view began is left alone.
+void mirrorShellLearnUiMode();
 
 /// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song and the root view now, before a root view's gesture
 ///        reads them: `currentSong` and `currentUIMode` move between events, with no menu open to re-read them.

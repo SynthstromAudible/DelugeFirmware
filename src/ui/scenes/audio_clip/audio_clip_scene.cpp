@@ -22,7 +22,6 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/services/global_controls.h"
 
-#include "base/divide.h"
 #include "base/notify/notice_queue.h"
 #include "music/note_length.h"
 #include "project/timeline_limits.h"
@@ -220,10 +219,9 @@ deluge::project::AudioMode AudioClipScene::audio_mode() const {
 bool AudioClipScene::on_enter(const SceneId& id) {
 	(void)id;
 	// `AudioClipView::opened` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`). `uiNeedsRendering(this)` is the
-	// shell's business in immediate mode, and `getCurrentClip()->onAutomationClipView = false`
-	// is a flag `AutomationView` reads -- not ported, because `automationView` is on
-	// `scenes-no-root-ui`'s forbidden list and nothing in this layer reads the flag either. What is
-	// left is the tick-square latch and `focusRegained`, in legacy's own order.
+	// shell's business in immediate mode, and `getCurrentClip()->onAutomationClipView = false` is the root view's
+	// focus (`audio_clip_root.cpp`), as it is a flag of the legacy clip this layer does not reach. What is left is the
+	// tick-square latch and `focusRegained`, in legacy's own order.
 	must_redraw_tick_squares_ = true;
 	flashed_ticks_ = filled_no_tick(); // the PIC's latch, as `clearTickSquares` leaves it between views
 	// An entry starts with no button latch: every way into the view leaves legacy's mode word clear, and the scene is
@@ -377,26 +375,17 @@ deluge::ui::widgets::grid::GreyoutMask AudioClipScene::greyout_mask() const {
 }
 
 void AudioClipScene::note_slide(int32_t before_scroll, uint32_t before_zoom) {
-	if (timeline_.x_zoom != before_zoom) {
-		// `initiateXZoom`'s pin square (`TimelineView::calculateZoomPinSquares`): where the two views line up.
-		const int64_t moved = static_cast<int64_t>(static_cast<int32_t>(static_cast<uint32_t>(before_scroll)
-		                                                                - static_cast<uint32_t>(timeline_.x_scroll)))
-		                      << 16;
-		const int32_t pin = static_cast<int32_t>(
-		    base::trunc_div(moved, static_cast<int64_t>(timeline_.x_zoom) - static_cast<int64_t>(before_zoom)));
-		slides_.ask_zoom(deluge::ui::gfx::grid::ZoomParams{
-		    .old_zoom = static_cast<int32_t>(before_zoom),
-		    .new_zoom = static_cast<int32_t>(timeline_.x_zoom),
-		    .pin_square_from = pin,
-		    .pin_square_to = pin,
-		    .t = 0,
-		});
+	// A scroll alone slides behind `setupScroll`'s guard: a take recorded with no clock does not slide.
+	switch (timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom,
+	                           scrollable_and_zoomable())) {
+	case timeline::SlideAsked::Zoom:
 		enter_ui_mode(kUiModeHorizontalZoom);
-	}
-	else if (timeline_.x_scroll != before_scroll && scrollable_and_zoomable()) {
-		// `initiateXScroll`, behind `setupScroll`'s guard: a take recorded with no clock does not slide.
-		slides_.ask_scroll(static_cast<int8_t>(timeline_.x_scroll > before_scroll ? 1 : -1));
+		break;
+	case timeline::SlideAsked::Scroll:
 		enter_ui_mode(kUiModeHorizontalScroll);
+		break;
+	case timeline::SlideAsked::None:
+		break;
 	}
 }
 

@@ -48,28 +48,12 @@ constexpr uint8_t kNameY = 5;
 
 } // namespace
 
-bool ArrangerScene::unhosted_record_and_timers(const UiContext& ctx, uint32_t record_pressed_ms) {
-	const bool was_arming = launch_.arming_view();
-	const bool was_lit = launch_.arming_blink_on();
-	if (const bool held = ctx.held.has(ButtonId::Record); held != std::exchange(unhosted_record_held_, held)) {
-		// SAVE counts at RECORD's press alone, as the arranger's RECORD case reads it: a release always ends the hold.
-		if ((!held || !ctx.held.has(ButtonId::Save)) && held != record_down_) {
-			record_down_ = held;
-			UiContext press = ctx;
-			press.now_ms = record_pressed_ms;
-			(void)launch_.record_button(held, held ? press : ctx);
-		}
-	}
-	tick_at(ctx.now_ms, 0);
-	publish_mode();
-	return launch_.arming_view() != was_arming || (launch_.arming_view() && launch_.arming_blink_on() != was_lit);
-}
-
 bool ArrangerScene::refuses_record_toggle() const {
 	// RECORD's own release ends the record-arming view before the transport takes it, so the view refuses only a
 	// toggle from elsewhere (a MIDI command).
-	return held_instance_.has_value() || held_track_.has_value() || (launch_.arming_view() && !record_down_)
-	       || x_enc_mode_ || (controls_ != nullptr && controls_->holding_save());
+	return held_instance_.has_value() || held_track_.has_value()
+	       || (launch_.arming_view() && !launch_.arming().record_down()) || x_enc_mode_
+	       || (controls_ != nullptr && controls_->holding_save());
 }
 
 bool ArrangerScene::stem_export_running() const {
@@ -279,7 +263,6 @@ std::optional<Result> ArrangerScene::track_button(const UiEvent& event, const Ui
 			}
 		}
 		else {
-			record_down_ = on;
 			if (launch_.record_button(on, ctx)) {
 				// The arming view ended; the transport's RECORD still takes the button.
 				Result r = Result::unhandled();

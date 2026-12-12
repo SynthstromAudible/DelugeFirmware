@@ -29,6 +29,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/widgets/core/input.h"
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -111,8 +112,72 @@ struct Mask {
 	std::bitset<kColumns * kRows> pads; ///< pad cells left out of the comparison
 	uint16_t pads_d_row = 0;            ///< the D-row the masked pads stand for
 	uint16_t oled_d_row = 0;            ///< non-zero: the OLED is left out, for this D-row
-	uint16_t model_d_row = 0;           ///< non-zero: the model digest is left out, for this D-row
-	uint16_t popups_d_row = 0;          ///< non-zero: the popups are left out, for this D-row
+	/// Non-empty: the OLED is left out (for `oled_d_row`) only in the frames whose legacy model contains this text.
+	std::string_view oled_when{};
+	/// Non-zero: the OLED is left out (for `oled_d_row`) only from a frame whose legacy model counts at least this many
+	/// edit pad presses (`presses=N`) up to the next frame whose legacy model counts none.
+	uint8_t oled_latch_presses = 0;
+	/// Non-empty: the masked pads are left out only in the frames whose legacy model contains this text.
+	std::string_view pads_when{};
+	/// Non-empty: the frames whose models, both sides', contain this text are left out whole; one side's alone is
+	/// compared.
+	std::string_view skip_when{};
+	uint16_t model_d_row = 0; ///< non-zero: the model digest is left out, for this D-row
+	/// Non-empty: the model digest is left out (for `model_d_row`) only in the frames whose legacy model contains this
+	/// text.
+	std::string_view model_when{};
+	/// Non-zero: the model digest's repaint `stale=` field is left out, for this D-row, in the frames whose legacy
+	/// model contains `stale_when` (every frame when it is empty); the rest of the model is still compared.
+	uint16_t stale_d_row = 0;
+	std::string_view stale_when{};
+	/// Non-empty: the `stale=` field is left out too (for `stale_d_row`) in the frame after one whose legacy model
+	/// contains this text: its stale rows are read against that frame's pads, which a pads mask left uncompared.
+	std::string_view stale_after_when{};
+	uint16_t popups_d_row = 0; ///< non-zero: the popups are left out, for this D-row
+	/// Non-zero: the frames from step `stop_at_step` on (up to `resume_at_step`) are left out, for this D-row; the
+	/// steps still run.
+	uint16_t stop_d_row = 0;
+	size_t stop_at_step = 0;   ///< the first step `stop_d_row` leaves out
+	size_t resume_at_step = 0; ///< non-zero: the first step compared again after `stop_at_step`
+	/// @brief An OLED rectangle left out of the comparison, the rest of the panel still compared.
+	struct OledArea {
+		uint8_t x0 = 0; ///< the first column left out
+		uint8_t x1 = 0; ///< one past the last column left out
+		uint8_t y0 = 0; ///< the first row left out
+		uint8_t y1 = 0; ///< one past the last row left out
+	};
+	/// Non-zero: `oled_areas`' pixels are left out, for this D-row, in the frames whose legacy model contains
+	/// `oled_area_when` (every frame when it is empty). An empty area leaves nothing out.
+	uint16_t oled_area_d_row = 0;
+	std::array<OledArea, 2> oled_areas{};
+	std::string_view oled_area_when{};
+	/// Non-zero: `press_screen_area`'s pixels are left out, for this D-row, in the frames whose legacy model contains
+	/// `press_screen_when`, from the first of them to count an edit pad press (`presses=N`) until a frame without
+	/// `press_screen_when`: a press held, and after its release. An empty area leaves nothing out.
+	uint16_t press_screen_d_row = 0;
+	OledArea press_screen_area{};
+	std::string_view press_screen_when{};
+	/// Non-zero: the param editor's value line is left out, for this D-row, in the frame after each step
+	/// `value_line_steps` names; the rest of the panel is still compared.
+	uint16_t value_line_d_row = 0;
+	std::span<const size_t> value_line_steps{};
+	/// Non-zero: the pads, model, `stale=` and popups masks hold only from this step's frame on (up to
+	/// `masks_until_step`); the frames before are compared whole in those fields.
+	size_t masks_from_step = 0;
+	/// Non-zero: the pads, model, `stale=` and popups masks hold only in the frames before this step's.
+	size_t masks_until_step = 0;
+
+	/// @brief The param editor's value line: its third line of text.
+	static constexpr OledArea kValueLine{.x0 = 32, .x1 = 96, .y0 = 32, .y1 = 42};
+
+	/// @brief Leave the param editor's value line out while a press's value is on the screen, for @p d_row, in the
+	///        frames whose legacy model contains @p when.
+	/// @param d_row The D-row number. @param when The legacy model text that marks the param editor.
+	void mask_press_screen(uint16_t d_row, std::string_view when) {
+		press_screen_d_row = d_row;
+		press_screen_area = kValueLine;
+		press_screen_when = when;
+	}
 
 	/// @brief Leave pad (@p x, @p y) out, for @p d_row.
 	/// @param x The column. @param y The row. @param d_row The D-row number.
@@ -210,26 +275,174 @@ struct Divergence {
 	return out;
 }
 
-/// @brief The first field in which @p legacy and @p scene differ, under @p mask.
-/// @return "oled", "pads", "model" or "popups"; empty when they agree.
-[[nodiscard]] inline std::string_view first_difference(const Frame& legacy, const Frame& scene, const Mask& mask) {
-	if (mask.oled_d_row == 0 && legacy.oled != scene.oled) {
-		return "oled";
+/// @brief @p model without its repaint digest's ` stale=../..` field.
+[[nodiscard]] inline std::string without_stale(std::string model) {
+	for (size_t at = model.find(" stale="); at != std::string::npos; at = model.find(" stale=", at)) {
+		const size_t end = model.find_first_of(" \n;", at + 1);
+		model.erase(at, end == std::string::npos ? std::string::npos : end - at);
 	}
+	return model;
+}
+
+/// @brief @p pbm, a plain PBM as `Frame::oled` holds it, with @p area's pixels cleared.
+[[nodiscard]] inline std::string without_oled_area(std::string pbm, const Mask::OledArea& area) {
+	// The header is "P1\n<w> <h>\n"; each row then holds its pixels as "0 " / "1 ", the last ending in a newline.
+	size_t at = pbm.find('\n');
+	at = at == std::string::npos ? at : pbm.find('\n', at + 1);
+	for (size_t y = 0; at != std::string::npos && at + 1 < pbm.size(); ++y) {
+		const size_t row = at + 1;
+		at = pbm.find('\n', row);
+		if (y < area.y0 || y >= area.y1) {
+			continue;
+		}
+		for (size_t x = area.x0; x < area.x1 && row + (2 * x) < pbm.size() && pbm[row + (2 * x)] != '\n'; ++x) {
+			pbm[row + (2 * x)] = '0';
+		}
+	}
+	return pbm;
+}
+
+/// @brief @p pbm with every one of @p areas' pixels cleared.
+[[nodiscard]] inline std::string without_oled_areas(std::string pbm, const std::array<Mask::OledArea, 2>& areas) {
+	for (const Mask::OledArea& area : areas) {
+		pbm = without_oled_area(std::move(pbm), area);
+	}
+	return pbm;
+}
+
+/// @brief The edit pad presses a model digest counts (its `presses=N`), 0 when it names none.
+[[nodiscard]] inline int model_presses(std::string_view model) {
+	constexpr std::string_view kKey = "presses=";
+	const size_t at = model.find(kKey);
+	if (at == std::string_view::npos) {
+		return 0;
+	}
+	int n = 0;
+	for (size_t i = at + kKey.size(); i < model.size() && model[i] >= '0' && model[i] <= '9'; ++i) {
+		n = n * 10 + (model[i] - '0');
+	}
+	return n;
+}
+
+/// @brief The first field in which @p legacy and @p scene differ, under @p mask.
+/// @param legacy_before Legacy's frame before @p legacy, none for the first.
+/// @return "oled", "pads", "model" or "popups"; empty when they agree.
+[[nodiscard]] inline std::string_view first_difference(const Frame& legacy, const Frame& scene, const Mask& mask,
+                                                       const Frame* legacy_before = nullptr) {
+	if (!mask.skip_when.empty() && legacy.model.find(mask.skip_when) != std::string::npos
+	    && scene.model.find(mask.skip_when) != std::string::npos) {
+		return {};
+	}
+	const bool oled_masked =
+	    mask.oled_d_row != 0 && (mask.oled_when.empty() || legacy.model.find(mask.oled_when) != std::string::npos);
+	const bool oled_area_masked =
+	    mask.oled_area_d_row != 0
+	    && (mask.oled_area_when.empty() || legacy.model.find(mask.oled_area_when) != std::string::npos);
+	const bool press_screen_masked =
+	    mask.press_screen_d_row != 0
+	    && (mask.press_screen_when.empty() || legacy.model.find(mask.press_screen_when) != std::string::npos);
+	if (!oled_masked) {
+		std::string legacy_oled = legacy.oled;
+		std::string scene_oled = scene.oled;
+		if (oled_area_masked) {
+			legacy_oled = without_oled_areas(std::move(legacy_oled), mask.oled_areas);
+			scene_oled = without_oled_areas(std::move(scene_oled), mask.oled_areas);
+		}
+		if (press_screen_masked) {
+			legacy_oled = without_oled_area(std::move(legacy_oled), mask.press_screen_area);
+			scene_oled = without_oled_area(std::move(scene_oled), mask.press_screen_area);
+		}
+		if (legacy_oled != scene_oled) {
+			return "oled";
+		}
+	}
+	const bool pads_masked = mask.pads_when.empty() || legacy.model.find(mask.pads_when) != std::string::npos;
 	for (size_t y = 0; y < Mask::kRows; ++y) {
 		for (size_t x = 0; x < Mask::kColumns; ++x) {
-			if (!mask.pads.test(y * Mask::kColumns + x) && !(legacy.pads[y][x] == scene.pads[y][x])) {
+			if (!(pads_masked && mask.pads.test(y * Mask::kColumns + x)) && !(legacy.pads[y][x] == scene.pads[y][x])) {
 				return "pads";
 			}
 		}
 	}
-	if (mask.model_d_row == 0 && legacy.model != scene.model) {
+	const bool stale_after = !mask.stale_after_when.empty() && legacy_before != nullptr
+	                         && legacy_before->model.find(mask.stale_after_when) != std::string::npos;
+	const bool stale_masked =
+	    mask.stale_d_row != 0
+	    && (mask.stale_when.empty() || legacy.model.find(mask.stale_when) != std::string::npos || stale_after);
+	const bool model_masked =
+	    mask.model_d_row != 0 && (mask.model_when.empty() || legacy.model.find(mask.model_when) != std::string::npos);
+	if (!model_masked
+	    && (stale_masked ? without_stale(legacy.model) != without_stale(scene.model) : legacy.model != scene.model)) {
 		return "model";
 	}
 	if (mask.popups_d_row == 0 && legacy.popups != scene.popups) {
 		return "popups";
 	}
 	return {};
+}
+
+/// @brief @p mask as it holds in the frame after step @p step: outside its step window (`masks_from_step`,
+///        `masks_until_step`) its pads, model, `stale=` and popups masks are dropped, and its OLED mask is dropped
+///        while its press latch (`oled_latch_presses`) is not @p oled_latched; its press screen mask is dropped while
+///        @p press_screen_latched is false.
+[[nodiscard]] inline Mask mask_at(const Mask& mask, size_t step, bool oled_latched, bool press_screen_latched = true) {
+	Mask out = mask;
+	const bool in_window = step >= mask.masks_from_step && (mask.masks_until_step == 0 || step < mask.masks_until_step);
+	if (!in_window) {
+		out.pads.reset();
+		out.model_d_row = 0;
+		out.stale_d_row = 0;
+		out.popups_d_row = 0;
+	}
+	if (mask.oled_latch_presses != 0 && !oled_latched) {
+		out.oled_d_row = 0;
+	}
+	if (!press_screen_latched) {
+		out.press_screen_d_row = 0;
+	}
+	if (mask.value_line_d_row != 0 && std::ranges::contains(mask.value_line_steps, step)) {
+		out.press_screen_d_row = mask.value_line_d_row;
+		out.press_screen_area = Mask::kValueLine;
+		out.press_screen_when = {};
+	}
+	return out;
+}
+
+/// @return For each of @p legacy's frames, whether @p mask's press latch holds there: set by a frame counting at least
+///         `oled_latch_presses` edit pad presses, cleared by one counting none.
+[[nodiscard]] inline std::vector<bool> oled_latches(const Mask& mask, std::span<const Frame> legacy) {
+	std::vector<bool> out(legacy.size(), false);
+	bool latched = false;
+	for (size_t i = 0; i < legacy.size(); ++i) {
+		const int presses = model_presses(legacy[i].model);
+		if (mask.oled_latch_presses != 0 && presses >= mask.oled_latch_presses) {
+			latched = true;
+		}
+		else if (presses == 0) {
+			latched = false;
+		}
+		out[i] = latched;
+	}
+	return out;
+}
+
+/// @return For each of @p legacy's frames, whether @p mask's press screen holds there: set by a frame containing
+///         `press_screen_when` and counting an edit pad press, cleared by one without `press_screen_when`.
+[[nodiscard]] inline std::vector<bool> press_screen_latches(const Mask& mask, std::span<const Frame> legacy) {
+	std::vector<bool> out(legacy.size(), false);
+	bool latched = false;
+	for (size_t i = 0; i < legacy.size(); ++i) {
+		const bool in_view =
+		    mask.press_screen_when.empty() || legacy[i].model.find(mask.press_screen_when) != std::string::npos;
+		if (!in_view) {
+			latched = false;
+		}
+		else if (model_presses(legacy[i].model) >= 1) {
+			latched = true;
+		}
+		out[i] = latched;
+	}
+	return out;
 }
 
 /// @brief The time of the frame before the first step: a side may use the time before it to settle (a scene's
@@ -255,6 +468,8 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 		recorded.push_back(legacy.frame(at));
 	}
 
+	const std::vector<bool> latched = oled_latches(c.mask, recorded);
+	const std::vector<bool> press_screen = press_screen_latches(c.mask, recorded);
 	scene.enter();
 	std::string inputs;
 	at = kFirstFrameMs;
@@ -266,7 +481,12 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 			inputs += describe(c.steps[i - 1]) + '\n';
 		}
 		const Frame got = scene.frame(at);
-		const std::string_view field = first_difference(recorded[i], got, c.mask);
+		if (c.mask.stop_d_row != 0 && i >= c.mask.stop_at_step
+		    && (c.mask.resume_at_step == 0 || i < c.mask.resume_at_step)) {
+			continue;
+		}
+		const std::string_view field = first_difference(
+		    recorded[i], got, mask_at(c.mask, i, latched[i], press_screen[i]), i > 0 ? &recorded[i - 1] : nullptr);
 		if (field.empty()) {
 			continue;
 		}

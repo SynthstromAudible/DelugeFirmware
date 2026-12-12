@@ -1,8 +1,6 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/edit_cable.h"
 
-#include "gui/ui/ui.h"                 // getRootUI
-#include "gui/views/automation_view.h" // automationView interpolation flags
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "io/debug/log.h"
@@ -39,18 +37,15 @@ int32_t playingNow(const bridge::LaneTarget& lane) {
 namespace {
 // Gather the timeline/playback context the region patch needs, reading it from the borrowed engine stack at exactly
 // the sites AutoParam::setValueForRegion / homogenizeRegion read it, so applyPatch's region path matches the engine's
-// in-line setter.
+// in-line setter. The interpolation is the write's own.
 // livePos/reversed are consulted by the kernel only when the clock is active (auto_param.cpp routes to
 // yesChangeCurrentValue otherwise), so they are gathered lazily and stay safe on a stopped-transport stack.
-deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTarget& lane) {
+deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTarget& lane,
+                                                    project::Interpolation interpolation) {
 	const deluge::bridge::LaneTiming timing = deluge::bridge::lane_timing(lane);
 	deluge::snapshot::RegionContext r{};
 	r.effectiveLength = timing.loop_length;
-	// Interpolation flags mirror AutoParam::setValueForRegion: the automation view supplies them, else both false.
-	if (getRootUI() == &automationView) {
-		r.interpolateLeftNode = automationView.interpolationBefore;
-		r.interpolateRightNode = automationView.interpolationAfter;
-	}
+	r.interpolation = interpolation;
 	r.recordingLinearly = timing.recording_linearly;
 	r.clockActive = playbackHandler.isEitherClockActive();
 	if (r.clockActive) {
@@ -195,7 +190,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		if (action != nullptr) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane);
 		}
-		const deluge::snapshot::RegionContext region = gatherRegionContext(lane);
+		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_);
 		std::optional<deluge::project::RegionWriteResult> result =
 		    deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, pos_, length_, region);
 		if (result.has_value()) {
@@ -213,7 +208,8 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 	}
 
 	// A scalar write while recording automation, and a lane not yet in the project tree: the engine's own setter.
-	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, mayDeleteNodesInLinearRun_);
+	automation::set_value_possibly_for_region(lane, newValue_, pos_, length_, interpolation_,
+	                                          mayDeleteNodesInLinearRun_);
 	settleCableDepth(lane);
 	return Error::NONE;
 }

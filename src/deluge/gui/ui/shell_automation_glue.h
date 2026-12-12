@@ -32,15 +32,12 @@
 #include "gui/ui/note_edit_seam.h"
 #include "hid/button.h"
 #include "project/owner_plugin.h"
+#include "synth/types/synth_mode.h"
 
 #include <cstdint>
 #include <optional>
 
 namespace deluge::gui::ui {
-
-/// @brief Select @p param in the automation view as a menu on it does (`AutomationView::selectParam`): read on the
-///        current clip with @p clip_minder, else on the song.
-void select_automation_param(const project::PluginParam& param, bool clip_minder);
 
 /// @brief Collect the menu's transition from the last tick, if any, and act on it as legacy's sound editor does.
 ///
@@ -146,5 +143,19 @@ bool recorderPassesFillRelease(deluge::hid::Button b, bool on);
 /// @param on Whether this is the press.
 /// @return `getRootUI()->buttonAction(b, on)`.
 ActionResult rootViewButtonAction(deluge::hid::Button b, bool on);
+
+/// @brief Select @p param as the automation view's editor's lane, the model's selection the scene shows: on the current
+///        clip with @p clip_minder, else on the song. Resolves the param's runtime kind and plugin, its shortcut pad
+///        (none for a cable) and its place in the select walk's list, and makes no lane.
+void select_automation_param(const project::PluginParam& param, bool clip_minder);
+
+/// @brief What a sound's automation offers in a shortcut's or a list entry's @p target place: the target while its
+///        engine plays; in DX7 mode an oscillator A param's DX7 counterpart, as `main` reached a DX7 on oscillator 1
+///        through oscillator A's entries; nothing for another parked param.
+/// @param mode   The sound's synth mode; none for an owner that is no sound, whose targets all stand.
+/// @param target The shortcut's or entry's param.
+/// @return The param offered, or nullopt.
+[[nodiscard]] std::optional<project::ParamTarget> automation_offered(std::optional<deluge::synth::SynthMode> mode,
+                                                                     const project::ParamTarget& target);
 
 } // namespace deluge::gui::ui

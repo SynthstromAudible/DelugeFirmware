@@ -64,7 +64,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -79,6 +79,7 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_address_for.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -433,7 +434,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		closeGuest();
 	});
 
-	it("site 7 (AutomationView on the arranger) opens the song root from a null clip", _ {
+	it("site 7 (the automation view on the arranger) opens the song root from a null clip", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
 
@@ -1060,31 +1061,69 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 	});
 });
 namespace {
-/// @brief The automation view as the root, a pad held with pad selection on; all put back.
+/// @brief The automation view as the root, through its entry; on a clip, the low-pass filter's editor in pad-selection
+///        mode with a pad held, through the view's own presses. The display and the UI mode put back.
 struct HeldPadInAutomation {
 	deluge::hid::display::OLED oled_display;
 	deluge::hid::Display* saved_display = display;
 	uint32_t saved_mode = currentUIMode;
-	bool saved_pad_selection = automationView.padSelectionOn;
-	bool saved_arranger = automationView.onArrangerView;
 	RootUIGuard root_guard;
-	explicit HeldPadInAutomation(bool arranger = false) {
+	bool clip = false;
+	explicit HeldPadInAutomation(bool arranger = false) : clip(!arranger) {
+		using From = deluge::ui::scenes::bind::AutomationEntry::From;
 		display = &oled_display;
-		setRootUILowLevel(&automationView);
-		automationView.onArrangerView = arranger;
-		automationView.padSelectionOn = true;
-		currentUIMode = UI_MODE_NOTES_PRESSED;
+		automation_set_entry({.from = arranger ? From::ARRANGEMENT : From::CLIP});
+		settle();
+		if (clip && getCurrentClip()->type == ClipType::INSTRUMENT) {
+			press(8, 7); // the low-pass filter's shortcut: its editor
+			// SHIFT + this: pad-selection mode. SHIFT through the view, so the shell holds it as the scene reads it.
+			(void)automationView.buttonAction(deluge::hid::button::SHIFT, true);
+			settle();
+			press(0, 7);
+			(void)automationView.buttonAction(deluge::hid::button::SHIFT, false);
+			settle();
+			(void)automationView.padAction(4, 3, 64); // held
+			settle();
+		}
 	}
 	~HeldPadInAutomation() {
+		if (clip && getCurrentClip() != nullptr && getCurrentClip()->type == ClipType::INSTRUMENT) {
+			(void)automationView.padAction(4, 3, 0);
+		}
 		currentUIMode = saved_mode;
-		automationView.padSelectionOn = saved_pad_selection;
-		automationView.onArrangerView = saved_arranger;
 		display = saved_display;
 	}
 	HeldPadInAutomation(const HeldPadInAutomation&) = delete;
 	HeldPadInAutomation& operator=(const HeldPadInAutomation&) = delete;
-	/// The press `AutomationView::buttonAction` routes to `handleSelectEncoderButtonAction`.
-	void select() { (void)automationView.buttonAction(deluge::hid::button::SELECT_ENC, true); }
+	/// The SELECT push the view hands the menu: its press, and its release while the view is still the current UI.
+	void select() {
+		(void)automationView.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		settle();
+		if (getCurrentUI() == &automationView) {
+			(void)automationView.buttonAction(deluge::hid::button::SELECT_ENC, false);
+			settle();
+		}
+	}
+
+private:
+	static void press(int32_t x, int32_t y) {
+		(void)automationView.padAction(x, y, 64);
+		settle();
+		(void)automationView.padAction(x, y, 0);
+		settle();
+	}
+	/// @brief What runs after input before the next frame: the current UI's tick, whose input waits for it, and the
+	///        root opens a press asked for.
+	static void settle() {
+		for (int32_t i = 0; i < 4; ++i) {
+			UI* const ui = getCurrentUI();
+			(void)ui->timerCallback();
+			deluge::gui::shell_host::dispatchRootViewOpens();
+			if (getCurrentUI() == ui) {
+				break;
+			}
+		}
+	}
 };
 } // namespace
 
@@ -1125,10 +1164,6 @@ describe menu_entry_automation_notes("site 7 under UI_MODE_NOTES_PRESSED: what s
 		deluge::ui::scenes::spec::AudioSongFixture f = deluge::ui::scenes::spec::make_audio_clip_song();
 		{
 			HeldPadInAutomation held;
-			// The press's LED refresh asks the root UI for affect-entire, and `AutomationView::getAffectEntire` reads
-			// `getCurrentInstrumentClip()->affectEntire` with no audio-clip arm: on the device a read of a low address,
-			// here a fault. The gate reads only the clip, so this half keeps the audio clip view as the root.
-			setRootUILowLevel(&audioClipView);
 			held.select();
 			expect(getCurrentUI()).to_equal(&shellHostUI);
 			expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::root_audio_clip);
@@ -2070,17 +2105,12 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		expect(entry::openMenu(k.f.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		expect(automationView.getAffectEntire()).to_be_true();
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, k.f.song, k.f.clip);
-		ModelStackWithAutoParam* param = automationView.getModelStackWithParamForClip(
-		    stack, k.f.clip, /*forEdit=*/false, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
-		    deluge::modulation::params::Kind::UnpatchedGlobal);
-		expect(param).not_().to_be_null();
-		if (param != nullptr) {
-			expect(param->paramManager).to_equal(&static_cast<InstrumentClip*>(k.f.clip)->paramManager);
-			expect(param->paramManager).not_().to_equal(&row->paramManager);
-			expect(std::get<Kit*>(param->owner)).to_equal(static_cast<Kit*>(k.f.instrument));
-		}
+		// The lanes' owner: the kit itself, its own effects, not the selected row's drum.
+		const deluge::ui::scenes::bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(
+		    deluge::edits::clipAddressFor(*k.f.clip), false);
+		expect(owner.owner.kind).to_equal(deluge::project::OwnerId::Kind::INSTRUMENT, "the kit's own");
+		expect(owner.owner.id).to_equal(k.f.instrument->id().value_or(0));
+		(void)row;
 		closeGuest();
 	});
 

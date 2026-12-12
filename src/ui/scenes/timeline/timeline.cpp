@@ -41,8 +41,10 @@
 
 #include "ui/scenes/timeline/timeline.h"
 
+#include "base/divide.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/grid/slides.h"
 
 #include <algorithm>
 
@@ -422,6 +424,32 @@ TimelineState::TickSquare TimelineState::tick_square(int32_t live_pos, const Tic
 	}
 
 	return out;
+}
+
+void ask_zoom_slide(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
+                    uint32_t after_zoom) {
+	const auto pin = static_cast<int32_t>(base::trunc_div((int64_t{before_scroll} - int64_t{after_scroll}) << 16,
+	                                                      int64_t{after_zoom} - int64_t{before_zoom}));
+	slides.ask_zoom(gfx::grid::ZoomParams{
+	    .old_zoom = static_cast<int32_t>(before_zoom),
+	    .new_zoom = static_cast<int32_t>(after_zoom),
+	    .pin_square_from = pin,
+	    .pin_square_to = pin,
+	    .t = 0,
+	});
+}
+
+SlideAsked slide_to(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
+                    uint32_t after_zoom, bool scroll_slides) {
+	if (after_zoom != before_zoom) {
+		ask_zoom_slide(slides, before_scroll, before_zoom, after_scroll, after_zoom);
+		return SlideAsked::Zoom;
+	}
+	if (after_scroll != before_scroll && scroll_slides) {
+		slides.ask_scroll(static_cast<int8_t>(after_scroll > before_scroll ? 1 : -1));
+		return SlideAsked::Scroll;
+	}
+	return SlideAsked::None;
 }
 
 } // namespace deluge::ui::scenes::timeline

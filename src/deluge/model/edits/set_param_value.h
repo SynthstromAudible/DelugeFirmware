@@ -2,6 +2,7 @@
 
 #include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
+#include "project/interpolation.h"
 #include "project/param_address.h"
 #include <cstdint>
 #include <optional>
@@ -42,10 +43,14 @@ public:
 	/// @param mayDeleteNodesInLinearRun Whether the engine may prune a node the write leaves in a straight line; MIDI
 	///                                  and MPE writes pass false, as the value may be sent on as MIDI.
 	/// @param write                     How the value is written.
+	/// @param interpolation             How a region joins the lane around it: the param editor's own writes pass
+	///                                  theirs, every other write steps.
 	SetParamValue(project::ParamAddress address, int32_t newValue, int32_t pos = 0, int32_t length = 0,
-	              Resolve resolve = Resolve::READ, bool mayDeleteNodesInLinearRun = true, Write write = Write::USER)
+	              Resolve resolve = Resolve::READ, bool mayDeleteNodesInLinearRun = true, Write write = Write::USER,
+	              project::Interpolation interpolation = project::Interpolation::step())
 	    : address_(address), newValue_(newValue), pos_(pos), length_(length),
-	      mayDeleteNodesInLinearRun_(mayDeleteNodesInLinearRun), resolve_(resolve), write_(write) {}
+	      mayDeleteNodesInLinearRun_(mayDeleteNodesInLinearRun), resolve_(resolve), write_(write),
+	      interpolation_(interpolation) {}
 
 	/// @brief Write the value, then raise the reverb's recompute for a param the reverb's sidechain copies (a
 	/// sidechain's shape, the song's sidechain volume).
@@ -69,6 +74,8 @@ private:
 	bool mayDeleteNodesInLinearRun_;
 	Resolve resolve_;
 	Write write_;
+	/// How a region write joins its neighbours; a scalar write ignores it.
+	project::Interpolation interpolation_;
 };
 
 /// @brief The lane of the param at @p address, found as @p resolve says; with WRITE or LEARNED, @p address moves to

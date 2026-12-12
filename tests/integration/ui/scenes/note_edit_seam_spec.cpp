@@ -419,7 +419,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		LiveViews views;
 		views.tap(ButtonId::Clip); // the automation view, on its overview
 		expect(getRootUI()).to_equal(&automationView);
-		expect(automationView.onAutomationOverview()).to_be_true();
+		expect(automation_on_automation_overview()).to_be_true();
 		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_PARAMS});
 
 		views.tap(ButtonId::Clip); // back to the clip view

@@ -544,6 +544,9 @@ void forgetMenuContext() {
 void forgetShellServicesSong() {
 }
 
+void mirrorShellLearnUiMode() {
+}
+
 void endShellRecorderTakeForTeardown() {
 }
 

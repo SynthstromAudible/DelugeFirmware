@@ -22,6 +22,7 @@
 /// binding until those callers go (P5-4a2c3c).
 
 #include "modulation/action/action_type.h"
+#include "project/interpolation.h"
 #include "project/lane_view.h"
 #include "project/param_edit.h"
 
@@ -58,13 +59,14 @@ void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 /// region kernel took (@p result).
 void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
                                project::RegionWriteResult result);
-/// @brief Set @p value over [@p pos, @p pos + @p length) of @p lane (a held pad), logged in an Action of @p actionType.
+/// @brief Set @p value over [@p pos, @p pos + @p length) of @p lane (a held pad), joined to the lane around it as
+/// @p interpolation says, logged in an Action of @p actionType.
 void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t length, int32_t value,
-                          ActionType actionType = ActionType::NOTE_EDIT);
-/// @brief set_value_for_region() for a region (@p length non-zero on a lane with a timeline), else
-/// set_current_value_from_user().
+                          project::Interpolation interpolation, ActionType actionType = ActionType::NOTE_EDIT);
+/// @brief set_value_for_region() with @p interpolation for a region (@p length non-zero on a lane with a timeline),
+/// else set_current_value_from_user().
 void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value, int32_t pos, int32_t length,
-                                   bool mayDeleteNodesInLinearRun = true);
+                                   project::Interpolation interpolation, bool mayDeleteNodesInLinearRun = true);
 /// @brief Make [@p startPos, @p startPos + @p length) of @p lane one value; returns the region's first node's index,
 /// or -1 on a region the kernel rejects.
 int32_t homogenize_region(const bridge::LaneTarget& lane, int32_t startPos, int32_t length, int32_t startValue,

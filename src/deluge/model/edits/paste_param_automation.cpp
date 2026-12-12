@@ -15,6 +15,12 @@
 
 namespace deluge::edits {
 
+PasteParamAutomation::PasteParamAutomation(project::ParamAddress address, int32_t startPos, int32_t endPos,
+                                           float scaleFactor, CopiedParamAutomation* copied,
+                                           SetParamValue::Resolve resolve)
+    : PasteParamAutomation(address, startPos, endPos, scaleFactor, copied, resolve, ActionAddition::NOT_ALLOWED) {
+}
+
 Error PasteParamAutomation::apply(Context& ctx) {
 	const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address_, resolve_);
 	if (!lane || lane->auto_param == nullptr) {
@@ -23,7 +29,7 @@ Error PasteParamAutomation::apply(Context& ctx) {
 	const bool isPatchCable = bridge::isCableCollection(lane->collection);
 	const int32_t loopLength = automation::loop_length_of(*lane);
 	// Open the Action, pre-snapshot the before-state (copy, not steal), then delegate to automation::paste.
-	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE);
+	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE, addition_);
 	if (action != nullptr) {
 		action->recordParamChangeIfNotAlreadySnapshotted(*lane, /*stealData=*/false);
 	}

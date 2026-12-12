@@ -26,11 +26,22 @@ namespace deluge::ui::scenes::audio_clip {
 class AudioClipScene;
 }
 
+/// @brief The audio clip view's hooks (`deluge::gui::ui::RootHooks`' set).
+struct AudioClipRootHooks : deluge::gui::ui::RootHooks {
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::FocusRegained>;
+	/// @brief The clip is off the automation view, the shared `View` takes its focus with the knobs on the clip, and
+	///        the TRIPLETS LED goes out.
+	static void focus_regained();
+};
+
 /// @brief The audio clip view, which legacy code roots (`changeRootUI(&audioClipView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> audioClipView;
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers,
+                                      AudioClipRootHooks>
+    audioClipView;
 
 /// @brief Undo's restored clip scroll, on the current UI: a timeline view animates to it (`initiateXScroll`); the audio
-///        clip view's scene, which is no timeline view, slides to it.
+///        clip view's scene, which is no timeline view, slides to it; the automation view's scene reads its lanes over
+///        it at once.
 /// @param scroll The restored scroll, in ticks.
 void undoClipScroll(int32_t scroll);
 

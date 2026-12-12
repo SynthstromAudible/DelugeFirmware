@@ -10,11 +10,14 @@
 ///        it, the arming view arms it, and what the arranger holds decides between them (`ArrangerHold`).
 ///
 /// One instance per root scene that uses it: the session's and the performance view's hold their own, so a section
-/// held under one is not held under the other. The model's side of every action is `bind::LaunchActions`.
+/// held under one is not held under the other. The record-arming view is a `RecordArming`: each instance's own, or one
+/// it shares (`share_arming`), as the arranger and the automation view's arranger context share the shell's one. The
+/// model's side of every action is `bind::LaunchActions`.
 
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/services/record_arming.h"
 #include "ui/shell/scene.h"
 
 #include <cstdint>
@@ -53,12 +56,14 @@ public:
 
 	/// @brief How long a section pad is held before it edits the section's repeats.
 	static constexpr uint32_t kSectionHoldMs = 300;
-	/// @brief How long RECORD is held before the record-arming view shows.
-	static constexpr uint32_t kArmingViewMs = 500;
-	/// @brief The arming view's blink half-period (legacy's fast flash).
-	static constexpr uint32_t kArmingBlinkMs = 60;
-
 	void set_ports(const bind::Ports* ports) { ports_ = ports; }
+	/// @brief The record-arming view this grammar opens, ends and reads: @p shared, or this instance's own with none.
+	void share_arming(RecordArming* shared) { shared_arming_ = shared; }
+	/// @brief The record-arming view and the RECORD hold that opens it.
+	[[nodiscard]] RecordArming& arming() { return shared_arming_ != nullptr ? *shared_arming_ : own_arming_; }
+	[[nodiscard]] const RecordArming& arming() const {
+		return shared_arming_ != nullptr ? *shared_arming_ : own_arming_;
+	}
 
 	/// @brief A clip's status pad pressed or released.
 	/// @return Whether the pad was taken (a press always is; a release only when it ends a status hold).
@@ -89,9 +94,10 @@ public:
 	/// @brief When the next timer is due, if one is running.
 	[[nodiscard]] std::optional<uint32_t> next_due_ms() const;
 
-	[[nodiscard]] bool arming_view() const { return arming_view_; }
-	/// @brief The arming view's blink phase: off as the view opens, flipping every `kArmingBlinkMs` the ticks pass.
-	[[nodiscard]] bool arming_blink_on() const { return blink_on_; }
+	[[nodiscard]] bool arming_view() const { return arming().open_now(); }
+	/// @brief The arming view's blink phase: off as the view opens, flipping every `RecordArming::kArmingBlinkMs` the
+	///        ticks pass.
+	[[nodiscard]] bool arming_blink_on() const { return arming().blink_on(); }
 	[[nodiscard]] std::optional<HeldSection> held_section() const { return held_section_; }
 	[[nodiscard]] bool status_held() const { return status_held_; }
 	/// @brief The status pad press latched a release action off (legacy's `performActionOnPadRelease` cleared): a
@@ -111,20 +117,16 @@ public:
 	/// @return The hold, which arms its section on release if it never reached the editor.
 	std::optional<HeldSection> release_section() { return std::exchange(held_section_, std::nullopt); }
 	/// @brief The arming view ends, as a pending overdub made in it ends it.
-	void end_arming_view() {
-		arming_view_ = false;
-		record_since_ms_.reset();
-	}
+	void end_arming_view() { arming().end(); }
 	/// @brief The clip whose status pad is held, while one is: what SELECT opens CLIP SETTINGS on.
 	[[nodiscard]] std::optional<project::ClipAddress> held_status_clip() const {
 		return status_held_ ? status_clip_ : std::nullopt;
 	}
 
-	/// @brief End every hold: no section held, no repeats editor, no arming view, no status hold.
+	/// @brief End every hold: no section held, no repeats editor, no RECORD hold or arming view, no status hold.
 	void release_all();
 
 private:
-	void open_arming_view(uint32_t now_ms);
 	const bind::Ports* ports_ = nullptr;
 	[[nodiscard]] bind::LaunchActions* actions() const { return ports_ != nullptr ? ports_->launch : nullptr; }
 	/// @brief The held section's repeats popped up (legacy's `drawSectionRepeatNumber`): until the hold ends in the
@@ -133,10 +135,8 @@ private:
 	/// @brief The held section's repeats editor opened, its repeats shown.
 	void begin_repeats();
 	std::optional<HeldSection> held_section_;
-	std::optional<uint32_t> record_since_ms_;
-	uint32_t next_blink_ms_ = 0;
-	bool blink_on_ = false;
-	bool arming_view_ = false;
+	RecordArming own_arming_;
+	RecordArming* shared_arming_ = nullptr;
 	bool status_held_ = false;
 	std::optional<project::ClipAddress> status_clip_;
 	bool consumed_clip_release_ = false;

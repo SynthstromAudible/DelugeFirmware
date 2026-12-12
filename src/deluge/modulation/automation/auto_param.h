@@ -20,6 +20,7 @@
 #include "model/lane_change.h"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
+#include "project/interpolation.h"    // deluge::project::Interpolation (a region write's join)
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
@@ -97,10 +98,13 @@ public:
 	/// @param result          The region kernel's result.
 	void projectRegionFromStore(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
 	                            deluge::project::RegionWriteResult result);
+	/// @brief Write @p value over [@p pos, @p pos + @p length), joined to the lane around it as @p interpolation says.
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
-	                       ActionType actionType = ActionType::NOTE_EDIT);
+	                       deluge::project::Interpolation interpolation, ActionType actionType = ActionType::NOTE_EDIT);
+	/// @brief A region write (setValueForRegion with @p interpolation) where @p length is nonzero and the lane has a
+	/// timeline, else the user's scalar write.
 	void setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos, int32_t length,
-	                               bool mayDeleteNodesInLinearRun = true);
+	                               deluge::project::Interpolation interpolation, bool mayDeleteNodesInLinearRun = true);
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
 	/// @brief Take the lane's value at @p pos (a playhead move): the player playing the set is told, and a value other

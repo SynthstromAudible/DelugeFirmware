@@ -5,7 +5,6 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -393,40 +392,11 @@ describe cable_edits("a patch cable set by its address", ${
 	it("shows the automation view a cable added before the publish", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet& set = cables_of(f);
-		const int32_t id = PatchCableSet::getParamId(kCutoff.target, kCutoff.source);
-		expect(automation_view::cableExists(*f.clip, id)).to_be_false();
+		expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value()).to_be_false();
 		expect(deluge::edits::cables::add(*f.song, owner_of(f), kCutoff).has_value()).to_be_true();
 		expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255}); // not followed yet
-		expect(automation_view::cableExists(*f.clip, id)).to_be_true();
+		expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value()).to_be_true();
 		deluge::modulation::publishDirtyLanes(true);
-	});
-
-	it("makes a missing cable for the automation view's lane for an edit, one undo taking back it and its write", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		PatchCableSet& set = cables_of(f);
-		changeRootUI(&sessionView);
-		actionLogger.deleteAllLogs();
-		const int32_t id = PatchCableSet::getParamId(kCutoff.target, kCutoff.source);
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* depth = automationView.getModelStackWithParamForClip(
-		    setupModelStackWithTimelineCounter(memory, f.song, f.clip), f.clip, true, id, params::Kind::PatchCable);
-		expect(depth).not_().to_be_null();
-		expect(depth != nullptr ? depth->autoParam : nullptr).not_().to_be_null();
-		expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value())
-		    .to_be_true();
-		const std::optional<ParamAddress> address =
-		    depth != nullptr ? deluge::edits::addressFor(*depth) : std::nullopt;
-		expect(address.has_value()).to_be_true();
-		if (address) {
-			deluge::edits::SetParamValue write{*address, 1 << 27, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
-			expect(apply(f, write)).to_equal(Error::NONE);
-			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-			expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value())
-			    .to_be_false();
-			expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255});
-		}
-		actionLogger.deleteAllLogs();
-		nullifyUIs();
 	});
 
 	it("adds a cable to one kit row by its owner address, the other rows untouched", _ {

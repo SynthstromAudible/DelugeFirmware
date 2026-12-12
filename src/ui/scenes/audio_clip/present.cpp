@@ -12,6 +12,7 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/row_colour.h"
 
 #include <algorithm>
 #include <array>
@@ -139,7 +140,7 @@ AudioClipScene::present_waveform(const deluge::ui::scenes::services::WaveformFra
 RGB AudioClipScene::present_colour() const {
 	// `AudioClip::getColour`: the pastel hue its colour offset names.
 	const deluge::project::DocClip* record = doc();
-	return RGB::fromHuePastel((record != nullptr ? record->colour_offset : 0) * -8 / 3);
+	return RGB::fromHuePastel(widgets::grid::row_hue(record != nullptr ? record->colour_offset : 0));
 }
 
 deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {

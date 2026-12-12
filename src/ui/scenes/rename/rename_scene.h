@@ -2,8 +2,8 @@
 
 /// @brief `RenameScene` -- the one scene that replaces legacy's whole `gui/ui/rename/` directory.
 ///
-/// Legacy has a `RenameUI` base plus four subclasses (`rename_clip_ui`, `rename_drum_ui`,
-/// `rename_output_ui`, `rename_midi_cc_ui`) over `QwertyUI`, differing only in three virtuals:
+/// Legacy has a `RenameUI` base plus four subclasses (`RenameClipUI`, `RenameDrumUI`,
+/// `RenameOutputUI`, `RenameMidiCCUI`) over `QwertyUI`, differing only in three virtuals:
 /// `getCurrentName()`, `trySetName()` and (for two of them) `allowEmpty()` / `canRename()`. Those
 /// three virtuals are the whole of `Target` below, and `SceneId::arg` selects one -- so the
 /// subclass hierarchy becomes a table.
@@ -38,17 +38,16 @@
 
 namespace deluge::ui::scenes::rename {
 
-/// @brief Which rename target `SceneId::arg` names.
+/// @brief Which rename target `SceneId::arg` names: one per legacy `RenameUI` subclass.
 ///
-/// **Three, not legacy's four.** `renameClipUI`, `renameOutputUI` and `renameDrumUI` are all reachable from the menu
-/// tree (`nodes::edit_clip_name`, `nodes::edit_track_name`, `nodes::drum_name_edit`, all three `EditName` items in
-/// `nameEditMenu`, `drumNameEditMenu` and `audioOutputNameEditMenu` of `origin/main:src/deluge/gui/ui/menus.cpp`).
-/// `renameMidiCCUI` is **not**: its only opener is `AutomationView::padAction` (`gui/views/automation_view.cpp`), a
-/// view the port does not have, and no `Node` in `nodes::kAllRoots` reaches it. Adding a fourth entry now would be an
-/// untested, unreachable code path, so it is deliberately absent -- whoever ports the automation view adds `MidiCc`
-/// here, with `read`/`write` transcribed from `rename_midi_cc_ui.cpp` and a `can` from its `canRename()` (the only real
-/// `canRename` override legacy has).
-enum class TargetId : uint16_t { Clip = 0, Output = 1, Drum = 2, Count };
+/// `Clip`, `Output` and `Drum` are reached from the menu tree (`nodes::edit_clip_name`, `nodes::edit_track_name`,
+/// `nodes::drum_name_edit`). `MidiCc` is a MIDI clip's CC label (`RenameMidiCCUI`,
+/// `origin/main:src/deluge/gui/ui/rename/rename_midi_cc_ui.cpp`), opened by SHIFT + pad (11, 5) in the automation
+/// view's param editor on that clip: the context names the clip (`MenuContext::addresses`) and the CC
+/// (`MenuContext::midi_cc`). It reads the label through `AutomationFacts::cc_label`, writes it through
+/// `AutomationEdits::rename_cc`, and refuses a CC that is no real controller (pitch bend, aftertouch, Y, none) and the
+/// external mod wheel, as `RenameMidiCCUI::canRename` does.
+enum class TargetId : uint16_t { Clip = 0, Output = 1, Drum = 2, MidiCc = 3, Count };
 
 /// @brief What one rename target reads, writes and refuses -- one legacy `RenameUI` subclass, as
 ///        data.
@@ -58,8 +57,8 @@ struct Target {
 
 	/// @brief `RenameUI::canRename()` -- may the editor open on this context at all?
 	///
-	/// Legacy has exactly one real override (`RenameMidiCCUI::canRename`, not covered here), but
-	/// two of the three targets below also `FREEZE_WITH_ERROR` when their model is missing
+	/// Legacy has exactly one real override (`RenameMidiCCUI::canRename`, the `MidiCc` target's), but
+	/// two of the other targets also `FREEZE_WITH_ERROR` when their model is missing
 	/// (`RenameDrumUI::getCurrentName`'s `RN01`). Refusing to open is the survivable spelling of
 	/// that, and it is what `RenameUI::opened()` already does with `canRename()`.
 	bool (*can)(const menu::MenuContext&);
@@ -97,7 +96,9 @@ public:
 	/// out of `SceneId::arg`. Split from `on_enter` for exactly the reason `MenuScene::open` is:
 	/// `SceneId` carries one `uint16_t`, and a context is not one.
 	/// @param ctx What the rename targets read and write.
-	void open(const menu::MenuContext& ctx);
+	/// @param opened_by_pad A pad press opened it (the automation view's SHIFT + name shortcut): the presses of the
+	///        first grid pass after `on_enter` arrived before the editor opened, and are not typed.
+	void open(const menu::MenuContext& ctx, bool opened_by_pad = false);
 
 	deluge::ui::shell::SceneKind kind() const override { return kRenameSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -200,6 +201,12 @@ private:
 	/// default-constructed. The repeat and the key it drops are acted on only on a tick whose grid pass
 	/// read the pads.
 	bool grid_pass_ = false;
+	/// The next `on_enter` follows a pad's open (`open`'s `opened_by_pad`).
+	bool opening_by_pad_ = false;
+	/// Until the first grid pass after an `on_enter` a pad opened: that pass's presses arrived before the editor
+	/// opened, and reached the view under it, as `main`'s `QwertyUI` only ever types a press its own `padAction`
+	/// receives.
+	bool opened_this_tick_ = false;
 };
 
 /// @brief The application's one rename editor.

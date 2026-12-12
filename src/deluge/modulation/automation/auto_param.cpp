@@ -568,13 +568,15 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 }
 
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, const deluge::bridge::LaneTarget& lane,
-                                  ActionType actionType) {
-	deluge::automation::set_value_for_region(lane, pos, length, value, actionType);
+                                  deluge::project::Interpolation interpolation, ActionType actionType) {
+	deluge::automation::set_value_for_region(lane, pos, length, value, interpolation, actionType);
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,
-                                          int32_t length, bool mayDeleteNodesInLinearRun) {
-	deluge::automation::set_value_possibly_for_region(lane, value, pos, length, mayDeleteNodesInLinearRun);
+                                          int32_t length, deluge::project::Interpolation interpolation,
+                                          bool mayDeleteNodesInLinearRun) {
+	deluge::automation::set_value_possibly_for_region(lane, value, pos, length, interpolation,
+	                                                  mayDeleteNodesInLinearRun);
 }
 
 int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int32_t startPos, int32_t length,

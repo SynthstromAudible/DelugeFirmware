@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "project/interpolation.h"
 #include "project/param_edit.h" // RegionWriteResult (applyPatch's region return)
 #include <cstdint>
 #include <optional>
@@ -31,16 +32,15 @@ namespace deluge::snapshot {
 /// @brief Timeline/playback context the region patch needs: exactly what AutoParam::setValueForRegion reads off
 ///        the engine ModelStack.
 ///
-/// It is gathered at the emission point from the borrowed engine stack. Every field is the value the engine
-/// reads at the same site.
+/// It is gathered at the emission point from the borrowed engine stack. Every field but the interpolation, which the
+/// write carries, is the value the engine reads at the same site.
 struct RegionContext {
-	int32_t effectiveLength;       ///< ModelStackWithAutoParam::getLoopLength()
-	bool interpolateLeftNode;      ///< automation-view interpolation-before (false when not on the automation view)
-	bool interpolateRightNode;     ///< automation-view interpolation-after
-	bool recordingLinearly;        ///< the Clip's getCurrentlyRecordingLinearly()
-	bool clockActive;              ///< playbackHandler.isEitherClockActive()
-	int32_t livePos;               ///< ModelStackWithAutoParam::getLivePos()
-	bool currentlyPlayingReversed; ///< ModelStackWithAutoParam::isCurrentlyPlayingReversed()
+	int32_t effectiveLength;              ///< ModelStackWithAutoParam::getLoopLength()
+	project::Interpolation interpolation; ///< how the region joins its neighbours: the write's own
+	bool recordingLinearly;               ///< the Clip's getCurrentlyRecordingLinearly()
+	bool clockActive;                     ///< playbackHandler.isEitherClockActive()
+	int32_t livePos;                      ///< ModelStackWithAutoParam::getLivePos()
+	bool currentlyPlayingReversed;        ///< ModelStackWithAutoParam::isCurrentlyPlayingReversed()
 };
 
 /// @brief The engine-side read-view and patch protocol over the project model (docs/dev/project_model_north_star.md

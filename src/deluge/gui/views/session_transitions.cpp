@@ -84,21 +84,9 @@ using deluge::ui::scenes::session::session_scene;
 	return y >= kDisplayHeight ? -1 : y;
 }
 
-/// @brief The session's pads, as its scene draws them, into the transition store's row @p first onwards: every lit pad
-///        occupied, the sidebar's occupancy as `PadLEDs` reads it.
+/// @brief The session's pads, as its scene draws them, into the transition store's row @p first onwards.
 void sessionPadsInto(int32_t first) {
-	const deluge::ui::gfx::grid::PadGrid pads = session_scene().transition_pads();
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		RGB* const row = PadLEDs::imageStore[first + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != RGB{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
+	deluge::gui::ui::padsIntoTransitionStore(session_scene().transition_pads(), first);
 }
 
 /// @brief The keyboard view's sidebar morphs to the section colour of the clip's row, unless the row is off the screen

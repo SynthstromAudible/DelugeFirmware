@@ -12,9 +12,20 @@
 ///       `menu_scene_spec.cpp` runs under.
 
 #include "fakes.h"
+#include "support/automation_fakes.h"
+#include "support/automation_rig.h"
+#include "support/differential/differential.h"
+#include "support/differential/frozen.h"
+
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
+#include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -50,9 +61,14 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -357,14 +373,282 @@ std::optional<bool> pbm_lit(const std::string& pbm, int32_t x, int32_t y) {
 /// The 48-row panel's top bezel: rows the frame's origin carries as `visible_top` (`OLED_MAIN_TOPMOST_PIXEL`).
 constexpr int32_t kVisibleTop48 = 5;
 
+namespace cc_oracle {
+
+namespace am = deluge::ui::test::automation;
+namespace diff = deluge::ui::test::differential;
+using deluge::ui::widgets::core::EncoderRole;
+
+/// @brief A MIDI clip's overview pad for CC 74, and pitch bend's, in `main`'s CC order.
+constexpr uint8_t kCc74X = 11;
+constexpr uint8_t kCc74Y = 4;
+constexpr uint8_t kPitchBendX = 14;
+constexpr uint8_t kPitchBendY = 7;
+/// @brief The CC the cases rename, and the label a labelled case gives it first.
+constexpr uint8_t kCc = 74;
+constexpr std::string_view kLabel = "CUTOFF";
+
+/// @brief Builds a case's steps as a parity script writes them.
+struct Steps {
+	std::vector<diff::Step> s;
+	Steps& pad(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(diff::Step::pad(x, y, false));
+		return *this;
+	}
+	Steps& tap(ButtonId b) {
+		s.push_back(diff::Step::press(b, true));
+		s.push_back(diff::Step::press(b, false));
+		return *this;
+	}
+	/// @brief SHIFT held over pad (@p x, @p y): in the param editor of a MIDI clip, (11, 5) opens the CC's rename.
+	Steps& shift_pad(uint8_t x, uint8_t y) {
+		s.push_back(diff::Step::press(ButtonId::Shift, true));
+		pad(x, y);
+		s.push_back(diff::Step::press(ButtonId::Shift, false));
+		return *this;
+	}
+	/// @brief The QWERTY pads that type @p text.
+	Steps& type(std::string_view text) {
+		for (const char c : text) {
+			const Pad p = pad_for(c);
+			pad(static_cast<uint8_t>(p.x), static_cast<uint8_t>(p.y));
+		}
+		return *this;
+	}
+	Steps& turn(EncoderRole role, int8_t detents) {
+		s.push_back(diff::Step::turn(role, detents));
+		return *this;
+	}
+	/// @brief The last step's frame read @p ms after it.
+	Steps& wait(uint16_t ms) {
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
+};
+
+/// @brief How long the timed cases wait before reading the frame: past the normal-rate blink's first flip
+///        (`kInitialFlashTime`, 250 ms), short of its second.
+constexpr uint16_t kSettleMs = 400;
+
+/// @brief The rig's samples per millisecond (`note_edit::LiveSide`'s clock).
+constexpr int32_t kSamplesPerMs = 44;
+
+/// @brief How long until @p timer falls due, in milliseconds, or `-` while it is not set.
+std::string lead_ms(TimerName timer) {
+	const Timer& t = uiTimerManager.getTimer(timer);
+	if (!t.active) {
+		return "-";
+	}
+	return std::format("{}", static_cast<int32_t>(t.triggerTime - AudioEngine::audioSampleTimer) / kSamplesPerMs);
+}
+
+/// @brief How long until the automation scene flashes its interpolation shortcut next, from the shell's clock now, or
+///        `-` while it is not flashing: legacy's `lead_ms(TimerName::INTERPOLATION_SHORTCUT_BLINK)`.
+std::string interpolation_flash_lead_ms() {
+	const std::optional<uint32_t> at = deluge::ui::scenes::automation::automation_scene().interpolation_flash_at();
+	if (!at) {
+		return "-";
+	}
+	return std::format("{}", static_cast<int32_t>(*at - deluge::gui::ui::shellRuntime().nowMs()));
+}
+
+/// @brief A MIDI clip's context for the CC rename over fake automation ports: clip 7, its MIDI owner, CC @p cc.
+struct CcPorts {
+	spec::FakeAutomationFacts facts;
+	spec::RecordingAutomationEdits edits;
+	CcPorts() {
+		facts.owner = {.owner = deluge::project::OwnerId::clip(7),
+		               .source = deluge::ui::scenes::bind::ParamSource::Midi};
+	}
+	[[nodiscard]] MenuContext ctx(uint8_t cc) {
+		MenuContext out{};
+		out.ports.automation = &facts;
+		out.ports.automation_edits = &edits;
+		out.addresses.clip = deluge::project::ClipAddress{.clip_id = 7};
+		out.midi_cc = cc;
+		return out;
+	}
+};
+
+/// @brief The param editor on CC 74, its rename opened.
+Steps cc74_rename() {
+	return Steps{}.pad(kCc74X, kCc74Y).shift_pad(11, 5);
+}
+
+/// @brief A case, and whether CC 74 carries `kLabel` before it starts.
+struct CcCase {
+	diff::Case c;
+	bool labelled = false;
+};
+
+/// @brief The cases: the rename opened on a labelled and an unlabelled CC 74, a name typed and confirmed, a name typed
+///        and cancelled, and pitch bend's lane, which is no real CC, refusing it; then a refused and an accepted open
+///        each read a while after, where the view's blinks have run on from wherever the open left them.
+const std::vector<CcCase>& cases() {
+	static const std::vector<CcCase> all{
+	    {.c = {.name = "cc74_opens_on_its_label", .steps = cc74_rename().s}, .labelled = true},
+	    {.c = {.name = "cc74_opens_empty_unlabelled",
+	           .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
+	    {.c = {.name = "cc74_typed_and_confirmed", .steps = cc74_rename().type("LPF").tap(ButtonId::SelectEnc).s},
+	     .labelled = true},
+	    {.c = {.name = "cc74_typed_and_cancelled", .steps = cc74_rename().type("X").tap(ButtonId::Back).s},
+	     .labelled = true},
+	    {.c = {.name = "pitch_bend_refuses", .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).s}},
+	    {.c = {.name = "pitch_bend_refused_then_waits",
+	           .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
+	    {.c = {.name = "cc74_opened_then_waits",
+	           .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
+	     .labelled = true},
+	};
+	return all;
+}
+
+/// @brief The current clip's MIDI instrument, or null.
+MIDIInstrument* current_midi() {
+	Clip* const clip = getCurrentClip();
+	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
+	           ? static_cast<MIDIInstrument*>(clip->output)
+	           : nullptr;
+}
+
+/// @brief @p model without legacy's UI mode (`uimode=`), which the view's frames do not carry: the scene keeps its
+///        own holds.
+std::string without_legacy_fields(std::string model) {
+	if (const size_t at = model.find(" uimode="); at != std::string::npos) {
+		model.erase(at, model.find(' ', at + 1) - at);
+	}
+	return model;
+}
+
+/// @brief The interpolation shortcut's next flash (`interp@`) as a case's frames compare it, in order: `run` while it
+///        flashes on the phase the view opened with (which each rig's open sets a few milliseconds apart), then its
+///        lead from the frame it started over at on, as the view's return from the rename restarts it.
+class InterpPhase {
+public:
+	/// @return @p model with its `interp@` field so rewritten.
+	std::string operator()(std::string model) {
+		const size_t at = model.find(" interp@");
+		if (at == std::string::npos) {
+			return model;
+		}
+		const size_t from = at + 8;
+		const size_t end = model.find(' ', from);
+		const std::string value = model.substr(from, end == std::string::npos ? std::string::npos : end - from);
+		if (value == "-") {
+			prev_.reset();
+			return model;
+		}
+		const int32_t lead = std::stoi(value);
+		if (prev_ && lead > *prev_) {
+			restarted_ = true;
+		}
+		prev_ = lead;
+		if (!restarted_) {
+			model.replace(from, value.size(), "run");
+		}
+		return model;
+	}
+
+private:
+	std::optional<int32_t> prev_;
+	bool restarted_ = false;
+};
+
+/// @brief The automation view on a MIDI clip, live, CC 74 labelled first where the case says so; each frame's model
+///        the automation digests (with any UI over the view named `over`), CC 74's label, whether the instrument is
+///        marked edited, and the phases of the view's blinks.
+class CcSide final : public diff::Side {
+public:
+	CcSide(am::Rig& rig, bool labelled) : side_(rig), labelled_(labelled) { side_.show_screens_over(); }
+	void enter() override {
+		phase_ = {};
+		side_.enter();
+		if (labelled_) {
+			const deluge::ui::scenes::bind::LaneOwner owner =
+			    deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			(void)deluge::gui::shell_host::automation_edits().rename_cc(owner, kCc, kLabel);
+		}
+	}
+	void feed(const diff::Step& s, uint32_t at_ms) override { side_.feed(s, at_ms); }
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame out = side_.frame(at_ms);
+		// Every lit LED, as the frozen frames list them: the view and the scenes over it blink theirs on the shared
+		// shell, the rest through the indicators' blinker.
+		deluge::ui::test::session::g_digest_shell_blinks = true;
+		if (const size_t at = out.model.find(" leds="); at != std::string::npos) {
+			const size_t end = out.model.find(" menu_root=", at);
+			out.model.replace(at, end == std::string::npos ? std::string::npos : end - at,
+			                  " leds=" + deluge::ui::test::session::legacy_leds());
+		}
+		deluge::ui::test::session::g_digest_shell_blinks = false;
+		// The editor over the view is the current UI: legacy's own, or the guest holding the scene. Either is "over".
+		if (getCurrentUI() != getRootUI()
+		    || deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+			if (const size_t at = out.model.find(" ui="); at != std::string::npos) {
+				out.model.replace(at + 4, 1, "over");
+			}
+		}
+		if (MIDIInstrument* const midi = current_midi()) {
+			out.model += std::format(" | label={} edited={}", midi->getNameFromCC(kCc), midi->editedByUser ? 1 : 0);
+		}
+		// The phases the view's blinks run in: the normal-rate LED blink (its state and next flip), the interpolation
+		// shortcut's next flash on pad (0, 6), and the CLIP LED as that blink has it now.
+		out.model += std::format(" | blink={}@{} interp@{} clip={}", indicator_leds::ledBlinkState[0] ? 1 : 0,
+		                         lead_ms(TimerName::LED_BLINK), interpolation_flash_lead_ms(),
+		                         indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CLIP_VIEW)] ? 1 : 0);
+		out.model = phase_(without_legacy_fields(std::move(out.model)));
+		return out;
+	}
+
+private:
+	am::ShimSide side_;
+	bool labelled_;
+	InterpPhase phase_;
+};
+
+/// @brief Where legacy's frozen frames are (`tests/golden/README.md`): recorded from the live `RenameMidiCCUI` over the
+///        legacy automation view, with `RENAME_CC_ORACLE_OUT` set; a case with no file is recorded from the view as it
+///        stands.
+std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "automation_oracle" / "rename";
+}
+
+/// @brief The cases recorded from legacy's `RenameMidiCCUI`, which is gone: a file of theirs deleted cannot be recorded
+///        again.
+constexpr auto kLegacyRecorded = std::to_array<std::string_view>({
+    "cc74_opened_then_waits",
+    "cc74_opens_empty_unlabelled",
+    "cc74_opens_on_its_label",
+    "cc74_typed_and_cancelled",
+    "cc74_typed_and_confirmed",
+    "pitch_bend_refused_then_waits",
+    "pitch_bend_refuses",
+});
+
+/// @brief The frozen frames for @p name, legacy's UI mode left out (`without_legacy_fields`) and the interpolation
+///        flash's phase read as `InterpPhase` reads it, or none when there is no such file or it does not decode.
+std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
+	if (frames) {
+		InterpPhase phase;
+		for (diff::Frame& frame : *frames) {
+			frame.model = phase(without_legacy_fields(std::move(frame.model)));
+		}
+	}
+	return frames;
+}
+
+} // namespace cc_oracle
+
 } // namespace
 
 // clang-format off
 describe rename_targets("scenes::rename target table", $ {
-	it("covers exactly the three targets the menu tree reaches", _ {
-		// Legacy has four `RenameUI` subclasses. `renameMidiCCUI` is deliberately absent: its only
-		// opener is `AutomationView::padAction`, and no node in `nodes::kAllRoots` reaches it.
-		expect(static_cast<int>(TargetId::Count)).to_equal(3);
+	it("covers legacy's four RenameUI subclasses", _ {
+		expect(static_cast<int>(TargetId::Count)).to_equal(4);
+		expect(static_cast<int>(TargetId::MidiCc)).to_equal(3);
 	});
 
 	it("carries each subclass's own allowEmpty()", _ {
@@ -372,6 +656,7 @@ describe rename_targets("scenes::rename target table", $ {
 		expect(rename::target(TargetId::Clip).allow_empty).to_be_true();
 		expect(rename::target(TargetId::Output).allow_empty).to_be_true();
 		expect(rename::target(TargetId::Drum).allow_empty).to_be_false();
+		expect(rename::target(TargetId::MidiCc).allow_empty).to_be_true();
 	});
 
 	it("titles each target the way its legacy constructor did", _ {
@@ -381,6 +666,39 @@ describe rename_targets("scenes::rename target table", $ {
 		    .to_equal(static_cast<int>(String::STRING_FOR_TRACK_NAME));  // "Track name"
 		expect(static_cast<int>(rename::target(TargetId::Drum).title))
 		    .to_equal(static_cast<int>(String::STRING_FOR_DRUM_NAME));   // "Drum Name"
+		expect(std::string{deluge::l10n::get(static_cast<String>(rename::target(TargetId::MidiCc).title))})
+		    .to_equal(std::string{"CC Name"}); // `RenameMidiCCUI renameMidiCCUI{"CC Name"}`
+	});
+
+	it("opens a MIDI clip's real CC and refuses pitch bend, aftertouch, Y, the external mod wheel and no CC", _ {
+		cc_oracle::CcPorts p;
+		const rename::Target& cc = rename::target(TargetId::MidiCc);
+		expect(cc.can(p.ctx(74))).to_be_true();
+		expect(cc.can(p.ctx(0))).to_be_true();
+		expect(cc.can(p.ctx(119))).to_be_true();
+		for (const uint8_t refused : {uint8_t{1}, uint8_t{120}, uint8_t{121}, uint8_t{122}, uint8_t{123}}) {
+			expect(cc.can(p.ctx(refused))).to_be_false(std::format("CC {}", refused));
+		}
+		MenuContext none = p.ctx(74);
+		none.midi_cc.reset();
+		expect(cc.can(none)).to_be_false();
+		MenuContext no_clip = p.ctx(74);
+		no_clip.addresses.clip.reset();
+		expect(cc.can(no_clip)).to_be_false();
+		p.facts.owner.source = deluge::ui::scenes::bind::ParamSource::Sound;
+		expect(cc.can(p.ctx(74))).to_be_false();
+	});
+
+	it("reads a CC's own label, empty where it has none, and writes the name through the lane edits", _ {
+		cc_oracle::CcPorts p;
+		const rename::Target& cc = rename::target(TargetId::MidiCc);
+		p.facts.cc_labels = {{74, "CUTOFF"}};
+		expect(cc.read(p.ctx(74))).to_equal(std::string{"CUTOFF"});
+		expect(cc.read(p.ctx(75))).to_equal(std::string{});
+		expect(cc.write(p.ctx(74), "Lpf")).to_be_true();
+		p.edits.renames = false;
+		expect(cc.write(p.ctx(75), "Res")).to_be_false();
+		expect(p.edits.calls).to_equal(std::vector<std::string>{"rename 1:7 cc74 Lpf", "rename 1:7 cc75 Res"});
 	});
 });
 
@@ -608,6 +926,16 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		const ShellAction* removal = find_action(done, ShellAction::Kind::Remove);
 		expect(removal).not_().to_be_null();
 		expect(static_cast<int>(removal->pop_to)).to_equal(static_cast<int>(rename::kRenameSceneKind));
+	});
+
+	it("types a press on its first grid pass when no pad opened it", _ {
+		select_language();
+		spec::SongFixture f = kit_fixture();
+		Rig r;
+		r.open_rename(context_of(f), TargetId::Drum);
+		r.clock = 10;
+		r.type('K');
+		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"K"});
 	});
 
 	it("commits a track name into the output's record, which a save writes", _ {
@@ -1346,7 +1674,81 @@ describe rename_present("scenes::rename::RenameScene present", $ {
 		expect(k.dark).to_be_false();
 	});
 });
+
+describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiCCUI's frozen frames", $ {
+	it("holds a frozen file for every case, one frame before the steps and one after each", _ {
+		for (const cc_oracle::CcCase& cc : cc_oracle::cases()) {
+			const std::optional<std::vector<deluge::ui::test::differential::Frame>> frames = cc_oracle::frozen(cc.c.name);
+			expect(frames.has_value()).to_be_true(cc.c.name + " is frozen");
+			if (frames) {
+				expect(frames->size()).to_equal(cc.c.steps.size() + 1);
+			}
+		}
+	});
+
+	it("sets the knobs' indicators and the mod LEDs again on a refused rename, as main's view regaining its focus does", _ {
+		namespace diff = deluge::ui::test::differential;
+		namespace am = deluge::ui::test::automation;
+		am::Rig rig{am::SongKind::MIDI};
+		am::ShimSide side{rig};
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto feed = [&](const std::vector<diff::Step>& steps) {
+			for (const diff::Step& step : steps) {
+				side.feed(step, ++at);
+				(void)side.frame(at);
+			}
+		};
+		feed(cc_oracle::Steps{}.pad(cc_oracle::kPitchBendX, cc_oracle::kPitchBendY).s);
+		const auto lit = [] {
+			std::string out;
+			for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
+				out += std::format("{} ", indicator_leds::knobIndicatorLevels[k]);
+			}
+			for (const indicator_leds::LED led : indicator_leds::modLed) {
+				out += indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : '0';
+			}
+			return out;
+		};
+		const std::string before = lit();
+		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
+			indicator_leds::knobIndicatorLevels[k] = 99;
+		}
+		for (const indicator_leds::LED led : indicator_leds::modLed) {
+			indicator_leds::ledStates[static_cast<int32_t>(led)] = !indicator_leds::ledStates[static_cast<int32_t>(led)];
+		}
+		feed(cc_oracle::Steps{}.shift_pad(11, 5).s);
+		expect(deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()).to_be_false("refused");
+		expect(lit()).to_equal(before);
+	});
+
+	it("shows the frames legacy's rename showed, opened from the automation view", _ {
+		namespace diff = deluge::ui::test::differential;
+		deluge::ui::test::automation::Rig rig{deluge::ui::test::automation::SongKind::MIDI};
+		for (const cc_oracle::CcCase& cc : cc_oracle::cases()) {
+			cc_oracle::CcSide live{rig, cc.labelled};
+			// `RENAME_CC_ORACLE_OUT` freezes a case with no file yet from the view as it stands.
+			if (const char* out = std::getenv("RENAME_CC_ORACLE_OUT"); out != nullptr && !cc_oracle::frozen(cc.c.name)) {
+				const bool from_legacy = std::ranges::contains(cc_oracle::kLegacyRecorded, std::string_view{cc.c.name});
+				expect(from_legacy).to_be_false(cc.c.name + " has no file, and legacy's view that recorded it is gone: restore it");
+				if (from_legacy) {
+					continue;
+				}
+				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(cc.c.name)}
+				    << diff::frozen_encode(diff::record(cc.c, live));
+				continue;
+			}
+			const std::optional<std::vector<diff::Frame>> frames = cc_oracle::frozen(cc.c.name);
+			if (!frames) {
+				continue; // reported above
+			}
+			diff::FrozenSide legacy{*frames};
+			expect(diff::report(cc.c, diff::run(cc.c, legacy, live))).to_equal(std::string{});
+		}
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(rename_scene_spec, rename_targets, rename_composition, rename_open, rename_typing, rename_rejection,
-            rename_exits, rename_from_menu, rename_goldens, rename_present)
+            rename_exits, rename_from_menu, rename_goldens, rename_present, rename_cc_oracle)

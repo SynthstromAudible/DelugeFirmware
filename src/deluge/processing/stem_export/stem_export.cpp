@@ -34,6 +34,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_target.h"
 #include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/note_spelling.h"
@@ -736,8 +737,7 @@ bool StemExport::fetchElement(int32_t index, StemElement& element) {
 		clip->activeIfNoSolo = true; // unmute clip
 
 		// set the loop length that the drum stem export should be stopped at
-		loopLengthToStopStemExport =
-		    (noteRow->loopLengthIfIndependent() != 0) ? noteRow->loopLengthIfIndependent() : clip->loopLength();
+		loopLengthToStopStemExport = deluge::bridge::loop_length_of(*clip, *noteRow);
 		getLoopEndPointInSamplesForAudioFile(loopLengthToStopStemExport);
 
 		element = {clip->output, nullptr, noteRow->exportStem, (SoundDrum*)noteRow->drum, noteRow};

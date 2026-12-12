@@ -201,7 +201,7 @@ void forgetPendingSongActions();
 /// @brief The instrument clip view's CLIP arm: the automation view as `to_automation(AutomationEntry{})` opens it.
 void open_automation_from_clip();
 /// @brief The instrument clip view's velocity-editor shortcut at (@p x, @p y) with an audition held: the automation
-///        view's `NOTE_VELOCITY` entry, refused for a kit under affect-entire.
+///        view's `NOTE_VELOCITY` entry; a kit under affect-entire opens folded.
 void open_automation_note_velocity(uint8_t x, uint8_t y);
 /// @brief Whether (@p x, @p y) is the velocity-editor shortcut, which with an audition held opens the automation
 ///        view's note editor on velocity.
@@ -214,6 +214,10 @@ void open_instrument_clip();
 ///        view's own audition and mute pads reset it.
 void automation_params_drum_changed();
 /// @}
+/// @brief The automation view's leaves no `root_views()` request performs as it does, after the tick as they are.
+[[nodiscard]] deluge::ui::scenes::bind::AutomationLeaves& automation_leaves();
+/// @brief The clip screen's SCALE button bodies over the current instrument clip (`shell_host/scale_button.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ScaleButton& scale_button();
 
 /// @brief The session the root view (from the performance view).
 void sessionAsRoot();
@@ -492,6 +496,40 @@ void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scr
 ///        when the cursor is on it, off, it stops following.
 void set_arrangement_follow_mode(bool on);
 /// @}
+/// @brief The automation view's reads by address (`shell_host/automation_facts.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::AutomationFacts& automation_facts();
+/// @brief The automation view's param selection, through the menu glue's (`shell_host/automation_facts.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
+/// @brief The automation editor's lane edits, and its own clipboard (`shell_host/automation_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationEdits& automation_edits();
+/// @brief The automation editor's clipboard emptied, as at boot.
+void forget_automation_clipboard();
+/// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
+///        screen (`shell_host/automation_facts.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();
+/// @brief The velocity editor's reads of a row's squares (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
+/// @brief The velocity editor's sets, scales and ramps, in the hold's `NOTE_EDIT` step
+/// (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::VelocityEdits& velocity_edits();
+/// @brief The model and the sound around a clip screen's held pads (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteHolds& note_holds();
+/// @brief What an audition pad's press or release did on its clip.
+struct ClipAudition {
+	bool row_found = false;     ///< false: a kit pad row with no row, which does nothing
+	bool drum_changed = false;  ///< a kit press on another drum than the selected one
+	bool row_changed = false;   ///< a melodic press that selected another row
+	bool note_code = false;     ///< the press's note code or drum name is to show, once the caller has redrawn
+	bool alert_session = false; ///< another clip of the instrument plays: SESSION's LED alerts
+};
+/// @brief An audition pad on pad row @p y of @p clip pressed (@p velocity) or released (0): the take committed first
+///        while the song records notes, the row sounded or stopped and recorded, the row selected (a release keeps the
+///        selection unless @p change_row_selection). The one audition body the automation view's legacy root and its
+///        scene share; `show_clip_audition` finishes it once the caller has redrawn.
+ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
+                               bool change_row_selection);
+/// @brief An audition's note code (@p done's `note_code`) on the screen and the SESSION LED's alert.
+void show_clip_audition(const ClipAudition& done, int32_t y);
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

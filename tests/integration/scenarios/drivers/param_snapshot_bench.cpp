@@ -154,8 +154,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 	// Also report the incremental REGION patch cost (scales with nodes, unlike the scalar patch) for reference.
 	deluge::snapshot::RegionContext rc{/*effectiveLength*/ 128,
-	                                   /*interpolateLeftNode*/ false,
-	                                   /*interpolateRightNode*/ false,
+	                                   /*interpolation*/ deluge::project::Interpolation::step(),
 	                                   /*recordingLinearly*/ false,
 	                                   /*clockActive*/ false,
 	                                   /*livePos*/ 0,

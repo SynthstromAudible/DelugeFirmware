@@ -12,7 +12,6 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -48,6 +47,7 @@ static_assert(static_cast<uint8_t>(deluge::ui::scenes::bind::PatternPaste::NoSca
               == static_cast<uint8_t>(deluge::gui::ui::PatternPaste::NoScaling));
 
 using deluge::ui::scenes::bind::ClipScreenName;
+using deluge::ui::scenes::bind::MenuOpening;
 using deluge::ui::scenes::bind::PatternPaste;
 using deluge::ui::scenes::bind::SaveLoadHold;
 
@@ -129,31 +129,31 @@ public:
 
 	bool open_scale_list() override { return deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }
 
-	bool open_menu() override {
-		// Site 6 of `gui/ui/menu_entry.cpp`'s table: the kit's global FX when affect-entire.
+	bool open_menu(MenuOpening opening) override {
+		// Sites 6 and 7 of `gui/ui/menu_entry.cpp`'s table: the kit's global FX when affect-entire; from the
+		// arrangement, the song's root; with a note held, the note editor's.
 		const bool kit_global_fx = deluge::gui::ui::editKitAffectEntire();
-		return deluge::gui::ui::openMenu(getCurrentClip(), /*sourceIndex=*/0, /*performanceView=*/false,
-		                                 /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, kit_global_fx);
+		Clip* const clip = opening.arrangement ? nullptr : getCurrentClip();
+		return deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
+		                                 /*sessionOrArrangerRoot=*/opening.arrangement, /*sessionViewRoot=*/false,
+		                                 kit_global_fx, deluge::gui::ui::MenuNode::ContextRoot,
+		                                 opening.note_editor ? deluge::gui::ui::NoteMode::NoteEditorFromUiMode
+		                                                     : deluge::gui::ui::NoteMode::None);
 	}
 
 	void clear_clip() override {
-		UI* current_ui = getCurrentUI();
-		const bool in_automation = current_ui == &automationView;
-		// In the automation view, the automation unless the note editor is up; elsewhere, everything unless the
-		// setting keeps the automation.
-		const bool clear_automation =
-		    (in_automation && !automationView.inNoteEditor()) || (!in_automation && !FlashStorage::automationClear);
-		const bool clear_sequence_and_mpe = !in_automation || automationView.inNoteEditor();
+		// Everything, unless the setting keeps the automation; the automation view's overview clears its lanes
+		// through its own edits.
+		const bool clear_automation = !FlashStorage::automationClear;
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::ClearClip edit{*deluge::edits::clipAddressFor(*getCurrentClip()), clear_automation,
-		                              clear_sequence_and_mpe};
+		                              /*clearSequenceAndMPE=*/true};
 		(void)deluge::edits::apply(
 		    ctx, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		display->displayPopup(l10n::get(in_automation                   ? l10n::String::STRING_FOR_AUTOMATION_CLEARED
-		                                : FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
-		                                                                : l10n::String::STRING_FOR_CLIP_CLEARED));
-		uiNeedsRendering(current_ui, 0xFFFFFFFF, 0);
+		display->displayPopup(l10n::get(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
+		                                                              : l10n::String::STRING_FOR_CLIP_CLEARED));
+		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
 	void navigate_presets(int8_t offset) override {

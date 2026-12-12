@@ -498,8 +498,7 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	// REGION via applyPatch: context mirrors the in-line region edit (effLen 128, no interpolation, clock inactive).
 	// Asserts the SAME {nodes, base} as the in-line region poke.
 	deluge::snapshot::RegionContext rc{/*effectiveLength*/ 128,
-	                                   /*interpolateLeftNode*/ false,
-	                                   /*interpolateRightNode*/ false,
+	                                   /*interpolation*/ deluge::project::Interpolation::step(),
 	                                   /*recordingLinearly*/ false,
 	                                   /*clockActive*/ false,
 	                                   /*livePos*/ 0,

@@ -5,7 +5,7 @@
 ///
 /// Runs over the real `automationView`, `instrumentClipView` and guest on a fresh synth (`spec::make_synth_song`). The
 /// root facts open the menu through the shortcut entry (`support/menu_over_root.h`); the retarget examples drive the
-/// real `MenuScene` in a `Shell` of their own, with the automation view seated as legacy's root, and drain the menu's
+/// real `MenuScene` in a `Shell` of their own, with the automation view seated as the root, and drain the menu's
 /// transition record after each tick as the guest's timer does.
 
 #include "gui/ui/menu_view_of.h"
@@ -13,17 +13,19 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // currentUIMode, setRootUILowLevel
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
+#include "model/edits/clip_address_for.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "modulation/params/param.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -64,20 +66,30 @@ namespace {
 
 /// The automation view on @p clip's overview, nothing selected.
 void on_overview(InstrumentClip* clip) {
-	automationView.onArrangerView = false;
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	clip->selectedParam.reset();
+	// The view's scene opened on the clip, as the view opens it when it is the root.
+	automation_scene_root().scene().open(deluge::edits::clipAddressFor(*clip), &currentSong->project);
 	currentUIMode = UI_MODE_NONE;
 }
 
 /// The automation view's editor on @p clip's LPF frequency.
 void on_lpf_freq(InstrumentClip* clip) {
-	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
+	(void)clip;
+	automation_select_param(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ), true);
 }
 
 /// Whether the automation view is on @p clip's param (@p kind, @p id), in its editor.
 bool view_on(InstrumentClip* clip, params::Kind kind, int32_t id) {
-	return automationView.inAutomationEditor() && deluge::bridge::runtimePairOf(clip->selectedParam).kind == kind
+	return automation_in_automation_editor() && deluge::bridge::runtimePairOf(clip->selectedParam).kind == kind
 	       && deluge::bridge::runtimePairOf(clip->selectedParam).index == id;
+}
+
+/// The automation view in menu view on the LPF frequency, entered from the instrument clip view as the menu's CLIP
+/// enters it.
+void menu_view_from_clip_view() {
+	setRootUILowLevel(&instrumentClipView);
+	automation_enter_menu_view(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ), true);
 }
 
 /// The vibrato page's cable, LFO 1 onto pitch, in the view's numbering: its descriptor word.
@@ -91,8 +103,9 @@ constexpr uint8_t kBackX = 7, kBackY = 1;
 constexpr uint8_t kShiftX = 8, kShiftY = 0;
 constexpr uint8_t kSelectEncoder = 3;
 
-/// @brief The real `MenuScene` in a `Shell` of its own over fake surfaces, with the automation view seated as legacy's
-///        root on a fresh synth's clip, on its overview; every tick is followed by the guest's transition drain.
+/// @brief The real `MenuScene` in a `Shell` of its own over fake surfaces, with the automation view seated as the root
+/// on a fresh
+///        synth's clip, on its overview; every tick is followed by the guest's transition drain.
 struct Rig {
 	UiStackGuard ui_guard;
 	spec::SongFixture song = spec::make_synth_song();
@@ -105,7 +118,7 @@ struct Rig {
 	Rig() {
 		on_overview(song.clip);
 		setRootUILowLevel(&automationView);
-		automationView.onMenuView = false;
+		automation_scene_root().scene().set_menu_view(false);
 	}
 	~Rig() {
 		while (shell.stack().depth() > 0) {
@@ -181,7 +194,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 	});
 
 	it("follow the view into its editor, for the menu's greyout and the knobs", _ {
-		// `SoundEditor::getGreyoutColsAndRows` re-reads `automationView.inAutomationEditor()` every time
+		// `SoundEditor::getGreyoutColsAndRows` re-reads `automation_in_automation_editor()` every time
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the editor greys nothing.
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
@@ -221,7 +234,7 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		r.open(nodes::sound_filters);
 		r.press(kSelectEncButtonX, kSelectEncButtonY);
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_mode);
-		expect(automationView.inAutomationEditor()).to_be_false();
+		expect(automation_in_automation_editor()).to_be_false();
 		r.press(kKitX, kKitY);
 		expect(view_on(r.song.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		r.press(kMidiX, kMidiY);
@@ -233,10 +246,10 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		r.open(nodes::sound_filters);
 		r.press(kSelectEncButtonX, kSelectEncButtonY);
 		r.press(kKitX, kKitY);
-		expect(automationView.inAutomationEditor()).to_be_true();
+		expect(automation_in_automation_editor()).to_be_true();
 		r.press(kBackX, kBackY);
 		expect(menu_scene().focused()).to_equal(&nodes::sound_filters);
-		expect(automationView.inAutomationEditor()).to_be_false();
+		expect(automation_in_automation_editor()).to_be_false();
 	});
 
 	it("retargets on a shortcut, onto the param the menu was already on too", _ {
@@ -293,18 +306,17 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
-		automationView.onMenuView = false;
+		automation_scene_root().scene().set_menu_view(false);
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true)).to_equal(ActionResult::DEALT_WITH);
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, false);
 		expect(getRootUI()).to_equal(&automationView);
-		expect(automationView.onMenuView).to_be_true();
-		expect(automationView.previousUI).to_equal(&instrumentClipView);
+		expect(automation_on_menu_view()).to_be_true();
 		expect(view_on(fx.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		expect(menu_scene().menu_context().root_is_automation).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true);
 		expect(getRootUI()).to_equal(&instrumentClipView);
-		expect(automationView.onMenuView).to_be_false();
+		expect(automation_on_menu_view()).to_be_false();
 		expect(menu_scene().menu_context().root_is_automation).to_be_false();
 	});
 
@@ -313,7 +325,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
-		automationView.onMenuView = false;
+		automation_scene_root().scene().set_menu_view(false);
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 5)).to_be_true(); // LPF MODE, a setting
 		expect(shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true)).to_equal(ActionResult::NOT_DEALT_WITH);
 		expect(getRootUI()).to_equal(&instrumentClipView);
@@ -338,13 +350,12 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
-		automationView.onMenuView = true;
-		automationView.previousUI = &instrumentClipView;
+		menu_view_from_clip_view();
 		fx.clip->onAutomationClipView = true;
 		currentUIMode = UI_MODE_NONE;
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&keyboardScreen);
-		expect(automationView.onMenuView).to_be_false();
+		expect(automation_on_menu_view()).to_be_false();
 		expect(fx.clip->onAutomationClipView).to_be_false();
 		expect(menu_scene().menu_context().root_is_keyboard).to_be_true();
 	});
@@ -366,36 +377,33 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		// same param) and any move onto a param; BACK out of the menu sends nothing (copied quirk).
 		{
 			Rig r;
-			automationView.onMenuView = true;
-			automationView.previousUI = &instrumentClipView;
+			menu_view_from_clip_view();
 			r.open(nodes::sound_filters);
 			r.shortcut(8, 7);
 			expect(getRootUI()).to_equal(&instrumentClipView);
-			expect(automationView.onMenuView).to_be_false();
+			expect(automation_on_menu_view()).to_be_false();
 		}
 		{
 			Rig r;
-			automationView.onMenuView = true;
-			automationView.previousUI = &instrumentClipView;
+			menu_view_from_clip_view();
 			r.open(nodes::sound_filters);
 			r.press(kSelectEncButtonX, kSelectEncButtonY); // onto MODE, no param: nothing
-			expect(automationView.onMenuView).to_be_true();
+			expect(automation_on_menu_view()).to_be_true();
 			r.press(kKitX, kKitY); // onto frequency
 			expect(getRootUI()).to_equal(&instrumentClipView);
 		}
 		{
 			Rig r;
-			automationView.onMenuView = true;
-			automationView.previousUI = &instrumentClipView;
+			menu_view_from_clip_view();
 			r.open(nodes::sound_filters);
 			r.press(kSelectEncButtonX, kSelectEncButtonY);
 			r.press(kBackX, kBackY);
 			r.press(kBackX, kBackY);
 			expect(r.shell.stack().depth()).to_equal(size_t(0));
 			expect(getRootUI()).to_equal(&automationView);
-			expect(automationView.onMenuView).to_be_true();
+			expect(automation_on_menu_view()).to_be_true();
 		}
-		automationView.onMenuView = false;
+		automation_scene_root().scene().set_menu_view(false);
 	});
 });
 describe automation_encoders("the knobs and encoders under the menu", $ {
@@ -408,7 +416,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 9, 7)).to_be_true();
 		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
-		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ);
+		automation_select_param(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ), true);
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
 		PatchedParamSet& patched = *fx.clip->paramManager.getPatchedParamSet();
 		const int32_t before = deluge::players::shownValue(patched, params::LOCAL_HPF_FREQ);

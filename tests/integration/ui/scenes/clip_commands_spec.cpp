@@ -8,9 +8,11 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/save/save_scene.h"
 
@@ -118,9 +120,19 @@ struct QuantizeOn {
 };
 
 /// @brief The automation view's clip commands sent to @p fake for one example, the host's put back when it ends.
+///        The clip view's go through the host's routing; the automation scene's port is the fake in a copy of the
+///        host's ports.
 struct Routed {
-	explicit Routed(RecordingClipCommands& fake) { deluge::gui::shell_host::route_clip_commands(&fake); }
-	~Routed() { deluge::gui::shell_host::route_clip_commands(nullptr); }
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	explicit Routed(RecordingClipCommands& fake) {
+		deluge::gui::shell_host::route_clip_commands(&fake);
+		ports.clip_commands = &fake;
+		deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
+	}
+	~Routed() {
+		deluge::gui::shell_host::route_clip_commands(nullptr);
+		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };
@@ -493,7 +505,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1),
 		           Step::pad(kShortcutX, kShortcutY, true), Step::pad(kShortcutX, kShortcutY, false)});
 		expect(ne::ui_letter(getRootUI())).to_equal('t');
-		expect(automationView.inNoteEditor()).to_be_true();
+		expect(automation_in_note_editor()).to_be_true();
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
 		run.feed({Step::pad(kAudition, kRow, false)});
 
@@ -510,7 +522,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		run.rig.start = ne::Start::AUTOMATION;
 		run.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false)});
-		expect(automationView.inAutomationEditor()).to_be_true();
+		expect(automation_in_automation_editor()).to_be_true();
 		run.feed({Step::press(ButtonId::Shift, true)});
 		press_until_doubled(run, length);
 

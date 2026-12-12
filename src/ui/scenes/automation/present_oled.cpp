@@ -1,0 +1,199 @@
+/// @file
+/// @brief What the automation view's screen shows, through `views::oled::value_editor`: the overview's line or the
+///        kit's "select a row" popup, and the param and note editors' three lines. Main's screens, word for word.
+
+#include "ui/scenes/automation/automation_scene.h"
+
+#include "gui/l10n/strings.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/l10n_bridge.h"
+#include "ui/views/oled/value_editor.h"
+#include "ui/widgets/oled/misc.h"
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace deluge::ui::scenes::automation {
+
+namespace {
+
+std::string_view text(l10n::String id) {
+	return text_lookup(static_cast<uint16_t>(id));
+}
+
+/// @brief The type button whose LED stands for @p kind; none for audio.
+constexpr std::optional<shell::ButtonId> type_button_of(project::TrackKind kind) {
+	switch (kind) {
+	case project::TrackKind::SYNTH:
+		return shell::ButtonId::Synth;
+	case project::TrackKind::KIT:
+		return shell::ButtonId::Kit;
+	case project::TrackKind::MIDI_OUT:
+		return shell::ButtonId::Midi;
+	case project::TrackKind::CV:
+		return shell::ButtonId::Cv;
+	default:
+		return std::nullopt;
+	}
+}
+
+} // namespace
+
+void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {
+	if (role != shell::SurfaceRole::Main) {
+		return;
+	}
+	refresh();
+	if (track_audition_) {
+		// An arrangement row's audition held: its track's type and name, as the press drew them.
+		widgets::oled::output_name(frame, frame.bounds(),
+		                           {.type_text = track_audition_->screen.type_text,
+		                            .name = track_audition_->screen.name,
+		                            .slot = 0,
+		                            .sub_slot = -1,
+		                            .name_empty = false,
+		                            .edited = true});
+		return;
+	}
+	const bind::AutomationFacts* f = facts();
+	if (const NoteEditor* notes = note_editor()) {
+		const bind::VelocityFacts* velocity = ports_ != nullptr ? ports_->velocity_facts : nullptr;
+		if (velocity == nullptr || !context_.clip) {
+			return;
+		}
+		const std::optional<services::SelectedRow> selected = selected_row();
+		const bool kit = context_.owner.source == bind::ParamSource::KitRow
+		                 || context_.owner.source == bind::ParamSource::KitAffectEntire;
+		const std::string name =
+		    folded() ? std::string{text(kit ? l10n::String::STRING_FOR_ALL_DRUMS : l10n::String::STRING_FOR_ALL_NOTES)}
+		             : velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+		std::string left;
+		std::string right;
+		if (notes->ramp) {
+			left = "L: " + std::to_string(notes->ramp->left_velocity());
+			right = "R: " + std::to_string(notes->ramp->right_velocity());
+		}
+		else {
+			// The velocity the last press drew while it is held, else the instrument's default velocity.
+			left = std::to_string(notes->shown.value_or(velocity->default_velocity(*context_.clip)));
+		}
+		views::oled::value_editor(
+		    frame, {.screen = views::oled::ValueEditor::Note{.param = text(l10n::String::STRING_FOR_VELOCITY),
+		                                                     .note = name,
+		                                                     .value = {.left = left, .right = right}}});
+		return;
+	}
+	const std::optional<project::ParamAddress> address = lane_address();
+	if (f == nullptr || !address) {
+		// A kit with no row selected and affect-entire off has no lanes: the popup asks for one.
+		const bool no_row = context_.kind == ContextKind::InstrumentClip
+		                    && context_.owner.source == bind::ParamSource::KitRow
+		                    && context_.owner.owner.kind != project::OwnerId::Kind::DRUM;
+		if (no_row) {
+			views::oled::value_editor(frame,
+			                          {.screen = views::oled::ValueEditor::SelectRow{
+			                               .text = text(l10n::String::STRING_FOR_SELECT_A_ROW_OR_AFFECT_ENTIRE)}});
+		}
+		else {
+			views::oled::value_editor(frame, {.screen = views::oled::ValueEditor::Overview{
+			                                      .text = text(l10n::String::STRING_FOR_AUTOMATION_OVERVIEW)}});
+		}
+		return;
+	}
+	const std::optional<bind::LaneFacts> lane = f->lane(*address, window());
+	if (!lane || (!lane->held && lane->shape == bind::LaneShape::CableDepth)) {
+		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum), or a cable its sound does not
+		// hold until a pad of the editor makes it. The screen stays clear. A lane only a write makes (a MIDI clip's
+		// CC) shows its starting value.
+		return;
+	}
+	// While a pad or range is held the screen and the rings stay as the scene's own input last left them, whatever
+	// writes the lane meanwhile.
+	const services::NoteEditSession* s = session();
+	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	// A press's value drawn straight while the song plays stays until the playhead changes the lane, the hold over.
+	if (press_screen_
+	    && (press_screen_->address != *address || (!held && f->shown_knob(*address) != press_screen_->playing_knob))) {
+		press_screen_.reset();
+	}
+	if (press_screen_) {
+		held_screen_ = ParamScreen{.address = *address,
+		                           .value = f->value_text(*address, press_screen_->knob, std::nullopt),
+		                           .automated = lane->automated};
+	}
+	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
+	else if (!held || !held_screen_ || held_screen_->address != *address) {
+		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
+		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so the knobs'
+		// value replaces a range's two ends. A held press's own gesture draws its screen straight instead, and leaves
+		// the rings as it set them. Under a menu its screen does not draw; the automation timer moves the rings there.
+		if (!held || !rings_by_input_) {
+			show_lane_knobs(true);
+		}
+		held_screen_ = ParamScreen{.address = *address, .value = shown_value(*address), .automated = lane->automated};
+	}
+	draw_param_screen(frame, *address, *held_screen_);
+	if (!held) {
+		held_screen_.reset();
+	}
+}
+
+void AutomationScene::draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
+                                        const ParamScreen& screen) const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return;
+	}
+	const bind::ParamLabel label = f->label(address);
+	const bool automated = screen.automated;
+	const bind::ValueText& value = screen.value;
+	views::oled::value_editor(frame,
+	                          {.screen = views::oled::ValueEditor::Param{
+	                               .name = label.name,
+	                               .status = text(automated ? l10n::String::STRING_FOR_AUTOMATION_ON
+	                                                        : l10n::String::STRING_FOR_AUTOMATION_OFF),
+	                               .value = {.left = value.left, .right = value.right.value_or(std::string{})}}});
+}
+
+void AutomationScene::leds(widgets::core::LedFrame& frame) {
+	refresh();
+	constexpr widgets::core::LedState kOn{widgets::core::LedState::Kind::On, 0, 0};
+	constexpr widgets::core::LedState kOff{widgets::core::LedState::Kind::Off, 0, 0};
+	const auto led = [](shell::ButtonId b) { return static_cast<widgets::core::LedId>(b); };
+	const bind::ParamSource source = context_.owner.source;
+	const bool instrument = context_.kind == ContextKind::InstrumentClip;
+	const bool kit = source == bind::ParamSource::KitRow || source == bind::ParamSource::KitAffectEntire;
+	(void)frame.set(led(shell::ButtonId::Synth), instrument && source == bind::ParamSource::Sound ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Kit), instrument && kit ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Back), kOff);
+	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params. The note editor's
+	// shows its fold.
+	const bind::AutomationFacts* f = facts();
+	const bool affect_entire =
+	    mode() == Mode::Note ? folded()
+	                         : context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
+	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
+	if (kit_alerting(frame.now_ms())) {
+		// SCALE refused on a kit: KIT blinks fast from the press, its phase starting there.
+		if (kit_alert_from_ms_ == frame.now_ms()) {
+			frame.restart(widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(led(shell::ButtonId::Kit), widgets::core::LedState::shared(widgets::core::BlinkRate::Fast));
+	}
+	if (track_audition_) {
+		// The auditioned track's type blinks; an audio track has no type button.
+		const std::optional<shell::ButtonId> type = type_button_of(track_audition_->kind);
+		if (type) {
+			if (frame.now_ms() == track_audition_->pressed_ms) {
+				frame.restart(widgets::core::BlinkRate::Normal);
+			}
+			(void)frame.set(led(*type), widgets::core::LedState::shared(widgets::core::BlinkRate::Normal));
+		}
+	}
+}
+
+} // namespace deluge::ui::scenes::automation

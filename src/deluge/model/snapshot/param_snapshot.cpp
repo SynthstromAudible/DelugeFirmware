@@ -50,8 +50,8 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 	// `automationChanged` (nullopt when pos is at/past effectiveLength).
 	const RegionContext& r = *region;
 	return deluge::project::setValueForRegion(frame, *doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length),
-	                                          value, r.effectiveLength, r.interpolateLeftNode, r.interpolateRightNode,
-	                                          r.recordingLinearly, r.clockActive, r.livePos,
+	                                          value, r.effectiveLength, r.interpolation.ramp_in,
+	                                          r.interpolation.ramp_out, r.recordingLinearly, r.clockActive, r.livePos,
 	                                          r.currentlyPlayingReversed);
 }
 

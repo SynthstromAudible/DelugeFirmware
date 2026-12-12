@@ -39,7 +39,8 @@ inline void set_expression(project::NoteRowAddress row, int32_t dimension, uint3
 	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
 	    params, summary, dimension, &params->params[dimension]);
 	lane->autoParam->setValuePossiblyForRegion(value, deluge::bridge::target_of(*lane, std::nullopt),
-	                                           static_cast<int32_t>(pos), static_cast<int32_t>(length));
+	                                           static_cast<int32_t>(pos), static_cast<int32_t>(length),
+	                                           deluge::project::Interpolation::step());
 }
 
 /// @return Expression dimension @p dimension's value on @p row at @p pos; 0 where the row has no expression.

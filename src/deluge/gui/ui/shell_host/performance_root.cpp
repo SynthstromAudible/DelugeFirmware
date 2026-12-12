@@ -14,7 +14,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -165,8 +165,7 @@ public:
 			break;
 		case Open::LEAVE:
 			if (in_arranger()) {
-				RootUI* const to =
-				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerView;
+				RootUI* const to = automation_on_arranger_view() ? &automation_root_view() : &arrangerView;
 				// A held track's hold goes on into the arranger, whose pad release ends it. Another view could never
 				// end it, nor does the view's exit always reach the scene there: the scene's leave runs now, ending it.
 				if (arrangerIs(to)) {
@@ -175,7 +174,13 @@ public:
 				else {
 					deluge::ui::scenes::arranger::arranger_scene().performance_left();
 				}
-				changeRootUI(to);
+				if (automation_is(to)) {
+					// Back into the arrangement context it left for the performance view.
+					open_automation_from_arranger();
+				}
+				else {
+					changeRootUI(to);
+				}
 				// A carry the view's leave did not take (the root not changed) does not wait for a later leave.
 				deluge::ui::scenes::arranger::arranger_scene().carry_ended();
 			}

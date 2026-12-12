@@ -1,0 +1,297 @@
+# The automation view on a synth clip (boot: synth clip, preset 000 RICH SAW BASS), by gesture. CLIP opens the
+# overview and a shortcut pad the editor; a single pad, a range (two pads held) and a gold knob write, with
+# interpolation on and off (SHIFT + (0,6)); pad selection mode (SHIFT + (0,7)) with a pad held and its knob; SHIFT
+# held; copy and paste (LEARN + the horizontal encoder's button, with SHIFT to paste); the overview and the editor
+# cleared (the horizontal encoder's button + BACK); the select walk through the globals, the patch cables and the
+# expression params; the select push into the sound menu and BACK. Writes take effect on the param in view, so two
+# params are automated before the walk. Every snapshot has a 1 s window (the interpolation and shortcut blinks); the
+# black encoders' first turn after a change of direction drops a detent.
+# card: content/bare.img
+# card: content/card.img
+100    snapshot boot
+600    button Clip down
+620    button Clip up
+1520   snapshot overview
+1820   pad 8 7 down
+1860   pad 8 7 up
+2760   snapshot lpf_editor
+3060   pad 4 3 down
+3100   pad 4 3 up
+4000   snapshot single_on
+4300   pad 1 5 down
+4400   pad 6 5 down
+4500   pad 6 5 up
+4600   pad 1 5 up
+5600   snapshot range_on
+5900   encoder GoldLower +4
+7000   snapshot knob_on
+7300   pad 9 1 down
+7400   encoder GoldLower +3
+8500   snapshot knob_held_on
+8800   pad 9 1 up
+9800   snapshot knob_held_on_released
+10100  encoder GoldUpper -3
+11200  snapshot knob_upper
+11500  button Shift down
+11700  pad 0 6 down
+11740  pad 0 6 up
+11900  button Shift up
+12800  snapshot interp_off
+13100  pad 5 2 down
+13140  pad 5 2 up
+14040  snapshot single_off
+14340  pad 8 6 down
+14440  pad 12 6 down
+14540  pad 12 6 up
+14640  pad 8 6 up
+15640  snapshot range_off
+15940  encoder GoldLower -5
+17040  snapshot knob_off
+17340  pad 2 0 down
+17440  encoder GoldLower +2
+18540  snapshot knob_held_off
+18840  pad 2 0 up
+19840  snapshot knob_held_off_released
+20140  button Shift down
+20340  pad 0 6 down
+20380  pad 0 6 up
+20540  button Shift up
+21440  snapshot interp_on_again
+21740  button Shift down
+22640  snapshot shift_held
+22940  button Shift up
+23940  snapshot shift_released
+24240  button Shift down
+24440  pad 0 7 down
+24480  pad 0 7 up
+24640  button Shift up
+25540  snapshot pad_selection_on
+25840  pad 4 3 down
+26840  snapshot pad_selected_held
+27140  encoder GoldLower +3
+28240  snapshot pad_selected_knob
+28540  pad 4 3 up
+29540  snapshot pad_selected_released
+29840  pad 10 5 down
+30840  snapshot pad_selected_other
+31140  encoder GoldLower -2
+32240  snapshot pad_selected_other_knob
+32540  pad 10 5 up
+33540  snapshot pad_selected_other_released
+33840  button Shift down
+34040  pad 0 7 down
+34080  pad 0 7 up
+34240  button Shift up
+35140  snapshot pad_selection_off
+35440  button Shift down
+35640  pad 8 6 down
+35680  pad 8 6 up
+35840  button Shift up
+36740  snapshot res_editor
+37040  pad 3 6 down
+37080  pad 3 6 up
+37980  snapshot res_single
+38280  pad 0 2 down
+38380  pad 7 2 down
+38480  pad 7 2 up
+38580  pad 0 2 up
+39580  snapshot res_range
+39880  button Learn down
+39980  button XEnc down
+40080  button XEnc up
+40180  button Learn up
+41180  snapshot copied
+41480  button Shift down
+41680  pad 8 7 down
+41720  pad 8 7 up
+41880  button Shift up
+42780  snapshot lpf_again
+43080  button Learn down
+43180  button Shift down
+43280  button XEnc down
+43380  button XEnc up
+43480  button Shift up
+43580  button Learn up
+44580  snapshot pasted
+44880  button XEnc down
+45080  button Back down
+45180  button Back up
+45380  snapshot cleared_popup
+45380  button XEnc up
+46380  snapshot cleared
+46680  button Shift down
+46880  pad 8 7 down
+46920  pad 8 7 up
+47080  button Shift up
+47980  snapshot walk_start
+48280  encoder Select +2
+49380  snapshot walk_0
+49680  encoder Select +1
+50780  snapshot walk_1
+51080  encoder Select +1
+52180  snapshot walk_2
+52480  encoder Select +1
+53580  snapshot walk_3
+53880  encoder Select +1
+54980  snapshot walk_4
+55280  encoder Select +1
+56380  snapshot walk_5
+56680  encoder Select +1
+57780  snapshot walk_6
+58080  encoder Select +1
+59180  snapshot walk_7
+59480  encoder Select +1
+60580  snapshot walk_8
+60880  encoder Select +1
+61980  snapshot walk_9
+62280  encoder Select +1
+63380  snapshot walk_10
+63680  encoder Select +1
+64780  snapshot walk_11
+65080  encoder Select +1
+66180  snapshot walk_12
+66480  encoder Select +1
+67580  snapshot walk_13
+67880  encoder Select +1
+68980  snapshot walk_14
+69280  encoder Select +1
+70380  snapshot walk_15
+70680  encoder Select +1
+71780  snapshot walk_16
+72080  encoder Select +1
+73180  snapshot walk_17
+73480  encoder Select +1
+74580  snapshot walk_18
+74880  encoder Select +1
+75980  snapshot walk_19
+76280  encoder Select +1
+77380  snapshot walk_20
+77680  encoder Select +1
+78780  snapshot walk_21
+79080  encoder Select +1
+80180  snapshot walk_22
+80480  encoder Select +1
+81580  snapshot walk_23
+81880  encoder Select +1
+82980  snapshot walk_24
+83280  encoder Select +1
+84380  snapshot walk_25
+84680  encoder Select +1
+85780  snapshot walk_26
+86080  encoder Select +1
+87180  snapshot walk_27
+87480  encoder Select +1
+88580  snapshot walk_28
+88880  encoder Select +1
+89980  snapshot walk_29
+90280  encoder Select +1
+91380  snapshot walk_30
+91680  encoder Select +1
+92780  snapshot walk_31
+93080  encoder Select +1
+94180  snapshot walk_32
+94480  encoder Select +1
+95580  snapshot walk_33
+95880  encoder Select +1
+96980  snapshot walk_34
+97280  encoder Select +1
+98380  snapshot walk_35
+98680  encoder Select +1
+99780  snapshot walk_36
+100080 encoder Select +1
+101180 snapshot walk_37
+101480 encoder Select +1
+102580 snapshot walk_38
+102880 encoder Select +1
+103980 snapshot walk_39
+104280 encoder Select +1
+105380 snapshot walk_40
+105680 encoder Select +1
+106780 snapshot walk_41
+107080 encoder Select +1
+108180 snapshot walk_42
+108480 encoder Select +1
+109580 snapshot walk_43
+109880 encoder Select +1
+110980 snapshot walk_44
+111280 encoder Select +1
+112380 snapshot walk_45
+112680 encoder Select +1
+113780 snapshot walk_46
+114080 encoder Select +1
+115180 snapshot walk_47
+115480 encoder Select +1
+116580 snapshot walk_48
+116880 encoder Select +1
+117980 snapshot walk_49
+118280 encoder Select +1
+119380 snapshot walk_50
+119680 encoder Select +1
+120780 snapshot walk_51
+121080 encoder Select +1
+122180 snapshot walk_52
+122480 encoder Select +1
+123580 snapshot walk_53
+123880 encoder Select +1
+124980 snapshot walk_54
+125280 encoder Select +1
+126380 snapshot walk_55
+126680 encoder Select +1
+127780 snapshot walk_56
+128080 encoder Select +1
+129180 snapshot walk_57
+129480 encoder Select +1
+130580 snapshot walk_58
+130880 encoder Select +1
+131980 snapshot walk_59
+132280 encoder Select -1
+133380 snapshot walk_back_0
+133680 encoder Select -1
+134780 snapshot walk_back_1
+135080 encoder Select -1
+136180 snapshot walk_back_2
+136480 encoder Select -1
+137580 snapshot walk_back_3
+137880 encoder Select -1
+138980 snapshot walk_back_4
+139280 encoder Select +3
+140380 snapshot fast_0
+140680 encoder Select +3
+141780 snapshot fast_1
+142080 encoder Select +3
+143180 snapshot fast_2
+143480 encoder Select +3
+144580 snapshot fast_3
+144880 encoder Select +3
+145980 snapshot fast_4
+146280 encoder Select +3
+147380 snapshot fast_5
+147680 encoder Select -3
+148780 snapshot fast_back_0
+149080 encoder Select -3
+150180 snapshot fast_back_1
+150480 encoder Select -3
+151580 snapshot fast_back_2
+151880 button SelectEnc down
+151980 button SelectEnc up
+152880 snapshot menu
+153180 button Back down
+153280 button Back up
+154180 snapshot menu_back
+154480 button Back down
+154580 button Back up
+155480 snapshot menu_back2
+155780 button Shift down
+155980 button Clip down
+156080 button Clip up
+156180 button Shift up
+157080 snapshot overview_again
+157380 button XEnc down
+157580 button Back down
+157680 button Back up
+157880 snapshot overview_cleared_popup
+157880 button XEnc up
+158880 snapshot overview_cleared
+159180 button Clip down
+159200 button Clip up
+160100 snapshot clip_view

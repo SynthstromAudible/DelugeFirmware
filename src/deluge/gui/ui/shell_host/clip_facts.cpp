@@ -1,14 +1,74 @@
+#include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
+#include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/drum/drum.h"
+#include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "music/utils.h"
 #include "playback/playback_handler.h"
+#include "util/note_editor_open.h"
+#include "util/sound_menu_open.h"
 
 namespace deluge::gui::shell_host {
 namespace {
+
+using deluge::ui::scenes::bind::PadColour;
+
+PadColour pad_colour(RGB c) {
+	return PadColour{.r = c.r, .g = c.g, .b = c.b};
+}
+
+/// @brief The sidebar's facts of @p clip, as `InstrumentClipView::drawMuteSquare` and `drawAuditionSquare` read them.
+deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
+	const bool kit = clip.output->type == OutputType::KIT;
+	const bool selecting_ranges = deluge::gui::ui::rangeDependentMenuOpen();
+	deluge::ui::scenes::bind::ClipSidebarFact out{
+	    .kit = kit,
+	    .affect_entire_hides_drum =
+	        kit && clip.affectEntire && getCurrentUI()->getUIContextType() != UIType::INSTRUMENT_CLIP,
+	    .scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED,
+	    .selecting_ranges = selecting_ranges,
+	    .note_row_editor = deluge::gui::ui::noteRowEditorOpen(),
+	    .active = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE)),
+	    .muted = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)),
+	};
+	const deluge::music::MusicalKey& key = currentSong->project.scale.key;
+	const Drum* const selected = kit ? static_cast<Kit*>(clip.output)->selected_drum() : nullptr;
+	for (size_t y = 0; y < out.rows.size(); ++y) {
+		const auto display_y = static_cast<int32_t>(y);
+		NoteRow* row = clip.getNoteRowOnScreen(display_y, currentSong);
+		const int32_t pitch = clip.getYNoteFromYDisplay(display_y, currentSong);
+		Drum* const drum = row != nullptr ? row->drum : nullptr;
+		out.rows[y] = {
+		    .has_row = row != nullptr,
+		    .muted = row != nullptr && row->muted(),
+		    .colour =
+		        pad_colour(clip.getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(&clip) : int8_t{0})),
+		    .root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote),
+		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
+		                          && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
+		    .selected_drum = kit && drum != nullptr && drum == selected,
+		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
+		    .mute_learn_held = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr
+		                       && &drum->muteMIDICommand == view.learnedThing,
+		    .input_learned = kit ? drum != nullptr && drum->midiInput.containsSomething()
+		                         : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
+		    .input_learn_held = view.thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT
+		                        || (view.thingPressedForMidiLearn == MidiLearn::DRUM_INPUT && drum != nullptr
+		                            && &drum->midiInput == view.learnedThing),
+		    .within_range = selecting_ranges && deluge::gui::ui::noteWithinCurrentRange(pitch),
+		};
+	}
+	return out;
+}
 
 /// The clip facts, answered from the running app: each clip is found by its id in the current song.
 class HostClipFacts final : public deluge::ui::scenes::bind::ClipFacts {
@@ -74,6 +134,14 @@ public:
 		                                                .x_zoom = view.xZoom[NAVIGATION_CLIP],
 		                                                .triplets_on = view.tripletsOn,
 		                                                .triplets_level = view.tripletsLevel};
+	}
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebarFact>
+	clip_sidebar(project::ClipAddress clip) const override {
+		::Clip* found = currentSong != nullptr ? currentSong->clipForId(clip.clip_id) : nullptr;
+		if (found == nullptr || found->type != ClipType::INSTRUMENT || found->output == nullptr) {
+			return std::nullopt;
+		}
+		return sidebar_of(*static_cast<InstrumentClip*>(found));
 	}
 };
 

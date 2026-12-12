@@ -17,7 +17,6 @@
 
 #include "modulation/params/param_set.h"
 #include "deluge/model/settings/runtime_feature_settings.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"

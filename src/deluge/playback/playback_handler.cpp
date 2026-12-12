@@ -25,7 +25,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -272,7 +272,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 		bool isArrangerView =
 		    arrangerIs(rootUI)
 		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (rootUI == &automationView && automationView.onArrangerView);
+		    || (automation_is(rootUI) && automation_on_arranger_view());
 
 		bool isRestartShortcutPressed =
 		    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
@@ -406,7 +406,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 		bool isArrangerView =
 		    arrangerRoot
 		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		    || (rootUI == &automationView && automationView.onArrangerView);
+		    || (automation_is(rootUI) && automation_on_arranger_view());
 
 		// second priority - if we're holding pad in arranger, play from that pad
 		isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();

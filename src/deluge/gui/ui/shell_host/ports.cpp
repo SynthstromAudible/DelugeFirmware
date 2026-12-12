@@ -5,12 +5,14 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/views/arranger_root.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
@@ -80,13 +82,31 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .arrangement_edits = &gui::shell_host::arrangement_edits(),
 	    .track_audition = &gui::shell_host::track_audition(),
 	    .note_session = &gui::ui::shared_note_edit_session(),
+	    .automation = &gui::shell_host::automation_facts(),
+	    .automation_selection = &gui::shell_host::automation_selection(),
+	    .automation_edits = &gui::shell_host::automation_edits(),
+	    .automation_arrangement = &gui::shell_host::automation_arrangement(),
+	    .velocity_facts = &gui::shell_host::velocity_facts(),
+	    .velocity_edits = &gui::shell_host::velocity_edits(),
+	    .note_holds = &gui::shell_host::note_holds(),
 	    .follow = &gui::shared_arrangement_follow(),
+	    .record_arming = &gui::shell_host::shared_record_arming(),
+	    .automation_leaves = &gui::shell_host::automation_leaves(),
+	    .scale_button = &gui::shell_host::scale_button(),
 	};
 	return ports;
 }
 
+deluge::ui::scenes::services::RecordArming& shared_record_arming() {
+	// Only the UI tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to
+	// all zeros there, its first state with no hook.
+	PLACE_SDRAM_BSS static deluge::ui::scenes::services::RecordArming arming;
+	return arming;
+}
+
 void install_scene_ports() {
 	const deluge::ui::scenes::bind::Ports& ports = deluge::gui::shell_host::host_ports();
+	shared_record_arming().set_change_hook(&arrangerArmingModeFollows);
 	deluge::ui::scenes::overlay::count_in_scene().set_transport(ports.transport);
 	deluge::ui::scenes::overlay::screensaver_scene().set_device(ports.device);
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);
@@ -95,6 +115,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports);
 	deluge::ui::scenes::session::session_scene().set_ports(&ports);
 	deluge::ui::scenes::arranger::arranger_scene().set_ports(&ports);
+	deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

@@ -118,6 +118,8 @@ public:
 	[[nodiscard]] std::optional<NoteSurface> audition_owner(uint8_t y) const;
 	void end_auditions();
 	[[nodiscard]] std::bitset<kNoteRowsOnScreen> auditioned_rows() const;
+	/// @brief The row @p y's held audition named; none where no audition is held on @p y.
+	[[nodiscard]] std::optional<project::RowAddress> auditioned_row(uint8_t y) const;
 	[[nodiscard]] bool auditioning() const;
 	/// @brief Select @p row at @p y without an audition (a scroll that follows the drum, a drum change).
 	void select_row(uint8_t y, project::RowAddress row);
@@ -177,6 +179,7 @@ private:
 	std::optional<uint32_t> horizontal_released_ms_{};
 	std::bitset<kNoteRowsOnScreen> auditioned_{};
 	std::array<std::optional<NoteSurface>, kNoteRowsOnScreen> audition_owner_{};
+	std::array<std::optional<project::RowAddress>, kNoteRowsOnScreen> audition_row_{};
 	std::optional<SelectedRow> selected_{};
 	std::array<std::optional<uint8_t>, kNoteRowsOnScreen> row_velocity_{};
 	bool silent_ = false;

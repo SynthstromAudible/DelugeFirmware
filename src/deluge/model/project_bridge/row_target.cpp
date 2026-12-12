@@ -33,4 +33,13 @@ std::optional<RowTarget> row_target(::Song& song, project::NoteRowAddress addres
 	return RowTarget{.clip = clip, .row = row, .index = index, .y = clip->getNoteRowId(row, index), .address = address};
 }
 
+int32_t loop_length_of(const ::Clip& clip, const ::NoteRow& row) {
+	const int32_t own = row.loopLengthIfIndependent();
+	return own != 0 ? own : clip.loopLength();
+}
+
+int32_t loop_length_of(const RowTarget& target) {
+	return loop_length_of(*target.clip, *target.row);
+}
+
 } // namespace deluge::bridge

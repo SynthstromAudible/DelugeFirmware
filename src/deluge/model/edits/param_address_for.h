@@ -17,7 +17,9 @@ struct LaneTarget;
 
 namespace deluge::project {
 struct DocAutoParam;
-}
+struct DocParamManager;
+class Song;
+} // namespace deluge::project
 
 namespace deluge::edits {
 
@@ -60,6 +62,10 @@ std::optional<deluge::project::ParamAddress> addressFor(const deluge::bridge::La
 deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam& modelStack);
 /// @brief As relocateAndResolve(stack), for @p lane: no stack built.
 deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarget& lane);
+/// @brief The param manager the project tree holds for @p address's owner, where a collection of it relocated its store
+/// there; nullptr where it holds none (nothing made).
+deluge::project::DocParamManager* tree_manager_at(deluge::project::Song& proj,
+                                                  const deluge::project::ParamAddress& address);
 
 #if ALPHA_OR_BETA_VERSION
 // How many times doc() has fallen through to the paramCollection engine fallback. Invariant once every owner is

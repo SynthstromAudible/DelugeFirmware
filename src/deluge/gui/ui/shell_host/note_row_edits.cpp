@@ -545,6 +545,11 @@ public:
 		(void)views::clip_scroll_rows(rows);
 	}
 
+	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.
+	void shift_colour(project::RowAddress row, int32_t offset) override {
+		(void)views::clip_shift_row_colour(row, offset);
+	}
+
 private:
 	TurnRun euclidean_run_{};
 	TurnRun repeat_run_{};

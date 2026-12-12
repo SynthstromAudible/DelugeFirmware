@@ -72,6 +72,10 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	return setupModelStackWithTimelineCounter(memory, &song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 }
 
+::ModelStackWithNoteRow* row_stack_on_screen(void* memory, ::Song& song, ::InstrumentClip& clip, int32_t y) {
+	return clip.getNoteRowOnScreen(y, setupModelStackWithTimelineCounter(memory, &song, &clip));
+}
+
 ::InstrumentClip* lane_clip(::Song& song, ::Kit& kit) {
 	::Clip* current = song.getCurrentClip();
 	if (current != nullptr && current->output == &kit && current->type == ClipType::INSTRUMENT) {

@@ -1,6 +1,6 @@
 /// @file
 /// @brief The host's `NoteClipboard` and the pattern files: the clipboard is held here, one copy for the clip view's
-///        gestures, the scenes, the pattern browsers' write and read, and the automation editor. A copy reads the
+///        gestures, the scenes and the pattern browsers' write and read. A copy reads the
 ///        clip's rows as the clip view shows them; a paste resolves each copied row to the row it lands on by address
 ///        and writes it with `PasteNoteRow`, after `ClearArea` (or a drum's `ClearRowArea`) when it overwrites; an
 ///        automation paste is `PasteParamAutomation`. A pattern file is the notes clipboard written out, in the form
@@ -14,6 +14,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
@@ -392,38 +393,10 @@ public:
 		return Error::NONE;
 	}
 
-	/// @brief The automation editor's copy, into its own clipboard.
-	void copy_editor_lane(std::optional<project::ParamAddress> lane, int32_t start, int32_t end) {
-		editor_.forget();
-		if (start == end) {
-			return;
-		}
-		(void)copy_lane(editor_, lane ? bridge::lane_exact(*currentSong, *lane) : std::nullopt, start, end);
-	}
-
-	/// @brief The automation editor's paste, from its own clipboard.
-	bool paste_editor_lane(std::optional<project::ParamAddress> lane, int32_t start, int32_t end) {
-		if (!editor_.holds()) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE));
-			return false;
-		}
-		if (end == start) {
-			return false;
-		}
-		if (!lane) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
-			return false;
-		}
-		(void)paste_lane(editor_, *lane, start, end, edits::SetParamValue::Resolve::EXACT);
-		pasted_automation();
-		return true;
-	}
-
 	/// @brief Every clipboard emptied.
 	void forget() {
 		notes_ = {};
 		knob_.forget();
-		editor_.forget();
 	}
 
 private:
@@ -677,8 +650,7 @@ private:
 	}
 
 	CopiedNotes notes_;
-	AutomationClip knob_;   ///< the clip view's knobs' automation
-	AutomationClip editor_; ///< the automation view's editor's automation
+	AutomationClip knob_; ///< the clip view's knobs' automation
 };
 
 /// @brief The host's clipboard.
@@ -761,16 +733,9 @@ void clear_for_pattern(bool selected_drum_only) {
 	}
 }
 
-void copy_lane_automation(std::optional<project::ParamAddress> lane, int32_t start, int32_t end) {
-	host().copy_editor_lane(lane, start, end);
-}
-
-bool paste_lane_automation(std::optional<project::ParamAddress> lane, int32_t start, int32_t end) {
-	return host().paste_editor_lane(lane, start, end);
-}
-
 void forget_note_clipboard() {
 	host().forget();
+	forget_automation_clipboard();
 }
 
 } // namespace deluge::gui::shell_host

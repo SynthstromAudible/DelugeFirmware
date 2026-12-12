@@ -196,7 +196,8 @@ struct KnobRig {
 			if (const std::optional<deluge::bridge::LaneTarget> lane =
 			        midi->learnedLaneFor(*f.song, key(*clip), cc, true);
 			    lane && lane->auto_param != nullptr) {
-				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2);
+				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
+				                                                  deluge::project::Interpolation::step());
 			}
 		}
 		actionLogger.deleteAllLogs();

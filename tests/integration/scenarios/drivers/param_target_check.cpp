@@ -28,7 +28,7 @@
 #include "arp/params.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_view.h"
+#include "gui/ui/shell_automation_glue.h"
 #include "host/chains/params.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
@@ -403,7 +403,7 @@ void checkDx7Automation(Checker& check) {
 	namespace ip = deluge::instruments::classic::param;
 	using deluge::instruments::classic::SynthMode;
 	const auto offered = [](SynthMode mode, deluge::plugin::ParamId id) {
-		return automationTargetFor(mode, deluge::project::engine_target(id.value));
+		return deluge::gui::ui::automation_offered(mode, deluge::project::engine_target(id.value));
 	};
 	const std::pair<deluge::plugin::ParamId, deluge::plugin::ParamId> kStandsFor[] = {
 	    {ip::kOscAVolume, ip::kDx7Level}, {ip::kOscAPhaseWidth, ip::kDx7AmpMod}, {ip::kOscAPitch, ip::kDx7Pitch}};
@@ -434,55 +434,6 @@ void checkDx7Automation(Checker& check) {
 			check.fail("DX7 automation offers a parked param", static_cast<int>(parked.value), 0, 0);
 		}
 	}
-}
-
-/// A MIDI clip's automation overview shows, at each sound shortcut, the CC MIDI follow maps to that param in a sound's
-/// map, and none when the sound map has none; the expression shortcuts show their pseudo-CCs.
-void checkMIDICCShortcuts(Checker& check) {
-	MidiFollow follow;
-	auto expect = [&](const char* what) {
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				uint32_t expected = deluge::modulation::params::kNoParamID;
-				if (const auto& cell = deluge::modulation::params::kSoundParamShortcuts[x][y]) {
-					RuntimeParam param = *deluge::bridge::runtimeParamOf(OwnerPlugin::INSTRUMENT, *cell);
-					uint8_t cc = MIDI_CC_NONE;
-					if (param.kind == params::Kind::Patched) {
-						cc = follow.soundParamToCC[cell->id.value]; // the sound map is keyed by id
-					}
-					else if (param.kind == params::Kind::UnpatchedSound) {
-						cc = follow.soundParamToCC[params::UNPATCHED_START + param.index];
-					}
-					else if (param.kind == params::Kind::Arp) {
-						cc = follow.soundArpParamToCC[param.index];
-					}
-					if (cc != MIDI_CC_NONE) {
-						expected = cc;
-					}
-				}
-				if (x == 14 && y == 7) {
-					expected = CC_NUMBER_PITCH_BEND;
-				}
-				else if (x == 15 && y == 0) {
-					expected = CC_NUMBER_AFTERTOUCH;
-				}
-				else if (x == 15 && y == 7) {
-					expected = CC_NUMBER_Y_AXIS;
-				}
-				const uint32_t shown = automationMIDICCShortcut(follow, x, y);
-				if (shown != expected) {
-					check.fail(what, x * kDisplayHeight + y, static_cast<int>(shown), static_cast<int>(expected));
-				}
-			}
-		}
-	};
-	expect("MIDI CC shortcut, default mappings");
-	// A patched param the sound map leaves unmapped (the master level, at 6,0) has no CC; nor does portamento (7,0),
-	// whose unpatched index is the global map's mod FX rate.
-	follow.soundParamToCC[deluge::instruments::classic::param::kVolumePostFX.value] = MIDI_CC_NONE;
-	expect("MIDI CC shortcut, patched param unmapped");
-	follow.soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_PORTAMENTO] = MIDI_CC_NONE;
-	expect("MIDI CC shortcut, portamento unmapped");
 }
 
 /// A CC, or -1 for none.
@@ -768,7 +719,6 @@ int param_target_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	checkEditIds(check);
 	checkReads(check);
 	checkShortcutsAndOrders(check);
-	checkMIDICCShortcuts(check);
 	checkDx7Automation(check);
 	checkMidiFollow(check);
 	checkPerformanceTables(check);

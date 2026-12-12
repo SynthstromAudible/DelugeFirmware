@@ -5,6 +5,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/clear_clip.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/resize_audio_clip.h"
 #include "model/edits/reversible_edit.h"
@@ -93,6 +94,24 @@ public:
 			return false;
 		}
 		resize_action_ = edit.lengthAction();
+		resize_clip_ = clip;
+		return true;
+	}
+
+	bool resize_clip(project::ClipAddress clip, int32_t new_length) override {
+		resize_action_ = nullptr;
+		if (currentSong == nullptr || currentSong->clipForId(clip.clip_id) == nullptr || new_length <= 0
+		    || new_length > static_cast<int32_t>(kMaxSequenceLength)) {
+			return false;
+		}
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::SetClipLength edit{clip, static_cast<uint32_t>(new_length)};
+		::Action* step = nullptr;
+		if (edits::apply_clip_length(ctx, edit, project::ClipId{clip.clip_id}, static_cast<uint32_t>(new_length), &step)
+		    != Error::NONE) {
+			return false;
+		}
+		resize_action_ = step;
 		resize_clip_ = clip;
 		return true;
 	}

@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "io/debug/log.h"
@@ -452,9 +451,9 @@ bool use_float_interpolation(const bridge::LaneTarget& lane) {
 }
 
 void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value, int32_t pos, int32_t length,
-                                   bool mayDeleteNodesInLinearRun) {
+                                   project::Interpolation interpolation, bool mayDeleteNodesInLinearRun) {
 	if (length && lane.timeline != nullptr) {
-		set_value_for_region(lane, pos, length, value);
+		set_value_for_region(lane, pos, length, value, interpolation);
 	}
 	else {
 		set_current_value_from_user(lane, value, true, -1, mayDeleteNodesInLinearRun);
@@ -498,7 +497,7 @@ void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int
 }
 
 void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t length, int32_t value,
-                          ActionType actionType) {
+                          project::Interpolation interpolation, ActionType actionType) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
 	auto& nodesRef = doc.nodes;
@@ -551,23 +550,14 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 		nodesRef.testSequentiality("E441");
 #endif
 
-		// automation interpolation
-		// when this feature is enabled, interpolation is enforced on manual automation editing in the automation
-		// instrument clip view
-
 		const bool clockActive = playbackHandler.isEitherClockActive();
 		bool inRegionNow = false;
 		{
 			// The region's first index is compared with the playhead's below: one section, so a render-side record
 			// write cannot move the nodes between them.
 			AudioExcludedSection section;
-			if (getRootUI() == &automationView) {
-				firstI = homogenize_region(lane, pos, length, value, automationView.interpolationBefore,
-				                           automationView.interpolationAfter, effectiveLength, false);
-			}
-			else {
-				firstI = homogenize_region(lane, pos, length, value, false, false, effectiveLength, false);
-			}
+			firstI = homogenize_region(lane, pos, length, value, interpolation.ramp_in, interpolation.ramp_out,
+			                           effectiveLength, false);
 
 			if (firstI == -1) {
 				return;

@@ -41,12 +41,15 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/clip_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/edit_guard.h"
 
 #include <atomic>
 #include <initializer_list>
@@ -509,6 +512,79 @@ std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAdd
 	return paramInHolding(ownerOrBackedHolding(song, address), address, false, false);
 }
 
+bool expression_set_missing(::Song& song, const project::ParamAddress& address) {
+	if (address.space != project::ParamSpace::EXPRESSION) {
+		return false;
+	}
+	const Holding holding = ownerOrBackedHolding(song, address);
+	if (!holding.found()
+	    || (holding.holder != Holder::MIDI_CLIP && holding.holder != Holder::SOUND
+	        && holding.holder != Holder::NOTE_CLIP)) {
+		return false;
+	}
+	const ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
+	return summary == nullptr || summary->paramCollection == nullptr;
+}
+
+namespace {
+
+/// The player of @p timeline, an instrument clip its instrument plays, bound to it again: the sets it plays then
+/// include one the clip has just made.
+void bind_clip_player(::TimelineCounter* timeline) {
+	auto* const clip = static_cast<::Clip*>(timeline);
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+		return;
+	}
+	auto* const instrument_clip = static_cast<::InstrumentClip*>(clip);
+	players::ClipPlayer& player = static_cast<::Instrument*>(clip->output)->clip_player();
+	if (player.clip() == instrument_clip) {
+		player.bind(instrument_clip);
+	}
+}
+
+} // namespace
+
+std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held,
+                                                  std::optional<BendRanges> made) {
+	if (address.space != project::ParamSpace::EXPRESSION) {
+		return std::nullopt;
+	}
+	const Holding holding = ownerOrBackedHolding(song, address);
+	if (!holding.found()
+	    || (holding.holder != Holder::MIDI_CLIP && holding.holder != Holder::SOUND
+	        && holding.holder != Holder::NOTE_CLIP)) {
+		return std::nullopt;
+	}
+	ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
+	const bool before = summary->paramCollection != nullptr;
+	const auto ranges_now = [&]() {
+		const auto* const set = static_cast<const ExpressionParamSet*>(summary->paramCollection);
+		return set == nullptr ? BendRanges{}
+		                      : BendRanges{set->bendRange(BEND_RANGE_MAIN), set->bendRange(BEND_RANGE_FINGER_LEVEL)};
+	};
+	if (held && !before) {
+		if (!holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
+			return std::nullopt;
+		}
+		// The player of the clip takes the set now, before the edit's writes (a redo's included): it then plays them at
+		// once, as `main`'s `AutoParam::setValueForRegion` sets the lane's value, where a bind left to the next block
+		// would drop them and start the set at the clip's position.
+		bind_clip_player(holding.timeline);
+	}
+	if (!held && before && !summary->containsAutomation() && (!made || *made == ranges_now())) {
+		holding.manager->dropExpressionParamSet();
+		// The store the set moved into the project tree on its first touch goes with it: a set made again later
+		// relocates its own.
+		if (project::DocParamManager* const tree = edits::tree_manager_at(song.project, address)) {
+			if (std::optional<project::DocParamSet>* const store = storeFor(*tree, params::Kind::Expression)) {
+				project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+				store->reset();
+			}
+		}
+	}
+	return ExpressionHold{.before = before, .ranges = ranges_now()};
+}
+
 project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {
 	const std::optional<LaneTarget> lane = lane_exact_found(song, address);
 	return lane && lane->auto_param != nullptr ? doc_of(*lane) : nullptr;
@@ -619,11 +695,15 @@ bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin) {
 	return true;
 }
 
-bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos) {
+bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos, GrabFrom from) {
 	// A held pad's region is a clip's (or the song's): an arranger row's backup has no position to grab from.
 	const Holding found = holdingAt(song, followingTake(song, owner));
-	// `View::setModRegion` grabs only where the owner holds its main params.
-	if (!found.found() || !found.manager->containsAnyMainParamCollections()) {
+	if (!found.found()) {
+		return false;
+	}
+	const bool holds = from == GrabFrom::MAIN_PARAMS ? found.manager->containsAnyMainParamCollections()
+	                                                 : found.manager->containsAnyParamCollectionsIncludingExpression();
+	if (!holds) {
 		return false;
 	}
 	// The lanes' cursors are the render's: grabbed with the render held off; the collections' grab takes the stack

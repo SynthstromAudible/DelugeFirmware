@@ -17,7 +17,7 @@
 
 #include "processing/sound/sound_drum.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "mem_functions.h"
@@ -185,7 +185,7 @@ void SoundDrum::choke(ModelStackWithSoundFlags* modelStack) {
 	if (config().voicing.polyphony == PolyphonyMode::Choke) {
 
 		// Don't choke it if it's auditioned
-		if ((getRootUI() == &instrumentClipView || getRootUI() == &automationView)
+		if ((getRootUI() == &instrumentClipView || automation_is(getRootUI()))
 		    && instrumentClipView.isDrumAuditioned(this)) {
 			return;
 		}

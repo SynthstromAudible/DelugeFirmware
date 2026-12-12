@@ -140,6 +140,7 @@ void NoteEditSession::audition_press(uint8_t y, project::RowAddress row) {
 	}
 	auditioned_.set(y);
 	audition_owner_[y] = root_;
+	audition_row_[y] = row;
 	selected_ = SelectedRow{.y = y, .row = row};
 }
 
@@ -149,6 +150,7 @@ void NoteEditSession::audition_release(uint8_t y) {
 	}
 	auditioned_.reset(y);
 	audition_owner_[y].reset();
+	audition_row_[y].reset();
 }
 
 std::optional<NoteSurface> NoteEditSession::audition_owner(uint8_t y) const {
@@ -158,10 +160,15 @@ std::optional<NoteSurface> NoteEditSession::audition_owner(uint8_t y) const {
 void NoteEditSession::end_auditions() {
 	auditioned_.reset();
 	audition_owner_.fill(std::nullopt);
+	audition_row_.fill(std::nullopt);
 }
 
 std::bitset<kNoteRowsOnScreen> NoteEditSession::auditioned_rows() const {
 	return auditioned_;
+}
+
+std::optional<project::RowAddress> NoteEditSession::auditioned_row(uint8_t y) const {
+	return y < kNoteRowsOnScreen ? audition_row_[y] : std::nullopt;
 }
 
 bool NoteEditSession::auditioning() const {

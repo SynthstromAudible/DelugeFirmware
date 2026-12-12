@@ -182,6 +182,11 @@ deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Son
 }
 } // namespace
 
+deluge::project::DocParamManager* tree_manager_at(deluge::project::Song& proj,
+                                                  const deluge::project::ParamAddress& address) {
+	return existingManagerForAddress(proj, address);
+}
+
 deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarget& lane) {
 	if (lane.song == nullptr) {
 		return nullptr;

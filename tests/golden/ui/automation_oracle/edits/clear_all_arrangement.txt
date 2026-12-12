@@ -1,0 +1,4 @@
+lanes: | sel song=- c0=- c1=- | type=P undo=2 redo=0 last=19
+popup 16th-notes
+popup Automation cleared
+cancel

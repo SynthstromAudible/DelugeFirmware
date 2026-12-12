@@ -677,7 +677,8 @@ void regionOutsideEditCase(InstrumentClip* clip, ModelStackWithAutoParam* lane) 
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(300000000, deluge::bridge::target_of(*lane, std::nullopt),
 	                                                      true, len / 8, true, false);
-	lane->autoParam->setValueForRegion(len / 2, len / 8, -400000000, deluge::bridge::target_of(*lane, std::nullopt));
+	lane->autoParam->setValueForRegion(len / 2, len / 8, -400000000, deluge::bridge::target_of(*lane, std::nullopt),
+	                                   deluge::project::Interpolation::step());
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
 	const bool kept = valueAt(lane, len / 8, len) == 300000000 && valueAt(lane, len / 2 + len / 16, len) == -400000000

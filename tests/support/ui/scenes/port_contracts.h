@@ -96,7 +96,8 @@ namespace deluge::ui::scenes::bind::contract {
 [[nodiscard]] inline bool unknown_clip_is_silent(const ClipFacts& clips, project::ClipAddress nowhere) {
 	const std::pair<int64_t, int64_t> nothing{0, 0};
 	return !clips.audio_clip(nowhere).has_value() && !clips.clip_playing(nowhere)
-	       && !clips.clip_recording_linearly(nowhere) && clips.audio_clip_samples(nowhere, 0, 1) == nothing;
+	       && !clips.clip_recording_linearly(nowhere) && clips.audio_clip_samples(nowhere, 0, 1) == nothing
+	       && !clips.clip_sidebar(nowhere).has_value();
 }
 
 /// @brief A chain no song holds has no effects.
@@ -109,7 +110,7 @@ namespace deluge::ui::scenes::bind::contract {
 [[nodiscard]] inline bool unknown_clip_is_refused(ClipWrites& writes, project::ClipAddress nowhere) {
 	return !writes.recolour_clip(nowhere, 1) && !writes.clear_clip(nowhere, true, true)
 	       && !writes.move_audio_clip_marker(nowhere, "endSamplePos", 1)
-	       && !writes.resize_audio_clip(nowhere, ResizeKind::NO_STRETCH, 96, 192);
+	       && !writes.resize_audio_clip(nowhere, ResizeKind::NO_STRETCH, 96, 192) && !writes.resize_clip(nowhere, 96);
 }
 
 /// @brief Every sound edit on a sound no song holds is refused. A fake that accepts everything is set to refuse first.

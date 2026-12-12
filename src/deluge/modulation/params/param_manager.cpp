@@ -438,6 +438,18 @@ bool ParamManager::ensureExpressionParamSetExists(bool forDrum) {
 	return true;
 }
 
+void ParamManager::dropExpressionParamSet() {
+	const int32_t offset = getExpressionParamSetOffset();
+	ParamCollection* const set = summaries[offset].paramCollection;
+	if (set == nullptr) {
+		return;
+	}
+	// Its destructor tells the players the set is gone, as ensureExpressionParamSetExists() told them it came
+	set->~ParamCollection();
+	delugeDealloc(set);
+	summaries[offset] = {0};
+}
+
 ExpressionParamSet* ParamManager::getOrCreateExpressionParamSet(bool forDrum) {
 	if (!ensureExpressionParamSetExists(forDrum)) {
 		return nullptr;

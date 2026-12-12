@@ -9,6 +9,7 @@
 
 #include "cppspec.hpp"
 
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -50,7 +51,9 @@ struct RecordingScreen final : bind::ClipScreen {
 	bool open_preset_load(TrackKind k) override {
 		return log.add("preset_load:" + std::to_string(static_cast<int>(k))), true;
 	}
-	bool open_menu() override { return log.add("menu"), true; }
+	bool open_menu(bind::MenuOpening opening) override {
+		return log.add(std::format("menu:{}{}", opening.arrangement ? 1 : 0, opening.note_editor ? 1 : 0)), true;
+	}
 	void clear_clip() override { log.add("clear"); }
 	void navigate_presets(int8_t offset) override { log.add("presets:" + std::to_string(offset)); }
 	[[nodiscard]] bool selecting_midi_cc() const override { return selecting; }
@@ -177,7 +180,7 @@ describe clip_controls("services::ClipControls, the instrument clip screen's min
 	it("opens the menu on SELECT without SHIFT, and leaves SHIFT + SELECT to others", _ {
 		Rig r;
 		expect(r.press(ButtonId::SelectEnc)).to_equal(true);
-		expect(r.calls()).to_equal(std::string{"menu "});
+		expect(r.calls()).to_equal(std::string{"menu:00 "});
 		Rig s;
 		expect(s.press(ButtonId::SelectEnc, true)).to_equal(false);
 		Rig busy;

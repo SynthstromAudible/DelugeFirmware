@@ -25,6 +25,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -35,42 +36,247 @@
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstdint>
 #include <utility>
 
 namespace deluge::gui::ui {
 
 /// @brief What a root view answers about itself when legacy code asks it, which its scene cannot: the legacy view's
-///        own answers.
+///        own constant answers. An answer that depends on what the view shows, and a step of the view's own beside
+///        the shared ones, is a hook on its hooks type instead (`RootHooks`).
 struct RootViewTraits {
 	/// What `getUIType()` answers, which legacy code compares.
 	UIType type;
-	/// What the gold knobs edit while the view is the root (`getUIModControllableContext`).
+	/// What the gold knobs edit while the view is the root (`getUIModControllableContext`), unless `knobs_now`.
 	UIModControllableContext knobs = UIModControllableContext::NONE;
-	/// Whether the view is a clip screen: `toClipMinder()` answers its own `ClipMinder`, which is what
-	/// `rootUIIsClipMinderScreen()` and the clip-screen arms of the menus, knobs and undo ask.
+	/// Whether the view is a clip screen, unless `clip_minder_now`: `toClipMinder()` answers its own `ClipMinder`,
+	/// which is what `rootUIIsClipMinderScreen()` and the clip-screen arms of the menus, knobs and undo ask.
 	bool clip_minder = false;
 	/// `supportsTriplets()`.
 	bool triplets = true;
-	/// `getUIContextType()`, when the view answers it otherwise than its own type (the performance view: the session
-	/// or the arranger it was entered from); null for its type.
-	UIType (*context_type)() = nullptr;
-	/// The view's own half of a gold knob's turn, after `root_knobs`' (`UI::modEncoderAction`), while it is the
-	/// current UI; null for none.
-	void (*mod_encoder_turned)() = nullptr;
-	/// The view's own half of a gold knob's push, before `root_knobs`'; true takes the push from them. Null for none.
-	bool (*mod_encoder_pushed)(uint8_t which, bool on) = nullptr;
-	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
-	/// none.
-	void (*graphics_routine)() = nullptr;
+	/// Whether the view draws no pads while a clip collapses or implodes away from it: the pad driver draws that
+	/// animation from the transition store.
+	bool blank_while_leaving = false;
 };
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
 struct NoLegacyMembers {};
+
+/// @brief The names of the hooks a root view's hooks type provides, for its `hooks` list (`RootHooks`).
+namespace root_hook {
+struct KnobsNow;
+struct ClipMinderNow;
+struct ContextType;
+struct Opening;
+struct ModEncoderClaimed;
+struct ModEncoderTurned;
+struct ModEncoderPushed;
+struct GraphicsRoutine;
+struct AffectEntire;
+struct PadTaken;
+struct FocusRegained;
+} // namespace root_hook
+
+/// @brief A hooks type's list of the hooks it provides (`root_hook` names).
+template <typename... Hook>
+struct RootHookList {};
+
+/// @brief The base of every root view's hooks type: the view's answers that depend on what it shows, and its own steps
+///        beside the shared ones.
+///
+/// The hook set every root shares. A hooks type derives from `RootHooks`, declares any of these as static member
+/// functions, and the root view calls each one it declares; a hook it does not declare falls back as said:
+/// * `static UIModControllableContext knobs_now()` (`root_hook::KnobsNow`) -- what the gold knobs edit now
+///   (`getUIModControllableContext`), where it depends on what the view shows (the automation view: the song's in the
+///   arrangement, the clip's otherwise). Else `RootViewTraits::knobs`.
+/// * `static bool clip_minder_now()` (`root_hook::ClipMinderNow`) -- whether the view is a clip screen now. Else
+///   `RootViewTraits::clip_minder`.
+/// * `static UIType context_type()` (`root_hook::ContextType`) -- `getUIContextType()`, where the view answers it
+///   otherwise than its own type (the performance view: the session or the arranger it was entered from). Else
+///   `RootViewTraits::type`.
+/// * `static void opening()` (`root_hook::Opening`) -- what the view writes to the model as it opens, before its scene
+///   opens (`opened`, `openedInBackground`). Else nothing.
+/// * `static bool mod_encoder_claimed(int32_t which, int32_t offset)` (`root_hook::ModEncoderClaimed`) -- the view's
+///   own claim on a gold knob's turn, ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it is the
+///   current UI (a menu over it hands it the turn); true takes the turn. Else none.
+/// * `static void mod_encoder_turned()` (`root_hook::ModEncoderTurned`) -- the view's own half of a gold knob's turn,
+///   after `root_knobs`', while it is the current UI. Else nothing.
+/// * `static bool mod_encoder_pushed(uint8_t which, bool on)` (`root_hook::ModEncoderPushed`) -- the view's own half
+///   of a gold knob's push, before `root_knobs`'; true takes the push from them. Else none.
+/// * `static void graphics_routine()` (`root_hook::GraphicsRoutine`) -- the view's own graphics routine (the legacy
+///   view's `graphicsRoutine` halves outside the scene), while it is the current UI. Else nothing.
+/// * `static bool affect_entire()` (`root_hook::AffectEntire`) -- `getAffectEntire()`, where the view answers it from
+///   what it shows (the automation view: the arrangement, a kit's sound menu open over it, the clip's). Else
+///   `RootUI`'s.
+/// * `static bool pad_taken(int32_t x, int32_t y, int32_t velocity)` (`root_hook::PadTaken`) -- a pad the view hands
+///   to a legacy path of its own ahead of the scene, whether or not it is the current UI; true takes the pad. Else
+///   none.
+/// * `static void focus_regained()` (`root_hook::FocusRegained`) -- the view's half of its focus coming back on the
+///   shared legacy `View` (the knobs onto its clip), which the scene, below `View`, cannot take; after the shell's
+///   held buttons are brought to the hardware's. Else nothing.
+///
+/// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
+/// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
+/// provide in `using hooks = RootHookList<...>`, and the root view refuses (`RootHooksType`) a hooks type whose list
+/// names a hook it does not provide (a misspelt name, a wrong signature), that declares a member by a hook's name its
+/// list leaves out (whatever its signature), or that has no list. A misspelt name left off the list is not caught: the
+/// list is the statement of intent. Nor is an overloaded hook name left off the list (its address is ill-formed, so it
+/// reads as unnamed): a hook is one static function, never an overload set.
+struct RootHooks {};
+
+/// @brief A root view's hooks: none.
+struct NoRootHooks : RootHooks {
+	using hooks = RootHookList<>;
+};
+
+template <typename H>
+concept HasKnobsNow = requires {
+	{ H::knobs_now() } -> std::same_as<UIModControllableContext>;
+};
+template <typename H>
+concept HasClipMinderNow = requires {
+	{ H::clip_minder_now() } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasContextType = requires {
+	{ H::context_type() } -> std::same_as<UIType>;
+};
+template <typename H>
+concept HasOpening = requires {
+	{ H::opening() } -> std::same_as<void>;
+};
+template <typename H>
+concept HasModEncoderClaimed = requires(int32_t which, int32_t offset) {
+	{ H::mod_encoder_claimed(which, offset) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasModEncoderTurned = requires {
+	{ H::mod_encoder_turned() } -> std::same_as<void>;
+};
+template <typename H>
+concept HasModEncoderPushed = requires(uint8_t which, bool on) {
+	{ H::mod_encoder_pushed(which, on) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasGraphicsRoutine = requires {
+	{ H::graphics_routine() } -> std::same_as<void>;
+};
+template <typename H>
+concept HasAffectEntire = requires {
+	{ H::affect_entire() } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasFocusRegained = requires {
+	{ H::focus_regained() } -> std::same_as<void>;
+};
+template <typename H>
+concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
+	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
+};
+
+/// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
+template <typename Hook, typename H>
+inline constexpr bool kRootHookProvided = false;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::KnobsNow, H> = HasKnobsNow<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ClipMinderNow, H> = HasClipMinderNow<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ContextType, H> = HasContextType<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::Opening, H> = HasOpening<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderClaimed, H> = HasModEncoderClaimed<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderTurned, H> = HasModEncoderTurned<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderPushed, H> = HasModEncoderPushed<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::GraphicsRoutine, H> = HasGraphicsRoutine<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::AffectEntire, H> = HasAffectEntire<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::FocusRegained, H> = HasFocusRegained<H>;
+
+/// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
+template <typename Hook, typename H>
+inline constexpr bool kRootHookNamed = false;
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::KnobsNow, H> = requires { &H::knobs_now; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ClipMinderNow, H> = requires { &H::clip_minder_now; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ContextType, H> = requires { &H::context_type; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::Opening, H> = requires { &H::opening; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderClaimed, H> = requires { &H::mod_encoder_claimed; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderTurned, H> = requires { &H::mod_encoder_turned; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderPushed, H> = requires { &H::mod_encoder_pushed; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::GraphicsRoutine, H> = requires { &H::graphics_routine; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::AffectEntire, H> = requires { &H::affect_entire; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::FocusRegained, H> = requires { &H::focus_regained; };
+
+/// @brief Whether hook list @p List names @p Hook.
+template <typename Hook, typename List>
+inline constexpr bool kRootHookListed = false;
+template <typename Hook, typename... Listed>
+inline constexpr bool kRootHookListed<Hook, RootHookList<Listed...>> = (std::same_as<Hook, Listed> || ...);
+
+/// @brief Whether @p H provides every hook in @p List.
+template <typename List, typename H>
+inline constexpr bool kRootHooksProvided = false;
+template <typename... Listed, typename H>
+inline constexpr bool kRootHooksProvided<RootHookList<Listed...>, H> = (kRootHookProvided<Listed, H> && ...);
+
+/// @brief Whether @p H's `hooks` list names every hook in @p All that @p H declares a member by the name of, so a
+///        named member with a wrong signature is listed and then refused as not provided.
+template <typename All, typename H>
+inline constexpr bool kRootHooksListed = false;
+template <typename... Hook, typename H>
+inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
+    ((!kRootHookNamed<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
+
+/// @brief Every hook in the shared set.
+using AllRootHooks =
+    RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
+                 root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
+                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained>;
+
+/// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
+///        declares by name, each provided with its signature.
+template <typename H>
+concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H::hooks; }
+                        && kRootHooksProvided<typename H::hooks, H> && kRootHooksListed<AllRootHooks, H>;
+
+/// @brief Whether scene @p S, if it names the member a root view reads of it by name, gives it the signature the root
+///        view reads: a member named with another signature would otherwise go unread. A scene need not have any of
+///        them.
+template <typename S>
+concept RootSceneMembers =
+    (!requires { &S::refuses_reversion; } || requires(const S& s) { { s.refuses_reversion() } -> std::same_as<bool>; })
+    && (!requires { &S::refuses_record_toggle; }
+        || requires(const S& s) { { s.refuses_record_toggle() } -> std::same_as<bool>; })
+    && (!requires { &S::rows_not_showing; }
+        || requires(const S& s, deluge::project::TrackId track) {
+               { s.rows_not_showing(track) } -> std::same_as<uint32_t>;
+           })
+    && (!requires { &S::playback_ended; } || requires(S& s) { { s.playback_ended(true) } -> std::same_as<void>; });
 
 /// @brief A legacy root view whose body is a scene.
 ///
@@ -83,30 +289,30 @@ struct NoLegacyMembers {};
 /// the triplets LED) are told apart and answered by the scene instead.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
-/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
-///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
-///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
-template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
+/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the
+///         view's graphics routine by name (the automation view's arranger context), the view hands it to the mixin's
+///         `graphics_routine_unhosted`, when it declares one.
+/// @tparam Hooks The view's hooks (`RootHooks`' set): a hooks type whose list names exactly the hooks it provides.
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers, RootHooksType Hooks = NoRootHooks>
+requires RootSceneMembers<SceneT>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
-	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
-	///        which the scene, below `View`, cannot.
-	using FocusHook = void (*)();
-
 	/// @param scene    The scene's singleton.
 	/// @param kind     The kind it is registered under.
 	/// @param traits   The legacy view's own answers about itself.
-	/// @param focus    The `View` half of a focus coming back, or null.
 	/// @param runtime  The shell it hosts the scene on.
-	ShellRootView(SceneT& (*scene)(), deluge::ui::shell::SceneKind kind, RootViewTraits traits, FocusHook focus,
+	ShellRootView(SceneT& (*scene)(), deluge::ui::shell::SceneKind kind, RootViewTraits traits,
 	              ShellRuntime& (*runtime)() = &shellRuntime)
-	    : scene_(scene), kind_(kind), traits_(traits), focus_(focus), runtime_(runtime) {}
+	    : scene_(scene), kind_(kind), traits_(traits), runtime_(runtime) {}
 
 	/// @return The scene.
 	[[nodiscard]] SceneT& scene() const { return scene_(); }
 
 	bool opened() override {
 		ShellRuntime& rt = runtime_();
+		if constexpr (HasOpening<Hooks>) {
+			Hooks::opening();
+		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -126,6 +332,9 @@ public:
 	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
 	void openedInBackground() {
 		ShellRuntime& rt = runtime_();
+		if constexpr (HasOpening<Hooks>) {
+			Hooks::opening();
+		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -140,21 +349,31 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
-	/// @brief Let the shell go of every button it holds that the hardware no longer does: one released while a legacy
-	///        view was the root, or under a UI that closed, never reached the shell, which would read it held.
+	/// @brief Bring the shell's held buttons to the hardware's. One released while a legacy view was the root, or under
+	///        a UI that closed, never reached the shell: it is let go. One pressed there and still down (Y_ENC held
+	///        into the view, which `main` reads from the hardware) is taken up with no event, so its press does not
+	///        act again. SHIFT, which has its own latch, is taken up as the hardware holds it.
 	void releaseStaleButtons() {
 		ShellRuntime& rt = runtime_();
 		rt.for_each_matrix_button([&rt](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
-			if (rt.shell().lowering().held().has(b) && !ShellRuntime::legacy_button_held(x, y)) {
+			const bool hardware = ShellRuntime::legacy_button_held(x, y);
+			if (rt.shell().lowering().held().has(b) && !hardware) {
 				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
 			}
+			else if (hardware && b != deluge::ui::shell::ButtonId::Shift) {
+				rt.shell().lowering().adopt_held(b, rt.nowMs());
+			}
 		});
+		if (const bool legacy_shift = Buttons::isShiftButtonPressed() || Buttons::isShiftStuck();
+		    rt.shell().lowering().shift() != legacy_shift) {
+			rt.shell().lowering().seed_shift(Buttons::isShiftButtonPressed(), Buttons::isShiftStuck(), rt.nowMs());
+		}
 	}
 
 	void focusRegained() override {
 		releaseStaleButtons();
-		if (focus_ != nullptr) {
-			focus_();
+		if constexpr (HasFocusRegained<Hooks>) {
+			Hooks::focus_regained();
 		}
 		ShellRuntime& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.
@@ -174,6 +393,17 @@ public:
 		rt.surfaces().begin_session();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		ShellRuntime::armTickSoon();
+	}
+
+	/// @brief Legacy's horizontal scroll under the view (a row-length turn's) has ended, as
+	///        `TimelineView::scrollFinished` ends it: out of `UI_MODE_HORIZONTAL_SCROLL`, the scene's main pads written
+	///        over the ones the scroll left (`main` asks for the main pads alone, `uiNeedsRendering(root, 0xFFFFFFFF,
+	///        0)`).
+	void scrollFinished() override {
+		exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
+		runtime_().surfaces().take_grid();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		ShellRuntime::armTickSoon();
 	}
 
@@ -214,6 +444,11 @@ public:
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
+		if constexpr (HasPadTaken<Hooks>) {
+			if (Hooks::pad_taken(x, y, velocity)) {
+				return ActionResult::DEALT_WITH;
+			}
+		}
 		if (!current()) {
 			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
 			// the note ends and the live mark with it.
@@ -223,6 +458,25 @@ public:
 				ShellRuntime::armTickSoon();
 				return ActionResult::DEALT_WITH;
 			}
+			(void)runtime_().shell().route_to_root(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+			                               .x = static_cast<uint8_t>(x),
+			                               .y = static_cast<uint8_t>(y),
+			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .on = velocity != 0},
+			    runtime_().nowMs());
+			return ActionResult::DEALT_WITH;
+		}
+		if (!forwarding_ && settingsMenuOverRoot()) {
+			// The settings menu over the view takes no pad: each goes where `main`'s `SoundEditor::padAction` sends it
+			// (the view's own arm, or a press closing the menu), the view's own arm back here as a pad handed on.
+			forwarding_ = true;
+			(void)forwardGridPad(x, y, velocity);
+			forwarding_ = false;
+			ShellRuntime::armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
+		if (forwarding_) {
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
@@ -263,7 +517,7 @@ public:
 	}
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
-	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
+	///        views beneath it runs that half (its `graphics_routine` hook). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one. Run by name under another root, it is the mixin's.
 	void graphicsRoutine() override {
 		if constexpr (requires(LegacyMembers& m) { m.graphics_routine_unhosted(); }) {
@@ -274,8 +528,8 @@ public:
 		}
 		if (current()) {
 			keys_over_ = false;
-			if (traits_.graphics_routine != nullptr) {
-				traits_.graphics_routine();
+			if constexpr (HasGraphicsRoutine<Hooks>) {
+				Hooks::graphics_routine();
 			}
 			return;
 		}
@@ -318,19 +572,17 @@ public:
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override {
 		(void)occupancyMask;
 		(void)drawUndefinedArea;
+		if (leaving()) {
+			return true;
+		}
 		runtime_().copyGrid(whichRows, image, 0, kDisplayWidth);
 		return true;
 	}
 
-	/// @brief The shell's sidebar; drawn by name under another root, the mixin's.
+	/// @brief The shell's sidebar.
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
-		if constexpr (requires(LegacyMembers& m) { m.render_sidebar_unhosted(whichRows, image, occupancyMask); }) {
-			if (getRootUI() != this) {
-				return LegacyMembers::render_sidebar_unhosted(whichRows, image, occupancyMask);
-			}
-		}
-		if (image == nullptr) {
+		if (image == nullptr || leaving()) {
 			return true;
 		}
 		runtime_().copyGrid(whichRows, image, kDisplayWidth, kDisplayWidth + kSideBarWidth);
@@ -355,21 +607,45 @@ public:
 	}
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
+		if constexpr (HasModEncoderClaimed<Hooks>) {
+			if (Hooks::mod_encoder_claimed(whichModEncoder, offset)) {
+				ShellRuntime::armTickSoon();
+				return;
+			}
+		}
 		RootUI::modEncoderAction(whichModEncoder, offset);
-		if (traits_.mod_encoder_turned != nullptr && current()) {
-			traits_.mod_encoder_turned();
+		if constexpr (HasModEncoderTurned<Hooks>) {
+			if (current()) {
+				Hooks::mod_encoder_turned();
+			}
 		}
 	}
 
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
-		if (traits_.mod_encoder_pushed != nullptr && traits_.mod_encoder_pushed(whichModEncoder, on)) {
-			return;
+		if constexpr (HasModEncoderPushed<Hooks>) {
+			if (Hooks::mod_encoder_pushed(whichModEncoder, on)) {
+				return;
+			}
 		}
 		RootUI::modEncoderButtonAction(whichModEncoder, on);
 	}
 
-	ClipMinder* toClipMinder() override { return traits_.clip_minder ? &minder_ : nullptr; }
+	ClipMinder* toClipMinder() override {
+		bool clip_minder = traits_.clip_minder;
+		if constexpr (HasClipMinderNow<Hooks>) {
+			clip_minder = Hooks::clip_minder_now();
+		}
+		return clip_minder ? &minder_ : nullptr;
+	}
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
+	bool getAffectEntire() override {
+		if constexpr (HasAffectEntire<Hooks>) {
+			return Hooks::affect_entire();
+		}
+		else {
+			return RootUI::getAffectEntire();
+		}
+	}
 	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
 	[[nodiscard]] bool refuses_reversion() const override {
 		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
@@ -398,7 +674,14 @@ public:
 			return false;
 		}
 	}
-	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
+	UIModControllableContext getUIModControllableContext() override {
+		if constexpr (HasKnobsNow<Hooks>) {
+			return Hooks::knobs_now();
+		}
+		else {
+			return traits_.knobs;
+		}
+	}
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
@@ -462,7 +745,12 @@ public:
 
 	UIType getUIType() override { return traits_.type; }
 	UIType getUIContextType() override {
-		return traits_.context_type != nullptr ? traits_.context_type() : traits_.type;
+		if constexpr (HasContextType<Hooks>) {
+			return Hooks::context_type();
+		}
+		else {
+			return traits_.type;
+		}
 	}
 
 private:
@@ -480,6 +768,12 @@ private:
 		return isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
 		       || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
 		       || isUIModeActive(UI_MODE_IMPLODE_ANIMATION);
+	}
+
+	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then.
+	[[nodiscard]] bool leaving() const {
+		return traits_.blank_while_leaving
+		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION));
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).
@@ -521,7 +815,6 @@ private:
 	SceneT& (*scene_)();
 	deluge::ui::shell::SceneKind kind_;
 	RootViewTraits traits_;
-	FocusHook focus_;
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;
@@ -529,6 +822,49 @@ private:
 	bool keys_over_ = false;
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
+	/// A pad the settings menu over the view handed on is on its way back here: it is the view's own.
+	bool forwarding_ = false;
 };
+
+/// @brief A root scene's pads, @p pads, into the transition store from row @p first on: every lit pad occupied, the
+///        sidebar's occupancy as `PadLEDs` reads it. Row `kDisplayHeight` on is what a fade ends on.
+inline void padsIntoTransitionStore(const deluge::ui::gfx::grid::PadGrid& pads, int32_t first) {
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		RGB* const row = PadLEDs::imageStore[first + y];
+		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		}
+		PadLEDs::refreshSidebarOccupancy(row, occupancy);
+	}
+}
+
+/// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
+///        own editor claims the gold knobs ahead of the shared ones.
+/// @return Whether the root scene took it.
+inline bool routeGoldTurnToRoot(int32_t which, int32_t offset) {
+	auto& rt = shellRuntime();
+	return rt.shell().route_to_root(
+	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+	                               .encoder = which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
+	                                                     : deluge::ui::widgets::core::EncoderRole::GoldUpper,
+	                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
+	    rt.nowMs());
+}
+
+/// @brief Gold knob @p which's push (@p on) or release handed to the root scene, whichever UI is current.
+/// @return Whether the root scene took it.
+inline bool routeGoldPushToRoot(int32_t which, bool on) {
+	auto& rt = shellRuntime();
+	return rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::EncoderButton,
+	                                                           .on = on,
+	                                                           .button = which == 0
+	                                                                         ? deluge::ui::shell::ButtonId::ModEnc0
+	                                                                         : deluge::ui::shell::ButtonId::ModEnc1},
+	                                rt.nowMs());
+}
 
 } // namespace deluge::gui::ui

@@ -19,7 +19,7 @@ in `website/src/data/generated/menu-tree.json`.
 |---|---|
 | `registry.{h,cpp}` | the application's `SceneRegistry` (`scene_registry()`), the menu singleton (`menu_scene()`), `assigned_node_ids()`, and the boot-wiring record |
 | `l10n_bridge.{h,cpp}`, `ui/scenes/profile.{h,cpp}` | the l10n lookups the shell's profile leaves null, and `scenes::deluge_profile()` that fills them in |
-| `menu/` | the `Node` data model (`node.h`), `MenuContext` (`context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
+| `menu/` | the `Node` data model (`node.h`), `MenuContext` (`menu/context.h`), `bindings`, the ten root tables (`menu/nodes/`), the shortcut tables, the validator, the node-id registry, and `MenuScene` with its units |
 | `bind/` | `deluge_ui_scenes_bind`, its own library: what a node edits (`bind::Target`), read from the model's records and the engines' descriptors; the ports (`bind/ports/`, collected in `bind::Ports`) a scene reads and writes the host through; writes leave as requests |
 | `rename/`, `context_menu/`, `browser/`, `marker/`, `recorder/` | the scenes a menu item opens; each holds its present step beside it: `rename/present.cpp`, `browser/present.cpp`, `marker/present.cpp`, `recorder/present.cpp` and `context_menu/present_window.cpp` |
 | `song_load/`, `save/` | the song load and save browsers, which the views' LOAD and SAVE open over the root, and the save browser's preset, pattern and MIDI device rows (synth, kit, MIDI preset, kit row; melodic, kit and drum pattern; MIDI device definition), which the clip view, the sound menu and the kit rows open; both browse through `browser/core/` (`FileBrowse`, and `FavouritesRow` beside the sample browser's) and hand their work to the `SongLoad`, `SongSave`, `SongPreview` and `PresetSave` ports |
@@ -52,7 +52,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 16` | `session::SessionScene` (root) |
 | `FirstApp + 17` | `arranger::ArrangerScene` (root) |
 | `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
-| `FirstApp + 19` | (reserved: the automation lane's `automation::kAutomationSceneKind`) |
+| `FirstApp + 19` | `automation::AutomationScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
 `registry.h`'s file comment is the authority for the numbering. Every scene is a function-local
@@ -183,7 +183,7 @@ other field stays identical to the shell's copy.
 `MenuScene::roots()` and indexed by `MenuContext::Root`. Each table carries a
 `| node | legacy global | legacy class | kind |` comment naming where every node came from.
 
-`MenuContext` (`context.h`) is everything a node needs to know about what it edits; `context_for`
+`MenuContext` (`menu/context.h`) is everything a node needs to know about what it edits; `context_for`
 resolves one from the song and the view, so UI facts arrive as arguments (`is_session_view`,
 `session_or_arranger_root`, …) rather than as reads of `getRootUI()`. `menu::bindings` is the only
 place the menu reads and writes: a node's `Binding` is a `bind::Target` or a `get`/`set` pair, and
@@ -203,7 +203,7 @@ rest to units it owns by value. A unit is given the context and state per call (
 | `MenuState`, `MenuTick`, `MenuWalkState` | `menu_state.h` | the path, the widgets' state, the tick's observations and the walk's choices, each reset by value |
 | presentation | `menu/present.{h,cpp}` | node text, horizontal columns, notifications, row icons |
 | chains | `chains.{h,cpp}` | the horizontal-menu chains and where a named node lands |
-| `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
+| `MenuWalk` | `menu/walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
 | surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
 | `MenuLearn` | `menu/learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |
@@ -497,9 +497,9 @@ scene's header gives its reasons.
 ### Rename (`rename/`)
 
 `rename::RenameScene` replaces legacy's `RenameUI` and its four subclasses, which differed only in
-three virtuals; those are a `rename::Target` row indexed by `SceneId::arg`. Three targets ship —
-`Clip`, `Output`, `Drum` — because those are what the tree reaches; `renameMidiCCUI` is opened only
-by the automation view. The pixels are the toolkit's (`ui::widgets::grid::text_keyboard`,
+three virtuals; those are a `rename::Target` row indexed by `SceneId::arg`. `Clip`, `Output` and
+`Drum` are reached from the menu tree; `MidiCc`, a MIDI clip's CC label, from the automation view's
+param editor (SHIFT + pad (11, 5)), its CC on `MenuContext::midi_cc`. The pixels are the toolkit's (`ui::widgets::grid::text_keyboard`,
 `ui::widgets::oled::text_edit`); the scene owns the typing rules and legacy's backspace auto-repeat
 (`kBackspaceRepeatDelayMs` 500, then `kBackspaceRepeatMs` 80), read from `TextKeyboardState::backspace_held`.
 While the hold is up, the keys, Enter, BACK, SELECT and the sidebar do nothing.
@@ -882,6 +882,47 @@ across the main pads, and its status and audition pads beside them.
   `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
   D262 are its differences from `main`, proposed to Kate.
 
+### The automation view (`automation/`)
+
+`AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `gui/views/automation_root.h`. It edits one
+param lane at a time, over a clip or over the arrangement, in one of three modes: the overview (the shortcut pads, one
+per param), the param editor (one lane over 16 columns) and the note editor (one row's notes and velocities). The
+note editor is the instrument clip's alone.
+
+* **Three contexts, one table.** `AutomationContext` is an instrument clip, an audio clip or the arrangement
+  (`ContextKind`). It is rebuilt from the model whenever the scene acts or draws, so a track's type or a kit's
+  selected row changed under it moves the lanes it names. What a context allows (the note editor, the sidebar, the
+  timeline, the buttons' destinations, CROSS SCREEN, the vertical encoder, SELECT's menu root, AFFECT ENTIRE's light)
+  is the constant table `kCapabilities` in `automation/context.h`. Callers ask `caps()` and do not test the kind.
+* **The facts** are read through `bind::AutomationFacts`: a lane over a window, the overview's marks, the walk the
+  select encoder steps, the owner a clip's selection names (`owner_of`), and the screen's labels and value text. The
+  param selection is written through `bind::AutomationSelection`, which `AutomationFacts::selected` reads back. The
+  arrangement context reads its tracks and row audition through `bind::AutomationArrangement`.
+* **The lane edits** are `bind::AutomationEdits`: a region set to a knob, a two-pad line, the knobs' region, a shift,
+  the clears, copy and paste, and a MIDI CC's rename. Each is one undo step; `begin_hold` and `end_hold` bracket a held
+  gesture.
+* **The velocity editor** reads a row's squares through `bind::VelocityFacts` and writes through `bind::VelocityEdits`.
+  Every write joins the hold's open step until `end_step`. A kit under affect entire folds its rows into one, through
+  `FoldStep` and `FoldBars`.
+* **The present steps** are `present_grid.cpp` (the pads, through `views::grid::automation_main` and
+  `automation_sidebar`) and `present_oled.cpp` (the screen, through `views::oled::value_editor`).
+* **Shared shapes** the rest of the tree calls:
+  - `bind::ScaleButton` (`bind/ports/scale_button.h`, on `Ports::scale_button`): the SCALE button's arms, which the
+    scene chooses and the host runs over the current clip.
+  - `services::RecordArming` (`services/record_arming.h`, on `Ports::record_arming`): one record-arming state for the
+    arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
+  - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
+  - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
+  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::cc_rename_asked` and `view_resumed`;
+    `AutomationArrangement::row_audition_changed`.
+  - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
+    `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
+  - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
+    `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
+* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`). `tests/integration/ui/scenes/automation_differential_spec.cpp`
+  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. The automation view's rows in
+  `tests/ui-scripts/parity/DIFFERENCES.md` are its differences from `main`.
+
 ### The waveform views
 
 The marker editor, the slicer, the audio clip view and the browser's preview draw a sample's waveform on the main
@@ -996,7 +1037,10 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   take `TakeActions` holds (`input_take`, an `InputTake`, and its file, `input_take_path`), and the audio clock in
   frames (`audio_sample_timer`).
 * **`ClipFacts`** also answers the song's clip navigation (`clip_navigation`: the scroll, the zoom and the triplets
-  view every clip view starts from), which `timeline::TimelineState::adopt` takes.
+  view every clip view starts from), which `timeline::TimelineState::adopt` takes, and an instrument clip's sidebar
+  (`clip_sidebar`: each row on screen's mute, colour, learn and range facts, and the modes and pad colours they draw
+  under), which `services::clip_sidebar_of` turns into `views::grid::ClipSidebar` with the note-edit session's
+  auditions and the selected row's blink.
 * **`Waveforms`** is a waveform by its `WaveformAddress` (a sound's source range, an audio clip, the browser's
   preview or the slicer's file), with three reads: `info` (the length, rate and channels, the centre and span the
   bars are drawn against, whether it is a take still being written, and its identity), `peaks` (the 16 columns at a

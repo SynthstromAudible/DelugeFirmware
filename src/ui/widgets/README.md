@@ -99,6 +99,7 @@ against drift, not a proof.
 | `MacroKind`, `MacroCell`, `macro_colour`, `macro_wants_arm_flash`, `macros`; `NoteSquare`, `VelocityData`, `velocity_colour`, `velocity_column`; `AutomationData`, `automation_colour`, `automation_column`; `vu_max_row`, `vu_row_colour`, `vu_meter`; `TickColour`, `TickSquare`, `tick_colour`, `tick_squares` | `grid/columns.h` |
 | `PeakCol` (core's, by its grid name), `waveform_col_colour`, `waveform_row`, `waveform_full` | `widgets/grid/waveform.h` |
 | `BlinkPlan`, `ParamBlink`, `SourceBlink`, `exclusive_blink`, `blink_step`, `ms_to_next_step`, `fire_blink_step`, the blink constants | `grid/shortcut_blink.h` |
+| `ShortcutMark`, `ShortcutOverview`, `kCcGradient`, `kAutomatedMark`, `shortcut_mark_colour`, `param_shortcut_overview` (the automation overview's pads) | `grid/param_shortcut_overview.h` |
 | `kMaxMarkers`, `MarkerStack`, `marker_tint`, `marker_column` | `markers.h` |
 | `ZoomTransition`, `begin_zoom`, `zoom_transition`; `ScrollTransition`, `begin_scroll`, `scroll_transition` (the horizontal zoom and scroll slides) | `widgets/grid/zoom_transition.h`, `widgets/grid/scroll_transition.h` |
 | `KeyboardLayoutKind`, `TextKeyboardState`, `text_keyboard_char_at`, `text_keyboard_key_colour`, `text_keyboard_is_shift_pad`, `text_keyboard` | `widgets/grid/keyboard.h` |

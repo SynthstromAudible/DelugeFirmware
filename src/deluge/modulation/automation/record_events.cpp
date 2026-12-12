@@ -66,7 +66,7 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, proje
 		const snapshot::RegionContext& r = command.region;
 		(void)project::setValueForRegion(frame, lane, static_cast<uint32_t>(command.pos),
 		                                 static_cast<uint32_t>(command.length), command.value, r.effectiveLength,
-		                                 r.interpolateLeftNode, r.interpolateRightNode, r.recordingLinearly,
+		                                 r.interpolation.ramp_in, r.interpolation.ramp_out, r.recordingLinearly,
 		                                 r.clockActive, r.livePos, r.currentlyPlayingReversed);
 		break;
 	}

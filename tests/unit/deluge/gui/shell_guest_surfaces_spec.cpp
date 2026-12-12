@@ -643,6 +643,17 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 		expect(fakelegacy::led_writes.size()).to_equal(size_t(1));
 	});
 
+	it("leaves a released LED as legacy wrote it over the guest's value", _ {
+		Rig r;
+		indicator_leds::ledStates[kPlayBoardLed] = true;
+		r.set.set_led(kPlayBoardLed, true);
+		// A legacy view's own write while the guest holds the LED, as a root swap under a menu turns KEYBOARD off.
+		indicator_leds::setLedState(static_cast<indicator_leds::LED>(kPlayBoardLed), false);
+		r.set.release_led(kPlayBoardLed);
+		expect(fakelegacy::led_writes.size()).to_equal(size_t(2));
+		expect(indicator_leds::ledStates[kPlayBoardLed]).to_be_false();
+	});
+
 	it("forgets the LEDs it held when a new session begins", _ {
 		Rig r;
 		indicator_leds::ledStates[kPlayBoardLed] = true;

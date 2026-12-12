@@ -43,7 +43,7 @@
 #include <memory>
 #include <utility>
 
-extern void setUIForLoadedSong(Song* song);
+extern void setUIForNewSong(Song* song);
 extern void deleteOldSongBeforeLoadingNew();
 
 namespace deluge::gui::shell_host {
@@ -162,7 +162,7 @@ void clearSong() {
 	}
 
 	audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
-	setUIForLoadedSong(currentSong);
+	setUIForNewSong(currentSong);
 	display->removeWorkingAnimation();
 }
 

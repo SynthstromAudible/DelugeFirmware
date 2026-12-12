@@ -76,6 +76,19 @@ gfx::oled::Size measure(std::string_view s, gfx::oled::FontId font);
 /// @param ts   the font, alignment, and shrink/truncate behaviour to draw with
 void text(OledFrame& f, gfx::oled::Rect rect, std::string_view s, TextStyle ts);
 
+/// @brief Draw \p s across the frame on row @p row of a column of rows @p pitch pixels apart, the first at @p first_y.
+///
+/// The row is as tall as the font's layout height, so a screen that stacks centred or aligned lines names only where
+/// its first line is and how far apart they stand.
+///
+/// @param f       the frame to draw into
+/// @param first_y the frame-local y of row 0
+/// @param row     which row, from 0
+/// @param pitch   the pixels between one row and the next
+/// @param s       the text to draw
+/// @param ts      the font, alignment, and shrink/truncate behaviour to draw with
+void row_text(OledFrame& f, int32_t first_y, int32_t row, int32_t pitch, std::string_view s, TextStyle ts);
+
 /// @brief Draw a screen title across the top of the frame, with the separator rule under it.
 ///
 /// `Canvas::drawScreenTitle`, minus the bezel arithmetic -- the frame's origin already

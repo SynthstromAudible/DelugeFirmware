@@ -28,7 +28,7 @@
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -75,7 +75,7 @@ bool menuShowsAutomationParam() {
 	if (!param) {
 		return false;
 	}
-	if (automationView.onArrangerView) { // main's arranger arm
+	if (automation_on_arranger_view()) { // main's arranger arm
 		return currentSong != nullptr && currentSong->selectedParam == *param;
 	}
 	const Clip* clip = getCurrentClip(); // main's clip arm
@@ -116,7 +116,7 @@ void performForward(PadForwardTarget target, int32_t x, int32_t y, int32_t veloc
 		instrumentClipView.padAction(x, y, velocity); // `SoundEditor::padAction`'s audition-column arm
 		break;
 	case PadForwardTarget::Automation:
-		automationView.padAction(x, y, velocity); // main's `SoundEditor::handleAutomationViewPadAction`
+		automation_root_view().padAction(x, y, velocity); // main's `SoundEditor::handleAutomationViewPadAction`
 		break;
 	case PadForwardTarget::Performance:
 		(void)performanceView.padAction(x, y, velocity); // `SoundEditor::padAction`'s performance-view arm
@@ -177,7 +177,7 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 		// The audition-column arm, below the two note arms, as in main.
 		target = PadForwardTarget::AuditionColumn;
 	}
-	else if (root == &automationView && (x >= kDisplayWidth || menuShowsAutomationParam())) {
+	else if (automation_is(root) && (x >= kDisplayWidth || menuShowsAutomationParam())) {
 		// The automation arm, whose body is main's `SoundEditor::handleAutomationViewPadAction`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the sidebar half needs no param agreement, the main-grid
 		// half needs the menu to be showing the very param automation view is editing. The claim test is folded into
@@ -208,7 +208,7 @@ bool menuShowsAutomationViewParam() {
 }
 
 bool rootKeepsShortcutPad(int32_t x, int32_t y) {
-	return getRootUI() == &automationView && x == 0 && (y == 6 || y == 7);
+	return automation_is(getRootUI()) && x == 0 && (y == 6 || y == 7);
 }
 
 void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
@@ -238,7 +238,7 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	const auto& scene = deluge::ui::scenes::menu_scene();
 	const Clip* clip = getCurrentClip();
-	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || getRootUI() == &automationView
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || automation_is(getRootUI())
 	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
 	    || deluge::gui::ui::note_edit::auditioned_count() != 1) {
 		return false;

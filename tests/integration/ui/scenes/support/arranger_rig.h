@@ -15,6 +15,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "support/transport_ticks.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -442,32 +443,7 @@ struct Rig {
 	/// @brief The transport's ticks due by @p now actioned in time order, each at its own time, as the audio routine
 	///        actions them while it renders: the play position moves, instances start and stop, and the arrangement's
 	///        end stops it.
-	static void run_ticks_until(uint32_t now) {
-		for (int32_t n = 0; n < 100'000 && playbackHandler.isEitherClockActive() && !playbackHandler.ticksHeld(); ++n) {
-			uint32_t next = now + 1;
-			bool swung = false;
-			if (playbackHandler.isInternalClockActive()) {
-				next = static_cast<uint32_t>(playbackHandler.timeNextTimerTickBig >> 32);
-			}
-			if (playbackHandler.swungTickScheduled
-			    && static_cast<int32_t>(playbackHandler.scheduledSwungTickTime - next) < 0) {
-				next = playbackHandler.scheduledSwungTickTime;
-				swung = true;
-			}
-			if (static_cast<int32_t>(next - now) > 0) {
-				break;
-			}
-			AudioEngine::audioSampleTimer = next;
-			if (swung) {
-				playbackHandler.actionSwungTick();
-				playbackHandler.scheduleSwungTick();
-			}
-			else {
-				playbackHandler.actionTimerTick();
-			}
-		}
-		AudioEngine::audioSampleTimer = now;
-	}
+	static void run_ticks_until(uint32_t now) { run_transport_ticks_until(now); }
 
 private:
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song.
@@ -608,11 +584,13 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		// The arranger's latches (its held pad, its press memory, the instance last touched): a fresh scene, as static
-		// initialisation constructs it, its ports and services wired below; and a fresh audio input selector, which
-		// learn opens and which keeps its scroll from one opening to the next.
+		// initialisation constructs it, its ports and services wired below, with no RECORD hold or arming view left in
+		// the shell's shared one; and a fresh audio input selector, which learn opens and which keeps its scroll from
+		// one opening to the next.
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		std::destroy_at(&scene);
 		std::construct_at(&scene);
+		deluge::gui::shell_host::shared_record_arming().reset();
 		std::destroy_at(&deluge::gui::context_menu::audioInputSelector);
 		std::construct_at(&deluge::gui::context_menu::audioInputSelector);
 		rig_.reseed(song);

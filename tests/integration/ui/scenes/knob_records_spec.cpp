@@ -394,7 +394,8 @@ describe knob_records("the knob records, by Edit", ${
 		// The first clip automates CC 74; the second has none of it, and holds a plain value on CC 75.
 		if (const std::optional<deluge::bridge::LaneTarget> lane = midi->learnedLaneFor(
 		        *f.song, {.owner = deluge::project::OwnerId::clip(f.clip->id())}, 74, true)) {
-			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2);
+			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2,
+				                                                  deluge::project::Interpolation::step());
 		}
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
 		// Made as the model makes a CC (edits::midi_ccs), the collection following its clip's list
@@ -458,7 +459,8 @@ describe knob_records("the knob records, by Edit", ${
 				expect(lane->auto_param).not_().to_be_null();
 			}
 			if (lane && lane->auto_param != nullptr) {
-				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2);
+				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
+				                                                  deluge::project::Interpolation::step());
 			}
 			expect(automated(clip, 74)).to_be_true();
 		}

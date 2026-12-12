@@ -511,6 +511,17 @@ void InputLowering::seed_shift(bool pressed, bool stuck, uint32_t now_ms) {
 	consider_shift_release_for_sticky_ = false;
 }
 
+void InputLowering::adopt_held(ButtonId b, uint32_t now_ms) {
+	const auto i = static_cast<size_t>(b);
+	if (b == ButtonId::None || i >= kButtonCount || held_.has(b)) {
+		return;
+	}
+	held_.set(b, true);
+	press_time_[i] = now_ms;
+	ever_pressed_.set(b, true);
+	used_up_.set(b, true);
+}
+
 void InputLowering::set_shift_is_sticky(bool sticky) {
 	cfg_.shift_is_sticky = sticky;
 	if (!sticky) {

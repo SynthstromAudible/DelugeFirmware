@@ -38,7 +38,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -57,6 +57,7 @@
 #include "processing/sound/source_resources.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -129,8 +130,8 @@ void setKnobViewState(GuestServices& services) {
 	// The questions about *which legacy view is on screen* that a service in `src/ui/scenes` has no way to ask. Each
 	// field is its own doc comment's legacy expression, evaluated here.
 	deluge::ui::scenes::services::ModKnobs::ViewState knobView;
-	knobView.in_automation_editor = getRootUI() == &automationView && automationView.inAutomationEditor();
-	knobView.automation_on_arranger = automationView.onArrangerView;
+	knobView.in_automation_editor = automation_is(getRootUI()) && automation_in_automation_editor();
+	knobView.automation_on_arranger = automation_on_arranger_view();
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
@@ -220,6 +221,23 @@ void setServicesSong(const deluge::project::Song* song) {
 }
 } // namespace
 
+namespace {
+PLACE_SDRAM_BSS bool g_learn_was_active = false;
+} // namespace
+
+void mirrorShellLearnUiMode() {
+	const bool active = guestServices().learn.active();
+	if (active == std::exchange(g_learn_was_active, active)) {
+		return;
+	}
+	if (active && currentUIMode == UI_MODE_NONE) {
+		currentUIMode = UI_MODE_MIDI_LEARN;
+	}
+	else if (!active && currentUIMode == UI_MODE_MIDI_LEARN) {
+		currentUIMode = UI_MODE_NONE;
+	}
+}
+
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
 	guestServices().learn.end();
@@ -232,12 +250,19 @@ void refreshShellRootFacts() {
 	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
-	                                                getRootUI() == &automationView);
+	                                                automation_is(getRootUI()));
 }
 
 bool menuCurrent() {
 	return getCurrentUI() == &shellHostUI
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
+}
+
+bool settingsMenuOverRoot() {
+	deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+	return stack.has_input_scene_above_root() && &stack.input_top() == &deluge::ui::scenes::menu_scene()
+	       && deluge::ui::scenes::menu_scene().menu_context().root
+	              == deluge::ui::scenes::menu::MenuContext::Root::Settings;
 }
 
 bool soundMenuOpen() {
@@ -561,6 +586,9 @@ void wireShellGuestServices() {
 	// The same for the arranger, which offers its audition pads to learn.
 	deluge::ui::scenes::arranger::arranger_scene().set_learn(&services.learn);
 	deluge::ui::scenes::arranger::arranger_scene().set_controls(&services.controls);
+	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
+	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
+	deluge::ui::scenes::automation::automation_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

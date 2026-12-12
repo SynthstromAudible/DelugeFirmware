@@ -85,7 +85,7 @@ public:
 	/// `root_knobs::turn` and `root_knobs::mod_button` instead) -- so the current
 	/// UI gets first refusal and `View` is the fallback. Six UIs override the first
 	/// (`SoundEditor`; `ArrangerView`, `origin/main:src/deluge/gui/views/arranger_view.h`;
-	/// `AutomationView`, `gui/views/automation_view.h`; `PerformanceView`,
+	/// main's automation view, `origin/main:src/deluge/gui/views/automation_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`,
 	/// `origin/main:src/deluge/gui/views/session_view.h`; `InstrumentClipView`, `gui/views/instrument_clip_view.h`) and
 	/// two override the second
@@ -104,8 +104,8 @@ public:
 	/// `root_knobs::push` instead), overridden by five UIs (`gui/views/instrument_clip_view.h`,
 	/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
 	/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
-	/// `gui/views/automation_view.h`). Every `Result` along the way is `apply()`d at once, `handled` or not, and
-	/// routing stops at the first `handled` one.
+	/// `origin/main:src/deluge/gui/views/automation_view.h`). Every `Result` along the way is `apply()`d at once,
+	/// `handled` or not, and routing stops at the first `handled` one.
 	/// @param event The event to route.
 	/// @param ctx   The world around it.
 	/// @return True if some step of the chain reported `handled`; false if the event fell off the

@@ -29,6 +29,7 @@
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -101,6 +102,31 @@ struct OwnerLane {
 /// @brief The lane naming exactly what @p address names, as lane_exact finds it, with nothing made: a lane the owner
 /// does not hold yet is not found. Use it at once.
 [[nodiscard]] std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address);
+
+/// @brief Whether @p address is an expression lane of an owner that keeps expression lanes but holds no expression
+/// set yet, which a write's lane_exact makes. A pure read.
+[[nodiscard]] bool expression_set_missing(::Song& song, const project::ParamAddress& address);
+
+/// @brief The two bend ranges of an expression set: main, then finger level (BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL).
+using BendRanges = std::array<uint8_t, 2>;
+
+/// @brief What hold_expression_set found: whether the owner held a set before, and the bend ranges its set holds after
+/// the call (zero for none).
+struct ExpressionHold {
+	bool before;
+	BendRanges ranges;
+};
+
+/// @brief The expression set of @p address's owner made (@p held) or dropped (not @p held), for an expression lane of
+/// an owner that keeps expression lanes. A set is dropped only while none of its lanes is automated and, given
+/// @p made, its bend ranges are still those: the undo of the write that made it reverts its nodes first, and a range
+/// set on the set since is no part of the write, so it keeps the set.
+/// @param made The bend ranges the set held when the write made it, for a drop.
+/// @return What the owner held before and its set's ranges after; none where @p address names no expression lane of
+/// such an owner, or a set to make finds no room (nothing changed).
+[[nodiscard]] std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address,
+                                                                bool held,
+                                                                std::optional<BendRanges> made = std::nullopt);
 
 /// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
 /// such lane. Use it at once.
@@ -196,14 +222,25 @@ struct ParamLane {
 /// @return Whether the owner resolved.
 bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin);
 
+/// @brief Which owners a grab takes.
+enum class GrabFrom : uint8_t {
+	/// Only an owner holding its main params, as `View::setModRegion` grabs.
+	MAIN_PARAMS,
+	/// Any owner holding a param collection (a CV clip's expression set alone), as the automation view's
+	/// `updateAutomationModPosition` grabs.
+	ANY_PARAMS,
+};
+
 /// @brief Set @p owner's params in its clip (its take while the arrangement records it) to their automated values at
-/// @p pos, as a held pad grabs them, where it holds its main params. An owner with no clip (an arranger row) grabs
-/// nothing.
+/// @p pos, as a held pad grabs them, where it holds the params @p from asks for. An owner with no clip (an arranger
+/// row) grabs nothing.
 /// @param song  The song holding the owner.
 /// @param owner The owner, as an address with no param.
 /// @param pos   The position in the clip, in ticks.
+/// @param from  Which owners grab.
 /// @return Whether the owner resolved.
-bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos);
+bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos,
+                  GrabFrom from = GrabFrom::MAIN_PARAMS);
 
 /// @brief The owner lane the gold knobs of @p focus move (no param): the song's, a synth's or a kit row's (with its
 /// note row), a kit's or an audio track's, a MIDI track's; in the clip the focus names, following the take the

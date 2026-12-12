@@ -60,6 +60,7 @@ PLACE_SDRAM_DATA SongLoader songLoader{};
 char loopsRemainingText[] = "Loops remaining: xxxxxxxxxxx";
 
 extern void setUIForLoadedSong(Song* song);
+extern void setUIForNewSong(Song* song);
 extern void setupBlankSong();
 
 using namespace deluge::gui;
@@ -764,7 +765,7 @@ void SongLoader::tickFinish() {
 	sampleLoadContext_ = {};
 
 	PadLEDs::doGreyoutInstantly(); // This will get faded out of just below
-	setUIForLoadedSong(currentSong);
+	setUIForNewSong(currentSong);
 	currentUIMode = UI_MODE_NONE;
 
 	display->removeWorkingAnimation();

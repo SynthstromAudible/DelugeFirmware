@@ -1,0 +1,203 @@
+# The automation view on a MIDI clip (MIDI makes the boot clip a MIDI clip). CLIP opens the overview, the CC
+# gradient over its grid (a pad (x,y) is CC 16 y + x, less one above the bottom row); a pad selects a CC lane, a single
+# pad, a range and a gold knob write it with interpolation on and off; a second lane; SHIFT + (11,5) opens the selected
+# CC's name, where a rename is typed with the select encoder and confirmed and another is cancelled; the select walk
+# through the CCs; the shortcut pads of PITCH BEND, aftertouch and Y; CLIP leaves the view. Back from the clip view,
+# PITCH BEND's lane gets a pad, and its window is copied (LEARN + X_ENC) and pasted (LEARN + SHIFT + X_ENC) back over
+# itself: an expression lane pastes at the value it was copied at, so the lane is drawn as before. Every snapshot has a
+# 1 s window.
+# card: content/bare.img
+100    snapshot boot
+300    button Midi down
+320    button Midi up
+1600   button Clip down
+1620   button Clip up
+2520   snapshot overview
+2820   pad 0 0 down
+2860   pad 0 0 up
+3760   snapshot no_cc_0_0
+4060   pad 4 2 down
+4100   pad 4 2 up
+5000   snapshot cc_35
+5300   pad 4 3 down
+5340   pad 4 3 up
+6240   snapshot single_on
+6540   pad 1 5 down
+6640   pad 6 5 down
+6740   pad 6 5 up
+6840   pad 1 5 up
+7840   snapshot range_on
+8140   encoder GoldLower +4
+9240   snapshot knob_on
+9540   button Shift down
+9740   pad 0 6 down
+9780   pad 0 6 up
+9940   button Shift up
+10840  snapshot interp_off
+11140  pad 5 2 down
+11180  pad 5 2 up
+12080  snapshot single_off
+12380  pad 8 6 down
+12480  pad 12 6 down
+12580  pad 12 6 up
+12680  pad 8 6 up
+13680  snapshot range_off
+13980  encoder GoldLower -3
+15080  snapshot knob_off
+15380  button Shift down
+15580  pad 0 6 down
+15620  pad 0 6 up
+15780  button Shift up
+16680  snapshot interp_on_again
+16980  button Shift down
+17180  pad 8 3 down
+17220  pad 8 3 up
+17380  button Shift up
+18280  snapshot cc_55
+18580  pad 3 6 down
+18620  pad 3 6 up
+19520  snapshot cc55_single
+19820  pad 0 2 down
+19920  pad 7 2 down
+20020  pad 7 2 up
+20120  pad 0 2 up
+21120  snapshot cc55_range
+21420  button Shift down
+21620  button Clip down
+21720  button Clip up
+21820  button Shift up
+22720  snapshot overview_again
+23020  pad 11 5 down
+23060  pad 11 5 up
+23960  snapshot cc_90
+24260  pad 4 4 down
+24300  pad 4 4 up
+25200  snapshot cc90_single
+25500  button Shift down
+25700  pad 11 5 down
+25740  pad 11 5 up
+25900  button Shift up
+26800  snapshot name_ui
+27100  encoder Select +2
+28200  snapshot name_turned
+28500  encoder Select +1
+29600  snapshot name_turned2
+29900  button SelectEnc down
+30000  button SelectEnc up
+30900  snapshot name_confirmed
+31200  button Shift down
+31400  pad 11 5 down
+31440  pad 11 5 up
+31600  button Shift up
+32500  snapshot name_ui_again
+32800  encoder Select -1
+33900  snapshot name_turned_back
+34200  button Back down
+34300  button Back up
+35200  snapshot name_cancelled
+35500  button Shift down
+35700  button Clip down
+35800  button Clip up
+35900  button Shift up
+36800  snapshot overview_third
+37100  button Shift down
+37300  button Clip down
+37400  button Clip up
+37500  button Shift up
+38400  snapshot overview_shift_clip_again
+38700  pad 14 7 down
+38740  pad 14 7 up
+39640  snapshot pitch_bend
+39940  pad 4 3 down
+39980  pad 4 3 up
+40880  snapshot pitch_bend_single
+41180  button Shift down
+41380  pad 15 7 down
+41420  pad 15 7 up
+41580  button Shift up
+42480  snapshot y_axis
+42780  button Shift down
+42980  pad 15 0 down
+43020  pad 15 0 up
+43180  button Shift up
+44080  snapshot aftertouch
+44380  button Shift down
+44580  pad 11 5 down
+44620  pad 11 5 up
+44780  button Shift up
+45680  snapshot cc90_again
+45980  encoder Select +2
+47080  snapshot walk_0
+47380  encoder Select +1
+48480  snapshot walk_1
+48780  encoder Select +1
+49880  snapshot walk_2
+50180  encoder Select +1
+51280  snapshot walk_3
+51580  encoder Select +1
+52680  snapshot walk_4
+52980  encoder Select +1
+54080  snapshot walk_5
+54380  encoder Select +1
+55480  snapshot walk_6
+55780  encoder Select +1
+56880  snapshot walk_7
+57180  encoder Select +1
+58280  snapshot walk_8
+58580  encoder Select +1
+59680  snapshot walk_9
+59980  encoder Select +1
+61080  snapshot walk_10
+61380  encoder Select +1
+62480  snapshot walk_11
+62780  encoder Select +1
+63880  snapshot walk_12
+64180  encoder Select +1
+65280  snapshot walk_13
+65580  encoder Select +1
+66680  snapshot walk_14
+66980  encoder Select -1
+68080  snapshot walk_back_0
+68380  encoder Select -1
+69480  snapshot walk_back_1
+69780  encoder Select -1
+70880  snapshot walk_back_2
+71180  encoder Select -1
+72280  snapshot walk_back_3
+72580  encoder Select -1
+73680  snapshot walk_back_4
+73980  button SelectEnc down
+74080  button SelectEnc up
+74980  snapshot menu
+75280  button Back down
+75380  button Back up
+76280  snapshot menu_back
+76580  button Clip down
+76600  button Clip up
+77500  snapshot clip_view
+77800  button Clip down
+77820  button Clip up
+78720  snapshot back_from_clip_view
+79020  button Shift down
+79220  button Clip down
+79320  button Clip up
+79420  button Shift up
+80320  snapshot overview_for_copy
+80620  pad 14 7 down
+80660  pad 14 7 up
+81560  snapshot bend_lane
+81860  pad 4 5 down
+81900  pad 4 5 up
+82800  snapshot copy_source
+83100  button Learn down
+83200  button XEnc down
+83300  button XEnc up
+83400  button Learn up
+84400  snapshot copied
+84700  button Learn down
+84800  button Shift down
+84900  button XEnc down
+85000  button XEnc up
+85100  button Shift up
+85200  button Learn up
+86200  snapshot pasted

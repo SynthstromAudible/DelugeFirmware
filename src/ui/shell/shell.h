@@ -454,6 +454,9 @@ public:
 	/// @name Inspection
 	/// @{
 	SceneStack& stack() { return stack_; }
+	/// @brief How many times the pad grid has been drawn: a step that drew it changed this. Test-only inspection: no
+	///        scene or host decides from it.
+	[[nodiscard]] uint32_t grid_renders() const { return grid_renders_; }
 	InputLowering& lowering() { return lowering_; }
 	Notices& notices() { return notices_; }
 	/// @brief The slots `set_services` last installed, for a host or a spec that wants to say which
@@ -714,6 +717,8 @@ private:
 	widgets::core::PadMask live_pads_{};
 	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.
 	uint32_t live_root_generation_ = 0;
+	/// The pad grid's draws so far (`grid_renders`).
+	uint32_t grid_renders_ = 0;
 	/// The host's own hold on the SD-routine lock (`set_sd_busy`); a scene's is asked each tick.
 	bool host_sd_busy_ = false;
 	/// @brief Hold the SD-routine lock while the host or a stacked scene asks for it; release it only when @p

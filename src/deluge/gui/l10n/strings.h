@@ -1231,6 +1231,16 @@ enum class String : size_t {
 	// The session view's clip settings context menu
 	STRING_FOR_CLIP_SETTINGS,
 
+	// The rename scene's box title for a MIDI CC's label (`rename::TargetId::MidiCc`), which main hard-codes as an
+	// English literal (`RenameMidiCCUI renameMidiCCUI{"CC Name"}`).
+	STRING_FOR_CC_NAME,
+
+	// The automation view's velocity fold: AFFECT ENTIRE's popups in the note editor, and the folded editor's row name.
+	STRING_FOR_FOLD,
+	STRING_FOR_UNFOLD,
+	STRING_FOR_ALL_NOTES,
+	STRING_FOR_ALL_DRUMS,
+
 	// The USB port's role
 	STRING_FOR_USB_PORT,
 	STRING_FOR_COMPUTER,
