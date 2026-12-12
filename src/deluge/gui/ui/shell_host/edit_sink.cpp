@@ -295,11 +295,14 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	}
 	// What the knob turns is made and a take recording the clip is written; a gold knob's write also marks the
 	// instrument edited, a learned knob's does not.
-	const deluge::model::ControlSource source = resolution == deluge::ui::controls::Resolution::Learned
-	                                                ? deluge::model::ControlSource::Learned
-	                                                : deluge::model::ControlSource::Knob;
-	if (deluge::model::control_write(*currentSong, {.address = address, .value = value, .source = source},
-	                                 {.region_length = length, .region_pos = pos})
+	using deluge::ui::controls::Resolution;
+	const deluge::model::ControlSource source =
+	    resolution == Resolution::Learned  ? deluge::model::ControlSource::Learned
+	    : resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
+	                                       : deluge::model::ControlSource::Knob;
+	if (deluge::model::control_write(
+	        *currentSong, {.address = address, .value = value, .source = source},
+	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos})
 	    != Error::NONE) {
 		refusals_++;
 		return false;

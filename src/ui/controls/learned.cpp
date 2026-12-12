@@ -158,8 +158,13 @@ std::optional<PlayingOutput> learnable(uint32_t output_id, const Facts& facts) {
 } // namespace
 
 std::optional<int32_t> value_for_move(const Facts& facts, const ParamAddress& address,
-                                      const std::optional<StepRegion>& region) {
-	return region ? facts.param_value_at(address, static_cast<uint32_t>(region->first)) : facts.param_value(address);
+                                      const std::optional<StepRegion>& region, bool follows_playing) {
+	if (region) {
+		return facts.param_value_at(address, static_cast<uint32_t>(region->first));
+	}
+	// MIDI Follow reads what its knob's indicator shows: the value playing, where automation plays
+	constexpr uint32_t kAtPlayhead = 0xFFFFFFFF;
+	return follows_playing ? facts.param_value_shown(address, kAtPlayhead) : facts.param_value(address);
 }
 
 std::optional<int32_t> move_by_cc(const CcMove& move, TakeoverState& state, const Facts& facts, Sink& sink) {
@@ -173,7 +178,7 @@ std::optional<int32_t> move_by_cc(const CcMove& move, TakeoverState& state, cons
 	}
 	const auto [pos, length] = move.region.value_or(StepRegion{0, 0});
 	(void)sink.write_param(move.address, value_of_knob(move.address, move.info, new_pos), pos, length,
-	                       Resolution::Learned);
+	                       move.follows_playing ? Resolution::Follow : Resolution::Learned);
 	return new_pos;
 }
 

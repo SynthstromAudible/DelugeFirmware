@@ -82,10 +82,12 @@ resolve_learned(const project::OwnerParamTarget& target, project::OwnerId param_
 using StepRegion = std::pair<int32_t, int32_t>;
 
 /// @brief The value of the param at @p address a CC's move reads: at @p region's start where a step region is held,
-/// else at the playhead.
+/// else at the playhead: the clip value a learned knob's turn edits, or, for a knob following what plays
+/// (@p follows_playing, MIDI Follow), the value its automation plays while the song plays (#5425).
 /// @return The value, or none where the song holds no such param.
 [[nodiscard]] std::optional<int32_t> value_for_move(const Facts& facts, const project::ParamAddress& address,
-                                                    const std::optional<StepRegion>& region);
+                                                    const std::optional<StepRegion>& region,
+                                                    bool follows_playing = false);
 
 /// @brief A CC's move of one knob's param: the param, its value, the region a write covers and the CC.
 struct CcMove {
@@ -96,6 +98,7 @@ struct CcMove {
 	uint8_t cc_value{0};              ///< the CC's 7-bit value
 	bool cable_relative{false};       ///< the cable it came on sends relative values
 	bool knob_relative{false};        ///< the knob is taken to send relative values
+	bool follows_playing{false};      ///< MIDI Follow's: @p value is what plays, and the write moves the curve to it
 };
 
 /// @brief Turn a knob over the param @p move names as its CC says, through takeover, and write the param as a learned

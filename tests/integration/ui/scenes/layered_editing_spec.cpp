@@ -11,6 +11,7 @@
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/consequence/consequence.h"
+#include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/set_clip_value.h"
 #include "model/instrument/kit.h"
@@ -29,7 +30,9 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_node.h"
+#include "support/lane_stacks.h"
 #include "ui/controls/facts.h"
+#include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -249,6 +252,16 @@ std::size_t edit_records_of_newest_step() {
 	return edits;
 }
 
+/// The lane's player takes its value at @p pos, as a playhead's move makes it (#5425's grabValueFromPos): the spec's
+/// transport plays no ticks.
+void grab(Song& song, const project::ParamAddress& address, uint32_t pos) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(song, address, memory);
+	if (stack != nullptr && stack->autoParam != nullptr) {
+		stack->autoParam->grabValueFromPos(pos, stack, deluge::players::shownValue(*stack));
+	}
+}
+
 /// Saves and restores the transport a case changes.
 struct Transport {
 	uint8_t state = playbackHandler.playbackState;
@@ -272,6 +285,82 @@ struct Transport {
 
 // clang-format off
 describe layered_editing("Layered editing", ${
+	context("MIDI Follow over automation", _ {
+		// #5425's TrackLinkTests' filter: nodes k at 0 and 3k at 16 (a ramp) over the clip value 2k, playing at 16
+		const auto followed = [] {
+			Loaded loaded = open({lpf(0x20000000)});
+			if (loaded.clips.size() == 1) {
+				seed(*loaded.song, lpf_of(loaded, loaded.clips[0]), 2 * int64_t{k}, {{0, -k}, {16, k, true}});
+				loaded.clips[0]->lastProcessedPos = 16;
+				loaded.clips[0]->activeIfNoSolo = true;
+			}
+			return loaded;
+		};
+
+		it("AFollowingControllerMovesTheCurveByItsOwnMovement", _ {
+			Loaded loaded = followed();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			{
+				const Transport saved;
+				Transport::play();
+				expect(turn(lpf, (3 * k) + (k / 2), Resolution::Follow)).to_equal(true);
+				expect(std::pair{value_at(song, lpf, 16), value_at(song, lpf, 0)})
+				    .to_equal(std::pair{(3 * k) + (k / 2), k + (k / 2)});
+			}
+			expect(std::pair{deluge::model::control_value(song, lpf, {}), offsets_of(song, lpf).size()})
+			    .to_equal(std::pair{std::optional<int32_t>{(2 * k) + (k / 2)}, std::size_t{2}});
+			spec::make_current(nullptr);
+		});
+
+		it("AFollowingControllerSettingTheSameValueAgainChangesNothing", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			// A node at the top set over the clip value k, the clip value raised to 2k since: the curve pushed past
+			seed(song, lpf, 2 * int64_t{k}, {{0, int64_t{INT32_MAX} - k}});
+			clip.activeIfNoSolo = true;
+			const int32_t target = k / 4;
+			const Transport saved;
+			Transport::play();
+			expect(turn(lpf, target, Resolution::Follow)).to_equal(true);
+			grab(song, lpf, 0);
+			const std::optional<int64_t> first = clip_value_of(song, lpf);
+			const std::optional<int32_t> reported =
+			    deluge::model::control_value(song, lpf, {.follows_playing = true});
+			expect(turn(lpf, target, Resolution::Follow)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), value_at(song, lpf, 0)})
+			    .to_equal(std::pair{first, target});
+			expect(reported).to_equal(std::optional{target});
+			spec::make_current(nullptr);
+		});
+
+		it("a learned knob's pickup compares against the clip value", _ {
+			Loaded loaded = followed();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			grab(*loaded.song, lpf, 16);
+			const Transport saved;
+			Transport::play();
+			expect(std::pair{deluge::ui::controls::value_for_move(facts(), lpf, std::nullopt),
+			                 deluge::ui::controls::value_for_move(facts(), lpf, std::nullopt, true)})
+			    .to_equal(std::pair{std::optional<int32_t>{2 * k}, std::optional<int32_t>{3 * k}});
+			spec::make_current(nullptr);
+		});
+	});
+
 	context("#5425's clip value tests", _ {
 		it("ClipEditPreservesCurve", _ {
 			Loaded loaded = fixture();

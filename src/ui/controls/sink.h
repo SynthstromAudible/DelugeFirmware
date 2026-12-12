@@ -46,7 +46,8 @@ using EffectOwner = std::variant<project::SlotAddress, project::ChainAddress>;
 enum class Resolution : uint8_t {
 	Knob,    ///< as a gold knob writes it: what it turns is made, the take written while the arrangement records, and
 	         ///< the instrument marked edited
-	Learned, ///< as a learned or followed MIDI knob writes it: the same, with no owner marked edited
+	Learned, ///< as a learned MIDI knob writes it: the same, with no owner marked edited
+	Follow,  ///< as MIDI Follow writes it: as a learned knob, over the value its automation plays while the song plays
 };
 
 /// @brief Takes the writes a gold knob makes. The app's sink applies each as the target's Edit or runtime command; a

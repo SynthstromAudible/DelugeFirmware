@@ -914,7 +914,7 @@ void MidiFollow::handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32
 	const std::optional<deluge::project::ParamAddress> address =
 	    followed ? facts.playing_address(*followed) : std::nullopt;
 	const std::optional<int32_t> currentValue =
-	    address ? deluge::ui::controls::value_for_move(facts, *address, region) : std::nullopt;
+	    address ? deluge::ui::controls::value_for_move(facts, *address, region, true) : std::nullopt;
 	if (!currentValue) {
 		if (midiEngine.midiFollowDisplayParam) {
 			displayParamControlError(sound, global);
@@ -933,7 +933,8 @@ void MidiFollow::handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32
 	     .value = *currentValue,
 	     .region = region,
 	     .cc_value = static_cast<uint8_t>(ccValue),
-	     .cable_relative = from.device().settings().relative},
+	     .cable_relative = from.device().settings().relative,
+	     .follows_playing = true},
 	    state, facts, sink);
 	if (state.previous) {
 		previousKnobPos[ccNumber] = *state.previous;

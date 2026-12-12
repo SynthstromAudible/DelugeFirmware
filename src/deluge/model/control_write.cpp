@@ -41,6 +41,8 @@
 #include "processing/players/playing_value.h"
 #include "project/baseline_address.h"
 #include "project/baselines.h"
+#include "project/lane_view.h"
+#include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/song.h"
 #include "util/notify.h"
@@ -240,6 +242,27 @@ bool follows_automation(::Song& song, const project::ParamAddress& address) {
 	return engine && (engine->timeline == nullptr || engine->timeline->isPlayingAutomationNow());
 }
 
+/// @brief The clip value under @p address's curve that plays @p sent now (#5425's setValueFromFollow). Solved from the
+/// curve's whole offset at the playhead, not from how far the clamped value playing moved, so a curve pushed past the
+/// range keeps what lies past it and the same value sent again changes nothing; a route's is clamped to its strength
+/// range. A lane of absolute nodes (tempo's) takes @p sent as it is.
+int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, int64_t sent) {
+	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const std::optional<bridge::LaneTarget> engine = bridge::lane_at(song, address);
+	if (lane == nullptr || lane->nodes.empty() || lane->absolute_nodes || !engine) {
+		return sent;
+	}
+	const bridge::LaneTiming timing = bridge::lane_timing(*engine);
+	const project::LaneView offsets{
+	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes.begin(), lane->nodes.end())};
+	const int64_t offset =
+	    project::wide_value_at_pos(offsets, static_cast<uint32_t>(timing.live_pos),
+	                               timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);
+	const int64_t target = sent - offset;
+	const bool route = address.space == project::ParamSpace::ENGINE && instruments::classic::is_cable_depth(address.id);
+	return route ? project::clamp_to(project::kCableDepthRange, target) : target;
+}
+
 } // namespace
 
 Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context) {
@@ -254,7 +277,11 @@ Error control_write(::Song& song, const ControlWrite& write, const ControlContex
 		return error;
 	}
 	if (control_layer(song, write.address, context) == ControlLayer::ClipValue) {
-		if (const std::optional<Error> error = write_clip_value(song, write.address, write.value, write.polarity)) {
+		// A control following what plays moves the curve by its own movement: the value it sends plays now
+		const int64_t value = context.follows_playing && follows_automation(song, write.address)
+		                          ? clip_value_playing(song, write.address, write.value)
+		                          : write.value;
+		if (const std::optional<Error> error = write_clip_value(song, write.address, value, write.polarity)) {
 			// A gold knob's write marks the instrument edited, as its lane edit does
 			if (*error == Error::NONE
 			    && (write.source == ControlSource::Knob || write.source == ControlSource::Editor)) {
