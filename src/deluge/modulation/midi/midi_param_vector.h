@@ -39,6 +39,8 @@ public:
 	MIDIParam* getParamFromCC(int32_t cc);
 	int32_t getValueForControl(int32_t cc, deluge::modulation::params::ControlLayer layer);
 	MIDIParam* insertParam(int32_t i);
+	// Room for more entries, so inserting them needs no memory. Growing can move the entries, which stay bound.
+	bool reserve(int32_t numAdditional);
 	MIDIParam* getOrCreateParamFromCC(int32_t cc, int32_t defaultValue = 0, bool allowCreation = true);
 
 private:

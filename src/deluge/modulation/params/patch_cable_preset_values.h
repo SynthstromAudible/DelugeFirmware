@@ -75,6 +75,20 @@ struct PatchCablePresetValues {
 			}
 		}
 	}
+	// Gives the route's entry, if it has one, this polarity, or none known, as undo restores it.
+	void restorePolarity(uint32_t id, std::optional<Polarity> polarity) {
+		for (int32_t i = 0; i < count; ++i) {
+			if (entries.at(i).id != id) {
+				continue;
+			}
+			if (polarity.has_value()) {
+				setPolarityAt(i, *polarity);
+			}
+			else {
+				polarity_known.reset(static_cast<size_t>(i));
+			}
+		}
+	}
 	[[nodiscard]] const int32_t* find(uint32_t id) const {
 		for (int32_t i = 0; i < count; ++i) {
 			if (entries[i].id == id) {

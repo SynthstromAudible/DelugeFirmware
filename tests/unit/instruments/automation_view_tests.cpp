@@ -168,7 +168,7 @@ public:
 		automationView.interpolation = FlashStorage::automationInterpolate;
 		automationView.onArrangerView = false;
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	ParamEditor(const ParamEditor&) = delete;
 	ParamEditor& operator=(const ParamEditor&) = delete;
@@ -893,7 +893,7 @@ public:
 	~ClipViewWithAutomation() {
 		view.setActiveModControllableTimelineCounter(nullptr);
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	ClipViewWithAutomation(const ClipViewWithAutomation&) = delete;
 	ClipViewWithAutomation& operator=(const ClipViewWithAutomation&) = delete;
@@ -1067,7 +1067,7 @@ TEST(AutomationViewTests, AutomationDrawnInTheViewSurvivesTheClipViewAndASave) {
 	loaded->~Song();
 	delugeDealloc(loaded);
 	world.song->setCurrentClip(nullptr);
-	showNoUI();
+	firmware_host::showNoUI();
 
 	CHECK(opened_overview);
 	CHECK(drawn.at(0) < drawn.at(15));

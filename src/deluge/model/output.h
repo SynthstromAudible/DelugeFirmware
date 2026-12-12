@@ -25,6 +25,7 @@
 #include "util/d_string.h"
 #include <cstdint>
 #include <optional>
+#include <span>
 
 class InstrumentClip;
 class Song;
@@ -40,12 +41,16 @@ class GlobalEffectableForClip;
 class ModelStack;
 class ModelStackWithTimelineCounter;
 class ModelStackWithAutoParam;
+class ModelStackWithParamId;
 class MIDICable;
 class LearnedMIDI;
 class ParamManager;
 class Serializer;
 class Deserializer;
 class PresetSaveValues;
+class PatchCableSet;
+class PatchingReservation;
+class ModelStackWithThreeMainThings;
 enum class Polarity : uint8_t;
 
 inline const char* outputTypeToString(OutputType type) {
@@ -109,8 +114,10 @@ public:
 	// patching to the route's destination, as it does when a route is deleted.
 	void recalculateActivePatching(Song* song, ModControllable* owner, int32_t id);
 	// Announces each clip value a baseline change from previous has moved. Values in preserved did not move.
+	// offset_shift is the amount every other bound value's offset was shifted along with the baseline.
 	Error announcePresetParameterChange(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind,
-	                                    int32_t id, int32_t previous, const ParamManager* preserved);
+	                                    int32_t id, int32_t previous, const ParamManager* preserved,
+	                                    int64_t offset_shift = 0);
 	ClipInstanceVector clipInstances;
 	[[nodiscard]] Clip* getActiveClip() const;
 	/// Which multitrack USB bus this track goes to instead of the main mix: 0 for none (the main mix), or 1 to
@@ -131,12 +138,45 @@ public:
 	bool inValidState;
 	bool wasCreatedForAutoOverdub;
 	bool armedForRecording;
+	// Output settings are public throughout the existing firmware model.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	bool trackLink{false};
+	// offset_shift also moves every value bound to the baseline, for an undo record whose baseline
+	// could not hold the whole of a rebase's difference.
+	Error setPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                         int32_t value, bool recordUndo = true, int64_t offset_shift = 0);
+	// While one lives, a route a linked edit creates takes this polarity, e.g. the one a menu shows, rather than its
+	// baseline's. Routes which already exist keep theirs. One made for the edited clip's route gives that route's
+	// polarity, read when the edit creates routes, or else the polarity of the one made around it, if any.
+	class CreatedRoutePolarity {
+	public:
+		explicit CreatedRoutePolarity(Polarity polarity) : outer_(active_scope), chosen_(polarity) {
+			active_scope = this;
+		}
+		CreatedRoutePolarity(PatchCableSet* edited, int32_t id) : outer_(active_scope), edited_(edited), id_(id) {
+			active_scope = this;
+		}
+		~CreatedRoutePolarity() { active_scope = outer_; }
+		CreatedRoutePolarity(const CreatedRoutePolarity&) = delete;
+		CreatedRoutePolarity& operator=(const CreatedRoutePolarity&) = delete;
+		CreatedRoutePolarity(CreatedRoutePolarity&&) = delete;
+		CreatedRoutePolarity& operator=(CreatedRoutePolarity&&) = delete;
+		[[nodiscard]] static std::optional<Polarity> current();
+
+	private:
+		CreatedRoutePolarity* outer_;
+		PatchCableSet* edited_{};
+		int32_t id_{};
+		std::optional<Polarity> chosen_;
+		inline static CreatedRoutePolarity* active_scope = nullptr;
+	};
 	// While a song is written, MIDI input which would edit a parameter waits until it's written, and is then handled as
 	// if it had just arrived. The write services MIDI input, so an edit applied partway would be saved or not by
-	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. Gold knobs and the
-	// other controls already wait for the card routine to end. Waiting as raw messages, the input goes through every
-	// check an edit makes, against the state it then meets, rather than through an imitation of them. Live expression,
-	// MIDI thru and notes don't wait.
+	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. An edit of a
+	// shared baseline would leave the clips written before it and after it disagreeing. Gold knobs and the other
+	// controls already wait for the card routine to end. Waiting as raw messages, the input goes through every check an
+	// edit makes, against the state it then meets, rather than through an imitation of them. Live expression, MIDI thru
+	// and notes don't wait.
 	class SongWrite {
 	public:
 		explicit SongWrite(Song* song);
@@ -194,6 +234,32 @@ public:
 		inline static bool replaying_ = false;
 		inline static bool handling_input_ = false;
 	};
+	// Makes value the baseline stored at preset and announces it, creating no parameters and recording no undo.
+	Error applyPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                           int32_t* preset, int32_t value, int64_t offset_shift);
+	// Whether a control's edit of the patch route or MIDI CC it addresses goes to the linked baseline while this clip
+	// lacks it. The setter then creates it in every clip sharing the output once all of them have room, unless the
+	// edit clears a route, so the control mustn't create it first. An edit of a region stays in its clip.
+	static bool linkedEditCreatesRoute(ModelStackWithParamId const* modelStack, bool region);
+	// A control recalling a linked route's shared strength, e.g. a MIDI knob sent its position, creates the route
+	// in clips lacking it, at the full strength the position approximates.
+	static Error recallLinkedRoute(ModelStackWithParamId const* modelStack);
+	// Whether linked edits, as a sound template makes, can create each of the routes ids in every clip and backup
+	// sharing the edited clip's output which lacks it, reserving the patching of each. The routes of emptied, the
+	// edited clip's cables, are deleted first, so it needs room for all of them. Each route also needs a slot in the
+	// owner's table of shared strengths. Every clip and backup is bound to the baselines first, even for no routes,
+	// so the template's linked edits can't then fail for memory. TOO_MANY_PATCH_CABLES without a cable or shared
+	// strength slot, INSUFFICIENT_RAM without memory, and NONE without Track Link.
+	static Error linkedRoutesFit(ModelStackWithThreeMainThings const* modelStack, std::span<const int32_t> ids,
+	                             PatchCableSet const* emptied, PatchingReservation& reservation);
+	// A preset save moved this baseline by difference. Undo records hold absolute baselines, so shift
+	// those for this parameter by the same amount: undoing a linked edit then still moves the baseline
+	// as much as the edit did. A record keeps any part its baseline can't hold as an offset shift.
+	void rebasePresetHistory(ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
+	                         int64_t difference);
+	// Adds shift to every clip, note row and backup value bound to preset, keeping its curve relative.
+	static void shiftPresetOffsets(Song* song, deluge::modulation::params::Kind kind, int32_t id, const int32_t* preset,
+	                               int64_t shift);
 	int16_t colour{0};
 
 	uint8_t modKnobMode;

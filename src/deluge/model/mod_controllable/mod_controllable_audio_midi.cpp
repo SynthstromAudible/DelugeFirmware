@@ -16,7 +16,7 @@
  */
 
 // A sound's or effect's MIDI-learned knobs: learning them, and handling the CCs and pitch bend they are learned to.
-// Apart from the audio processing in mod_controllable_audio.cpp.
+// Apart from the audio processing in mod_controllable_audio.cpp, so that the host tests build and run it.
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
@@ -41,20 +41,40 @@
 
 namespace params = deluge::modulation::params;
 
+// A knob is learned to an unpatched parameter, or on a sound to a patched parameter or a patch cable's strength.
 ModelStackWithAutoParam* ModControllableAudio::getParamFromMIDIKnob(MIDIKnob& knob,
                                                                     ModelStackWithThreeMainThings* modelStack) {
+	ParamCollectionSummary* summary;
+	int32_t param_id;
 
-	ParamCollectionSummary* summary = modelStack->paramManager->getUnpatchedParamSetSummary();
-	ParamCollection* paramCollection = summary->paramCollection;
+	if (knob.paramDescriptor.isJustAParam()) {
+		int32_t p = knob.paramDescriptor.getJustTheParam();
 
-	int32_t param_id = knob.paramDescriptor.getJustTheParam() - params::UNPATCHED_START;
+		// Unpatched parameter
+		if (p >= params::UNPATCHED_START) {
+			summary = modelStack->paramManager->getUnpatchedParamSetSummary();
+			ModelStackWithParamId* modelStackWithParamId =
+			    modelStack->addParamCollectionAndId(summary->paramCollection, summary, p - params::UNPATCHED_START);
+			return summary->paramCollection->getAutoParamFromId(modelStackWithParamId);
+		}
+
+		// Actual (patched) parameter
+		summary = modelStack->paramManager->getPatchedParamSetSummary();
+		param_id = p;
+	}
+
+	// Patch cable strength
+	else {
+		summary = modelStack->paramManager->getPatchCableSetSummary();
+		param_id = knob.paramDescriptor.data;
+	}
 
 	ModelStackWithParamId* modelStackWithParamId =
-	    modelStack->addParamCollectionAndId(paramCollection, summary, param_id);
+	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, param_id);
 
-	ModelStackWithAutoParam* modelStackWithAutoParam = paramCollection->getAutoParamFromId(modelStackWithParamId);
-
-	return modelStackWithAutoParam;
+	// A route the clip lacks isn't created by looking it up: the edit which writes it creates it
+	// (ParamCollection::setValueFromControl()), so a CC short of MIDI takeover's pickup value creates nothing.
+	return summary->paramCollection->getAutoParamFromId(modelStackWithParamId);
 }
 
 ModelStackWithThreeMainThings* ModControllableAudio::addNoteRowIndexAndStuff(ModelStackWithTimelineCounter* modelStack,
@@ -140,7 +160,8 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 
 			ModelStackWithAutoParam* modelStackWithParam = getParamFromMIDIKnob(knob, modelStackWithThreeMainThings);
 
-			// A route this clip lacks is created by the edit which writes it.
+			// A route this clip lacks is created by the edit which writes it, or with Track Link by the shared
+			// baseline's.
 			if (modelStackWithParam != nullptr && modelStackWithParam->paramCollection != nullptr) {
 				int32_t newKnobPos;
 				int32_t currentValue;
@@ -171,8 +192,15 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				newKnobPos =
 				    MidiTakeover::calculateKnobPos(cable, knobPos, value, &knob, false, CC_NUMBER_NONE, isStepEditing);
 
-				// is the cc being received for the same value as the current knob pos? If so, do nothing
+				// is the cc being received for the same value as the current knob pos? If so, do nothing, unless the
+				// controller is at a linked route's shared value: that recalls the route in clips lacking it.
 				if (newKnobPos == knobPos) {
+					if (!noteLock && !isStepEditing && newKnobPos == MidiTakeover::knobPosFromCC(value)) {
+						Error error = Output::recallLinkedRoute(modelStackWithParam);
+						if (error != Error::NONE) {
+							display->displayError(error);
+						}
+					}
 					continue;
 				}
 
@@ -364,7 +392,8 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 
 			ModelStackWithAutoParam* modelStackWithParam = getParamFromMIDIKnob(knob, modelStackWithThreeMainThings);
 
-			// A route this clip lacks is created by the edit which writes it.
+			// A route this clip lacks is created by the edit which writes it, or with Track Link by the shared
+			// baseline's.
 			if (modelStackWithParam->paramCollection != nullptr) {
 
 				uint32_t value14 = (uint32_t)data1 | ((uint32_t)data2 << 7);

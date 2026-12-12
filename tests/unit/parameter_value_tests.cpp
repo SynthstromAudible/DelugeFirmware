@@ -295,3 +295,27 @@ TEST(ParameterValueTests, AdvancingACurrentValueMatchesFullEvaluation) {
 		}
 	}
 }
+
+// Saving a preset rebases the shared baseline to the clip's effective value, and shifting the undo history by the same
+// amount (Output::rebasePresetHistory()) lets undoing an earlier linked edit restore the clip's value from before it;
+// the unshifted baseline would restore the wrong value.
+TEST(ParameterValueTests, RebasedLinkedUndoRestoresTheEffectiveValue) {
+	int32_t preset = 100;
+	ClipParamValue clip;
+	clip.bindPreset(&preset);
+	clip.setValue(125);
+	// A linked edit moves the shared baseline; the undo record holds the old absolute baseline.
+	int32_t undo_baseline = preset;
+	preset = 110;
+	LONGS_EQUAL(135, clip.getValue());
+	// Saving the preset rebases to the saved value, preserving the effective value.
+	int32_t saved = clip.getValue();
+	clip.preserveBeforePresetChange(&preset, saved);
+	int64_t difference = int64_t{saved} - preset;
+	preset = saved;
+	LONGS_EQUAL(135, clip.getValue());
+	// The history shift (Output::rebasePresetHistory) keeps the undo meaningful.
+	undo_baseline = ClipParamValue::resolve(int64_t{undo_baseline} + difference);
+	preset = undo_baseline;
+	LONGS_EQUAL(125, clip.getValue());
+}

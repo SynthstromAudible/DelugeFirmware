@@ -29,6 +29,8 @@ class ConsequenceParamChange final : public Consequence {
 public:
 	ConsequenceParamChange(ModelStackWithAutoParam const* modelStack, bool stealData);
 	Error revert(TimeType time, ModelStack* modelStackWithSong) override;
+	// Restoring a patch route which has gone, e.g. one a reset deleted, creates it, rebuilding its set's patching.
+	Error reservePatching(TimeType time, ModelStack* modelStackWithSong, PatchingReservation& reservation) override;
 
 	union {
 		char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -38,6 +40,9 @@ public:
 	// NoteRows are stored by value and move when rows are added or removed. Point a copied stack whose
 	// collection belongs to a NoteRow at that row again; false if the row is gone, with its parameters.
 	static bool refreshNoteRowPointers(ModelStackWithParamId& modelStack);
+	// Whether a collection is in one of the song's backed-up managers, e.g. a deleted clip's row's, which redoing the
+	// clip's creation gives back to its row before the action's later records revert.
+	static bool isBackedUp(Song* song, ParamCollection const* collection);
 
 private:
 	// True if the param lives in the ParamManager of modelStack's NoteRow (kit row params, note expression)
@@ -52,6 +57,7 @@ class ConsequenceClipValueChange final : public Consequence {
 public:
 	ConsequenceClipValueChange(ModelStackWithAutoParam const* model_stack, bool silent_for_inactive_midi_clips);
 	Error revert(TimeType time, ModelStack* model_stack) override;
+	Error reservePatching(TimeType time, ModelStack* model_stack, PatchingReservation& reservation) override;
 	[[nodiscard]] bool records(ParamCollection const* collection, int32_t param_id) const;
 	// A preset save moved the baseline under a clip which keeps its offset, so the recorded value moves with it.
 	void shift(int64_t difference) { clip_value_ += difference; }

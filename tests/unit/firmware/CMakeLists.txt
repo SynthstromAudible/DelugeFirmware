@@ -79,7 +79,7 @@ add_library(FirmwareHost OBJECT
   ${firmware_version}/version.cpp
   ../parameters/mocks/memory.cpp)
 target_include_directories(FirmwareHost PUBLIC ${firmware_INCLUDES})
-# What the tests share in this directory: their leak checks.
+# What the tests share in this directory: their leak checks, and what they set and read of the firmware.
 target_include_directories(FirmwareHost PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(FirmwareHost PUBLIC IN_UNIT_TESTS=1 CPPUTEST_MEM_LEAK_DETECTION_DISABLED)
 target_compile_options(FirmwareHost PRIVATE -ffunction-sections -fdata-sections)

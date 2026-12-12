@@ -115,6 +115,16 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+Error Action::reservePatching(TimeType time, ModelStack* modelStack, PatchingReservation& reservation) const {
+	for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+		Error error = cons->reservePatching(time, modelStack, reservation);
+		if (error != Error::NONE) {
+			return error;
+		}
+	}
+	return Error::NONE;
+}
+
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
 	Consequence* thisConsequence = firstConsequence;

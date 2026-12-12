@@ -774,7 +774,10 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
     ModelStackWithAutoParam* modelStackWithParam, int32_t whichModEncoder, int32_t offset, int32_t effectiveLength) {
 	Clip* clip = getCurrentClip();
 
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
+	// A route or MIDI CC the clip lacks is edited through the shared baseline, which creates it (see
+	// AutomationView::modEncoderAction()).
+	if (modelStackWithParam
+	    && (modelStackWithParam->autoParam || Output::linkedEditCreatesRoute(modelStackWithParam, false))) {
 
 		if (modelStackWithParam->getTimelineCounter()
 		    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
@@ -796,12 +799,22 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 			// clip scalar layer (or the live value where the collection has none), or record
 			// automation when recording is active.
 			modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
+			// The edit may have created the parameter, or deleted it: look it up again, creating nothing.
+			static_cast<void>(modelStackWithParam->paramCollection->getAutoParamFromId(modelStackWithParam, false));
+			// A linked edit can fail, e.g. without a cable slot in another clip, leaving the value as it was. Show what
+			// the parameter now has, not what was asked for.
+			new_knob_pos = modelStackWithParam->paramCollection->paramValueToKnobPos(
+			    modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam), modelStackWithParam);
+			if (new_knob_pos == knob_pos) {
+				return;
+			}
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
 			}
 
-			if (!playbackHandler.isEitherClockActive() || !modelStackWithParam->autoParam->isAutomated()) {
+			if (!playbackHandler.isEitherClockActive() || modelStackWithParam->autoParam == nullptr
+			    || !modelStackWithParam->autoParam->isAutomated()) {
 				int32_t display_knob_pos = new_knob_pos + kKnobPosOffset;
 				renderDisplay(display_knob_pos, kNoSelection, true);
 				setAutomationKnobIndicatorLevels(modelStackWithParam, display_knob_pos, display_knob_pos);
@@ -811,7 +824,8 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			// midi follow and midi feedback enabled
 			// re-send midi cc because learned parameter value has changed
-			view.sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
+			view.sendMidiFollowFeedback(modelStackWithParam,
+			                            modelStackWithParam->paramCollection->knobPosForFollow(modelStackWithParam));
 		}
 	}
 }
