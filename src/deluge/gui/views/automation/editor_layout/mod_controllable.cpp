@@ -878,6 +878,12 @@ void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoPa
 	if (pastedAutomationWidth == 0) {
 		return;
 	}
+	// A page past the clip's end, which a longer row lets the grid scroll to, has no step to paste onto, as a pad
+	// there has none to write.
+	if (startPos >= effectiveLength) {
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+		return;
+	}
 
 	float scaleFactor = (float)pastedAutomationWidth / getCopiedParamAutomation()->width;
 

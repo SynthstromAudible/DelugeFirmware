@@ -1362,6 +1362,13 @@ void InstrumentClipView::pasteAutomation(int32_t whichModEncoder, int32_t navSys
 		return;
 	}
 
+	// A page past the clip's end, or the drum's row's, which a longer row lets the grid scroll to, has nothing of the
+	// automation to paste onto.
+	if (startPos >= view.activeModControllableModelStack.getLoopLength()) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+		return;
+	}
+
 	ModelStackWithAutoParam* modelStackWithAutoParam =
 	    view.activeModControllableModelStack.modControllable->getParamFromModEncoder(
 	        whichModEncoder, &view.activeModControllableModelStack, true);

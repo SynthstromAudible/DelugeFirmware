@@ -2201,6 +2201,12 @@ PLACE_SDRAM_TEXT void AutoParam::paste(int32_t startPos, int32_t endPos, float s
 		return;
 	}
 
+	// Nothing of a region starting at or past the end lands within it, and the nodes kept the values at its edges
+	// would go past the end, at startPos - 1, or wrap round into automation the paste doesn't cover.
+	if (startPos >= effectiveLength) {
+		return;
+	}
+
 	// The current automation value lives with the nodes, so deleting them all frees it. Kept, as the value held
 	// between evaluations of the curve.
 	bool held_with_nodes = automatedBefore && hasClipValueBinding();
