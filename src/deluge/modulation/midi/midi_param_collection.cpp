@@ -44,6 +44,15 @@ MIDIParamCollection::~MIDIParamCollection() {
 	deleteAllParams(NULL, false);
 }
 
+PLACE_SDRAM_TEXT void MIDIParamCollection::deleteParam(int32_t cc) {
+	MIDIParam* entry = params.getParamFromCC(cc);
+	if (entry == nullptr) {
+		return;
+	}
+	entry->param.deleteAutomationBasicForSetup();
+	params.deleteAtKey(cc);
+}
+
 void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo) {
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);
@@ -313,13 +322,17 @@ void MIDIParamCollection::notifyParamValueModified(ModelStackWithAutoParam const
 	ParamCollection::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
 	                                          automatedNow);
 
-	if (deluge::modulation::params::AutomationTransition{.before = automatedBefore, .after = automatedNow}.sendMidi(
+	bool clip_active =
+	    !modelStack->timelineCounterIsSet() || static_cast<Clip*>(modelStack->getTimelineCounter())->isActiveOnOutput();
+	if ((clip_active || !InactiveClipsSilent::silent)
+	    && deluge::modulation::params::AutomationTransition{.before = automatedBefore, .after = automatedNow}.sendMidi(
 	        modelStack->song->isOutputActiveInArrangement(static_cast<MIDIInstrument*>(modelStack->modControllable)),
-	        !modelStack->timelineCounterIsSet()
-	            || static_cast<Clip*>(modelStack->getTimelineCounter())->isActiveOnOutput())) {
+	        clip_active)) {
 		auto new_v = newValue;
-		bool current_value_changed = modelStack->modControllable->valueChangedEnoughToMatter(
-		    oldValue, new_v, getParamKind(), modelStack->paramId);
+		sent_every_value_ = sent_every_value_ || sending_every_value_;
+		bool current_value_changed = sending_every_value_
+		                             || modelStack->modControllable->valueChangedEnoughToMatter(
+		                                 oldValue, new_v, getParamKind(), modelStack->paramId);
 		if (current_value_changed) {
 			MIDIInstrument* instrument = (MIDIInstrument*)modelStack->modControllable;
 			int32_t midiOutputFilter = instrument->getChannel();

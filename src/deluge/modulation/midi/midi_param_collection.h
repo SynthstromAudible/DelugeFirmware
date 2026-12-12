@@ -49,6 +49,19 @@ public:
 	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
 	                       bool didPingpong, bool mayInterpolate) override;
 	void remotelySwapParamState(AutoParamState* state, ModelStackWithParamId* modelStack) override;
+	// While one exists with silent set, a change to a clip not active on its output isn't transmitted.
+	class InactiveClipsSilent {
+	public:
+		explicit InactiveClipsSilent(bool silence) : previous_(silent) { silent = previous_ || silence; }
+		~InactiveClipsSilent() { silent = previous_; }
+		InactiveClipsSilent(const InactiveClipsSilent&) = delete;
+		InactiveClipsSilent& operator=(const InactiveClipsSilent&) = delete;
+
+	private:
+		friend class MIDIParamCollection;
+		inline static bool silent = false;
+		bool previous_;
+	};
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
@@ -85,6 +98,8 @@ public:
 	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
 	using ParamCollection::getValueForControl;
 	int32_t getValueForControl(int32_t cc, ModelStackWithThreeMainThings const* modelStack) override;
+	// Delete a CC's entry and any automation, for undoing the entry's creation.
+	void deleteParam(int32_t cc);
 	MIDIParamVector params;
 
 private:
