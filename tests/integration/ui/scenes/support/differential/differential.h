@@ -29,6 +29,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/widgets/core/input.h"
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -156,17 +157,23 @@ struct Mask {
 	uint16_t press_screen_d_row = 0;
 	OledArea press_screen_area{};
 	std::string_view press_screen_when{};
+	/// Non-zero: the param editor's value line is left out, for this D-row, in the frame after each step
+	/// `value_line_steps` names; the rest of the panel is still compared.
+	uint16_t value_line_d_row = 0;
+	std::span<const size_t> value_line_steps{};
 	/// Non-zero: the pads, model, `stale=` and popups masks hold only from this step's frame on (up to
 	/// `masks_until_step`); the frames before are compared whole in those fields.
 	size_t masks_from_step = 0;
 	/// Non-zero: the pads, model, `stale=` and popups masks hold only in the frames before this step's.
 	size_t masks_until_step = 0;
 
+	/// @brief The param editor's value line: its third line of text.
+	static constexpr OledArea kValueLine{.x0 = 32, .x1 = 96, .y0 = 32, .y1 = 42};
+
 	/// @brief Leave the param editor's value line out while a press's value is on the screen, for @p d_row, in the
 	///        frames whose legacy model contains @p when.
 	/// @param d_row The D-row number. @param when The legacy model text that marks the param editor.
 	void mask_press_screen(uint16_t d_row, std::string_view when) {
-		constexpr OledArea kValueLine{.x0 = 32, .x1 = 96, .y0 = 32, .y1 = 42};
 		press_screen_d_row = d_row;
 		press_screen_area = kValueLine;
 		press_screen_when = when;
@@ -392,6 +399,11 @@ struct Divergence {
 	}
 	if (!press_screen_latched) {
 		out.press_screen_d_row = 0;
+	}
+	if (mask.value_line_d_row != 0 && std::ranges::contains(mask.value_line_steps, step)) {
+		out.press_screen_d_row = mask.value_line_d_row;
+		out.press_screen_area = Mask::kValueLine;
+		out.press_screen_when = {};
 	}
 	return out;
 }

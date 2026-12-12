@@ -91,6 +91,12 @@ constexpr size_t kShortcutOverlayUntil = 130;
 constexpr uint16_t kPressScreenRow = 318;
 /// @brief A legacy model with the param editor open, whatever is over it.
 constexpr std::string_view kParamEditorOpen = " auto=p ";
+/// @brief The D-row a param editor pad's value stands for in a stopped run: `main`'s setAutomationParameterValue
+///        draws the press's value (renderDisplay) and its release's displayAutomation keeps it, where legacy's frames
+///        kept the value line from before the press.
+constexpr uint16_t kStoppedPressValueRow = 319;
+/// @brief The steps of walk 2 whose frames show such a press's value, stopped.
+constexpr std::array<size_t, 3> kWalk2PressValueSteps{83, 91, 101};
 /// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
 ///        legacy's frames kept the param editor's pads.
 constexpr uint16_t kMenuShortcutOverlayRow = 308;
@@ -880,6 +886,9 @@ std::vector<LedgerCase> walks() {
 			mask.oled_d_row = kTwoPadValuesRow;
 			mask.oled_when = kParamPadsHeld;
 			mask.oled_latch_presses = kTwoPadPresses;
+			// A param editor pad pressed with the song stopped: `main` shows the press's value, held and after.
+			mask.value_line_d_row = kStoppedPressValueRow;
+			mask.value_line_steps = kWalk2PressValueSteps;
 		}
 		if (seed == 5) {
 			// SHIFT pressed in the sound menu over the param editor: `main` draws its shortcut overlay there, every

@@ -138,6 +138,14 @@ constexpr std::string_view kParamEditorOpen = " auto=p ";
 ///        value straight (renderDisplay) and keeps it on the screen after the release until the playhead changes the
 ///        lane, where legacy's frames show the playhead's value.
 constexpr uint16_t kPressScreenRow = 318;
+/// @brief The D-row a param editor pad's value stands for in a stopped run: `main`'s setAutomationParameterValue
+///        draws the press's value (renderDisplay) and its release's displayAutomation keeps it, where legacy's frames
+///        kept the value line from before the press.
+constexpr uint16_t kStoppedPressValueRow = 319;
+/// @brief The steps of walks 5, 6 and 8 whose frames show such a press's value, stopped.
+constexpr std::array<size_t, 5> kWalk5PressValueSteps{113, 114, 125, 126, 127};
+constexpr std::array<size_t, 4> kWalk6PressValueSteps{24, 32, 33, 39};
+constexpr std::array<size_t, 6> kWalk8PressValueSteps{147, 148, 149, 150, 151, 162};
 /// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
 ///        legacy's frames kept the param editor's pads.
 constexpr uint16_t kMenuShortcutOverlayRow = 308;
@@ -960,6 +968,19 @@ std::vector<LedgerCase> walks() {
 			break;
 		default:
 			break;
+		}
+		// A param editor pad pressed with the song stopped: `main` shows the press's value, held and after.
+		if (seed == 5) {
+			mask.value_line_d_row = kStoppedPressValueRow;
+			mask.value_line_steps = kWalk5PressValueSteps;
+		}
+		if (seed == 6) {
+			mask.value_line_d_row = kStoppedPressValueRow;
+			mask.value_line_steps = kWalk6PressValueSteps;
+		}
+		if (seed == 8) {
+			mask.value_line_d_row = kStoppedPressValueRow;
+			mask.value_line_steps = kWalk8PressValueSteps;
 		}
 		if (seed == 6 || seed == 8) {
 			// A menu opened over the clip view after notices were raised there: legacy's capture drew the queued ones
