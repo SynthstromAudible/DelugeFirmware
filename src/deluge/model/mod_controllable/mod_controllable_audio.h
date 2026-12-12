@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/granular/GranularProcessor.h"
+#include "deluge/dsp/trio/trio_fx.h"
 #include "dsp/compressor/rms_feedback.h"
 #include "dsp/delay/delay.h"
 #include "dsp/smooth_distortion.h"
@@ -149,6 +150,7 @@ public:
 	ModFXProcessor modfx{};
 	RMSFeedbackCompressor compressor;
 	GranularProcessor* grainFX{nullptr};
+	TrioFX* trioFX{nullptr}; ///< Allocated while the mod FX is the trio.
 
 	uint32_t lowSampleRatePos{};
 	uint32_t highSampleRatePos{};
@@ -200,6 +202,11 @@ protected:
 	// returns whether it succeeded
 	bool enableGrain();
 	void disableGrain();
+	/// Allocates the trio if it has none, else resets it (a trio chosen again starts quiet). @return false if out of
+	/// memory, which leaves the mod FX silent until it can.
+	bool enableTrio();
+	/// Frees the trio.
+	void disableTrio();
 
 private:
 	void doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount, int32_t trebleAmount);

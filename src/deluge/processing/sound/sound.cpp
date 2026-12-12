@@ -375,14 +375,22 @@ bool Sound::setModFXType(ModFXType newType) {
 	                           ModFXType::DIMENSION})) {
 		modfx.setupBuffer();
 		disableGrain();
+		disableTrio();
 	}
 	else if (newType == ModFXType::GRAIN) {
 		enableGrain();
 		modfx.disableBuffer();
+		disableTrio();
+	}
+	else if (newType == ModFXType::TRIO) {
+		enableTrio();
+		modfx.disableBuffer();
+		disableGrain();
 	}
 	else {
 		modfx.disableBuffer();
 		disableGrain();
+		disableTrio();
 	}
 
 	modFXType_ = newType;
