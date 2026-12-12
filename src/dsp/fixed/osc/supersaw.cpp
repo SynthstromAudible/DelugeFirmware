@@ -134,7 +134,7 @@ template <size_t kSaws>
 #pragma GCC unroll 7
 	for (size_t i = 0; i < kSaws; i++) {
 		phase_vectors[i] =
-		    UQVec<32>::from_raw(Argon<uint32_t>{phases[i]}.MultiplyAdd(uint32x4_t{1, 2, 3, 4}, increments[i]));
+		    UQVec<32>::from_raw(Argon<uint32_t>{phases[i]}.MultiplyAdd(Argon<uint32_t>::Iota(1), increments[i]));
 		step_vectors[i] = UQVec<32>::splat(UQ<32>::from_raw(increments[i] * 4));
 	}
 

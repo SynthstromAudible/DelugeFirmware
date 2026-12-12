@@ -11,6 +11,7 @@
 #include "voice_rig.h"
 
 #include "synth/engines/slot_engine.h"
+#include "synth/sources/oscillator_source.h"
 
 #include <array>
 #include <cppspec.hpp>
@@ -56,6 +57,17 @@ public:
 		return {};
 	}
 	std::array<DroneSource, kNumSources> drones{DroneSource{1000}, DroneSource{20}};
+};
+
+/// An oscillator whose block is a constant: what it renders, and where, is plain to see.
+class ConstantOscillator final : public OscillatorSource {
+protected:
+	void render_osc_block(const BlockControls& /*controls*/, const SourceBlock& /*block*/,
+	                      std::span<deluge::dsp::Q<31>> out) override {
+		for (deluge::dsp::Q<31>& sample : out) {
+			sample = add_wrap(sample, deluge::dsp::Q<31>::from_raw(7));
+		}
+	}
 };
 
 /// The noise volume and osc 2's level for a two-source sound with noise.
@@ -121,6 +133,22 @@ describe synth_engine_spec_body("synth engines", ${
 			expect(engine.drones[0].renders).to_equal(1);
 			expect(engine.drones[1].renders).to_equal(0);
 			expect(out[0].raw()).to_equal(1000);
+		});
+
+		it("render a stereo oscillator through the scratch it is given, a block's worth", _{
+			constexpr int32_t kFrames = 64;
+			const deluge::dsp::Q<31> sentinel = deluge::dsp::Q<31>::from_raw(0x5A5A5A5A);
+			std::array<deluge::dsp::Q<31>, kBlock * 2> scratch{};
+			scratch.fill(sentinel);
+			std::array<deluge::dsp::Q<31>, kBlock * 2> out{};
+			ConstantOscillator source;
+			source.render({.osc_buffer = out.data(), .num_samples = kFrames, .stereo_buffer = true,
+			               .stereo_scratch = scratch});
+
+			std::array<deluge::dsp::Q<31>, kBlock * 2> expected{};
+			expected.fill(sentinel);
+			std::fill_n(expected.begin(), kFrames, deluge::dsp::Q<31>::from_raw(7));
+			expect(scratch).to_equal(expected);
 		});
 
 		it("declare the hooks later engines need, and no engine here uses them", _{

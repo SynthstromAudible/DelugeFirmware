@@ -4,7 +4,9 @@ The shape every DSP library component takes, and the conventions every component
 follows. `src/dsp/` is the L0 DSP library: freestanding,
 header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
 standard library and its own headers, plus the root `board_config.h`
-(`scripts/layers.toml`'s `dsp` library). The constants it once took from
+(`scripts/layers.toml`'s `dsp` library). Its SIMD is Argon: `scripts/check_raw_neon.py` (the `raw-neon` gate) holds
+`arm_neon.h`, NEON intrinsics and types and NEON-register asm out of `src/` but for `dsp/core/fixed_point_neon.h`,
+and an operation Argon lacks is added to Argon. The constants it once took from
 `definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
 the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
 shifter's sizes in `fixed/pitch_shift/limits.h`; `definitions_cxx.hpp` re-exports

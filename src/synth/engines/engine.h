@@ -59,6 +59,7 @@ struct BasicEngineBlock {
 	const B::VoiceInputs* voice_block{};
 	std::array<typename B::Sample*, 4> spare_buffers{}; ///< The render's work buffers; [0] is @ref osc_buffer
 	std::span<typename B::Sample> sync_scratch;         ///< A synced oscillator's work buffer
+	std::span<typename B::Sample> stereo_scratch;       ///< A stereo source's work buffer (see SourceBlock)
 	dsp::fixed::Cong* noise{};                          ///< The synth's noise stream
 	/// The controls of the engine that plays: only its family's are built each block.
 	std::variant<std::monostate, typename B::DualSourceControls, typename B::FmControls, typename B::Dx7Controls>

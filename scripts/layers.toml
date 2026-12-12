@@ -18,7 +18,6 @@ scan_roots = ["src", "tests"]
 root_files = [
     ".clang-tidy",
     "CMakeLists.txt",
-    "arm_neon_shim.h",
     "board_config.h",
     "board_controls.hpp",
     "board_layout.hpp",

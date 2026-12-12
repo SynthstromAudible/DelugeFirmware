@@ -262,17 +262,9 @@ private:
 	/// @details The gain ramp adds the step once per vector, each sum rounding, and every update goes through this.
 	/// Within one chained step the three sums are visible together, and an unrolled or rotated loop can show two
 	/// steps' sums together; under -funsafe-math-optimizations (a fast-math build) the compiler may then fold
-	/// (g + d) + d into g + 2d, which rounds differently. The barrier costs nothing on ARM, where the value stays in
-	/// its register.
-	[[nodiscard]] [[gnu::always_inline]] static Argon<float> in_order(Argon<float> v) {
-		float32x4_t r = v;
-#if defined(__arm__) || defined(__aarch64__)
-		asm("" : "+w"(r));
-#else
-		asm("" : "+m"(r));
-#endif
-		return r;
-	}
+	/// (g + d) + d into g + 2d, which rounds differently. The barrier (Argon's Opaque) costs nothing on ARM, where the
+	/// value stays in its register.
+	[[nodiscard]] [[gnu::always_inline]] static Argon<float> in_order(Argon<float> v) { return v.Opaque(); }
 };
 
 static_assert(mixer_kernel<ModernVectorOperator>);

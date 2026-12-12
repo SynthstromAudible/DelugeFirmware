@@ -19,7 +19,7 @@ endfunction()
 
 FetchContent_Declare(argon
         GIT_REPOSITORY https://github.com/stellar-aria/argon
-        GIT_TAG ad8e9fcf7f479a267126a128e8bbac34a641cbc2
+        GIT_TAG f30fbdd26b8fac1be91e804c9f57659e32814c49
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
 # stellar-aria's fork, its deluge branch: upstream master (bf2fb00) with vabs_f32/vabs_f64/vabsh_f16 clearing the sign

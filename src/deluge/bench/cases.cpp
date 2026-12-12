@@ -1026,7 +1026,7 @@ std::span<const Case> va_shapes_list() {
 /// @brief The pitch shift list.
 std::span<const Case> pitch_shift_list() {
 	static const auto pitch_shift = [] {
-		CaseArray<23> list;
+		CaseArray<24> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, sample_read_sinc_mono, SampleReadCase{{.stereo = false, .linear = false}});
 		DELUGE_BENCH_CASE(list, sample_read_sinc_stereo, SampleReadCase{{.stereo = true, .linear = false}});
@@ -1048,6 +1048,8 @@ std::span<const Case> pitch_shift_list() {
 		                  SampleReadCase{{.stereo = true, .byte_depth = 3, .native = true}});
 		DELUGE_BENCH_CASE(list, sample_read_native_condense16,
 		                  SampleReadCase{{.stereo = true, .byte_depth = 2, .out_channels = 1, .native = true}});
+		DELUGE_BENCH_CASE(list, sample_read_native_condense24,
+		                  SampleReadCase{{.stereo = true, .byte_depth = 3, .out_channels = 1, .native = true}});
 		DELUGE_BENCH_CASE(list, stretch_voice_pitched,
 		                  StretchVoiceCase{{.pitch_increment = static_cast<uint32_t>(kPitchShiftUp7)}});
 		DELUGE_BENCH_CASE(list, stretch_voice_unpitched, StretchVoiceCase{{}});

@@ -20,7 +20,7 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
-#include <arm_neon.h>
+#include <argon.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -56,11 +56,9 @@ public:
 		// The four frames' steps as words, wrapping: lanes one to four steps on. The ramp is word arithmetic, as the
 		// scalar add_wrap's is, so its crossings here are those words
 		const auto s = static_cast<uint32_t>(step.raw());
-		// One to four steps: the step times the lane numbers, made in registers
-		const uint32x2_t ones = vcreate_u32((uint64_t{2} << 32) | 1u);
-		const uint32x4_t lanes = vcombine_u32(ones, vadd_u32(ones, vdup_n_u32(2)));
-		amps_ = vaddq_s32(vdupq_n_s32(amplitude.raw()), vreinterpretq_s32_u32(vmulq_n_u32(lanes, s)));
-		step4_ = vdupq_n_s32(static_cast<int32_t>(4 * s));
+		// One to four steps: the step times the lane numbers
+		amps_ = Argon<int32_t>{amplitude.raw()} + Argon<uint32_t>::Iota(1).Multiply(s).As<int32_t>();
+		step4_ = Argon<int32_t>{static_cast<int32_t>(4 * s)};
 	}
 
 	/// @brief Mixes frames 0 to @p count − 1 of @p l and @p r (each lane a frame's sample); @p count is 4 but at a
@@ -69,8 +67,8 @@ public:
 	/// the scalar amplitude is core arithmetic, never a lane moved out.
 	[[gnu::always_inline]] void put(QVec<31> l, QVec<31> r, int32_t count) {
 		// The words: the samples are words, the voice's buffer a Q30 mix read as Q31
-		int32x4_t lw = l.raw();
-		const int32x4_t rw = r.raw();
+		Argon<int32_t> lw = l.raw();
+		const Argon<int32_t> rw = r.raw();
 		if (cache_ != nullptr) [[unlikely]] {
 			write_cache(lw, rw, count);
 		}
@@ -79,13 +77,14 @@ public:
 		}
 		if (count == 4) [[likely]] {
 			mix4(lw, rw, amps_);
-			amps_ = vaddq_s32(amps_, step4_);
+			amps_ = amps_ + step4_;
 		}
 		else {
 			mix_some(lw, rw, amps_, count);
 			// A partial call may come mid-read (a run's end): the ramp moves on by the frames it mixed
-			amps_ = vaddq_s32(amps_, vdupq_n_s32(static_cast<int32_t>(static_cast<uint32_t>(step_.raw())
-			                                                          * static_cast<uint32_t>(count))));
+			amps_ = amps_
+			        + Argon<int32_t>{
+			            static_cast<int32_t>(static_cast<uint32_t>(step_.raw()) * static_cast<uint32_t>(count))};
 		}
 		amplitude_ = Q<31>::from_raw(
 		    static_cast<int32_t>(static_cast<uint32_t>(amplitude_.raw())
@@ -112,7 +111,7 @@ public:
 			out_[1] = mixed_in(out_[1], r, amplitude_);
 		}
 		out_ += OutChannels;
-		amps_ = vaddq_s32(amps_, vdupq_n_s32(step_.raw()));
+		amps_ = amps_ + Argon<int32_t>{step_.raw()};
 	}
 
 	/// @brief The amplitude after the frames put.
@@ -121,48 +120,43 @@ public:
 	[[nodiscard]] std::byte* cache() const { return cache_; }
 
 private:
-	[[gnu::always_inline]] static int32x4_t condensed(int32x4_t l, int32x4_t r) {
+	[[gnu::always_inline]] static Argon<int32_t> condensed(Argon<int32_t> l, Argon<int32_t> r) {
 		if constexpr (C == Condense::TOWARD_ZERO) {
 			// x / 2: the sign bit added before the shift rounds a negative half toward zero
-			auto half = [] [[gnu::always_inline]] (int32x4_t x) {
-				return vshrq_n_s32(vaddq_s32(x, vreinterpretq_s32_u32(vshrq_n_u32(vreinterpretq_u32_s32(x), 31))), 1);
+			auto half = [] [[gnu::always_inline]] (Argon<int32_t> x) {
+				return (x + x.As<uint32_t>().ShiftRight<31>().As<int32_t>()).ShiftRight<1>();
 			};
-			return vaddq_s32(half(l), half(r));
+			return half(l) + half(r);
 		}
 		else {
-			return vaddq_s32(vshrq_n_s32(l, 1), vshrq_n_s32(r, 1));
+			return l.ShiftRight<1>() + r.ShiftRight<1>();
 		}
 	}
 
 	/// The voice's buffer holds its mix at half scale: its words are read as Q30 so the Q31 product lands there, as
 	/// mixed_in reads them, and these crossings are that reinterpretation.
-	[[gnu::always_inline]] static int32x4_t mixed(int32x4_t mix, int32x4_t sample, int32x4_t amps) {
+	[[gnu::always_inline]] static Argon<int32_t> mixed(Argon<int32_t> mix, Argon<int32_t> sample, Argon<int32_t> amps) {
 		const QVec<30> product = mul_r(QVec<31>::from_raw(sample), QVec<31>::from_raw(amps));
-		return vaddq_s32(mix, product.raw());
+		return mix + product.raw();
 	}
 
-	[[gnu::always_inline]] void mix4(int32x4_t l, int32x4_t r, int32x4_t amps) {
+	[[gnu::always_inline]] void mix4(Argon<int32_t> l, Argon<int32_t> r, Argon<int32_t> amps) {
 		auto* words = reinterpret_cast<int32_t*>(out_);
 		if constexpr (OutChannels == 2) {
-			int32x4x2_t v = vld2q_s32(words);
-			v.val[0] = mixed(v.val[0], l, amps);
-			v.val[1] = mixed(v.val[1], r, amps);
-			vst2q_s32(words, v);
+			const std::array<Argon<int32_t>, 2> v = Argon<int32_t>::LoadInterleaved<2>(words);
+			argon::store_interleaved(words, mixed(v[0], l, amps), mixed(v[1], r, amps));
 		}
 		else {
-			vst1q_s32(words, mixed(vld1q_s32(words), l, amps));
+			mixed(Argon<int32_t>::Load(words), l, amps).StoreTo(words);
 		}
 	}
 
 	/// A read's last frames, fewer than four: the same words, frame by frame, so nothing past them is touched; the
 	/// lanes come back as the words they hold.
-	void mix_some(int32x4_t l, int32x4_t r, int32x4_t amps, int32_t count) {
-		std::array<int32_t, 4> ls{};
-		std::array<int32_t, 4> rs{};
-		std::array<int32_t, 4> as{};
-		vst1q_s32(ls.data(), l);
-		vst1q_s32(rs.data(), r);
-		vst1q_s32(as.data(), amps);
+	void mix_some(Argon<int32_t> l, Argon<int32_t> r, Argon<int32_t> amps, int32_t count) {
+		const std::array<int32_t, 4> ls = l.to_array();
+		const std::array<int32_t, 4> rs = r.to_array();
+		const std::array<int32_t, 4> as = amps.to_array();
 		for (int32_t f = 0; f < count; f++) {
 			const Q<31> amplitude = Q<31>::from_raw(as[f]);
 			out_[f * OutChannels] = mixed_in(out_[f * OutChannels], Q<31>::from_raw(ls[f]), amplitude);
@@ -174,11 +168,9 @@ private:
 
 	/// The cache's top three bytes of each frame's words, left then right. A cache is written only while a pitched
 	/// sample is first played, so its bytes go one at a time from the lanes.
-	[[gnu::noinline]] void write_cache(int32x4_t l, int32x4_t r, int32_t count) {
-		std::array<uint32_t, 4> ls{};
-		std::array<uint32_t, 4> rs{};
-		vst1q_u32(ls.data(), vreinterpretq_u32_s32(l));
-		vst1q_u32(rs.data(), vreinterpretq_u32_s32(r));
+	[[gnu::noinline]] void write_cache(Argon<int32_t> l, Argon<int32_t> r, int32_t count) {
+		const std::array<uint32_t, 4> ls = l.As<uint32_t>().to_array();
+		const std::array<uint32_t, 4> rs = r.As<uint32_t>().to_array();
 		for (int32_t f = 0; f < count; f++) {
 			put_bytes(ls[f]);
 			if constexpr (Channels == 2) {
@@ -197,8 +189,8 @@ private:
 	Q<31> amplitude_;
 	Q<31> step_;
 	std::byte* cache_;
-	int32x4_t amps_;  ///< The next four frames' amplitudes, wrapping words.
-	int32x4_t step4_; ///< Four steps, a word.
+	Argon<int32_t> amps_;  ///< The next four frames' amplitudes, wrapping words.
+	Argon<int32_t> step4_; ///< Four steps, a word.
 };
 
 } // namespace deluge::dsp::fixed::sample_read

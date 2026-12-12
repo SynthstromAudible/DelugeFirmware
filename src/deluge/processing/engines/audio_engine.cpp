@@ -77,6 +77,7 @@
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "processing/render_scratch.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -125,8 +126,6 @@
 namespace params = deluge::modulation::params;
 
 using namespace deluge;
-
-extern deluge::dsp::Q<31> spareRenderingBuffer[][SSI_TX_BUFFER_NUM_SAMPLES];
 
 // #define REPORT_CPU_USAGE 1
 
@@ -1835,7 +1834,7 @@ static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t
 	uint32_t numSamplesOutputted = 0;
 	uint32_t maxSamples = frames - produced;
 
-	std::span<StereoSample> outputBufferForResampling{reinterpret_cast<StereoSample*>(spareRenderingBuffer), 128 * 2};
+	const std::span<StereoSample> outputBufferForResampling = deluge::render::output_capture();
 	StereoSample* __restrict__ renderingBufferOutputPosNow = renderingBufferOutputPos;
 
 	// Monitored input - normally the codec's, but the USB input if that's what we're sampling

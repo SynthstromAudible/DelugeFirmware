@@ -230,6 +230,8 @@ builds only `golden-vt-render`.
 | float-autovec | unit | script | regression | gate | no float loop in the device build is left scalar by Clang's ARMv7 rule: each is vectorized or marked DELUGE_VECTORIZE_FLOAT_LOOP or vectorize(disable) | tooling, dsp, effects | nightly | tooling | ~4m |
 | float-autovec-selftest | unit | script | unit | gate | the float-autovec check compiles the Release units without ThinLTO and counts Clang's unsafe-FP remark, which a plain float loop draws and a marked one does not | tooling | pr | tooling | ~1s |
 | spec-comparisons-selftest | unit | script | unit | gate | the spec-comparison check finds a comparison judged by a truth matcher and nothing else, and refuses only the sites a commit adds | tooling | pr | tooling | ~1s |
+| raw-neon-selftest | unit | script | unit | gate | the raw-NEON ratchet counts arm_neon.h includes, NEON intrinsics, NEON vector types and NEON-register asm outside comments, not the ACLE SIMD32 types | tooling | pr | tooling | ~1s |
+| raw-neon | unit | script | unit | gate | raw NEON outside Argon, fixed_point_neon.h and the host's arm_neon.h shim only shrinks | all | pr | tooling | ~2s |
 | fixed-point-raw-selftest | unit | script | unit | gate | the fixed-point raw-arithmetic ratchet counts raw helper calls, DSP inline asm, seam views and typed-boundary crossings apart, outside comments | tooling | pr | tooling | ~1s |
 | fixed-point-raw | unit | script | unit | gate | raw fixed-point arithmetic, raw seam views and typed-boundary crossings outside the core fixed-point headers only shrink | all | pr | tooling | ~2s |
 | kit-row-writes | unit | script | unit | gate | only the kit-row reconciler writes the drum pool of a kit on a track | model, render-data | pr | tooling | ~2s |

@@ -207,8 +207,7 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	    .controls = make_block_controls(source_amplitude, amplitude_increment, pulse_width, /*apply_amplitude=*/true,
 	                                    do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
 	                                    osc_retrigger_phase, cfg.cpu_direness),
-	    .stereo_scratch = block.spare_buffers[2],
-	    .stereo_scratch_clear_samples = SSI_TX_BUFFER_NUM_SAMPLES,
+	    .stereo_scratch = block.stereo_scratch,
 	    .sync_scratch = block.sync_scratch.data(),
 	    .noise = block.noise,
 	    .wavetable =

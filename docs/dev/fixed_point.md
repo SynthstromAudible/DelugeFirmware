@@ -312,7 +312,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   raw-integer path. `fixed::SeededNoise` gives raw noise words, the specs' and benches' inputs.
 - **The synth's and the app's buffers** are typed. The synth backend (`synth/sources/backend.h`) names a sample and a
   level `Q<31>` and a pan `Q<30>`, so the source and engine blocks, the voice's buffers and the render scratch
-  (`spareRenderingBuffer`, the osc-sync buffer) are `Q<31>`; the DX7 port returns `Q<24>`. The FM operators' buffers and
+  (`render_scratch.h`'s voice rows and stereo scratch, the osc-sync buffer) are `Q<31>`; the DX7 port returns `Q<24>`. The FM operators' buffers and
   the sample reader's mix hold their Q30 products as the words of the voice's Q31 samples (`buffer_sample`, `mixed_in`).
   The audio clip, the sample reader, the reverb send (`ReverbSend`, the engine's reverb memory) and the bench's blocks
   are typed too, and so is their internal arithmetic; the edges that stay words are listed below.
@@ -341,7 +341,7 @@ source change, so an empty result is not the gate. Each changed function is clas
 - **The seam view** (`dsp/core/buffer_view.h`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
   format and `raw_view(span<Q<F>>)` views them back, over the same storage (a `Q<F>` is standard layout with its
   `int32_t` as its only member). Raw machine code takes it: the DX7 graph's call into the device's NEON kernel and the
-  supersaw's hand-written NEON passes, the only views outside the specs. The specs view their raw references' buffers
+  supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
   (`fixed_point.h`, `fixed_point_neon.h`, `buffer_view.h`, `high_word_asm.h` and `detail/raw_ops.h`):

@@ -1,0 +1,9 @@
+# Raw NEON per file (scripts/check_raw_neon.py): arm_neon.h includes, NEON intrinsics, NEON vector types and
+# NEON-register inline asm, outside Argon, src/dsp/core/fixed_point_neon.h and the host's arm_neon.h shim.
+#
+# Every count may only SHRINK: a count above its entry, raw NEON in a file not on the list, or an entry with headroom
+# left fails the check. After moving a file onto Argon, rewrite with
+#   scripts/check_raw_neon.py --write
+# which refuses to raise a count or add a file; --allow-growth overrides it, for a growth justified in review.
+#
+# <path> neon=<n>

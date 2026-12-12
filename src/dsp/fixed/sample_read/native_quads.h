@@ -20,7 +20,7 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
-#include <arm_neon.h>
+#include <argon.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,37 +37,30 @@ namespace deluge::dsp::fixed::sample_read {
 
 namespace detail {
 
-/// @p v as it is, opaque to the optimiser, so the shuffles either side of it are not fused into one the ARM backend
-/// lowers to single-lane moves through the core registers.
-[[gnu::always_inline]] inline uint32x4_t apart(uint32x4_t v) {
-#ifdef __arm__
-	asm("" : "+w"(v));
-#endif
-	return v;
-}
-
-/// Lanes 3 to 0 of @p v.
-[[gnu::always_inline]] inline uint32x4_t reversed4(uint32x4_t v) {
-	const uint32x4_t r = vrev64q_u32(apart(v));
-	return vcombine_u32(vget_high_u32(r), vget_low_u32(r));
+/// Lanes 3 to 0 of @p v. The reversal is kept apart from the shuffles either side of it (Opaque), or they fuse into
+/// one the ARM backend lowers to single-lane moves through the core registers.
+[[gnu::always_inline]] inline Argon<uint32_t> reversed4(Argon<uint32_t> v) {
+	const Argon<uint32_t> r = v.Opaque().Reverse64bit();
+	return Argon<uint32_t>::Combine(r.GetHigh(), r.GetLow());
 }
 
 /// One pass's words in memory order: four frames' (l0, r0), or for 8-, 16- and 24-bit mono eight frames' (l0 then l1).
 struct NativeWords {
-	uint32x4_t l0, r0, l1;
+	Argon<uint32_t> l0, r0, l1;
 };
 
 template <int Depth, int Channels>
 inline constexpr int32_t kNativePassFrames = (Channels == 1 && Depth != 4) ? 8 : 4;
 
 /// Eight 24-bit samples' words from their low, middle and high byte planes: each `lo << 8 | mid << 16 | hi << 24`.
-[[gnu::always_inline]] inline void words24(uint8x8x3_t planes, uint32x4_t& first, uint32x4_t& second) {
-	const uint8x8x2_t low = vzip_u8(vdup_n_u8(0), planes.val[0]);
-	const uint8x8x2_t high = vzip_u8(planes.val[1], planes.val[2]);
-	const uint16x4x2_t a = vzip_u16(vreinterpret_u16_u8(low.val[0]), vreinterpret_u16_u8(high.val[0]));
-	const uint16x4x2_t b = vzip_u16(vreinterpret_u16_u8(low.val[1]), vreinterpret_u16_u8(high.val[1]));
-	first = apart(vcombine_u32(vreinterpret_u32_u16(a.val[0]), vreinterpret_u32_u16(a.val[1])));
-	second = apart(vcombine_u32(vreinterpret_u32_u16(b.val[0]), vreinterpret_u32_u16(b.val[1])));
+[[gnu::always_inline]] inline void words24(const std::array<ArgonHalf<uint8_t>, 3>& planes, Argon<uint32_t>& first,
+                                           Argon<uint32_t>& second) {
+	const std::array<ArgonHalf<uint8_t>, 2> low = ArgonHalf<uint8_t>{0}.ZipWith(planes[0]);
+	const std::array<ArgonHalf<uint8_t>, 2> high = planes[1].ZipWith(planes[2]);
+	const std::array<ArgonHalf<uint16_t>, 2> a = low[0].As<uint16_t>().ZipWith(high[0].As<uint16_t>());
+	const std::array<ArgonHalf<uint16_t>, 2> b = low[1].As<uint16_t>().ZipWith(high[1].As<uint16_t>());
+	first = Argon<uint32_t>::Combine(a[0].As<uint32_t>(), a[1].As<uint32_t>()).Opaque();
+	second = Argon<uint32_t>::Combine(b[0].As<uint32_t>(), b[1].As<uint32_t>()).Opaque();
 }
 
 /// One pass of frames from @p at, the first sample byte of the pass's lowest frame in memory.
@@ -75,56 +68,56 @@ template <int Depth, int Channels>
 [[gnu::always_inline]] inline NativeWords native_pass(const uint8_t* at) {
 	NativeWords w{};
 	if constexpr (Channels == 2) {
-		uint32x4_t first;
-		uint32x4_t second;
+		Argon<uint32_t> first;
+		Argon<uint32_t> second;
 		if constexpr (Depth == 4) {
-			first = vreinterpretq_u32_u8(vld1q_u8(at));
-			second = vreinterpretq_u32_u8(vld1q_u8(at + 16));
+			first = Argon<uint8_t>::Load(at).As<uint32_t>();
+			second = Argon<uint8_t>::Load(at + 16).As<uint32_t>();
 		}
 		else if constexpr (Depth == 3) {
-			words24(vld3_u8(at), first, second);
+			words24(ArgonHalf<uint8_t>::LoadInterleaved<3>(at), first, second);
 		}
 		else if constexpr (Depth == 2) {
-			const uint16x8_t h = vreinterpretq_u16_u8(vld1q_u8(at));
-			const uint16x4x2_t lr = vuzp_u16(vget_low_u16(h), vget_high_u16(h));
-			w.l0 = vshll_n_u16(lr.val[0], 16);
-			w.r0 = vshll_n_u16(lr.val[1], 16);
+			const Argon<uint16_t> h = Argon<uint8_t>::Load(at).As<uint16_t>();
+			std::array<ArgonHalf<uint16_t>, 2> lr = h.GetLow().UnzipWith(h.GetHigh());
+			w.l0 = lr[0].ShiftLeftLong<16>();
+			w.r0 = lr[1].ShiftLeftLong<16>();
 			return w;
 		}
 		else {
-			const uint8x8_t b = vld1_u8(at);
-			const uint8x8x2_t lr = vuzp_u8(b, b);
-			w.l0 = vshlq_n_u32(vshll_n_u16(vget_low_u16(vmovl_u8(lr.val[0])), 16), 8);
-			w.r0 = vshlq_n_u32(vshll_n_u16(vget_low_u16(vmovl_u8(lr.val[1])), 16), 8);
+			ArgonHalf<uint8_t> b = ArgonHalf<uint8_t>::Load(at);
+			const std::array<ArgonHalf<uint8_t>, 2> lr = b.UnzipWith(b);
+			w.l0 = lr[0].Widen().GetLow().ShiftLeftLong<16>().ShiftLeft<8>();
+			w.r0 = lr[1].Widen().GetLow().ShiftLeftLong<16>().ShiftLeft<8>();
 			return w;
 		}
 		// Words alternate left and right: split them
-		const uint32x4x2_t lr = vuzpq_u32(first, second);
-		w.l0 = lr.val[0];
-		w.r0 = lr.val[1];
+		const std::array<Argon<uint32_t>, 2> lr = first.UnzipWith(second);
+		w.l0 = lr[0];
+		w.r0 = lr[1];
 	}
 	else if constexpr (Depth == 4) {
-		w.l0 = vreinterpretq_u32_u8(vld1q_u8(at));
+		w.l0 = Argon<uint8_t>::Load(at).As<uint32_t>();
 	}
 	else if constexpr (Depth == 3) {
-		words24(vld3_u8(at), w.l0, w.l1);
+		words24(ArgonHalf<uint8_t>::LoadInterleaved<3>(at), w.l0, w.l1);
 	}
 	else if constexpr (Depth == 2) {
-		const uint16x8_t h = vreinterpretq_u16_u8(vld1q_u8(at));
-		w.l0 = vshll_n_u16(vget_low_u16(h), 16);
-		w.l1 = vshll_n_u16(vget_high_u16(h), 16);
+		const Argon<uint16_t> h = Argon<uint8_t>::Load(at).As<uint16_t>();
+		w.l0 = h.GetLow().ShiftLeftLong<16>();
+		w.l1 = h.GetHigh().ShiftLeftLong<16>();
 	}
 	else {
-		const uint16x8_t h = vmovl_u8(vld1_u8(at));
-		w.l0 = vshlq_n_u32(vshll_n_u16(vget_low_u16(h), 16), 8);
-		w.l1 = vshlq_n_u32(vshll_n_u16(vget_high_u16(h), 16), 8);
+		const Argon<uint16_t> h = ArgonHalf<uint8_t>::Load(at).Widen();
+		w.l0 = h.GetLow().ShiftLeftLong<16>().ShiftLeft<8>();
+		w.l1 = h.GetHigh().ShiftLeftLong<16>().ShiftLeft<8>();
 	}
 	return w;
 }
 
-[[gnu::always_inline]] inline QVec<31> as_samples(uint32x4_t words) {
+[[gnu::always_inline]] inline QVec<31> as_samples(Argon<uint32_t> words) {
 	// A masked word is the sample's word, read as Q31 as the native read reads it
-	return QVec<31>::from_raw(vreinterpretq_s32_u32(words));
+	return QVec<31>::from_raw(words.As<int32_t>());
 }
 
 /// One pass's words into @p sink in play order: as they lie going forward, lanes and halves reversed going back.

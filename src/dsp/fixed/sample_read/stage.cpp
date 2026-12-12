@@ -16,7 +16,8 @@
  */
 #include "dsp/fixed/sample_read/stage.h"
 
-#include <arm_neon.h>
+#include <argon.hpp>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -36,29 +37,21 @@ namespace {
 }
 
 /// Little-endian halfwords from a low-byte plane and a high-byte plane: 16 lanes, as two 8-lane vectors.
-[[gnu::always_inline]] inline int16x8x2_t join(uint8x16_t low, uint8x16_t high) {
-	const uint8x16x2_t z = vzipq_u8(low, high);
-	return {{vreinterpretq_s16_u8(z.val[0]), vreinterpretq_s16_u8(z.val[1])}};
+[[gnu::always_inline]] inline std::array<Argon<int16_t>, 2> join(Argon<uint8_t> low, Argon<uint8_t> high) {
+	const std::array<Argon<uint8_t>, 2> z = low.ZipWith(high);
+	return {z[0].As<int16_t>(), z[1].As<int16_t>()};
 }
 
-/// @p v as it is, but opaque to the optimiser: shuffles either side of it stay apart. Fused, an unzip and a lane
-/// reversal become one shuffle the ARM backend lowers to single-lane moves through the core registers.
-[[gnu::always_inline]] inline int16x8_t apart(int16x8_t v) {
-#ifdef __arm__
-	asm("" : "+w"(v));
-#endif
-	return v;
-}
-
-/// Lanes 7 to 0 of @p v.
-[[gnu::always_inline]] inline int16x8_t reversed(int16x8_t v) {
-	const int16x8_t r = vrev64q_s16(apart(v));
-	return vcombine_s16(vget_high_s16(r), vget_low_s16(r));
+/// Lanes 7 to 0 of @p v. The reversal is kept apart from the shuffles either side of it (Opaque): fused, an unzip and
+/// a lane reversal become one shuffle the ARM backend lowers to single-lane moves through the core registers.
+[[gnu::always_inline]] inline Argon<int16_t> reversed(Argon<int16_t> v) {
+	const Argon<int16_t> r = v.Opaque().Reverse64bit();
+	return Argon<int16_t>::Combine(r.GetHigh(), r.GetLow());
 }
 
 /// One pass's taps: 16 frames' (two vectors per channel) or, for 24- and 32-bit stereo, 8 frames' (the first only).
 struct PassTaps {
-	int16x8_t l0, l1, r0, r1;
+	Argon<int16_t> l0, l1, r0, r1;
 };
 
 /// Frames one pass decodes from exactly their bytes (and at depth 1 the byte before them).
@@ -69,53 +62,53 @@ inline constexpr int32_t kPassFrames = (Channels == 2 && (Depth == 3 || Depth ==
 template <int Depth, int Channels>
 [[gnu::always_inline]] inline PassTaps pass(const uint8_t* at) {
 	PassTaps p{};
-	int16x8x2_t a;
+	std::array<Argon<int16_t>, 2> a;
 	if constexpr (Channels == 1) {
 		if constexpr (Depth == 1) {
-			a = join(vld1q_u8(at - 1), vld1q_u8(at));
+			a = join(Argon<uint8_t>::Load(at - 1), Argon<uint8_t>::Load(at));
 		}
 		else if constexpr (Depth == 2) {
-			const uint8x16x2_t v = vld2q_u8(at);
-			a = join(v.val[0], v.val[1]);
+			const std::array<Argon<uint8_t>, 2> v = Argon<uint8_t>::LoadInterleaved<2>(at);
+			a = join(v[0], v[1]);
 		}
 		else if constexpr (Depth == 3) {
-			const uint8x16x3_t v = vld3q_u8(at);
-			a = join(v.val[1], v.val[2]);
+			const std::array<Argon<uint8_t>, 3> v = Argon<uint8_t>::LoadInterleaved<3>(at);
+			a = join(v[1], v[2]);
 		}
 		else {
-			const uint8x16x4_t v = vld4q_u8(at);
-			a = join(v.val[2], v.val[3]);
+			const std::array<Argon<uint8_t>, 4> v = Argon<uint8_t>::LoadInterleaved<4>(at);
+			a = join(v[2], v[3]);
 		}
-		p.l0 = a.val[0];
-		p.l1 = a.val[1];
+		p.l0 = a[0];
+		p.l1 = a[1];
 	}
 	else if constexpr (Depth == 1) {
 		// Left's low byte is the byte before it (the frame before's right); right's is its frame's left
-		const uint8x16x2_t v = vld2q_u8(at - 1);
-		const uint8x16x2_t w = vld2q_u8(at);
-		a = join(v.val[0], v.val[1]);
-		const int16x8x2_t b = join(w.val[0], w.val[1]);
-		p = {.l0 = a.val[0], .l1 = a.val[1], .r0 = b.val[0], .r1 = b.val[1]};
+		const std::array<Argon<uint8_t>, 2> v = Argon<uint8_t>::LoadInterleaved<2>(at - 1);
+		const std::array<Argon<uint8_t>, 2> w = Argon<uint8_t>::LoadInterleaved<2>(at);
+		a = join(v[0], v[1]);
+		const std::array<Argon<int16_t>, 2> b = join(w[0], w[1]);
+		p = {.l0 = a[0], .l1 = a[1], .r0 = b[0], .r1 = b[1]};
 	}
 	else if constexpr (Depth == 2) {
-		const uint8x16x4_t v = vld4q_u8(at);
-		a = join(v.val[0], v.val[1]);
-		const int16x8x2_t b = join(v.val[2], v.val[3]);
-		p = {.l0 = a.val[0], .l1 = a.val[1], .r0 = b.val[0], .r1 = b.val[1]};
+		const std::array<Argon<uint8_t>, 4> v = Argon<uint8_t>::LoadInterleaved<4>(at);
+		a = join(v[0], v[1]);
+		const std::array<Argon<int16_t>, 2> b = join(v[2], v[3]);
+		p = {.l0 = a[0], .l1 = a[1], .r0 = b[0], .r1 = b[1]};
 	}
 	else {
 		// Eight frames: each sample's top two bytes, left and right alternating, then split
 		if constexpr (Depth == 3) {
-			const uint8x16x3_t v = vld3q_u8(at);
-			a = join(v.val[1], v.val[2]);
+			const std::array<Argon<uint8_t>, 3> v = Argon<uint8_t>::LoadInterleaved<3>(at);
+			a = join(v[1], v[2]);
 		}
 		else {
-			const uint8x16x4_t v = vld4q_u8(at);
-			a = join(v.val[2], v.val[3]);
+			const std::array<Argon<uint8_t>, 4> v = Argon<uint8_t>::LoadInterleaved<4>(at);
+			a = join(v[2], v[3]);
 		}
-		const int16x8x2_t split = vuzpq_s16(a.val[0], a.val[1]);
-		p.l0 = split.val[0];
-		p.r0 = split.val[1];
+		const std::array<Argon<int16_t>, 2> split = a[0].UnzipWith(a[1]);
+		p.l0 = split[0];
+		p.r0 = split[1];
 	}
 	return p;
 }
@@ -126,12 +119,12 @@ template <int Depth, int Channels, bool Reverse>
 void ascend(const uint8_t* s0, int32_t n, int16_t* l, int16_t* r) {
 	constexpr int32_t kFrameBytes = Depth * Channels;
 	constexpr int32_t kStep = kPassFrames<Depth, Channels>;
-	auto put = [&] [[gnu::always_inline]] (int16_t* to, int32_t i, int16x8_t v) {
+	auto put = [&] [[gnu::always_inline]] (int16_t* to, int32_t i, Argon<int16_t> v) {
 		if constexpr (Reverse) {
-			vst1q_s16(to + (n - i - 8), reversed(v));
+			reversed(v).StoreTo(to + (n - i - 8));
 		}
 		else {
-			vst1q_s16(to + i, v);
+			v.StoreTo(to + i);
 		}
 	};
 	int32_t i = 0;

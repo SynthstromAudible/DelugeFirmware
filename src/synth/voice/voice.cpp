@@ -319,6 +319,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
                                 const BlockValues& cfg, const VoiceBlock& block, const VoiceRenderArgs& args) {
 	spare_buffers_ = args.spare_buffers; // the render helpers read these
 	sync_scratch_ = args.sync_scratch;
+	stereo_scratch_ = args.stereo_scratch;
 	noise_ = args.noise;
 	dsp::Q<31>* sound_buffer = args.buffer;
 	const int32_t num_samples = args.num_samples;
@@ -419,6 +420,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	    .voice_block = &block,
 	    .spare_buffers = spare_buffers_,
 	    .sync_scratch = sync_scratch_,
+	    .stereo_scratch = stereo_scratch_,
 	    .noise = noise_,
 	    .controls = {},
 	};

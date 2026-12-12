@@ -22,9 +22,11 @@
 #include "synth/sources/sample/stretch_ratio.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
 #include "synth/types/loop_type.h"
-#include <algorithm> // std::fill_n
+#include <algorithm> // std::fill_n, std::ranges::fill
+#include <cassert>
 #include <cstdint>
 #include <cstdlib> // std::abs
+#include <span>
 #include <utility> // std::cmp_not_equal
 
 namespace deluge::synth {
@@ -42,7 +44,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 	const bool stereo_unison = block.stereo_unison;
 	const dsp::Q<30> amplitude_l = block.amplitude_l;
 	const dsp::Q<30> amplitude_r = block.amplitude_r;
-	dsp::Q<31>* stereo_unison_scratch = block.stereo_scratch;
+	const std::span<dsp::Q<31>> stereo_unison_scratch = block.stereo_scratch;
 
 	const int32_t num_channels = port_->num_channels();
 
@@ -165,8 +167,10 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		// the amp logic depending if caching is used or not, timestretching or not,
 		// for now settle for "don't pay what you don't use", i e no extra copies/maths
 		// if you don't use unison stereo on a sample - bfredl
-		render_buffer = stereo_unison_scratch; // note: spareRenderingBuffer[2] and [3] are used
-		std::fill_n(render_buffer, 2 * SSI_TX_BUFFER_NUM_SAMPLES, dsp::Q<31>{});
+		// A stereo block: the scratch the voice lends holds one
+		assert(stereo_unison_scratch.size() == 2 * SSI_TX_BUFFER_NUM_SAMPLES);
+		render_buffer = stereo_unison_scratch.data();
+		std::ranges::fill(stereo_unison_scratch, dsp::Q<31>{});
 	}
 
 	// We no longer do caching when there's just time stretching with no pitch adjustment, because the time
