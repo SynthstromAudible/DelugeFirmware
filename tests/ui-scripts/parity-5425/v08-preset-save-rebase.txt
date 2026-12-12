@@ -1,0 +1,32 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): turn the first clip's upper gold knob, save the synth's preset
+# from that clip, then open the second clip (its value moved with the baseline, its offset kept) and play. Run against
+# #5425's own image, every snapshot, its audio and its DIN MIDI must match: the save moves the baselines as #5425's does.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load synth
+14000 snapshot loaded
+22000 pad 0 7 down
+22020 pad 0 7 up
+23000 snapshot clip
+31000 encoder GoldUpper +8
+32000 snapshot turned
+40000 button Save down
+40020 button Save up
+42000 snapshot save-browser
+50000 button SelectEnc down
+50020 button SelectEnc up
+53000 snapshot saved
+61000 button Session down
+61020 button Session up
+62000 pad 0 6 down
+62020 pad 0 6 up
+63000 snapshot second-clip
+71000 button Play down
+71020 button Play up
+72000 snapshot playing
+80000 button Play down
+80020 button Play up
+81000 snapshot stopped

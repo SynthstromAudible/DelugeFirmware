@@ -693,6 +693,9 @@ private:
 	const Node* refused_recorder_landing_ = nullptr;
 	/// The kind of the scene the last `pending_scene` drain pushed, until the resume that follows it.
 	deluge::ui::shell::SceneKind pushed_kind_ = deluge::ui::shell::SceneKind::Null;
+	/// The scene `pending_scene` names was opened from a list row (`CustomItem::opens_from_list`): the list is focused,
+	/// so nothing ascends when it closes.
+	bool opened_from_list_ = false;
 	/// `pushed_scene_refused`'s answer.
 	bool pushed_scene_refused_ = false;
 	/// A node the next `after_render` re-targets the menu to with a `Replace` (`dx_column_press`), or 0 for none.

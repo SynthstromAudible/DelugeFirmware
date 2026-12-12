@@ -666,6 +666,12 @@ struct CustomItem {
 	/// `midi::Devices::beginSession` (which seeds the initially-selected device) are the same case.
 	virtual void on_focus(const MenuContext&, MenuState&) const {}
 
+	/// @brief Does a select press on this item's row in a list open what the item opens (`on_focus`) over the list,
+	///        never entering the item? Legacy's `shouldEnterSubmenu() == false` on an item whose `selectButtonPress`
+	///        opens a UI and answers `NO_NAVIGATION` (#5425's `ResetParamValues`): the list stays focused under it,
+	///        and nothing ascends when it closes.
+	[[nodiscard]] virtual bool opens_from_list() const { return false; }
+
 	/// @brief Called when this item becomes the focused node again because a page it opened was
 	///        left -- legacy's `beginSession(navigatedBackwardFrom != nullptr)` arm.
 	///

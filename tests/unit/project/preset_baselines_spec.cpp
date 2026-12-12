@@ -13,6 +13,7 @@
 #include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -193,6 +194,46 @@ describe preset_baselines("a preset save's baselines", ${
 			    .to_equal(std::pair{kStrength, 0});
 			expect(deluge::project::routes_lacking(song.baselines, synth, set_of(song, synth, 2).cables).size())
 			    .to_equal(std::size_t{1});
+		});
+
+		it("a route zeroed frees a full clip's slot for a route added", _ {
+			deluge::project::Song song;
+			song.baselines.by_owner[synth].routes[kRoute] = RouteBaseline{.amount = kStrength, .polarity = 1};
+			set_of(song, synth, 1) = set_with(DocAutoParam{});
+			// Clip 2 is full, one of its slots the route the save zeroes, held at no offset
+			std::vector<DocCable> full = cables_of(31);
+			full.push_back(DocCable{.depth = kRoute, .polarity = 1});
+			set_of(song, synth, 2).cables = full;
+			set_of(song, synth, 2).cable_depths = {DocCableDepth{.depth = kRoute, .amount = {}}};
+			WrittenValues written;
+			written.route(synth, kRoute, RouteBaseline{.amount = 0, .polarity = 1});
+			written.route(synth, kReplacement, RouteBaseline{.amount = kStrength, .polarity = 1});
+			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
+			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
+			expect(rebase.has_value()).to_equal(true);
+			if (!rebase) {
+				return;
+			}
+			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			expect(std::pair{song.baselines.route(synth, kReplacement).amount, song.baselines.route(synth, kRoute).amount})
+			    .to_equal(std::pair{kStrength, 0});
+			expect(std::pair{set_of(song, synth, 2).cables.size(),
+			                 deluge::project::routes_lacking(song.baselines, synth, set_of(song, synth, 2).cables).size()})
+			    .to_equal(std::pair{std::size_t{31}, std::size_t{1}});
+		});
+
+		it("keeps each owner's values written in any order, the last write of a param winning", _ {
+			const OwnerId other = OwnerId::instrument(9);
+			WrittenValues written;
+			written.param(synth, kVolume, 1);
+			written.param(other, kVolume, 2);
+			written.param(synth, kOtherParam, 3);
+			written.param(synth, kVolume, 4);
+			written.cc(other, kCc, 5);
+			written.cc(other, kCc, 6);
+			expect(std::tuple{written.owners[synth].params[kVolume], written.owners[synth].params[kOtherParam],
+			                  written.owners[other].params[kVolume], written.owners[other].ccs[kCc]})
+			    .to_equal(std::tuple{4, 3, 2, 6});
 		});
 
 		it("drops a cable at offset 0 whose route the save clears, and keeps an automated one", _ {

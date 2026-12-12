@@ -92,6 +92,7 @@
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -1056,6 +1057,44 @@ describe menu_action_items("scenes::menu the four pure verbs", $ {
 			// ascends inside it, so by the time the tick is over the parent is focused again.
 			expect(scene().focused()).to_equal(p.parent);
 			expect(static_cast<int>(scene().state().depth)).to_equal(0);
+		}
+	});
+});
+
+describe menu_action_reset_param_values("scenes::menu Reset Param Values", $ {
+	it("opens its confirmation over the Actions list, which stays up after it closes", _ {
+		select_language();
+		namespace cm = deluge::ui::scenes::context_menu;
+		constexpr uint8_t kBackX = 7;
+		constexpr uint8_t kBackY = 1;
+		struct Menu {
+			const Node* root;
+			const Node* actions;
+		};
+		for (const Menu m : {Menu{&nodes::sound_root, &nodes::sound_actions}, Menu{&nodes::root_song, &nodes::kSongActions}}) {
+			Rig r;
+			const MenuContext ctx = r.open(*m.root);
+			r.shell.tick(5);
+			r.enter(10); // Actions is each root's first row
+			r.shell.tick(20);
+			expect(scene().focused()).to_equal(m.actions);
+			const int32_t index = visible_index_of(*m.actions, nodes::kResetParamValues, ctx);
+			for (int32_t i = 0; i < index; i++) {
+				r.turn(1, static_cast<uint32_t>(40 + i * 40));
+				r.shell.tick(static_cast<uint32_t>(60 + i * 40));
+			}
+			r.enter(200);
+			r.shell.tick(210);
+			// #5425's `ResetParamValues::shouldEnterSubmenu() == false`: its press opens the confirmation and answers
+			// NO_NAVIGATION, so the list, not a page of the item's own, is what the window covers
+			expect(scene().focused()).to_equal(m.actions);
+			expect(static_cast<int>(r.shell.stack().input_top().kind()))
+			    .to_equal(static_cast<int>(cm::kContextMenuSceneKind));
+			r.button(kBackX, kBackY, true, 300);
+			r.button(kBackX, kBackY, false, 320);
+			r.shell.tick(400);
+			expect(scene().focused()).to_equal(m.actions);
+			expect(static_cast<int>(r.shell.stack().input_top().kind())).to_equal(static_cast<int>(SceneKind::FirstApp));
 		}
 	});
 });
@@ -2462,6 +2501,7 @@ describe menu_action_reference_rows("scenes::menu actions: the reference rows", 
 });
 // clang-format on
 
-DELUGE_SPEC(menu_actions_spec, menu_action_settings, menu_action_seam, menu_action_items, menu_action_perform,
-            menu_action_dispatch, menu_action_screensaver, menu_action_open_perform, menu_action_stem_export,
-            menu_action_three_verbs, menu_action_perform_fact, menu_action_reference_rows)
+DELUGE_SPEC(menu_actions_spec, menu_action_settings, menu_action_seam, menu_action_items,
+            menu_action_reset_param_values, menu_action_perform, menu_action_dispatch, menu_action_screensaver,
+            menu_action_open_perform, menu_action_stem_export, menu_action_three_verbs, menu_action_perform_fact,
+            menu_action_reference_rows)

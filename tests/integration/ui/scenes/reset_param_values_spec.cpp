@@ -4,10 +4,13 @@
 // row, not its other rows.
 
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
 #include "model/edits/set_param_value.h"
@@ -186,6 +189,47 @@ describe reset_param_values("Reset Param Values", ${
 		expect(own_cable(*f.song, key_of(f)).has_value()).to_equal(false);
 		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
 		    .to_equal(uint8_t{255});
+	});
+
+	it("undoes the removal of a route the clip held at no strength", _ {
+		spec::SongFixture f = edited_synth();
+		const OwnerKey key = key_of(f);
+		// The clip patches LFO 2 to the filter, at no strength; its owner has no such route
+		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const ParamAddress at{.owner = key.owner, .clip_id = key.clip_id};
+		expect(deluge::edits::cables::add(*f.song, at,
+		                                  {.source = PatchSource::LfoGlobal2,
+		                                   .target = filter,
+		                                   .polarity = deluge::synth::CablePolarity::Bipolar})
+		           .has_value())
+		    .to_equal(true);
+		deluge::modulation::followPendingStructure(*f.song).finish();
+		actionLogger.deleteAllLogs();
+		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		expect(cables.getPatchCableIndex(PatchSource::LfoGlobal2, filter)).not_().to_equal(uint8_t{255});
+		expect(reset(*f.song, key)).to_equal(Error::NONE);
+		expect(cables.getPatchCableIndex(PatchSource::LfoGlobal2, filter)).to_equal(uint8_t{255});
+		actionLogger.revert(BEFORE);
+		expect(cables.getPatchCableIndex(PatchSource::LfoGlobal2, filter)).not_().to_equal(uint8_t{255});
+	});
+
+	it("keeps what there is to redo when it refuses", _ {
+		spec::SongFixture f = edited_synth();
+		const OwnerKey key = key_of(f);
+		changeRootUI(&sessionView);
+		expect(set(*f.song, lpf_of(key), kBaseline + 0x02000000)).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::MISC);
+		actionLogger.revert(BEFORE);
+		expect(lpf_value(*f.song, key)).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
+		const RecordingMode before = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		const Error error = reset(*f.song, key);
+		playbackHandler.recording = before;
+		expect(error).not_().to_equal(Error::NONE);
+		actionLogger.revert(AFTER);
+		expect(lpf_value(*f.song, key)).to_equal(std::optional<int64_t>{kBaseline + 0x02000000});
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 	});
 
 	it("refuses with nothing changed while the arrangement records", _ {

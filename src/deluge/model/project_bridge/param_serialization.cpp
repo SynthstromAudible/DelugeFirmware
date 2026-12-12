@@ -37,6 +37,8 @@
 #include "project/automation_codec.h"
 #include "project/edit_guard.h"
 #include "project/expression_names.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
@@ -363,6 +365,20 @@ const DocAutoParam& laneOf(const std::vector<DocCableDepth>& lanes, const deluge
 }
 } // namespace
 
+namespace {
+/// @brief A route's strength lane as @p out writes it: in a layered save, as held; else (a preset) at the strength
+/// heard, a route playing within ±2^30 however far past its layers reach (#5425's APresetSavesARoutesStrengthAsHeard).
+DocAutoParam heardStrength(const Serializer& out, const DocAutoParam& amount) {
+	DocAutoParam heard = amount;
+	if (!out.writesLayers()) {
+		deluge::project::set_base(
+		    heard, deluge::project::kUnownedBaseline,
+		    deluge::project::base_value(deluge::project::kUnownedBaseline, amount, deluge::project::kCableDepthRange));
+	}
+	return heard;
+}
+} // namespace
+
 void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation) {
 	// The instrument decides which cables the file holds and how they nest (encode_cables); this renders its encoding,
@@ -397,7 +413,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		else {
 			out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
 			// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
-			const DocAutoParam& amount = laneOf(cableDepths, cables[cable.record]);
+			const DocAutoParam amount = heardStrength(out, laneOf(cableDepths, cables[cable.record]));
 			writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
 			const int32_t written = deluge::project::base_value(deluge::project::kUnownedBaseline, amount);
 			loadsAsNothing = written == 0;
@@ -413,7 +429,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				out.writeOpeningTagBeginning("patchCable", true);
 				out.writeAttribute("source", sourceToString(d.source));
 				out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(d.polarity)).data());
-				const DocAutoParam& amount = laneOf(cableDepths, cables[d.record]);
+				const DocAutoParam amount = heardStrength(out, laneOf(cableDepths, cables[d.record]));
 				writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
 				deluge::save::record_route(
 				    out, depthIdOf(cables[d.record]),

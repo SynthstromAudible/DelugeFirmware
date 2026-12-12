@@ -1,0 +1,41 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): its first clip holds values off its synth's baselines (the
+# automated filter frequency's clip value 0x40000000 over a baseline of 0x7FFFFFFF); Reset Param Values from the synth's
+# Actions menu (its fourth row, after Edit Name and the two Record to Sample rows; #5425 has Track Link after it), confirmed, returns them, and the clip plays. Run against
+# #5425's own image, every snapshot, its audio and its DIN MIDI must match: the reset does what #5425's does.
+# No knob is turned first: over automation a turn is plan (b)'s, and a turn of an unautomated knob already differs
+# between next and #5425 (each image's step), so neither would show the reset alone.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load synth
+14000 snapshot loaded
+22000 pad 0 7 down
+22020 pad 0 7 up
+23000 snapshot clip
+40000 button SelectEnc down
+40020 button SelectEnc up
+41000 snapshot sound-menu
+49000 button SelectEnc down
+49020 button SelectEnc up
+50000 snapshot actions
+58000 encoder Select +3
+59000 snapshot reset-row
+67000 button SelectEnc down
+67020 button SelectEnc up
+68000 snapshot confirm
+76000 button SelectEnc down
+76020 button SelectEnc up
+77000 snapshot reset
+85000 button Back down
+85020 button Back up
+86000 button Back down
+86020 button Back up
+87000 snapshot clip-reset
+95000 button Play down
+95020 button Play up
+96000 snapshot playing
+104000 button Play down
+104020 button Play up
+105000 snapshot stopped

@@ -27,11 +27,13 @@
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
+#include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/reset_param_values.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -49,6 +51,7 @@
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
+#include "support/param_values.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
@@ -309,11 +312,10 @@ std::optional<int64_t> hex_after(std::string_view text, std::string_view attribu
 
 /// @brief Patch @p source to @p target in @p clip of @p owner, at depth @p amount, as the patch menu does.
 bool patch(Song& song, const project::OwnerId& owner, const Clip* clip, PatchSource source,
-           deluge::synth::CableTarget target, int32_t amount) {
+           deluge::synth::CableTarget target, int32_t amount,
+           deluge::synth::CablePolarity polarity = deluge::synth::CablePolarity::Bipolar) {
 	const project::ParamAddress at{.owner = owner, .clip_id = clip->id()};
-	if (!deluge::edits::cables::add(
-	         song, at, {.source = source, .target = target, .polarity = deluge::synth::CablePolarity::Bipolar})
-	         .has_value()) {
+	if (!deluge::edits::cables::add(song, at, {.source = source, .target = target, .polarity = polarity}).has_value()) {
 		return false;
 	}
 	if (amount == 0) {
@@ -475,6 +477,56 @@ describe preset_rebase("a preset save moving the baselines", ${
 		const auto& routes = job.written->values.owners[loaded.owner].routes;
 		const auto found = routes.find(depth);
 		expect(found != routes.end() ? found->second.amount : -1).to_equal(0);
+	});
+
+	it("saves and records a route's strength as heard, past which its layers reach", _ {
+		Loaded loaded = load({lpf(kSavedValue)});
+		if (loaded.clips.empty()) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal2, filter, 0x30000000)).to_equal(true);
+		// The route's baseline rises under the clip's strength: its layers reach 0x60000000, past the 2^30 it plays
+		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::LfoGlobal2, filter);
+		project::set_route_baseline(song.project, loaded.owner, depth, {.amount = 0x30000000, .polarity = 1});
+		deluge::model::follow_baselines(song, loaded.owner);
+		save::DocumentJob job{.kind = save::DocumentKind::InstrumentPreset,
+		                      .output_type = OutputType::SYNTH,
+		                      .instrument = loaded.synth,
+		                      .clip = loaded.clips[0]};
+		const std::string text = write(job);
+		expect(text).to_contain(std::string{"0x40000000"});
+		expect(text).not_().to_contain(std::string{"0x60000000"});
+		const auto& routes = job.written->values.owners[loaded.owner].routes;
+		const auto found = routes.find(depth);
+		expect(found != routes.end() ? found->second.amount : -1).to_equal(0x40000000);
+		written(job);
+		expect(song.project.baselines.route(loaded.owner, depth).amount).to_equal(0x40000000);
+	});
+
+	it("a reset clip plays a route with the polarity the preset saved", _ {
+		Loaded loaded = load({lpf(kSavedValue), lpf(kOtherValue)});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		// Clip A patches LFO 2 unipolar, against the bipolar default; clip B lacks the route
+		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal2, filter, 0x10000000,
+		             deluge::synth::CablePolarity::Unipolar))
+		    .to_equal(true);
+		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
+		deluge::edits::Context ctx{song, song.project};
+		expect(deluge::edits::reset_param_values(ctx, {.owner = loaded.owner, .clip_id = loaded.clips[1]->id()}))
+		    .to_equal(Error::NONE);
+		PatchCableSet& cables = *loaded.clips[1]->paramManager.getPatchCableSet();
+		const uint8_t index = cables.getPatchCableIndex(PatchSource::LfoGlobal2, filter);
+		expect(index).not_().to_equal(uint8_t{255});
+		if (index != 255) {
+			expect(std::pair{cables.patchCables[index].polarity, cableValueForTest(cables, cables.patchCables[index])})
+			    .to_equal(std::pair{Polarity::Unipolar, int32_t{0x10000000}});
+		}
 	});
 
 	it("a song save moves no baseline", _ {

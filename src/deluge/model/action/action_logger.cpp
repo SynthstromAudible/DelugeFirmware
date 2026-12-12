@@ -103,6 +103,26 @@ void ActionLogger::deleteLastAction() {
 	delugeDealloc(toDelete);
 }
 
+bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
+	if (!currentSong) {
+		return false;
+	}
+	// If not on a View, not allowed!
+	// Exception for sound editor note editor UI which can edit notes on the grid
+	// Exception for sound editor note row editor UI which can edit note rows on the grid
+	// Exception for the pattern load browser, which pastes into the clip's note rows
+	// Exception for the scale list, whose change of scale moves the clips' notes
+	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
+	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
+	if ((getCurrentUI() != getRootUI()) && type != ActionType::RECORD && !from_menu
+	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
+	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+		return false;
+	}
+	// Recording the arrangement records no undo
+	return playbackHandler.recording != RecordingMode::ARRANGEMENT;
+}
+
 Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible, bool from_menu) {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
@@ -115,26 +135,11 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		return nullptr;
 	}
 	deleteLog(AFTER);
-
-	// If not on a View, not allowed!
-	// Exception for sound editor note editor UI which can edit notes on the grid
-	// Exception for sound editor note row editor UI which can edit note rows on the grid
-	// Exception for the pattern load browser, which pastes into the clip's note rows
-	// Exception for the scale list, whose change of scale moves the clips' notes
-	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
-	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	if ((getCurrentUI() != getRootUI()) && newActionType != ActionType::RECORD && !from_menu
-	    && (!(deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()))
-	    && !deluge::gui::ui::patternLoadOpen() && !deluge::gui::ui::scaleListOpen()) {
+	if (!may_open_step(newActionType, from_menu)) {
 		return nullptr;
 	}
 
 	Action* newAction;
-
-	// Recording the arrangement records no undo
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		return nullptr;
-	}
 
 	// See if we can add to an existing action...
 	if (addToExistingIfPossible != ActionAddition::NOT_ALLOWED && firstAction[BEFORE]

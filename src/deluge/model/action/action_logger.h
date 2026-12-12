@@ -41,6 +41,11 @@ class ActionLogger {
 public:
 	ActionLogger();
 
+	/// @brief Whether getNewAction() can open a step of @p type now: a song, a view on screen (or one of the screens
+	///        whose edits are undoable), and the arrangement not recording. getNewAction() drops the redo history
+	///        first, as an edit made without a step goes ahead; an edit refused without one asks this first and keeps
+	///        it.
+	[[nodiscard]] bool may_open_step(ActionType type, bool from_menu) const;
 	// warning - super not thread safe
 	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
 	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
