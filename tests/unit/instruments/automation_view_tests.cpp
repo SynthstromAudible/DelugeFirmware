@@ -642,10 +642,11 @@ TEST(AutomationViewTests, LearnAndTheHorizontalEncodersPressCopyAndPasteAutomati
 
 // Deleting ------------------------------------------------------------------------------------------------------------
 
-// Shift and a gold knob's press delete the shown parameter's automation, leaving it at the last pad's value.
+// Shift and a gold knob's press delete the shown parameter's automation, leaving it at the clip value under it.
 TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 	Instruments world;
 	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.at(0);
 	tap(1, 2);
 	tap(6, 5);
 	const bool was_automated = editor.automated();
@@ -656,7 +657,7 @@ TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 
 	CHECK(was_automated);
 	CHECK_FALSE(editor.automated());
-	LONGS_EQUAL(kRowValues[5], editor.at(0));
+	LONGS_EQUAL(clip_value, editor.at(0));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
@@ -664,6 +665,7 @@ TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 TEST(AutomationViewTests, TheHorizontalEncoderAndBackDeleteAutomation) {
 	Instruments world;
 	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.at(0);
 	tap(1, 2);
 	tap(6, 5);
 	press(button::X_ENC);
@@ -672,7 +674,7 @@ TEST(AutomationViewTests, TheHorizontalEncoderAndBackDeleteAutomation) {
 	release(button::X_ENC);
 
 	CHECK_FALSE(editor.automated());
-	LONGS_EQUAL(kRowValues[5], editor.at(0));
+	LONGS_EQUAL(clip_value, editor.at(0));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 

@@ -41,7 +41,9 @@ WarningsAsErrors: false # should be true once we get there
 HeaderFileExtensions: ["h", "hh", "hpp", "hxx"]
 ImplementationFileExtensions: ["c", "cc", "cpp", "cxx"]
 HeaderFilterRegex: "^((?!lib|RZA1|NE10|fatfs).)*$" # don't touch external files
-ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W"]
+# GCC's arm_acle.h, which firmware sources include, doesn't build with clang. Its errors can reach clang's error
+# limit, past which clang stops instantiating templates and the checks misread the code, so there's no limit.
+ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W", "-ferror-limit=0"]
 FormatStyle: file
 CheckOptions:
   - key: cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors

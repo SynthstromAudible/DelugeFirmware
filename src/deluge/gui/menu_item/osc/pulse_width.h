@@ -45,7 +45,7 @@ public:
 	}
 
 	void readCurrentValue() override {
-		const int32_t value = soundEditor.currentParamManager->getPatchedParamSet()->getValue(getP());
+		const int32_t value = getControlValue();
 		this->setValue(editingAnalogSound() ? computeCurrentValueForPan(value)
 		                                    : computeCurrentValueForHalfPrecisionMenuItem(value));
 	}

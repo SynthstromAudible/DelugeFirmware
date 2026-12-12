@@ -110,7 +110,7 @@ value; a MIDI clip's CC as its output sends it; and an unpatched parameter throu
 with, where it has one:
 
 - a sound's or a kit's arp parameters, as the arpeggiator reads them
-  (`ArpeggiatorSettings::updateParamsFromUnpatchedParamSet()`);
+  (`ArpeggiatorSettings::updateParamsFromParamManager()`);
 - a kit's or an audio output's volume and pitch, as its render does (`GlobalEffectableForClip::RenderAdjustments`);
 - the delay's amount and rate of a kit, an audio output or the song, as the delay's working state has them
   (`GlobalEffectable::createDelayWorkingState()`);
@@ -118,8 +118,9 @@ with, where it has one:
   with them (`GlobalEffectable::setupFilterSetConfig()`, read back through `FilterSet::lastConfig()`);
 - anything's stutter rate, as a stutter plays at it at the song's tempo (`Stutterer::getStutterRate()`).
 
-Rendering converts the other unpatched parameters inline, where a test can't call it, and those are read as they're
-stored (see below). Their values were recorded from main. A change to the parameter code should leave each one as
+Rendering converts the other unpatched parameters inline, where a test can't call it, and those are read as rendering
+reads them before converting, the clip's value layered on its baseline (`ParamManager::getUnpatchedValueForRender()`;
+see below). Their values were recorded from main. A change to the parameter code should leave each one as
 recorded.
 
 | Test | Shows |
@@ -159,10 +160,10 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
   into sound.
 - The conversions rendering does inline, which a test can't reach without the firmware moving each into a function
   of its own: the mod FX, EQ, bitcrushing and sample rate reduction, the sidechain and compressor, reverb send and
-  pan, a sound's portamento, the arp's gate and a kit's arp rate, and the song's volume. Those are read as they're
-  stored, which checks the CC or knob that sets them but not how they render. A kit's arp also clears its chord
-  polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read them as
-  converted.
+  pan, a sound's portamento, the arp's gate and a kit's arp rate, and the song's volume. Those are read before
+  rendering converts them, which checks the CC or knob that sets them but not how they render. A kit's arp also clears
+  its chord polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read
+  them as converted.
 - Automation's values during playback, but for the automation view's playback tests, and note locks.
 - MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
   wheel's test covers, but no test sends one.
