@@ -233,14 +233,15 @@ void KeyboardScene::select_layout(int8_t offset) {
 		const RequiredScaleMode required = layout().required_scale_mode();
 		if (required == RequiredScaleMode::Enabled && !ctx_.clip.in_scale_mode) {
 			if (ports_->clip_edits != nullptr) {
-				(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, static_cast<int8_t>(ctx_.clip.root_note));
+				(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip,
+				                                           bind::ScaleEntry::scene_on(ctx_.clip.root_note));
 			}
 			(void)refresh(nullptr);
 		}
 		else if (required == RequiredScaleMode::Disabled) {
 			// Legacy leaves scale mode here and again in its `exitScaleMode`.
 			if (ports_->clip_edits != nullptr) {
-				(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip);
+				(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip, bind::ScalePresentation::Scene);
 			}
 			exit_scale_mode();
 		}
@@ -255,7 +256,7 @@ void KeyboardScene::enter_scale_mode(std::optional<int8_t> root) {
 	}
 	const project::KeyboardState kept = state_;
 	if (ports_->clip_edits != nullptr) {
-		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, root);
+		(void)ports_->clip_edits->enter_scale_mode(ctx_.clip.clip, bind::ScaleEntry::scene_on(root));
 	}
 	if (ports_->clip_screen != nullptr) {
 		ports_->clip_screen->show_key();
@@ -272,7 +273,7 @@ void KeyboardScene::exit_scale_mode() {
 	}
 	const project::KeyboardState kept = state_;
 	if (ports_->clip_edits != nullptr) {
-		(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip);
+		(void)ports_->clip_edits->exit_scale_mode(ctx_.clip.clip, bind::ScalePresentation::Scene);
 	}
 	(void)refresh(nullptr);
 	state_ = kept;

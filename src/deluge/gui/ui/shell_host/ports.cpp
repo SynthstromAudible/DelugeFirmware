@@ -92,7 +92,6 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .follow = &gui::shared_arrangement_follow(),
 	    .record_arming = &gui::shell_host::shared_record_arming(),
 	    .automation_leaves = &gui::shell_host::automation_leaves(),
-	    .scale_button = &gui::shell_host::scale_button(),
 	};
 	return ports;
 }

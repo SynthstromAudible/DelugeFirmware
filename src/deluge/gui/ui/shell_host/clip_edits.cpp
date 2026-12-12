@@ -69,6 +69,13 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 	return found != nullptr && found->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(found) : nullptr;
 }
 
+/// @return Whether @p address names the current clip and it is an instrument clip: the clip the clip screen's own
+///         scale commands act on.
+[[nodiscard]] bool current_instrument_clip(project::ClipAddress address) {
+	const ::Clip* current = current_clip_at(address);
+	return current != nullptr && current->type == ClipType::INSTRUMENT;
+}
+
 /// @return The current clip when @p address names it and it is a kit's; else null. The kit rows' gestures edit the
 ///         clip the clip views show.
 [[nodiscard]] InstrumentClip* current_kit_clip(project::ClipAddress address) {
@@ -236,21 +243,64 @@ private:
 
 class HostClipEdits final : public bind::ClipEdits {
 public:
-	bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) override {
+	bool enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
+		if (entry.presentation == bind::ScalePresentation::ClipScreen) {
+			if (!current_instrument_clip(clip)) {
+				return false;
+			}
+			// 255: the default root note, pinned where it shows.
+			instrumentClipView.enterScaleMode(entry.pad_row.value_or(255));
+			return true;
+		}
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr) {
 			return false;
 		}
-		ic->yScroll = instrumentClipView.setupForEnteringScaleMode(root ? *root : kDefaultCalculateRootNote);
+		ic->yScroll = instrumentClipView.setupForEnteringScaleMode(entry.root_note ? *entry.root_note
+		                                                                           : kDefaultCalculateRootNote);
 		return true;
 	}
 
-	bool exit_scale_mode(project::ClipAddress clip) override {
+	bool exit_scale_mode(project::ClipAddress clip, bind::ScalePresentation presentation) override {
+		if (presentation == bind::ScalePresentation::ClipScreen) {
+			if (!current_instrument_clip(clip)) {
+				return false;
+			}
+			instrumentClipView.exitScaleMode();
+			return true;
+		}
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr) {
 			return false;
 		}
 		ic->yScroll += instrumentClipView.setupForExitingScaleMode();
+		return true;
+	}
+
+	bool hold_scale_button(project::ClipAddress clip) override {
+		if (!current_instrument_clip(clip)) {
+			return false;
+		}
+		currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
+		(void)instrumentClipView.commandFlashRootNote();
+		return true;
+	}
+
+	void release_scale_button() override { exitUIMode(UI_MODE_SCALE_MODE_BUTTON_PRESSED); }
+
+	bool root_from_row(project::ClipAddress clip, uint8_t y) override {
+		if (!current_instrument_clip(clip)) {
+			return false;
+		}
+		(void)instrumentClipView.commandChangeRootNote(y);
+		return true;
+	}
+
+	bool learn_user_scale(project::ClipAddress clip) override {
+		if (!current_instrument_clip(clip)) {
+			return false;
+		}
+		(void)instrumentClipView.commandLearnUserScale();
 		return true;
 	}
 

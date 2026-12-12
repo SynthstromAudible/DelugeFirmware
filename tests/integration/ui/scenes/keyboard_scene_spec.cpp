@@ -71,8 +71,12 @@ struct RecordingNotes final : bind::ClipNotes {
 /// @brief Clip edits that record which view the clip goes back to, and do nothing else.
 struct ViewEdits final : bind::ClipEdits {
 	std::string log;
-	bool enter_scale_mode(deluge::project::ClipAddress, std::optional<int8_t>) override { return false; }
-	bool exit_scale_mode(deluge::project::ClipAddress) override { return false; }
+	bool enter_scale_mode(deluge::project::ClipAddress, bind::ScaleEntry) override { return false; }
+	bool exit_scale_mode(deluge::project::ClipAddress, bind::ScalePresentation) override { return false; }
+	bool hold_scale_button(deluge::project::ClipAddress) override { return false; }
+	void release_scale_button() override {}
+	bool root_from_row(deluge::project::ClipAddress, uint8_t) override { return false; }
+	bool learn_user_scale(deluge::project::ClipAddress) override { return false; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return false; }
 	bool cycle_scale() override { return false; }
 	bool set_scale(deluge::music::Scale) override { return false; }

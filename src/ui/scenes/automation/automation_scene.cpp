@@ -15,7 +15,6 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
-#include "ui/scenes/bind/ports/scale_button.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
@@ -806,7 +805,7 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 
 Result AutomationScene::scale_button(bool on, const UiContext& ctx) {
 	// The arrangement and an audio clip refuse it, as they refuse the type buttons.
-	if (!context_.caps().type_buttons || !context_.clip || ports_ == nullptr || ports_->scale_button == nullptr
+	if (!context_.caps().type_buttons || !context_.clip || ports_ == nullptr || ports_->clip_edits == nullptr
 	    || ports_->keyboard == nullptr) {
 		return handled();
 	}
@@ -856,9 +855,9 @@ std::optional<uint8_t> AutomationScene::sole_auditioned_y() const {
 }
 
 void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
-	bind::ScaleButton& scale = *ports_->scale_button;
+	bind::ClipEdits& scale = *ports_->clip_edits;
 	if (ctx.held.has(ButtonId::Learn)) {
-		scale.learn_user_scale(clip);
+		(void)scale.learn_user_scale(clip);
 		return;
 	}
 	if (in_scale && ctx.shift) {
@@ -873,23 +872,23 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 			ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 		}
 		if (in_scale) {
-			scale.root_from_row(clip, *y);
+			(void)scale.root_from_row(clip, *y);
 		}
 		else {
-			scale.enter_scale_mode(clip, y);
+			(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y));
 		}
 		return;
 	}
 	scale_pressed_ms_ = ctx.now_ms;
-	scale.hold(clip);
+	(void)scale.hold_scale_button(clip);
 	if (in_scale && ports_->clip_screen != nullptr) {
 		ports_->clip_screen->show_key();
 	}
 }
 
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
-	bind::ScaleButton& scale = *ports_->scale_button;
-	scale.release();
+	bind::ClipEdits& scale = *ports_->clip_edits;
+	scale.release_scale_button();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
 	if (!pressed || ctx.now_ms - *pressed >= hold_ms) {
@@ -898,10 +897,10 @@ void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, co
 	// A short press toggles scale mode.
 	if (in_scale) {
 		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-		scale.exit_scale_mode(clip);
+		(void)scale.exit_scale_mode(clip, bind::ScalePresentation::ClipScreen);
 	}
 	else {
-		scale.enter_scale_mode(clip, std::nullopt);
+		(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt));
 	}
 }
 
