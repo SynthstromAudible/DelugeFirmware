@@ -1401,7 +1401,8 @@ These rules bind every kernel that runs across lanes, and every component rewrit
 4. **The scalar component is the reference.** Every lane of `Poly`, `Linked` and `Bank` is bit-identical to `Mono`
    given the same settings, on every target; the specs check each lane against `Mono` under random per-lane settings.
    A case that cannot meet this is a finding, not a tolerance. One exception: a chain on look-ahead (below, "Lanes as
-   samples") holds its Mono bank to a bound, 2^-17 of the exact render at the pool, not bit for bit, and says so where
+   samples") holds its Mono bank to a bound, 2^-17 of the exact render at the pool (against double at the lowest
+   cutoffs, where the exact render drifts further), not bit for bit, and says so where
    the chain switches it on (`synth::fp::kChainLooksAhead`). No chain does today.
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
@@ -1506,7 +1507,10 @@ layout per bank without moving a sample.
   double, each value rounded once. The contract is not bit equality but a bound against a double-precision reference:
   look-ahead is no further from the chain stepped in double than the exact render is, plus 2^-18 (the exact render's
   own drift at high Q and slopes near one is larger than 2^-18; specs in `tests/unit/dsp/look_ahead_spec.cpp`), and a
-  pool on look-ahead is within 2^-17 of the exact pool. **The policy is per chain**: `VoicePool`'s `LookAhead`
+  pool on look-ahead is within 2^-17 of the exact pool wherever the exact pool is itself that close to double. At the
+  lowest cutoffs with high Q, rung by a low note (cutoff 1/48000, Q 40, an A0 square: the exact render ~6e-4 off
+  double, look-ahead ~4e-6), the two pools differ by ~3e-4 and the double-reference criterion governs, held at stage
+  level. **The policy is per chain**: `VoicePool`'s `LookAhead`
   parameter (`ByChain`, `On`, `Off`) and `kChainLooksAhead<Chain>`; on, a Mono bank's fused tail steps the trailing
   look-ahead steppers four samples at a time (the SvfAmp path; an LPG path has none). The `look_ahead` bench list
   decides it from the rig: on 2026-12-11 look-ahead was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp

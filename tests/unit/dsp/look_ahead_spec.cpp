@@ -555,6 +555,38 @@ describe look_ahead_spec_body("Look-ahead forms", ${
 		expect(mismatches).to_equal(std::size_t{0});
 	});
 
+	it("holds SvfStage and SvfAmp to double at the lowest cutoffs, Q 40, rung by an A0 square, where the exact pool drifts", _ {
+		// The pool's 2^-17 against the exact pool cannot hold here: the exact render drifts from double by ~6e-4 at
+		// fc 1/48000 (the owner's ruling, 2026-12-11: the double-reference criterion governs this corner).
+		std::vector<f32> square(10 * kSecond);
+		for (std::size_t i = 0; i < square.size(); ++i) {
+			square[i] = (i % 1746) < 873 ? 0.5f : -0.5f; // 27.5 Hz at 48 kHz
+		}
+		const pool::NoteOn on{.note = 21.f, .velocity = 1.f};
+		const pool::AmpStage::SettingsT amp{
+		    .program = Envelope::coefficients({.program = fp::adsr(480.f, 24000.f, 0.5f, 9600.f, {})})};
+		std::size_t over = 0;
+		double exact_worst = 0.;
+		const auto tally = [&](const StageErrors& r) {
+			over += r.within() ? 0 : 1;
+			exact_worst = std::max(exact_worst, r.exact);
+		};
+		for (const f32 fc : {1.f / 48000.f, 0.0005f}) {
+			for (const Svf::Mode mode : {Svf::Mode::LOW_PASS, Svf::Mode::HIGH_PASS}) {
+				const Svf::Coefficients svf = Svf::coefficients({.cutoff = fc, .q = 40.f});
+				tally(stage_errors<pool::SvfStage>({.mode = mode}, {}, svf, {}, square));
+				pool::FilterAmpStage::BlockT<f32> block{};
+				block.gain = 0.8f;
+				block.svf = svf;
+				const pool::FilterAmpStage::Shared shared{.svf = mode};
+				tally(stage_errors<pool::FilterAmpStage>(shared, pool::FilterAmpStage::coefficients(shared, amp, on),
+				                                         block, pool::FilterAmpStage::start(shared, amp, on), square));
+			}
+		}
+		expect(over).to_equal(std::size_t{0});
+		expect(exact_worst).to_be_greater_than(0x1p-17); // the corner is one: the exact render is off double here
+	});
+
 	it("has look-ahead steppers on SvfAmp, and none on the LPG paths", _ {
 		using pool::FilterAmpPath;
 		using pool::FilterAmpStage;

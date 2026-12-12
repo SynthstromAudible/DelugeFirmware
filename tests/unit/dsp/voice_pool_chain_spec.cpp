@@ -410,6 +410,8 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(h.pool.layout_differs).to_equal(std::size_t{0});
 		expect(h.worst).to_be_less_than(kAheadBound);
 	});
+	// Note 57 keeps the lowest cutoff's output small enough that the exact pool stays near double. A low note rings
+	// the resonance there and the exact pool drifts ~6e-4 from double: look_ahead_spec holds that corner to double.
 	it("with look-ahead, holds the bound over 10 s at the lowest and highest cutoff, Q 40", _ {
 		for (const f32 cutoff : {1.f / 48000.f, 0.49f}) {
 			pool_harness::Twin<Pool, AheadPool, kBlock, CornerControls> h{voice_sound(), {.cutoff = cutoff, .q = 40.f}};
