@@ -1063,7 +1063,7 @@ void clearKeepsPlayedTarget(Song* song) {
 	check(apply_checked(ctx, clear) == Error::NONE, "clear-keeps-played: the automation is cleared");
 	play();
 	const deluge::project::DocAutoParam& lane = *volume->doc();
-	check(lane.nodes.empty() && base_value(0, lane) == *played,
+	check(lane.nodes.empty() && base_of(*volume) == *played,
 	      "clear-keeps-played: the model's base is the value the player played");
 	check(players::playingValue(*song, *address) == played,
 	      "clear-keeps-played: the player plays on the value it played");
