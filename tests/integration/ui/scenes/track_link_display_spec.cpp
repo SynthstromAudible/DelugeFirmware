@@ -121,6 +121,18 @@ describe track_link_display("Track Link (what a control shows)", ${
 		spec::make_current(nullptr);
 	});
 
+	it("under link a gold knob with no region held shows the baseline, its clip automated", _ {
+		Loaded loaded = open({lpf(0x10000000), kAutomated});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		link(*loaded.song, *loaded.synth);
+		// The mod knobs read at the playhead (no region: legacy's 0xFFFFFFFF); a held region still reads its automation
+		expect(facts().param_value_at(lpf_of(loaded, loaded.clips[1]), 0xFFFFFFFF)).to_equal(std::optional{kBaseline});
+		expect(facts().param_value_at(lpf_of(loaded, loaded.clips[1]), 0)).to_equal(std::optional{0x21000000});
+		spec::make_current(nullptr);
+	});
+
 	it("unlinked they show the clip's own value", _ {
 		Loaded loaded = open({lpf(0x10000000), kAutomated});
 		if (loaded.clips.size() != 2) {

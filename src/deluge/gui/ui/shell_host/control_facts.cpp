@@ -36,6 +36,9 @@
 namespace deluge::gui::shell_host {
 namespace {
 
+/// A positional read's position with no region held: the playhead (`View::setModRegion`'s default).
+constexpr uint32_t kAtPlayhead = 0xFFFFFFFF;
+
 /// The knobs' reads, answered from the running app: params' live values, stutter, note tails, the playing outputs and
 /// the params' rows.
 class HostControlFacts final : public deluge::ui::controls::Facts {
@@ -53,8 +56,9 @@ public:
 		if (currentSong == nullptr) {
 			return std::nullopt;
 		}
-		// A read at a position is a region's: its automation there
-		return shown(address, {.pad_selected = true},
+		// A read at a held region's position is the region's (its automation there); at the playhead (legacy's
+		// 0xFFFFFFFF, the mod knobs' read with no region held) the control's
+		return shown(address, {.pad_selected = pos != kAtPlayhead},
 		             [&] { return deluge::bridge::paramValueAt(*currentSong, address, pos); });
 	}
 	[[nodiscard]] bool stutter_active() const override {
