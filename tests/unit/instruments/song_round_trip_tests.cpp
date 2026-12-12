@@ -43,8 +43,8 @@ bool isFixed(ParamSet& set, int32_t p) {
 
 std::string nodes(AutoParam& param) {
 	std::string text;
-	for (int32_t i = 0; i < param.nodes.getNumElements(); ++i) {
-		ParamNode* node = param.nodes.getElement(i);
+	for (int32_t i = 0; i < param.nodeCount(); ++i) {
+		const ParamNode* node = param.nodeAt(i);
 		text += std::format(" {}:{}{}", node->pos, node->value, node->interpolated ? "~" : "");
 	}
 	return text;
@@ -153,7 +153,7 @@ void addRoute(ParamManager& manager, PatchSource source, int32_t param) {
 // Automates a parameter over a step of a clip, as the automation editor writes a pad's step.
 void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
 	CHECK(stack->autoParam != nullptr);
-	stack->autoParam->setValuePossiblyForRegion(value, stack, pos, 12);
+	stack->autoParam->setLiveValuePossiblyForRegion(value, stack, pos, 12);
 }
 } // namespace
 

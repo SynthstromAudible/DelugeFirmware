@@ -775,8 +775,8 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
-			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, view.modPos,
-			                                                          view.modLength);
+			modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
+			    newValue, modelStackWithParam, static_cast<int32_t>(view.modPos), static_cast<int32_t>(view.modLength));
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
@@ -931,27 +931,27 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 bool AutomationEditorLayoutModControllable::getAutomationNodeInterpolation(ModelStackWithAutoParam* modelStack,
                                                                            int32_t pos, bool reversed) {
 
-	if (!modelStack->autoParam->nodes.getNumElements()) {
+	if (modelStack->autoParam->nodeCount() == 0) {
 		return false;
 	}
 
-	int32_t rightI = modelStack->autoParam->nodes.search(pos + (int32_t)!reversed, GREATER_OR_EQUAL);
-	if (rightI >= modelStack->autoParam->nodes.getNumElements()) {
-		rightI = 0;
+	int32_t right_i = modelStack->autoParam->searchNodes(pos + static_cast<int32_t>(!reversed), GREATER_OR_EQUAL);
+	if (right_i >= modelStack->autoParam->nodeCount()) {
+		right_i = 0;
 	}
-	ParamNode* rightNode = modelStack->autoParam->nodes.getElement(rightI);
+	const ParamNode* right_node = modelStack->autoParam->nodeAt(right_i);
 
-	int32_t leftI = rightI - 1;
-	if (leftI < 0) {
-		leftI += modelStack->autoParam->nodes.getNumElements();
+	int32_t left_i = right_i - 1;
+	if (left_i < 0) {
+		left_i += modelStack->autoParam->nodeCount();
 	}
-	ParamNode* leftNode = modelStack->autoParam->nodes.getElement(leftI);
+	const ParamNode* left_node = modelStack->autoParam->nodeAt(left_i);
 
 	if (reversed) {
-		return leftNode->interpolated;
+		return left_node->interpolated;
 	}
 	else {
-		return rightNode->interpolated;
+		return right_node->interpolated;
 	}
 }
 
@@ -988,20 +988,21 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart, kParamNodeWidth,
-		                                                 true, around);
+		modelStack->autoParam->setLiveValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart,
+		                                                     kParamNodeWidth, true, around);
 	}
 
 	// create a node to the right with the current interpolation status
 	int32_t squareNodeRightStart = squareStart + kParamNodeWidth;
 	if (squareNodeRightStart < effectiveLength) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
-		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeRightStart,
-		                                                 kParamNodeWidth, true, around);
+		modelStack->autoParam->setLiveValuePossiblyForRegion(currentValue, modelStack, squareNodeRightStart,
+		                                                     kParamNodeWidth, true, around);
 	}
 
 	// the single pad we're changing steps, so that the nodes around it don't also change
-	modelStack->autoParam->setValuePossiblyForRegion(newValue, modelStack, squareStart, squareWidth);
+	modelStack->autoParam->setLiveValuePossiblyForRegion(newValue, modelStack, squareStart,
+	                                                     static_cast<int32_t>(squareWidth));
 
 	if (!getOnArrangerView()) {
 		modelStack->getTimelineCounter()->instrumentBeenEdited();
@@ -1299,8 +1300,8 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			// set value for pads in between
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
-			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, squareStart,
-			                                                          squareWidth, true, line);
+			modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
+			    newValue, modelStackWithParam, squareStart, static_cast<int32_t>(squareWidth), true, line);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
