@@ -253,7 +253,7 @@ void PatchCableStrength::writeCurrentValue() {
 	// rescale from 5000 to 2^30. The magic constant is ((2^30)/5000), shifted 32 bits for precision ((1<<(30+32))/5000)
 	int64_t magicConstant = (922337203685477 * 5000) / kMaxMenuPatchCableValue;
 	int32_t finalValue = (magicConstant * this->getValue()) >> 32;
-	modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(finalValue, modelStackWithParam);
+	modelStackWithParam->autoParam->setValueForLiveInput(finalValue, modelStackWithParam);
 
 	if (getRootUI() == &automationView) {
 		int32_t p = modelStackWithParam->paramId;

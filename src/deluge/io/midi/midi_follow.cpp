@@ -1120,8 +1120,8 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 			}
 			else {
-				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+				                                                              modLength);
 			}
 
 			// check if you're currently editing the same learned param in automation view or

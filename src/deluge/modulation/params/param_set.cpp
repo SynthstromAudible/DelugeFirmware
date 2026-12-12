@@ -140,8 +140,8 @@ void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* mo
 	AutoParam* param = &params[p];
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStack->addParamId(p)));
-	if (shouldNotify) { // Should always actually be true...
+	bool should_notify = param->tickSamples(numSamples, shouldInterpolateWithFloat(modelStack->addParamId(p)));
+	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
@@ -155,8 +155,8 @@ void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelS
 	AutoParam* param = &params[p];
 
 	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)));
-	if (shouldNotify) { // Should always actually be true...
+	bool should_notify = param->tickTicks(numTicks, shouldInterpolateWithFloat(modelStack->addParamId(p)));
+	if (should_notify) { // Should always actually be true...
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
@@ -223,8 +223,8 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	int32_t oldValue = param->getCurrentValue();
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
-	if (shouldNotify) {
+	bool should_notify = param->grabValueFromPos(pos, modelStackWithAutoParam);
+	if (should_notify) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 	}
 
