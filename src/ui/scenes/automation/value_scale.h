@@ -76,24 +76,6 @@ struct RowPress {
 	return press_display(shape, press, midi_range) - kKnobOffset;
 }
 
-/// @brief Whether a lane at @p display lights row @p y (the bar's rule: a unipolar lane from the bottom, never at 0; a
-///        bipolar lane or a cable outward from its middle, 64 or 0, nothing at the middle).
-/// @pre `y < kRows`.
-[[nodiscard]] constexpr bool row_lit(LaneShape shape, int32_t display, uint8_t y) {
-	if (shape == LaneShape::Unipolar) {
-		return display != 0 && display >= row_min(shape)[y];
-	}
-	const int32_t middle = shape == LaneShape::CableDepth ? 0 : kKnobOffset;
-	if (display == middle) {
-		return false;
-	}
-	const bool above = display > middle;
-	if (above) {
-		return y >= kRows / 2 && display >= row_min(shape)[y];
-	}
-	return y < kRows / 2 && display <= row_max(shape)[y];
-}
-
 /// @name The note editor
 /// @{
 

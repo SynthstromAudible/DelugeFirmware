@@ -383,6 +383,14 @@ struct AutomationData {
 	bool pad_selected = false;
 };
 
+/// @brief Whether the bar lights row @p y: a unipolar bar from the bottom up and never at 0; a bipolar bar or a cable
+///        outward from its middle (64, a cable's 0), only in the half its value points into, nothing at the middle.
+///
+/// The one rule the bar's colours and the scenes' own tests read.
+/// @param data The column's automation data; only its value, `bipolar` and `patch_cable` count.
+/// @param y    Row index in `[0, kColumnRows)`.
+[[nodiscard]] bool automation_row_lit(const AutomationData& data, int32_t y);
+
 /// @brief The colour of automation row @p y.
 ///
 /// Ports `renderAutomationBipolarSquare` or `renderAutomationUnipolarSquare` (both
