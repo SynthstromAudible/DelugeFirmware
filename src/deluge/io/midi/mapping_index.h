@@ -46,6 +46,8 @@ struct IndexedEntry {
 	/// The cable the binding listens to when inputs are told apart by device: nullptr for any device, and
 	/// MappingIndex::absentDevice() for a device the Deluge has no cable for, which no message arrives on.
 	deluge::midi::Device* cable{};
+	/// Any port of `cable`'s endpoint is heard (a reference saved without a port), as LearnedMIDI::any_port.
+	bool any_port{false};
 	/// Its place: a section's number, a clip's index in the session, a knob's place among its owner's table entries
 	/// (table order, the order its hits are offered in), a row's place in its kit.
 	uint32_t ordinal{0};
@@ -249,7 +251,7 @@ private:
 	/// @brief Whether a binding listening to @p entry's device hears MIDI from @p from, as LearnedMIDI::equalsCable has
 	/// it.
 	static bool fromDevice(const IndexedEntry& entry, const deluge::midi::Device& from) {
-		return !MIDIDeviceManager::differentiatingInputsByDevice || entry.cable == nullptr || entry.cable == &from;
+		return !MIDIDeviceManager::differentiatingInputsByDevice || matches_input(entry.cable, entry.any_port, from);
 	}
 
 	[[nodiscard]] std::ranges::subrange<std::vector<Lane>::const_iterator> laneRange(uint32_t kit,

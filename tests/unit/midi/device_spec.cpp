@@ -196,6 +196,37 @@ describe device("device", $ {
 		expect(same_endpoint(Device::din(false), Device::din(false))).to_equal(false);
 	});
 
+	it("matches_input_port_bound_hears_its_port_only", _ {
+		Endpoint sq1{"SQ-1", 1, 2};
+		const std::vector<Device> ports = ports_of(sq1, 2);
+		expect(matches_input(&ports[0], false, ports[0])).to_equal(true);
+		expect(matches_input(&ports[0], false, ports[1])).to_equal(false);
+	});
+
+	it("matches_input_any_port_hears_siblings", _ {
+		Endpoint sq1{"SQ-1", 1, 2};
+		const std::vector<Device> ports = ports_of(sq1, 2);
+		expect(matches_input(&ports[0], true, ports[1])).to_equal(true);
+		expect(matches_input(&ports[1], true, ports[0])).to_equal(true);
+	});
+
+	it("matches_input_any_port_not_other_endpoints", _ {
+		Endpoint a{"Twin", 1, 2};
+		Endpoint b{"Other", 1, 3};
+		const std::vector<Device> as = ports_of(a, 1);
+		const std::vector<Device> bs = ports_of(b, 1);
+		Device din = Device::din(false);
+		expect(matches_input(&as[0], true, bs[0])).to_equal(false);
+		expect(matches_input(&din, true, as[0])).to_equal(false);
+	});
+
+	it("matches_input_unbound_hears_all", _ {
+		Endpoint sq1{"SQ-1", 1, 2};
+		const std::vector<Device> ports = ports_of(sq1, 1);
+		expect(matches_input(nullptr, false, ports[0])).to_equal(true);
+		expect(matches_input(nullptr, true, Device::din(false))).to_equal(true);
+	});
+
 	it("names a received message's device and group", _ {
 		Device device = Device::din(false);
 		const GroupRef from = group_of(device);

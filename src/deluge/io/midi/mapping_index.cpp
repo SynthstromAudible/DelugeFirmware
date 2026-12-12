@@ -94,6 +94,7 @@ IndexedEntry entryOf(const Mapping& mapping, uint32_t ordinal) {
 	        .note_or_cc = mapping.source.note_or_cc,
 	        .relative = mapping.relative,
 	        .cable = cableOf(mapping),
+	        .any_port = mapping.source.device && bridge::any_port_of(*mapping.source.device),
 	        .ordinal = ordinal};
 }
 

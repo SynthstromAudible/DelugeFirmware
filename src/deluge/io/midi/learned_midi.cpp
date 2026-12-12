@@ -49,6 +49,7 @@ MIDIMatchType LearnedMIDI::checkMatch(deluge::midi::GroupRef from, int32_t midiC
 
 void LearnedMIDI::clear() {
 	cable = nullptr;
+	any_port = false;
 	channelOrZone = MIDI_CHANNEL_NONE;
 	noteOrCC = 255;
 }

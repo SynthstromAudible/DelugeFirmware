@@ -92,6 +92,7 @@ LearnedMIDI field_of(const MidiCommand& command) {
 	LearnedMIDI learned = learned_of(command);
 	if (command.device) {
 		learned.cable = cable_for(*command.device);
+		learned.any_port = any_port_of(*command.device);
 	}
 	return learned;
 }
@@ -101,6 +102,7 @@ LearnedMIDI learned_of(const MidiCommand& command) {
 	learned.channelOrZone = command.channel_or_zone;
 	learned.noteOrCC = command.note_or_cc;
 	learned.cable = command.device ? find_cable(*command.device) : nullptr;
+	learned.any_port = command.device && any_port_of(*command.device);
 	return learned;
 }
 

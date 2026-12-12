@@ -656,6 +656,7 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t chann
 			// The row's bend range and the device's velocity-to-level come with the learn (LearnMapping's input).
 			LearnedMIDI learned;
 			learned.cable = &from.device();
+			learned.any_port = false; // learned from this port
 			learned.channelOrZone = channelOrZone;
 			learned.noteOrCC = note;
 			commitLearnedThing(learned, /*inputFromNote=*/true);
@@ -671,6 +672,7 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t chann
 		default: {
 			LearnedMIDI learned;
 			learned.cable = &from.device();
+			learned.any_port = false; // learned from this port
 			learned.channelOrZone = channelOrZone;
 			learned.noteOrCC = note;
 			commitLearnedThing(learned);
@@ -686,7 +688,8 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t chann
 			LearnedMIDI learned;
 			learned.channelOrZone = channelOrZone;
 			learned.cable = &from.device();
-			learned.noteOrCC = note; // used for low note in kits
+			learned.any_port = false; // learned from this port
+			learned.noteOrCC = note;  // used for low note in kits
 			commitLearnedThing(learned, /*inputFromNote=*/true);
 			break;
 		}
@@ -732,6 +735,7 @@ void View::ccReceivedForMIDILearn(deluge::midi::GroupRef from, int32_t channel, 
 				if (learnedThing->channelOrZone == MIDI_CHANNEL_NONE) {
 					LearnedMIDI learned = *learnedThing;
 					learned.cable = &from.device();
+					learned.any_port = false; // learned from this port
 					learned.channelOrZone = channel;
 					commitLearnedThing(learned);
 					instrumentPressedForMIDILearn->beenEdited(false);

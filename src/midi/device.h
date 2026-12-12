@@ -192,6 +192,13 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
 }
 
+/// @brief Whether a binding to @p bound hears input from @p from: any device when unbound, else @p bound itself, or
+/// (with
+/// @p any_port) any port of @p bound's endpoint.
+[[nodiscard]] constexpr bool matches_input(const Device* bound, bool any_port, const Device& from) {
+	return bound == nullptr || bound == &from || (any_port && same_endpoint(*bound, from));
+}
+
 /// @brief Whether @p device wants @p message, sent for @p zone_filter's output zone or (none) for a channel.
 /// A system message goes to DIN always and to USB only with clock out on. A zone's message goes while that output zone
 /// is on; a channel's goes outside both output zones' channels.
