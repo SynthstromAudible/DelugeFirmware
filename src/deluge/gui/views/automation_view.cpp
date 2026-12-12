@@ -1173,6 +1173,33 @@ void AutomationView::displayAutomation(bool padSelected, bool updateDisplay) {
 	}
 }
 
+void AutomationView::displaySelectedAutomation(bool updateDisplay) {
+	if (!(padSelectionOn && multiPadPressSelected)) {
+		displayAutomation(padSelectionOn, updateDisplay);
+		return;
+	}
+	Clip* clip = getCurrentClip();
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
+	ModelStackWithAutoParam* modelStackWithParam = nullptr;
+
+	if (onArrangerView) {
+		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
+		    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
+		modelStackWithParam =
+		    currentSong->getModelStackWithParam(modelStackWithThreeMainThings, currentSong->lastSelectedParamID);
+	}
+	else {
+		modelStackWithTimelineCounter = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip);
+	}
+	int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
+	int32_t xScroll = currentSong->xScroll[navSysId];
+	int32_t xZoom = currentSong->xZoom[navSysId];
+	automationEditorLayoutModControllable.renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip,
+	                                                                              effectiveLength, xScroll, xZoom);
+}
+
 // button action
 
 ActionResult AutomationView::buttonAction(hid::Button b, bool on, bool inCardRoutine) {
@@ -2332,11 +2359,19 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE; // Just be safe - maybe not necessary
 	}
 
+	// exit multi pad press selection but keep single pad press selection (if it's selected), unless the turn leaves the
+	// multi pad press's steps where they were (updatePadSelectionAfterHorizontalTurn()) or shifts the automation under
+	// them (updatePadSelectionAfterShift())
+	int32_t right_pad_was_selected_x = kNoSelection;
 	if (inAutomationEditor()) {
-		// exit multi pad press selection but keep single pad press selection (if it's selected)
+		if (multiPadPressSelected) {
+			right_pad_was_selected_x = rightPadSelectedX;
+		}
 		multiPadPressSelected = false;
 		rightPadSelectedX = kNoSelection;
 	}
+	int32_t x_scroll_before = currentSong->xScroll[navSysId];
+	uint32_t x_zoom_before = currentSong->xZoom[navSysId];
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
@@ -2374,6 +2409,8 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
 
 			shiftAutomationHorizontally(modelStackWithParam, shiftAmount, effectiveLength);
+			automationEditorLayoutModControllable.updatePadSelectionAfterShift(
+			    modelStackWithParam, getCurrentClip(), effectiveLength, right_pad_was_selected_x);
 
 			if (offset < 0) {
 				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SHIFT_LEFT));
@@ -2429,6 +2466,20 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	// Or, let parent deal with it
 	else {
 		ActionResult result = ClipView::horizontalEncoderAction(offset);
+		if (inAutomationEditor()) {
+			if (onArrangerView) {
+				modelStackWithParam = currentSong->getModelStackWithParam(modelStackWithThreeMainThings,
+				                                                          currentSong->lastSelectedParamID);
+			}
+			else {
+				modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, getCurrentClip());
+			}
+			bool steps_moved =
+			    currentSong->xScroll[navSysId] != x_scroll_before || currentSong->xZoom[navSysId] != x_zoom_before;
+			automationEditorLayoutModControllable.updatePadSelectionAfterHorizontalTurn(
+			    modelStackWithParam, getEffectiveLength(modelStackWithTimelineCounter), right_pad_was_selected_x,
+			    steps_moved);
+		}
 		return result;
 	}
 }
@@ -2783,26 +2834,8 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 
 	// update name on display, the LED mod indicators, and refresh the grid
 	lastPadSelectedKnobPos = kNoSelection;
-	if (multiPadPressSelected && padSelectionOn) {
-		char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;
-		ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-		if (onArrangerView) {
-			modelStackWithThreeMainThings = currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-			modelStackWithParam =
-			    currentSong->getModelStackWithParam(modelStackWithThreeMainThings, currentSong->lastSelectedParamID);
-		}
-		else {
-			modelStackWithTimelineCounter = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-			modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip);
-		}
-		int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
-		int32_t xScroll = currentSong->xScroll[navSysId];
-		int32_t xZoom = currentSong->xZoom[navSysId];
-		automationEditorLayoutModControllable.renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip,
-		                                                                              effectiveLength, xScroll, xZoom);
+	if (padSelectionOn) {
+		displaySelectedAutomation(!display->have7SEG());
 	}
 	else {
 		displayAutomation(true, !display->have7SEG());
