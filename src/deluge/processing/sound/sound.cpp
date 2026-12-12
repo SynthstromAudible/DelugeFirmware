@@ -383,9 +383,12 @@ bool Sound::setModFXType(ModFXType newType) {
 		disableTrio();
 	}
 	else if (newType == ModFXType::TRIO) {
-		enableTrio();
+		const bool allocated = enableTrio();
 		modfx.disableBuffer();
 		disableGrain();
+		// Out of memory: still the trio (processFX tries again while sound comes in), but say so
+		modFXType_ = newType;
+		return allocated;
 	}
 	else {
 		modfx.disableBuffer();

@@ -24,13 +24,15 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 
 namespace params = deluge::modulation::params;
 
 namespace {
 
 /// The block is carried through the kernel this many samples at a time (two float buffers of it on the stack). A
-/// whole number of the kernel's runs, so a long block voices as one would.
+/// whole number of the kernel's runs, and each chunk glides its share of the block's knob change, so a long block
+/// voices as one render of it would.
 constexpr std::size_t kChunk = 2 * deluge::dsp::fp::trio::kRun;
 static_assert(kChunk % 4 == 0);
 
@@ -42,7 +44,28 @@ constexpr float kQuiet = 1e-6f;
 	return (static_cast<float>(knob) * 0x1p-32f) + 0.5f;
 }
 
+/// @p from moved @p t of the way to @p to, knob by knob.
+[[nodiscard]] TrioFX::Kernel::Settings between(const TrioFX::Kernel::Settings& from, const TrioFX::Kernel::Settings& to,
+                                               float t) {
+	return {.pitch = from.pitch + ((to.pitch - from.pitch) * t),
+	        .spread = from.spread + ((to.spread - from.spread) * t),
+	        .resonance = from.resonance + ((to.resonance - from.resonance) * t),
+	        .movement = from.movement + ((to.movement - from.movement) * t)};
+}
+
 } // namespace
+
+int32_t TrioFX::tailFor(const Kernel::Settings& settings) {
+	namespace trio = deluge::dsp::fp::trio;
+	const float lowest = settings.pitch - (settings.spread * trio::kMaxSpreadOctaves)
+	                     - (trio::kMaxMovementOctaves * (settings.movement * settings.movement));
+	const float hz = 440.f * std::exp2(lowest);
+	const float q = trio::kLowestQ * std::exp2(settings.resonance * trio::kResonanceOctaves);
+	// A band's ring falls as e^(−π·f·t / Q), so from 10× full scale to kQuiet takes ln(1e7) · Q / (π·f) seconds
+	const float seconds = (16.118f / std::numbers::pi_v<float>)*q / hz;
+	const float samples = std::min(seconds * 44100.f, static_cast<float>(kMaxTailSamples - kFadeSamples));
+	return static_cast<int32_t>(samples) + kFadeSamples;
+}
 
 TrioFX::Kernel::Settings TrioFX::settingsFor(int32_t rate, int32_t depth, q31_t offset, q31_t feedback) {
 	// Rate is exponential (getExp: a doubling per 2^26, ±8 octaves over the knob); 0.65 of an octave per octave puts
@@ -59,23 +82,32 @@ TrioFX::Kernel::Settings TrioFX::settingsFor(int32_t rate, int32_t depth, q31_t 
 
 void TrioFX::process(std::span<StereoSample> buffer, int32_t rate, int32_t depth, q31_t offset, q31_t feedback,
                      bool anySoundComingIn) {
+	const Kernel::Settings settings = settingsFor(rate, depth, offset, feedback);
+	const auto size = static_cast<int32_t>(buffer.size());
+	// How far into the tail the block starts, or −1 while input comes in
+	int32_t intoTail = -1;
 	if (anySoundComingIn) {
 		samplesWithoutInput_ = 0;
 		asleep_ = false;
+		tail_ = tailFor(settings);
 	}
 	else {
 		if (asleep_) {
 			return;
 		}
-		samplesWithoutInput_ += static_cast<int32_t>(buffer.size());
-		if (samplesWithoutInput_ > kTailSamples) {
-			kernel_.silence();
-			asleep_ = true;
+		if (samplesWithoutInput_ >= tail_) {
+			sleep();
 			return;
 		}
+		intoTail = samplesWithoutInput_;
+		samplesWithoutInput_ += size;
 	}
+	const int32_t fadeFrom = tail_ - kFadeSamples;
+	const bool fading = intoTail >= 0 && intoTail + size > fadeFrom;
 
-	const Kernel::Settings settings = settingsFor(rate, depth, offset, feedback);
+	const Kernel::Settings from = fresh_ ? settings : last_;
+	fresh_ = false;
+	last_ = settings;
 	float peak = 0.f;
 	alignas(16) float left[kChunk];
 	alignas(16) float right[kChunk];
@@ -95,8 +127,23 @@ void TrioFX::process(std::span<StereoSample> buffer, int32_t rate, int32_t depth
 			right[i] = static_cast<float>(samples[i].r) * 0x1p-31f;
 		}
 
-		kernel_.render(settings, std::span<const float>{left, n}, std::span<const float>{right, n},
-		               std::span<float>{left, n}, std::span<float>{right, n});
+		const float reached = static_cast<float>(at + n) / static_cast<float>(buffer.size());
+		kernel_.render(at + n == buffer.size() ? settings : between(from, settings, reached),
+		               std::span<const float>{left, n}, std::span<const float>{right, n}, std::span<float>{left, n},
+		               std::span<float>{right, n});
+
+		// The tail's last kFadeSamples ramp to zero, so a tail cut short (kMaxTailSamples) doesn't click; input
+		// coming back mid-fade ramps back up at the same rate, rather than jumping to the ring's level
+		if (fading || gain_ < 1.f) {
+			constexpr float kStep = 1.f / static_cast<float>(kFadeSamples);
+			for (i = 0; i < n; ++i) {
+				const float wanted =
+				    fading ? static_cast<float>(tail_ - (intoTail + static_cast<int32_t>(at + i))) * kStep : 1.f;
+				gain_ = std::clamp(wanted, 0.f, gain_ + kStep);
+				left[i] *= gain_;
+				right[i] *= gain_;
+			}
+		}
 
 		// Float to q31: the conversion saturates, so a ringing band past full scale clips rather than wraps
 		i = 0;
@@ -118,7 +165,12 @@ void TrioFX::process(std::span<StereoSample> buffer, int32_t rate, int32_t depth
 	}
 
 	if (!anySoundComingIn && peak < kQuiet) {
-		kernel_.silence();
-		asleep_ = true;
+		sleep();
 	}
+}
+
+void TrioFX::sleep() {
+	kernel_.silence();
+	asleep_ = true;
+	gain_ = 1.f; // the filters are silent, so whatever wakes them starts at full level
 }

@@ -732,8 +732,9 @@ void GlobalEffectable::ensureModFXParamIsValid() {
 			}
 		}
 		else if (currentModFXParam == ModFXParam::OFFSET) {
-			if (modFXType_ != ModFXType::CHORUS && modFXType_ != ModFXType::CHORUS_STEREO
-			    && modFXType_ != ModFXType::GRAIN && modFXType_ != ModFXType::TRIO) {
+			// The types the offset menu (menu_item/mod_fx/offset.h) is relevant to
+			if (!util::one_of(modFXType_, {ModFXType::CHORUS, ModFXType::CHORUS_STEREO, ModFXType::GRAIN,
+			                               ModFXType::WARBLE, ModFXType::DIMENSION, ModFXType::TRIO})) {
 				goto ohNo;
 			}
 		}
