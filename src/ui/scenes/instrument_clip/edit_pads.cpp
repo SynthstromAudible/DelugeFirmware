@@ -3,16 +3,15 @@
 ///
 /// | Held | Input | Arm |
 /// |---|---|---|
-/// | nothing, or presses | edit pad down on an empty square | `NoteWrites::press_square` places a note (a pitch's row
-/// made first); the press is held | | nothing, or presses | edit pad down on a note or a blurred square | the press is
-/// held on its notes, to delete on a short release | | X | edit pad down on the empty square after a note | that note
-/// is lengthened through the square | | one press on the row, held long enough | an edit pad down to its right |
-/// `NoteWrites::press_tail`: the held note's tail to that square | | a press | its release | the notes removed when it
-/// was alone on its row, short and untouched; otherwise the instrument's default velocity becomes the note's | |
-/// presses | horizontal turn | the held notes' velocity; with X held, a nudge (`NoteWrites::nudge_held`) and its popup
-/// | | presses | vertical turn with Y held | the held row's note repeat | | presses on a scale-mode melodic clip |
-/// vertical turn with SHIFT held | `NoteWrites::move_by_semitone` | | presses | select turn | the held notes'
-/// probability or iterance |
+/// | nothing, or presses | pad down on an empty square | `press_square` places a note; the press is held |
+/// | nothing, or presses | pad down on a note or blurred square | held on its notes, to delete on a short release |
+/// | X | pad down on the empty square after a note | that note lengthened through the square |
+/// | one press on the row, held long enough | a pad to its right | `press_tail`: the note's tail to that square |
+/// | a press | its release | short, alone and untouched: notes removed; else the note's velocity is the default |
+/// | presses | horizontal turn | the held notes' velocity; with X held, `nudge_held` and its popup |
+/// | presses | vertical turn, Y held | the held row's note repeat |
+/// | presses, scale-mode melodic | vertical turn, SHIFT held | `move_by_semitone` |
+/// | presses | select turn | the held notes' probability or iterance |
 ///
 /// A press refused by the gate (an audition held, SESSION held) does nothing; a press while every slot is held is
 /// still the latest press.

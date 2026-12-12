@@ -23,6 +23,7 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
@@ -129,6 +130,7 @@ struct Ports {
 	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
 	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
 	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
+	DrumCreator* drum_creator{nullptr};               ///< a kit clip's drum creator
 	NoteClipboard* note_clipboard{nullptr};           ///< copy and paste of a clip's notes and knob automation
 	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
 	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written

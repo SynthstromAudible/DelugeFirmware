@@ -138,4 +138,32 @@ void reread_after_note_move(::Song& song, ::InstrumentClip& clip) {
 	clip.reGetParameterAutomation(setupModelStackWithTimelineCounter(memory, &song, &clip));
 }
 
+void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* drum) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		row.setDrum(drum, static_cast<::Kit*>(clip.output), stack);
+	}
+}
+
+void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		row.stopCurrentlyPlayingNote(stack);
+	}
+}
+
+void with_clip_stack(::Song& song, ::InstrumentClip& clip,
+                     base::function_ref<void(::ModelStackWithTimelineCounter*)> use) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	use(setupModelStackWithTimelineCounter(memory, &song, &clip));
+}
+
+void with_row_stack(::Song& song, ::InstrumentClip& clip, ::NoteRow& row,
+                    base::function_ref<void(::ModelStackWithNoteRow*)> use) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		use(stack);
+	}
+}
+
 } // namespace deluge::bridge

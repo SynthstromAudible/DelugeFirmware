@@ -24,11 +24,13 @@
 /// in the clip. Code that still needs a note-row stack for an engine call asks here, uses the stack at once and keeps
 /// only the address. The stack return is transitional: it goes with the engine methods that take one.
 
+#include "base/function_ref.h"
 #include "project/note_address.h"
 
 #include <cstdint>
 #include <optional>
 
+class Drum;
 class InstrumentClip;
 class Kit;
 class Note;
@@ -132,5 +134,19 @@ namespace deluge::bridge {
 
 /// @brief @p clip's notes moved while it plays: its next event and its automation read again.
 void reread_after_note_move(::Song& song, ::InstrumentClip& clip);
+
+/// @brief @p row of @p clip, a kit clip, plays @p drum (`NoteRow::setDrum`).
+void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* drum);
+
+/// @brief @p row of @p clip stops the note it sounds now.
+void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
+
+/// @brief @p use run on a stack for @p clip in @p song, for a legacy body that takes one.
+void with_clip_stack(::Song& song, ::InstrumentClip& clip,
+                     base::function_ref<void(::ModelStackWithTimelineCounter*)> use);
+
+/// @brief @p use run on a stack for @p row of @p clip in @p song; not run for a row the clip does not hold.
+void with_row_stack(::Song& song, ::InstrumentClip& clip, ::NoteRow& row,
+                    base::function_ref<void(::ModelStackWithNoteRow*)> use);
 
 } // namespace deluge::bridge

@@ -84,6 +84,11 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 	switch (event.kind) {
 	case shell::UiEvent::Kind::Button:
 	case shell::UiEvent::Kind::EncoderButton:
+		if (kit_row_button(event.button, event.on, ctx)) {
+			r.handled = true;
+			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+			return r;
+		}
 		if (event.button == ButtonId::Session) {
 			state_.session_held = event.on;
 		}
@@ -109,10 +114,12 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 			held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Vertical:
-			held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx);
+			held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx)
+			       || scroll_vertical(event.delta, ctx);
 			break;
 		case widgets::core::EncoderRole::Select:
-			held = held_select(event.delta, ctx) || audition_select(event.delta, ctx);
+			held =
+			    held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx);
 			break;
 		default:
 			break;

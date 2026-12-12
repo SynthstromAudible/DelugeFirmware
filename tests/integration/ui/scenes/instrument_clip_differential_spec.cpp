@@ -99,18 +99,54 @@ std::vector<LedgerCase> cases() {
 	        .turn(EncoderRole::Vertical, 1)
 	        .up(kMute, k.r0)
 	        .up(kAudition, k.r0));
+	// SELECT with one row auditioned opens the note-row editor (row 12); with two it refuses, and its turn flips.
 	add(out, "drum_flip", K::KIT, 5,
 	    Steps{}
 	        .down(kAudition, k.r1)
+	        .down(kAudition, k.r0)
 	        .hold(ButtonId::SelectEnc)
 	        .turn(EncoderRole::Select, 1)
 	        .release(ButtonId::SelectEnc)
+	        .up(kAudition, k.r0)
 	        .up(kAudition, k.r1));
 	add(out, "midi_drum_creator", K::KIT, 5,
 	    Steps{}.down(kAudition, k.empty).tap(ButtonId::Midi).up(kAudition, k.empty));
 	add(out, "kit_scroll_past_rows", K::KIT_SIXTEEN_ROWS, 5,
 	    Steps{}.turn(EncoderRole::Vertical, -3).turn(EncoderRole::Vertical, 12).turn(EncoderRole::Vertical, -9));
 	add(out, "affect_entire", K::KIT, 5, Steps{}.tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
+	add(out, "kit_row_drag_down", K::KIT, 5,
+	    Steps{}
+	        .down(kAudition, k.r1)
+	        .down(kMute, k.r1)
+	        .turn(EncoderRole::Vertical, -1)
+	        .up(kMute, k.r1)
+	        .up(kAudition, k.r1));
+	add(out, "kit_row_drag_recording", K::KIT, 5,
+	    Steps{}
+	        .tap(ButtonId::Record)
+	        .down(kAudition, k.r0)
+	        .down(kMute, k.r0)
+	        .turn(EncoderRole::Vertical, 1)
+	        .up(kMute, k.r0)
+	        .up(kAudition, k.r0)
+	        .tap(ButtonId::Record));
+	add(out, "drum_creator_choose", K::KIT, 5,
+	    Steps{}
+	        .down(kAudition, k.empty)
+	        .hold(ButtonId::SelectEnc)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, 1)
+	        .release(ButtonId::SelectEnc)
+	        .up(kAudition, k.empty));
+	add(out, "drum_creator_back", K::KIT, 5,
+	    Steps{}.down(kAudition, k.empty).tap(ButtonId::Back).up(kAudition, k.empty));
+	add(out, "gate_drum_creator", K::KIT, 5, Steps{}.down(kAudition, k.empty).tap(ButtonId::Cv).up(kAudition, k.empty));
+	add(out, "drum_creator_under_audition", K::KIT, 5,
+	    Steps{}.down(kAudition, k.r0).pad(kAudition, k.empty).up(kAudition, k.r0));
+	add(out, "auditioned_row_to_gate", K::KIT, 5, Steps{}.down(kAudition, k.r1).tap(ButtonId::Cv).up(kAudition, k.r1));
+	for (LedgerCase& lc : out) {
+		lc.open = false;
+	}
 
 	// Row 7: scale mode.
 	add(out, "scale_out_and_back", K::SYNTH, 7, Steps{}.tap(ButtonId::Scale).tap(ButtonId::Scale).back().redo());

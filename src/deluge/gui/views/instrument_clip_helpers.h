@@ -15,6 +15,7 @@
 #include <optional>
 
 class Drum;
+class NoteRow;
 class Kit;
 
 /// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
@@ -44,6 +45,21 @@ void clip_set_selected_drum(Drum* drum, bool should_redraw_stuff = true, Kit* se
 [[nodiscard]] std::optional<int32_t> clip_row_display_y(const deluge::project::RowAddress& row);
 /// @brief The selection named again from what its pad row shows now: a pitch's row once it is made.
 void clip_reselect_display_row();
+/// @brief Pad row @p y selected, without an audition.
+void clip_select_display_row(uint8_t y);
+/// @brief Pad row @p y's held audition taken up again on the row it shows now, and sounded.
+void clip_resume_audition(uint8_t y);
+/// @brief Every audition but the selected row's ended, as legacy's `cutAuditionedNotesToOne`.
+void clip_cut_auditions_to_one();
+/// @brief Every audition ended, as legacy's `cancelAllAuditioning`.
+void clip_cancel_auditions();
+/// @brief The row with no drum pad row @p y of the current kit clip shows, or a new row at that end of the rows.
+/// @param index The row's index, set.
+/// @return The row; null when none could be made.
+NoteRow* clip_empty_kit_row(int32_t y, int32_t& index);
+/// @brief The drum creator's new sound drum on @p row of the current clip, the browser, or with @p record the recorder,
+///        opened on it.
+void clip_enter_drum_creator(NoteRow& row, bool record);
 /// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
 ///        kit's selected drum following.
 ActionResult clip_scroll_rows(int32_t rows);

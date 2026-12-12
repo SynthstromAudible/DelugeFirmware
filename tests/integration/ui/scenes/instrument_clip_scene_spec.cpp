@@ -80,6 +80,7 @@ struct NamingScreen final : bind::ClipScreen {
 /// @brief A clip with one row on pad row 0: a note starts on each square of `notes`.
 struct OneRowClip final : bind::ClipRowFacts {
 	static constexpr uint32_t kZoom = 48;
+	bool kit = false; ///< a kit clip, its one row playing a drum
 	static constexpr NoteRowAddress kRow{.clip = deluge::project::ClipId{0}, .row = deluge::project::NoteRowId{3}};
 	std::vector<uint8_t> notes;
 
@@ -99,9 +100,12 @@ struct OneRowClip final : bind::ClipRowFacts {
 	}
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
-		return bind::ClipScreenFacts{.loop_length = 16 * kZoom, .max_length = 16 * kZoom};
+		return bind::ClipScreenFacts{
+		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? 1 : 0, .max_length = 16 * kZoom};
 	}
-	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override { return std::nullopt; }
+	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override {
+		return kit ? std::optional<std::string>{"KICK"} : std::nullopt;
+	}
 };
 
 /// @brief Pad row @p y shows `OneRowClip::kRow` on row 0, nothing elsewhere.
@@ -128,6 +132,8 @@ struct EditFixture {
 	deluge::ui::scenes::spec::RecordingNoteHolds holds;
 	deluge::ui::scenes::spec::RecordingNoteEdits edits;
 	deluge::ui::scenes::spec::RecordingNoteRowEdits row_edits;
+	deluge::ui::scenes::spec::RecordingClipEdits clip_edits;
+	deluge::ui::scenes::spec::RecordingDrumCreator creator;
 	RowAt row_at;
 	deluge::ui::scenes::services::NoteEditSession session;
 	const deluge::project::Song song{};
@@ -142,15 +148,24 @@ struct EditFixture {
 		ports.note_session = &session;
 		ports.note_row_edits = &row_edits;
 		ports.velocity_facts = &row_at;
+		ports.clip_edits = &clip_edits;
+		ports.drum_creator = &creator;
 		scene.set_ports(&ports);
 		scene.open(ClipAddress{}, &song);
 		scene.timeline().x_zoom = OneRowClip::kZoom;
 	}
 
-	/// @brief Pad (@p x, row 0) pressed or released at @p ms, with @p held down.
-	void pad(uint8_t x, bool on, uint32_t ms, const ButtonSet& held = {}) {
-		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = 0, .velocity = uint8_t(on ? 100 : 0)},
+	/// @brief Pad (@p x, row @p y) pressed or released at @p ms, with @p held down.
+	void pad(uint8_t x, bool on, uint32_t ms, const ButtonSet& held = {}, uint8_t y = 0) {
+		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = uint8_t(on ? 100 : 0)},
 		                   UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()});
+	}
+	/// @brief Button @p b pressed or released at @p ms, with @p held down.
+	bool button(ButtonId b, bool on, uint32_t ms, const ButtonSet& held = {}) {
+		return scene
+		    .handle(UiEvent{.kind = UiEvent::Kind::Button, .button = b, .on = on},
+		            UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()})
+		    .handled;
 	}
 	/// @brief Row 0's audition held, as the host's audition records it in the session.
 	void audition_row0(uint32_t ms) {
@@ -363,6 +378,65 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		expect(f.row_edits.calls.size()).to_equal(size_t{1});
 	});
 });
+
+describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit rows", ${
+	it("drags the selected kit row while its mute pad is held over its audition alone", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.audition_row0(1000);
+		f.pad(ic::kMuteColumn, true, 1050);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1100)).to_be_true();
+		f.pad(ic::kMuteColumn, false, 1150);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1200)).to_be_true();
+		expect(f.clip_edits.calls).to_equal(std::vector<std::string>{"move_kit_row 0.3 +1"});
+		expect(f.row_edits.calls).to_equal(std::vector<std::string>{"scroll_rows 0 +1"});
+		expect(f.creator.calls).to_equal(std::vector<std::string>{"dragging on", "dragging off"});
+	});
+
+	it("opens the drum creator on a pad row with no drum, chooses a drum with SELECT and makes its row on release", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 3);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Select, 1, 1050, holding(ButtonId::SelectEnc)))
+		    .to_be_true();
+		f.pad(ic::kAuditionColumn, false, 1100, {}, 3);
+		// One row past the kit's one row: pad row 1
+		expect(f.creator.calls)
+		    .to_equal(std::vector<std::string>{"adding on", "show_drum none", "show_drum 1", "adding off",
+		                                       "release y1 drum 1"});
+		expect(f.holds.calls).to_equal(std::vector<std::string>{"press_without_row 0"});
+	});
+
+	it("makes a MIDI drum for the creator's row, and BACK closes the creator", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
+		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
+		f.pad(ic::kAuditionColumn, false, 1100, {}, 1);
+		f.pad(ic::kAuditionColumn, true, 1200, {}, 1);
+		expect(f.button(ButtonId::Back, true, 1250)).to_be_true();
+		f.pad(ic::kAuditionColumn, false, 1300, {}, 1);
+		expect(f.creator.calls)
+		    .to_equal(std::vector<std::string>{"adding on", "show_drum none",
+		                                       std::format("create_drum y1 type {}",
+		                                                   std::to_underlying(deluge::project::DrumType::MIDI)),
+		                                       "adding off", "adding on", "show_drum none", "adding off"});
+	});
+
+	it("flips the auditioned kit row's drum with SELECT held, and replaces it with CV", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.audition_row0(1000);
+		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Select, -1, 1050, holding(ButtonId::SelectEnc)))
+		    .to_be_true();
+		expect(f.button(ButtonId::Cv, true, 1100)).to_be_true();
+		expect(f.creator.calls)
+		    .to_equal(std::vector<std::string>{"flip_auditioned -1",
+		                                       std::format("replace_drum type {}",
+		                                                   std::to_underlying(deluge::project::DrumType::GATE))});
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows)
+DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows,
+            instrument_clip_kit)

@@ -5125,6 +5125,36 @@ void clip_reselect_display_row() {
 	instrumentClipView.reselect_display_row();
 }
 
+void clip_select_display_row(uint8_t y) {
+	instrumentClipView.select_display_row(y);
+}
+
+void clip_resume_audition(uint8_t y) {
+	hold_display_row(y, RowHold::RESUME);
+	instrumentClipView.reassessAuditionStatus(y);
+}
+
+void clip_cut_auditions_to_one() {
+	instrumentClipView.cutAuditionedNotesToOne();
+}
+
+void clip_cancel_auditions() {
+	instrumentClipView.cancelAllAuditioning();
+}
+
+NoteRow* clip_empty_kit_row(int32_t y, int32_t& index) {
+	NoteRow* row = nullptr;
+	deluge::bridge::with_clip_stack(*currentSong, *getCurrentInstrumentClip(), [&](auto* clip_stack) {
+		row = instrumentClipView.getOrCreateEmptyNoteRowForKit(clip_stack, y, &index);
+	});
+	return row;
+}
+
+void clip_enter_drum_creator(NoteRow& row, bool record) {
+	deluge::bridge::with_row_stack(*currentSong, *getCurrentInstrumentClip(), row,
+	                               [&](auto* row_stack) { instrumentClipView.enterDrumCreator(row_stack, record); });
+}
+
 ActionResult clip_scroll_rows(int32_t rows) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	return instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,

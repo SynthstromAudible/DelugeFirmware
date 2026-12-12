@@ -3,14 +3,15 @@
 ///
 /// | Held | Input | Arm |
 /// |---|---|---|
-/// | LEARN | mute or audition pad | learns the pad (`ClipCommands::learn_mute_pad`, `learn_audition_pad`) |
+/// | LEARN | mute or audition pad | the pad learned (`learn_mute_pad`, `learn_audition_pad`) |
 /// | SAVE | audition pad down | the row's kit row saved |
-/// | nothing, or an audition | audition pad | `NoteHolds::audition`: the row sounds and is selected (silent with
-/// SHIFT); its release ends it | | nothing, or an audition | mute pad down | `NoteRowEdits::mute_pad` | | an audition
-/// only | horizontal turn | the row's length (`change_length`); with X held, its rotation (`rotate`) | | an audition
-/// only | vertical turn with Y held | the row's euclidean events | | an audition only | select turn | the row's
-/// probability or iterance | | an audition only | Y pressed | the euclidean count shown; its release takes it down | |
-/// an audition | X released | the rotation's release stamped (a length turn soon after is the rotation's) |
+/// | nothing, or an audition | audition pad | `NoteHolds::audition`, silent with SHIFT; the release ends it |
+/// | nothing, or an audition | mute pad down | `NoteRowEdits::mute_pad` |
+/// | an audition only | horizontal turn | the row's length; with X held, its rotation |
+/// | an audition only | vertical turn, Y held | the row's euclidean events |
+/// | an audition only | select turn | the row's probability or iterance |
+/// | an audition only | Y pressed | the euclidean count shown; its release takes it down |
+/// | an audition | X released | the rotation's release stamped |
 ///
 /// Held notes, or SESSION, refuse an audition or mute press; their releases always end their holds.
 
@@ -68,6 +69,9 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 			}
 			return repainted();
 		}
+		if (kit_row_drag_pad(event.y, on, ctx)) {
+			return repainted();
+		}
 		if (on && !refused && !ctx.held.has(ButtonId::XEnc) && !ctx.held.has(ButtonId::Load)
 		    && !ctx.held.has(ButtonId::Save) && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
@@ -88,6 +92,10 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 		return repainted();
 	}
 	if (refused) {
+		return repainted();
+	}
+	set_dragging(false);
+	if (creator_pad(event.y, on, ctx)) {
 		return repainted();
 	}
 	return audition(*clip_, event.y, event.velocity, ctx);

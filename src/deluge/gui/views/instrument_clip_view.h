@@ -381,6 +381,9 @@ public:
 	/// @return The drum, or nullptr where it could not be made (the error is shown).
 	SoundDrum* createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording);
 
+	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
+	                                       int32_t* getIndex = nullptr);
+
 private:
 	/// Per press slot, the square under the press; invalid while the slot is empty.
 	std::array<SquareInfo, kEditPadPressBufferSize> press_squares_{};
@@ -429,8 +432,6 @@ private:
 
 	// note row functions
 
-	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
-	                                       int32_t* getIndex = nullptr);
 	void createDrumForAuditionedNoteRow(DrumType drumType);
 	bool isRowAuditionedByInstrument(int32_t yDisplay);
 

@@ -76,6 +76,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_row_edits = &gui::shell_host::note_row_edits(),
 	    .note_writes = &gui::shell_host::note_writes(),
 	    .clip_commands = &gui::shell_host::clip_commands(),
+	    .drum_creator = &gui::shell_host::drum_creator(),
 	    .note_clipboard = &gui::shell_host::note_clipboard(),
 	    .arrangement = &gui::shell_host::arrangement_rows(),
 	    .arrangement_scroll = &gui::shell_host::arrangement_scroll(),

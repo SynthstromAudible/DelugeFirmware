@@ -178,6 +178,29 @@ private:
 	bool audition_select(int8_t offset, const shell::UiContext& ctx);
 	bool audition_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
 	/// @}
+	/// @name Kit rows: the drag, the drum flip, the drum creator, the row scroll (`instrument_clip/kit_rows.cpp`)
+	/// @{
+	/// @return Whether the mute pad press or release was the selected kit row's drag.
+	bool kit_row_drag_pad(uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @return Whether the audition pad press or release was the drum creator's (a kit's pad row with no drum).
+	bool creator_pad(uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @return Whether the button was the drum creator's, or an auditioned kit row's instrument button.
+	bool kit_row_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
+	bool creator_button(bind::DrumCreator& creator, project::ClipAddress clip, NewKitRow made, shell::ButtonId button,
+	                    bool on, const shell::UiContext& ctx);
+	bool audition_kit_button(bind::DrumCreator& creator, project::ClipAddress clip, shell::ButtonId button, bool on,
+	                         const shell::UiContext& ctx);
+	/// @return Whether the select turn chose the creator's drum or flipped the auditioned row's.
+	bool kit_row_select(int8_t offset, const shell::UiContext& ctx);
+	/// @return Whether the vertical turn dragged a kit row or scrolled the rows.
+	bool scroll_vertical(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The creator opened or closed, and the UI's legacy mode with it.
+	void set_creator(std::optional<NewKitRow> creator);
+	/// @brief The drag begun or ended, and the UI's legacy mode with it.
+	void set_dragging(bool dragging);
+	/// @return Whether pad row @p y of the clip shows a kit row with no drum, or no row at all.
+	[[nodiscard]] bool kit_pad_row_without_drum(uint8_t y) const;
+	/// @}
 	[[nodiscard]] services::NoteEditSession* session() const {
 		return ports_ != nullptr ? ports_->note_session : nullptr;
 	}

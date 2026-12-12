@@ -15,6 +15,7 @@
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
@@ -629,6 +630,49 @@ struct RecordingTrackAudition final : bind::TrackAudition {
 	}
 	void point_knobs(project::TrackId track) override {
 		calls.push_back(std::format("point_knobs {}", std::to_underlying(track)));
+	}
+};
+
+/// @brief A recording `bind::DrumCreator`: every call is a line in `calls`; `next_unused_drum` steps a drum id by the
+///        offset, from none to 1; `create_drum` and `open` answer `done`.
+struct RecordingDrumCreator final : bind::DrumCreator {
+	std::vector<std::string> calls;
+	bool done = true;
+
+	[[nodiscard]] std::optional<project::KitRowId>
+	next_unused_drum(project::ClipAddress, std::optional<project::KitRowId> from, int8_t offset) const override {
+		const int32_t at = from ? static_cast<int32_t>(std::to_underlying(*from)) : 0;
+		const int32_t next = std::max(0, at + offset);
+		return next != 0 ? std::optional{project::KitRowId{static_cast<uint32_t>(next)}} : std::nullopt;
+	}
+	void show_drum(project::ClipAddress, std::optional<project::KitRowId> drum) override {
+		calls.push_back(drum ? std::format("show_drum {}", std::to_underlying(*drum)) : "show_drum none");
+	}
+	void release(project::ClipAddress, int16_t y, std::optional<project::KitRowId> drum) override {
+		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
+		                     : std::format("release y{}", y));
+	}
+	bool create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
+		calls.push_back(std::format("create_drum y{} type {}", y, std::to_underlying(type)));
+		return done;
+	}
+	void replace_drum(project::ClipAddress, project::DrumType type) override {
+		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
+	}
+	bool open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
+		calls.push_back(std::format("open y{}{}{}", y, record ? " record" : "", quiet ? " quiet" : ""));
+		return done;
+	}
+	bool open_on_audition(project::ClipAddress, bool record) override {
+		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
+		return done;
+	}
+	void flip_auditioned(project::ClipAddress, int8_t offset) override {
+		calls.push_back(std::format("flip_auditioned {:+}", offset));
+	}
+	void hold_mode(bind::KitRowMode mode, bool held) override {
+		calls.push_back(
+		    std::format("{} {}", mode == bind::KitRowMode::AddingRow ? "adding" : "dragging", held ? "on" : "off"));
 	}
 };
 

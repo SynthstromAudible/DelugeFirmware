@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <variant>
 
 namespace deluge::ui::scenes::instrument_clip {
@@ -140,8 +143,16 @@ views::grid::ClipSidebar InstrumentClipScene::present_sidebar() const {
 	if (!fact || s == nullptr) {
 		return views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
 	}
-	return services::clip_sidebar_of(*fact, *s, /*note_editor=*/false, /*row_flash=*/false,
-	                                 learn_ != nullptr && learn_->flash_on());
+	views::grid::ClipSidebar out = services::clip_sidebar_of(*fact, *s, /*note_editor=*/false, /*row_flash=*/false,
+	                                                         learn_ != nullptr && learn_->flash_on());
+	// The drum creator's pad row lights as an audition does
+	if (state_.new_kit_row.has_value() && out.rows.has_value()) {
+		const int32_t y = state_.new_kit_row->y;
+		if (y >= 0 && std::cmp_less(y, out.rows->size())) {
+			(*out.rows)[static_cast<size_t>(y)].audition.pressed = true;
+		}
+	}
+	return out;
 }
 
 } // namespace deluge::ui::scenes::instrument_clip

@@ -411,6 +411,8 @@ void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
 /// @}
 /// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
+/// @return The drum creator, for the current kit clip.
+[[nodiscard]] deluge::ui::scenes::bind::DrumCreator& drum_creator();
 /// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
 ///        automation view asks. Nothing outside a spec calls this.
 /// @param commands The commands, or null to put the host's back.
