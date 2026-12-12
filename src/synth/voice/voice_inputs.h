@@ -65,7 +65,9 @@ struct VoiceRenderArgs {
 	std::array<dsp::Q<31>*, 4> spare_buffers{};
 	dsp::fixed::FilterScratch filter_scratch{}; ///< The filters' fade and parallel-route buffers
 	std::span<dsp::Q<31>> sync_scratch;         ///< A synced oscillator's work buffer, a block and four samples long
-	dsp::fixed::Cong* noise{};                  ///< The synth's one noise stream
+	/// A stereo source's work buffer, 2 × SSI_TX_BUFFER_NUM_SAMPLES samples (see SourceBlock::stereo_scratch).
+	std::span<dsp::Q<31>> stereo_scratch;
+	dsp::fixed::Cong* noise{}; ///< The synth's one noise stream
 };
 
 /// A NoteSetup's @ref NoteSetup::last_note_code when the sound has played no note yet.

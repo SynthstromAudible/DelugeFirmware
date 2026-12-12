@@ -227,7 +227,8 @@ private:
 	// The shared render scratch the render arguments carry, set at the top of render() for the render helpers. Each
 	// entry is SSI_TX_BUFFER_NUM_SAMPLES wide.
 	std::array<dsp::Q<31>*, 4> spare_buffers_{};
-	std::span<dsp::Q<31>> sync_scratch_; ///< Set with the spare buffers at the top of render()
+	std::span<dsp::Q<31>> sync_scratch_;   ///< Set with the spare buffers at the top of render()
+	std::span<dsp::Q<31>> stereo_scratch_; ///< Set with the spare buffers at the top of render()
 	/// The noise stream of the call in progress (render, note-on, phase randomizing), set at its top: the synth's one
 	/// stream, which each call is handed.
 	dsp::fixed::Cong* noise_{};

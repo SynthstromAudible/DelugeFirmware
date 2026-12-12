@@ -38,8 +38,8 @@ public:
 		// Stereo voices render mono into a scratch buffer, then pan-fold; mono renders straight into oscBuffer.
 		dsp::Q<31>* render_buffer = block.osc_buffer;
 		if (block.stereo_buffer) {
-			render_buffer = block.stereo_scratch;
-			std::fill_n(render_buffer, block.stereo_scratch_clear_samples, dsp::Q<31>{});
+			render_buffer = block.stereo_scratch.data();
+			std::fill_n(render_buffer, block.num_samples, dsp::Q<31>{});
 		}
 
 		render_osc_block(block.controls, block,

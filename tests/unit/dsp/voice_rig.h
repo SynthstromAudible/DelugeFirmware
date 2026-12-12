@@ -154,6 +154,7 @@ inline bool render_block(Rig& rig, const NoteSetup& setup, const RenderConfig& c
 	        .spare_buffers = {rig.spare[0].data(), rig.spare[1].data(), rig.spare[2].data(), rig.spare[3].data()},
 	        .filter_scratch = {.fade = rig.fade, .parallel = rig.parallel},
 	        .sync_scratch = rig.sync,
+	        .stereo_scratch = rig.spare[2],
 	        .noise = &rig.noise,
 	    });
 	if (peak != nullptr) {

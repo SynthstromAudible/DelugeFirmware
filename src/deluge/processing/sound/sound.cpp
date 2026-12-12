@@ -1931,6 +1931,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		                                                 voice_rows[2].data(), voice_rows[3].data()},
 		                               .filter_scratch = deluge::render::filter_scratch(),
 		                               .sync_scratch = deluge::render::osc_sync_scratch(),
+		                               .stereo_scratch = deluge::render::stereo_scratch(),
 		                               .noise = &deluge::synth_noise,
 		                           },
 		                           modelStackWithSoundFlags);

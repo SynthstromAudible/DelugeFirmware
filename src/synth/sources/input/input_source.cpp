@@ -216,7 +216,7 @@ SourceRenderResult InputSource::render(const SourceBlock& block) {
 	// The pitch shifter steps the increment's word
 	render_input(block.osc_buffer, block.num_samples, block.phase_increment.raw(), block.source_amplitude,
 	             block.amplitude_increment, block.stereo_buffer, block.stereo_unison, block.amplitude_l,
-	             block.amplitude_r, block.input.interpolation_buffer_size, *block.noise, block.stereo_scratch);
+	             block.amplitude_r, block.input.interpolation_buffer_size, *block.noise, block.stereo_scratch.data());
 	return deluge::synth::SourceRenderResult::Active;
 }
 

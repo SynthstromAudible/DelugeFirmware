@@ -27,6 +27,7 @@
 #include "synth/types/osc_type.h"
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace deluge::synth {
 
@@ -166,10 +167,11 @@ struct BasicSourceBlock {
 	B::Phase phase_increment{};             ///< The source's pitch
 	std::optional<BasicSyncMaster<B>> sync; ///< Present: hard-sync to this master this block (oscillators only)
 	B::OscillatorControls controls{};       ///< The oscillator controls (amplitude, pulse width, sync, cpu direness)
-	B::Sample* stereo_scratch{};            ///< Mono work buffer when @ref stereo_buffer
-	int32_t stereo_scratch_clear_samples{}; ///< Samples of @ref stereo_scratch to zero before rendering into it
-	B::Sample* sync_scratch{};              ///< The oscillator hard-sync work buffer
-	deluge::dsp::fixed::Cong* noise{};      ///< The synth's noise stream (a live input's pitch shift draws from it)
+	/// The work buffer when @ref stereo_buffer: an oscillator renders its mono block into its first @ref num_samples
+	/// samples, a stereo-unison sample its stereo block into all of it (2 × SSI_TX_BUFFER_NUM_SAMPLES samples).
+	std::span<typename B::Sample> stereo_scratch;
+	B::Sample* sync_scratch{};         ///< The oscillator hard-sync work buffer
+	deluge::dsp::fixed::Cong* noise{}; ///< The synth's noise stream (a live input's pitch shift draws from it)
 	B::Wavetable wavetable{};
 	B::Dx7 dx7{};
 	B::SampleInputs sample{};
