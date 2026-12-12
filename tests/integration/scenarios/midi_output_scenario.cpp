@@ -380,7 +380,7 @@ void leg_detach() {
 }
 
 /// A device on a cable no shipped device uses, its route set by the leg.
-deluge::midi::Endpoint g_pooled_endpoint{"MO-POOLED", 0, 0};
+deluge::midi::Endpoint g_pooled_endpoint{deluge::midi::EndpointKind::Hosted, "MO-POOLED", 0, 0};
 deluge::midi::Device g_pooled = deluge::midi::Device::hosted(g_pooled_endpoint, 0, false);
 
 // Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the

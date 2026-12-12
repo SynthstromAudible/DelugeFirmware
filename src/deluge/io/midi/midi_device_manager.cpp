@@ -209,7 +209,8 @@ Endpoint* getOrCreateHostedEndpoint(std::string* name, uint16_t vendorId, uint16
 	if (memory == nullptr) {
 		return nullptr;
 	}
-	auto* endpoint = new (memory) Endpoint(gotAName ? *name : std::string{}, vendorId, productId);
+	auto* endpoint = new (memory)
+	    Endpoint(deluge::midi::EndpointKind::Hosted, gotAName ? *name : std::string{}, vendorId, productId);
 	insertSorted(endpoint); // room reserved above, so this can't throw
 	return endpoint;
 }

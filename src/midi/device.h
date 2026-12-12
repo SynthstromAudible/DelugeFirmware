@@ -48,7 +48,8 @@ enum class UpstreamPort : uint8_t { Midi, Mpe, Sysex };
 struct Route {
 	uint8_t port = 0;
 	uint8_t group = 0;
-	bool may_send = true; ///< Channel and system messages go here (SysEx goes regardless).
+	bool may_send =
+	    true; ///< The connection can carry output on this cable; whether the Deluge sends is the port's policy.
 	constexpr bool operator==(const Route&) const = default;
 };
 
@@ -138,9 +139,14 @@ public:
 	[[nodiscard]] constexpr uint8_t port() const { return port_; }
 	[[nodiscard]] uint16_t vendor_id() const { return endpoint_ != nullptr ? endpoint_->vendor_id() : 0; }
 	[[nodiscard]] uint16_t product_id() const { return endpoint_ != nullptr ? endpoint_->product_id() : 0; }
-	/// @brief Takes the name its endpoint gives its port now.
+	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port; the default
+	/// (everything both ways) for a device with no endpoint (DIN).
+	[[nodiscard]] constexpr PortPolicy policy() const {
+		return endpoint_ != nullptr ? endpoint_->policy(port_) : PortPolicy{};
+	}
+	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
 	void refresh_name() {
-		if (endpoint_ != nullptr) {
+		if (endpoint_ != nullptr && endpoint_->kind() == EndpointKind::Hosted) {
 			name_ = endpoint_->port_display_name(port_);
 		}
 	}

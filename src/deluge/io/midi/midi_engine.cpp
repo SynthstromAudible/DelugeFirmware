@@ -203,12 +203,20 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 	--eventStackTop_;
 }
 
+namespace {
+/// Whether the Deluge sends @p device everything (broadcasts and sends addressed to it), not just its replies.
+bool sendsEverything(const deluge::midi::Device& device) {
+	return device.policy().sends == deluge::midi::Sends::Everything;
+}
+
+} // namespace
+
 void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 	// Every USB device that wants it, on each of its routes it may send on: the computer's two ports (its SysEx port
 	// carries no channel data), then each hosted port, which a connected unit of it routes to its own cable
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
 	const auto send_to = [&](const deluge::midi::Device& device) {
-		if (!wants_output(device, message, zone)) {
+		if (!sendsEverything(device) || !wants_output(device, message, zone)) {
 			return;
 		}
 		for (const deluge::midi::Route& route : device.routes().entries()) {
@@ -346,6 +354,9 @@ void MidiEngine::forget_port(DelugeMidiPort port) {
 }
 
 void MidiEngine::send(deluge::midi::Device& device, Message message) {
+	if (!sendsEverything(device)) {
+		return; // a port the Deluge sends nothing, or only its replies, to
+	}
 	for (const deluge::midi::Route& route : device.routes().entries()) {
 		if (route.may_send) {
 			writeMessage(route.port, message, route.group);
@@ -366,7 +377,7 @@ void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, in
 	// reply route that may not send (a connection gone, or one the Deluge sends nothing to) drops the reply.
 	const auto routes = from.device().routes().entries();
 	const std::optional<deluge::midi::Route> reply = from.reply_route();
-	if (reply ? !reply->may_send : routes.empty()) {
+	if (from.device().policy().sends == deluge::midi::Sends::Nothing || (reply ? !reply->may_send : routes.empty())) {
 		return;
 	}
 	const deluge::midi::Route route = reply.value_or(routes.front());

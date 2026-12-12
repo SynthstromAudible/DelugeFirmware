@@ -45,9 +45,11 @@ static_assert(deluge::project::kMaxHostPort == deluge::midi::Endpoint::kMaxPorts
 constexpr uint8_t kMaxCables = DELUGE_USB_MAX_CABLES;
 static_assert(Endpoint::kMaxPorts == kMaxCables, "an endpoint's ports are its cables");
 
-/// Devices that take no MIDI from the Deluge.
-bool sent_midi(std::string_view name) {
-	return name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
+/// What the Deluge sends to and takes from each port of the device named @p name: nothing sent to the devices that
+/// take no MIDI from it, everything otherwise.
+deluge::midi::PortPolicy policy_of(std::string_view name) {
+	const bool sent = name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
+	return sent ? deluge::midi::PortPolicy{} : deluge::midi::PortPolicy{.sends = deluge::midi::Sends::Nothing};
 }
 
 /// Destroys and frees a connection's @p group (none: nothing).
@@ -134,7 +136,7 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 		jack_views[cable] = jacks[cable];
 	}
 	found->set_jack_names(std::span{jack_views.data(), cables});
-	found->set_sends_midi(sent_midi(found->name()));
+	found->set_policies(policy_of(found->name()));
 
 	// Every port's device first: out of RAM, nothing of this connection is left behind
 	std::array<Device*, kMaxCables> ports{};
@@ -171,9 +173,8 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 		Device& device = *ports[cable];
 		connection.cable[cable] = &device;
 		connection.group[cable] = groups[cable];
-		(void)device.routes().add({.port = connection.port,
-		                           .group = cable,
-		                           .may_send = cable < endpoint.cables_to_device && found->sends_midi()});
+		(void)device.routes().add(
+		    {.port = connection.port, .group = cable, .may_send = cable < endpoint.cables_to_device});
 		MIDIDeviceManager::connectedNow(device, slot);
 	}
 	MIDIDeviceManager::recountSmallestMPEZones();    // after the devices' connection slots are set
