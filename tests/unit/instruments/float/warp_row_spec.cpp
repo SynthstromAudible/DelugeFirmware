@@ -20,8 +20,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
@@ -324,6 +326,78 @@ describe warp_row("the warp engine row", ${
 			if (released) {
 				expect(pool.live_parts()).to_equal(std::size_t{0});
 			}
+		}
+	});
+
+	it("renders an LPG sound bit for bit with look-ahead on, and a part crossing to one within the bound", _ {
+		WarpRow::prepare();
+		const auto values = defaults();
+		const RowContext rc{.sample_rate = 44100.f, .max_block = kToneBlock};
+		using Exact = sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock, sfp::NoPartState, sfp::LookAhead::Off>;
+		using Ahead = sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock, sfp::NoPartState, sfp::LookAhead::On>;
+		struct Case {
+			sfp::FilterAmpPath from;
+			sfp::FilterAmpPath to;
+		};
+		for (const Case c : {Case{.from = sfp::FilterAmpPath::LpgFollow, .to = sfp::FilterAmpPath::LpgFollow},
+		                     Case{.from = sfp::FilterAmpPath::LpgStrike, .to = sfp::FilterAmpPath::LpgStrike},
+		                     Case{.from = sfp::FilterAmpPath::SvfAmp, .to = sfp::FilterAmpPath::LpgStrike},
+		                     Case{.from = sfp::FilterAmpPath::SvfAmp, .to = sfp::FilterAmpPath::LpgFollow}}) {
+			sfp::WarpSound s = sound();
+			s.tone.filter_amp = c.from;
+			auto exact = std::make_unique<Exact>(WarpRow::costs_for(s));
+			auto ahead = std::make_unique<Ahead>(WarpRow::costs_for(s));
+			WarpRow::Shared shared = WarpRow::shared_for(s, values, rc);
+			const auto settings =
+			    WarpRow::settings_for(s, deluge::dsp::fp::adsr(400.f, 3000.f, 0.6f, 4000.f, {}), rc);
+			exact->set_shared(shared);
+			ahead->set_shared(shared);
+			exact->set_settings(settings);
+			ahead->set_settings(settings);
+			std::ignore = exact->note_on({.note = 60.f, .velocity = 1.f}, 1);
+			std::ignore = ahead->note_on({.note = 60.f, .velocity = 1.f}, 1);
+			std::size_t differing = 0;
+			std::size_t differing_before = 0; // before the crossing: a look-ahead path's must be > 0
+			float worst = 0.f;
+			const auto render = [&](auto& pool, std::vector<float>& left, std::vector<float>& right) {
+				std::fill(left.begin(), left.end(), 0.f);
+				std::fill(right.begin(), right.end(), 0.f);
+				pool.render_into(
+				    kToneBlock,
+				    [&](const auto& part, auto& blocks_of) {
+					    const PartInput input{.on = part.on};
+					    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc,
+					                             blocks_of);
+				    },
+				    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; }, std::span{left},
+				    std::span{right});
+			};
+			std::vector<float> el(kToneBlock), er(kToneBlock), al(kToneBlock), ar(kToneBlock);
+			for (std::size_t b = 0; b < 40; ++b) {
+				if (b == 5 && c.to != c.from) {
+					s.tone.filter_amp = c.to;
+					shared = WarpRow::shared_for(s, values, rc);
+					exact->set_shared(shared);
+					ahead->set_shared(shared);
+				}
+				render(*exact, el, er);
+				render(*ahead, al, ar);
+				for (std::size_t i = 0; i < kToneBlock; ++i) {
+					const bool differs = el[i] != al[i] || er[i] != ar[i];
+					differing += differs ? 1 : 0;
+					differing_before += (differs && b < 5) ? 1 : 0;
+					for (const float d : {std::fabs(el[i] - al[i]), std::fabs(er[i] - ar[i])}) {
+						worst = !(d <= worst) ? d : worst; // a NaN wins
+					}
+				}
+			}
+			if (c.from == c.to) {
+				expect(differing).to_equal(std::size_t{0});
+			}
+			if (c.from == sfp::FilterAmpPath::SvfAmp) {
+				expect(differing_before).to_be_greater_than(std::size_t{0}); // it looked ahead before crossing
+			}
+			expect(worst).to_be_less_than(0x1p-17f);
 		}
 	});
 

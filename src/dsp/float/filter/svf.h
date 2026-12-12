@@ -20,9 +20,11 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/detail.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <tuple>
@@ -151,8 +153,116 @@ struct Svf {
 			return x - (c.k * v1);
 		}
 	}
+
+	/// @brief step4's bound (look_ahead_kernel): its outputs no further from the same filter in double (the same float
+	/// coefficients) than four exact steps are, plus 2^-18; its state likewise, relative to the state's magnitude where
+	/// that is over 1 (near the top cutoff the integrators run to tens). Not 2^-18 against the steps themselves: at
+	/// high Q the resonance amplifies the steps' own rounding past that (to 8e-6 at Q 40 on full-scale noise), and the
+	/// closed form, rounding less often, is the nearer of the two at every cutoff and Q measured.
+	static constexpr f32 kLookAheadBound = 0x1p-18f;
+
+	/// @brief Four samples of one filter in closed form, for coefficients that hold (built by look_ahead, once a
+	/// block).
+	/// @details The state s = (ic1, ic2) moves by A = [[2a1 − 1, −2a2], [2a2, 1 − 2a3]] and B = (2a2, 2a3); a mode's
+	/// output is C·s + D·x. Lane j of a group's output is C·A^j·s plus the taps D, C·B, C·A·B, C·A²·B on its input j,
+	/// j − 1, j − 2, j − 3; the state after four is A⁴·s + Σ A^(3−i)·B·x_i. A⁴ is held as A⁴ − I, so its small part
+	/// keeps its precision when the poles sit near 1 (a low cutoff), where A⁴ itself would round the filter's decay.
+	struct LookAhead {
+		Pack<f32, 4> o1{}; ///< Lane j: (C·A^j)₁, the output's weight on ic1.
+		Pack<f32, 4> o2{}; ///< Lane j: (C·A^j)₂, on ic2.
+		Pack<f32, 4> h0{}; ///< D in every lane.
+		Pack<f32, 4> h1{}; ///< C·B: the previous input's tap (lane 0's comes from the last group's state).
+		Pack<f32, 4> h2{}; ///< C·A·B.
+		Pack<f32, 4> h3{}; ///< C·A²·B.
+		f32 e11{}, e12{};  ///< A⁴ − I, first row.
+		f32 e21{}, e22{};  ///< A⁴ − I, second row.
+		Pack<f32, 4> g1{}; ///< Lane i: (A^(3−i)·B)₁, input i's share of ic1 after the group.
+		Pack<f32, 4> g2{}; ///< Lane i: (A^(3−i)·B)₂.
+	};
+
+	/// @brief The look-ahead form of mode @p M under @p c, computed in double and rounded once per value.
+	template <Mode M>
+	[[nodiscard]] static LookAhead look_ahead(const Coefficients& c) {
+		using D2 = std::array<double, 2>;
+		const auto a1 = static_cast<double>(c.a1);
+		const auto a2 = static_cast<double>(c.a2);
+		const auto a3 = static_cast<double>(c.a3);
+		const auto k = static_cast<double>(c.k);
+		const auto times_a = [&](const D2& v) -> D2 { // v·A, a row vector times A
+			return {(v[0] * ((2. * a1) - 1.)) + (v[1] * (2. * a2)), (v[0] * (-2. * a2)) + (v[1] * (1. - (2. * a3)))};
+		};
+		const auto a_times = [&](const D2& v) -> D2 { // A·v, A times a column vector
+			return {(((2. * a1) - 1.) * v[0]) + ((-2. * a2) * v[1]), ((2. * a2) * v[0]) + ((1. - (2. * a3)) * v[1])};
+		};
+		const auto dot = [](const D2& u, const D2& v) { return (u[0] * v[0]) + (u[1] * v[1]); };
+		// The mode's output row C and direct gain D (HIGH_PASS and NOTCH from the band-pass with k)
+		const D2 lp{a2, 1. - a3};
+		const D2 bp{a1, -a2};
+		D2 row{};
+		double direct = 0.;
+		if constexpr (M == Mode::LOW_PASS) {
+			row = lp;
+			direct = a3;
+		}
+		else if constexpr (M == Mode::BAND_PASS) {
+			row = bp;
+			direct = a2;
+		}
+		else if constexpr (M == Mode::HIGH_PASS) {
+			row = {(-k * bp[0]) - lp[0], (-k * bp[1]) - lp[1]};
+			direct = 1. - (k * a2) - a3;
+		}
+		else {
+			row = {-k * bp[0], -k * bp[1]};
+			direct = 1. - (k * a2);
+		}
+		const D2 b{2. * a2, 2. * a3};
+		std::array<D2, 4> rows{row}; // C·A^j
+		std::array<D2, 4> bs{b};     // A^j·B
+		for (std::size_t j = 1; j < 4; ++j) {
+			rows[j] = times_a(rows[j - 1]);
+			bs[j] = a_times(bs[j - 1]);
+		}
+		// A⁴ − I: A² by its columns, then A⁴ = A²·A²
+		const D2 c1 = a_times(a_times(D2{1., 0.}));
+		const D2 c2 = a_times(a_times(D2{0., 1.}));
+		const D2 a4c1{(c1[0] * c1[0]) + (c2[0] * c1[1]), (c1[1] * c1[0]) + (c2[1] * c1[1])};
+		const D2 a4c2{(c1[0] * c2[0]) + (c2[0] * c2[1]), (c1[1] * c2[0]) + (c2[1] * c2[1])};
+		const auto f = [](double v) { return static_cast<f32>(v); };
+		const auto lanes = [&](auto at) { return Pack<f32, 4>::of(f(at(0)), f(at(1)), f(at(2)), f(at(3))); };
+		LookAhead l;
+		l.o1 = lanes([&](std::size_t j) { return rows[j][0]; });
+		l.o2 = lanes([&](std::size_t j) { return rows[j][1]; });
+		l.h0 = Pack<f32, 4>{f(direct)};
+		l.h1 = Pack<f32, 4>{f(dot(row, bs[0]))};
+		l.h2 = Pack<f32, 4>{f(dot(row, bs[1]))};
+		l.h3 = Pack<f32, 4>{f(dot(row, bs[2]))};
+		l.e11 = f(a4c1[0] - 1.);
+		l.e21 = f(a4c1[1]);
+		l.e12 = f(a4c2[0]);
+		l.e22 = f(a4c2[1] - 1.);
+		l.g1 = lanes([&](std::size_t i) { return bs[3 - i][0]; });
+		l.g2 = lanes([&](std::size_t i) { return bs[3 - i][1]; });
+		return l;
+	}
+
+	/// @brief Four samples @p x through the filter @p l describes, from @p s: their outputs, and @p s four samples on.
+	[[nodiscard]] [[gnu::always_inline]] static Pack<f32, 4> step4(const LookAhead& l, State& s, Pack<f32, 4> x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using P = Pack<f32, 4>;
+		const P y = (((((l.o1 * P{s.ic1}) + (l.o2 * P{s.ic2})) + (l.h0 * x)) + (l.h1 * shift_up<1>(x)))
+		             + (l.h2 * shift_up<2>(x)))
+		            + (l.h3 * shift_up<3>(x));
+		const f32 in1 = sum(l.g1 * x);
+		const f32 in2 = sum(l.g2 * x);
+		const f32 ic1 = s.ic1 + (((l.e11 * s.ic1) + (l.e12 * s.ic2)) + in1);
+		s.ic2 = s.ic2 + (((l.e21 * s.ic1) + (l.e22 * s.ic2)) + in2);
+		s.ic1 = ic1;
+		return y;
+	}
 };
 
 static_assert(processor_kernel<Svf>);
+static_assert(look_ahead_kernel<Svf>);
 
 } // namespace deluge::dsp::fp
