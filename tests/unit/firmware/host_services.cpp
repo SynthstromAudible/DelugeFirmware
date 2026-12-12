@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <string>
 
 // A firmware function which isn't built was called (unbuilt.h): the test reached code it doesn't cover.
 void unbuiltFirmware(std::source_location caller) {
@@ -32,8 +33,8 @@ extern "C" void* delugeAlloc(unsigned int requiredSize, bool mayUseOnChipRam) {
 	return GeneralMemoryAllocator::get().alloc(requiredSize, mayUseOnChipRam, false, nullptr);
 }
 
-// An error or popup the firmware shows, and how many notifications, are kept for the test to read; anything else
-// shown fails the test.
+// An error, popup or console text the firmware shows, and how many notifications, are kept for the test to read;
+// anything else shown fails the test.
 namespace {
 [[noreturn]] void unexpectedDisplay(char const* what) {
 	FAIL(what);
@@ -66,13 +67,14 @@ public:
 	void removeLoadingAnimation() override { unexpectedDisplay("removeLoadingAnimation"); }
 	bool hasPopup() override { return popup.has_value(); }
 	bool hasPopupOfType(PopupType type) override { return popup == type; }
-	void consoleText(char const* /*text*/) override { unexpectedDisplay("consoleText"); }
+	void consoleText(char const* text) override { console = text; }
 	void timerRoutine() override { unexpectedDisplay("timerRoutine"); }
 	void displayNotification(std::string_view /*paramTitle*/, std::optional<std::string_view> /*paramValue*/) override {
 		++notifications;
 	}
 	Error shown = Error::NONE;
 	int32_t notifications = 0;
+	std::string console;
 	// The type of the popup showing, if any.
 	std::optional<PopupType> popup;
 };
@@ -91,4 +93,7 @@ Error& firmware_host::shownError() {
 }
 int32_t& firmware_host::notificationsShown() {
 	return test_display.notifications;
+}
+std::string& firmware_host::consoleTextShown() {
+	return test_display.console;
 }

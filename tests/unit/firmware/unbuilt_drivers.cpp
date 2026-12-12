@@ -72,8 +72,8 @@ int32_t uartGetTxBufferSpace(int32_t item) {
 	// The two buffers are the same size, for now.
 	return item == UART_ITEM_MIDI ? MIDI_TX_BUFFER_SIZE : PIC_TX_BUFFER_SIZE; // NOLINT(bugprone-branch-clone)
 }
+// Sending a buffer sends nothing, e.g. the pads a scroll's animation draws (PadLEDs::horizontal::renderScroll()).
 void uartFlushIfNotSending(int32_t /*item*/) {
-	unbuiltFirmware();
 }
 void uartPrint(char const* /*output*/) {
 	unbuiltFirmware();

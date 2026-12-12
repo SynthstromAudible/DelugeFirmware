@@ -1411,8 +1411,9 @@ void renderZoomedSquare(int32_t outputSquareStartOnSourceImage, int32_t outputSq
 			break;
 		}
 
-		// If nothing (i.e. black) at this input pixel, continue
-		if (!((*(uint32_t*)&inputImageRow[xSource * 3]) & (uint32_t)16777215)) {
+		// If nothing (i.e. black) at this input pixel, continue. A pixel is three bytes, so it's read a byte at a time.
+		uint8_t const* pixel = &inputImageRow[xSource * 3];
+		if ((pixel[0] | pixel[1] | pixel[2]) == 0) {
 			continue;
 		}
 
