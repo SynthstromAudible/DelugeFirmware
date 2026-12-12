@@ -975,8 +975,8 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 			return toggle_fold();
 		}
 		// A kit's affect-entire toggles; whatever the context, the selection goes back to the overview.
-		if (context_.kind == ContextKind::InstrumentClip && kit_source(context_.owner.source) && idle() && context_.clip
-		    && ports_ != nullptr && ports_->clip_edits != nullptr) {
+		if (context_.kind == ContextKind::InstrumentClip && kit_source(context_.owner.source) && idle() && !x_holding_
+		    && context_.clip && ports_ != nullptr && ports_->clip_edits != nullptr) {
 			ports_->clip_edits->set_affect_entire(*context_.clip,
 			                                      context_.owner.source != ParamSource::KitAffectEntire);
 		}
