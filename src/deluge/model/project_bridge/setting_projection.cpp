@@ -893,6 +893,11 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	if (path == "name") {
 		return Value::makeScalar(output.name);
 	}
+	if (path == "trackLink") {
+		// The record alone holds it (applyTrackSetting): the engine's value is the record's
+		const deluge::project::DocOutput* record = output.docOutput_;
+		return Value::makeNumber(record != nullptr && record->track_link ? 1 : 0);
+	}
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
 		// The clipless set's; a track with a clip (whose set the clip took), or with none made yet, holds no copy of
 		// its own, so the record's value is the one it has
