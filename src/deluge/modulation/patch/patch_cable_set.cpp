@@ -869,6 +869,30 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	FOR_EACH_PARAM_END
 }
 
+template <class Visit>
+void PatchCableSet::forEachDormantDepth(Visit&& visit) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	for (deluge::project::DocCableDepth& lane : depths()) {
+		if (lane.amount.nodes.empty()) {
+			continue;
+		}
+		// A usable cable's lane is the loop's; one past them (a controller of a route the clip lacks) plays nothing
+		bool usable = false;
+		for (int32_t c = 0; c < numUsablePatchCables && !usable; c++) {
+			usable = deluge::bridge::cable_depth(patchCables[c].from, patchCables[c].destination) == lane.depth;
+		}
+		if (!usable) {
+			visit(lane.amount);
+		}
+	}
+}
+
+bool PatchCableSet::holdsDormantAutomation() {
+	bool any = false;
+	forEachDormantDepth([&](const deluge::project::DocAutoParam&) { any = true; });
+	return any;
+}
+
 void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
                                     bool shouldPingpong) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
@@ -878,6 +902,10 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 	patchCables[c].param.generateRepeats(*docForParam(c), oldLength, newLength, shouldPingpong);
 
 	FOR_EACH_PARAM_END
+
+	forEachDormantDepth([&](deluge::project::DocAutoParam& lane) {
+		deluge::project::generateRepeats(lane, oldLength, newLength, shouldPingpong);
+	});
 }
 
 void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
@@ -915,6 +943,9 @@ void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack,
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 	patchCables[c].param.shiftHorizontally(*docForParam(c), amount, effectiveLength);
 	FOR_EACH_PARAM_END
+	forEachDormantDepth([&](deluge::project::DocAutoParam& lane) {
+		deluge::project::shiftHorizontally(lane, amount, effectiveLength);
+	});
 }
 
 // Might return a ModelStack with NULL autoParam - check for that!
