@@ -380,6 +380,41 @@ TEST(InstrumentInputTests, ScrollingShowsTheStepUnderTheSelectedPad) {
 	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
 }
 
+// A pad of two selected, tapped, is then selected alone, and shows its value as a pad selected alone does, at its
+// step's middle: not at its edge, where two selected show it from.
+TEST(InstrumentInputTests, APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(15, 4, 0);
+	// A ramp from the first pad's start, panned hard left, to the last pad's end, panned hard right.
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(0, -1);
+		automationView.modEncoderAction(1, 1);
+	}
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::string two_misrendered = misrendered({0, 15}, {0, 15});
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+	const bool one_selected = !automationView.multiPadPressSelected && automationView.rightPadSelectedX == kNoSelection;
+	const std::array<uint8_t, 2> tapped{indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]};
+	const std::string tapped_misrendered = misrendered({0}, {0});
+	// Tapped again, it's a pad selected alone throughout.
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+
+	CHECK(two_selected);
+	CHECK(one_selected);
+	LONGS_EQUAL(indicator_leds::knobIndicatorLevels[0], tapped[0]);
+	LONGS_EQUAL(indicator_leds::knobIndicatorLevels[1], tapped[1]);
+	STRCMP_EQUAL("", two_misrendered.c_str());
+	STRCMP_EQUAL("", tapped_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
 // An audio output passes a learned CC to its own knobs (AudioOutput::offerReceivedCCToLearnedParams()).
 TEST(InstrumentInputTests, AnAudioOutputPassesALearnedCCToItsKnobs) {
 	Instruments world;
