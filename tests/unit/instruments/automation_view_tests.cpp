@@ -1957,3 +1957,42 @@ TEST(AutomationViewTests, AKitsFilterEnteredDuringPlaybackWithoutInterpolation) 
 	                    "LPF frequency", false);
 	world.kit_clip->affectEntire = false;
 }
+
+// In pad selection mode, an undo of a selected pad's gold knob turn shows the pad's value as it was again, on the
+// display and the gold knobs' indicators, as does its redo; and so for two pads selected, each knob's indicator
+// showing one's value.
+TEST(AutomationViewTests, UndoInPadSelectionModeShowsTheSelectedPadsValue) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	press(button::SHIFT);
+	tap(0, kPadSelectionPadY);
+	release(button::SHIFT);
+	tap(5, 0);
+	const int32_t before = editor.at(60);
+	automationView.modEncoderAction(0, 7);
+	undo();
+	const int32_t undone = editor.at(60);
+	const std::string undone_shown = misrendered({5}, {5});
+	redo();
+	const int32_t redone = editor.at(60);
+	const std::string redone_shown = misrendered({5}, {5});
+	automationView.padAction(2, 0, 127);
+	automationView.padAction(9, 0, 127);
+	automationView.padAction(9, 0, 0);
+	automationView.padAction(2, 0, 0);
+	const int32_t two_before = editor.at(24);
+	automationView.modEncoderAction(0, 6);
+	undo();
+	const int32_t two_undone = editor.at(24);
+	const std::string two_undone_shown = misrendered({2, 9}, {2, 9});
+	redo();
+
+	LONGS_EQUAL(before, undone);
+	STRCMP_EQUAL("", undone_shown.c_str());
+	LONGS_EQUAL(before + 7, redone);
+	STRCMP_EQUAL("", redone_shown.c_str());
+	LONGS_EQUAL(two_before, two_undone);
+	STRCMP_EQUAL("", two_undone_shown.c_str());
+	LONGS_EQUAL(two_before + 6, editor.at(24));
+	STRCMP_EQUAL("", misrendered({2, 9}, {2, 9}).c_str());
+}
