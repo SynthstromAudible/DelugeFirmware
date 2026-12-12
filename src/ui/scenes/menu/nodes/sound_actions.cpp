@@ -68,6 +68,10 @@ bool reset_param_values_relevant(const MenuContext& ctx) {
 	return deluge::ui::scenes::bind::param_set(ctx.addresses).has_value();
 }
 
+bool track_link_relevant(const MenuContext& ctx) {
+	return ctx.addresses.track.has_value() && reset_param_values_relevant(ctx);
+}
+
 int32_t get_sequence_direction(const MenuContext& ctx) {
 	return bindings::read_sequence_direction(ctx);
 }

@@ -320,6 +320,8 @@ constexpr SettingInfo kTrackTable[] = {
     integer("bendRange", 0, kMaxBendRange, kTrackBendRangeDefault, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
     integer("bendRangeMPE", 0, kMaxBendRange, kTrackBendRangeMpeDefault, {}, SettingUnits::Semitones,
             &kOnMelodicTrackExtras),
+    // Track Link: the track's controls edit its baselines, every clip following.
+    boolean("trackLink"),
 };
 
 /// The MIDI CCs an instrument's Y axis can go out as: its MPE Y (CC 74) or the mod wheel (CC 1).
@@ -394,6 +396,9 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		if (path == "bendRangeMPE") {
 			return number(o.bend_range_mpe.value_or(kTrackBendRangeMpeDefault));
 		}
+		if (path == "trackLink") {
+			return number(o.track_link ? 1 : 0);
+		}
 		return path == "name" ? std::optional<Value>{Value::makeScalar(o.name)} : std::nullopt;
 	}
 	if (path == "channel") {
@@ -432,6 +437,9 @@ void write_output(DocOutput& o, std::string_view path, const Value& value) {
 	const int32_t v = integer_of(value).value_or(0);
 	if (path == "name") {
 		o.name = text_value;
+	}
+	else if (path == "trackLink") {
+		o.track_link = v != 0;
 	}
 	else if (path == "bendRange") {
 		o.bend_range = v;

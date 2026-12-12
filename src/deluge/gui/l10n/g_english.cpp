@@ -1089,6 +1089,7 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_CLIP_SETTINGS, "Clip Settings"},
         {STRING_FOR_RESET_PARAM_VALUES, "Reset Param Values"},
         {STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES, "Too many patch cables"},
+        {STRING_FOR_TRACK_LINK, "Track Link"},
         {STRING_FOR_CC_NAME, "CC Name"},
     },
 };

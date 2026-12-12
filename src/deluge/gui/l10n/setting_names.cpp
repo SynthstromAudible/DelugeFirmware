@@ -418,6 +418,7 @@ constexpr SettingNames kSideChainSendNames{STRING_FOR_SEND_TO_SIDECH_MENU_TITLE,
 constexpr SettingNames kSidechainSyncLevelNames{STRING_FOR_SIDECHAIN_SYNC, STRING_FOR_SYNC, {}, {}};
 constexpr SettingNames kStutterQuantizedNames{STRING_FOR_QUANTIZE, STRING_FOR_QUANTIZE, {}, {}};
 constexpr SettingNames kSwingIntervalNames{STRING_FOR_SWING_INTERVAL, STRING_FOR_SWING_INTERVAL, {}, {}};
+constexpr SettingNames kTrackLinkNames{STRING_FOR_TRACK_LINK, STRING_FOR_TRACK_LINK, {}, {}};
 constexpr SettingNames kTransposeNames{STRING_FOR_MASTER_TRAN_MENU_TITLE, STRING_FOR_MASTER_TRANSPOSE, {}, {}};
 constexpr SettingNames kTransposeNames2{STRING_FOR_TRANSPOSE, STRING_FOR_TRANSPOSE, {}, {}};
 constexpr SettingNames kUnisonDetuneNames{STRING_FOR_UNISON_DETUNE_MENU_TITLE, STRING_FOR_UNISON_DETUNE, {}, {}};
@@ -774,7 +775,7 @@ constexpr auto key_of(uint8_t owner, std::string_view path) {
 }
 
 /// Every setting row a menu shows, sorted by owner and path.
-constexpr std::array<Entry, 243> kEntries{{
+constexpr std::array<Entry, 244> kEntries{{
     Entry{SettingGroupId::SONG, "reverb/compressor/attack", &kReverbCompressorAttackNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/release", &kReverbCompressorReleaseNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/shape", &kReverbCompressorShapeNames},
@@ -786,6 +787,7 @@ constexpr std::array<Entry, 243> kEntries{{
     Entry{SettingGroupId::SONG, "reverb/roomSize", &kReverbRoomSizeNames},
     Entry{SettingGroupId::SONG, "reverb/width", &kReverbWidthNames},
     Entry{SettingGroupId::SONG, "swingInterval", &kSwingIntervalNames},
+    Entry{SettingGroupId::TRACK, "trackLink", &kTrackLinkNames},
     Entry{SettingGroupId::INSTRUMENT_DEVICE, "collapseAftertouch", &kCollapseAftertouchNames},
     Entry{SettingGroupId::INSTRUMENT_DEVICE, "collapseMpe", &kCollapseMpeNames},
     Entry{SettingGroupId::INSTRUMENT_DEVICE, "cv2Source", &kCv2SourceNames},

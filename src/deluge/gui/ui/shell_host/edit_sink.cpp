@@ -14,6 +14,7 @@
 #include "instruments/classic/words.h"
 #include "io/debug/log.h"
 #include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
@@ -513,11 +514,21 @@ void HostEditSink::apply(const WriteRequest& request) {
 		return;
 	}
 	if (model) {
+		const bool track_link = model->group == project::SettingGroupId::TRACK && request.target.path == "trackLink";
+		if (track_link) {
+			// A turn after the toggle edits another layer: it starts a step of its own (#5425's TrackLink)
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		}
 		bridge::seedArpRecordAt(*currentSong, *model); // an arp's writers seed its record from the arp first
 		edits::Context ctx{*currentSong, currentSong->project};
 		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
 			return edits::SetSetting{*model, std::move(on), value};
 		});
+		if (track_link) {
+			// The knobs and the controllers show the layer a turn now edits
+			view.setKnobIndicatorLevels();
+			view.sendMidiFollowFeedback();
+		}
 		return;
 	}
 

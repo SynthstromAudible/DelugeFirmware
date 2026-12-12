@@ -2,7 +2,14 @@
 // every output, read from #5425's songs, carried over an instrument replace and never written into a preset; a kit's
 // rows share their kit's flag.
 
+#include "gui/ui/menu_view_of.h"
 #include "gui/ui/save/document_jobs.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "gui/views/session_root.h"
+#include "instruments/classic/params.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -14,8 +21,12 @@
 #include "project/param_address.h"
 #include "project/track_link.h"
 #include "storage/storage_manager.h"
+#include "support/menu_context.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 
 #include "cppspec.hpp"
 
@@ -24,12 +35,18 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
+using deluge::ui::scenes::menu::MenuContext;
+namespace nodes = deluge::ui::scenes::menu::nodes;
+namespace bindings = deluge::ui::scenes::menu::bindings;
+namespace ip = deluge::instruments::classic::param;
 namespace save = deluge::gui::save;
 
 namespace {
@@ -102,6 +119,18 @@ std::string preset_text(Instrument& instrument, Clip& clip, OutputType type) {
 	return text;
 }
 
+/// Where @p node is in @p children, or none.
+std::optional<std::size_t> position(std::span<const deluge::ui::scenes::menu::Node* const> children,
+                                    const deluge::ui::scenes::menu::Node& node) {
+	const auto at = std::ranges::find(children, &node);
+	return at == children.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - children.begin())};
+}
+
+MenuContext menu_at(Song& song, Clip* clip, bool kit_fx = false) {
+	spec::make_current(&song);
+	return spec::ctx_of(song, deluge::gui::menuViewOf(clip), 0, false, false, false, kit_fx);
+}
+
 } // namespace
 
 // clang-format off
@@ -162,6 +191,64 @@ describe track_link("Track Link (the flag)", ${
 		const std::string text = preset_text(*f.instrument, *f.clip, OutputType::SYNTH);
 		expect(text.empty()).to_equal(false);
 		expect(count_of(text, "trackLink")).to_equal(std::size_t{0});
+	});
+
+	it("is listed right after Reset Param Values in each Actions menu but the song's", _ {
+		expect(position(nodes::kActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{4});
+		expect(position(nodes::kDrumActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{4});
+		expect(position(nodes::kMidiOrCvActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{2});
+		expect(position(nodes::kAudioClipActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{2});
+		expect(position(nodes::kKitFxActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{2});
+		expect(position(nodes::kSongActionsChildren, nodes::kTrackLink)).to_equal(std::optional<std::size_t>{});
+	});
+
+	it("is shown on a synth track and hidden on a CV track", _ {
+		spec::SongFixture synth = spec::make_synth_song();
+		expect(bindings::relevant(nodes::kTrackLink, menu_at(*synth.song, synth.clip))).to_equal(true);
+		spec::SongFixture cv = spec::make_cv_song();
+		expect(bindings::relevant(nodes::kTrackLink, menu_at(*cv.song, cv.clip))).to_equal(false);
+	});
+
+	it("turns the track's flag on and off from its menu", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const MenuContext ctx = menu_at(*f.song, f.clip);
+		bindings::write(nodes::kTrackLink, ctx, 1);
+		expect(record_of(*f.song, *f.instrument).track_link).to_equal(true);
+		expect(bindings::read(nodes::kTrackLink, ctx)).to_equal(1);
+		bindings::write(nodes::kTrackLink, ctx, 0);
+		expect(record_of(*f.song, *f.instrument).track_link).to_equal(false);
+	});
+
+	it("toggling changes no value and records no step, but ends the open one", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		// A knob's step, open for the turns after it
+		Action* const turned =
+		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::ALLOWED, true);
+		expect(turned).not_().to_be_null();
+		if (turned == nullptr) {
+			return;
+		}
+		expect(turned->openForAdditions).to_equal(true);
+		const int32_t lpf = f.song->project.baselines.param(OwnerId::instrument(*f.instrument->id()), ip::kLpfFrequency);
+		bindings::write(nodes::kTrackLink, menu_at(*f.song, f.clip), 1);
+		expect(f.song->project.baselines.param(OwnerId::instrument(*f.instrument->id()), ip::kLpfFrequency))
+		    .to_equal(lpf);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(turned);
+		expect(turned->openForAdditions).to_equal(false);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("shows the kit's one flag from a kit row's menu and the kit FX menu", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		spec::make_current(f.song);
+		instrumentClipView.setSelectedDrum(drum, true, static_cast<Kit*>(f.instrument));
+		bindings::write(nodes::kTrackLink, menu_at(*f.song, f.clip), 1);
+		expect(record_of(*f.song, *f.instrument).track_link).to_equal(true);
+		expect(bindings::read(nodes::kTrackLink, menu_at(*f.song, f.clip, true))).to_equal(1);
 	});
 
 	it("a kit row's flag is its kit's", _ {

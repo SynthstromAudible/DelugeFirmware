@@ -87,8 +87,20 @@ bool reset_param_values_relevant(const MenuContext& ctx);
 inline constexpr Node kResetParamValues = custom(sid(deluge::l10n::String::STRING_FOR_RESET_PARAM_VALUES),
                                                  &kResetParamValuesItem, reset_param_values_relevant);
 
-inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder,
-                                                   &kResetParamValues};
+/// @brief #5425's `menu_item::TrackLink::isRelevant`: listed where Reset Param Values is, on a track's menu (not the
+///        song's, whose params have no Track Link).
+bool track_link_relevant(const MenuContext& ctx);
+
+/// @brief Track Link (#5425's `track_link_menu`): the track's controls edit its baselines, every clip following.
+inline constexpr Node kTrackLink =
+    with_relevant(setting_item(sid(deluge::l10n::String::STRING_FOR_TRACK_LINK), Kind::Toggle,
+                               {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+                                .path = "trackLink",
+                                .group = deluge::project::SettingGroupId::TRACK}),
+                  track_link_relevant);
+
+inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder, &kResetParamValues,
+                                                   &kTrackLink};
 inline constexpr Node sound_actions = submenu(sid(deluge::l10n::String::STRING_FOR_ACTIONS), kActionsChildren);
 
 inline constexpr Node sequence_direction =
