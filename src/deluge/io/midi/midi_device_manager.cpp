@@ -31,6 +31,7 @@
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
 #include "memory/general_memory_allocator.h"
+#include "project/midi_command.h"
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
@@ -327,11 +328,31 @@ void detachedAsPeripheral(int32_t ip) {
 	deluge::markMappingDevicesChanged();
 }
 
-// Returns NULL if insufficient details found, or not enough RAM to create
-Device* readDeviceReferenceFromFile(Deserializer& reader) {
+Device* getOrCreateHostedPortFromDetails(std::string* name, uint16_t vendorId, uint16_t productId,
+                                         std::optional<uint8_t> host_port) {
+	Endpoint* endpoint = getOrCreateHostedEndpoint(name, vendorId, productId);
+	if (endpoint == nullptr) {
+		return nullptr;
+	}
+	if (host_port) {
+		endpoint->set_multi_port();
+	}
+	const uint8_t port = host_port ? static_cast<uint8_t>(*host_port - 1) : 0;
+	return getOrCreateHostedPort(*endpoint, port);
+}
 
+std::optional<uint8_t> savedHostPort(const Device& device, bool any_port) {
+	if (any_port || device.kind() != deluge::midi::DeviceKind::Hosted || device.endpoint() == nullptr
+	    || !device.endpoint()->multi_port()) {
+		return std::nullopt;
+	}
+	return static_cast<uint8_t>(device.port() + 1);
+}
+
+DeviceRef readDeviceReferenceFromFile(Deserializer& reader) {
 	uint16_t vendorId = 0;
 	uint16_t productId = 0;
+	std::optional<uint8_t> hostPort;
 	std::string name;
 	Device* device = nullptr;
 
@@ -346,6 +367,12 @@ Device* readDeviceReferenceFromFile(Deserializer& reader) {
 		}
 		else if (!strcmp(tagName, "name")) {
 			reader.readTagOrAttributeValueString(name);
+		}
+		else if (!strcmp(tagName, "hostPort")) {
+			const int32_t number = reader.readTagOrAttributeValueInt();
+			if (number >= 1 && number <= deluge::project::kMaxHostPort) {
+				hostPort = static_cast<uint8_t>(number);
+			}
 		}
 		else if (!strcmp(tagName, "port")) {
 			char const* port = reader.readTagOrAttributeValue();
@@ -368,17 +395,17 @@ Device* readDeviceReferenceFromFile(Deserializer& reader) {
 	reader.match('}'); // close the <device> object
 
 	if (device) {
-		return device;
+		return {.device = device};
 	}
-
-	// If we got something, go use it
+	// A hosted device: the port named, else (saved before ports were told apart) any port of it
 	if (!name.empty() || vendorId) {
-		return getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId, productId); // Will return NULL if error.
+		return {.device = getOrCreateHostedPortFromDetails(&name, vendorId, productId, hostPort),
+		        .any_port = !hostPort};
 	}
-
-	return nullptr;
+	return {};
 }
 
+// Flash keeps a hosted device's USB ids only, never its port: read back, it means any port of the device
 static Device* readCableFromFlash(uint8_t const* memory) {
 	uint16_t vendorId = *(uint16_t const*)memory;
 
@@ -408,7 +435,9 @@ static Device* readCableFromFlash(uint8_t const* memory) {
 }
 
 void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const* memory) {
-	midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable = readCableFromFlash(memory);
+	LearnedMIDI& command = midiEngine.globalMIDICommands[util::to_underlying(whichCommand)];
+	command.cable = readCableFromFlash(memory);
+	command.any_port = command.cable != nullptr && command.cable->kind() == deluge::midi::DeviceKind::Hosted;
 }
 
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory) {
@@ -421,7 +450,9 @@ void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory
 // into MIDIFollow.XML. Only used by the one-time migration in FlashStorage::readSettings() - we never write these
 // bytes again.
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory) {
-	midiEngine.midiFollowChannelType[util::to_underlying(whichType)].cable = readCableFromFlash(memory);
+	LearnedMIDI& channel = midiEngine.midiFollowChannelType[util::to_underlying(whichType)];
+	channel.cable = readCableFromFlash(memory);
+	channel.any_port = channel.cable != nullptr && channel.cable->kind() == deluge::midi::DeviceKind::Hosted;
 }
 
 /// @brief `writeDevicesToFile`'s body, run where blocking on the card is legal.

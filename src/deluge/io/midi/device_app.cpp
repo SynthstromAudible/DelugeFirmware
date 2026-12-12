@@ -18,9 +18,11 @@
 #include "io/midi/device_app.h"
 #include "gui/l10n/l10n.h"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "storage/storage_manager.h"
 #include <cstring>
+#include <optional>
 
 using deluge::midi::Device;
 using deluge::midi::DeviceKind;
@@ -64,7 +66,7 @@ void writeDeviceToFlash(const Device& device, uint8_t* memory) {
 	}
 }
 
-void writeReferenceAttributes(const Device& device, Serializer& writer) {
+void writeReferenceAttributes(const Device& device, Serializer& writer, bool any_port) {
 	switch (device.kind()) {
 	case DeviceKind::Din:
 		// Same line. Usually the user wouldn't have default velocity sensitivity set
@@ -77,16 +79,22 @@ void writeReferenceAttributes(const Device& device, Serializer& writer) {
 		                      false);
 		break;
 	case DeviceKind::Hosted:
-		writer.writeAttribute("name", device.name().c_str());
+		// The device's name, not its port's: a reference names the device, then (hostPort) its port
+		writer.writeAttribute("name",
+		                      device.endpoint() != nullptr ? device.endpoint()->name().c_str() : device.name().c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id(), 4);
 		writer.writeAttributeHex("productId", device.product_id(), 4);
+		// A port of a several-port device is named, from 1; a reference meaning any port names none
+		if (const std::optional<uint8_t> port = MIDIDeviceManager::savedHostPort(device, any_port)) {
+			writer.writeAttribute("hostPort", *port);
+		}
 		break;
 	}
 }
 
-void writeReferenceToFile(const Device& device, Serializer& writer, char const* tagName) {
+void writeReferenceToFile(const Device& device, Serializer& writer, char const* tagName, bool any_port) {
 	writer.writeOpeningTagBeginning(tagName);
-	writeReferenceAttributes(device, writer);
+	writeReferenceAttributes(device, writer, any_port);
 	writer.closeTag();
 }
 

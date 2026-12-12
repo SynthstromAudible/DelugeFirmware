@@ -11,6 +11,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_instrument.h"
@@ -21,6 +22,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/song_fixture.h"
@@ -117,6 +119,27 @@ const Value* firstRow(const Value& kit) {
 	return boxed.isMap() && boxed.entries().size() == 1 ? &boxed.entries().front().second : nullptr;
 }
 
+/// @brief A hosted endpoint named @p name with @p ports ports, made through the device manager as the USB stack makes
+/// one. Its port devices, in order.
+std::vector<deluge::midi::Device*> endpoint_ports(const char* name, uint16_t product, uint8_t ports) {
+	std::string text = name;
+	deluge::midi::Endpoint* endpoint = MIDIDeviceManager::getOrCreateHostedEndpoint(&text, 0x1209, product);
+	std::vector<deluge::midi::Device*> made;
+	for (uint8_t port = 0; endpoint != nullptr && port < ports; port++) {
+		made.push_back(MIDIDeviceManager::getOrCreateHostedPort(*endpoint, port));
+	}
+	return made;
+}
+
+/// @brief A hosted reference to @p name, on its port @p host_port (1-based) or (none) any port.
+MidiDeviceRef hosted_ref(const char* name, uint16_t product, std::optional<uint8_t> host_port) {
+	return MidiDeviceRef{.port = MidiDeviceRef::Port::HOSTED,
+	                     .name = name,
+	                     .vendor_id = 0x1209,
+	                     .product_id = product,
+	                     .host_port = host_port};
+}
+
 } // namespace
 
 // clang-format off
@@ -192,6 +215,84 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		const Value* device = written != nullptr ? written->find("device") : nullptr;
 		expect(text(device, "name")).to_equal(std::string{"No Such Device"});
 		expect(text(device, "vendorId")).to_equal(std::string{"0x1234"});
+	});
+
+	it("saves the port of a binding to one port of a multi-port device, numbered from 1", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)endpoint_ports("MS-TWO-PORTS", 0x5501, 2);
+		Command mute = command(3, 40);
+		mute.device = hosted_ref("MS-TWO-PORTS", 0x5501, 2);
+		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		f.clip->muteMIDICommand.clear();
+		std::optional<Value> saved = savedClip(*f.clip, *f.song);
+		const Value* written = saved ? saved->find("muteMidiCommand") : nullptr;
+		const Value* device = written != nullptr ? written->find("device") : nullptr;
+		expect(text(device, "hostPort")).to_equal(std::string{"2"});
+		expect(text(device, "name")).to_equal(std::string{"MS-TWO-PORTS"});
+	});
+
+	it("saves no port for a binding that means any port", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)endpoint_ports("MS-ANY-PORT", 0x5502, 2);
+		Command mute = command(3, 41);
+		mute.device = hosted_ref("MS-ANY-PORT", 0x5502, std::nullopt);
+		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		f.clip->muteMIDICommand.clear();
+		std::optional<Value> saved = savedClip(*f.clip, *f.song);
+		const Value* written = saved ? saved->find("muteMidiCommand") : nullptr;
+		const Value* device = written != nullptr ? written->find("device") : nullptr;
+		expect(text(device, "name")).to_equal(std::string{"MS-ANY-PORT"});
+		if (device != nullptr) {
+			expect(device->find("hostPort")).to_be_null();
+		}
+	});
+
+	it("records the port a binding was learned from on a multi-port device, and only there", _ {
+		const std::vector<deluge::midi::Device*> two = endpoint_ports("MS-LEARN-TWO", 0x5503, 2);
+		const std::vector<deluge::midi::Device*> one = endpoint_ports("MS-LEARN-ONE", 0x5504, 1);
+		expect(two.size()).to_equal(std::size_t{2});
+		expect(one.size()).to_equal(std::size_t{1});
+		LearnedMIDI learned;
+		learned.cable = two[1];
+		learned.channelOrZone = 2;
+		const Command from_second = deluge::bridge::command_of(learned);
+		expect(from_second.device.has_value()).to_be_true();
+		expect(from_second.device->host_port).to_equal(std::optional<uint8_t>{2});
+		learned.cable = one[0];
+		expect(deluge::bridge::command_of(learned).device->host_port.has_value()).to_be_false();
+		learned.cable = two[1];
+		learned.any_port = true; // an old binding: it stays port-less
+		expect(deluge::bridge::command_of(learned).device->host_port.has_value()).to_be_false();
+	});
+
+	it("plays a saved port's binding from that port only, and a port-less one from any", _ {
+		const std::vector<deluge::midi::Device*> two = endpoint_ports("MS-RELOAD", 0x5505, 2);
+		expect(two.size()).to_equal(std::size_t{2});
+		Command bound = command(2, 50);
+		bound.device = hosted_ref("MS-RELOAD", 0x5505, 2);
+		const LearnedMIDI port_bound = deluge::bridge::field_of(bound);
+		expect(port_bound.cable).to_equal(two[1]);
+		expect(port_bound.any_port).to_be_false();
+		bound.device = hosted_ref("MS-RELOAD", 0x5505, std::nullopt);
+		const LearnedMIDI any = deluge::bridge::field_of(bound);
+		expect(any.cable).to_equal(two[0]);
+		expect(any.any_port).to_be_true();
+		expect(deluge::bridge::command_of(any).device->host_port.has_value()).to_be_false();
+	});
+
+	it("keeps a saved port past the device's connected cables (PORT-PAST-CABLES)", _ {
+		const std::vector<deluge::midi::Device*> two = endpoint_ports("MS-PAST", 0x5506, 2);
+		expect(two.size()).to_equal(std::size_t{2});
+		Command bound = command(2, 51);
+		bound.device = hosted_ref("MS-PAST", 0x5506, 3);
+		const LearnedMIDI third = deluge::bridge::field_of(bound);
+		expect(third.cable).not_().to_be_null();
+		expect(two).not_().to_contain(third.cable);
+		if (third.cable != nullptr) {
+			expect(static_cast<int32_t>(third.cable->port())).to_equal(2);
+			expect(static_cast<int32_t>(third.cable->connection().slots)).to_equal(0); // no input reaches it
+		}
+		expect(deluge::bridge::command_of(third).device->host_port).to_equal(std::optional<uint8_t>{3});
 	});
 
 	it("saves no clip mute the table does not hold", _ {

@@ -95,6 +95,12 @@ public:
 	[[nodiscard]] constexpr bool sends_midi() const { return sends_midi_; }
 	constexpr void set_sends_midi(bool sends) { sends_midi_ = sends; }
 
+	/// @brief Whether a reference to one of its ports must name the port: it has (or a saved reference said it has)
+	/// more than one.
+	[[nodiscard]] bool multi_port() const { return multi_port_ || port_count() > 1; }
+	/// @brief Records that a saved reference named one of its ports, so it is several-port while unplugged too.
+	constexpr void set_multi_port() { multi_port_ = true; }
+
 private:
 	[[nodiscard]] bool jacks_named(size_t count) const {
 		if (jack_count_ < count) {
@@ -122,6 +128,7 @@ private:
 	std::array<std::string, kMaxPorts> jacks_{};
 	size_t jack_count_ = 0;
 	bool sends_midi_ = true;
+	bool multi_port_ = false;
 };
 
 } // namespace deluge::midi

@@ -126,9 +126,9 @@ void registerSectionDevices(MappingTable& mappings) {
 		}
 		Mapping now = entry;
 		std::string name = device->name;
-		if (deluge::midi::Device* cable = MIDIDeviceManager::getOrCreateHostedMIDIDeviceFromDetails(
-		        &name, device->vendor_id, device->product_id)) {
-			now.source.device = reference_of(*cable);
+		if (deluge::midi::Device* cable = MIDIDeviceManager::getOrCreateHostedPortFromDetails(
+		        &name, device->vendor_id, device->product_id, device->host_port)) {
+			now.source.device = reference_of(*cable, !device->host_port);
 		}
 		else {
 			now.source.device.reset();

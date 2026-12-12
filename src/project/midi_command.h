@@ -36,6 +36,9 @@ inline constexpr uint8_t kFirstProgramChangeChannel = 36; ///< the first channel
 
 /// @brief Which MIDI device a command listens to, as a song names it: a fixed port, or a USB device the Deluge hosts,
 /// known by its name and USB ids.
+/// The most ports a hosted device has (USB-MIDI's 16 cables).
+inline constexpr uint8_t kMaxHostPort = 16;
+
 struct MidiDeviceRef {
 	enum class Port : uint8_t {
 		DIN,
@@ -48,6 +51,9 @@ struct MidiDeviceRef {
 	std::string name;       ///< HOSTED only: the device's USB product name
 	uint16_t vendor_id{0};  ///< HOSTED only
 	uint16_t product_id{0}; ///< HOSTED only
+	/// HOSTED only: the device's port the binding hears, numbered from 1 as on disk and in the menu; none for any port
+	/// (a reference saved before ports were told apart, or to a device of one port).
+	std::optional<uint8_t> host_port;
 
 	bool operator==(const MidiDeviceRef&) const = default;
 };

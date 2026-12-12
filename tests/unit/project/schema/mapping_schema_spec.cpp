@@ -12,6 +12,7 @@
 #include <cstdlib>
 
 #include <array>
+#include <optional>
 #include <string>
 
 using namespace deluge::project;
@@ -55,6 +56,36 @@ describe mapping_schema("the mapping table's schema", ${
 		expect(back).to_have_value();
 		expect(back->value).to_equal(m);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
+	});
+
+	it("reads a hosted device without a port as any port, and writes it back as none", _ {
+		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"port": "hosted",
+		    "name": "SQ-1", "vendorId": 4660, "productId": 7}}, "target": {"kind": "clipMute", "clip": 4},
+		    "relative": false}]})";
+		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
+		expect(back).to_have_value();
+		const std::optional<MidiDeviceRef>& device = back->value.table.entries()[0].source.device;
+		expect(device.has_value()).to_be_true();
+		expect(device->host_port.has_value()).to_be_false();
+		// Written back as the format writes every absent optional, a null; read again, still any port
+		const auto again = sch::encode(kMappingsSchema, back->value);
+		const auto* written = again.find("mappings")->items()[0].find("source")->find("device")->find("hostPort");
+		expect(written != nullptr && written->isScalar() ? written->str() : std::string{}).to_equal(std::string{"null"});
+		const auto reread = sch::decode(kMappingsSchema, *parseJson(write_json(again)));
+		expect(reread).to_have_value();
+		expect(reread->value).to_equal(back->value);
+	});
+
+	it("reads a hosted device's port as written, numbered from 1, and round-trips it", _ {
+		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"port": "hosted",
+		    "name": "SQ-1", "vendorId": 4660, "productId": 7, "hostPort": 2}}, "target": {"kind": "clipMute",
+		    "clip": 4}, "relative": false}]})";
+		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
+		expect(back).to_have_value();
+		const std::optional<MidiDeviceRef>& device = back->value.table.entries()[0].source.device;
+		expect(device.has_value()).to_be_true();
+		expect(device->host_port).to_equal(std::optional<uint8_t>{2});
+		expect(write_json(sch::encode(kMappingsSchema, back->value))).to_equal(write_json(*parseJson(json)));
 	});
 
 	it("writes a target as a record of its kind", _ {

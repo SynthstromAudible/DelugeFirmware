@@ -35,9 +35,10 @@ class Deserializer;
 void writeDeviceToFlash(const deluge::midi::Device& device, uint8_t* memory);
 
 /// @brief The attributes a reference to the device carries, in `MIDIDevices.XML` and in song and preset files.
-void writeReferenceAttributes(const deluge::midi::Device& device, Serializer& writer);
+void writeReferenceAttributes(const deluge::midi::Device& device, Serializer& writer, bool any_port = false);
 /// @brief A reference to the device, as a tag of its own.
-void writeReferenceToFile(const deluge::midi::Device& device, Serializer& writer, char const* tagName = "device");
+void writeReferenceToFile(const deluge::midi::Device& device, Serializer& writer, char const* tagName = "device",
+                          bool any_port = false);
 
 /// @name The device's entry in `MIDIDevices.XML`
 /// @{

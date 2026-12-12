@@ -743,6 +743,28 @@ void leg_mcm_snapshot() {
 	detach_twins();
 }
 
+// A global command saved to flash keeps only the device's USB ids, no port: read back, it hears every port of the
+// device.
+void leg_flash_any_port() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint two = endpoint("MI-FLASH", 2, 2, 0x1234, 0x0F1A);
+	deluge_host_usb_endpoint_attach(2, &two);
+	playbackHandler.midiRoutine();
+	const bool saved_differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+	MIDIDeviceManager::differentiatingInputsByDevice = true;
+	const std::array<uint8_t, 4> flash{0x34, 0x12, 0x1A, 0x0F}; // vendor and product ids, little-endian
+	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::PLAY, flash.data());
+	LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+	deluge::midi::Device* second = hosted_device(2, 1);
+	check("FLASH-ANY-PORT",
+	      {static_cast<uint8_t>(play.any_port), static_cast<uint8_t>(second != nullptr && play.equalsCable(second))},
+	      {1, 1});
+	play.clear();
+	MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating;
+	deluge_host_usb_endpoint_detach(2);
+	playbackHandler.midiRoutine();
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -769,7 +791,8 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_ports_replug_same,
                                leg_twin_sysex,
                                leg_twin_gone_mid_sysex,
-                               leg_mcm_snapshot};
+                               leg_mcm_snapshot,
+                               leg_flash_any_port};
 
 void run_tick() {
 	switch (g_stage) {

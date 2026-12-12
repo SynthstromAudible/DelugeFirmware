@@ -143,7 +143,9 @@ bool MelodicInstrument::readTagFromFile(Deserializer& reader, char const* tagNam
 		reader.exitTag();
 	}
 	else if (!strcmp(tagName, "inputMidiDevice")) {
-		midiInput.cable = MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+		const MIDIDeviceManager::DeviceRef read = MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+		midiInput.cable = read.device;
+		midiInput.any_port = read.any_port;
 		reader.exitTag();
 	}
 	else if (Instrument::readTagFromFile(reader, tagName)) {}

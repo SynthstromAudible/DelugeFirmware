@@ -20,10 +20,12 @@
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
+
 #include "midi/device.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"
 #include <concepts>
+#include <optional>
 #include <string>
 class Serializer;
 class Deserializer;
@@ -70,7 +72,21 @@ namespace MIDIDeviceManager {
 void init();
 
 void slowRoutine();
-deluge::midi::Device* readDeviceReferenceFromFile(Deserializer& reader);
+/// A device a file or flash names, and whether the name means any port of its endpoint (a hosted one saved without a
+/// port).
+struct DeviceRef {
+	deluge::midi::Device* device = nullptr;
+	bool any_port = false;
+};
+/// The device a `<device>` reference names (made if the Deluge has not seen it); none if it names none or out of RAM.
+DeviceRef readDeviceReferenceFromFile(Deserializer& reader);
+/// Port @p host_port (numbered from 1; none: port 1) of the endpoint @p name / @p vendorId / @p productId names, both
+/// made if none. A port named marks the endpoint several-port. Null when out of RAM.
+deluge::midi::Device* getOrCreateHostedPortFromDetails(std::string* name, uint16_t vendorId, uint16_t productId,
+                                                       std::optional<uint8_t> host_port);
+/// The port number (from 1) a reference to @p device saves: for a port of a several-port endpoint, unless the
+/// reference means @p any_port; else none.
+std::optional<uint8_t> savedHostPort(const deluge::midi::Device& device, bool any_port);
 /// @brief Find the hosted device a device reference names by @p name (if any) and USB ids, creating and listing it if
 ///        the Deluge has not seen the device before.
 ///

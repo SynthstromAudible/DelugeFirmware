@@ -37,7 +37,9 @@ namespace deluge::bridge {
 /// @param cable The cable.
 /// @return The device reference: a built-in port by which one, a hosted USB device by its name and ids, and nothing
 ///         for any other kind of cable, which a song has no way to name.
-[[nodiscard]] std::optional<deluge::project::MidiDeviceRef> reference_of(deluge::midi::Device& cable);
+/// @param any_port Whether the binding means any port of a hosted cable's device (then no port is named).
+[[nodiscard]] std::optional<deluge::project::MidiDeviceRef> reference_of(deluge::midi::Device& cable,
+                                                                         bool any_port = false);
 
 /// @brief The cable @p device names, or nullptr if the Deluge knows no such device. Finds only: never creates or
 /// updates a device entry (loading a song does that).
@@ -45,9 +47,9 @@ namespace deluge::bridge {
 /// @return The cable, or nullptr.
 [[nodiscard]] deluge::midi::Device* find_cable(const deluge::project::MidiDeviceRef& device);
 
-/// @brief Whether a binding to @p device hears any port of its endpoint: a hosted reference names no port.
+/// @brief Whether a binding to @p device hears any port of its endpoint: a hosted reference that names no port.
 [[nodiscard]] constexpr bool any_port_of(const deluge::project::MidiDeviceRef& device) {
-	return device.port == deluge::project::MidiDeviceRef::Port::HOSTED;
+	return device.port == deluge::project::MidiDeviceRef::Port::HOSTED && !device.host_port;
 }
 
 /// @brief The cable an engine field plays @p device from: the one find_cable() names, else, for a hosted device the

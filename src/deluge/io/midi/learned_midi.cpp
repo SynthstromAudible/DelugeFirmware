@@ -98,7 +98,7 @@ void LearnedMIDI::writeToFile(Serializer& writer, char const* commandName, int32
 
 	if (cable) {
 		writer.writeOpeningTagEnd();
-		writeReferenceToFile(*cable, writer);
+		writeReferenceToFile(*cable, writer, "device", any_port);
 		writer.writeClosingTag(commandName);
 	}
 	else {
@@ -121,8 +121,11 @@ void LearnedMIDI::readFromTree(const deluge::storage::Value& node, Deserializer&
 		}
 	}
 	if (const Value* n = node.find("device")) {
-		deluge::storage::treeReaderOf(reader).readChildObject(
-		    *n, [&] { cable = MIDIDeviceManager::readDeviceReferenceFromFile(reader); });
+		deluge::storage::treeReaderOf(reader).readChildObject(*n, [&] {
+			const MIDIDeviceManager::DeviceRef read = MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+			cable = read.device;
+			any_port = read.any_port;
+		});
 	}
 	if (midiMessageType != MIDI_MESSAGE_NONE) {
 		if (const Value* n = node.find(getTagNameFromMIDIMessageType(midiMessageType))) {
