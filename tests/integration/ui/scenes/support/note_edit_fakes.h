@@ -670,6 +670,14 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 	void flip_auditioned(project::ClipAddress, int8_t offset) override {
 		calls.push_back(std::format("flip_auditioned {:+}", offset));
 	}
+	bool randomize(project::ClipAddress) override {
+		calls.emplace_back("randomize");
+		return randomizable;
+	}
+	bool randomizable = true;
+	void delete_row(project::NoteRowAddress row, uint8_t y) override {
+		calls.push_back(std::format("delete_row {} y={}", describe(project::RowAddress{row}), y));
+	}
 	void hold_mode(bind::KitRowMode mode, bool held) override {
 		calls.push_back(
 		    std::format("{} {}", mode == bind::KitRowMode::AddingRow ? "adding" : "dragging", held ? "on" : "off"));

@@ -192,6 +192,10 @@ private:
 	                         const shell::UiContext& ctx);
 	/// @return Whether the select turn chose the creator's drum or flipped the auditioned row's.
 	bool kit_row_select(int8_t offset, const shell::UiContext& ctx);
+	/// @return Whether SAVE deleted the held note's kit row, or (SHIFT and KIT held) the kit's rows without notes.
+	bool kit_row_delete(bool on, const shell::UiContext& ctx);
+	/// @return Whether the press at (@p x, @p y), LOAD held, started the Drum Randomizer.
+	bool randomize_pad(uint8_t x, uint8_t y, const shell::UiContext& ctx);
 	/// @return Whether the vertical turn dragged a kit row or scrolled the rows.
 	bool scroll_vertical(int8_t offset, const shell::UiContext& ctx);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.

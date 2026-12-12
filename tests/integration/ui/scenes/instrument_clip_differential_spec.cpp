@@ -144,6 +144,17 @@ std::vector<LedgerCase> cases() {
 	add(out, "drum_creator_under_audition", K::KIT, 5,
 	    Steps{}.down(kAudition, k.r0).pad(kAudition, k.empty).up(kAudition, k.r0));
 	add(out, "auditioned_row_to_gate", K::KIT, 5, Steps{}.down(kAudition, k.r1).tap(ButtonId::Cv).up(kAudition, k.r1));
+	add(out, "delete_kit_row", K::KIT, 8,
+	    Steps{}.pad(2, k.r1).down(3, k.r1).tap(ButtonId::Save).up(3, k.r1).back().redo());
+	add(out, "delete_unused_kit_rows", K::KIT, 8,
+	    Steps{}
+	        .hold(ButtonId::Shift)
+	        .hold(ButtonId::Kit)
+	        .tap(ButtonId::Save)
+	        .release(ButtonId::Kit)
+	        .release(ButtonId::Shift));
+	add(out, "randomize_selected_drum", K::KIT, 8,
+	    Steps{}.pad(kAudition, k.r0).hold(ButtonId::Load).pad(15, 2).release(ButtonId::Load).idle(400));
 	for (LedgerCase& lc : out) {
 		lc.open = false;
 	}

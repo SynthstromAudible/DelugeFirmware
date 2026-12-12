@@ -217,6 +217,22 @@ public:
 		return true;
 	}
 
+	bool randomize(project::ClipAddress clip) override {
+		if (current_kit_clip(clip) == nullptr || currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+			return false;
+		}
+		return instrumentClipView.potentiallyRandomizeDrumSamples() == ActionResult::DEALT_WITH;
+	}
+
+	void delete_row(project::NoteRowAddress row, uint8_t y) override {
+		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		instrumentClipView.reassessAuditionStatus(y);
+		if (!delete_kit_row(row)) {
+			return;
+		}
+		currentUIMode = UI_MODE_NONE;
+	}
+
 	void hold_mode(bind::KitRowMode mode, bool held) override {
 		if (mode == bind::KitRowMode::DraggingRow) {
 			held ? enterUIMode(UI_MODE_DRAGGING_KIT_NOTEROW) : exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);

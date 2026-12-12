@@ -333,8 +333,23 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		out.model = compared_digest(start_);
+		out.model = scene_digest();
 		out.popups = popups_.take();
+		return out;
+	}
+
+	/// @brief `compared_digest` with the global controls' SAVE and LOAD holds read as the UI modes legacy's `View`
+	///        enters for them: the scene leaves those holds to the controls, which set no legacy mode.
+	[[nodiscard]] std::string scene_digest() const {
+		const uint32_t mode = currentUIMode;
+		if (mode == UI_MODE_NONE && services_->controls->holding_save()) {
+			currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+		}
+		else if (mode == UI_MODE_NONE && services_->controls->holding_load()) {
+			currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
+		}
+		std::string out = compared_digest(start_);
+		currentUIMode = mode;
 		return out;
 	}
 

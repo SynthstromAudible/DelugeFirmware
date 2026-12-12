@@ -21,7 +21,10 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "project/device_settings.h"
 #include "project/drum_type.h"
+#include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
@@ -143,6 +146,9 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 }
 
 bool InstrumentClipScene::kit_row_button(ButtonId button, bool on, const UiContext& ctx) {
+	if (button == ButtonId::Save && kit_row_delete(on, ctx)) {
+		return true;
+	}
 	// SELECT over more than one audition: the note-row editor edits one row only
 	if (button == ButtonId::SelectEnc && on && auditioning_only(ctx) && !state_.x_mode
 	    && session()->auditioned_rows().count() != 1) {
@@ -247,6 +253,64 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 	}
 	creator->flip_auditioned(clip, offset);
 	return true;
+}
+
+bool InstrumentClipScene::kit_row_delete(bool on, const UiContext& ctx) {
+	services::NoteEditSession* s = session();
+	if (s == nullptr || !clip_.has_value() || ports_->clip_rows == nullptr || ports_->clip_edits == nullptr) {
+		return false;
+	}
+	const project::ClipAddress clip = *clip_;
+	const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(clip);
+	const bool kit = screen.has_value() && screen->kit;
+	// Legacy's notes-pressed mode, edit pads held and nothing else, takes SAVE whether or not it deletes
+	if (s->count() > 0 && !s->auditioning() && !state_.session_held && !ctx.held.has(ButtonId::Load)) {
+		if (!on || s->count() != 1 || !kit || screen->kit_rows < 2) {
+			return true;
+		}
+		for (size_t i = 0; i < s->presses().size(); ++i) {
+			if (!s->presses()[i].has_value()) {
+				continue;
+			}
+			const std::optional<services::EditPress> press = s->release(static_cast<services::PressSlot>(i));
+			state_.press_widths[i] = 0;
+			if (!press.has_value()) {
+				break;
+			}
+			if (ports_->drum_creator != nullptr) {
+				ports_->drum_creator->delete_row(press->row, press->y);
+			}
+			break;
+		}
+		return true;
+	}
+	if (s->count() == 0 && ctx.held.has(ButtonId::Shift) && ctx.held.has(ButtonId::Kit) && kit
+	    && bind::read_device_flag(ports_->device,
+	                              project::device_path::feature(project::Feature::DELETE_UNUSED_KIT_ROWS))) {
+		if (on) {
+			(void)ports_->clip_edits->delete_unused_kit_rows(clip);
+		}
+		return true;
+	}
+	return false;
+}
+
+bool InstrumentClipScene::randomize_pad(uint8_t x, uint8_t y, const UiContext& ctx) {
+	if (x != 15 || y != 2 || !ctx.held.has(ButtonId::Load) || !clip_.has_value() || ports_->clip_rows == nullptr
+	    || ports_->drum_creator == nullptr) {
+		return false;
+	}
+	const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(*clip_);
+	if (!screen.has_value() || !screen->kit
+	    || !bind::read_device_flag(ports_->device, project::device_path::feature(project::Feature::DRUM_RANDOMIZER))) {
+		return false;
+	}
+	const bool walking = ports_->drum_creator->randomize(*clip_);
+	// The gesture ends LOAD's hold, randomizing or not, so its release opens no song browser
+	if (controls_ != nullptr) {
+		controls_->end_load_save_hold();
+	}
+	return walking;
 }
 
 bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {

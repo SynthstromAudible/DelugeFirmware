@@ -6,6 +6,7 @@
 
 #include "project/clip_address.h"
 #include "project/drum_type.h"
+#include "project/note_address.h"
 #include "project/topology/ids.h"
 
 #include <cstdint>
@@ -57,6 +58,16 @@ public:
 	///        unused drum (`ClipEdits::flip_drum`), then its audition resumed and the drum's name shown. Nothing during
 	///        a count-in.
 	virtual void flip_auditioned(project::ClipAddress clip, int8_t offset) = 0;
+	/// @brief LOAD held with the randomizer's pad: the Drum Randomizer over every unmuted row with notes (AFFECT_ENTIRE
+	///        held), the auditioned rows, or else the selected drum, each landing on a random file from its sample's
+	///        folder. Nothing while a randomize still walks.
+	/// @return Whether some chosen row's drum could be randomized; if not, the press is an edit pad's. LOAD's hold
+	///         ends either way.
+	virtual bool randomize(project::ClipAddress clip) = 0;
+	/// @brief SAVE over a kit row's one held note, the press already ended in the session: the press's end and the
+	///        row's audition reassessed (pad row @p y), then @p row deleted in one undo step, its drum kept in the kit
+	///        until a save prunes it (`ClipEdits::delete_kit_row`).
+	virtual void delete_row(project::NoteRowAddress row, uint8_t y) = 0;
 	/// @brief @p mode held (@p held) or let go, for the legacy readers of the UI's mode. Letting go of the creator's
 	///        mode leaves a mode `create_drum` moved on to.
 	virtual void hold_mode(KitRowMode mode, bool held) {

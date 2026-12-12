@@ -274,6 +274,9 @@ void InstrumentClipScene::edit_pad_release(uint8_t x, uint8_t y, const UiContext
 Result InstrumentClipScene::edit_pad(const UiEvent& event, const UiContext& ctx) {
 	const services::NoteEditSession* s = session();
 	const bool on = event.velocity != 0;
+	if (on && randomize_pad(event.x, event.y, ctx)) {
+		return repainted();
+	}
 	if (on && s != nullptr && (!s->auditioning() || !s->row_edited()) && ports_->root_views != nullptr
 	    && ports_->root_views->menu_shortcut_pad(event.x, event.y, true)) {
 		return repainted();

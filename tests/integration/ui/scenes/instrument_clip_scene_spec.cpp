@@ -80,7 +80,8 @@ struct NamingScreen final : bind::ClipScreen {
 /// @brief A clip with one row on pad row 0: a note starts on each square of `notes`.
 struct OneRowClip final : bind::ClipRowFacts {
 	static constexpr uint32_t kZoom = 48;
-	bool kit = false; ///< a kit clip, its one row playing a drum
+	bool kit = false;     ///< a kit clip, its one row playing a drum
+	int32_t kit_rows = 1; ///< a kit clip's rows, the one on screen and any above it
 	static constexpr NoteRowAddress kRow{.clip = deluge::project::ClipId{0}, .row = deluge::project::NoteRowId{3}};
 	std::vector<uint8_t> notes;
 
@@ -101,7 +102,7 @@ struct OneRowClip final : bind::ClipRowFacts {
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
 		return bind::ClipScreenFacts{
-		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? 1 : 0, .max_length = 16 * kZoom};
+		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? kit_rows : 0, .max_length = 16 * kZoom};
 	}
 	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override {
 		return kit ? std::optional<std::string>{"KICK"} : std::nullopt;
@@ -166,6 +167,11 @@ struct EditFixture {
 		    .handle(UiEvent{.kind = UiEvent::Kind::Button, .button = b, .on = on},
 		            UiContext{held, {}, false, false, ms, deluge::ui::scenes::deluge_profile()})
 		    .handled;
+	}
+	/// @brief A note on row 0's square @p x held, as the host's hold records it in the session.
+	void hold_note(uint8_t x, uint32_t ms) {
+		pad(x, true, ms);
+		(void)session.press({.x = x, .y = 0, .row = OneRowClip::kRow});
 	}
 	/// @brief Row 0's audition held, as the host's audition records it in the session.
 	void audition_row0(uint32_t ms) {
@@ -434,6 +440,39 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		    .to_equal(std::vector<std::string>{"flip_auditioned -1",
 		                                       std::format("replace_drum type {}",
 		                                                   std::to_underlying(deluge::project::DrumType::GATE))});
+	});
+
+	it("takes SAVE over one held note, deleting its kit row only while the kit keeps another", _ {
+		EditFixture last;
+		last.rows.kit = true;
+		last.hold_note(2, 1000);
+		expect(last.button(ButtonId::Save, true, 1050)).to_be_true();
+		expect(last.creator.calls).to_equal(std::vector<std::string>{});
+
+		EditFixture f;
+		f.rows.kit = true;
+		f.rows.kit_rows = 2;
+		f.hold_note(2, 1000);
+		expect(f.button(ButtonId::Save, true, 1050)).to_be_true();
+		expect(f.creator.calls).to_equal(std::vector<std::string>{"delete_row 0.3 y=0"});
+		expect(f.session.count()).to_equal(size_t{0});
+	});
+
+	it("deletes the kit's rows without notes with SHIFT, KIT and SAVE", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		ButtonSet held = holding(ButtonId::Shift);
+		held.set(ButtonId::Kit, true);
+		expect(f.button(ButtonId::Save, true, 1000, held)).to_be_true();
+		expect(f.clip_edits.calls).to_equal(std::vector<std::string>{"delete_unused_kit_rows 0"});
+	});
+
+	it("starts the Drum Randomizer from its pad with LOAD held, and leaves the press to the edit pads otherwise", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		f.pad(15, true, 1000, holding(ButtonId::Load), 2);
+		expect(f.creator.calls).to_equal(std::vector<std::string>{"randomize"});
+		expect(f.session.count()).to_equal(size_t{0});
 	});
 });
 // clang-format on
