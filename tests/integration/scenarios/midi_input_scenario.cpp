@@ -63,6 +63,7 @@ namespace {
 
 using deluge::scenarios::usb_midi::endpoint;
 using deluge::scenarios::usb_midi::endpoint_in;
+using deluge::scenarios::usb_midi::take_endpoint;
 
 using Bytes = std::vector<uint8_t>;
 using Packet = std::array<uint8_t, 4>;
@@ -654,6 +655,94 @@ void leg_ports_replug_same() {
 	playbackHandler.midiRoutine();
 }
 
+/// An identity request with ten data bytes after it (still answered), on cable 0: long enough to reach the app as
+/// several UMP packets, so the app reassembles it. Sent in two halves.
+const std::vector<Packet> kLongIdentityHead{
+    {0x04, 0xF0, 0x7E, 0x7F}, {0x04, 0x06, 0x01, 0x00}, {0x04, 0x00, 0x00, 0x00}};
+const std::vector<Packet> kLongIdentityTail{
+    {0x04, 0x00, 0x00, 0x00}, {0x04, 0x00, 0x00, 0x00}, {0x05, 0xF7, 0x00, 0x00}};
+
+/// Two identical units (same name and ids) in slots 0 and 1, connected.
+void attach_twins() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint twin = endpoint("MI-TWIN", 1, 1, 0x1234, 0x0007);
+	deluge_host_usb_endpoint_attach(0, &twin);
+	deluge_host_usb_endpoint_attach(1, &twin);
+	playbackHandler.midiRoutine();
+	(void)take_endpoint(0);
+	(void)take_endpoint(1);
+}
+
+void detach_twins() {
+	deluge_host_usb_endpoint_detach(0);
+	deluge_host_usb_endpoint_detach(1);
+	playbackHandler.midiRoutine();
+}
+
+/// Whether hosted slot @p slot was sent one identity reply.
+uint8_t replied(uint8_t slot) {
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	return static_cast<uint8_t>(sysex_bytes(take_endpoint(slot)) == identity_reply());
+}
+
+// Two identical units are one device, but each connection reassembles its own SysEx: requests interleaved between them
+// both complete, and each is answered on the connection it came from.
+void leg_twin_sysex() {
+	attach_twins();
+	endpoint_in(0, kLongIdentityHead);
+	endpoint_in(1, kLongIdentityHead);
+	playbackHandler.midiRoutine();
+	endpoint_in(0, kLongIdentityTail);
+	endpoint_in(1, kLongIdentityTail);
+	const uint8_t first = replied(0);
+	check("TWIN-SYSEX", {static_cast<uint8_t>(hosted_device(0, 0) == hosted_device(1, 0)), first, replied(1)},
+	      {1, 1, 1});
+	detach_twins();
+}
+
+// One unit going mid-SysEx leaves the other's SysEx on the same port whole.
+void leg_twin_gone_mid_sysex() {
+	attach_twins();
+	endpoint_in(0, kLongIdentityHead);
+	endpoint_in(1, kLongIdentityHead);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	endpoint_in(1, kLongIdentityTail);
+	check("TWIN-GONE-MID-SYSEX", {replied(1)}, {1});
+	detach_twins();
+}
+
+// An MPE configuration received from one unit sets the port device's zones (saved, shown) and that connection's; the
+// other unit's connection keeps its own.
+void leg_mcm_snapshot() {
+	attach_twins();
+	MIDIDeviceManager::anyChangesToSave = false;
+	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels
+	endpoint_in(0, {{0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x06}, {0x0B, 0xB0, 0x06, 0x05}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::Device* device = hosted_device(0, 0);
+	const deluge::midi::GroupProtocol* other = connectedUSBMIDIDevices[0][1].group[0];
+	const deluge::midi::GroupProtocol* sender = connectedUSBMIDIDevices[0][0].group[0];
+	check(
+	    "MCM-SNAPSHOT",
+	    {static_cast<uint8_t>(device != nullptr ? device->group().zones(deluge::midi::Direction::In).lower_last_member()
+	                                            : 0xFF),
+	     static_cast<uint8_t>(MIDIDeviceManager::anyChangesToSave),
+	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
+	                                            : 0xFF),
+	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
+	    {5, 1, 5, 0});
+	if (device != nullptr) {
+		(void)device->group().set_zones(deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
+	}
+	detach_twins();
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -677,7 +766,10 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_endpoint_read,
                                leg_ports_split,
                                leg_ports_past_4,
-                               leg_ports_replug_same};
+                               leg_ports_replug_same,
+                               leg_twin_sysex,
+                               leg_twin_gone_mid_sysex,
+                               leg_mcm_snapshot};
 
 void run_tick() {
 	switch (g_stage) {

@@ -46,6 +46,8 @@ class ConnectedUSBMIDIDevice {
 public:
 	/// Each cable's device: for a hosted slot, its endpoint's port of that index; null where nothing is connected.
 	deluge::midi::Device* cable[DELUGE_USB_MAX_CABLES]{};
+	/// Each connected cable's protocol state (a hosted slot's: its own, made on connect); null where none.
+	deluge::midi::GroupProtocol* group[DELUGE_USB_MAX_CABLES]{};
 	ConnectedUSBMIDIDevice();
 	void setup();
 
@@ -133,6 +135,9 @@ void forEachHostedDevice(std::invocable<deluge::midi::Device&> auto&& f) {
 	}
 }
 
+/// Calls @p f with each group @p device's input arrives on: a hosted device's each connected unit's, else its own.
+void forEachConnectedGroup(deluge::midi::Device& device, std::invocable<deluge::midi::GroupProtocol&> auto&& f);
+
 /// The endpoint with @p name (else, without one or unmatched, @p vendorId / @p productId), made if none: as a song
 /// or the USB stack names it. A found one takes the name and ids given. Null when out of RAM.
 deluge::midi::Endpoint* getOrCreateHostedEndpoint(std::string* name, uint16_t vendorId, uint16_t productId);
@@ -147,6 +152,26 @@ extern bool anyChangesToSave;
 #endif
 
 /// The hosted USB-MIDI slots: the devices plugged into the Deluge, each on its own port.
-extern struct ConnectedUSBMIDIDevice connectedUSBMIDIDevices[][MAX_NUM_USB_MIDI_DEVICES];
+extern struct ConnectedUSBMIDIDevice connectedUSBMIDIDevices[DELUGE_USB_NUM_CONTROLLERS][MAX_NUM_USB_MIDI_DEVICES];
 /// The computer the Deluge is plugged into, per controller: its upstream cables, on the peripheral port.
 extern struct ConnectedUSBMIDIDevice peripheralConnections[];
+
+#ifdef __cplusplus
+namespace MIDIDeviceManager {
+void forEachConnectedGroup(deluge::midi::Device& device, std::invocable<deluge::midi::GroupProtocol&> auto&& f) {
+	if (device.kind() != deluge::midi::DeviceKind::Hosted) {
+		f(device.group());
+		return;
+	}
+	for (auto& controller : connectedUSBMIDIDevices) {
+		for (ConnectedUSBMIDIDevice& connection : controller) {
+			for (size_t cable = 0; cable < DELUGE_USB_MAX_CABLES; cable++) {
+				if (connection.cable[cable] == &device && connection.group[cable] != nullptr) {
+					f(*connection.group[cable]);
+				}
+			}
+		}
+	}
+}
+} // namespace MIDIDeviceManager
+#endif

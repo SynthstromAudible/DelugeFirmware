@@ -136,9 +136,14 @@ public:
 		cable->settings().relative = settings.relative;
 		cable->settings().thru = settings.thru;
 		for (size_t dir = 0; dir < settings.zones.size(); dir++) {
-			(void)cable->group().set_zones(midiDirection(static_cast<int32_t>(dir)),
-			                               settings.zones[dir].lower_last_member,
-			                               settings.zones[dir].upper_last_member);
+			const auto set = [&](deluge::midi::GroupProtocol& group) {
+				(void)group.set_zones(midiDirection(static_cast<int32_t>(dir)), settings.zones[dir].lower_last_member,
+				                      settings.zones[dir].upper_last_member);
+			};
+			set(cable->group()); // the saved zones
+			if (cable->kind() == deluge::midi::DeviceKind::Hosted) {
+				MIDIDeviceManager::forEachConnectedGroup(*cable, set); // and each connected unit's
+			}
 		}
 		// `ZoneNumMemberChannels::writeCurrentValue`
 		// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`): the zone, the recount, the save

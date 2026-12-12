@@ -21,9 +21,11 @@
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "memory/heaps.h"
 #include "util/notify.h"
 #include <algorithm>
 #include <array>
+#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -44,6 +46,14 @@ static_assert(Endpoint::kMaxPorts == kMaxCables, "an endpoint's ports are its ca
 /// Devices that take no MIDI from the Deluge.
 bool sent_midi(std::string_view name) {
 	return name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
+}
+
+/// Destroys and frees a connection's @p group (none: nothing).
+void free_group(GroupProtocol* group) {
+	if (group != nullptr) {
+		group->~GroupProtocol();
+		deluge::memory::dealloc(group);
+	}
 }
 
 /// The hosted slot behind @p port, if it is one.
@@ -134,6 +144,24 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	}
 	refresh_port_names(*found); // the jack names may have changed
 
+	// Each cable's protocol state, its own (two identical units share their ports' devices, not this), starting from
+	// the port's saved zones. Out of RAM, none is kept.
+	std::array<GroupProtocol*, kMaxCables> groups{};
+	for (uint8_t cable = 0; cable < cables; cable++) {
+		void* memory = deluge::memory::alloc_fast(sizeof(GroupProtocol), alignof(GroupProtocol));
+		if (memory == nullptr) {
+			for (GroupProtocol* made : groups) {
+				free_group(made);
+			}
+			return false; // the next poll tries again
+		}
+		groups[cable] = new (memory) GroupProtocol();
+		for (const Direction direction : {Direction::In, Direction::Out}) {
+			const MpeZones& saved = ports[cable]->group().zones(direction);
+			(void)groups[cable]->set_zones(direction, saved.lower_last_member(), saved.upper_last_member());
+		}
+	}
+
 	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
 	connection.setup();
 	connection.maxPortConnected = cables - 1;
@@ -142,6 +170,7 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	for (uint8_t cable = 0; cable < cables; cable++) {
 		Device& device = *ports[cable];
 		connection.cable[cable] = &device;
+		connection.group[cable] = groups[cable];
 		(void)device.routes().add({.port = connection.port,
 		                           .group = cable,
 		                           .may_send = cable < endpoint.cables_to_device && found->sends_midi()});
@@ -166,10 +195,11 @@ void UsbEndpoints::disconnect(uint8_t slot) {
 		if (Device* device = connection.cable[cable]) {
 			device->connection().slots &= ~(1 << slot);
 			device->routes().remove_on(connection.port);
-			device->group().forget_sysex(); // a SysEx begun before the detach never ends
-			device->group().forget_held();  // no note-off comes for a note held when it went
 		}
+		// Its own SysEx in progress and held notes go with it: no end or note-off comes for them
+		free_group(connection.group[cable]);
 		connection.cable[cable] = nullptr;
+		connection.group[cable] = nullptr;
 	}
 	midiEngine.forget_port(connection.port);
 	MIDIDeviceManager::recountSmallestMPEZones();

@@ -636,9 +636,12 @@ void leg_endpoint_cables() {
 	deluge::midi::Device* sixth_port = hosted_named("MO-EP-CABLES 6");
 	endpoint_in(4, {{0x09, 0x90, 0x3C, 0x40}, {0x59, 0x90, 0x3E, 0x40}});
 	drain(5);
-	const bool first = first_port != nullptr && first_port->group().held(0, 0x3C);
-	const bool sixth = sixth_port != nullptr && sixth_port->group().held(0, 0x3E);
-	const bool apart = first_port != nullptr && !first_port->group().held(0, 0x3E);
+	// Held by each cable's connection, whose state is its own
+	const deluge::midi::GroupProtocol* first_group = connectedUSBMIDIDevices[0][4].group[0];
+	const deluge::midi::GroupProtocol* sixth_group = connectedUSBMIDIDevices[0][4].group[5];
+	const bool first = first_port != nullptr && first_group != nullptr && first_group->held(0, 0x3C);
+	const bool sixth = sixth_port != nullptr && sixth_group != nullptr && sixth_group->held(0, 0x3E);
+	const bool apart = first_group != nullptr && !first_group->held(0, 0x3E);
 	check("ENDPOINT-CABLES",
 	      {connectedUSBMIDIDevices[0][4].maxPortConnected, static_cast<uint8_t>(first), static_cast<uint8_t>(sixth),
 	       static_cast<uint8_t>(apart)},

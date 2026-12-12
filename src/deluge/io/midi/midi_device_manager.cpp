@@ -280,7 +280,9 @@ void forgetHeldNotes() {
 	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3, &dinMIDIPorts}) {
 		cable->group().forget_held();
 	}
-	forEachHostedDevice([](Device& device) { device.group().forget_held(); });
+	forEachHostedDevice([](Device& device) {
+		forEachConnectedGroup(device, [](deluge::midi::GroupProtocol& group) { group.forget_held(); });
+	});
 }
 
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room

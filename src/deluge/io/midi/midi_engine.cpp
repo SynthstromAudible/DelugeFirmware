@@ -373,10 +373,11 @@ void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, i
 
 void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
 	const auto routes = from.device().routes().entries();
-	if (routes.empty()) {
+	if (routes.empty() && !from.reply_route()) {
 		return;
 	}
-	const deluge::midi::Route& route = routes.front();
+	// Back on the connection the request came on (one of two identical units), else on the device's first route
+	const deluge::midi::Route route = from.reply_route().value_or(routes.front());
 	const int32_t shortest = route.port == DELUGE_MIDI_DIN ? 3 : 6;
 	if (len < shortest || data[0] != 0xf0 || data[len - 1] != 0xf7) {
 		return;
@@ -515,8 +516,17 @@ void MidiEngine::checkIncomingUsbMidi() {
 				    || device.cable[group] == nullptr) {
 					continue;
 				}
-				// The cable's device and its group (each device is one group until a device has several)
-				receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
+				// The cable's device and its group: a hosted connection's own, else the device's
+				if (deluge::midi::GroupProtocol* own = device.group[group]) {
+					receivePacket(deluge::midi::GroupRef{*device.cable[group], *own,
+					                                     deluge::midi::Route{.port = static_cast<uint8_t>(device.port),
+					                                                         .group = group,
+					                                                         .may_send = true}},
+					              receivedPackets[i]);
+				}
+				else {
+					receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
+				}
 			}
 		}
 	}
@@ -550,6 +560,12 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 		                                                      whichBendRangeOf(change.kind), change.semitones);
 	}
 	if (effects.configured) {
+		// The port's saved zones follow the configuration its connection received; the last one received wins
+		if (&from.group() != &from.device().group()) {
+			const deluge::midi::MpeZones& in = from.group().zones(deluge::midi::Direction::In);
+			(void)from.device().group().set_zones(deluge::midi::Direction::In, in.lower_last_member(),
+			                                      in.upper_last_member());
+		}
 		MIDIDeviceManager::recountSmallestMPEZones();
 		MIDIDeviceManager::anyChangesToSave = true;
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();

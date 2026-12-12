@@ -209,16 +209,21 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	return (lower == 0 || lower < message.channel) && (upper == MpeZones::kChannels - 1 || upper > message.channel);
 }
 
-/// @brief A received message's device and the group it arrived on.
+/// @brief A received message's device, the group it arrived on, and (for a connection of its own, as a hosted unit's)
+/// the route back to that connection, where its SysEx replies go.
 class GroupRef {
 public:
-	constexpr GroupRef(Device& device, GroupProtocol& group) : device_{&device}, group_{&group} {}
+	constexpr GroupRef(Device& device, GroupProtocol& group, std::optional<Route> reply = std::nullopt)
+	    : device_{&device}, group_{&group}, reply_{reply} {}
 	[[nodiscard]] constexpr Device& device() const { return *device_; }
 	[[nodiscard]] constexpr GroupProtocol& group() const { return *group_; }
+	/// @brief Where a reply goes: the connection it arrived on, or (none) the device's first route.
+	[[nodiscard]] constexpr std::optional<Route> reply_route() const { return reply_; }
 
 private:
 	Device* device_;
 	GroupProtocol* group_;
+	std::optional<Route> reply_;
 };
 
 /// @brief @p device and its group.
