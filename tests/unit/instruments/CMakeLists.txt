@@ -6,6 +6,7 @@ add_executable(InstrumentTests
   automation_region_tests.cpp
   instrument_input_tests.cpp
   knob_value_tests.cpp
+  oled_popup_tests.cpp
   song_round_trip_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)
