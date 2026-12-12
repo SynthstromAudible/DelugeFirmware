@@ -1235,6 +1235,10 @@ enum class String : size_t {
 	STRING_FOR_USB_PORT,
 	STRING_FOR_COMPUTER,
 
+	// #5425's Reset Param Values, in the Actions menus
+	STRING_FOR_RESET_PARAM_VALUES,
+	STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES,
+
 	STRING_LAST
 };
 

@@ -134,19 +134,19 @@ enum class Flag : uint16_t {
 /// today, but a distinct-instance count would stay at 1 if a table pointed many nodes at one shared
 /// stand-in, and `TooManyCustom` could never fire however many custom nodes it added.
 ///
-/// The shipped tree has **62** `Kind::Custom` nodes reachable from `nodes::kAllRoots`, behind **62
+/// The shipped tree has **63** `Kind::Custom` nodes reachable from `nodes::kAllRoots`, behind **63
 /// distinct items, every one of them real**. The cap is pinned exactly one above that count: it is
 /// a ratchet against the escape hatch growing unnoticed, not a claim that any smaller number was
 /// achievable. A cap sitting further above the count would be that many bespoke items an
-/// inattentive table could add for free. `tests/integration/ui/scenes/shortcuts_spec.cpp` asserts the exact 62
+/// inattentive table could add for free. `tests/integration/ui/scenes/shortcuts_spec.cpp` asserts the exact 63
 /// separately, so a table that adds a custom node has to say so in two places.
-inline constexpr size_t kMaxCustomNodes = 63;
+inline constexpr size_t kMaxCustomNodes = 64;
 
 /// @brief The number of `Kind::Custom` nodes the shipped tree actually has (`kAllRoots`).
 ///
 /// Named here so `kMaxCustomNodes`'s headroom is visible rather than a magic gap, and asserted
 /// against the live tree by `tests/integration/ui/scenes/shortcuts_spec.cpp`.
-inline constexpr size_t kShippedCustomNodes = 62;
+inline constexpr size_t kShippedCustomNodes = 63;
 
 /// @brief How many of `kShippedCustomNodes` still point at `nodes::kPending`.
 ///

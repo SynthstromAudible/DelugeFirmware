@@ -156,7 +156,7 @@ sends, and sparseness never removes a listed CC.
 ### The saved layers
 
 A song saves its layers (`bridge::saveSong` sets `Serializer::writesLayers`), in our JSON, with the root attribute
-`"paramLayers": 1`. Each lane is a map, written by `bridge::writeLaneMember` and encoded by
+`"paramLayers": 2`. Each lane is a map, written by `bridge::writeLaneMember` and encoded by
 `project::encode_layered_lane`:
 
 ```json
@@ -185,7 +185,15 @@ the element's holder, each param element's store is cleared before it is read (`
 lane the file leaves out holds no offset), each lane is read as saved, and once the outputs and drums have ids
 `bridge::installBaselines` gives each its baselines in place of `take_baselines`. A value beyond 2^52
 (`project::loadable`) is refused: its lane is left cleared, reading as its baseline. A file with no `paramLayers` reads
-as before, values over baseline 0. The clean codec (`src/project` song codec) carries no params, so neither its schema
+as before, values over baseline 0.
+
+A clip plays every nonzero route its owner holds, whether or not its set holds a cable for it: the cable set patches its
+own cables, then the owner's routes it lacks (derived cables, `PatchCableSet::listWithDerived`), while it has slots. A
+derived cable's lane is the set's own, offset 0; the model and a song's save hold only the clip's own cables, and an
+edit of a derived route's strength makes it the clip's (`bridge::cable_lane_at`). A preset writes every cable the clip
+plays. Before `"paramLayers": 2` (and in #5425's files and songs saved before layers) a clip played without a route it
+lacked, so a load of those pins each such route at clip value 0, a cable at offset minus the route's baseline
+(`project::pin_lacking_routes`), and the song sounds as saved. A MIDI clip sends only the CCs it holds. The clean codec (`src/project` song codec) carries no params, so neither its schema
 nor its version moves.
 
 ## Recording while playing

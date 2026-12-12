@@ -668,6 +668,46 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 	});
 
+	it("takes the song's own params as its baselines at a load, each lane at offset 0", _ {
+		Song* song = spec::load_song(fixture("TEMPO_LAYERED.XML"));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		const project::OwnerId owner = project::OwnerId::song();
+		const deluge::plugin::ParamId rate = deluge::host::chains::param::kModFXRate;
+		expect(song->project.baselines.param(owner, rate)).to_equal(static_cast<int32_t>(0xE0000000));
+		const std::optional<project::DocParamSet>& store = deluge::bridge::globalEffectableStoreOf(song->project.master_params);
+		expect(store.has_value()).to_equal(true);
+		if (store) {
+			const project::DocAutoParam* lane = store->find(rate);
+			expect(lane).not_().to_be_null();
+			if (lane != nullptr) {
+				expect(lane->clip_offset).to_equal(int64_t{0});
+			}
+		}
+	});
+
+	it("saves the song's own params as their values, and reads the same baselines back", _ {
+		Song* song = spec::load_song(fixture("TEMPO_LAYERED.XML"));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		const project::DocBaselines before = song->project.baselines.by_owner[project::OwnerId::song()];
+		Song* again = spec::load_song(spec::saved_json(*song), deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		const project::DocBaselines after = again->project.baselines.by_owner[project::OwnerId::song()];
+		expect(after.params.size()).to_equal(before.params.size());
+		for (const auto& [id, value] : before.params) {
+			expect(std::pair{id.value, again->project.baselines.param(project::OwnerId::song(), id)})
+			    .to_equal(std::pair{id.value, value});
+		}
+	});
+
 	it("keeps a #5425 song's saved tempo while it plays at the root's", _ {
 		const std::string xml = fixture("TEMPO_LAYERED.XML");
 		const std::size_t song_params = find_element(xml, "songParams");
@@ -695,7 +735,10 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		if (lane == nullptr) {
 			return;
 		}
-		expect(lane->clip_offset).to_equal(decoded->clip_value);
+		// The song's value is its baseline, taken at the load, and the lane's offset
+		const int32_t tempo_baseline =
+		    song->project.baselines.param(project::OwnerId::song(), deluge::host::chains::param::kTempo);
+		expect(project::clip_value(tempo_baseline, *lane)).to_equal(decoded->clip_value);
 		std::vector<std::pair<int32_t, int64_t>> held;
 		std::vector<std::pair<int32_t, int64_t>> saved;
 		for (const project::RelativeParamNode& node : lane->nodes) {
@@ -762,10 +805,11 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		// The second clip has no cable from envelope 2 to the filter, but the aftertouch cable on its depth is held
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		// The second clip has no cable from envelope 2 to the filter, but the aftertouch cable on its depth is held; it
+		// plays without the route, as #5425 plays it: the route is pinned in it at 0
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
-		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(4);
 	});
 
 	it("takes a route's polarity from its cable in a song saved before layers", _ {
@@ -804,9 +848,9 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		const project::OwnerId owner = owner_of(*spec::first_synth(*again));
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*again, owner, clips[1]->id())).to_equal(depths);
-		expect(clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+		expect(clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(4);
 	});
 
 	it("takes the first clip's routes when the song names none", _ {
@@ -823,7 +867,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		const std::vector<std::pair<int32_t, uint8_t>> routes{
 		    {0x12340000, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
 		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
 	});
 

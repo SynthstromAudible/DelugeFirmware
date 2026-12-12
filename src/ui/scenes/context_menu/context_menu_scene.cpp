@@ -622,6 +622,16 @@ AfterAccept accept_launch_style(const menu::MenuContext& /*ctx*/, uint8_t /*opti
 	return AfterAccept::Close;
 }
 
+/// @brief #5425's `context_menu::ResetParamValues::acceptCurrentOption`: the set the menu edits returns to its owner's
+///        baselines, through the write port (which shows a refusal); the menu closes either way.
+AfterAccept accept_reset_param_values(const menu::MenuContext& ctx, uint8_t /*option*/) {
+	if (const std::optional<project::OwnerKey> set = bind::param_set(ctx.addresses);
+	    set && ctx.ports.writes != nullptr) {
+		(void)ctx.ports.writes->reset_param_values(*set);
+	}
+	return AfterAccept::Close;
+}
+
 /// @brief `LaunchStyleMenu::selectEncoderAction`: the style follows the cursor.
 void launch_style_move(const menu::MenuContext& ctx, Selection& sel) {
 	if (ctx.addresses.clip && ctx.ports.launch != nullptr) {
@@ -814,6 +824,7 @@ constexpr std::array<Descriptor, std::to_underlying(DescriptorId::Count)> kDescr
      .accept = accept_launch_style,
      .initial_option = launch_style_initial,
      .on_move = launch_style_move},
+    {.title = String::STRING_FOR_ARE_YOU_SURE_QMARK, .options = kConfirmOptions, .accept = accept_reset_param_values},
 }};
 
 static_assert(step({}, 1, 3) == Selection{.option = 1, .scroll = 0});

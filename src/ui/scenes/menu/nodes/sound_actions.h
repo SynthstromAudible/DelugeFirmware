@@ -51,6 +51,7 @@
 #include "project/setting_group.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
+#include "ui/scenes/menu/nodes/context_menu_items.h" // kResetParamValuesItem
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/edit_name.h" // kEditOutputName, kEditClipName
 #include "ui/scenes/menu/nodes/sound_osc.h" // sample0_recorder, sample1_recorder
@@ -77,7 +78,17 @@ inline constexpr Node edit_clip_name = custom(sid(deluge::l10n::String::STRING_F
 inline constexpr const Node* kEditNameChildren[] = {&edit_track_name, &edit_clip_name};
 inline constexpr Node edit_name = submenu(sid(deluge::l10n::String::STRING_FOR_EDIT_NAME), kEditNameChildren);
 
-inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder};
+/// @brief #5425's `menu_item::ResetParamValues::isRelevant`: listed where the menu edits a set with main params (a
+///        sound's, a kit's or audio clip's own, a MIDI track's, the song's); not a CV track's or a MIDI or gate drum's.
+bool reset_param_values_relevant(const MenuContext& ctx);
+
+/// @brief Reset Param Values (#5425's `reset_param_values_menu`): asks "ARE YOU SURE?", then returns the set the menu
+///        edits to its owner's baselines.
+inline constexpr Node kResetParamValues = custom(sid(deluge::l10n::String::STRING_FOR_RESET_PARAM_VALUES),
+                                                 &kResetParamValuesItem, reset_param_values_relevant);
+
+inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder,
+                                                   &kResetParamValues};
 inline constexpr Node sound_actions = submenu(sid(deluge::l10n::String::STRING_FOR_ACTIONS), kActionsChildren);
 
 inline constexpr Node sequence_direction =

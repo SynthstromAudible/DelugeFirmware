@@ -21,6 +21,7 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
+#include "project/baselines.h"
 
 #include "instruments/classic/cables.h"
 #include "model/clip/audio_clip.h"
@@ -459,15 +460,49 @@ std::optional<LaneTarget> lane_in(const OwnerLane& owner, const project::ParamAd
 	return paramInHolding(found, address, false, false);
 }
 
+namespace {
+
+/// @brief An edit of a route @p holding's clip plays only as its owner's makes it the clip's own: its cable joins the
+/// clip's list, undoably, with the route's polarity, and its lane moves into the model, so what the edit writes is
+/// saved. Every writer of a cable's strength comes through here.
+/// @return Whether @p address named such a route.
+bool adopt_derived(::Song& song, const Holding& holding, const project::ParamAddress& address) {
+	if (!holding.found() || holding.holder != Holder::SOUND || address.space != project::ParamSpace::ENGINE
+	    || !instruments::classic::is_cable_depth(address.id)) {
+		return false;
+	}
+	PatchCableSet* set = holding.manager->getPatchCableSetAllowJibberish();
+	deluge::synth::CableTarget target;
+	PatchSource source = PatchSource::None;
+	PatchCableSet::dissectParamId(cableWordOf(address.id), &target, &source);
+	if (set == nullptr || set->baselineTable() == nullptr || !set->isDerived(source, target)) {
+		return false;
+	}
+	const project::ParamAddress sound{address.owner, project::ParamSpace::ENGINE, {}, address.clip_id};
+	const project::RouteBaseline route = set->baselineTable()->route(set->baselineOwner(), address.id);
+	if (std::optional<CableEdit> edit = edits::cables::add(
+	        song, sound, {source, target, static_cast<deluge::synth::CablePolarity>(route.polarity)})) {
+		deluge::edits::recordCableEdit(sound, std::move(*edit));
+	}
+	set->adoptDerivedLane(source, target);
+	return true;
+}
+
+} // namespace
+
 std::optional<LaneTarget> lane_for_write(::Song& song, project::ParamAddress& address) {
 	if (::Clip* clip = clipOf(song, address)) {
 		address = inClip(address, *takeOf(song, *clip, true));
 	}
-	return paramInHolding(ownerOrBackedHolding(song, address), address, true, true);
+	const Holding holding = ownerOrBackedHolding(song, address);
+	(void)adopt_derived(song, holding, address);
+	return paramInHolding(holding, address, true, true);
 }
 
 std::optional<LaneTarget> lane_exact(::Song& song, const project::ParamAddress& address) {
-	return paramInHolding(ownerOrBackedHolding(song, address), address, true, false);
+	const Holding holding = ownerOrBackedHolding(song, address);
+	(void)adopt_derived(song, holding, address);
+	return paramInHolding(holding, address, true, false);
 }
 
 std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address) {
@@ -641,7 +676,7 @@ std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddres
 		return std::nullopt;
 	}
 	if (std::optional<LaneTarget> found = cableIn(owner, address.id, false, address)) {
-		return found;
+		return adopt_derived(song, owner, address) ? cableIn(owner, address.id, false, address) : found;
 	}
 	const std::optional<LaneTarget> made = cableIn(owner, address.id, true, address);
 	if (!made) {

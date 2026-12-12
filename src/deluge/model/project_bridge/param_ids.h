@@ -107,6 +107,13 @@ targetOf(OwnerPlugin owner, deluge::modulation::params::Kind kind, int32_t index
 /// @return The packed cable word.
 [[nodiscard]] uint32_t cableWordOf(deluge::plugin::ParamId depth);
 
+/// @brief cableDepthIdOf for a cable a set's list names by its word: the project::CableDepthOf the model's baseline
+///        functions are handed.
+[[nodiscard]] deluge::plugin::ParamId depthOfCableWord(deluge::plugin::ParamId cable);
+
+/// @brief cableWordOf as the id a set's list names the cable by: the inverse of depthOfCableWord.
+[[nodiscard]] deluge::plugin::ParamId cableWordIdOf(deluge::plugin::ParamId depth);
+
 /// @brief The address space a @p kind collection's ids are in: an engine's table for a sound's or a global
 /// effectable's params and a patch cable's depth, else the host's own (expression, MIDI CC).
 ///

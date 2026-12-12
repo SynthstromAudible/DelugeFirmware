@@ -7,6 +7,7 @@
 // clang-format off
 /// | node | legacy item | legacy context menu | `DescriptorId` |
 /// |---|---|---|---|
+/// | `kResetParamValues` | #5425's `menu_item::ResetParamValues` (upstream PR 5425 at 9bdd98940) | `context_menu::reset_param_values` | `ResetParamValues` |
 /// | `reset_flash` .. `reset_all` | `reset_settings::Reset` (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`) | `context_menu::resetSettings` | `ResetFlash` .. `ResetAll` |
 /// | `audio_source_selector` | `audio_clip::AudioSourceSelector` (`origin/main:src/deluge/gui/menu_item/audio_clip/audio_source_selector.h`) | `context_menu::audioInputSelector` | `AudioSource` |
 // clang-format on
@@ -41,7 +42,10 @@ class ContextMenuItem final : public CustomItem {
 public:
 	/// @param descriptor_id The `context_menu::DescriptorId` this item opens, as the plain
 	///                      `uint16_t` a `SceneId` carries.
-	explicit ContextMenuItem(uint16_t descriptor_id) : descriptor_id_{descriptor_id} {}
+	/// @param from_list     Whether a press on its row opens the context menu over the list (`opens_from_list`),
+	///                      rather than entering the item first, as legacy's Reset Settings items do.
+	constexpr explicit ContextMenuItem(uint16_t descriptor_id, bool from_list = false) noexcept
+	    : descriptor_id_{descriptor_id}, from_list_{from_list} {}
 
 	/// @brief The page's title, the node's: the whole of what its page shows.
 	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
@@ -53,6 +57,7 @@ public:
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
+	[[nodiscard]] bool opens_from_list() const override { return from_list_; }
 
 	/// @brief Which descriptor this item opens. Exposed so a spec can assert the item-to-descriptor
 	///        mapping by identity rather than re-deriving it.
@@ -60,6 +65,7 @@ public:
 
 private:
 	uint16_t descriptor_id_;
+	bool from_list_;
 };
 
 /// @name The six instances, one per `context_menu::DescriptorId`.
@@ -73,6 +79,8 @@ inline const ContextMenuItem kResetMidiFollowItem{2};        ///< `DescriptorId:
 inline const ContextMenuItem kResetMidiDevicesItem{3};       ///< `DescriptorId::ResetMidiDevices`
 inline const ContextMenuItem kResetAllItem{4};               ///< `DescriptorId::ResetAll`
 inline const ContextMenuItem kAudioSourceItem{5};            ///< `DescriptorId::AudioSource`
+/// `DescriptorId::ResetParamValues`, opened over the Actions list (#5425's `shouldEnterSubmenu() == false`)
+inline constinit const ContextMenuItem kResetParamValuesItem{20, true};
 
 /// `AudioInputSelector::getOptions` (`gui/context_menu/audio_input_selector.cpp`), in its own order: the audio
 /// source page's nine options, which `context_menu_scene.cpp`'s descriptor lists and the menu dump names.

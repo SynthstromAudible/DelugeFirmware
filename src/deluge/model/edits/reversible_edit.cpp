@@ -107,6 +107,12 @@ Error apply(Context& ctx, ReversibleEdit& edit, Action* step) {
 Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** step) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
+	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+		if (step != nullptr) {
+			*step = nullptr;
+		}
+		return Error::UNSPECIFIED; // refused before asking for a step, which would drop what there is to redo
+	}
 	const Action* const newest = actionLogger.firstAction[BEFORE];
 	if (!opening.owner && opening.join_same_scope_only && newest != nullptr && newest->type == opening.type) {
 		const std::optional<MergeKey> key = edit.merge_key();

@@ -357,6 +357,11 @@ bool RecordingWrites::delete_automation(const project::ParamAddress& address) {
 	return accept;
 }
 
+bool RecordingWrites::reset_param_values(const project::OwnerKey& set) {
+	resets.push_back(set);
+	return accept;
+}
+
 bool RecordingWrites::write_text(const Target& target, const Addresses& where, std::string_view text) {
 	gestures.push_back({.kind = Gesture::Kind::TEXT, .target = target, .where = where, .text = std::string{text}});
 	if (order != nullptr) {

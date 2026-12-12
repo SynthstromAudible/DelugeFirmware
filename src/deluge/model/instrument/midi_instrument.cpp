@@ -32,8 +32,10 @@
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
+#include "model/preset_rebase.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
@@ -52,6 +54,7 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <string>
 #include <string_view>
 
 int16_t lastNoteOffOrder = 1;
@@ -462,8 +465,38 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		writer.writeOpeningTagEnd();
 	}
 
+	if (clipForSavingOutputOnly != nullptr) {
+		writePresetCcValues(writer, *clipForSavingOutputOnly, *song);
+	}
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);
 	return true;
+}
+
+void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const Song& song) const {
+	MIDIParamCollection* ccs = clip.paramManager.getMIDIParamCollection();
+	const std::vector<deluge::project::DocMidiParam> held =
+	    ccs != nullptr ? deluge::bridge::toDocMidiParams(*ccs, deluge::bridge::CopyFrame::UNOWNED)
+	                   : std::vector<deluge::project::DocMidiParam>{};
+	const std::optional<deluge::project::OwnerId> owner = deluge::bridge::baselineOwnerOf(*this);
+	// A preset records what it writes of the track, which its save makes the baselines
+	const deluge::save::WrittenScope written{writer, clip.paramManager, {}};
+	writer.writeOpeningTagBeginning("presetMidiValues");
+	for (uint8_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
+		// The clip's value, or the track's for a CC the clip lacks, which a clip lacking it then gains (#5425's)
+		const auto lane = std::ranges::find(held, cc, &deluge::project::DocMidiParam::cc);
+		const bool holds = lane != held.end();
+		const int32_t value = holds   ? deluge::project::base_value(deluge::project::kUnownedBaseline, lane->param)
+		                      : owner ? song.project.baselines.cc(*owner, cc)
+		                              : 0;
+		if (holds || value != 0) {
+			deluge::save::record_cc(writer, cc, value);
+		}
+		if (value != 0) {
+			const std::string name = "p" + std::to_string(cc);
+			writer.writeAttribute(name.c_str(), value);
+		}
+	}
+	writer.closeTag();
 }
 
 void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFileNameToPresetOrSong) {

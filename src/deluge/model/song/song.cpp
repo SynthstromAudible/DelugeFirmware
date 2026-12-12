@@ -385,6 +385,8 @@ Song::~Song() {
 #include "model/topology/render_walk.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
+#include "project/baselines.h"
+#include "project/param_layers.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -405,6 +407,30 @@ Clip* Song::getCurrentClip() {
 }
 
 // It's not super clear to me why this isn't done as part of the constructor.
+void Song::bindSongParamStore() {
+	UnpatchedParamSet* unpatchedEngine = paramManager.getUnpatchedParamSet();
+	std::optional<deluge::project::DocParamSet>& songSlot =
+	    deluge::bridge::globalEffectableStoreOf(project.master_params);
+	if (!songSlot) {
+		songSlot = deluge::bridge::toDocParamSet(*unpatchedEngine);
+	}
+	deluge::project::DocParamSet& store = *songSlot;
+#if ALPHA_OR_BETA_VERSION
+	if (static_cast<int32_t>(store.params.size()) != unpatchedEngine->getNumParams()) {
+		FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
+	}
+#endif
+	unpatchedEngine->bindDomStoreExternal(&store); // idempotent if the <songParams> path already bound it
+}
+
+void Song::takeSongBaselines() {
+	bindSongParamStore();
+	deluge::project::take_song_baselines(project);
+	UnpatchedParamSet& set = *paramManager.getUnpatchedParamSet();
+	set.setBaselineOwner(&project.baselines, deluge::project::OwnerId::song());
+	deluge::modulation::markLanesChanged(set);
+}
+
 void Song::setupDefault() {
 	runtimeView.inClipMinderViewOnLoad = true;
 
@@ -442,6 +468,7 @@ void Song::setupDefault() {
 	project.scale.key.modeNotes = deluge::music::presetScaleNotes[whichScale];
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
+	takeSongBaselines();
 }
 
 /// Report a splice of this song's output or hibernation list to the structural-edit probe. Every splice runs inside an
@@ -1141,7 +1168,7 @@ void Song::writeToFile(Serializer& writer) {
 	    writer.writesLayers() ? deluge::serialization::kReleaseShortString.data() : "4.1.0-alpha");
 	if (writer.writesLayers()) {
 		// The song's lanes are offsets from its tracks' baselines, which a load reads as such (bridge::loadSong)
-		writer.writeAttribute("paramLayers", 1);
+		writer.writeAttribute("paramLayers", 2);
 	}
 
 	writer.writeAttribute("previewNumPads", 144);
@@ -1230,9 +1257,16 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeOpeningTagBeginning("songParams");
 	if (const std::optional<deluge::project::DocParamSet>& songStore =
 	        deluge::bridge::globalEffectableStoreOf(project.master_params)) {
-		deluge::bridge::serializeGlobalEffectableParamAttributes(*songStore, writer, true, valuesForOverride);
+		// The song's baselines are not saved (a load takes them again): each lane is written as its value
+		deluge::project::DocParamSet values = *songStore;
+		for (std::size_t i = 0; i < values.params.size(); i++) {
+			const deluge::plugin::ParamId id{values.first.value + static_cast<uint32_t>(i)};
+			values.params[i].clip_offset = deluge::project::add_saturating(
+			    values.params[i].clip_offset, int64_t{project.baselines.param(deluge::project::OwnerId::song(), id)});
+		}
+		deluge::bridge::serializeGlobalEffectableParamAttributes(values, writer, true, valuesForOverride);
 		writer.writeOpeningTagEnd();
-		deluge::bridge::serializeGlobalEffectableParamTags(*songStore, writer, true, valuesForOverride);
+		deluge::bridge::serializeGlobalEffectableParamTags(values, writer, true, valuesForOverride);
 	}
 	else {
 		deluge::model::writeGlobalParamAttributes(writer, &paramManager, true, valuesForOverride);
@@ -2312,21 +2346,7 @@ loadOutput:
 	// and save reads it directly. The <songParams> read path above already created and bound the store; this handles
 	// the file-had-no-<songParams> case (seed from the engine defaults, then bind). The engine holds no node data to
 	// move; reads and edits land in the store directly.
-	{
-		UnpatchedParamSet* unpatchedEngine = paramManager.getUnpatchedParamSet();
-		std::optional<deluge::project::DocParamSet>& songSlot =
-		    deluge::bridge::globalEffectableStoreOf(project.master_params);
-		if (!songSlot) {
-			songSlot = deluge::bridge::toDocParamSet(*unpatchedEngine);
-		}
-		deluge::project::DocParamSet& store = *songSlot;
-#if ALPHA_OR_BETA_VERSION
-		if (static_cast<int32_t>(store.params.size()) != unpatchedEngine->getNumParams()) {
-			FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
-		}
-#endif
-		unpatchedEngine->bindDomStoreExternal(&store); // idempotent if the <songParams> path already bound it
-	}
+	bindSongParamStore();
 
 	// Bind each instrument clip's automation node storage to DOM-owned DocParamSets, like the audio-clip and
 	// song-global bindings above. setupPatchingForAllParamManagers has finalized every instrument clip's param manager

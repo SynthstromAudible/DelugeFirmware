@@ -169,6 +169,10 @@ public:
 		baselines_ = baselines;
 		baselineOwner_ = owner;
 	}
+	/// @brief The baselines this collection's lanes are offsets from, or null (baseline 0).
+	[[nodiscard]] const deluge::project::Baselines* baselineTable() const { return baselines_; }
+	/// @brief The owner whose baselines those are (meaningless while baselineTable() is null).
+	[[nodiscard]] const deluge::project::OwnerId& baselineOwner() const { return baselineOwner_; }
 	/// @brief Whether this collection's lanes are offsets from @p owner's baselines in @p baselines.
 	[[nodiscard]] bool hasBaselineOwner(const deluge::project::Baselines* baselines,
 	                                    const deluge::project::OwnerId& owner) const {

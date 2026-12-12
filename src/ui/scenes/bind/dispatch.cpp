@@ -330,6 +330,38 @@ std::optional<project::SettingAddress> setting_address(const Target& target, con
 	return std::nullopt;
 }
 
+std::optional<project::OwnerKey> param_set(const Addresses& where) {
+	using project::OwnerId;
+	if (where.slot) {
+		if (!where.clip) {
+			return std::nullopt;
+		}
+		const OwnerId owner = where.slot->kind == project::SlotAddress::Kind::DRUM
+		                          ? OwnerId::drum(where.slot->id)
+		                          : OwnerId::instrument(where.slot->id);
+		return project::OwnerKey{.owner = owner, .clip_id = where.clip->clip_id};
+	}
+	if (where.chain) {
+		switch (where.chain_owner) {
+		case ChainOwner::Song:
+			return project::OwnerKey{.owner = OwnerId::song(), .clip_id = std::nullopt};
+		case ChainOwner::Kit:
+			return where.clip ? std::optional{project::OwnerKey{.owner = OwnerId::instrument(where.chain->id),
+			                                                    .clip_id = where.clip->clip_id}}
+			                  : std::nullopt;
+		case ChainOwner::AudioTrack:
+			return where.clip ? std::optional{project::OwnerKey{.owner = OwnerId::clip(where.clip->clip_id),
+			                                                    .clip_id = std::nullopt}}
+			                  : std::nullopt;
+		}
+		return std::nullopt;
+	}
+	if (where.track && where.clip) {
+		return project::OwnerKey{.owner = OwnerId::instrument(where.track->output_id), .clip_id = where.clip->clip_id};
+	}
+	return std::nullopt;
+}
+
 std::optional<project::ParamAddress> param_address(const Target& target, const Addresses& where) {
 	using project::OwnerId;
 	if (target.kind != Target::Kind::PARAM && !(target.kind == Target::Kind::CABLE && where.slot)) {

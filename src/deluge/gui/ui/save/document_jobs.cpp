@@ -7,6 +7,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/preset_rebase.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
@@ -31,14 +32,30 @@ namespace {
 	return true;
 }
 
-/// @brief The end of a preset's save once its document is on the card.
-void preset_saved() {
+/// @brief The end of a preset's save once its document is on the card: the values it wrote become its owners'
+/// baselines, and a refusal is shown after "preset saved", the file being saved whatever happens to them (#5425's).
+void preset_saved(const DocumentJob& job) {
+	const Error error = job.written ? deluge::model::rebase_to_preset(*currentSong, *job.written) : Error::NONE;
 	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
+	if (error != Error::NONE) {
+		display->displayError(error);
+	}
 }
+
+/// @brief While it lives, the shared serialiser records what @p job's preset writes (save::WrittenValues).
+class RecordingWrites {
+public:
+	explicit RecordingWrites(DocumentJob& job) { smSerializer.setWrittenValues(&job.written.emplace()); }
+	~RecordingWrites() { smSerializer.setWrittenValues(nullptr); }
+	RecordingWrites(const RecordingWrites&) = delete;
+	RecordingWrites& operator=(const RecordingWrites&) = delete;
+	RecordingWrites(RecordingWrites&&) = delete;
+	RecordingWrites& operator=(RecordingWrites&&) = delete;
+};
 
 } // namespace
 
-bool serialize(const DocumentJob& job) {
+bool serialize(DocumentJob& job) {
 	// The shared serialiser: the model's writers take none and reach it themselves.
 	switch (job.kind) {
 	case DocumentKind::Pattern:
@@ -56,13 +73,19 @@ bool serialize(const DocumentJob& job) {
 		if (job.instrument == nullptr) {
 			return false;
 		}
-		job.instrument->writeToFile(job.clip, currentSong);
+		{
+			const RecordingWrites recording{job};
+			job.instrument->writeToFile(job.clip, currentSong);
+		}
 		return true;
 	case DocumentKind::KitRow:
 		if (job.drum == nullptr) {
 			return false;
 		}
-		job.drum->writeToFileAsInstrument(false, job.params);
+		{
+			const RecordingWrites recording{job};
+			job.drum->writeToFileAsInstrument(false, job.params);
+		}
 		return true;
 	}
 	return false;
@@ -108,7 +131,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 			job.instrument->setDirPath(request.dirPath);
 			job.instrument->mightExistOnCard = true;
 		}
-		preset_saved();
+		preset_saved(job);
 		return;
 	case DocumentKind::KitRow:
 		if (job.drum != nullptr) {
@@ -116,7 +139,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 			                              deluge::serialization::Value::makeScalar(std::string{request.enteredText}));
 			job.drum->set_path(request.dirPath);
 		}
-		preset_saved();
+		preset_saved(job);
 		return;
 	}
 }

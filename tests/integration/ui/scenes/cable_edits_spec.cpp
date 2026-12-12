@@ -3,11 +3,13 @@
 // record and is not an undo step, as legacy's polarity switch is not; a full cable set refuses a new cable; and the
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
@@ -23,25 +25,30 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/param_address.h"
 #include "support/cable_invariant.h"
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;
@@ -127,6 +134,45 @@ std::vector<uint32_t> listed(const PatchCableSet& set) {
 		ids.push_back(deluge::bridge::cable_depth(record.source, record.target).value);
 	}
 	return ids;
+}
+
+/// Give @p f's synth the route from @p source to @p destination at @p amount (and @p polarity) as its baseline, and
+/// follow it as the publish point does.
+void set_route(spec::SongFixture& f, PatchSource source, int32_t destination, int32_t amount, Polarity polarity) {
+	const OwnerId owner = OwnerId::instrument(*f.instrument->id());
+	f.song->project.baselines.by_owner[owner].routes[deluge::bridge::cable_depth(source, just(destination))] =
+	    deluge::project::RouteBaseline{.amount = amount, .polarity = static_cast<uint8_t>(polarity)};
+	deluge::model::follow_baselines(*f.song, owner);
+	deluge::modulation::followPendingStructure(*f.song).finish();
+}
+
+/// The clip offset of @p f's clip's model lane of the cable from @p source to @p destination, or nullopt.
+std::optional<int64_t> model_offset(const spec::SongFixture& f, PatchSource source, int32_t destination) {
+	const deluge::project::DocParamManager* set =
+	    f.song->project.backed_params.find(OwnerId::instrument(*f.instrument->id()), f.clip->id());
+	if (set == nullptr) {
+		return std::nullopt;
+	}
+	const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(source, just(destination));
+	for (const deluge::project::DocCableDepth& lane : set->cable_depths) {
+		if (lane.depth == depth) {
+			return lane.amount.clip_offset;
+		}
+	}
+	return std::nullopt;
+}
+
+/// The strength the render is handed for @p set's cable from @p source to @p destination once @p song is handed to it,
+/// as a load hands it: its published offset over its published baseline.
+std::optional<int64_t> published_strength(Song& song, PatchCableSet& set, PatchSource source, int32_t destination) {
+	(void)deluge::modulation::publishSongLanes(song);
+	const deluge::modulation::LaneSnapshot* published = set.published();
+	if (published == nullptr) {
+		return std::nullopt;
+	}
+	const int32_t key = PatchCableSet::getParamId(just(destination), source);
+	const std::optional<int64_t> offset = published->clip_offset(key);
+	return offset ? std::optional{*offset + published->frame(key).baseline} : std::nullopt;
 }
 
 Polarity other_than(Polarity polarity) {
@@ -433,6 +479,151 @@ describe cable_edits("a patch cable set by its address", ${
 			expect(deluge::edits::apply(ctx, add)).to_equal(Error::UNSPECIFIED);
 			expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		}
+	});
+
+	it("plays its owner's route though the clip lacks it, with the route's polarity", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
+		expect(compiled(cables_of(f))).to_contain(depth);
+		expect(listed(cables_of(f))).not_().to_contain(depth);
+		PatchCable* derived = engine_cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE);
+		expect(derived).not_().to_be_null();
+		if (derived != nullptr) {
+			expect(derived->polarity).to_equal(Polarity::Unipolar);
+			expect(cableValueForTest(cables_of(f), *derived)).to_equal(0x20000000);
+		}
+		expect(model_offset(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE)).to_equal(std::optional<int64_t>{});
+	});
+
+	it("lists its owner's route in the menu though the clip lacks it, with the route's polarity", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
+		std::vector<std::pair<uint32_t, Polarity>> menu;
+		for (const auto& listed_cable : deluge::gui::shell_host::sound_facts().cables(owner_of(f))) {
+			menu.emplace_back(listed_cable.depth.value, listed_cable.polarity);
+		}
+		expect(menu).to_contain(std::pair{depth, Polarity::Unipolar});
+	});
+
+	it("stops playing its owner's route when the route goes to 0", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0, Polarity::Unipolar);
+		expect(engine_cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE)).to_be_null();
+	});
+
+	it("saves no route the clip lacks, and plays it again after a load", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		const std::string json = spec::saved_json(*f.song);
+		Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		SoundInstrument* synth = spec::first_synth(*again);
+		InstrumentClip* clip = synth != nullptr ? static_cast<InstrumentClip*>(synth->getActiveClip()) : nullptr;
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		PatchCableSet& set = *clip->paramManager.getPatchCableSet();
+		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
+		expect(compiled(set)).to_contain(depth);
+		expect(listed(set)).not_().to_contain(depth);
+		const uint8_t index = set.getPatchCableIndex(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE));
+		expect(index).not_().to_equal(uint8_t{255});
+		if (index != 255) {
+			expect(set.patchCables[index].polarity).to_equal(Polarity::Unipolar);
+			expect(cableValueForTest(set, set.patchCables[index])).to_equal(0x20000000);
+		}
+	});
+
+	it("makes a route the clip lacks its own when its strength is edited, keeping the route's polarity", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		deluge::edits::SetPatchCable edit{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000,
+		                                  Polarity::Bipolar};
+		expect(apply(f, edit)).to_equal(Error::NONE);
+		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
+		expect(listed(cables_of(f))).to_contain(depth);
+		expect(model_offset(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE)).to_equal(std::optional<int64_t>{0x10000000});
+		PatchCable* own = engine_cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE);
+		expect(own).not_().to_be_null();
+		if (own != nullptr) {
+			expect(own->polarity).to_equal(Polarity::Unipolar);
+			expect(cableValueForTest(cables_of(f), *own)).to_equal(0x30000000);
+		}
+	});
+
+	it("makes a route the clip lacks its own when a knob writes its strength, and saves what it wrote", _ {
+		for (const auto resolve : {deluge::edits::SetParamValue::Resolve::WRITE, deluge::edits::SetParamValue::Resolve::LEARNED,
+		                           deluge::edits::SetParamValue::Resolve::EXACT}) {
+			spec::SongFixture f = spec::make_synth_song();
+			set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+			deluge::edits::SetParamValue turn{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000, 0, 0,
+			                                  resolve};
+			expect(apply(f, turn)).to_equal(Error::NONE);
+			const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
+			expect(listed(cables_of(f))).to_contain(depth);
+			expect(model_offset(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE))
+			    .to_equal(std::optional<int64_t>{0x10000000});
+			const std::string json = spec::saved_json(*f.song);
+			Song* again = spec::load_song(json, deluge::storage::DocumentFormat::JSON);
+			expect(again).not_().to_be_null();
+			if (again == nullptr) {
+				continue;
+			}
+			SoundInstrument* synth = spec::first_synth(*again);
+			InstrumentClip* clip = synth != nullptr ? static_cast<InstrumentClip*>(synth->getActiveClip()) : nullptr;
+			expect(clip).not_().to_be_null();
+			if (clip == nullptr) {
+				continue;
+			}
+			PatchCableSet& set = *clip->paramManager.getPatchCableSet();
+			expect(listed(set)).to_contain(depth);
+			const uint8_t index = set.getPatchCableIndex(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE));
+			expect(index).not_().to_equal(uint8_t{255});
+			expect(published_strength(*again, set, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE))
+			    .to_equal(std::optional<int64_t>{0x30000000});
+			actionLogger.deleteAllLogs();
+		}
+	});
+
+	it("plays a route the clip made its own at the strength it was saved with, after a load", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
+		deluge::edits::SetPatchCable edit{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000,
+		                                  Polarity::Bipolar};
+		expect(apply(f, edit)).to_equal(Error::NONE);
+		Song* again = spec::load_song(spec::saved_json(*f.song), deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		SoundInstrument* synth = again != nullptr ? spec::first_synth(*again) : nullptr;
+		InstrumentClip* clip = synth != nullptr ? static_cast<InstrumentClip*>(synth->getActiveClip()) : nullptr;
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		expect(published_strength(*again, *clip->paramManager.getPatchCableSet(), PatchSource::Envelope1,
+		                          params::LOCAL_LPF_RESONANCE))
+		    .to_equal(std::optional<int64_t>{0x30000000});
+	});
+
+	it("keeps a full clip's own cables first, patching no route it has no slot for", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
+			for (int32_t p = 0; cables_of(f).numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
+				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar};
+				(void)apply(f, fill);
+			}
+		}
+		const std::vector<uint32_t> own = listed(cables_of(f));
+		set_route(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ, 0x20000000, Polarity::Unipolar);
+		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
+		expect(engine_cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ)).to_be_null();
+		expect(listed(cables_of(f))).to_equal(own);
 	});
 });
 

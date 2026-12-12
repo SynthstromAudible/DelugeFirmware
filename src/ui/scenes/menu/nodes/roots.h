@@ -125,6 +125,7 @@
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 
+#include <array>
 #include <span>
 
 namespace deluge::ui::scenes::menu {
@@ -279,7 +280,8 @@ inline constexpr Node global_sidechain =
 
 inline constexpr Node drum_name_edit = custom(sid(String::STRING_FOR_RENAME_DRUM), &kEditDrumName);
 
-inline constexpr const Node* kDrumActionsChildren[] = {&drum_name_edit, &sample0_recorder, &sample1_recorder};
+inline constexpr const Node* kDrumActionsChildren[] = {&drum_name_edit, &sample0_recorder, &sample1_recorder,
+                                                       &kResetParamValues};
 inline constexpr Node drum_actions = submenu(sid(String::STRING_FOR_ACTIONS), kDrumActionsChildren);
 
 inline constexpr const Node* kDrumRootChildren[] = {&drum_actions, &sound_master,
@@ -301,7 +303,7 @@ inline constexpr Node root_drum = submenu(sid(String::STRING_FOR_SOUND), kDrumRo
 // ---------------------------------------------------------------------------------------------
 // The MIDI / CV root (`soundEditorRootMenuMIDIOrCV` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
-inline constexpr const Node* kMidiOrCvActionsChildren[] = {&edit_name};
+inline constexpr const Node* kMidiOrCvActionsChildren[] = {&edit_name, &kResetParamValues};
 inline constexpr Node midi_or_cv_actions = submenu(sid(String::STRING_FOR_ACTIONS), kMidiOrCvActionsChildren);
 
 /// `midiDeviceLinkedMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`), a `midi::device_definition::Linked` -- a
@@ -426,7 +428,7 @@ inline constexpr Node root_gate_drum = submenu(sid(String::STRING_FOR_GATE), kNo
 
 inline constexpr Node set_clip_length =
     custom(sid(String::STRING_FOR_SET_CLIP_LENGTH_EQUAL_TO_SAMPLE_LENGTH), &kSetClipLengthItem);
-inline constexpr const Node* kAudioClipActionsChildren[] = {&edit_name, &set_clip_length};
+inline constexpr const Node* kAudioClipActionsChildren[] = {&edit_name, &kResetParamValues, &set_clip_length};
 inline constexpr Node audio_clip_actions = submenu(sid(String::STRING_FOR_ACTIONS), kAudioClipActionsChildren);
 
 inline constexpr Node audio_source_selector =
@@ -592,15 +594,20 @@ inline constexpr const Node* kSongThresholdRecordingChildren[] = {&song_threshol
 inline constexpr Node song_threshold_recording =
     submenu(sid(String::STRING_FOR_THRESHOLD_RECORDING), kSongThresholdRecordingChildren);
 
-inline constexpr const Node* kSongRootChildren[] = {&song_master,           &global_filters,  &global_fx,
-                                                    &swing_interval,        &active_scales,   &song_threshold_recording,
-                                                    &configure_song_macros, &song_midi_learn, &stem_export};
+// #5425's `song_actions_menu`: the song's own Actions, first in its root
+inline constexpr std::array<const Node*, 1> kSongActionsChildren{&kResetParamValues};
+inline constexpr Node kSongActions = submenu(sid(String::STRING_FOR_ACTIONS), kSongActionsChildren);
+
+inline constexpr const Node* kSongRootChildren[] = {
+    &kSongActions,    &song_master,   &global_filters,           &global_fx,
+    &swing_interval,  &active_scales, &song_threshold_recording, &configure_song_macros,
+    &song_midi_learn, &stem_export};
 inline constexpr Node root_song = submenu(sid(String::STRING_FOR_SONG), kSongRootChildren);
 
 // ---------------------------------------------------------------------------------------------
 // The kit global-FX root (`soundEditorRootMenuKitGlobalFX` in `origin/main:src/deluge/gui/ui/menus.cpp`)
 
-inline constexpr const Node* kKitFxActionsChildren[] = {&edit_name, &kit_fx_stem_export};
+inline constexpr const Node* kKitFxActionsChildren[] = {&edit_name, &kResetParamValues, &kit_fx_stem_export};
 inline constexpr Node kit_fx_actions = submenu(sid(String::STRING_FOR_ACTIONS), kKitFxActionsChildren);
 
 // `arpeggiator::KitRate` (main's kit `UNPATCHED_ARP_RATE`, here the kit arp's `arp::param::kRate`), shown only on the

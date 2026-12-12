@@ -11,8 +11,8 @@
 # "the item consumed the press" from "the item let it through and the ascend did nothing". One level
 # down it can, and `after_toggle` is that frame.
 0     snapshot idle                  # SONG root list, cursor on row 0
-100   encoder Select +4
-120   snapshot after_root_turn       # cursor on ACTIVE SCALES (row 4 of kSongRootChildren)
+100   encoder Select +5
+120   snapshot after_root_turn       # cursor on ACTIVE SCALES (row 5 of kSongRootChildren, after #5425's ACTIONS)
 200   button SelectEnc down
 220   button SelectEnc up
 240   snapshot entered               # the checklist, cursor on row 0, every box checked
@@ -26,5 +26,5 @@
 540   snapshot after_toggle_back     # pressed again: the same box is checked again
 600   button Back down
 620   button Back up
-640   snapshot after_back            # ascended to the SONG root list, cursor still on row 4
+640   snapshot after_back            # ascended to the SONG root list, cursor still on row 5
 700   quit

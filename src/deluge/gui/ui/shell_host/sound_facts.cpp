@@ -18,6 +18,9 @@
 #include "storage/multi_range/multisample_range.h"
 
 #include <algorithm>
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -150,9 +153,20 @@ public:
 		if (currentSong == nullptr) {
 			return list;
 		}
-		// The model's list, in edit order: a cable edit shows here before the player follows it
-		for (const deluge::synth::CableRecord& cable :
-		     deluge::edits::cables::records_of(deluge::edits::cables::list_at(*currentSong, owner)).records()) {
+		// The model's list, in edit order: a cable edit shows here before the player follows it. Then the owner's
+		// routes the clip lacks, which it plays: an edit of one makes it the clip's own
+		const std::span<const deluge::project::DocCable> own = deluge::edits::cables::list_at(*currentSong, owner);
+		std::vector<deluge::project::DocCable> shown{own.begin(), own.end()};
+		if (const std::optional<deluge::bridge::SoundCables> sound =
+		        deluge::bridge::sound_cables_at(*currentSong, owner);
+		    sound && sound->set->baselineTable() != nullptr) {
+			for (const deluge::project::DocCable& cable : sound->set->listWithDerived()) {
+				if (!std::ranges::contains(shown, cable.depth, &deluge::project::DocCable::depth)) {
+					shown.push_back(cable);
+				}
+			}
+		}
+		for (const deluge::synth::CableRecord& cable : deluge::edits::cables::records_of(shown).records()) {
 			if (list.count >= list.items.size()) {
 				break;
 			}

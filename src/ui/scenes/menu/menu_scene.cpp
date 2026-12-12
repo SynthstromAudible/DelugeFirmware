@@ -1297,6 +1297,12 @@ Result MenuScene::after_render_navigation() {
 					flip_in_place(*child);
 					repaint = true;
 				}
+				else if (child->kind == Kind::Custom && child->custom->opens_from_list()) {
+					// `shouldEnterSubmenu()` is false and `selectButtonPress` opens a UI: it opens over the list,
+					// which stays focused, and NO_NAVIGATION leaves nothing to ascend when it closes.
+					child->custom->on_focus(ctx_, st_);
+					opened_from_list_ = st_.walk.pending_scene.kind != SceneKind::Null;
+				}
 				else {
 					walk_.enter_child(core(), visit_.session, *child);
 				}
@@ -1435,7 +1441,7 @@ Result MenuScene::after_render_navigation() {
 		(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = st_.walk.pending_scene});
 		pushed_kind_ = st_.walk.pending_scene.kind;
 		st_.walk.pending_scene = SceneId{};
-		st_.walk.go_up_on_resume = true;
+		st_.walk.go_up_on_resume = !std::exchange(opened_from_list_, false);
 		// `sampleBrowser.menuItemHeadingTo = item` (`SoundEditor::maybeGetParentMenu`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)), and `osc::AudioRecorder::menuItemHeadingTo`
 		// (`origin/main:src/deluge/gui/menu_item/osc/audio_recorder.h`) for the recorder half. Legacy writes it on the

@@ -506,12 +506,14 @@ struct RecordingWrites final : WriteSink {
 	};
 	std::vector<WriteRequest> requests;         ///< every write, in order
 	std::vector<project::ParamAddress> deletes; ///< every delete_automation's param, in order
+	std::vector<project::OwnerKey> resets;      ///< every reset_param_values's set, in order
 	std::vector<Gesture>
 	    gestures;      ///< every text, default-input-channel, threshold and sidechain-type request, in order
 	bool accept{true}; ///< what each request answers (set_default_audio_input_channel answers nothing)
 	std::vector<std::string_view>* order{nullptr}; ///< when set, write_text appends "name" to it
 	bool write(const WriteRequest& request) override;
 	bool delete_automation(const project::ParamAddress& address) override;
+	bool reset_param_values(const project::OwnerKey& set) override;
 	bool write_text(const Target& target, const Addresses& where, std::string_view text) override;
 	void set_default_audio_input_channel(int32_t channel) override;
 	void set_song_threshold_recording(int32_t mode) override;

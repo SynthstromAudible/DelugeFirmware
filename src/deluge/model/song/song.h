@@ -197,6 +197,12 @@ public:
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
+	/// @brief Take the song's own params as its baselines (project::take_song_baselines), binding their store first
+	/// where it is not yet, and have the song's set play over them. A load and a new song run it.
+	void takeSongBaselines();
+	/// @brief Bind the song set to its store in `project.master_params`, seeding the store from the engine's defaults
+	/// where the song has none.
+	void bindSongParamStore();
 	void setBPM(float tempoBPM, bool shouldLogAction);
 	void setTempoFromParams(int32_t magnitude, int8_t whichValue, bool shouldLogAction);
 	void deleteSoundsWhichWontSound();

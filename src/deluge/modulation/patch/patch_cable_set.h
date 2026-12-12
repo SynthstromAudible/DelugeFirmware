@@ -85,6 +85,22 @@ public:
 	void markListChanged(uint8_t param);
 	/// @brief Whether the model changed the list since the player last followed it.
 	[[nodiscard]] bool listChanged() const { return listChanged_; }
+	/// @brief The cables the set patches: the list's (the clip's own, in edit order), then its owner's nonzero routes
+	/// the list lacks (derived: the clip plays them though it holds none), in depth-id order, up to kMaxNumPatchCables.
+	[[nodiscard]] std::vector<deluge::project::DocCable> listWithDerived() const;
+	/// @brief Whether the cable from @p from to @p target is derived: the set plays it, its list does not hold it.
+	[[nodiscard]] bool isDerived(PatchSource from, deluge::synth::CableTarget target) const;
+	/// @brief The cable from @p from to @p target joined the list: its derived lane moves into the model's table.
+	void adoptDerivedLane(PatchSource from, deluge::synth::CableTarget target) { (void)laneFor(from, target); }
+	/// @brief @p collection as a cable set, or null when it is none (or null).
+	[[nodiscard]] static PatchCableSet* of(ParamCollection* collection);
+	/// @brief Take the owner's routes again after its baselines or the set's frame changed: each param a derived cable
+	/// was added to, dropped from or changed polarity on is marked (markListChanged()).
+	/// @return The params marked.
+	std::bitset<kNumParamsForPatching> followBaselines();
+	/// @brief The params reached by a cable listWithDerived() and the compiled records disagree on: one the records
+	/// lack, one they hold that the list does not, one whose polarity differs.
+	[[nodiscard]] std::bitset<kNumParamsForPatching> paramsOutOfStep() const;
 	/// @brief Follow the model: rebuild from the list and compile it for @p sound. The publish point calls it, the one
 	/// place cable work reads the engine manager.  [interaction]
 	/// @return The params whose patching to recompute once the new routing is published; the mark is cleared.
@@ -98,7 +114,8 @@ public:
 #endif
 	/// @brief cableList() as records, in edit order: what an edit validates against, an undo record keeps and a
 	/// save writes.
-	[[nodiscard]] deluge::instruments::classic::CableRecords cableRecords() const;
+	/// @param withDerived Also the cables it plays as its owner's routes (see listWithDerived()).
+	[[nodiscard]] deluge::instruments::classic::CableRecords cableRecords(bool withDerived = false) const;
 	/// @brief Make the set's cables (records and runtime cables) those of cableList(), each keeping its depth lane by
 	/// identity. Inside a compile, in the list's order (the compile's input); outside one, the routing indexes the
 	/// cables where they stand, so it only syncs polarities and appends the list's new cables, and a reorder or a
@@ -258,6 +275,11 @@ private:
 	std::vector<deluge::project::DocCable> ownCables_;
 	/// The owner's cable list (the model's), once bound; null until bindCables().
 	std::vector<deluge::project::DocCable>* modelCables_ = nullptr;
+	/// The derived cables followBaselines() last took (see listWithDerived()).
+	std::vector<deluge::project::DocCable> derived_;
+	/// The lanes of the derived cables: the set's own, never the model's (a clip holds only what it changes). Each is
+	/// offset 0 until an edit makes its cable the clip's, which moves the lane into the model's table.
+	std::vector<deluge::project::DocCableDepth> derivedDepths_;
 	/// Set while setupPatching() rebuilds before its compile, which notes the structural edit for both.
 	bool compiling_ = false;
 	bool listChanged_ = false;

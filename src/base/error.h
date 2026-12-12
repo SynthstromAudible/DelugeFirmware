@@ -67,9 +67,10 @@ enum class Error : int32_t {
 	///
 	/// @warning Must not re-request, report a failure, or commit anything on the strength of this result.
 	LISTING_DEFERRED,
+	TooManyPatchCables, ///< a set would patch more cables than a voice can (#5425's)
 };
 
 /// @brief How many `Error` values there are: one past the last.
-inline constexpr std::size_t kErrorCount = std::to_underlying(Error::LISTING_DEFERRED) + 1;
+inline constexpr std::size_t kErrorCount = std::to_underlying(Error::TooManyPatchCables) + 1;
 
 } // namespace deluge

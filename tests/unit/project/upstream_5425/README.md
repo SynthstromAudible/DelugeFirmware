@@ -14,7 +14,8 @@ Each upstream test is in one of these places:
 - **ported**: the spec and leg that port it.
 - **a2**: #5425's layered song strings (the XML format), which plan a2 reads. a2 ported each of these; none is left here.
 - **(b)**: layered editing, after the root-automation flip.
-- **(c)**: Track Link, preset saves and the song baseline, plan (c).
+- **c-i**: preset saves moving the baselines, Reset Param Values and the song's baselines, plan (c)'s first half: the spec and leg that port it.
+- **c-ii**: Track Link, its linked edits, clears and undo, and what a control shows, plan (c)'s second half.
 - **not ported**: the model has no such mechanism, and why.
 
 ## parameter_value_tests.cpp (23)
@@ -48,7 +49,7 @@ Each upstream test is in one of these places:
 | DetachingFullWidthAdjustmentRetainsBothSigns | ported (detaching is rebinding to a baseline of 0): "a clip value past the 33-bit offset range survives detaching and rebinding, either sign" |
 | RebindingToOppositeExtremePreservesUnclampedValue | ported: "moving a clip to the opposite extreme keeps its unclamped value, and a later edit sets it plainly" |
 | AdvancingACurrentValueMatchesFullEvaluation | ported as playback of an overshooting ramp: `lane_play` ticks give what `getValueAtPos` reads, held at the limit: "an overshooting ramp plays as it reads, held at the limit until its line comes back" |
-| RebasedLinkedUndoRestoresTheEffectiveValue | (c): preset saves rebase the baseline |
+| RebasedLinkedUndoRestoresTheEffectiveValue | c-ii: preset saves rebase the baseline |
 
 ## auto_param_tests.cpp (58)
 
@@ -89,10 +90,10 @@ baseline; `AutoParamData` is the lane itself.
 | ClearingBindingActivatesStandaloneValueAndRebasesNodes | ported (`assign_values` onto an unowned lane): "a lane moved off its baseline keeps its nodes' values" |
 | UndoableTrimPreservesPlaybackStateAndSupportsUndoRedo | not ported: trimming is a kernel on a lane value (`param_edit_relative_spec`'s trim legs); play state is the players' |
 | UndoableTrimPreservesFloatInterpolationAndRelativeOffset | not ported: as above |
-| UndoPreservesScalarOvershootAfterLinkedBaselineChange | (c): linked baseline changes |
+| UndoPreservesScalarOvershootAfterLinkedBaselineChange | c-ii: linked baseline changes |
 | ReusingZeroPresetRouteDoesNotChangeDetachedAutomation | not ported: no shared zero-baseline slots; a route's baseline is keyed by its depth id |
 | ReusingAZeroPresetSlotLeavesOtherZeroRoutesBound | not ported: as above |
-| UndoPreservesAutomatedScalarOvershootAndRelativeNodes | (c): linked baseline changes |
+| UndoPreservesAutomatedScalarOvershootAndRelativeNodes | c-ii: linked baseline changes |
 | LayeredStringRoundTripsSaturatedCurveAndScalar | ported (`upstream_layered_string_spec`): "keeps a clip value past 32 bits and each node's offset and interpolation" |
 | LayeredStringUsesNarrowValuesUnlessTheyOverflow | ported (`upstream_layered_string_spec`): "reads a narrow value and a wide one" |
 | LayeredStringReservesRoomForItsNodesAtOnce | ported (`upstream_layered_string_spec`): "holds exactly the nodes it read, room for no more" |
@@ -101,20 +102,20 @@ baseline; `AutoParamData` is the lane itself.
 | LayeredStringDropsNodesPastTheReadLimit | ported (`upstream_layered_string_spec`): "drops nodes at or past the read limit, keeping the clip value and the nodes before" |
 | CloningPreservesUnclampedScalar | ported: "copying a lane keeps a clip value past the 32-bit range" |
 | TempoClockClampsNegativeCurveWithoutDestroyingOffsets | not ported: tempo automation holds absolute tempos here (the spec's choice, #5425's own exception), so no clip value moves the curve below zero |
-| SavingPresetRebasesClipsWithoutChangingScalarOrCurve | (c): preset saves |
+| SavingPresetRebasesClipsWithoutChangingScalarOrCurve | c-i (`preset_rebase_spec`): "the saved clip keeps its values, the others move"; c-i (`preset_baselines_spec`): "the saved clip keeps a value past the range" |
 | TempoUndoAndRedoRestoreCoalescedScalarAndClockWithoutChangingCurve | not ported: tempo's undo is the song's own record, and its curve holds absolute tempos |
 | LayeredStringReadsNoNodesWhenAutomationIsNotRead | ported (`upstream_layered_string_spec`): "reads no nodes with a read limit of zero, only the clip value" |
 | LayeredStringsReadHexDigitsInEitherCase | ported (`upstream_layered_string_spec`): "reads hex digits in either case, and a character that is none is unsupported" |
 | MalformedLayeredStringDoesNotChangeLoadedValue | ported (`upstream_layered_string_spec`): "is unsupported when cut short, of a later version, legacy or wide and cut" |
-| PresetSaveRetainsSerializedValueWhileAutomationAdvances | (c): preset saves |
-| SavingSongDoesNotCaptureOrChangePresetBaseline | (c): preset saves |
+| PresetSaveRetainsSerializedValueWhileAutomationAdvances | c-i (`preset_rebase_spec`): "takes the values the file holds, though automation moved on" |
+| SavingSongDoesNotCaptureOrChangePresetBaseline | c-i (`preset_rebase_spec`): "a song save moves no baseline" |
 | LayeredStringSurvivesCableLoadAndClone | ported (`upstream_layered_string_spec`): "keeps a cable's clip value past 32 bits and its node's offset"; its cable (`upstream_5425_song_spec`, a scene spec): "keeps a cable's wide clip value and its node through a load and a copy" |
-| PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue | (c): preset saves |
+| PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue | c-i (`preset_baselines_spec`): "keeps each owner's values written in any order, the last write of a param winning" |
 | LayeredStringRetainsValuesBeyondEndpointDifferences | ported (`upstream_layered_string_spec`): "keeps a clip value and an offset far past any difference of two 32-bit values" |
 | PackedNodeOffsetsRoundTripAndSaturate | ported (`RelativeParamNode` holds 63 bits where #5425's node holds 56; the limits are the model's): "a node's packed offset holds every value in its 63 bits and saturates at the limits" |
 | LayeredStringStopsAtOffsetsBeyondNodeStorage | ported (`upstream_layered_string_spec`): "ends the curve at an offset past what it holds, keeping the clip value" |
 | ReconcilingLoadedTempoDoesNotShiftSavedScalarOrNodes | ported (`upstream_5425_song_spec`): "keeps a #5425 song's saved tempo while it plays at the root's" and "keeps an automated tempo lane through our own save and load" |
-| LinkedUndoKeepsWhatARebasedBaselineCannotHoldAsAnOffsetShift | (c): preset saves and linked undo |
+| LinkedUndoKeepsWhatARebasedBaselineCannotHoldAsAnOffsetShift | c-ii: preset saves and linked undo |
 
 ## param_manager_tests.cpp (28)
 
@@ -186,20 +187,20 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | DetachedBackupSurvivesPresetDestructionAndRebinding | not ported: `MIDIParamVector` backups and preset pointers; a lane holds its offset, with no preset to free |
 | SaturatedBackupSurvivesOwnerDestructionAndRebinding | not ported: `MIDIParamVector` backups as storage; the wide value through a rebinding is `upstream_parameter_value_spec`'s "a clip value past the 33-bit offset range survives detaching and rebinding, either sign" |
 | LayeredStringSurvivesLoadAndVectorRelocation | ported (`upstream_5425_midi_spec`, a scene spec): "keeps a CC's wide clip value and its node through a load and the CCs made after it" |
-| ControlReadDoesNotCreateMissingCCOrAllocateAutomation | (c): control-value reads of a CC the clip lacks |
-| ControlReadDistinguishesBaselineScalarAndAutomation | (c): control-value reads of each layer (baseline, clip value, playing value) |
+| ControlReadDoesNotCreateMissingCCOrAllocateAutomation | c-ii: control-value reads of a CC the clip lacks |
+| ControlReadDistinguishesBaselineScalarAndAutomation | c-ii: control-value reads of each layer (baseline, clip value, playing value) |
 
 ## parameter_control_value_tests.cpp (7)
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
-| ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage | (c): control-value reads (the baseline under Track Link, else the clip value) |
-| AutomatedControlReadsChoosePresetClipOrLiveValue | (c): control-value reads of an automated param's layers |
+| ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage | c-ii: control-value reads (the baseline under Track Link, else the clip value) |
+| AutomatedControlReadsChoosePresetClipOrLiveValue | c-ii: control-value reads of an automated param's layers |
 | ClipEditPreservesCurveAndLiveInterpolationState | (b): a knob over automation moves the curve with the clip value (the interpolation state it keeps is the players') |
 | ClipEditRetainsUnclampedCurveOvershoot | (b): a knob edit pushing the curve past the range keeps its offsets |
 | PatchCableEditUsesSameScalarOperation | (b): a route's knob edit moves its curve as any param's does |
 | EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection | not ported: `AutoParam`'s read-only view and its node storage, upstream class mechanics |
-| LiveParameterSerializationReportsTheWrittenValue | not ported: we never write #5425's format (the value the write reports feeds preset saves, (c)'s) |
+| LiveParameterSerializationReportsTheWrittenValue | not ported: we never write #5425's format (the value the write reports feeds preset saves; our writers record the value they write, c-i's `preset_rebase_spec`: "takes the values the file holds, though automation moved on") |
 
 ## parameter_io_tests.cpp (14)
 
@@ -224,8 +225,8 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
-| APresetSavesARoutesStrengthAsHeard | (c): a preset save records a route's strength as heard |
-| APresetRecordsADepthRouteOfARouteWithoutStrengthAtZero | (c): a preset save records a depth route of a missing route at 0 |
+| APresetSavesARoutesStrengthAsHeard | c-i (`preset_rebase_spec`): "saves and records a route's strength as heard, past which its layers reach" |
+| APresetRecordsADepthRouteOfARouteWithoutStrengthAtZero | c-i (`preset_rebase_spec`): "records a depth route of a route without strength at 0" |
 | ASongKeepsADepthRouteWhosePrimaryRouteIsMissing | ported (`upstream_5425_song_spec`): "keeps an absent route's depth curves" and "keeps an absent route's depth curve in a clip whose every other cable slot is used" |
 | MidiCurveEditedDuringSaveIsWrittenFromOneCopy | not ported: we never write #5425's format |
 | MidiCCAddedDuringSaveIsCreatedAndEachCCIsWrittenOnce | not ported: we never write #5425's format |
@@ -249,136 +250,136 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
-| LinkedEditCreatesTheRouteInEveryClip | (c): Track Link's linked edit creates and follows routes in every clip |
-| AnEditCreatingARouteInAFullClipShowsTooManyPatchCables | (c): a control's or linked edit's route needs a slot in every clip, or changes nothing |
-| ALinkedEditWithoutASharedStrengthSlotIsTooManyPatchCables | (c): a control's or linked edit's route needs a slot in every clip, or changes nothing |
-| AControlOfAMissingRouteLeavesItToTheLinkedEdit | (c): a control of a route or CC the clip lacks leaves it to the linked edit |
+| LinkedEditCreatesTheRouteInEveryClip | c-ii: Track Link's linked edit creates and follows routes in every clip |
+| AnEditCreatingARouteInAFullClipShowsTooManyPatchCables | c-ii: a control's or linked edit's route needs a slot in every clip, or changes nothing |
+| ALinkedEditWithoutASharedStrengthSlotIsTooManyPatchCables | c-ii: a control's or linked edit's route needs a slot in every clip, or changes nothing |
+| AControlOfAMissingRouteLeavesItToTheLinkedEdit | c-ii: a control of a route or CC the clip lacks leaves it to the linked edit |
 | AnOwnerWithoutKnobParametersLeavesNoCollection | not ported: a model-stack lookup's leftover collection, an engine mechanism |
-| ALinkedEditNeedingAFullClipsSlotChangesNothingButClearingNeedsNone | (c): a control's or linked edit's route needs a slot in every clip, or changes nothing |
-| AnUnchangedSharedValueRestoresARouteAClipLacks | (c): Track Link's linked edit creates and follows routes in every clip |
-| UndoingLinkedEditsLeavesNoRoutesInBackups | (c): undo and redo of Track Link's linked edits and clears |
-| EachUndoAndRedoRestoresThePolaritiesItsDeletionLeft | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingALinkedClearRestoresTheDeletedPolarities | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingALinkedClearDoesntGiveTheRouteToAClipWhichLackedIt | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingALinkedClearSucceedsWhenAClipWhichLackedTheRouteIsFull | (c): undo and redo of Track Link's linked edits and clears |
-| RestoringAMissingRouteAtAnUnchangedStrengthIsUndoable | (c): undo and redo of Track Link's linked edits and clears |
-| SavingAPresetWithoutARouteRemovesItFromBackups | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| SavingAPresetWhichReplacesARouteFitsAFullClip | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| SavingAPresetWhoseRouteAFullClipLacksIsTooManyPatchCables | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| UndoingALinkedClearAfterItsBaselineSlotWasReused | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingAStrengthChangeThroughZeroRestoresPolarities | (c): undo and redo of Track Link's linked edits and clears |
-| RestoringARouteAtAnUnchangedStrengthUpdatesTheActiveClip | (c): a linked edit or its undo recreating a route updates the active clip |
-| SavingAPresetWhichZeroesARouteAndAddsAnotherFitsAFullClip | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| SavingARouteAtItsUnchangedStrengthGivesItToAClipWhichLacksIt | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| RedoAfterAnUndoWithoutMemoryForASnapshotRestoresTheRoute | (c): undo and redo of Track Link's linked edits and clears |
-| RestoringAPolarityUpdatesTheActiveClip | (c): a linked edit or its undo recreating a route updates the active clip |
-| AMidiPresetSaveWithoutMemoryChangesNoBaseline | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| UndoingAnActionWhichSwappedRoutesInAFullClip | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingALinkedClearRebindsARouteWhichKeptItsOffset | (c): undo and redo of Track Link's linked edits and clears |
-| UndoWithoutMemoryForANoteStillDeletesACreatedRoute | (c): undo and redo of Track Link's linked edits and clears |
+| ALinkedEditNeedingAFullClipsSlotChangesNothingButClearingNeedsNone | c-ii: a control's or linked edit's route needs a slot in every clip, or changes nothing |
+| AnUnchangedSharedValueRestoresARouteAClipLacks | c-ii: Track Link's linked edit creates and follows routes in every clip |
+| UndoingLinkedEditsLeavesNoRoutesInBackups | c-ii: undo and redo of Track Link's linked edits and clears |
+| EachUndoAndRedoRestoresThePolaritiesItsDeletionLeft | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingALinkedClearRestoresTheDeletedPolarities | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingALinkedClearDoesntGiveTheRouteToAClipWhichLackedIt | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingALinkedClearSucceedsWhenAClipWhichLackedTheRouteIsFull | c-ii: undo and redo of Track Link's linked edits and clears |
+| RestoringAMissingRouteAtAnUnchangedStrengthIsUndoable | c-ii: undo and redo of Track Link's linked edits and clears |
+| SavingAPresetWithoutARouteRemovesItFromBackups | c-i (`preset_baselines_spec`): "drops a cable at offset 0 whose route the save clears, and keeps an automated one" (every backed set of the owner, a backup's too); "erases a route not written, or written at 0" |
+| SavingAPresetWhichReplacesARouteFitsAFullClip | c-i (`preset_baselines_spec`): "a route replaced fits a full clip" |
+| SavingAPresetWhoseRouteAFullClipLacksIsTooManyPatchCables | c-i (`preset_rebase_spec`): "a route a full clip lacks refuses with nothing changed, the file saved"; c-i (`preset_baselines_spec`): "refuses a route a full clip lacks, changing nothing" |
+| UndoingALinkedClearAfterItsBaselineSlotWasReused | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingAStrengthChangeThroughZeroRestoresPolarities | c-ii: undo and redo of Track Link's linked edits and clears |
+| RestoringARouteAtAnUnchangedStrengthUpdatesTheActiveClip | c-ii: a linked edit or its undo recreating a route updates the active clip |
+| SavingAPresetWhichZeroesARouteAndAddsAnotherFitsAFullClip | c-i (`preset_baselines_spec`): "a route zeroed frees a full clip's slot for a route added" |
+| SavingARouteAtItsUnchangedStrengthGivesItToAClipWhichLacksIt | c-i (`preset_rebase_spec`), by its effect (a clip lacking a route plays its owner's): "a reset clip plays a route with the polarity the preset saved"; c-i (`cable_edits_spec`): "plays its owner's route though the clip lacks it, with the route's polarity" |
+| RedoAfterAnUndoWithoutMemoryForASnapshotRestoresTheRoute | c-ii: undo and redo of Track Link's linked edits and clears |
+| RestoringAPolarityUpdatesTheActiveClip | c-ii: a linked edit or its undo recreating a route updates the active clip |
+| AMidiPresetSaveWithoutMemoryChangesNoBaseline | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| UndoingAnActionWhichSwappedRoutesInAFullClip | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingALinkedClearRebindsARouteWhichKeptItsOffset | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoWithoutMemoryForANoteStillDeletesACreatedRoute | c-ii: undo and redo of Track Link's linked edits and clears |
 | AMidiCcLoadsAtItsClipValueSoItsFirstValueIsSent | ported (`upstream_5425_midi_spec`): "sends each automated CC at the first play after a load"; its start that cannot send: "keeps the first-play send for a start that cannot send" |
-| AMidiPresetSaveWithoutMemoryForACcGivesItToNoClip | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| AMidiPresetSaveOfSeveralCcsWithoutMemoryGivesAClipNone | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory | (c): a linked edit, clear or recall changes every clip or none |
+| AMidiPresetSaveWithoutMemoryForACcGivesItToNoClip | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| AMidiPresetSaveOfSeveralCcsWithoutMemoryGivesAClipNone | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory | c-ii: a linked edit, clear or recall changes every clip or none |
 | AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| ALinkedEditWithoutMemoryToPatchARouteKeepsEachClipsPatching | (c): a linked edit, clear or recall changes every clip or none |
-| SavingAPresetGivesACreatedRouteTheSavedPolarity | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| ARouteAClipCreatesFollowsTheBaselineOnlyWithTrackLink | (c): Track Link's linked edit creates and follows routes in every clip |
-| RecallingALinkedRouteRestoresItAtItsFullStrength | (c): Track Link's linked edit creates and follows routes in every clip |
-| UndoingARouteSwapWithAFullBaselineTable | (c): undo and redo of Track Link's linked edits and clears |
-| ClearingARouteWithoutABaselineSlotNeedsNone | (c): a control's or linked edit's route needs a slot in every clip, or changes nothing |
-| SavingAnInheritedMidiCCGivesItToClipsLackingIt | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
-| RedoingAResetRecreatesARouteAtItsBaseline | (c): Reset Param Values |
-| ResettingWithoutMemoryForTheBaselinesChangesNothing | (c): Reset Param Values |
-| ResettingToBaselinesTakenLateIsRefused | (c): Reset Param Values |
-| ACloneTakesWhetherItsBaselinesMayBeLate | (c): Reset Param Values |
-| UndoingALinkedEditAfterAFailedBindRestoresTheClipValue | (c): undo and redo of Track Link's linked edits and clears |
-| APresetSaveAllowsResettingToBaselinesTakenLate | (c): Reset Param Values |
-| UndoingAResetWithoutMemoryRemovesTheRouteOrFails | (c): Reset Param Values |
-| UndoingAResetWithoutMemoryRestoresADeletedRouteOrFails | (c): Reset Param Values |
-| UndoingAResetWithoutASlotForADeletedRouteIsRefused | (c): Reset Param Values |
-| UndoingAResetWhichExchangedRoutesInAFullClip | (c): Reset Param Values |
-| RedoingAResetWithoutMemoryDeletesTheRouteOrFails | (c): Reset Param Values |
-| RedoingAResetWithoutASlotForTheRouteIsRefused | (c): Reset Param Values |
-| TemplateRoutesMustAllFitInEveryLinkedClip | (c): a sound template sets its routes through linked edits, in every clip or none |
-| TemplateRoutesMustAllHaveSharedStrengthSlots | (c): a sound template sets its routes through linked edits, in every clip or none |
+| ALinkedEditWithoutMemoryToPatchARouteKeepsEachClipsPatching | c-ii: a linked edit, clear or recall changes every clip or none |
+| SavingAPresetGivesACreatedRouteTheSavedPolarity | c-i (`preset_baselines_spec`): "a route keeps the polarity written"; c-i (`preset_rebase_spec`): "a reset clip plays a route with the polarity the preset saved" |
+| ARouteAClipCreatesFollowsTheBaselineOnlyWithTrackLink | c-ii: Track Link's linked edit creates and follows routes in every clip |
+| RecallingALinkedRouteRestoresItAtItsFullStrength | c-ii: Track Link's linked edit creates and follows routes in every clip |
+| UndoingARouteSwapWithAFullBaselineTable | c-ii: undo and redo of Track Link's linked edits and clears |
+| ClearingARouteWithoutABaselineSlotNeedsNone | c-ii: a control's or linked edit's route needs a slot in every clip, or changes nothing |
+| SavingAnInheritedMidiCCGivesItToClipsLackingIt | c-i (`preset_baselines_spec`): "gives each clip lacking a saved CC its entry at offset 0"; c-i (`preset_rebase_spec`): "a MIDI preset's CCs become the track's, and a clip lacking one gains it" |
+| RedoingAResetRecreatesARouteAtItsBaseline | c-i (`reset_param_values_spec`): "undoes to the values and a removed cable with its polarity, and redoes the reset"; by its effect (a reset creates no route: the clip plays its owner's at its baseline), c-i (`preset_rebase_spec`): "a reset clip plays a route with the polarity the preset saved" |
+| ResettingWithoutMemoryForTheBaselinesChangesNothing | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| ResettingToBaselinesTakenLateIsRefused | not ported: "baselines taken late" is #5425's state after a bind fails for memory; the model takes every owner's baselines at the load and has no late ones |
+| ACloneTakesWhetherItsBaselinesMayBeLate | not ported: "baselines taken late" is #5425's state after a bind fails for memory; the model takes every owner's baselines at the load and has no late ones |
+| UndoingALinkedEditAfterAFailedBindRestoresTheClipValue | c-ii: undo and redo of Track Link's linked edits and clears |
+| APresetSaveAllowsResettingToBaselinesTakenLate | not ported: "baselines taken late" is #5425's state after a bind fails for memory; the model takes every owner's baselines at the load and has no late ones |
+| UndoingAResetWithoutMemoryRemovesTheRouteOrFails | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| UndoingAResetWithoutMemoryRestoresADeletedRouteOrFails | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| UndoingAResetWithoutASlotForADeletedRouteIsRefused | not ported: the model's undo restores the set whole, its cables with it, needing no slot |
+| UndoingAResetWhichExchangedRoutesInAFullClip | c-i (`reset_param_values_spec`), by its effect (undo restores the set whole, its cables with it): "undoes to the values and a removed cable with its polarity, and redoes the reset" |
+| RedoingAResetWithoutMemoryDeletesTheRouteOrFails | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| RedoingAResetWithoutASlotForTheRouteIsRefused | not ported: a reset creates no route in the model (a clip plays its owner's routes without holding them), so its redo needs no slot |
+| TemplateRoutesMustAllFitInEveryLinkedClip | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| TemplateRoutesMustAllHaveSharedStrengthSlots | c-ii: a sound template sets its routes through linked edits, in every clip or none |
 | WritingZeroOverTheWholeLoopReportsTheRouteGone | (b): automation editor writes, recording, pasting and trimming over the clip value |
 | RecordingIntoAShortLoopLeavesOtherRoutes | (b): automation editor writes, recording, pasting and trimming over the clip value |
 | PastingACurvePastTheRangeKeepsItsShape | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| ClearingARouteWithoutMemoryKeepsOtherRoutes | (c): a linked edit, clear or recall changes every clip or none |
-| RecallingARouteWithoutMemoryCreatesItInNoClip | (c): a linked edit, clear or recall changes every clip or none |
-| SavingAPresetWithoutMemoryForPatchingChangesNothing | (c): a preset save rebases the baselines and gives every clip the saved routes and CCs |
+| ClearingARouteWithoutMemoryKeepsOtherRoutes | c-ii: a linked edit, clear or recall changes every clip or none |
+| RecallingARouteWithoutMemoryCreatesItInNoClip | c-ii: a linked edit, clear or recall changes every clip or none |
+| SavingAPresetWithoutMemoryForPatchingChangesNothing | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | LoadingSynthBaselinesWithoutMemoryFails | not ported: the tables are `std::map`s, which take no allocator the host can fail at one size; a load that runs out of memory is "fails the load when a curve cannot be held" |
 | DeletingCablesWithReservedPatchingCantFail | not ported: ParamManager backups and patching-memory reservation (engine allocation) |
 | HoldingARegionKeepsItsValuePastTheRange | (b): automation editor writes, recording, pasting and trimming over the clip value |
 | HoldingARegionKeepsTheLiveValuePastTheRange | (b): automation editor writes, recording, pasting and trimming over the clip value |
 | ARegionWriteRampsOnlyWhenAsked | (b): automation editor writes, recording, pasting and trimming over the clip value |
 | TrimmingACurveToOneNodeKeepsItsValue | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| ARoutesKnobShowsTheStrengthPlayed | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
+| ARoutesKnobShowsTheStrengthPlayed | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
 | ARouteClearedDuringASongSaveKeepsItsDepthRoutes | not ported: we never write #5425's format (edits arriving during its song write) |
-| DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
+| DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
 | ADepthRouteDeletedDuringASongSaveIsntSaved | not ported: we never write #5425's format (edits arriving during its song write) |
-| DoublingAClipRepeatsTheDepthCurveOfAClearedRoute | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
-| RestoringARouteDuringPlaybackPlaysItsDepthAutomation | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
+| DoublingAClipRepeatsTheDepthCurveOfAClearedRoute | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
+| RestoringARouteDuringPlaybackPlaysItsDepthAutomation | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
 | PastingOverEveryNodeKeepsTheCurrentValue | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| UndoingARecreatedRouteWithoutMemoryRemovesItOrFails | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingTwoLinkedClearsWithoutMemoryRestoresBothOrNeither | (c): undo and redo of Track Link's linked edits and clears |
-| AnUndoRefusedForMemoryKeepsTheHistory | (c): undo and redo of Track Link's linked edits and clears |
-| RestoringARouteDuringPlaybackTakesItsDepthUpFromThePlayPosition | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
+| UndoingARecreatedRouteWithoutMemoryRemovesItOrFails | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingTwoLinkedClearsWithoutMemoryRestoresBothOrNeither | c-ii: undo and redo of Track Link's linked edits and clears |
+| AnUndoRefusedForMemoryKeepsTheHistory | c-ii: undo and redo of Track Link's linked edits and clears |
+| RestoringARouteDuringPlaybackTakesItsDepthUpFromThePlayPosition | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
 | ABackedUpManagersCollectionsCountAsPresentForUndo | not ported: ParamManager backups and patching-memory reservation (engine allocation) |
 | AConsequenceHearsItsActionFinishRevertingInEachDirection | not ported: the ordering of #5425's undo consequences |
-| ARouteALinkedEditCreatesTakesTheMenusPolarityInEveryClip | (c): the polarity of a route a linked edit creates |
-| ARouteALinkedEditCreatesTakesTheEditedRoutesPolarity | (c): the polarity of a route a linked edit creates |
-| UndoingALinkedClearWithoutASlotForTheRouteIsRefused | (c): undo and redo of Track Link's linked edits and clears |
-| ShiftingAClipMovesARestoredDormantCurveOnce | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
-| ALinkedClearWithoutMemoryDeletesTheRouteEverywhereOrNowhere | (c): a linked edit, clear or recall changes every clip or none |
-| TheFirstLinkedEditMovesARouteAClipCreatedOnItsOwn | (c): Track Link's linked edit creates and follows routes in every clip |
-| RestoringARouteBetweenEventsTakesItsDepthUpFromTheLivePosition | (c): the dormant depth curve of a route a linked clear removed, and its restoring |
-| UndoingALinkedClearWithoutARouteSnapshotOrASlotIsRefused | (c): undo and redo of Track Link's linked edits and clears |
-| RecallingARouteGivesItTheEditedRoutesPolarity | (c): the polarity of a route a linked edit creates |
-| UndoingALinkedClearWithoutASharedStrengthSlotIsRefused | (c): undo and redo of Track Link's linked edits and clears |
-| UndoingARouteSwapCountsTheSlotAnUnsnapshottedClearFrees | (c): undo and redo of Track Link's linked edits and clears |
-| RecordingIntoTheArrangementCopiesAClipValuePastItsRangeWhole | (c): an arrangement repeat copying a value a shared-baseline change pushed past its range |
-| ArrangementRepeatCopiesAnAutomatedValuePastItsRangeWhole | (c): an arrangement repeat copying a value a shared-baseline change pushed past its range |
-| ResetRecreatesARouteWithThePolarityThePresetSaved | (c): Reset Param Values |
-| RedoLeavesARouteAFailedResetNeverCreated | (c): Reset Param Values |
-| ResetUndoRestoresADeletedRoutesPolarityAfterTheDefaultChanges | (c): Reset Param Values |
-| SampleTemplateFitCountsTheRoutesALateBindCaptures | (c): a sound template sets its routes through linked edits, in every clip or none |
-| ResetRedoRecreatesARouteWithThePolarityTheResetGaveIt | (c): Reset Param Values |
-| ArrangementRepeatWithoutTheAutomationCopiesTheWholeValueUnderIt | (c): an arrangement repeat copying a value a shared-baseline change pushed past its range |
-| AnAutomatedArrangementRepeatTakesTheValueAnUnautomatedSourcePlays | (c): an arrangement repeat copying a value a shared-baseline change pushed past its range |
-| ResetWithoutMemoryToRemoveARouteChangesNothing | (c): Reset Param Values |
-| ATemplateAddingNoRoutesBindsTheBaselinesItsEditsNeed | (c): a sound template sets its routes through linked edits, in every clip or none |
-| ResetRecreatesALinkedMenuRouteWithTheMenusPolarity | (c): Reset Param Values |
-| ALinkedEditRecreatesARouteWithItsBaselinesPolarity | (c): the polarity of a route a linked edit creates |
-| ResetUndoRestoresAZeroStrengthRouteItDeleted | (c): Reset Param Values |
-| AResetWhichFailsBeforeChangingAnythingKeepsTheRedoHistory | (c): Reset Param Values |
-| ASongKeepsThePolarityOfEachRoutesBaseline | (c): Reset after a save and reload (reading the polarities is "reads each route's layered amount and polarity"; we never write #5425's format) |
-| AResetRecordsAnAutomatedParametersClipValueAlone | (c): Reset Param Values |
+| ARouteALinkedEditCreatesTakesTheMenusPolarityInEveryClip | c-ii: the polarity of a route a linked edit creates |
+| ARouteALinkedEditCreatesTakesTheEditedRoutesPolarity | c-ii: the polarity of a route a linked edit creates |
+| UndoingALinkedClearWithoutASlotForTheRouteIsRefused | c-ii: undo and redo of Track Link's linked edits and clears |
+| ShiftingAClipMovesARestoredDormantCurveOnce | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
+| ALinkedClearWithoutMemoryDeletesTheRouteEverywhereOrNowhere | c-ii: a linked edit, clear or recall changes every clip or none |
+| TheFirstLinkedEditMovesARouteAClipCreatedOnItsOwn | c-ii: Track Link's linked edit creates and follows routes in every clip |
+| RestoringARouteBetweenEventsTakesItsDepthUpFromTheLivePosition | c-ii: the dormant depth curve of a route a linked clear removed, and its restoring |
+| UndoingALinkedClearWithoutARouteSnapshotOrASlotIsRefused | c-ii: undo and redo of Track Link's linked edits and clears |
+| RecallingARouteGivesItTheEditedRoutesPolarity | c-ii: the polarity of a route a linked edit creates |
+| UndoingALinkedClearWithoutASharedStrengthSlotIsRefused | c-ii: undo and redo of Track Link's linked edits and clears |
+| UndoingARouteSwapCountsTheSlotAnUnsnapshottedClearFrees | c-ii: undo and redo of Track Link's linked edits and clears |
+| RecordingIntoTheArrangementCopiesAClipValuePastItsRangeWhole | c-ii: an arrangement repeat copying a value a shared-baseline change pushed past its range |
+| ArrangementRepeatCopiesAnAutomatedValuePastItsRangeWhole | c-ii: an arrangement repeat copying a value a shared-baseline change pushed past its range |
+| ResetRecreatesARouteWithThePolarityThePresetSaved | c-i (`preset_rebase_spec`): "a reset clip plays a route with the polarity the preset saved" |
+| RedoLeavesARouteAFailedResetNeverCreated | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| ResetUndoRestoresADeletedRoutesPolarityAfterTheDefaultChanges | c-i (`reset_param_values_spec`): "undoes to the values and a removed cable with its polarity, and redoes the reset" (undo restores the cable as it was; it reads no default polarity) |
+| SampleTemplateFitCountsTheRoutesALateBindCaptures | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| ResetRedoRecreatesARouteWithThePolarityTheResetGaveIt | c-i (`preset_rebase_spec`), by its effect (a reset creates no route, so its redo reads no default polarity: the clip plays the route baseline's): "a reset clip plays a route with the polarity the preset saved" |
+| ArrangementRepeatWithoutTheAutomationCopiesTheWholeValueUnderIt | c-ii: an arrangement repeat copying a value a shared-baseline change pushed past its range |
+| AnAutomatedArrangementRepeatTakesTheValueAnUnautomatedSourcePlays | c-ii: an arrangement repeat copying a value a shared-baseline change pushed past its range |
+| ResetWithoutMemoryToRemoveARouteChangesNothing | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
+| ATemplateAddingNoRoutesBindsTheBaselinesItsEditsNeed | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| ResetRecreatesALinkedMenuRouteWithTheMenusPolarity | c-ii: Reset Param Values |
+| ALinkedEditRecreatesARouteWithItsBaselinesPolarity | c-ii: the polarity of a route a linked edit creates |
+| ResetUndoRestoresAZeroStrengthRouteItDeleted | c-i (`reset_param_values_spec`): "undoes the removal of a route the clip held at no strength" |
+| AResetWhichFailsBeforeChangingAnythingKeepsTheRedoHistory | c-i (`reset_param_values_spec`): "keeps what there is to redo when it refuses" |
+| ASongKeepsThePolarityOfEachRoutesBaseline | c-i (`cable_edits_spec`): "saves no route the clip lacks, and plays it again after a load" (its polarity with it) |
+| AResetRecordsAnAutomatedParametersClipValueAlone | c-i (`baselines_spec`): "zeroes each clip offset, keeping nodes"; c-i (`reset_param_values_spec`): "undoes to the values and a removed cable with its polarity, and redoes the reset" |
 | AClipValueEditRecordsTheValueAlone | (b): a clip value edit under automation, and its undo |
-| UndoingAResetOfTheAutomatedSongTempoKeepsItsTempos | (c): Reset Param Values |
-| APresetSaveShiftsAnEarlierClipValueEditsRecord | (c): a preset save rebasing the baseline under earlier undo records |
+| UndoingAResetOfTheAutomatedSongTempoKeepsItsTempos | c-i (`baselines_spec`): "moves an automated tempo's clip value to its baseline, keeping its tempos" (undo restores the set whole) |
+| APresetSaveShiftsAnEarlierClipValueEditsRecord | c-i (`preset_rebase_spec`): "an earlier edit's undo lands on the new baseline"; "undoing the saved clip's earlier edit gives back the value it had" |
 | UndoingAClipValueEditWhichDeletedARouteRecreatesIt | (b): a clip value edit under automation, and its undo |
-| AnArrangementRepeatStartsWhereTheLastOneEnded | (c): an arrangement repeat copying a value a shared-baseline change pushed past its range |
-| UndoingALinkedEditRestoresTheBaselinePolarity | (c): undo and redo of Track Link's linked edits and clears |
+| AnArrangementRepeatStartsWhereTheLastOneEnded | c-ii: an arrangement repeat copying a value a shared-baseline change pushed past its range |
+| UndoingALinkedEditRestoresTheBaselinePolarity | c-ii: undo and redo of Track Link's linked edits and clears |
 | ASongSaveKeepsEachRoutesStrengthAndPolarityTogether | not ported: we never write #5425's format (edits arriving during its song write) |
 | UndoingAnEditWhichDeletedARouteRestoresItsPolarity | (b): a clip value edit under automation, and its undo |
-| AResetChangingNoRouteNeedsNoPatchingMemory | (c): Reset Param Values |
+| AResetChangingNoRouteNeedsNoPatchingMemory | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | ReorderedBaselineFieldsKeepRoutePolarities | ported (`upstream_5425_song_spec`): "reads a route's polarity whichever table comes first" |
 | ALiveInputUpdatesOnlyItsOwnResolvedValue | not ported: no render-value cache or value versions |
 | ALiveInputToARouteUpdatesOnlyItsOwnResolvedStrength | not ported: no render-value cache or value versions |
-| AResetDeletingARouteRecordsOnlyItsValue | (c): Reset Param Values |
-| UndoingAStrengthEditLeavesAPolaritySavedSince | (c): undo and redo of Track Link's linked edits and clears |
-| RedoWithoutARouteSnapshotGivesCreatedRoutesTheChosenPolarity | (c): undo and redo of Track Link's linked edits and clears |
-| MidiFollowTracksTheValuePlayingDuringPlayback | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
+| AResetDeletingARouteRecordsOnlyItsValue | not ported: #5425's undo record holds each route's value; the model's reset step holds the set whole (c-i (`reset_param_values_spec`): "undoes to the values and a removed cable with its polarity, and redoes the reset" pins the effect) |
+| UndoingAStrengthEditLeavesAPolaritySavedSince | c-ii: undo and redo of Track Link's linked edits and clears |
+| RedoWithoutARouteSnapshotGivesCreatedRoutesTheChosenPolarity | c-ii: undo and redo of Track Link's linked edits and clears |
+| MidiFollowTracksTheValuePlayingDuringPlayback | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
 | AFollowingControllerMovesTheCurveByItsOwnMovement | (b): a controller over automation moves the clip value and the curve with it |
-| MidiFollowShowsTheSharedBaselineWithTrackLink | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
-| ATemplateChangingNoCableNeedsNoPatchingMemory | (c): a sound template sets its routes through linked edits, in every clip or none |
-| ATemplateWithoutCableSlotsShowsTooManyPatchCables | (c): a sound template sets its routes through linked edits, in every clip or none |
-| ATemplateWhoseCablesAreAllThereNeedsNoPatchingMemory | (c): a sound template sets its routes through linked edits, in every clip or none |
-| ASampleTemplateReservesThePatchingOfEveryClip | (c): a sound template sets its routes through linked edits, in every clip or none |
-| AFailedLinkedEditShowsTheStrengthTheRouteHas | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
-| AnEditWhichDeletedARouteShowsZero | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
+| MidiFollowShowsTheSharedBaselineWithTrackLink | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
+| ATemplateChangingNoCableNeedsNoPatchingMemory | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| ATemplateWithoutCableSlotsShowsTooManyPatchCables | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| ATemplateWhoseCablesAreAllThereNeedsNoPatchingMemory | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| ASampleTemplateReservesThePatchingOfEveryClip | c-ii: a sound template sets its routes through linked edits, in every clip or none |
+| AFailedLinkedEditShowsTheStrengthTheRouteHas | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
+| AnEditWhichDeletedARouteShowsZero | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
 | DeletingArrangerTimeKeepsTheStepBeforeTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
 | ALinkedEditDuringASongSaveKeepsClipsSavedTogether | not ported: we never write #5425's format (edits arriving during its song write) |
 | AnUnreadableMidiValueLeavesItsCcAlone | ported (`upstream_5425_midi_spec`): "leaves a CC an unreadable string names alone" |
@@ -387,7 +388,7 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | ALinkedClearDuringASongSaveKeepsTheRouteInEveryClip | not ported: we never write #5425's format (edits arriving during its song write) |
 | ASongSaveKeepsEachBaselineSlotsRoute | not ported: we never write #5425's format (edits arriving during its song write) |
 | AFollowingControllerSettingTheSameValueAgainChangesNothing | (b): a controller over automation moves the clip value and the curve with it |
-| MidiFollowShowsAClipNotPlayingAtItsClipValue | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
+| MidiFollowShowsAClipNotPlayingAtItsClipValue | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
 | ASongSaveKeepsARoutesStrengthAndPolarityAsTheyWere | not ported: we never write #5425's format (edits arriving during its song write) |
 | DeletingArrangerTimeOverEveryStepKeepsTheValueAfterTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
 | DeletingArrangerTimeThroughTheLastStepKeepsTheValueAfterTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
@@ -397,9 +398,9 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | ACloneOfAnAutomatedSetTicksWithoutAllocating | not ported: no held ramp in a collection: the players step the published lanes (`lane_play`) |
 | ANodeEventLeavesTheBaselineUnread | not ported: no cached evaluation base; a lane reads its baseline from the model |
 | ADeletedRoutesSlotLetsGoOfItsBaseline | not ported: no binding of a clip value to a baseline slot; a route's baseline is keyed by its depth id |
-| ALinkedEditOfAFixedParameterBindsNoBoundClip | (c): linked edits of the shared baseline (binding as #5425 does it is not the model's) |
+| ALinkedEditOfAFixedParameterBindsNoBoundClip | c-ii: linked edits of the shared baseline (binding as #5425 does it is not the model's) |
 | DeletingArrangerTimeKeepsARampRunningIntoTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
-| AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit | (c): a control of a route or CC the clip lacks leaves it to the linked edit |
+| AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit | c-ii: a control of a route or CC the clip lacks leaves it to the linked edit |
 | DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
 | DeletingArrangerTimeAddsNoNodeItDoesntNeed | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
 | UndoingAnArrangerInsertRestoresTheFadeItStretched | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
@@ -408,9 +409,9 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | MidiInputHandledAfterASongSaveIsRecordedForUndo | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | MidiInputPastWhatASongSaveKeepsIsDroppedAndReported | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | ALinkedEditReachingTheSetterDuringASongSaveIsRefused | not ported: we never write #5425's format (edits arriving during its song write) |
-| EveryControlShowsWhatATurnEditsOrTheValuePlaying | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
-| ARouteTheClipLacksShowsTheValueATurnEdits | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
-| ShowingARouteTheClipLacksLeavesItsSlotFree | (c): control-value display (what a knob, the editor or MIDI Follow shows) |
+| EveryControlShowsWhatATurnEditsOrTheValuePlaying | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
+| ARouteTheClipLacksShowsTheValueATurnEdits | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
+| ShowingARouteTheClipLacksLeavesItsSlotFree | c-ii: control-value display (what a knob, the editor or MIDI Follow shows) |
 | AnEditRecordingAutomationDuringASongSaveAppliesAtOnce | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | AControllerRecordedDuringASongSaveKeepsItsTicks | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | ARecordingClipsEditIsntMadeAgainOnceTheSongIsWritten | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |

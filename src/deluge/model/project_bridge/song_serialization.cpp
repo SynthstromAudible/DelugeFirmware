@@ -17,6 +17,8 @@
 
 #include "model/project_bridge/song_serialization.h"
 
+#include "model/baselines.h"
+
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -141,14 +143,6 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
-/// The depth id of the cable a set's cable list names by @p cable, the runtime's word for it.
-plugin::ParamId depthOfCable(plugin::ParamId cable) {
-	deluge::synth::CableTarget target;
-	PatchSource source = PatchSource::None;
-	PatchCableSet::dissectParamId(cable.value, &target, &source);
-	return cable_depth(source, target);
-}
-
 /// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
 /// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
 constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
@@ -205,8 +199,11 @@ Error loadSong(::Song& song, Deserializer& in) {
 
 	// A song saving param layers holds each track's baselines and each lane as its offset from them
 	std::optional<LayeredRead> layers;
-	if (songNode->find("paramLayers") != nullptr) {
+	// From paramLayers 2 a clip plays the routes it lacks at its owner's baselines; before, it played without them
+	bool lackingRoutesFollow = false;
+	if (const deluge::serialization::Value* stamp = songNode->find("paramLayers")) {
 		layers.emplace();
+		lackingRoutesFollow = stamp->isScalar() && stamp->str() != "1";
 	}
 	else if (isUpstreamLayeredSong(in, *songNode)) {
 		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});
@@ -237,13 +234,21 @@ Error loadSong(::Song& song, Deserializer& in) {
 		if (absolute) {
 			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project, named, depthOfCable);
+			project::take_baselines(song.project, named, depthOfCableWord);
 		}
+		song.takeSongBaselines();
+		if (!lackingRoutesFollow) {
+			project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
+		}
+		deluge::model::follow_all_baselines(song);
 		return Error::NONE;
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project, {}, depthOfCable);
+	project::take_baselines(song.project, {}, depthOfCableWord);
+	song.takeSongBaselines();
+	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
+	deluge::model::follow_all_baselines(song);
 	return Error::NONE;
 }
 

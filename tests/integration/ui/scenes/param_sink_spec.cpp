@@ -37,6 +37,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/param_address.h"
 
 #include "support/song_fixture.h"
@@ -78,7 +79,7 @@ bool sink_lands(Song& song, const Target& target, const Addresses& where, int32_
 		return false;
 	}
 	const deluge::project::DocAutoParam* record = song.project.resolveParam(*address);
-	return record == nullptr || base_value(0, *record) == word;
+	return record == nullptr || base_value(deluge::project::baseline_for(song.project, *address), *record) == word;
 }
 
 Addresses on_synth(const spec::SongFixture& synth) {

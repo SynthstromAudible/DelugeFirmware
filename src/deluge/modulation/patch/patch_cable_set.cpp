@@ -27,6 +27,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -40,6 +41,7 @@
 #include "processing/players/reaction_counts.h"
 #include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
+#include "project/baselines.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -175,9 +177,90 @@ deluge::synth::CableRecord recordOfDoc(const deluge::project::DocCable& cable) {
 }
 } // namespace
 
-deluge::instruments::classic::CableRecords PatchCableSet::cableRecords() const {
+static_assert(deluge::project::kMaxRoutesPerSet == kMaxNumPatchCables);
+
+std::vector<deluge::project::DocCable> PatchCableSet::listWithDerived() const {
+	const std::vector<deluge::project::DocCable>& own = cables();
+	std::vector<deluge::project::DocCable> list{own};
+	if (baselineTable() == nullptr) {
+		return list;
+	}
+	for (const auto& [depth, route] :
+	     deluge::project::routes_lacking(*baselineTable(), baselineOwner(), own, deluge::bridge::depthOfCableWord)) {
+		if (list.size() >= kMaxNumPatchCables) {
+			D_PRINTLN("a set is full: its owner's route %x is not patched", depth.value);
+			continue;
+		}
+		list.push_back({.depth = {deluge::bridge::cableWordOf(depth)}, .polarity = route.polarity});
+	}
+	return list;
+}
+
+bool PatchCableSet::isDerived(PatchSource from, deluge::synth::CableTarget target) const {
+	const uint32_t id = static_cast<uint32_t>(getParamId(target, from));
+	const auto named = [&](const deluge::project::DocCable& cable) { return cable.depth.value == id; };
+	return std::ranges::none_of(cables(), named) && records_.find(from, target).has_value();
+}
+
+std::bitset<kNumParamsForPatching> PatchCableSet::followBaselines() {
+	const std::vector<deluge::project::DocCable> list = listWithDerived();
+	std::vector<deluge::project::DocCable> derived{list.begin() + static_cast<std::ptrdiff_t>(cables().size()),
+	                                               list.end()};
+	std::bitset<kNumParamsForPatching> marked;
+	const auto mark_unmatched = [&](const std::vector<deluge::project::DocCable>& from,
+	                                const std::vector<deluge::project::DocCable>& in) {
+		for (const deluge::project::DocCable& cable : from) {
+			if (std::ranges::find(in, cable) == in.end()) {
+				const uint8_t param = recordOfDoc(cable).target.param_index();
+				if (param < deluge::modulation::params::kNumParams) {
+					marked.set(param);
+				}
+			}
+		}
+	};
+	mark_unmatched(derived, derived_);
+	mark_unmatched(derived_, derived);
+	derived_ = std::move(derived);
+	for (size_t p = 0; p < marked.size(); p++) {
+		if (marked.test(p)) {
+			markListChanged(static_cast<uint8_t>(p));
+		}
+	}
+	return marked;
+}
+
+PatchCableSet* PatchCableSet::of(ParamCollection* collection) {
+	return collection != nullptr && collection->getParamKind() == deluge::modulation::params::Kind::PatchCable
+	           ? static_cast<PatchCableSet*>(collection)
+	           : nullptr;
+}
+
+std::bitset<kNumParamsForPatching> PatchCableSet::paramsOutOfStep() const {
+	const std::vector<deluge::project::DocCable> list = listWithDerived();
+	std::vector<deluge::project::DocCable> played;
+	for (size_t c = 0; c < records_.size(); c++) {
+		played.push_back(docCableOf(records_[c]));
+	}
+	std::bitset<kNumParamsForPatching> out;
+	const auto mark_unmatched = [&](const std::vector<deluge::project::DocCable>& from,
+	                                const std::vector<deluge::project::DocCable>& in) {
+		for (const deluge::project::DocCable& cable : from) {
+			if (std::ranges::find(in, cable) == in.end()) {
+				const uint8_t param = recordOfDoc(cable).target.param_index();
+				if (param < deluge::modulation::params::kNumParams) {
+					out.set(param);
+				}
+			}
+		}
+	};
+	mark_unmatched(list, played);
+	mark_unmatched(played, list);
+	return out;
+}
+
+deluge::instruments::classic::CableRecords PatchCableSet::cableRecords(bool withDerived) const {
 	deluge::instruments::classic::CableRecords records;
-	for (const deluge::project::DocCable& cable : cables()) {
+	for (const deluge::project::DocCable& cable : withDerived ? listWithDerived() : cables()) {
 		(void)records.append(recordOfDoc(cable));
 	}
 	return records;
@@ -307,9 +390,28 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 			return lane.amount;
 		}
 	}
+	const auto derived = std::ranges::find(derivedDepths_, id, &deluge::project::DocCableDepth::depth);
+	if (listEntry(from, target) == cables().end()) {
+		// A derived cable's lane (offset 0: it plays its owner's route) is the set's own, never the model's
+		if (derived != derivedDepths_.end()) {
+			return derived->amount;
+		}
+		AudioExcludedSection section; // the render scans these lanes too
+		// Room for a lane per route the set derives, in one allocation, not a full set's worth per set
+		derivedDepths_.reserve(std::max(derived_.size(), derivedDepths_.size() + 1));
+		derivedDepths_.push_back({.depth = id, .amount = {}});
+		return derivedDepths_.back().amount;
+	}
 	// The render scans these lanes to resolve a cable's depth: a growth may move them.
+	AudioExcludedSection section;
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	table.push_back({.depth = id, .amount = {}});
+	// A cable the list now holds takes its derived lane with it
+	table.push_back(
+	    {.depth = id,
+	     .amount = derived != derivedDepths_.end() ? std::move(derived->amount) : deluge::project::DocAutoParam{}});
+	if (derived != derivedDepths_.end()) {
+		derivedDepths_.erase(derived);
+	}
 	return table.back().amount;
 }
 
@@ -324,6 +426,11 @@ void PatchCableSet::eraseLane(PatchSource from, deluge::synth::CableTarget targe
 	if (lane != table.end()) {
 		dropped = std::move(lane->amount);
 		table.erase(lane);
+	}
+	if (auto derived = std::ranges::find(derivedDepths_, id, &deluge::project::DocCableDepth::depth);
+	    derived != derivedDepths_.end()) {
+		AudioExcludedSection section;
+		derivedDepths_.erase(derived);
 	}
 }
 
@@ -357,7 +464,7 @@ void PatchCableSet::bindCables(std::vector<deluge::project::DocCable>& model) {
 }
 
 bool PatchCableSet::rebuildFromList() {
-	const std::vector<deluge::project::DocCable>& list = cables();
+	const std::vector<deluge::project::DocCable> list = listWithDerived();
 	const auto matches = [&](size_t i, size_t c) { return docCableOf(records_[c]).depth.value == list[i].depth.value; };
 	bool same = records_.size() == list.size();
 	for (size_t i = 0; same && i < list.size(); i++) {
@@ -418,7 +525,7 @@ bool PatchCableSet::rebuildFromList() {
 bool PatchCableSet::takeListAdditions() {
 	// Outside a compile the routing indexes the cables where they stand: none moves or goes. A polarity is synced in
 	// place and a cable new to the list appended; a reorder or a removal waits for the compile the edit marked.
-	const std::vector<deluge::project::DocCable>& list = cables();
+	const std::vector<deluge::project::DocCable> list = listWithDerived();
 	bool changed = false;
 	for (const deluge::project::DocCable& cable : list) {
 		const deluge::synth::CableRecord record = recordOfDoc(cable);
@@ -482,6 +589,11 @@ deluge::project::DocAutoParam* PatchCableSet::findDocParamForKey(int32_t paramId
 	}
 	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(s, desc);
 	for (deluge::project::DocCableDepth& lane : depths()) {
+		if (lane.depth == id) {
+			return &lane.amount;
+		}
+	}
+	for (deluge::project::DocCableDepth& lane : derivedDepths_) {
 		if (lane.depth == id) {
 			return &lane.amount;
 		}
@@ -883,6 +995,8 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 				}
 			}
 		}
+		derivedDepths_ = other.derivedDepths_;
+		derived_ = other.derived_;
 
 		// The records are the source's compiled order; the list is its list, in edit order.
 		records_ = other.records_;

@@ -17,10 +17,11 @@ describe error_spec_body("base/error.h", ${
 		expect(std::to_underlying(Error::ABORTED_BY_USER)).to_equal(19);
 		expect(std::to_underlying(Error::TOO_MANY_OPEN_STREAMS)).to_equal(34);
 		expect(std::to_underlying(Error::LISTING_DEFERRED)).to_equal(36);
+		expect(std::to_underlying(Error::TooManyPatchCables)).to_equal(37);
 	});
 
 	it("counts one past the last code, in a 32-bit type", _ {
-		expect(deluge::kErrorCount).to_equal(std::size_t{37});
+		expect(deluge::kErrorCount).to_equal(std::size_t{38});
 		expect(sizeof(Error)).to_equal(sizeof(int32_t));
 	});
 });

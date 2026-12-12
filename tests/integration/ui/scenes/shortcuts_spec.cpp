@@ -651,14 +651,14 @@ describe shortcuts_validation("scenes::menu shortcut tables: validation", $ {
 		expect(custom_nodes).to_equal(menu::kShippedCustomNodes);
 		to_be_at_most(expect(custom_nodes), menu::kMaxCustomNodes);
 		// Every custom node has an item of its own and no two nodes share one, so there are as many
-		// distinct instances as custom nodes (62) and `nodes::kPending` is not among them -- nothing
+		// distinct instances as custom nodes (63) and `nodes::kPending` is not among them -- nothing
 		// points at it. `output_items_spec.cpp` asserts the placeholder-free claim directly.
 		//
 		// Items are per-node rather than shared or parameterised by the node, because the state an
 		// item acts on has to be a property of the item: `CustomItem::on_focus` and
 		// `CustomItem::learn_*` are handed a `MenuContext` and a `MenuState`, never their own
 		// `Node`, so an instance shared across the two oscillators (the `FileBrowserItem`s,
-		// `MarkerItem`s and `AudioRecorderItem`s), across the three `EditNameItem` targets, the five
+		// `MarkerItem`s and `AudioRecorderItem`s), across the three `EditNameItem` targets, the six
 		// context-menu openers, the four `ActionItem`s, the two `ActiveScalesItem`s (one per
 		// `ScaleSet`) or the twelve `MidiCommandItem`s (one per learnable `GlobalMIDICommand`) could
 		// not tell which of its nodes it was being asked about. The families are
@@ -679,7 +679,7 @@ describe shortcuts_validation("scenes::menu shortcut tables: validation", $ {
 		// (`mpe_direction`/`mpe_zone`) that a `Binding::get`/`set` -- handed only a
 		// `const MenuContext&` -- cannot see, and the direction selector additionally computes its
 		// title from that value.
-		expect(distinct_items).to_equal(size_t(62));
+		expect(distinct_items).to_equal(size_t(63));
 		expect(distinct_items).to_equal(menu::kShippedCustomNodes); // one item per node, nothing shared
 
 		const auto issues = menu::validate_tree(nodes::kAllRoots, {}, {}, {}, menu::ValidateOptions{});
