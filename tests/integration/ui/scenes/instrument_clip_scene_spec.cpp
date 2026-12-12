@@ -475,7 +475,62 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		expect(f.session.count()).to_equal(size_t{0});
 	});
 });
+
+describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale mode", ${
+	using Calls = std::vector<std::string>;
+
+	it("toggles scale mode on a short SCALE press, and not on a held one", _ {
+		EditFixture f;
+		expect(f.button(ButtonId::Scale, true, 1000)).to_be_true();
+		expect(f.button(ButtonId::Scale, false, 1050)).to_be_true();
+		expect(f.clip_edits.calls).to_equal(Calls{"hold_scale_button 0", "release_scale_button", "enter_scale_mode 0 -"});
+
+		EditFixture held;
+		(void)held.button(ButtonId::Scale, true, 1000);
+		(void)held.button(ButtonId::Scale, false, 1100);
+		expect(held.clip_edits.calls).to_equal(Calls{"hold_scale_button 0", "release_scale_button"});
+	});
+
+	it("refuses SCALE on a kit", _ {
+		EditFixture f;
+		f.rows.kit = true;
+		expect(f.button(ButtonId::Scale, true, 1000)).to_be_true();
+		(void)f.button(ButtonId::Scale, false, 1050);
+		expect(f.clip_edits.calls).to_equal(Calls{});
+	});
+
+	it("enters scale mode on the row of the one audition held", _ {
+		EditFixture f;
+		f.audition_row0(1000);
+		(void)f.button(ButtonId::Scale, true, 1050);
+		expect(f.clip_edits.calls).to_equal(Calls{"enter_scale_mode 0 -"});
+	});
+
+	it("spends a held SCALE on the audition pad pressed, its release toggling nothing", _ {
+		EditFixture f;
+		(void)f.button(ButtonId::Scale, true, 1000);
+		f.pad(ic::kAuditionColumn, true, 1020);
+		(void)f.button(ButtonId::Scale, false, 1040);
+		expect(f.clip_edits.calls)
+		    .to_equal(Calls{"hold_scale_button 0", "release_scale_button", "enter_scale_mode 0 -", "release_scale_button"});
+		expect(f.session.auditioning()).to_be_false();
+	});
+
+	it("learns the scale with LEARN held, entering scale mode first", _ {
+		EditFixture f;
+		(void)f.button(ButtonId::Scale, true, 1000, holding(ButtonId::Learn));
+		expect(f.clip_edits.calls).to_equal(Calls{"enter_scale_mode 0 -", "learn_user_scale 0"});
+	});
+
+	it("lets the held notes go before a scale change", _ {
+		EditFixture f;
+		f.hold_note(2, 1000);
+		(void)f.button(ButtonId::Scale, true, 1050);
+		expect(f.session.count()).to_equal(size_t{0});
+		expect(f.holds.calls.back()).to_equal(std::string{"end_press y0"});
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows,
-            instrument_clip_kit)
+            instrument_clip_kit, instrument_clip_scale)

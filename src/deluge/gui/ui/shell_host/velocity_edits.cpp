@@ -490,6 +490,13 @@ public:
 		instrumentClipView.reassessAuditionStatus(y);
 	}
 
+	void end_press(uint8_t y) override {
+		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		if (!playbackHandler.isEitherClockActive()) {
+			instrumentClipView.reassessAuditionStatus(y);
+		}
+	}
+
 	bind::AuditionResult audition(const bind::AuditionPress& press) override {
 		::InstrumentClip* clip = instrument_clip(project::ClipId{press.clip.clip_id});
 		if (clip == nullptr) {

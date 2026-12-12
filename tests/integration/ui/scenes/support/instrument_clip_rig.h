@@ -333,20 +333,27 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		out.model = scene_digest();
+		out.model = scene_digest(at_ms);
 		out.popups = popups_.take();
 		return out;
 	}
 
 	/// @brief `compared_digest` with the global controls' SAVE and LOAD holds read as the UI modes legacy's `View`
-	///        enters for them: the scene leaves those holds to the controls, which set no legacy mode.
-	[[nodiscard]] std::string scene_digest() const {
+	///        enters for them, and the scene's row collapse as legacy's: the scene leaves those holds to the controls
+	///        and draws the collapse itself, setting no legacy mode.
+	[[nodiscard]] std::string scene_digest(uint32_t at_ms) {
 		const uint32_t mode = currentUIMode;
 		if (mode == UI_MODE_NONE && services_->controls->holding_save()) {
 			currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
 		}
 		else if (mode == UI_MODE_NONE && services_->controls->holding_load()) {
 			currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
+		}
+		else if (mode == UI_MODE_NONE && services_->learn->active()) {
+			currentUIMode = UI_MODE_MIDI_LEARN;
+		}
+		else if (mode == UI_MODE_NONE && scene().collapsing(epoch_ms_ + at_ms)) {
+			currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
 		}
 		std::string out = compared_digest(start_);
 		currentUIMode = mode;

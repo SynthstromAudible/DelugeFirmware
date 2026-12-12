@@ -56,6 +56,10 @@ public:
 	///        row's sound reassessed; with @p last (no press left), the knobs back on the whole clip and the hold's
 	///        `NOTE_EDIT` step closed.
 	virtual void release(uint8_t y, bool last) = 0;
+	/// @brief The press on pad row @p y ended by a scale change, the session no longer holding it: with no press left
+	///        the hold's `NOTE_EDIT` step closed and the knobs back on the whole clip, and while no clock runs the
+	///        row's sound reassessed. No popup or nudge is touched.
+	virtual void end_press(uint8_t y) = 0;
 	/// @brief An edit pad let go without deleting: its note's velocity becomes the instrument's default.
 	virtual void set_default_velocity(project::ClipAddress clip, uint8_t velocity) = 0;
 	/// @brief An edit pad pressed on a kit's pad row with no row: no drum is selected.

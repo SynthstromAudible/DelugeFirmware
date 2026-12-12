@@ -84,6 +84,9 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 		}
 		return repainted();
 	}
+	if (on && scale_root_pad(event.y, ctx)) {
+		return repainted();
+	}
 	if (ctx.held.has(ButtonId::Save)) {
 		if (const auto* named = std::get_if<project::NoteRowAddress>(&row);
 		    on && named != nullptr && ports_->clip_commands != nullptr) {

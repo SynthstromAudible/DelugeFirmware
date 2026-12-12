@@ -136,6 +136,61 @@ views::grid::NoteGrid InstrumentClipScene::present_grid(GridCells& cells) const 
 	return d;
 }
 
+void InstrumentClipScene::draw_moved_rows(widgets::grid::GridFrame& frame) {
+	state_.moved_rows_drawn = true;
+	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
+	const std::optional<bind::ClipScreenFacts> screen =
+	    clip_ && facts != nullptr ? facts->screen(*clip_) : std::nullopt;
+	if (!screen) {
+		return;
+	}
+	const bind::SquareEdges edges = timeline_.square_edges();
+	const std::optional<bind::ClipSidebarFact> sidebar =
+	    ports_->clips != nullptr ? ports_->clips->clip_sidebar(*clip_) : std::nullopt;
+	widgets::grid::RowCollapse& c = state_.collapse;
+	// A screen's worth of rows at a time, drawn as the view draws them (no grey, no tick square) and read back
+	for (size_t first = 0; first < c.moves.size(); first += kRows) {
+		GridCells cells;
+		views::grid::NoteGrid d{};
+		for (uint8_t y = 0; y < kRows; ++y) {
+			d.ticks[y] = {.col = grid::kNoTickSquare, .colour = grid::TickColour::Normal};
+			const size_t i = first + y;
+			if (i >= c.moves.size() || !c.moves[i].has_value()) {
+				continue;
+			}
+			const MovedRow& m = state_.moved_rows[i];
+			views::grid::NoteGridRow& out = d.rows[y];
+			out.row.colour = rgb(m.colour);
+			out.row.tail_colour = rgb(m.tail);
+			out.row.blur_colour = rgb(m.blur);
+			out.row.fill_mode_active = screen->fill_mode;
+			out.row.notes = cells_of(facts->row_cells(m.row, edges), m.tails, cells.rows[y].own);
+		}
+		views::grid::note_grid(frame, d);
+		store_moved_rows(frame, first, sidebar);
+	}
+}
+
+void InstrumentClipScene::store_moved_rows(widgets::grid::GridFrame& frame, size_t first,
+                                           const std::optional<bind::ClipSidebarFact>& sidebar) {
+	widgets::grid::RowCollapse& c = state_.collapse;
+	for (uint8_t y = 0; y < kRows; ++y) {
+		const size_t i = first + y;
+		if (i >= c.moves.size() || !c.moves[i].has_value()) {
+			continue;
+		}
+		for (uint8_t x = 0; x < kMainColumns; ++x) {
+			c.rows[i][x] = frame.peek(x, y);
+		}
+		// The mute pad as the view draws a melodic row's
+		bind::PadColour mute{};
+		if (sidebar.has_value()) {
+			mute = state_.moved_rows[i].muted ? sidebar->muted : sidebar->active;
+		}
+		c.rows[i][kMainColumns] = rgb(mute);
+	}
+}
+
 views::grid::ClipSidebar InstrumentClipScene::present_sidebar() const {
 	const services::NoteEditSession* s = session();
 	const std::optional<bind::ClipSidebarFact> fact =

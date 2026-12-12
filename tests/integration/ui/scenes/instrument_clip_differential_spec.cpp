@@ -165,6 +165,35 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.down(kAudition, s.r2).tap(ButtonId::Scale).up(kAudition, s.r2).back());
 	add(out, "scale_refused_on_kit", K::KIT, 7, Steps{}.tap(ButtonId::Scale));
 	add(out, "scale_accidentals", K::SCALE_ACCIDENTALS, 7, Steps{}.tap(ButtonId::Scale).tap(ButtonId::Scale));
+	// The rows slide for 150 ms, a step drawn every 50 ms; undo and redo once they have arrived
+	add(out, "scale_collapse_frames", K::SYNTH, 7,
+	    Steps{}
+	        .tap(ButtonId::Scale)
+	        .wait(50)
+	        .wait(50)
+	        .wait(50)
+	        .wait(50)
+	        .tap(ButtonId::Scale)
+	        .wait(50)
+	        .wait(50)
+	        .wait(50)
+	        .wait(50)
+	        .back()
+	        .wait(200)
+	        .redo());
+	add(out, "scale_with_note_held", K::SYNTH, 7,
+	    Steps{}.down(2, s.r0).tap(ButtonId::Scale).up(2, s.r0).wait(200).back());
+	add(out, "scale_pads_wait_out_collapse", K::SYNTH, 7,
+	    Steps{}.tap(ButtonId::Scale).pad(4, s.r1).pad(kAudition, s.r1).wait(200).pad(4, s.r1));
+	add(out, "learn_user_scale", K::SCALE_ACCIDENTALS, 7,
+	    Steps{}.tap(ButtonId::Scale).wait(200).chord({ButtonId::Learn}, ButtonId::Scale).wait(200));
+	add(out, "scale_held_audition_root", K::SYNTH, 7,
+	    Steps{}.hold(ButtonId::Scale).pad(kAudition, s.r2).release(ButtonId::Scale).wait(200));
+	add(out, "scale_held_flashes_root", K::SYNTH, 7,
+	    Steps{}.hold(ButtonId::Scale).wait(300).wait(300).release(ButtonId::Scale));
+	for (LedgerCase& lc : out) {
+		lc.open = lc.open && lc.ledger_row != 7;
+	}
 
 	// Row 9: navigation, quantize, clipboard.
 	add(out, "scroll_and_zoom", K::SYNTH, 9,
@@ -199,6 +228,7 @@ std::vector<LedgerCase> cases() {
 	add(out, "cv_clip_screen", K::CV, 11, Steps{}.pad(3, s.r0).idle(500));
 
 	// Row 12: mode switches and the menu editors.
+	add(out, "scale_list_by_shift", K::SYNTH, 12, Steps{}.chord({ButtonId::Shift}, ButtonId::Scale).back());
 	add(out, "keyboard_and_back", K::SYNTH, 12, Steps{}.tap(ButtonId::Keyboard).tap(ButtonId::Keyboard));
 	add(out, "automation_and_back", K::SYNTH, 12, Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip));
 	add(out, "session_and_back", K::SYNTH, 12, Steps{}.tap(ButtonId::Session).tap(ButtonId::Clip));

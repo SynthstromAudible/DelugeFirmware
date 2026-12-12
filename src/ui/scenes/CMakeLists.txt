@@ -184,6 +184,7 @@ add_library(deluge_ui_scenes STATIC
     instrument_clip/present_oled.cpp
     instrument_clip/rows.cpp
     instrument_clip/kit_rows.cpp
+    instrument_clip/scale.cpp
     instrument_clip/words.cpp
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp

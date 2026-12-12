@@ -250,7 +250,7 @@ public:
 				return false;
 			}
 			// 255: the default root note, pinned where it shows.
-			instrumentClipView.enterScaleMode(entry.pad_row.value_or(255));
+			instrumentClipView.enterScaleMode(entry.pad_row.value_or(255), /*animate=*/false);
 			return true;
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
@@ -267,7 +267,7 @@ public:
 			if (!current_instrument_clip(clip)) {
 				return false;
 			}
-			instrumentClipView.exitScaleMode();
+			instrumentClipView.exitScaleMode(/*animate=*/false);
 			return true;
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
@@ -301,7 +301,7 @@ public:
 		if (!current_instrument_clip(clip)) {
 			return false;
 		}
-		(void)instrumentClipView.commandLearnUserScale();
+		(void)instrumentClipView.commandLearnUserScale(/*animate=*/false);
 		return true;
 	}
 

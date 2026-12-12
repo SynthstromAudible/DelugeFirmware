@@ -7,9 +7,11 @@
 
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
+#include "ui/widgets/grid/columns.h"
 
 #include <utility>
 
@@ -84,7 +86,13 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 	switch (event.kind) {
 	case shell::UiEvent::Kind::Button:
 	case shell::UiEvent::Kind::EncoderButton:
-		if (kit_row_button(event.button, event.on, ctx)) {
+		// No undo while the rows slide: legacy's collapse mode is not one a reversion runs in
+		if (event.button == ButtonId::Back && collapsing(ctx.now_ms)) {
+			r.handled = true;
+			return r;
+		}
+		if ((event.button == ButtonId::Scale && scale_button(event.on, ctx))
+		    || kit_row_button(event.button, event.on, ctx)) {
 			r.handled = true;
 			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 			return r;
@@ -100,6 +108,12 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 		}
 		return r;
 	case shell::UiEvent::Kind::Pad:
+		// The rows sliding to their scale-mode places take no edit pad and no sidebar press, as legacy's pad modes
+		// exclude it; an audition's release still ends it
+		if ((event.x < kMainColumns || (event.x <= kAuditionColumn && event.velocity != 0)) && collapsing(ctx.now_ms)) {
+			r.handled = true;
+			return r;
+		}
 		if (event.x < kMainColumns) {
 			return edit_pad(event, ctx);
 		}
@@ -163,6 +177,30 @@ project::FlashCursor InstrumentClipScene::flash_cursor() const {
 	                                               project::device_path::kPlayCursor);
 }
 
+std::optional<uint32_t> InstrumentClipScene::next_timer() const {
+	std::optional<uint32_t> next;
+	const auto consider = [this, &next](uint32_t due_ms) {
+		const auto in = static_cast<uint32_t>(std::max(static_cast<int32_t>(due_ms - now_ms_), 0));
+		next = next.has_value() ? std::min(*next, in) : in;
+	};
+	if (state_.kit_alert_from_ms.has_value()) {
+		consider(*state_.kit_alert_from_ms + services::GlobalControls::kAlertMs);
+	}
+	// A collapse draws a step every refresh until it has ended
+	if (state_.collapse.active) {
+		consider(now_ms_ + widgets::grid::kRowCollapseStepMs);
+	}
+	return next;
+}
+
+void InstrumentClipScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	now_ms_ = now_ms;
+	// KIT's alert ends; the LEDs, derived every tick, give the LED back
+	if (state_.kit_alert_from_ms.has_value() && !kit_alerting(now_ms)) {
+		state_.kit_alert_from_ms.reset();
+	}
+}
+
 bool InstrumentClipScene::frame_driven() const {
 	if (flash_cursor() == project::FlashCursor::OFF || !clip_ || ports_ == nullptr || ports_->clip_rows == nullptr) {
 		return false;
@@ -192,6 +230,22 @@ void InstrumentClipScene::compute_tick_square() {
 void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 	// `graphicsRoutine` before the render, as the main loop runs it.
 	compute_tick_square();
+	if (state_.collapse.active) {
+		if (!state_.moved_rows_drawn) {
+			draw_moved_rows(frame);
+		}
+		if (widgets::grid::row_collapse(frame, state_.collapse)) {
+			// The tick squares stay over the sliding rows, as legacy's graphics routine keeps drawing them
+			GridCells cells;
+			const views::grid::NoteGrid d = present_grid(cells);
+			if (d.show_ticks) {
+				frame.region({.x = 0, .y = 0, .w = kMainColumns, .h = kRows}, [&](widgets::grid::GridFrame& main) {
+					widgets::grid::tick_squares(main, d.ticks, d.muted_tick);
+				});
+			}
+			return;
+		}
+	}
 	GridCells cells;
 	views::grid::note_grid(frame, present_grid(cells));
 	views::grid::clip_sidebar(frame, kMainColumns, present_sidebar());
@@ -212,6 +266,14 @@ void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 	const bind::KeyboardFacts* facts = ports_ != nullptr ? ports_->keyboard : nullptr;
 	if (const std::optional<bind::KeyboardClip> clip = facts != nullptr ? facts->current() : std::nullopt) {
 		clip_controls_.leds(frame, *clip);
+	}
+	if (kit_alerting(frame.now_ms())) {
+		// SCALE refused on a kit: KIT blinks fast from the press, its phase starting there
+		if (state_.kit_alert_from_ms == frame.now_ms()) {
+			frame.restart(widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Kit),
+		                widgets::core::LedState::shared(widgets::core::BlinkRate::Fast));
 	}
 }
 

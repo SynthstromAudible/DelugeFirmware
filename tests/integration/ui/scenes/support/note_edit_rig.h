@@ -895,7 +895,12 @@ public:
 		}
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		if (root != nullptr) {
+		// The rows sliding to their scale-mode places: the step the matrix driver's timer draws on the device, which
+		// ends the mode once they have arrived
+		if (currentUIMode == UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
+			PadLEDs::renderNoteRowExpandOrCollapse();
+		}
+		if (root != nullptr && currentUIMode != UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);

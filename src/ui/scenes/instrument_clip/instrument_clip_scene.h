@@ -89,6 +89,10 @@ public:
 	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	[[nodiscard]] bool frame_driven() const override;
+	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
+	/// @return Whether a scale-mode change's rows are still sliding to their new pad rows at @p now_ms.
+	[[nodiscard]] bool collapsing(uint32_t now_ms) const;
 
 	[[nodiscard]] timeline::TimelineState& timeline() { return timeline_; }
 	[[nodiscard]] const timeline::TimelineState& timeline() const { return timeline_; }
@@ -196,6 +200,29 @@ private:
 	bool kit_row_delete(bool on, const shell::UiContext& ctx);
 	/// @return Whether the press at (@p x, @p y), LOAD held, started the Drum Randomizer.
 	bool randomize_pad(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @name SCALE and the row collapse (`scale.cpp`)
+	/// @{
+	/// @return Whether SCALE was this view's (not with LOAD held).
+	/// @brief An audition pad pressed while SCALE is held: the root from its row, or scale mode entered on it.
+	/// @return Whether the press was the scale's.
+	bool scale_root_pad(uint8_t y, const shell::UiContext& ctx);
+	bool scale_button(bool on, const shell::UiContext& ctx);
+	void scale_press(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
+	void scale_release(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
+	/// @brief Every held note let go as a scale change lets them go: no popup or nudge touched.
+	void end_presses_for_scale();
+	/// @return The one auditioned pad row, in the auditioning mode exactly; none otherwise.
+	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y(const shell::UiContext& ctx) const;
+	/// @brief The rows the scale-mode change just made moved, from where they were at @p scroll_before, start sliding.
+	void begin_collapse(project::ClipAddress clip, int32_t scroll_before, uint32_t now_ms);
+	/// @brief The collapse's rows drawn as the view draws them, read back off @p frame (which the collapse then
+	///        paints over).
+	void draw_moved_rows(widgets::grid::GridFrame& frame);
+	/// @brief Keeps the moved rows of batch @p first, just drawn into @p frame's pad rows, with their mute pads.
+	void store_moved_rows(widgets::grid::GridFrame& frame, size_t first,
+	                      const std::optional<bind::ClipSidebarFact>& sidebar);
+	[[nodiscard]] bool kit_alerting(uint32_t now_ms) const;
+	/// @}
 	/// @return Whether the vertical turn dragged a kit row or scrolled the rows.
 	bool scroll_vertical(int8_t offset, const shell::UiContext& ctx);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.
@@ -219,6 +246,8 @@ private:
 	services::GlobalControls* controls_ = nullptr;
 	/// The clip's tick square as of the last draw, `widgets::grid::kNoTickSquare` for none.
 	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
+	/// ms: the last tick's clock, which `next_timer` measures from.
+	uint32_t now_ms_ = 0;
 	widgets::core::ScrollText name_scroll_{};
 	widgets::core::ScrollText info_scroll_{};
 };

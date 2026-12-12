@@ -208,6 +208,7 @@ struct RecordingNoteHolds final : bind::NoteHolds {
 	void release(uint8_t y, bool last) override {
 		calls.push_back(std::format("release y{}{}", y, last ? " last" : ""));
 	}
+	void end_press(uint8_t y) override { calls.push_back(std::format("end_press y{}", y)); }
 	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
 		calls.push_back(std::format("default_velocity {} v{}", clip.clip_id, velocity));
 	}

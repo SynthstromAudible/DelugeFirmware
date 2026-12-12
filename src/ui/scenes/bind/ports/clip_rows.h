@@ -102,6 +102,18 @@ struct ClipScreenFacts {
 	bool operator==(const ClipScreenFacts&) const = default;
 };
 
+/// @brief The most rows one scale-mode change moves on screen: legacy's `kMaxNumAnimatedRows`.
+inline constexpr size_t kMaxRowMoves = 12;
+
+/// @brief A row a scale-mode change moved: where it was drawn before and where it is drawn now, in pad rows (either
+///        may be off screen).
+struct RowMoveFact {
+	RowFact fact; ///< the row as itself, with no hidden pitches
+	int16_t from = 0;
+	int16_t to = 0;
+	bool operator==(const RowMoveFact&) const = default;
+};
+
 /// @brief What an instrument clip's rows show, answered by the host; every read is by address and changes nothing.
 class ClipRowFacts {
 public:
@@ -122,6 +134,15 @@ public:
 	[[nodiscard]] virtual std::optional<ClipScreenFacts> screen(project::ClipAddress clip) const = 0;
 	/// @brief The name of the drum on kit row @p row; none for a melodic row, a row with no drum, or no such row.
 	[[nodiscard]] virtual std::optional<std::string> drum_name(project::NoteRowAddress row) const = 0;
+	/// @brief The rows of melodic @p clip that the scale-mode change it just made moved onto or off the screen, from
+	///        their places at row scroll @p scroll_before (in the mode the clip has left) to their places now, lowest
+	///        pitch first: legacy's animated rows. None for a kit or no such clip.
+	[[nodiscard]] virtual base::FixedVector<RowMoveFact, kMaxRowMoves> scale_moves(project::ClipAddress clip,
+	                                                                               int32_t scroll_before) const {
+		(void)clip;
+		(void)scroll_before;
+		return {};
+	}
 };
 
 } // namespace deluge::ui::scenes::bind

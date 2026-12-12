@@ -118,7 +118,8 @@ public:
 
 	/// Learn notes from current clip + scale mode clips as USER scale.
 	/// Enters scale mode if wasn't in it already. LEARN + SCALE.
-	ActionResult commandLearnUserScale();
+	/// @param animate Whether an entry it makes slides the rows, when this view is the current UI.
+	ActionResult commandLearnUserScale(bool animate = true);
 	/// Picks a scale from a popup list: SHIFT + SCALE in scale mode.
 	ActionResult commandSelectScale();
 	/// The song's scale was changed: redraw with the new colours.
@@ -196,8 +197,10 @@ public:
 	                         NoteRow* noteRowOnActiveClip, Drum* drum, bool displayNoteCode = true);
 	void finishAuditioningRow(int32_t yDisplay, ModelStackWithNoteRow* modelStack, NoteRow* noteRowOnActiveClip,
 	                          bool changeRowSelection = true);
-	void enterScaleMode(uint8_t yDisplay = 255);
-	void exitScaleMode();
+	/// @param animate Whether the rows slide to their new pad rows, when this view is the current UI; a scene that
+	///        draws the slide itself passes false.
+	void enterScaleMode(uint8_t yDisplay = 255, bool animate = true);
+	void exitScaleMode(bool animate = true);
 	void drawMuteSquare(NoteRow* thisNoteRow, RGB thisImage[], uint8_t thisOccupancyMask[]);
 	void cutAuditionedNotesToOne();
 	ActionResult horizontalEncoderAction(int32_t offset) override;

@@ -5,7 +5,9 @@
 ///        scene's `timeline::TimelineState`.
 
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/widgets/grid/row_collapse.h"
 
 #include <array>
 #include <cstdint>
@@ -21,6 +23,16 @@ struct NewKitRow {
 };
 
 /// @brief What the instrument clip scene holds of its own between events.
+/// @brief A row a scale-mode change moved, as its collapse draws it.
+struct MovedRow {
+	project::NoteRowAddress row{};
+	bind::PadColour colour{};
+	bind::PadColour tail{};
+	bind::PadColour blur{};
+	bool muted = false;
+	bool tails = true;
+};
+
 struct InstrumentClipState {
 	/// SESSION is held: the sidebar shows the session macros.
 	bool session_held = false;
@@ -37,6 +49,16 @@ struct InstrumentClipState {
 	bool dragging_kit_row = false;
 	/// The drum creator is open.
 	std::optional<NewKitRow> new_kit_row;
+	/// ms: when SCALE was pressed with no other arm taking it, which a short release toggles scale mode from.
+	std::optional<uint32_t> scale_pressed_ms;
+	/// ms: when SCALE was refused on a kit, KIT's LED blinking from then.
+	std::optional<uint32_t> kit_alert_from_ms;
+	/// The rows a scale-mode change moved, sliding to their new pad rows; edit and sidebar pads wait it out.
+	widgets::grid::RowCollapse collapse;
+	/// What each of `collapse`'s rows draws, read when its first step is drawn.
+	std::array<MovedRow, widgets::grid::kRowCollapseRows> moved_rows{};
+	/// `collapse`'s rows have been drawn into it.
+	bool moved_rows_drawn = false;
 };
 
 } // namespace deluge::ui::scenes::instrument_clip

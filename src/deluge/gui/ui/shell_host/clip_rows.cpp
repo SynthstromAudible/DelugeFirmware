@@ -155,6 +155,32 @@ public:
 		return out;
 	}
 
+	[[nodiscard]] base::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves>
+	scale_moves(project::ClipAddress address, int32_t scroll_before) const override {
+		base::FixedVector<bind::RowMoveFact, bind::kMaxRowMoves> out;
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr || clip->output->type == OutputType::KIT) {
+			return out;
+		}
+		const auto on_screen = [](int32_t y) { return y >= 0 && y < kDisplayHeight; };
+		const bool entered = clip->inScaleMode;
+		for (::NoteRow& row : clip->noteRows) {
+			const int32_t visual = currentSong->project.scale.key.getYVisualFromYNote(row.y(), /*inKeyMode=*/true);
+			// Entering: from its pitch's pad row to its scale row; leaving: back
+			const int32_t from = entered ? row.y() - scroll_before : visual - scroll_before;
+			const int32_t to = entered ? visual - clip->yScroll : row.y() - clip->yScroll;
+			if (!on_screen(from) && !on_screen(to)) {
+				continue;
+			}
+			if (!out.push_back(bind::RowMoveFact{.fact = row_fact(*clip, row.y(), &row, std::nullopt),
+			                                     .from = static_cast<int16_t>(from),
+			                                     .to = static_cast<int16_t>(to)})) {
+				break;
+			}
+		}
+		return out;
+	}
+
 	[[nodiscard]] bind::RowCells row_cells(project::NoteRowAddress address,
 	                                       const bind::SquareEdges& edges) const override {
 		bind::RowCells out;

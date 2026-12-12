@@ -331,10 +331,10 @@ void InstrumentClipView::setLedStates() {
 	InstrumentClipMinder::setLedStates();
 }
 
-ActionResult InstrumentClipView::commandLearnUserScale() {
+ActionResult InstrumentClipView::commandLearnUserScale(bool animate) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (!clip->inScaleMode) {
-		commandEnterScaleMode();
+		enterScaleMode(255, animate);
 	}
 	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::LearnUserScale{});
 	recalculateColours();
@@ -3681,7 +3681,7 @@ doneLookingForRootNoteOnScreen:
 	return newScroll;
 }
 
-void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
+void InstrumentClipView::enterScaleMode(uint8_t yDisplay, bool animate) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
@@ -3704,10 +3704,9 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
 
 	int32_t newScroll = setupForEnteringScaleMode(newRootNote, yDisplay);
 
-	UI* currentUI = getCurrentUI();
-
-	// don't do animation if called from another view (e.g. automation view)
-	if (currentUI == this) {
+	// don't do animation if called from another view (e.g. automation view), or for a scene that draws it
+	const bool animating = animate && getCurrentUI() == this;
+	if (animating) {
 		// See which NoteRows need to animate
 		PadLEDs::numAnimatedRows = 0;
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
@@ -3754,8 +3753,7 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
 	recalculateColours();
 	setLedStates();
 
-	// don't do animation if called from another view (e.g. automation view)
-	if (currentUI == this) {
+	if (animating) {
 		currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
 		PadLEDs::recordTransitionBegin(kNoteRowCollapseSpeed);
 		PadLEDs::renderNoteRowExpandOrCollapse();
@@ -3765,7 +3763,7 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE);
 }
 
-void InstrumentClipView::exitScaleMode() {
+void InstrumentClipView::exitScaleMode(bool animate) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
@@ -3774,9 +3772,9 @@ void InstrumentClipView::exitScaleMode() {
 	// The rows animate from where they were drawn in scale mode, at the scroll before the exit.
 	const int32_t scrollBefore = clip->yScroll - scrollAdjust;
 
-	UI* currentUI = getCurrentUI();
-	// don't do animation if called from another view (e.g. automation view)
-	if (currentUI == this) {
+	// don't do animation if called from another view (e.g. automation view), or for a scene that draws it
+	const bool animating = animate && getCurrentUI() == this;
+	if (animating) {
 		// See which NoteRows need to animate
 		PadLEDs::numAnimatedRows = 0;
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
@@ -3816,8 +3814,7 @@ void InstrumentClipView::exitScaleMode() {
 	recalculateColours();
 	setLedStates();
 
-	// don't do animation if called from another view (e.g. automation view)
-	if (currentUI == this) {
+	if (animating) {
 		PadLEDs::setupInstrumentClipCollapseAnimation(false);
 		currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
 		PadLEDs::recordTransitionBegin(kNoteRowCollapseSpeed);
