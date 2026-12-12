@@ -7,7 +7,3 @@
 # which refuses to raise a count or add a file; --allow-growth overrides it, for a growth justified in review.
 #
 # <path> neon=<n>
-src/arm_neon_shim.h neon=241
-src/dsp/fixed/dx7/modern_vector_operator.h neon=2
-src/dsp/fixed/osc/supersaw.cpp neon=1
-src/synth/engines/fm_engine.cpp neon=2

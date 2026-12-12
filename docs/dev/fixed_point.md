@@ -341,7 +341,7 @@ source change, so an empty result is not the gate. Each changed function is clas
 - **The seam view** (`dsp/core/buffer_view.h`): `typed_view<T = Q<31>>(span<int32_t>)` views raw words as a 32-bit
   format and `raw_view(span<Q<F>>)` views them back, over the same storage (a `Q<F>` is standard layout with its
   `int32_t` as its only member). Raw machine code takes it: the DX7 graph's call into the device's NEON kernel and the
-  supersaw's hand-written NEON passes, the only views outside the specs. The specs view their raw references' buffers
+  supersaw's Argon passes over raw words, the only views outside the specs. The specs view their raw references' buffers
   with it.
 - **`scripts/check_fixed_point_raw.py`** counts three things per file outside the core headers that define them
   (`fixed_point.h`, `fixed_point_neon.h`, `buffer_view.h`, `high_word_asm.h` and `detail/raw_ops.h`):

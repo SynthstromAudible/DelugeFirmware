@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/fm_engine.h"
-#include "arm_neon_shim.h" // NEON intrinsics (SIMDe on host) for the operator renders
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
@@ -44,7 +43,7 @@ using dsp::UQ;
 
 /// @brief Four lanes of @p phase stepped by @p increment, one to four samples on: the sine's NEON steps the words.
 [[gnu::always_inline]] inline Argon<uint32_t> phase_lanes(UQ<32> phase, UQ<32> increment) {
-	return Argon<uint32_t>{phase.raw()}.MultiplyAdd(uint32x4_t{1, 2, 3, 4}, increment.raw());
+	return Argon<uint32_t>{phase.raw()}.MultiplyAdd(Argon<uint32_t>::Iota(1), increment.raw());
 }
 
 /// @brief Four core words as four lanes, crossing core to NEON in two `vmov d, r, r` (the direction that does not

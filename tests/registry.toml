@@ -2953,7 +2953,7 @@ paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "s
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
          "tests/unit/arp/**"]
 [area.dsp]
-paths = ["src/dsp/**", "src/arm_neon_shim.h", "tests/unit/dsp/**"]
+paths = ["src/dsp/**", "tests/unit/dsp/**"]
 [area.effects]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
