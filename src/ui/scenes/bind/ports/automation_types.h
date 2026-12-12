@@ -6,7 +6,6 @@
 #include "project/clip_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/scenes/bind/ports/root_views.h" // ShortcutPad
 
 #include <cstdint>
 #include <optional>
