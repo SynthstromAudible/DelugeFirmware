@@ -1,0 +1,341 @@
+// Layered editing (#5425): a control on an automated param edits its clip value, the curve moving with it, and the
+// undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
+// back as it was.
+
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "instruments/classic/params.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/baselines.h"
+#include "model/consequence/consequence.h"
+#include "model/edits/cable_model.h"
+#include "model/edits/set_clip_value.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/patch_cable_words.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/patch/patch_cable.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "project/param_node.h"
+
+#include "support/layered_songs.h"
+#include "support/song_fixture.h"
+#include "support/song_load.h"
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace deluge::ui::scenes;
+using namespace deluge::ui::scenes::spec::layered;
+namespace project = deluge::project;
+namespace ip = deluge::instruments::classic::param;
+namespace params = deluge::modulation::params;
+using deluge::synth::CablePolarity;
+using deluge::synth::CableTarget;
+
+namespace {
+
+constexpr int32_t k = 1 << 28;
+/// #5425's parameter_control_value fixture loops over 32 ticks.
+constexpr int32_t kLoop = 32;
+/// The route the specs patch: envelope 1 to the filter's resonance.
+constexpr PatchSource kSource = PatchSource::Envelope1;
+const CableTarget kResonance = CableTarget::param(params::LOCAL_LPF_RESONANCE);
+
+/// One node to seed: its position, its offset from the clip value, and whether it ramps from the one before.
+struct Node {
+	int32_t pos;
+	int64_t offset;
+	bool ramp = false;
+};
+
+/// @p clips loaded on the session view: undo opens steps only on a root view.
+Loaded open(const std::vector<std::string>& clips) {
+	Loaded loaded = load(clips);
+	changeRootUI(&sessionView);
+	return loaded;
+}
+
+project::ParamAddress lpf_of(const Loaded& loaded, const Clip* clip) {
+	return {
+	    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = clip->id()};
+}
+
+project::ParamAddress route_of(const Loaded& loaded, const Clip* clip) {
+	return {.owner = loaded.owner,
+	        .space = project::ParamSpace::ENGINE,
+	        .id = deluge::bridge::cable_depth(kSource, kResonance),
+	        .clip_id = clip->id()};
+}
+
+/// The cable list's address of @p clip's set.
+project::ParamAddress set_of(const Loaded& loaded, const Clip* clip) {
+	return {.owner = loaded.owner, .clip_id = clip->id()};
+}
+
+/// Give @p address's lane the clip value @p clip_value and @p nodes, as a file would hold them.
+void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, const std::vector<Node>& nodes) {
+	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	project::DocAutoParam* lane = song.project.resolveParam(address);
+	if (lane == nullptr) {
+		return;
+	}
+	project::set_clip_value(*lane, project::baseline_for(song.project, address), clip_value);
+	lane->nodes.clear();
+	for (const Node& node : nodes) {
+		const auto at = lane->nodes.insertSorted(node.pos);
+		if (!at) {
+			return;
+		}
+		project::RelativeParamNode& made = lane->nodes[*at];
+		made.set_offset(node.offset);
+		made.set_interpolated(node.ramp);
+	}
+}
+
+const project::DocAutoParam* lane_at(Song& song, const project::ParamAddress& address) {
+	return song.project.resolveParam(address);
+}
+
+std::optional<int64_t> clip_value_of(Song& song, const project::ParamAddress& address) {
+	const project::DocAutoParam* lane = lane_at(song, address);
+	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
+	                       : std::nullopt;
+}
+
+std::vector<int64_t> offsets_of(Song& song, const project::ParamAddress& address) {
+	std::vector<int64_t> out;
+	if (const project::DocAutoParam* lane = lane_at(song, address)) {
+		for (const project::RelativeParamNode& node : lane->nodes) {
+			out.push_back(node.offset());
+		}
+	}
+	return out;
+}
+
+int32_t value_at(Song& song, const project::ParamAddress& address, uint32_t pos) {
+	const project::DocAutoParam* lane = lane_at(song, address);
+	return lane != nullptr
+	           ? project::getValueAtPos({.baseline = project::baseline_for(song.project, address)}, *lane, pos, kLoop)
+	           : 0;
+}
+
+/// Apply SetClipValue as a control's write does: in the parameter-change step, joining an open one.
+Error set(Song& song, const project::ParamAddress& address, int64_t value) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetClipValue edit{address, value};
+	return deluge::edits::apply(ctx, edit,
+	                            deluge::edits::StepOpening{.type = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
+	                                                       .addition = ActionAddition::ALLOWED});
+}
+
+void end_step() {
+	actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+}
+
+bool undo() {
+	return actionLogger.revert(BEFORE, false, false);
+}
+
+bool redo() {
+	return actionLogger.revert(AFTER, false, false);
+}
+
+/// The newest undo step's records: how many, and how many snapshot a whole lane.
+std::pair<std::size_t, std::size_t> records_of_newest_step() {
+	std::size_t all = 0;
+	std::size_t snapshots = 0;
+	if (const Action* step = actionLogger.firstAction[BEFORE]) {
+		for (const Consequence* c = step->firstConsequence; c != nullptr; c = c->next) {
+			all++;
+			snapshots += c->type == Consequence::PARAM_CHANGE ? 1 : 0;
+		}
+	}
+	return {all, snapshots};
+}
+
+/// The polarity @p clip's set gives the route, or none without the cable.
+std::optional<uint8_t> route_polarity(Song& song, const Loaded& loaded, const Clip* clip) {
+	const auto cables = deluge::edits::cables::list_at(song, set_of(loaded, clip));
+	const std::optional<std::size_t> index = deluge::edits::cables::index_in(cables, kSource, kResonance);
+	return index ? std::optional{cables[*index].polarity} : std::nullopt;
+}
+
+/// A synth clip whose filter is the #5425 fixture's: baseline 100, clip value 125, nodes 135 at 0 and 155 (a ramp) at
+/// 16 — offsets 10 and 30.
+Loaded fixture() {
+	Loaded loaded = open({lpf(0x20000000)});
+	if (loaded.clips.size() == 1) {
+		deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, 100);
+		seed(*loaded.song, lpf_of(loaded, loaded.clips[0]), 125, {{0, 10}, {16, 30, true}});
+	}
+	return loaded;
+}
+
+} // namespace
+
+// clang-format off
+describe layered_editing("Layered editing", ${
+	context("#5425's clip value tests", _ {
+		it("ClipEditPreservesCurve", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(value_at(song, lpf, 8)).to_equal(145);
+			expect(set(song, lpf, 150)).to_equal(Error::NONE);
+			expect(std::pair{clip_value_of(song, lpf), value_at(song, lpf, 8)})
+			    .to_equal(std::pair{std::optional<int64_t>{150}, 170});
+			expect(std::pair{offsets_of(song, lpf), song.project.baselines.param(loaded.owner, ip::kLpfFrequency)})
+			    .to_equal(std::pair{std::vector<int64_t>{10, 30}, 100});
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("ClipEditRetainsUnclampedCurveOvershoot", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(set(song, lpf, std::numeric_limits<int32_t>::max())).to_equal(Error::NONE);
+			expect(std::pair{value_at(song, lpf, 8), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::numeric_limits<int32_t>::max(), std::vector<int64_t>{10, 30}});
+			expect(set(song, lpf, 125)).to_equal(Error::NONE);
+			expect(value_at(song, lpf, 8)).to_equal(145);
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("PatchCableEditUsesSameScalarOperation", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress route = route_of(loaded, loaded.clips[0]);
+			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, 0)).to_be_true();
+			project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100});
+			deluge::model::follow_baselines(song, loaded.owner);
+			seed(song, route, 125, {{0, 20}});
+			expect(value_at(song, route, 0)).to_equal(145);
+			expect(set(song, route, 150)).to_equal(Error::NONE);
+			expect(std::pair{value_at(song, route, 0), offsets_of(song, route)})
+			    .to_equal(std::pair{170, std::vector<int64_t>{20}});
+			expect(song.project.baselines.route(loaded.owner, route.id).amount).to_equal(100);
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("a route's clip value past its range and back restores its curve", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress route = route_of(loaded, loaded.clips[0]);
+			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, k)).to_be_true();
+			constexpr int64_t kNearTop = (int64_t{1} << 30) - 16;
+			seed(song, route, kNearTop, {{0, 64}});
+			expect(set(song, route, (int64_t{1} << 30) + 1000)).to_equal(Error::NONE);
+			expect(set(song, route, kNearTop)).to_equal(Error::NONE);
+			expect(std::pair{clip_value_of(song, route), offsets_of(song, route)})
+			    .to_equal(std::pair{std::optional<int64_t>{kNearTop}, std::vector<int64_t>{64}});
+			end_step();
+			spec::make_current(nullptr);
+		});
+
+		it("AClipValueEditRecordsTheValueAlone", _ {
+			Loaded loaded = open({lpf(0x20000000), lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			if (loaded.clips.size() != 2) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress route = route_of(loaded, loaded.clips[1]);
+			expect(patch(song, loaded.owner, loaded.clips[1], kSource, kResonance, k)).to_be_true();
+			seed(song, route, k, {{8, -k}, {16, 0}});
+			end_step();
+			const int32_t at_16 = value_at(song, route, 16);
+			expect(set(song, route, 2 * k)).to_equal(Error::NONE);
+			end_step();
+			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			expect(clip_value_of(song, route)).to_equal(std::optional<int64_t>{2 * k});
+			expect(undo()).to_be_true();
+			expect(std::pair{clip_value_of(song, route), value_at(song, route, 16)})
+			    .to_equal(std::pair{std::optional<int64_t>{k}, at_16});
+			expect(redo()).to_be_true();
+			expect(clip_value_of(song, route)).to_equal(std::optional<int64_t>{2 * k});
+			spec::make_current(nullptr);
+		});
+
+		it("UndoingAnEditWhichDeletedARouteRestoresItsPolarity", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip* clip = loaded.clips[0];
+			const project::ParamAddress route = route_of(loaded, clip);
+			const auto fallback = static_cast<CablePolarity>(PatchCable::getDefaultPolarity(kSource));
+			const CablePolarity opposite =
+			    fallback == CablePolarity::Bipolar ? CablePolarity::Unipolar : CablePolarity::Bipolar;
+			expect(patch(song, loaded.owner, clip, kSource, kResonance, k, opposite)).to_be_true();
+			end_step();
+			expect(set(song, route, 0)).to_equal(Error::NONE);
+			end_step();
+			expect(route_polarity(song, loaded, clip).has_value()).to_equal(false);
+			expect(undo()).to_be_true();
+			expect(std::pair{route_polarity(song, loaded, clip), clip_value_of(song, route)})
+			    .to_equal(std::pair{std::optional<uint8_t>{static_cast<uint8_t>(opposite)},
+			                        std::optional<int64_t>{k}});
+			expect(redo()).to_be_true();
+			expect(route_polarity(song, loaded, clip).has_value()).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
+		it("two turns in one step undo to the first's value", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			end_step();
+			expect(set(song, lpf, 150)).to_equal(Error::NONE);
+			expect(set(song, lpf, 175)).to_equal(Error::NONE);
+			end_step();
+			expect(records_of_newest_step().first).to_equal(std::size_t{1});
+			expect(undo()).to_be_true();
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
+			spec::make_current(nullptr);
+		});
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(layered_editing)

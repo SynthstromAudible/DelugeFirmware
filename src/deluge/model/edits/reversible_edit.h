@@ -51,6 +51,7 @@ enum class MergeKey : uint8_t {
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
 	                   ///< baseline).
+	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -95,6 +96,9 @@ public:
 	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
 	/// @return What the merge key is scoped to (a row or a clip, packed): edits merge only with the same key and scope.
 	[[nodiscard]] virtual uint64_t merge_scope() const noexcept { return 0; }
+	/// @return Whether @p other, of this one's merge key and scope, edits what this one does: a scope packing an
+	/// address into 64 bits may share it with another address, which must not merge.
+	[[nodiscard]] virtual bool same_target(const ReversibleEdit& /*other*/) const noexcept { return true; }
 	/// @brief A preset save moved the baselines of @p set's owner from @p before to @p after and kept @p set's values:
 	///        the offsets this edit holds of @p set take the same difference, so applying it gives back the values it
 	///        held. The default holds none.

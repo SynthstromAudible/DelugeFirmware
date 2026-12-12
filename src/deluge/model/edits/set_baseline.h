@@ -64,9 +64,9 @@ public:
 	/// route holding nothing of its own, which its undo gives back.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] Error refusal(Context& ctx) const override;
-	/// Sets the route's strength in @p baselines; a param or CC needs no slot, and changes nothing there.
 	/// A route's: only a route needs a slot.
 	[[nodiscard]] bool may_refuse() const noexcept override;
+	/// Sets the route's strength in @p into; a param or CC needs no slot, and changes nothing there.
 	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
 	/// A route's clear frees its slot in every set lacking it.
 	[[nodiscard]] bool frees_slots() const noexcept override;
@@ -78,6 +78,10 @@ public:
 	/// a sweep through 0 gives them back on undo.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// The same baseline: a scope's owner id is 27 bits.
+	[[nodiscard]] bool same_target(const ReversibleEdit& other) const noexcept override {
+		return static_cast<const SetBaseline&>(other).at_ == at_;
+	}
 	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
 	                    const project::DocBaselines& after) override;
 
