@@ -29,7 +29,9 @@
 #include "modulation/params/param_control.h"
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
+#include <algorithm>
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary) : objectSize(newObjectSize) {
 	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
@@ -52,11 +54,29 @@ bool ParamCollection::controlsEditClipValue(ModelStackWithThreeMainThings const*
 	return !recording_automation;
 }
 
-int32_t ParamCollection::getValueForControl(ModelStackWithAutoParam const* modelStack) {
-	using namespace deluge::modulation::params;
-	auto* clip = getClipValueStorage(modelStack->paramId);
-	auto layer = controlLayer(getParamKind(), clip != nullptr, controlsEditClipValue(modelStack), false);
-	return readControlValue(layer, clip, layer == ControlLayer::LIVE ? &modelStack->autoParam->data() : nullptr);
+bool ParamCollection::findParamAgain(ModelStackWithAutoParam* modelStack) {
+	// The write can delete a patch cable or MIDI CC left without effect, moving another cable into its slot, so
+	// autoParam may point at that other cable. The lookup, without creating, writes into the same stack: its
+	// autoParam becomes the parameter's current one, or nullptr if it's gone.
+	ModelStackWithAutoParam* found = modelStack->paramCollection->getAutoParamFromId(modelStack, false);
+	return found->autoParam != nullptr;
+}
+
+bool ParamCollection::setRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length, int32_t value,
+                                     RegionInterpolation interpolation) {
+	modelStack->autoParam->setValueForRegion(pos, length, value, modelStack, ActionType::NOTE_EDIT, nullptr,
+	                                         interpolation);
+	return findParamAgain(modelStack);
+}
+
+bool ParamCollection::holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length,
+                                      RegionInterpolation interpolation) {
+	modelStack->autoParam->holdValueForRegion(pos, length, modelStack, interpolation);
+	return findParamAgain(modelStack);
+}
+
+int32_t ParamCollection::getValueForControl(ModelStackWithParamId const* modelStack) {
+	return getValueForControl(modelStack->paramId, modelStack);
 }
 
 PLACE_SDRAM_TEXT bool ParamCollection::controlFollowsPlayingValue(ModelStackWithAutoParam const* modelStack) {
@@ -85,17 +105,20 @@ PLACE_SDRAM_TEXT void ParamCollection::setValueFromFollow(int32_t value, ModelSt
 		// far the clamped value playing moved, so a curve pushed past the range doesn't lose what lies past it, and
 		// sending the same value again changes nothing.
 		int64_t target = int64_t{value} - modelStack->autoParam->getAutomationOffset();
+		if (getParamKind() == Kind::PATCH_CABLE) {
+			target = std::clamp<int64_t>(target, -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
+		}
 		value = ClipParamValue::resolve(target);
 	}
 	setValueFromControl(value, modelStack);
 }
 
-PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelStackWithAutoParam const* modelStack,
+PLACE_SDRAM_TEXT void ParamCollection::setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack,
                                                            int32_t pos, int32_t length,
                                                            bool mayDeleteNodesInLinearRun) {
 	using namespace deluge::modulation::params;
 	auto* clip = getClipValueStorage(modelStack->paramId);
-	auto layer = controlLayer(getParamKind(), clip != nullptr, controlsEditClipValue(modelStack), false,
+	auto layer = controlLayer(getParamKind(), true, controlsEditClipValue(modelStack), false,
 	                          length != 0 && modelStack->timelineCounterIsSet());
 	// An edit of absolute automation overrides or records it, like live input, rather than moving it with the scalar.
 	bool absolute = hasAbsoluteAutomation(getParamKind(), modelStack->paramId);

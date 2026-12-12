@@ -5,7 +5,8 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
-
+#include "modulation/patch/patch_cable.h"
+#include "storage/preset_save_values.h"
 #include <type_traits>
 #include <utility>
 
@@ -76,7 +77,7 @@ TEST_GROUP(ParameterControlValueTests) {
 // A control of an unautomated parameter of any kind reads the shared baseline under Track Link and the clip value
 // otherwise, without automation to read from, and the read allocates no curve storage.
 TEST(ParameterControlValueTests, ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage) {
-	for (Kind kind : {Kind::PATCHED, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL}) {
+	for (Kind kind : {Kind::PATCHED, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL, Kind::MIDI, Kind::PATCH_CABLE}) {
 		CHECK_EQUAL(100, readControlValue(controlLayer(kind, true, true, true), &scalar, nullptr));
 		CHECK_EQUAL(125, readControlValue(controlLayer(kind, true, true, false), &scalar, nullptr));
 	}
@@ -88,7 +89,7 @@ TEST(ParameterControlValueTests, ScalarReadsDoNotRequireAutomationOrAllocateCurv
 // make a knob jump on its first turn.
 TEST(ParameterControlValueTests, AutomatedControlReadsChoosePresetClipOrLiveValue) {
 	addCurve();
-	for (Kind kind : {Kind::PATCHED, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL}) {
+	for (Kind kind : {Kind::PATCHED, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL, Kind::MIDI, Kind::PATCH_CABLE}) {
 		CHECK_EQUAL(100, readControlValue(controlLayer(kind, true, true, true), &scalar, nullptr));
 		CHECK_EQUAL(125, readControlValue(controlLayer(kind, true, true, false), &scalar, nullptr));
 		CHECK_EQUAL(145, readControlValue(controlLayer(kind, true, false, true), &scalar, &automation));
@@ -130,6 +131,19 @@ TEST(ParameterControlValueTests, ClipEditRetainsUnclampedCurveOvershoot) {
 	CHECK_EQUAL(145, automation.getCurrentValue());
 }
 
+// A route's strength is edited by the same clip value operation as any parameter, so its automation moves with the
+// strength and the baseline is left alone, as for other parameters.
+TEST(ParameterControlValueTests, PatchCableEditUsesSameScalarOperation) {
+	PatchCable cable;
+	cable.clipValue.bindPreset(&preset);
+	cable.clipValue.setValue(125);
+	CHECK(cable.param.setNodeAtPos(0, 145, false) >= 0);
+	CHECK_EQUAL(125, setClipValueFromControl(cable.clipValue, cable.param.data(), 150));
+	CHECK_EQUAL(100, preset);
+	CHECK_EQUAL(170, cable.param.getValueAtPos(0, 32));
+	CHECK_EQUAL(20, cable.param.nodeAt(0)->offset);
+}
+
 // Editing an AutoParam's nodes changes the live parameter, which its read-only view (AutoParam::data()) shows, with no
 // node storage until the first node, so inspecting a parameter needn't give mutable access to it.
 TEST(ParameterControlValueTests, EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection) {
@@ -142,4 +156,15 @@ TEST(ParameterControlValueTests, EditingInterfaceUpdatesTheLiveParameterWithRead
 	CHECK_EQUAL(2, data.nodeCount());
 	CHECK_EQUAL(100, live.getNodeValue(data.nodeAt(0)));
 	CHECK_EQUAL(150, live.getValueAtPos(8, 32));
+}
+
+// Writing a parameter returns the value it wrote, which preset saving records as the saved baseline, and leaves the
+// clip value unchanged.
+TEST(ParameterControlValueTests, LiveParameterSerializationReportsTheWrittenValue) {
+	PatchCable cable;
+	cable.clipValue.setValue(125);
+	MemorySerializer writer;
+	CHECK_EQUAL(125, cable.param.writeToFile(writer, false));
+	STRCMP_EQUAL("0x0000007D", writer.bytes.c_str());
+	CHECK_EQUAL(125, cable.param.getClipValue());
 }

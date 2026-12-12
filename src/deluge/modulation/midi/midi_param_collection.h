@@ -56,6 +56,15 @@ public:
 	                                     ModelStackWithParamCollection* modelStack) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) override;
 	static int32_t autoparamValueToCC(int32_t newValue);
+	// Reads a parameter of this collection's clip from its saved layers. Its current value stays its clip value, as a
+	// song saved without layers loads it, rather than the curve's start. What an external synth last received is
+	// unknown, so the first playback start after loading sends each automated CC's value, even an unchanged one.
+	Error readLayeredParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos);
+	// Reads a parameter of this collection's clip saved in the format before layers. Its first playback after loading
+	// sends it too.
+	Error readLegacyParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos);
+	// Whether the next playback start sends each automated CC's value, as none has been sent since loading.
+	[[nodiscard]] bool sendsEveryValueOnPlay() const { return unsent_since_load_; }
 
 	void cloneFrom(ParamCollection* otherParamSet, bool copyAutomation);
 	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
@@ -71,8 +80,16 @@ public:
 
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::MIDI; }
 
+	ClipParamValue* getClipValueStorage(int32_t cc) override;
+	using ParamCollection::getValueForControl;
+	int32_t getValueForControl(int32_t cc, ModelStackWithThreeMainThings const* modelStack) override;
 	MIDIParamVector params;
 
 private:
 	void deleteAllParams(Action* action = NULL, bool deleteStorageToo = true);
+	bool unsent_since_load_ = false;
+	// While playback starts after a load: every value an automated CC takes is sent.
+	bool sending_every_value_ = false;
+	// Whether that start sent anything: one which can't, e.g. with the output muted, leaves them all to the next.
+	bool sent_every_value_ = false;
 };

@@ -39,4 +39,12 @@ constexpr bool hasAbsoluteAutomation(Kind kind, int32_t id) {
 	return kind == Kind::UNPATCHED_GLOBAL && id == UNPATCHED_TEMPO;
 }
 
+struct AutomationTransition {
+	bool before;
+	bool after;
+	[[nodiscard]] constexpr bool removed() const { return before && !after; }
+	[[nodiscard]] constexpr bool sendMidi(bool outputActive, bool clipActive) const {
+		return outputActive && (!removed() || clipActive);
+	}
+};
 } // namespace deluge::modulation::params

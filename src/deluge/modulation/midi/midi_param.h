@@ -26,6 +26,8 @@ public:
 	void clearAutomation() { param.deleteAutomationBasicForSetup(); }
 	Error readFromFile(Deserializer& reader, int32_t limit) { return param.readFromFile(reader, limit); }
 
-	uint8_t cc;
+	// The ordered array uses signed keys; retain positive values for internal CCs 128–255.
+	uint32_t cc;
+	ClipParamValue clipValue;
 	AutoParam param;
 };
