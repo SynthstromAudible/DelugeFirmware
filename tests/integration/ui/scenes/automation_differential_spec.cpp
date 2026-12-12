@@ -256,6 +256,35 @@ void expect_one_step_for_cable_and_write(Self& self, const Steps& setup, const S
 	expect(ours.text()).to_equal(std::string{"held_before=false held_written=true steps=1 held_undone=false"});
 }
 
+/// @brief The range the lane-change examples hold: square 2 on row 1, square 9 on row 6.
+constexpr uint8_t kRangeFirstX = 2;
+constexpr uint8_t kRangeFirstY = 1;
+constexpr uint8_t kRangeSecondX = 9;
+constexpr uint8_t kRangeSecondY = 6;
+
+/// @brief The pan lane of the current clip's sound: the shortcut the lane-change examples switch to.
+std::optional<project::ParamAddress> pan_address() {
+	const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
+	const Clip* const clip = getCurrentClip();
+	if (!target || clip == nullptr) {
+		return std::nullopt;
+	}
+	const bind::LaneOwner owner =
+	    deluge::gui::shell_host::automation_facts().owner_of(project::ClipAddress{.clip_id = clip->id()}, false);
+	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
+}
+
+/// @brief The pan lane's nodes after @p steps from a fresh synth: the same gold turn, over the pad selection or the
+///        range @p steps leave on the lane.
+std::vector<project::ParamNode> pan_nodes_after(const Steps& steps) {
+	RootRun run{K::SYNTH};
+	run.feed(steps);
+	run.settle(600);
+	run.feed(Steps{}.turn(EncoderRole::GoldLower, 3));
+	const std::optional<project::ParamAddress> pan = pan_address();
+	return pan ? nodes_of(*pan) : std::vector<project::ParamNode>{};
+}
+
 } // namespace
 
 // clang-format off
@@ -1577,6 +1606,27 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(static_cast<int>(session.count())).to_equal(0, "the held note let go by the switch");
 		run.feed(Steps{}.up(4, 3));
 		expect(static_cast<int>(session.count())).to_equal(0, "its release takes nothing");
+	});
+
+	// The lane changes through SHIFT + a shortcut: `main`'s `handleParameterSelection` leaves the pad selection's cursor
+	// and a range held where they are, so the knob after it edits what it edited before, on the new lane.
+	it("keeps the pad selection's column through a SHIFT and shortcut lane change, as main does", _ {
+		const std::vector<project::ParamNode> direct =
+		    pan_nodes_after(Steps{}.pad(kPanX, kPanY).shift_pad(kPadSelectionX, kPadSelectionY).pad(5, 3));
+		const std::vector<project::ParamNode> switched = pan_nodes_after(
+		    editor(K::SYNTH).shift_pad(kPadSelectionX, kPadSelectionY).pad(5, 3).shift_pad(kPanX, kPanY));
+		expect(direct.empty()).to_be_false("the knob writes on the selected column");
+		expect(nodes_text(switched)).to_equal(nodes_text(direct));
+	});
+
+	// The held range, ends kept: the knob's turn writes the line between them on the new lane, which a fresh editor's
+	// turn (one column, a step) does not.
+	it("keeps a held range through a SHIFT and shortcut lane change, as main does", _ {
+		const std::vector<project::ParamNode> switched = pan_nodes_after(editor(K::SYNTH)
+		                                                                     .down(kRangeFirstX, kRangeFirstY)
+		                                                                     .down(kRangeSecondX, kRangeSecondY)
+		                                                                     .shift_pad(kPanX, kPanY));
+		expect(any_new_ramp({}, switched)).to_be_true("the range's line written on the new lane");
 	});
 });
 // clang-format on

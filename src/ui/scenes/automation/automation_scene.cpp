@@ -257,7 +257,14 @@ void AutomationScene::follow_facts(const bind::AutomationFacts& f) {
 		    project::ParamAddress::of(context_.owner.owner, *target, context_.owner.clip_id);
 		const auto* editor = std::get_if<ParamEditor>(&editor_);
 		if (editor == nullptr || editor->address != address) {
-			editor_ = ParamEditor{.address = address};
+			// A lane change from another lane keeps the pad selection's cursor, the range and the middle press, as
+			// `main`'s `handleParameterSelection` leaves them.
+			ParamEditor next{.address = address, .selection = {}, .middle_y = {}};
+			if (editor != nullptr) {
+				next.selection = editor->selection;
+				next.middle_y = editor->middle_y;
+			}
+			editor_ = next;
 		}
 	}
 	else if (std::holds_alternative<ParamEditor>(editor_)) {
