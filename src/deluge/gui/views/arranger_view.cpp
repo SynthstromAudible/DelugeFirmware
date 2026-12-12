@@ -1730,7 +1730,7 @@ void ArrangerView::createNewClipForClipInstance(Output* output, ClipInstance* cl
 		output->setActiveClip(modelStack);
 	}
 
-	currentSong->arrangementOnlyClips.insertClipAtIndex(newClip, 0);
+	Output::SongWrite::addArrangementOnlyClip(currentSong, newClip);
 
 	Action* action = actionLogger.getNewAction(ActionType::CLIP_INSTANCE_EDIT, ActionAddition::NOT_ALLOWED);
 	if (action) {

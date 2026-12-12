@@ -63,12 +63,16 @@ int32_t* ParamCollection::allocateRampSteps(int32_t count) {
 	return rampSteps_;
 }
 
+bool ParamCollection::recordsAutomation(TimelineCounter const* timelineCounter) {
+	// An edit made from input which waited for a song's write didn't record as the input arrived: it doesn't now.
+	return !Output::SongWrite::replaying() && playbackHandler.isEitherClockActive()
+	       && (playbackHandler.ticksLeftInCountIn == 0) && playbackHandler.recording != RecordingMode::OFF
+	       && timelineCounter != nullptr && timelineCounter->armedForRecording
+	       && timelineCounter->isPlayingAutomationNow();
+}
+
 bool ParamCollection::controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack) {
-	bool recording_automation = playbackHandler.isEitherClockActive() && (playbackHandler.ticksLeftInCountIn == 0)
-	                            && playbackHandler.recording != RecordingMode::OFF && modelStack->timelineCounterIsSet()
-	                            && modelStack->getTimelineCounter()->armedForRecording
-	                            && modelStack->getTimelineCounter()->isPlayingAutomationNow();
-	return !recording_automation;
+	return !recordsAutomation(modelStack->getTimelineCounterAllowNull());
 }
 
 bool ParamCollection::findParamAgain(ModelStackWithAutoParam* modelStack) {
