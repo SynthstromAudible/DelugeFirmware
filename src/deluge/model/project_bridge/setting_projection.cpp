@@ -651,7 +651,7 @@ Error applyArpSetting(::ArpeggiatorSettings& arp, const ArpOwner& owner, ::Song&
 		}
 		// A host value is the engine's number: word + 2^31 for every value but the gate and the rate.
 		const int32_t word = arp::word_of_field(*id, *v);
-		arp.values.set(*id, word);
+		arp.host_values.set(*id, word);
 		setHostWord(owner, song, *id, word);
 		return Error::NONE;
 	}

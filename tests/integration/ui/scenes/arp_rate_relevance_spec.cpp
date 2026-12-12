@@ -346,10 +346,10 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		                          PgmChangeSend::NEVER))
 		    .to_be_true();
 		kit->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
-		// The kit's arp is its active clip's (`Kit::getArpSettings`).
-		const ArpeggiatorSettings& rendered = f.clip->arpSettings;
-		expect(rendered.values.unsigned_word(deluge::arp::param::kSpreadGate)).to_equal(menu::bindings::menu_to_unsigned(30));
-		expect(rendered.values.unsigned_word(deluge::arp::param::kNoteProbability)).to_equal(menu::bindings::menu_to_unsigned(20));
+		// What the kit's arp plays this block.
+		const deluge::arp::Values& rendered = kit->arpeggiator.values();
+		expect(rendered.unsigned_word(deluge::arp::param::kSpreadGate)).to_equal(menu::bindings::menu_to_unsigned(30));
+		expect(rendered.unsigned_word(deluge::arp::param::kNoteProbability)).to_equal(menu::bindings::menu_to_unsigned(20));
 		expect(menu::bindings::read(menu::nodes::spread_gate_midi, ctx)).to_equal(30);
 		expect(menu::bindings::read(menu::nodes::note_probability_midi, ctx)).to_equal(20);
 		// The MIDI drum's own arp is not the kit's: its settings are untouched.
@@ -359,6 +359,27 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(menu::bindings::read(menu::nodes::spread_gate_midi, ctx)).not_().to_equal(30);
 		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("leaves the kit clip's arp settings as they were when the kit renders, so a clone of them reads no render state", _ {
+		// A song load's Kit::beenEdited clones the active clip's arp settings on the interaction tier while the render
+		// plays the kit: what the render resolves each block is its arpeggiator's, never the settings'.
+		spec::SongFixture f = spec::make_kit_song();
+		const MenuContext ctx = kit_table_context(f, /*latched=*/true);
+		menu::bindings::write(menu::nodes::arp_mode, ctx, 1);
+		menu::bindings::write(menu::nodes::spread_gate_midi, ctx, 30);
+		auto* kit = static_cast<Kit*>(f.instrument);
+		std::array<StereoSample, 16> buffer{};
+		alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
+		expect(kit->setActiveClip(setupModelStackWithSong(memory, f.song)->addTimelineCounter(f.clip),
+		                          PgmChangeSend::NEVER))
+		    .to_be_true();
+		const ArpeggiatorSettings clip_before = f.clip->arpSettings;
+		kit->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
+		expect(kit->arpeggiator.values().unsigned_word(deluge::arp::param::kSpreadGate))
+		    .to_equal(menu::bindings::menu_to_unsigned(30));
+		expect(std::memcmp(&clip_before, &f.clip->arpSettings, sizeof(ArpeggiatorSettings))).to_equal(0);
 		nullifyUIs();
 	});
 });

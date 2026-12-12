@@ -3313,7 +3313,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		if (paramManager.setupArpOnly(deluge::arp::Owner::ROW) != Error::NONE) {
 			FREEZE_WITH_ERROR("E010"); // If there was no RAM, we're really in trouble.
 		}
-		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.values);
+		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 
 	drum = newDrum;

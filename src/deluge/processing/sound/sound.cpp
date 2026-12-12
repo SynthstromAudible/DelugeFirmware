@@ -878,7 +878,7 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings != nullptr) {
-		arpSettings->values = reads(managerReads).arp_values();
+		arpeggiator->play_by(reads(managerReads).arp_values());
 	}
 
 	getArpBackInTimeAfterSkippingRendering(arpSettings); // Have to do this before telling the arp to noteOn()
@@ -1808,8 +1808,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
 		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
 		// them (cold memory) every render
-		arpSettings->values = paramView.arp_values();
-		uint32_t gateThreshold = arpSettings->values.unsigned_word(deluge::arp::param::kGate);
+		getArp()->play_by(paramView.arp_values());
+		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::arp::param::kGate);
 		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
 		    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
 
