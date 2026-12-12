@@ -1,0 +1,43 @@
+# The instrument clip view on a kit (KIT pressed at boot, before any note, as ce01-clip-kit-rows does; notes on its
+# first three rows): a row's audition name, SCALE refused with main's popup, AFFECT ENTIRE on and off, Vertical
+# scrolled past the kit's rows at the bottom and the top and back, and X pressed + Horizontal zooming the kit. Every
+# snapshot has a 1 s window; popups are read 100 ms after their input.
+# card: content/bare.img
+100   snapshot boot
+1100  button Kit down
+1220  button Kit up
+2350  encoder Select +1
+7100  snapshot kit
+8100  pad 3 0 down
+8220  pad 3 0 up
+8350  pad 3 1 down
+8470  pad 3 1 up
+8600  pad 3 2 down
+8720  pad 3 2 up
+8850  snapshot kit_notes
+9850  pad 17 1 down
+9950  snapshot kit_audition_name
+10200 pad 17 1 up
+10450 snapshot kit_resting
+11450 button Scale down
+11470 button Scale up
+11550 snapshot kit_scale_refused
+12700 snapshot kit_after_refusal
+13700 button AffectEntire down
+13820 button AffectEntire up
+13950 snapshot affect_entire_on
+14950 button AffectEntire down
+15070 button AffectEntire up
+15200 snapshot affect_entire_off
+16200 encoder Vertical -3
+16450 snapshot kit_past_bottom
+17450 encoder Vertical +12
+17700 snapshot kit_past_top
+18700 encoder Vertical -9
+18950 snapshot kit_home
+19950 button XEnc down
+20200 encoder Horizontal +1
+20300 snapshot kit_zoom_popup
+21450 encoder Horizontal -1
+21700 button XEnc up
+21950 snapshot kit_zoom_back

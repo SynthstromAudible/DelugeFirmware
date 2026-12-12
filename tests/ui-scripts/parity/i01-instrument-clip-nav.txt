@@ -1,0 +1,67 @@
+# Navigation in the instrument clip view, on the ce01 notes clip (a scale-mode synth clip with notes on three rows,
+# two side by side and one apart): Horizontal scrolls, X pressed + Horizontal zooms (its popup up while X is held), a
+# Vertical scroll of the rows and back, TRIPLETS greying the screen, a new note's press scrolled away (delete on
+# scroll), SHIFT + Horizontal doubling the clip, and the follow while playing on the longer clip. (A kit scrolled past
+# its rows is in the kit script.) Every snapshot has a 1 s window; the popups are read 100 ms after the turn.
+# card: content/bare.img
+100   snapshot boot
+1100  pad 2 1 down
+1220  pad 2 1 up
+1350  pad 5 3 down
+1470  pad 5 3 up
+1600  pad 9 5 down
+1720  pad 9 5 up
+1850  pad 12 3 down
+1970  pad 12 3 up
+2100  pad 8 6 down
+2220  pad 8 6 up
+2350  pad 9 6 down
+2470  pad 9 6 up
+2600  snapshot notes
+3600  encoder Horizontal +1
+3850  snapshot scrolled_right
+4850  encoder Horizontal -1
+5100  snapshot scrolled_back
+6100  button XEnc down
+6350  encoder Horizontal +1
+6450  snapshot zoom_out_popup
+7600  snapshot zoom_out_held
+8600  button XEnc up
+8850  snapshot zoom_out
+9850  button XEnc down
+10100 encoder Horizontal -2
+10200 snapshot zoom_in_popup
+11350 button XEnc up
+11600 snapshot zoom_in
+12600 button XEnc down
+12850 encoder Horizontal +1
+13100 button XEnc up
+13350 snapshot zoom_restored
+14350 encoder Vertical +2
+14600 snapshot rows_up
+15600 encoder Vertical -2
+15850 snapshot rows_back
+16850 button Triplets down
+16970 button Triplets up
+17100 snapshot triplets_on
+18100 button Triplets down
+18220 button Triplets up
+18350 snapshot triplets_off
+19350 pad 6 2 down
+19600 encoder Horizontal +1
+19850 pad 6 2 up
+20100 snapshot delete_on_scroll
+21100 encoder Horizontal -1
+21350 snapshot delete_on_scroll_back
+22350 button Shift down
+22600 encoder Horizontal +1
+22850 button Shift up
+23100 snapshot length_doubled
+24100 button Play down
+24220 button Play up
+26850 snapshot following
+27850 button Play down
+27970 button Play up
+28100 snapshot stopped
+29100 encoder Horizontal -1
+29350 snapshot home

@@ -1,0 +1,74 @@
+# Mode switches from the instrument clip view, on the ce01 notes clip: KEYBOARD and back, CLIP (automation) and
+# back, SESSION and back, SELECT pushed with a note held (the note editor) and with an audition pad held (the note-row
+# editor), each left with BACK; LEARN held on a mute pad and on an audition pad; SHIFT held (the shortcut overview);
+# the clip turned into a MIDI clip and then a CV clip by their type buttons (BACK does not undo a type change; AFFECT
+# ENTIRE is in the kit script). View buttons are pressed for 20 ms, as the session scripts press them. Every snapshot
+# has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1100  pad 2 1 down
+1220  pad 2 1 up
+1350  pad 5 3 down
+1470  pad 5 3 up
+1600  pad 9 5 down
+1720  pad 9 5 up
+1850  pad 12 3 down
+1970  pad 12 3 up
+2100  pad 8 6 down
+2220  pad 8 6 up
+2350  pad 9 6 down
+2470  pad 9 6 up
+2600  snapshot notes
+3600  button Keyboard down
+3620  button Keyboard up
+3850  snapshot keyboard
+4850  button Keyboard down
+4870  button Keyboard up
+5100  snapshot keyboard_back
+6100  button Clip down
+6120  button Clip up
+6350  snapshot automation
+7350  button Clip down
+7370  button Clip up
+7600  snapshot automation_back
+8600  button Session down
+8620  button Session up
+8850  snapshot session
+9850  button Clip down
+9870  button Clip up
+10100 snapshot session_back
+11100 pad 5 3 down
+11350 button SelectEnc down
+11470 button SelectEnc up
+11600 pad 5 3 up
+11850 snapshot note_editor
+12850 button Back down
+12970 button Back up
+13100 snapshot note_editor_left
+14100 pad 17 3 down
+14350 button SelectEnc down
+14470 button SelectEnc up
+14600 pad 17 3 up
+14850 snapshot note_row_editor
+15850 button Back down
+15970 button Back up
+16100 snapshot note_row_editor_left
+17100 button Learn down
+17350 pad 16 3 down
+17600 snapshot learn_mute_held
+18600 pad 16 3 up
+18850 pad 17 3 down
+19100 snapshot learn_audition_held
+20100 pad 17 3 up
+20350 button Learn up
+20600 snapshot learn_released
+21600 button Shift down
+21850 snapshot shortcut_overview
+22850 button Shift up
+23100 snapshot shift_released
+24100 button Midi down
+24220 button Midi up
+24350 snapshot midi_clip
+25350 button Cv down
+25470 button Cv up
+25600 snapshot cv_clip
