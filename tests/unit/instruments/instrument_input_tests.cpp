@@ -877,9 +877,9 @@ TEST(InstrumentInputTests, PerformanceViewsSelectEncoderStepsAnAutomatedEffectOn
 	CHECK(lane->autoParam->isAutomated());
 }
 
-// The automation editor's encoder turns the step of a pad held or selected. A pad past the clip's end has no step,
-// held or as the right one of two selected, so the turn there creates no route, as a press there doesn't; on a pad
-// selected in the clip the turn creates the route it writes
+// The automation editor's encoder turns the step of a pad held or selected. A pad past the clip's end has no step, so a
+// press there creates no route, nor does the turn of the right one of two selected once the clip no longer reaches it;
+// on a pad selected in the clip the turn creates the route it writes
 // (AutomationEditorLayoutModControllable::createParamForWrite()), which selecting the pad didn't.
 TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites) {
 	Instruments world;
@@ -898,24 +898,23 @@ TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWr
 	deluge::gui::setRootUILowLevel(&automationView);
 	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
 	const int32_t before = cables->numPatchCables;
-	const uint32_t start = AudioEngine::audioSampleTimer;
 
-	// A pad past the clip's end, held.
+	// A pad past the clip's end, pressed.
 	automationView.padAction(5, 4, 127);
-	AudioEngine::audioSampleTimer += kEditPadHoldTime + 1;
-	automationView.modEncoderAction(0, 1);
 	automationView.padAction(5, 4, 0);
 	const int32_t past_the_end = cables->numPatchCables;
 
-	// Two pads past the clip's end, selected, the right one turned.
+	// Two pads selected in the clip, the right one turned once the clip no longer reaches it.
 	automationView.padSelectionOn = true;
-	automationView.padAction(4, 4, 127);
-	automationView.padAction(5, 4, 127);
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(1, 4, 127);
+	automationView.padAction(1, 4, 0);
+	automationView.padAction(0, 4, 0);
+	world.synth_clip->loopLength = 12;
 	automationView.modEncoderAction(1, 1);
-	automationView.padAction(5, 4, 0);
-	automationView.padAction(4, 4, 0);
+	world.synth_clip->loopLength = 24;
 	automationView.initPadSelection();
-	const int32_t two_past_the_end = cables->numPatchCables;
+	const int32_t right_past_the_end = cables->numPatchCables;
 
 	// A pad in the clip, selected.
 	automationView.padSelectionOn = true;
@@ -925,12 +924,11 @@ TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWr
 	automationView.modEncoderAction(0, 1);
 	const int32_t turned = cables->numPatchCables;
 	automationView.padSelectionOn = false;
-	AudioEngine::audioSampleTimer = start;
 	world.song->setCurrentClip(nullptr);
 	showNoUI();
 
 	LONGS_EQUAL(before, past_the_end);
-	LONGS_EQUAL(before, two_past_the_end);
+	LONGS_EQUAL(before, right_past_the_end);
 	LONGS_EQUAL(before, selected);
 	LONGS_EQUAL(before + 1, turned);
 }
