@@ -17,13 +17,13 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/processor.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 
 #include <type_traits>
 
 /// @file
-/// @brief Wavefolder: the voice's pre-filter wavefolder, as a processor.
+/// @brief Wavefolder: the voice's pre-filter wavefolder, as a processor kernel.
 
 namespace deluge::dsp::fixed {
 
@@ -31,21 +31,33 @@ namespace deluge::dsp::fixed {
 /// the cubic 3x − 8x³ twice, which flips the wave around zero more times the harder it is driven.
 /// @details Stateless and per-sample, so it runs in place on a mono buffer or on an interleaved stereo one alike. The
 /// output is shifted down by 7 to compensate for the fold's gain.
-class Wavefolder : public Processor<Wavefolder, Q<31>> {
-public:
-	/// @brief Sets the fold amount.
-	/// @param amount The fold amount, Q31: 0 folds least (a floor of 0.1 always applies), full scale most. The voice
-	/// passes LOCAL_FOLD's final value, and renders the folder only when that is above 0.
-	explicit Wavefolder(Q<31> amount)
-	    // The amount plus the floor saturates at 1 (Q31); its bits read as Q24 are the gain, 12.8 to 128
-	    : drive_(reinterpret_bits<Q<24>>(add_sat(amount, kMinimumDrive))) {}
+struct Wavefolder {
+	using value_type = Q<31>; ///< A sample.
+	using step_type = Q<31>;  ///< One sample per step.
 
-	/// @brief One sample through the fold.
-	/// @param sample Q31.
-	/// @return The folded sample, Q31, 7 bits down.
-	[[nodiscard, gnu::always_inline]] Q<31> render(Q<31> sample) const {
+	/// @brief The fold amount.
+	struct Settings {
+		/// Q31: 0 folds least (a floor of 0.1 always applies), full scale most. The voice passes LOCAL_FOLD's final
+		/// value, and renders the folder only when that is above 0.
+		Q<31> amount{};
+	};
+	/// @brief The gain the amount sets.
+	struct Coefficients {
+		Q<24> drive{}; ///< The fold amount plus the floor, saturated at 1 as Q31, read as Q24: 12.8 to 128.
+	};
+	/// @brief No state: each sample folds alone.
+	struct State {};
+
+	/// @brief The gain for @p s.
+	[[nodiscard]] static constexpr Coefficients coefficients(const Settings& s) {
+		return {.drive = reinterpret_bits<Q<24>>(add_sat(s.amount, kMinimumDrive))};
+	}
+
+	/// @brief One sample through the fold, Q31, 7 bits down.
+	[[nodiscard, gnu::always_inline]] static Q<31> step(const Coefficients& c, const EmptyBlock& /*b*/, State& /*s*/,
+	                                                    Q<31> x) {
 		// The sample times the gain, Q23, saturated as it is reformatted to Q31
-		const auto driven = as_clamp_then_shift<Q<31>>(mul(drive_, sample));
+		const auto driven = as_clamp_then_shift<Q<31>>(mul(c.drive, x));
 		return scale_shr_floor<7>(fold(driven));
 	}
 
@@ -69,10 +81,9 @@ private:
 	static constexpr Q<31> kMinimumDrive = Q<31>::from_raw(static_cast<int32_t>(0.1 * 2147483647.0));  ///< 0.1.
 	static constexpr Q<31> kThreeFourths = Q<31>::from_raw(static_cast<int32_t>(0.75 * 2147483647.0)); ///< ¾.
 	static_assert(kMinimumDrive.raw() == 214748364 && kThreeFourths.raw() == 1610612735);
-
-	Q<24> drive_; ///< The gain: the fold amount plus the floor, saturated at 1 as Q31, read as Q24.
 };
 
+static_assert(processor_kernel<Wavefolder>);
 static_assert(!std::is_polymorphic_v<Wavefolder>);
 
 } // namespace deluge::dsp::fixed
