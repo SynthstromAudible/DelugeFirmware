@@ -42,6 +42,7 @@
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -55,10 +56,12 @@
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
 #include "project/setting_group.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
 
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <span>
@@ -222,15 +225,40 @@ std::optional<project::BaselineAddress> linked_baseline(const project::ParamAddr
 /// @brief Make @p value the baseline at @p at, in the step a param change takes, as `recordUnautomatedParamChange`
 /// opens it: the newest open one of its type joined, a run on one baseline kept as its oldest value; while the song
 /// records, the pass's own.
-Error write_baseline(const project::BaselineAddress& at, int32_t value) {
+Error write_baseline(const project::BaselineAddress& at, int32_t value, std::optional<uint8_t> polarity = {}) {
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::SetBaseline edit{at, value};
+	edits::SetBaseline edit{at, value, polarity};
 	const ActionType type = actionLogger.getParameterChangeActionType();
 	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
 	if (type == ActionType::RECORD) {
 		opening.owner = deluge::playback::current_pass();
 	}
 	return edits::apply(ctx, edit, opening);
+}
+
+/// @brief The polarity a linked write of @p address gives route @p at: the edited clip's own cable's, else @p offered
+/// (a cable menu's), else the baseline's where it has one (none: kept), else the default new cable's (#5425's).
+std::optional<uint8_t> route_polarity(const project::ParamAddress& address, const project::BaselineAddress& at,
+                                      std::optional<instruments::classic::Polarity> offered) {
+	if (at.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(at.id)) {
+		return std::nullopt;
+	}
+	const project::Song& model = currentSong->project;
+	if (const project::DocParamManager* set = model.backed_params.find(address.owner, address.clip_id)) {
+		const auto own = std::ranges::find(
+		    set->cables, at.id, [](const project::DocCable& cable) { return bridge::depthOfCableWord(cable.depth); });
+		if (own != set->cables.end()) {
+			return own->polarity;
+		}
+	}
+	if (offered) {
+		return std::to_underlying(*offered);
+	}
+	if (const auto table = model.baselines.by_owner.find(at.owner);
+	    table != model.baselines.by_owner.end() && table->second.routes.contains(at.id)) {
+		return std::nullopt;
+	}
+	return std::to_underlying(FlashStorage::defaultPatchCablePolarity);
 }
 
 /// @brief Affect Entire under Track Link: each sound drum of @p kit_output with a row in @p clip_id has its own
@@ -318,6 +346,16 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 		return;
 	}
 	const instruments::classic::Polarity polarity = request.polarity;
+	// Under Track Link the strength is the track's route baseline; a polarity edit changes the clip's own cable
+	if (!request.polarity_only) {
+		if (const std::optional<project::BaselineAddress> baseline = linked_baseline(*address)) {
+			if (write_baseline(*baseline, request.param_value, route_polarity(*address, *baseline, polarity))
+			    != Error::NONE) {
+				refusals_++;
+			}
+			return;
+		}
+	}
 	if (request.polarity_only) {
 		edits::SetCablePolarity edit{*address, polarity};
 		counted_apply(edit);
@@ -343,7 +381,7 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	}
 	// Under Track Link the knob moves its track's baseline, every clip following
 	if (const std::optional<project::BaselineAddress> baseline = linked_baseline(address, length)) {
-		if (write_baseline(*baseline, value) != Error::NONE) {
+		if (write_baseline(*baseline, value, route_polarity(address, *baseline, std::nullopt)) != Error::NONE) {
 			refusals_++;
 			return false;
 		}
@@ -401,6 +439,10 @@ bool HostEditSink::make_param(const project::ParamAddress& address) {
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, address);
 		return found && found->auto_param != nullptr;
+	}
+	// Under Track Link a route is its track's baseline, which every clip plays: no clip's cable is made for it
+	if (linked_baseline(address)) {
+		return true;
 	}
 	project::ParamAddress landed = address;
 	const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*currentSong, landed);

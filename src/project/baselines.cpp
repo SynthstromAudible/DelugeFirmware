@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -303,6 +304,11 @@ bool cables_fit(const Baselines& baselines, const OwnerId& owner, std::span<cons
 	return count <= kMaxRoutesPerSet;
 }
 
+std::size_t patched_count(const Baselines& baselines, const OwnerId& owner, std::span<const DocCable> cables,
+                          CableDepthOf depth_of) {
+	return cables.size() + routes_lacking(baselines, owner, cables, depth_of).size();
+}
+
 bool routes_fit(const Song& song, const OwnerId& owner, std::span<const plugin::ParamId> new_routes,
                 CableDepthOf depth_of) {
 	return std::ranges::all_of(song.backed_params.by_owner, [&](const auto& entry) {
@@ -397,7 +403,8 @@ void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t 
 void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	auto& routes = song.baselines.by_owner[owner].routes;
-	if (route.amount == 0) {
+	// A cleared route keeps a polarity other than the default, which a linked edit recreating it gives it
+	if (route.amount == 0 && route.polarity == RouteBaseline{}.polarity) {
 		routes.erase(depth);
 		return;
 	}
@@ -438,6 +445,69 @@ void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::P
 			lane->clip_offset = add_saturating(lane->clip_offset, shift);
 		}
 	});
+}
+
+std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, plugin::ParamId depth,
+                                             CableDepthOf depth_of) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	std::vector<ClearedCable> cleared;
+	for (auto& [key, set] : song.backed_params.by_owner) {
+		const OwnerKey set_key{.owner = key.owner, .clip_id = key.clip_id};
+		if (baseline_owner_of(song, set_key) != owner) {
+			continue;
+		}
+		for (std::size_t c = set.cables.size(); c-- > 0;) {
+			if ((depth_of != nullptr ? depth_of(set.cables[c].depth) : set.cables[c].depth) != depth) {
+				continue;
+			}
+			const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
+			if (lane != set.cable_depths.end() && (lane->amount.clip_offset != 0 || !lane->amount.nodes.empty())) {
+				continue; // it holds a strength of its own: it plays that
+			}
+			ClearedCable entry{.set = set_key, .index = c, .cable = set.cables[c], .lane = std::nullopt};
+			if (lane != set.cable_depths.end()) {
+				entry.lane = *lane;
+				set.cable_depths.erase(lane);
+			}
+			set.cables.erase(set.cables.begin() + static_cast<std::ptrdiff_t>(c));
+			cleared.push_back(std::move(entry));
+		}
+	}
+	return cleared;
+}
+
+bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route,
+                        std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
+	Baselines trial;
+	if (const auto found = song.baselines.by_owner.find(owner); found != song.baselines.by_owner.end()) {
+		trial.by_owner[owner] = found->second;
+	}
+	trial.by_owner[owner].routes[depth] = route;
+	return std::ranges::all_of(cleared, [&](const ClearedCable& entry) {
+		const DocParamManager* set = song.backed_params.find(entry.set.owner, entry.set.clip_id);
+		if (set == nullptr) {
+			return false;
+		}
+		std::vector<DocCable> cables = set->cables;
+		cables.push_back(entry.cable);
+		return cables_fit(trial, owner, cables, {}, depth_of);
+	});
+}
+
+void restore_route_cables(Song& song, std::span<const ClearedCable> cleared) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	// The cables went last-index first, set by set: they come back in the opposite order, each at its index
+	for (const ClearedCable& entry : std::views::reverse(cleared)) {
+		DocParamManager* set = song.backed_params.find(entry.set.owner, entry.set.clip_id);
+		if (set == nullptr) {
+			continue;
+		}
+		const std::size_t at = std::min(entry.index, set->cables.size());
+		set->cables.insert(set->cables.begin() + static_cast<std::ptrdiff_t>(at), entry.cable);
+		if (entry.lane) {
+			set->cable_depths.push_back(*entry.lane);
+		}
+	}
 }
 
 void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {

@@ -25,11 +25,14 @@
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
 #include "project/baseline_address.h"
+#include "project/baselines.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 struct DocBaselines;
@@ -47,12 +50,20 @@ public:
 	/// @param polarity     A route's new polarity; none keeps the route's.
 	/// @param offset_shift Added to every clip offset of the owner's lanes of @p at: what an undo keeps that @p value
 	///                     cannot hold, after a preset save moved the baseline (#5425's offset shift).
+	/// @param restore      Cables a linked clear took out, which this edit (its undo) gives back: refused with
+	///                     Error::TooManyPatchCables where one has no slot.
 	SetBaseline(project::BaselineAddress at, int32_t value, std::optional<uint8_t> polarity = {},
-	            int64_t offset_shift = 0)
-	    : at_(at), value_(value), polarity_(polarity), offset_shift_(offset_shift) {}
+	            int64_t offset_shift = 0, std::vector<project::ClearedCable> restore = {})
+	    : at_(at), value_(value), polarity_(polarity), offset_shift_(offset_shift), restore_(std::move(restore)) {}
 
+	/// A route's strength set nonzero needs every set of the owner to patch within a voice's routes, else it is refused
+	/// with Error::TooManyPatchCables, changing nothing. A clear needs no slot: it takes out each set's cable of the
+	/// route holding nothing of its own, which its undo gives back.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+	[[nodiscard]] Error refusal(Context& ctx) const override;
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
+		return sizeof(*this) + restore_.capacity() * sizeof(project::ClearedCable);
+	}
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::BASELINE; }
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
@@ -63,6 +74,7 @@ private:
 	int32_t value_;
 	std::optional<uint8_t> polarity_;
 	int64_t offset_shift_;
+	std::vector<project::ClearedCable> restore_;
 };
 
 } // namespace deluge::edits

@@ -406,10 +406,9 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const int32_t played = active != nullptr ? lane_at(active, 0) : 0;
 		const deluge::plugin::ParamId route =
 		    deluge::bridge::cable_depth(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
-		project::DocBaselines table = loaded.song->project.baselines.by_owner[loaded.owner];
-		table.params[ip::kLpfFrequency] += 0x1000;
-		table.routes[route] = project::RouteBaseline{.amount = 0x08000000, .polarity = 1};
-		deluge::model::move_baselines(*loaded.song, loaded.owner, std::move(table));
+		deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, baseline + 0x1000);
+		deluge::model::set_route_baseline(*loaded.song, loaded.owner, route,
+		                                  project::RouteBaseline{.amount = 0x08000000, .polarity = 1});
 		deluge::modulation::followPendingStructure(*loaded.song).finish();
 		deluge::modulation::publishDirtyLanes(true);
 		for (std::size_t c = 0; c < loaded.clips.size(); c++) {

@@ -6,6 +6,12 @@
 
 #include "gui/ui/save/document_jobs.h"
 #include "model/clip/clip.h"
+#include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
+#include "model/edits/param_address_for.h"
+#include "model/edits/set_param_value.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
@@ -241,6 +247,28 @@ inline int64_t value_of(Song& song, const deluge::project::OwnerId& owner, const
                         deluge::plugin::ParamId id) {
 	const deluge::project::DocAutoParam* lane = lane_of(song, owner, clip, id);
 	return lane != nullptr ? deluge::project::clip_value(song.project.baselines.param(owner, id), *lane) : -1;
+}
+
+/// @brief Patch @p source to @p target in @p clip of @p owner, at depth @p amount, as the patch menu does.
+inline bool patch(Song& song, const deluge::project::OwnerId& owner, const Clip* clip, PatchSource source,
+                  deluge::synth::CableTarget target, int32_t amount,
+                  deluge::synth::CablePolarity polarity = deluge::synth::CablePolarity::Bipolar) {
+	const deluge::project::ParamAddress at{.owner = owner, .clip_id = clip->id()};
+	if (!deluge::edits::cables::add(song, at, {.source = source, .target = target, .polarity = polarity}).has_value()) {
+		return false;
+	}
+	if (amount == 0) {
+		return true;
+	}
+	const std::optional<deluge::bridge::LaneTarget> lane =
+	    deluge::edits::cableDepthLaneForEdit(song, at, source, target);
+	const std::optional<deluge::project::ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
+	if (!address) {
+		return false;
+	}
+	deluge::edits::SetParamValue write{*address, amount, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+	deluge::edits::Context ctx{song, song.project};
+	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 
 } // namespace deluge::ui::scenes::spec::layered

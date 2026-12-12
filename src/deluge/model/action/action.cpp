@@ -131,6 +131,15 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+Error Action::revert_refusal(Song& song) const {
+	for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+		if (const Error error = c->revert_refusal(song); error != Error::NONE) {
+			return error;
+		}
+	}
+	return Error::NONE;
+}
+
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
 	Consequence* thisConsequence = firstConsequence;

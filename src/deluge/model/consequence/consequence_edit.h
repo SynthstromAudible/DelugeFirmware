@@ -22,6 +22,9 @@ public:
 	///         broken (ActionLogger::note_record_failed), so the rest of the step still reverts.
 	Error revert(TimeType time, ModelStack* model_stack) override;
 
+	/// @return The held inverse's refusal in @p song (ReversibleEdit::refusal); Error::NONE when none is held.
+	[[nodiscard]] Error revert_refusal(Song& song) const override;
+
 	/// @return Its own bytes and the held inverse's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + (inverse_ ? inverse_->memory_bytes() : 0);

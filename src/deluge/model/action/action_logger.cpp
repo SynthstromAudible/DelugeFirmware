@@ -416,6 +416,13 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
 			return false;
 		}
+		// A step one of whose records cannot go back as things stand (a route with no slot) stays where it is
+		if (currentSong != nullptr) {
+			if (const Error refused = toRevert->revert_refusal(*currentSong); refused != Error::NONE) {
+				deluge::base::notify::notice(refused);
+				return false;
+			}
+		}
 
 		firstAction[time] = firstAction[time]->nextAction;
 

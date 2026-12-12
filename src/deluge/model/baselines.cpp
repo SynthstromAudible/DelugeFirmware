@@ -80,8 +80,9 @@ void follow_all_baselines(::Song& song) {
 	});
 }
 
-void move_baselines(::Song& song, const project::OwnerId& owner, project::DocBaselines table) {
-	project::replace_baselines(song.project, owner, std::move(table));
+void set_route_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId depth,
+                        project::RouteBaseline route) {
+	project::set_route_baseline(song.project, owner, depth, route);
 	follow_baselines(song, owner);
 }
 

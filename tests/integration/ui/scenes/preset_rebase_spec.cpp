@@ -124,28 +124,6 @@ std::optional<int64_t> hex_after(std::string_view text, std::string_view attribu
 	return static_cast<int32_t>(std::stoul(std::string{text.substr(at + attribute.size() + 4, 8)}, nullptr, 16));
 }
 
-/// @brief Patch @p source to @p target in @p clip of @p owner, at depth @p amount, as the patch menu does.
-bool patch(Song& song, const project::OwnerId& owner, const Clip* clip, PatchSource source,
-           deluge::synth::CableTarget target, int32_t amount,
-           deluge::synth::CablePolarity polarity = deluge::synth::CablePolarity::Bipolar) {
-	const project::ParamAddress at{.owner = owner, .clip_id = clip->id()};
-	if (!deluge::edits::cables::add(song, at, {.source = source, .target = target, .polarity = polarity}).has_value()) {
-		return false;
-	}
-	if (amount == 0) {
-		return true;
-	}
-	const std::optional<deluge::bridge::LaneTarget> lane =
-	    deluge::edits::cableDepthLaneForEdit(song, at, source, target);
-	const std::optional<project::ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
-	if (!address) {
-		return false;
-	}
-	deluge::edits::SetParamValue write{*address, amount, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
-	deluge::edits::Context ctx{song, song.project};
-	return deluge::edits::apply(ctx, write) == Error::NONE;
-}
-
 /// The depth id of the cable from LFO 1 to the filter frequency.
 deluge::plugin::ParamId lfo_depth_id() {
 	return deluge::bridge::cable_depth(PatchSource::LfoGlobal1,

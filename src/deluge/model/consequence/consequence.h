@@ -46,6 +46,9 @@ public:
 
 	virtual void prepareForDestruction(int32_t whichQueueActionIn, Song* song) {}
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
+	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
+	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
+	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/) const { return Error::NONE; }
 	/// @return The bytes this record holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 	/// @brief The file this consequence's revert() will bind, if it binds one.

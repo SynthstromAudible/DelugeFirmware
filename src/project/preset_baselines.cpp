@@ -162,7 +162,10 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 			}
 			drop_cleared(set, move.before, move.after, depth_of);
 			gain_ccs(set, move.after);
-			fits = cables_fit(trial, owner, set.cables, {}, depth_of);
+			// A set loaded past a voice's routes plays what it can: only a move pushing it further over refuses
+			const std::size_t now = patched_count(song.baselines, owner, held.cables, depth_of);
+			const std::size_t then = patched_count(trial, owner, set.cables, depth_of);
+			fits = then <= kMaxRoutesPerSet || then <= now;
 			move.sets.emplace_back(key, std::move(set));
 		};
 		for (const auto& [key, held] : song.backed_params.by_owner) {

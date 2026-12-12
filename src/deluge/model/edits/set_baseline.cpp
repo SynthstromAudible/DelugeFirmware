@@ -18,14 +18,20 @@
 #include "model/edits/set_baseline.h"
 
 #include "model/baselines.h"
+#include "model/edits/cable_model.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
+#include "modulation/params/structure_follow.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baselines.h"
 #include "project/song.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace deluge::edits {
 
@@ -37,6 +43,17 @@ bool is_route(const project::BaselineAddress& at) {
 }
 
 /// @brief The baseline at @p at that @p table, @p at.owner's, holds.
+/// Have each set of @p cables, whose cable came or went, patch as its list now says.
+void follow_cables(::Song& song, std::span<const project::ClearedCable> cables) {
+	for (const project::ClearedCable& entry : cables) {
+		modulation::markStructureChanged(song, entry.set, modulation::StructureKind::Cables,
+		                                 edits::cables::records_of(std::span{&entry.cable, 1})[0].target.param_index());
+	}
+	for (const project::ClearedCable& entry : cables) {
+		modulation::followStructureNow(song, entry.set, modulation::StructureKind::Cables);
+	}
+}
+
 int32_t baseline_in(const project::DocBaselines& table, const project::BaselineAddress& at) {
 	project::Baselines one;
 	one.by_owner.emplace(at.owner, table);
@@ -49,13 +66,25 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 	project::Song& model = ctx.model;
 	const int32_t before = project::baseline_of(model.baselines, at_.owner, at_.space, at_.id);
 	std::optional<uint8_t> before_polarity;
+	std::vector<project::ClearedCable> cleared;
 	switch (at_.space) {
 	case project::ParamSpace::ENGINE:
 		if (is_route(at_)) {
+			if (const Error refused = refusal(ctx); refused != Error::NONE) {
+				return std::unexpected(refused);
+			}
 			const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
+			const project::RouteBaseline next{.amount = value_, .polarity = polarity_.value_or(route.polarity)};
 			before_polarity = route.polarity;
-			project::set_route_baseline(model, at_.owner, at_.id,
-			                            {.amount = value_, .polarity = polarity_.value_or(route.polarity)});
+			project::set_route_baseline(model, at_.owner, at_.id, next);
+			if (!restore_.empty()) {
+				project::restore_route_cables(model, restore_);
+				follow_cables(ctx.song, restore_);
+			}
+			else if (value_ == 0 && route.amount != 0) {
+				cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord);
+				follow_cables(ctx.song, cleared);
+			}
 		}
 		else {
 			project::set_baseline(model, at_.owner, at_.id, value_);
@@ -72,7 +101,26 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 	model::follow_baselines(ctx.song, at_.owner);
 	// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-	return make_inverse<SetBaseline>(at_, before, before_polarity, -offset_shift_);
+	return make_inverse<SetBaseline>(at_, before, before_polarity, -offset_shift_, std::move(cleared));
+}
+
+Error SetBaseline::refusal(Context& ctx) const {
+	if (!is_route(at_)) {
+		return Error::NONE;
+	}
+	const project::Song& model = ctx.model;
+	if (!restore_.empty()) {
+		// An undone clear: each cable it took out needs its slot back
+		const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
+		const project::RouteBaseline next{.amount = value_, .polarity = polarity_.value_or(route.polarity)};
+		return project::cleared_cables_fit(model, at_.owner, at_.id, next, restore_, bridge::depthOfCableWord)
+		           ? Error::NONE
+		           : Error::TooManyPatchCables;
+	}
+	const std::array routes{at_.id};
+	return value_ == 0 || project::routes_fit(model, at_.owner, routes, bridge::depthOfCableWord)
+	           ? Error::NONE
+	           : Error::TooManyPatchCables;
 }
 
 uint64_t SetBaseline::merge_scope() const noexcept {
@@ -93,6 +141,16 @@ void SetBaseline::keep_baselines(const project::OwnerId& owner, const project::D
 	value_ = static_cast<int32_t>(
 	    std::clamp<int64_t>(target, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
 	offset_shift_ = target - value_;
+	// A preset save that changed the route's polarity keeps it: this record restores what the save left
+	if (is_route(at_) && polarity_) {
+		const auto polarity_in = [&](const project::DocBaselines& t) {
+			const auto found = t.routes.find(at_.id);
+			return found != t.routes.end() ? found->second.polarity : project::RouteBaseline{}.polarity;
+		};
+		if (polarity_in(before) != polarity_in(after)) {
+			polarity_ = polarity_in(after);
+		}
+	}
 }
 
 } // namespace deluge::edits

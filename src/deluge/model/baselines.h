@@ -35,11 +35,11 @@ namespace deluge::model {
 /// value moves with it, and each collection reading the owner's baselines is published again, sharing its lanes.
 void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value);
 
-/// @brief Make @p table @p owner's whole table of baselines (project::replace_baselines), then follow it
-/// (follow_baselines()): every clip's value moves with each baseline that moved, its offsets kept, and each clip plays
-/// the owner's routes it lacks. A MIDI clip's CCs it holds are republished, and send their new values as they play.
-/// Only specs call it until Track Link (c-ii) does.
-void move_baselines(::Song& song, const project::OwnerId& owner, project::DocBaselines table);
+/// @brief Make @p route @p owner's baseline of route @p depth (project::set_route_baseline), then follow it
+/// (follow_baselines()): each clip holding the route plays it moved, its offset kept, and each clip lacking it plays
+/// the route at its new strength, or no longer where it was cleared.
+void set_route_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId depth,
+                        project::RouteBaseline route);
 
 /// @brief After @p owner's baselines in @p song changed: republish each collection reading them, and have each cable
 /// set take the owner's routes it lacks again (its patching followed at the next publish point).

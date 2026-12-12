@@ -69,6 +69,11 @@ public:
 	///         it: the mutation is done, and there is no undo for it); or the error, with nothing changed.
 	[[nodiscard]] virtual std::expected<Inverse, Error> apply(Context& ctx) = 0;
 
+	/// @brief What apply() would refuse with in @p ctx as it stands, changing nothing: asked of each record of a step
+	/// before the step is undone or redone, so a refused one keeps the step where it was.
+	/// @return The refusal, or Error::NONE where apply() goes ahead.
+	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
+
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 
