@@ -25,6 +25,7 @@
 #include "instruments/classic/params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/control_write.h"
 #include "model/drum/drum.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
@@ -326,6 +327,16 @@ public:
 	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
 		// The value the lane plays now while the song plays, else its value at the knobs' region.
 		return knob_at(address, static_cast<int32_t>(view.modPos()));
+	}
+
+	[[nodiscard]] std::optional<int32_t> control_knob(const ParamAddress& address) const override {
+		const std::optional<bridge::LaneTarget> lane = lane_of(address);
+		const std::optional<int32_t> value =
+		    lane ? deluge::model::control_value(*currentSong, lane_address(address), {}) : std::nullopt;
+		if (!value) {
+			return absent_knob(address);
+		}
+		return params::knob_pos_for(lane->kind, lane->param_id, *value);
 	}
 
 	[[nodiscard]] std::optional<bind::ShortcutPad> selected_shortcut(const LaneOwner& owner) const override {

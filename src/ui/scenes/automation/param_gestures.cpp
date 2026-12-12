@@ -502,9 +502,13 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	}
 	const bool held = s != nullptr && s->count() != 0;
 	if (!held && !pad_selection_mode_) {
-		// No pad held: the knobs' region, the playhead's while the song plays.
-		if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+		// No pad held: as a gold knob turns it, from the value it edits (#5425). A turn past the range's end writes
+		// nothing, keeping what lies past it.
+		if (const std::optional<int32_t> knob = f->control_knob(address)) {
 			const int32_t turned = turned_knob(*lane, *knob, offset);
+			if (turned == *knob) {
+				return handled();
+			}
 			edits->write_at_knobs(address, turned);
 			show_knobs(address, turned, true);
 		}

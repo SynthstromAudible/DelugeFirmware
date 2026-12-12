@@ -25,6 +25,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -351,15 +352,15 @@ public:
 		if (knobs_elsewhere(at)) {
 			return;
 		}
-		const bind::LaneRegion region{.pos = static_cast<int32_t>(view.modPos()),
-		                              .length = static_cast<int32_t>(view.modLength())};
-		const std::optional<bridge::LaneTarget> lane = lane_to_write(at, region.length == 0);
+		// What the knobs turn is made as a knob's scalar write makes it, then written as a gold knob writes it
+		const std::optional<bridge::LaneTarget> lane = lane_to_write(at, true);
 		if (!lane) {
 			return;
 		}
 		const LaneWriter writer{at, *lane};
-		writer.write(region, writer.value_of_knob(knob), Interpolation::step());
-		mark_edited(at);
+		(void)model::control_write(
+		    *currentSong, {.address = at, .value = writer.value_of_knob(knob), .source = model::ControlSource::Editor},
+		    {});
 	}
 
 	void make_lane(const ParamAddress& address) override {

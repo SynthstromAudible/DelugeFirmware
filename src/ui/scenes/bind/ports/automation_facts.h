@@ -96,9 +96,14 @@ public:
 	                                                    LaneWindow window) const = 0;
 	/// @brief The lane's knob position at @p pos (ticks), for the knob edits and the OLED.
 	[[nodiscard]] virtual std::optional<int32_t> knob_at(const project::ParamAddress& address, int32_t pos) const = 0;
-	/// @brief The lane's knob position the param editor's screen shows with no pad held: its value at the knobs'
-	///        position (a held region's start, else the clip's start), or its value now while the song plays.
+	/// @brief The lane's knob position at the knobs' position (a held region's start, else the clip's start), or its
+	///        value now while the song plays.
 	[[nodiscard]] virtual std::optional<int32_t> shown_knob(const project::ParamAddress& address) const = 0;
+	/// @brief The lane's knob position a turn of the encoders with no pad held starts from: the value it edits, as a
+	///        gold knob reads it (the clip value under automation, #5425).
+	[[nodiscard]] virtual std::optional<int32_t> control_knob(const project::ParamAddress& address) const {
+		return shown_knob(address);
+	}
 	/// @brief The overview: each shortcut pad's mark for @p owner, `[x][y]`.
 	[[nodiscard]] virtual ShortcutMarks overview(const LaneOwner& owner) const = 0;
 	/// @brief A MIDI owner's CC on pad (@p x, @p y), as `main`'s overview lays them out; none for an empty pad.

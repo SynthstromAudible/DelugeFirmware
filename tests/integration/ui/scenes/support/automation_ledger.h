@@ -1510,11 +1510,50 @@ constexpr std::string_view kHeldPlayingLayered =
     "then #5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
     "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP)";
 
+/// @brief #5425's layered editing in the automation editor: its encoders with no pad held edit as a gold knob.
+constexpr std::string_view kLayeredEditor =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit the "
+    "clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)";
+
+/// @brief #5425's layered editing (kLayeredEditing), the automation editor's encoders with it (kLayeredEditor).
+constexpr std::string_view kLayeredEditingAndEditor =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value "
+    "(View::setKnobIndicatorLevels); the automation editor's encoders with no pad held edit the clip value as a gold "
+    "knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)";
+
+/// @brief A press while the song plays (kHeldPlaying), then #5425's editor encoders (kLayeredEditor).
+constexpr std::string_view kHeldPlayingEditor =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)";
+
+/// @brief kHeldPlayingLayered, then #5425's editor encoders (kLayeredEditor).
+constexpr std::string_view kHeldPlayingLayeredEditor =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); the automation editor's encoders "
+    "with no pad held edit the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
+    ProbedRun{"menu_view_gold_turns_are_the_editors (stopped)", kLayeredEditor},
+    ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditor},
+    ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditor},
+    ProbedRun{"menu_view_gold_turns_are_the_editors (playing)", kLayeredEditor},
+    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditor},
+    ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditor},
+    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditor},
     ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditing},
-    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditing},
-    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditing},
+    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingAndEditor},
+    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditor},
     ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditing},
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
@@ -1587,7 +1626,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"delete_gold kit_row (playing)", kHeldPlaying},
     ProbedRun{"delete_gold midi (playing)", kHeldPlaying},
     ProbedRun{"delete_gold synth (playing)", kHeldPlaying},
-    ProbedRun{"editor_gold_turns_show_the_knobs (playing)", kHeldPlaying},
+    ProbedRun{"editor_gold_turns_show_the_knobs (playing)", kHeldPlayingEditor},
     ProbedRun{"held_pad_knob arrangement (playing)", kHeldPlaying},
     ProbedRun{"held_pad_knob audio (playing)", kHeldPlaying},
     ProbedRun{"held_pad_knob cv (playing)", kHeldPlaying},
@@ -1648,7 +1687,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"range_held_through_select kit_row (playing)", kHeldPlaying},
     ProbedRun{"range_held_through_select midi (playing)", kHeldPlaying},
     ProbedRun{"range_held_through_select synth (playing)", kHeldPlaying},
-    ProbedRun{"range_release_then_knob_leaves_no_stale_end (playing)", kHeldPlaying},
+    ProbedRun{"range_release_then_knob_leaves_no_stale_end (playing)", kHeldPlayingEditor},
     ProbedRun{"range_then_knobs arrangement (playing)", kHeldPlaying},
     ProbedRun{"range_then_knobs audio (playing)", kHeldPlaying},
     ProbedRun{"range_then_knobs cv (playing)", kHeldPlaying},
@@ -1732,13 +1771,13 @@ constexpr std::array kProbedRuns{
     ProbedRun{"undo_reentry kit_row (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry midi (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry synth (playing)", kHeldPlaying},
-    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlaying},
-    ProbedRun{"walk audio seed 6 (playing)", kHeldPlaying},
+    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditor},
+    ProbedRun{"walk audio seed 6 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk cv seed 5 (playing)", kHeldPlaying},
-    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlaying},
+    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk kit_row seed 2 (playing)", kHeldPlaying},
-    ProbedRun{"walk midi seed 4 (playing)", kHeldPlaying},
-    ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayered},
+    ProbedRun{"walk midi seed 4 (playing)", kHeldPlayingEditor},
+    ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayeredEditor},
     ProbedRun{"walk synth seed 8 (playing)", kHeldPlayingLayered},
 };
 
