@@ -350,6 +350,68 @@ TEST(InstrumentInputTests, ATurnThatScrollsNothingKeepsTwoSelectedPads) {
 	STRCMP_EQUAL("", misrendered({0, 5}, {0, 5}).c_str());
 }
 
+// Shifting the automation, the vertical encoder held and the horizontal turned, leaves the grid's steps where they are,
+// so two pads selected in pad selection mode stay selected through it, as through a turn that scrolls nothing. The
+// display and the gold knobs' indicators then show the values shifted under them.
+TEST(InstrumentInputTests, ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	// The last pad's pan turned up, so a shift a step right moves it under the first pad.
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(15, 4, 0);
+	for (int32_t turn = 0; turn < 8; ++turn) {
+		automationView.modEncoderAction(0, 1);
+	}
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(15, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::array<uint8_t, 2> before{indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]};
+	const std::string two_misrendered = misrendered({0, 15}, {0, 15});
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, true, false);
+	automationView.horizontalEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, false, false);
+
+	CHECK(two_selected);
+	CHECK(before[0] != before[1]);
+	STRCMP_EQUAL("", two_misrendered.c_str());
+	CHECK(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(15, automationView.rightPadSelectedX);
+	// The first pad now has the last's value, and the last its neighbour's, as the first had.
+	LONGS_EQUAL(before[1], indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(before[0], indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", misrendered({0, 15}, {0, 15}).c_str());
+}
+
+// And a pad selected alone shows the value shifted under it.
+TEST(InstrumentInputTests, ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(15, 4, 0);
+	for (int32_t turn = 0; turn < 8; ++turn) {
+		automationView.modEncoderAction(0, 1);
+	}
+	const uint8_t last_pads_level = indicator_leds::knobIndicatorLevels[0];
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+	const uint8_t first_pads_level = indicator_leds::knobIndicatorLevels[0];
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, true, false);
+	automationView.horizontalEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, false, false);
+
+	CHECK(last_pads_level != first_pads_level);
+	CHECK_FALSE(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(last_pads_level, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(last_pads_level, indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
 // A pad selected in pad selection mode stays on its column through a scroll to another page, where the column is
 // another step: the display and both knob indicators then show that step's value.
 TEST(InstrumentInputTests, ScrollingShowsTheStepUnderTheSelectedPad) {
