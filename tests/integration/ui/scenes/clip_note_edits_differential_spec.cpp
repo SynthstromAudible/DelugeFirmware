@@ -85,9 +85,9 @@ constexpr uint8_t kTwoPadPresses = 2;
 /// @brief Walk 5's SHIFT presses in the sound menu over the param editor: the steps `main`'s shortcut overlay shows in.
 constexpr size_t kShortcutOverlayFrom = 97;
 constexpr size_t kShortcutOverlayUntil = 130;
-/// @brief The D-row the param editor's press screen stands for: `main`'s setAutomationParameterValue draws the pressed
-///        value straight (renderDisplay) and keeps it on the screen after the release until the playhead changes the
-///        lane, where legacy's frames show the playhead's value.
+/// @brief The D-row the param editor's press screen stands for in a playing run: `main`'s setAutomationParameterValue
+///        draws the pressed value straight (renderDisplay) and keeps it on the screen after the release until the
+///        playhead changes the lane, where legacy's frames show the playhead's value.
 constexpr uint16_t kPressScreenRow = 318;
 /// @brief A legacy model with the param editor open, whatever is over it.
 constexpr std::string_view kParamEditorOpen = " auto=p ";
@@ -930,9 +930,6 @@ std::vector<LedgerCase> walks() {
 std::vector<LedgerCase> all_cases() {
 	std::vector<LedgerCase> out = cases();
 	std::ranges::move(walks(), std::back_inserter(out));
-	for (LedgerCase& lc : out) {
-		lc.c.mask.mask_press_screen(kPressScreenRow, kParamEditorOpen);
-	}
 	return out;
 }
 
@@ -1091,7 +1088,12 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 		cn::LiveSide live{rig};
 		for (const bool playing : {false, true}) {
 			for (const LedgerCase& lc : all_cases()) {
-				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				// The press screen is a playing run's; a stopped run names its press values by step.
+				if (playing) {
+					c.mask.mask_press_screen(kPressScreenRow, kParamEditorOpen);
+					c.mask.value_line_d_row = 0;
+				}
 				const std::optional<std::vector<diff::Frame>> frames = frozen(c.name);
 				if (!frames) {
 					continue; // reported by the example before
