@@ -1265,8 +1265,20 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 		int32_t squareStart = std::min(effectiveLength, secondPadRightEdge) - kParamNodeWidth;
 		// An encoder turn has already written the endpoint it moved, and leaves the other as it is: rewriting that
-		// from its knob position would lose any part of its value past the range.
-		if (!modEncoderAction) {
+		// from its knob position would lose any part of its value past the range. Both are held at their nodes
+		// instead, so the nodes between are ramped from the values they have: an end without a node there would
+		// follow each ramp.
+		if (modEncoderAction) {
+			for (int32_t end : {firstPadLeftEdge, squareStart}) {
+				const RegionInterpolation around{
+				    .before = getAutomationNodeInterpolation(modelStackWithParam, end, true),
+				    .after = getAutomationNodeInterpolation(modelStackWithParam, end, false)};
+				if (!ParamCollection::holdRegionValue(modelStackWithParam, end, kParamNodeWidth, around)) {
+					return;
+				}
+			}
+		}
+		else {
 			// set value for beginning pad press at the very first node position within that pad
 			setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge,
 			                            firstPadX, effectiveLength, xScroll, xZoom);
