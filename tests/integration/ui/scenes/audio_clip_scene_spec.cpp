@@ -46,6 +46,7 @@
 #include "support/audio_clip_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
@@ -107,10 +108,11 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().kind()).to_equal(kAudioClipSceneKind);
 	});
 
-	it("is one of the registry's six root scenes, with the performance, keyboard, session, arranger and automation views",
+	it("is one of the registry's seven root scenes, with the performance, keyboard, session, arranger, instrument clip "
+	   "and automation views",
 	   _ {
 		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView`, `KeyboardScreen`,
-		// the session's, the arranger's and the automation view's are roots too; every other
+		// the session's, the arranger's, the instrument clip view's and the automation view's are roots too; every other
 		// registered scene is a plain `UI` in legacy -- asserted over the whole table so a later scene claiming it
 		// wrongly shows up here.
 		const deluge::ui::shell::SceneRegistry reg = scene_registry();
@@ -123,12 +125,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 				                   || s->kind() == deluge::ui::scenes::keyboard::kKeyboardSceneKind
 				                   || s->kind() == deluge::ui::scenes::session::kSessionSceneKind
 				                   || s->kind() == deluge::ui::scenes::arranger::kArrangerSceneKind
+				                   || s->kind() == deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind
 				                   || s->kind() == deluge::ui::scenes::automation::kAutomationSceneKind;
 				expect(std::to_string(static_cast<int>(s->kind())) + (known ? " known" : " unknown"))
 				    .to_equal(std::to_string(static_cast<int>(s->kind())) + " known");
 			}
 		}
-		expect(roots).to_equal(6);
+		expect(roots).to_equal(7);
 	});
 
 	it("is the grid base, occludes what is beneath, dims nothing and takes input", _ {

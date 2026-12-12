@@ -51,7 +51,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
 | `FirstApp + 16` | `session::SessionScene` (root) |
 | `FirstApp + 17` | `arranger::ArrangerScene` (root) |
-| `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
+| `FirstApp + 18` | `instrument_clip::InstrumentClipScene` (root) |
 | `FirstApp + 19` | `automation::AutomationScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
@@ -905,7 +905,7 @@ note editor is the instrument clip's alone.
   Every write joins the hold's open step until `end_step`. A kit under affect entire folds its rows into one, through
   `FoldStep` and `FoldBars`.
 * **The present steps** are `present_grid.cpp` (the pads, through `views::grid::automation_main` and
-  `automation_sidebar`) and `present_oled.cpp` (the screen, through `views::oled::value_editor`).
+  `automation_sidebar`) and `automation/present_oled.cpp` (the screen, through `views::oled::value_editor`).
 * **Shared shapes** the rest of the tree calls:
   - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
     `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the

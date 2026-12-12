@@ -30,6 +30,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -112,6 +113,9 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(session::kSessionSceneKind)] = &session::session_scene();
 		// `FirstApp + 17`: the arranger, a root scene.
 		table[static_cast<size_t>(arranger::kArrangerSceneKind)] = &arranger::arranger_scene();
+		// `FirstApp + 18`: the instrument clip view, a root scene.
+		table[static_cast<size_t>(instrument_clip::kInstrumentClipSceneKind)] =
+		    &instrument_clip::instrument_clip_scene();
 		// `FirstApp + 19`: the automation view, a root scene.
 		table[static_cast<size_t>(automation::kAutomationSceneKind)] = &automation::automation_scene();
 		// `SceneKind::Screensaver` -- one of the SHELL's own kinds, not `FirstApp + N`, because

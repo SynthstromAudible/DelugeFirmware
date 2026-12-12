@@ -1,0 +1,146 @@
+#pragma once
+/// @file
+/// @brief The instrument clip view as a root scene: a synth, kit, MIDI or CV clip's note rows on the main pads, each
+///        row's mute and audition pads in the sidebar, and the clip's name on the screen.
+///
+/// What it draws comes from the row-facts port (`bind::ClipRowFacts`) at the scene's own scroll and zoom
+/// (`timeline::TimelineState`); the presses and auditions it shares with the automation view's note editor live in
+/// the note-edit session (`services::NoteEditSession`). `instrument_clip/present.cpp` turns the facts into the grid
+/// views' data and `instrument_clip/present_oled.cpp` the name screen.
+
+#include "project/clip_address.h"
+#include "project/song.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/instrument_clip/instrument_clip_state.h"
+#include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/note_grid.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/rows.h"
+#include "ui/widgets/oled/frame.h"
+
+#include <array>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+namespace deluge::ui::scenes::services {
+class GlobalControls;
+class MidiLearn;
+class NoteEditSession;
+} // namespace deluge::ui::scenes::services
+
+namespace deluge::ui::scenes::instrument_clip {
+
+/// @brief The scene's kind: the registry's entry for the instrument clip view.
+inline constexpr shell::SceneKind kInstrumentClipSceneKind =
+    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 18);
+
+inline constexpr uint8_t kMainColumns = 16;
+inline constexpr uint8_t kRows = 8;
+inline constexpr uint8_t kMuteColumn = 16;
+inline constexpr uint8_t kAuditionColumn = 17;
+
+/// @brief The note cells one `NoteGridRow` points into: the row's own, and each of its hidden rows'.
+struct RowCellBuffers {
+	using Cells = std::array<widgets::grid::NoteCell, bind::kMaxRowCells>;
+	Cells own{};
+	std::array<Cells, bind::kMaxHiddenRows> hidden{};
+	std::array<std::span<const widgets::grid::NoteCell>, bind::kMaxHiddenRows> hidden_spans{};
+};
+
+/// @brief The note cells a `NoteGrid`'s rows point into, a row's buffers each.
+struct GridCells {
+	std::array<RowCellBuffers, kRows> rows{};
+};
+
+/// @brief The instrument clip view.
+class InstrumentClipScene final : public shell::Scene {
+public:
+	/// @brief Show @p clip of @p model, at the song's stored scroll and zoom.
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	/// @brief The song's scroll and zoom were put back (an undo's): the scene takes them.
+	void navigation_restored();
+	void set_ports(const bind::Ports* ports);
+	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
+	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
+	/// @brief Every hold of the scene's own ends (the session's presses and auditions are the session's).
+	void reset();
+
+	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
+	[[nodiscard]] bool is_root() const override { return true; }
+	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
+	///        sounds and records at the press).
+	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
+	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	void render_grid(widgets::grid::GridFrame& frame) override;
+	void leds(widgets::core::LedFrame& frame) override;
+	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
+	bool on_enter(const shell::SceneId& id) override;
+	void on_resume() override;
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
+	[[nodiscard]] bool occludes_grid() const override { return true; }
+	[[nodiscard]] bool frame_driven() const override;
+
+	[[nodiscard]] timeline::TimelineState& timeline() { return timeline_; }
+	[[nodiscard]] const timeline::TimelineState& timeline() const { return timeline_; }
+
+	/// @name Present steps (const; `instrument_clip/present.cpp`, `instrument_clip/present_oled.cpp`)
+	/// @{
+	/// @brief The main pads: each row's notes and hidden accidentals, the undefined area and the tick squares.
+	/// @param cells The note cells the rows' spans point into: the caller's, alive while the result is drawn.
+	[[nodiscard]] views::grid::NoteGrid present_grid(GridCells& cells) const;
+	/// @brief The mute and audition columns, or the session macros while SESSION is held.
+	[[nodiscard]] views::grid::ClipSidebar present_sidebar() const;
+	/// @brief The resting screen: the clip's output's kind and name.
+	[[nodiscard]] std::optional<views::oled::ClipNameScreen> present_name() const;
+	/// @}
+
+private:
+	/// @brief `focusRegained`: the follow's restore point cleared and the session's root surface taken.
+	void focus_regained();
+	/// @brief The song's stored scroll and zoom into the timeline.
+	void adopt_navigation();
+	[[nodiscard]] project::FlashCursor flash_cursor() const;
+	/// @brief `graphicsRoutine`'s tick square: the clip's play position's column, the follow of a linear recording
+	///        moved along; none with no clock, the clip inactive or a count-in running.
+	void compute_tick_square();
+	/// @brief The main-pad columns with no time behind them, for a row @p length ticks long.
+	[[nodiscard]] std::bitset<kMainColumns> undefined_columns(uint32_t length) const;
+	/// @brief @p pos's column, or none off the screen.
+	[[nodiscard]] uint8_t tick_column(int32_t pos) const;
+	/// @brief A row's tick square colour: muted, else red while recording linearly, else normal.
+	[[nodiscard]] static widgets::grid::TickColour tick_colour(bool muted, bool recording);
+	/// @brief One pad row with a row behind it: its colours, notes, hidden accidentals and its own tick square.
+	void present_row(const bind::ClipRowFacts& facts, const bind::RowFact& fact, const bind::ClipScreenFacts& screen,
+	                 const bind::SquareEdges& edges, RowCellBuffers& cells, views::grid::NoteGridRow& out,
+	                 widgets::grid::TickSquare& tick) const;
+	[[nodiscard]] services::NoteEditSession* session() const {
+		return ports_ != nullptr ? ports_->note_session : nullptr;
+	}
+
+	const bind::Ports* ports_ = nullptr;
+	const project::Song* model_ = nullptr;
+	std::optional<project::ClipAddress> clip_;
+	InstrumentClipState state_{};
+	timeline::TimelineState timeline_{};
+	services::ClipControls clip_controls_;
+	services::MidiLearn* learn_ = nullptr;
+	services::GlobalControls* controls_ = nullptr;
+	/// The clip's tick square as of the last draw, `widgets::grid::kNoTickSquare` for none.
+	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
+	widgets::core::ScrollText name_scroll_{};
+	widgets::core::ScrollText info_scroll_{};
+};
+
+InstrumentClipScene& instrument_clip_scene();
+
+} // namespace deluge::ui::scenes::instrument_clip

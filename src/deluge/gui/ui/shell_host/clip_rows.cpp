@@ -224,6 +224,8 @@ public:
 		}
 		const music::MusicalKey& key = currentSong->project.scale.key;
 		const bool kit = clip->output->type == OutputType::KIT;
+		const bool playing = playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)
+		                     && playbackHandler.ticksLeftInCountIn == 0u;
 		return bind::ClipScreenFacts{
 		    .y_scroll = clip->yScroll,
 		    .scale_mode = clip->isScaleModeClip(),
@@ -235,6 +237,10 @@ public:
 		    .kit_rows = kit ? static_cast<int32_t>(clip->noteRows.size()) : 0,
 		    .affect_entire = kit && clip->affectEntire,
 		    .recording = clip->getCurrentlyRecordingLinearly(),
+		    .playing = playing,
+		    .live_pos = playing ? static_cast<int32_t>(clip->getLivePos()) : 0,
+		    .fill_mode = currentSong->isFillModeActive(),
+		    .max_length = static_cast<uint32_t>(clip->getMaxLength()),
 		};
 	}
 

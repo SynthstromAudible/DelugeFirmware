@@ -9,8 +9,19 @@
 
 #include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
+#include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
+#include "support/real_services.h"
 #include "support/song_fixture.h"
+
+#include "gui/ui/shell_host/host_ports.h"
+#include "model/edits/clip_address_for.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/shell/shell.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -22,6 +33,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -150,11 +163,19 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	return out;
 }
 
+/// @brief The model both sides of a compared case are read on, from the live song: the note-editing state
+///        (`note_edit::ui_digest`), the clip view's state and the notes the case added. The repaint digest and the LEDs
+///        are legacy's own mechanisms and stay out.
+[[nodiscard]] inline std::string compared_digest(const std::vector<NoteKey>& start) {
+	return ne::ui_digest() + " | " + view_digest() + "\n" + note_log(start, clip_notes());
+}
+
 /// @brief The live legacy instrument clip view (`clip_note::LiveSide`), each frame's model carrying the clip view's
-///        state and the notes the case added.
+///        state and the notes the case added; with @p compared, the model is `compared_digest` alone, as a case run
+///        against the scene reads it.
 class LegacySide final : public diff::Side {
 public:
-	explicit LegacySide(ne::Rig& rig) : inner_(rig) {}
+	explicit LegacySide(ne::Rig& rig, bool compared = false) : inner_(rig), compared_(compared) {}
 
 	void enter() override {
 		inner_.enter();
@@ -164,14 +185,170 @@ public:
 	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		if (compared_ && getRootUI() != nullptr) {
+			// The main loop runs the root's graphics routine before it renders (its tick squares); the clock is
+			// brought to the frame's time first.
+			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
+			getRootUI()->graphicsRoutine();
+		}
 		diff::Frame out = inner_.frame(at_ms);
-		out.model += " | " + view_digest() + "\n" + note_log(start_, clip_notes());
+		if (compared_) {
+			out.model = compared_digest(start_);
+		}
+		else {
+			out.model += " | " + view_digest() + "\n" + note_log(start_, clip_notes());
+		}
 		return out;
 	}
 
 private:
 	cn::LiveSide inner_;
+	bool compared_;
 	std::vector<NoteKey> start_;
+};
+
+/// @brief `InstrumentClipScene` on a shell of its own over fake surfaces, on the host's ports: the case's song set up
+///        and its clock run as legacy's side runs them (`clip_note::LiveSide`, whose own frames are dropped), each
+///        step routed to the scene, each frame read off the fake surfaces with the model `compared_digest`.
+class SceneSide final : public diff::Side {
+public:
+	explicit SceneSide(ne::Rig& rig)
+	    : inner_(rig), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
+	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		ports_ = deluge::gui::shell_host::host_ports();
+		scene().set_ports(&ports_);
+	}
+	~SceneSide() override {
+		shell_.set_services({});
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		deluge::gui::ui::wireShellGuestServices();
+		scene().reset();
+	}
+	SceneSide(const SceneSide&) = delete;
+	SceneSide& operator=(const SceneSide&) = delete;
+
+	void enter() override {
+		inner_.enter();
+		start_ = clip_notes();
+		while (shell_.stack().depth() > 0) {
+			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
+		}
+		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
+		                                                               deluge::ui::shell::LoweringConfig{});
+		services_.emplace();
+		services_->song = currentSong;
+		services_->installer()(shell_);
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		epoch_ms_ += deluge::ui::test::session::kGapBetweenCasesMs;
+		scene().set_learn(&*services_->learn);
+		scene().set_controls(&*services_->controls);
+		scene().reset();
+		Clip* const clip = currentSong->getCurrentClip();
+		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt, &currentSong->project);
+		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind, 0});
+		shell_.tick(epoch_ms_);
+		popups_.clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t case_ms) override {
+		// The clock as legacy's side runs it; the step itself is the scene's.
+		inner_.feed(diff::Step::turn(ne::kIdle, 0), case_ms);
+		const uint32_t at_ms = epoch_ms_ + case_ms;
+		lowering_->begin_tick(at_ms);
+		using deluge::ui::shell::UiEvent;
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			// The hardware state the host's legacy code reads, set before the shell runs as on the device.
+			deluge::ui::test::session::legacy_hold(s.button, s.down);
+			const auto [x, y] = deluge::ui::test::session::matrix_xy(s.button);
+			lowering_->on_board_event(
+			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
+			UiEvent e{UiEvent::Kind::AllReleased};
+			while (lowering_->next(e)) {
+				route(e, at_ms);
+			}
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			// The live path: the pad reaches the scene at the press, the matrix's state set first as on the device.
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
+			route(UiEvent{.kind = UiEvent::Kind::Pad,
+			              .x = s.x,
+			              .y = s.y,
+			              .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
+			              .on = s.down},
+			      at_ms);
+			break;
+		case diff::Step::Kind::Encoder:
+			if (s.encoder != ne::kIdle) {
+				route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
+			}
+			break;
+		}
+		lowering_->end_tick(at_ms);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		(void)inner_.frame(at_ms);
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+		shell_.boot();
+		shell_.tick(epoch_ms_ + at_ms);
+		diff::Frame out;
+		out.oled = fake_.pbm(0);
+		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
+				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+				out.pads[y][x] = {c.r, c.g, c.b};
+			}
+		}
+		out.model = compared_digest(start_);
+		out.popups = diff::popups_text(popups_.events());
+		popups_.clear();
+		return out;
+	}
+
+private:
+	[[nodiscard]] static deluge::ui::scenes::instrument_clip::InstrumentClipScene& scene() {
+		return deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+	}
+	/// @brief The scene, then each service in the router's order until one handles @p e.
+	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
+		const deluge::ui::shell::UiContext ctx{
+		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
+		    lowering_->profile(), lowering_.get()};
+		const deluge::ui::shell::Result r = scene().handle(e, ctx);
+		popups_.take(r);
+		if (r.handled) {
+			return;
+		}
+		for (deluge::ui::shell::Service* service : {static_cast<deluge::ui::shell::Service*>(&*services_->knobs),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
+		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
+			const deluge::ui::shell::Result sr = service->handle(e, ctx);
+			popups_.take(sr);
+			if (sr.handled) {
+				return;
+			}
+		}
+	}
+
+	cn::LiveSide inner_;
+	std::vector<NoteKey> start_;
+	spec::PopupCapture popups_;
+	deluge::ui::scenes::bind::Ports ports_{};
+	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
+	::uitest::FakeSurfaceSet fake_;
+	deluge::ui::shell::Shell shell_;
+	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
+	std::optional<spec::RealServices> services_;
+	uint32_t epoch_ms_ = 0;
 };
 
 /// @brief Play @p c into @p side alone, as `differential::run` plays its legacy side, and answer whether every

@@ -8,7 +8,8 @@
 /// writes lane and velocity edits through `bind::AutomationEdits` and `bind::VelocityEdits`, and records the param
 /// selection through `bind::AutomationSelection`. Its context (`AutomationContext`) is rebuilt from the model whenever
 /// it acts or draws, so a track's type or a kit's row changed under it moves the lanes it names. What a context allows
-/// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and `present_oled.cpp`.
+/// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and
+/// `automation/present_oled.cpp`.
 
 #include "project/clip_address.h"
 #include "project/param_address.h"

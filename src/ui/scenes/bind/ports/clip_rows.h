@@ -93,6 +93,10 @@ struct ClipScreenFacts {
 	int32_t kit_rows = 0;                 ///< a kit clip's rows
 	bool affect_entire = false;           ///< a kit clip's affect-entire
 	bool recording = false;               ///< the clip records a take linearly now
+	bool playing = false;                 ///< a clock runs, the clip is active and no count-in: rows show a playhead
+	int32_t live_pos = 0;                 ///< ticks: the clip's play position, where `playing`
+	bool fill_mode = false;               ///< the song's FILL is held: fill notes play, not-fill notes do not
+	uint32_t max_length = 0;              ///< ticks: the longest of the clip's loop and its rows' own loops
 	bool operator==(const ClipScreenFacts&) const = default;
 };
 

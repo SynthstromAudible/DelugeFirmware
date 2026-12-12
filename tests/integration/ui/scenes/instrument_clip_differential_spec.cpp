@@ -16,6 +16,7 @@
 
 #include <format>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -155,6 +156,14 @@ std::vector<LedgerCase> cases() {
 	add(out, "shortcut_overview", K::SYNTH, 12, Steps{}.hold(ButtonId::Shift).idle(300).release(ButtonId::Shift));
 
 	// Row 13: lifecycle and drawing (every case's first frame); playback begun and ended over the view.
+	for (const auto& [name, song] :
+	     {std::pair{"open_synth", K::SYNTH}, std::pair{"open_kit", K::KIT},
+	      std::pair{"open_kit_affect_entire", K::KIT_AFFECT_ENTIRE}, std::pair{"open_midi", K::MIDI},
+	      std::pair{"open_cv", K::CV}, std::pair{"open_scale_accidentals", K::SCALE_ACCIDENTALS},
+	      std::pair{"open_kit_sixteen_rows", K::KIT_SIXTEEN_ROWS}}) {
+		add(out, name, song, 13, Steps{}.idle(100));
+		out.back().open = false;
+	}
 	add(out, "playback_over_view", K::SYNTH, 13, Steps{}.tap(ButtonId::Play).idle(400).tap(ButtonId::Play));
 	return out;
 }
@@ -177,6 +186,23 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 	it("names a ledger row for every case, each from 1 to 21", _ {
 		for (const LedgerCase& lc : cases()) {
 			expect(lc.ledger_row).to_be_between(1, 21, CppSpec::Matchers::RangeMode::inclusive, lc.c.name);
+		}
+	});
+
+	it("matches the legacy view on every ported case, stopped and playing", _ {
+		const QuantizeSettingGuard quantize;
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ic::LegacySide legacy{rig, /*compared=*/true};
+		ic::SceneSide scene{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : cases()) {
+				if (lc.open) {
+					continue;
+				}
+				ic::configure(rig, lc.song, playing);
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			}
 		}
 	});
 
