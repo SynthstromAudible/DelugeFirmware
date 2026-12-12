@@ -57,6 +57,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/scale_mode.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/change_scale.h"
@@ -3764,41 +3765,14 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay) {
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE);
 }
 
-int32_t InstrumentClipView::setupForExitingScaleMode() {
-
-	int32_t scrollAdjust;
-	// See if there's a root note onscreen
-	bool foundRootNoteOnScreen = false;
-	for (int32_t i = 0; i < kDisplayHeight; i++) {
-		int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-		if (deluge::music::isSameNote(currentSong->project.scale.key.rootNote, yNote)) {
-			scrollAdjust = yNote - i - getCurrentInstrumentClip()->yScroll;
-			foundRootNoteOnScreen = true;
-			break;
-		}
-	}
-
-	// Or if there wasn't an instance of the root note onscreen..
-	if (!foundRootNoteOnScreen) {
-		scrollAdjust =
-		    getCurrentInstrumentClip()->getYNoteFromYVisual(getCurrentInstrumentClip()->yScroll + 1, currentSong) - 1
-		    - getCurrentInstrumentClip()->yScroll;
-	}
-
-	getCurrentInstrumentClip()->inScaleMode = false;
-
-	getCurrentInstrumentClip()->deleteOldDrumNames();
-
-	return scrollAdjust;
-}
-
 void InstrumentClipView::exitScaleMode() {
-
-	int32_t scrollAdjust = setupForExitingScaleMode();
-
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
+
+	const int32_t scrollAdjust = deluge::model::exit_scale_mode(*clip, *currentSong);
+	// The rows animate from where they were drawn in scale mode, at the scroll before the exit.
+	const int32_t scrollBefore = clip->yScroll - scrollAdjust;
 
 	UI* currentUI = getCurrentUI();
 	// don't do animation if called from another view (e.g. automation view)
@@ -3807,9 +3781,9 @@ void InstrumentClipView::exitScaleMode() {
 		PadLEDs::numAnimatedRows = 0;
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 			NoteRow* thisNoteRow = &clip->noteRows[i];
-			int32_t yDisplayTo = thisNoteRow->y() - (clip->yScroll + scrollAdjust);
+			int32_t yDisplayTo = thisNoteRow->y() - clip->yScroll;
 			clip->inScaleMode = true;
-			int32_t yDisplayFrom = clip->getYVisualFromYNote(thisNoteRow->y(), currentSong) - clip->yScroll;
+			int32_t yDisplayFrom = clip->getYVisualFromYNote(thisNoteRow->y(), currentSong) - scrollBefore;
 			clip->inScaleMode = false;
 
 			// If this NoteRow is going to end up on-screen or come from on-screen...
@@ -3838,8 +3812,6 @@ void InstrumentClipView::exitScaleMode() {
 			}
 		}
 	}
-
-	clip->yScroll += scrollAdjust;
 
 	recalculateColours();
 	setLedStates();

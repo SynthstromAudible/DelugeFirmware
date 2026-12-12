@@ -22,6 +22,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/clip/scale_mode.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/edit.h"
@@ -273,7 +274,7 @@ public:
 		if (ic == nullptr) {
 			return false;
 		}
-		ic->yScroll += instrumentClipView.setupForExitingScaleMode();
+		(void)model::exit_scale_mode(*ic, *currentSong);
 		return true;
 	}
 

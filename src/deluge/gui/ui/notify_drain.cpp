@@ -8,6 +8,8 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -25,16 +27,31 @@ static PopupType popup_type_of(const deluge::base::notify::Notice& n) {
 	return n.popup_type ? static_cast<PopupType>(n.popup_type) : PopupType::GENERAL;
 }
 
+void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
+	using namespace deluge::base::notify;
+	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before
+	// the redraws read them.
+	if (d.has(Dirty::SelectedDrum)) {
+		deluge::gui::shell_host::apply_midi_drum_selections();
+	}
+	// A clip's rows moved under the pads (an undo, a scale exit): the root that draws an instrument clip's rows works
+	// their colours out again before anything redraws them.
+	if (d.has(Dirty::RowColours)) {
+		const RootUI* drawing = getRootUI();
+		const Clip* clip = getCurrentClip();
+		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
+		    && (drawing == &instrumentClipView || automation_is(drawing))) {
+			instrumentClipView.recalculateColours();
+		}
+	}
+}
+
 void drain_notifications() {
 	using namespace deluge::base::notify;
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
 	deluge::gui::shell_host::runPendingSongActions();
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
-	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change here,
-	// before the redraws below read them.
-	if (d.has(Dirty::SelectedDrum)) {
-		deluge::gui::shell_host::apply_midi_drum_selections();
-	}
+	apply_drained_facts(d);
 	// The shell keeps its own copy of every fact; a guest asleep when one arrives is woken for it.
 	shellHostUI.wakeForPendingFacts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it.

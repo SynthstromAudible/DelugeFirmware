@@ -279,7 +279,7 @@ inline std::optional<deluge::base::notify::Dirty> dirty_by_name(std::string_view
 	static constexpr const char* kNames[] = {
 	    "GridMain",    "GridSidebar",   "Oled",        "ClipContent",        "NoteRows",
 	    "SampleReady", "PlaybackState", "SongSwapped", "OutputChanged",      "ParamAutomation",
-	    "ModTarget",   "SelectedDrum",  "MidiLearn",   "StemExportFinished",
+	    "ModTarget",   "SelectedDrum",  "MidiLearn",   "StemExportFinished", "RowColours",
 	};
 	static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Dirty::Count));
 	for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {

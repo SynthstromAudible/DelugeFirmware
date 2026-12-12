@@ -197,13 +197,29 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 	return out;
 }
 
+/// @brief The device pass's first half: the legacy consumer's dirty facts drained, and what they change applied before
+///        anything renders (`apply_drained_facts`), as `drain_notifications` does ahead of the render.
+/// @return The facts drained, for `take_repaint_masks`.
+[[nodiscard]] inline deluge::base::notify::DirtySet drain_pending_facts() {
+	const deluge::base::notify::DirtySet drained =
+	    deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	apply_drained_facts(drained);
+	return drained;
+}
+
 /// @brief The rows the views asked to repaint since the last call (`uiNeedsRendering`'s masks, main and sidebar, one
 ///        bit a row from the bottom), taken as a render pass takes them. The pass first drains the legacy consumer's
 ///        dirty facts (`drain_notifications`): an undo's or a note write's raise asks for the whole grid there
 ///        (`legacy_redraw_for`), so those rows are asked for too.
-[[nodiscard]] inline std::pair<uint32_t, uint32_t> take_repaint_masks() {
-	const LegacyRedraw redraw =
+/// @param drained_before Facts the pass drained before it rendered (`drain_pending_facts`), asking for their rows as
+///                       well.
+[[nodiscard]] inline std::pair<uint32_t, uint32_t>
+take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
+	const LegacyRedraw now =
 	    legacy_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy));
+	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
+	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
+	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
 	if (RootUI* const root = getRootUI(); root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
 		uiNeedsRendering(root, redraw.main_rows ? 0xFFFFFFFF : 0, redraw.sidebar_rows ? 0xFFFFFFFF : 0);
 	}
@@ -329,8 +345,9 @@ public:
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		const deluge::base::notify::DirtySet drained = drain_pending_facts();
 		diff::Frame out = inner_.frame(at_ms);
-		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks();
+		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks(drained);
 		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
 		const std::string repaint = automation_is(getRootUI())
 		                                ? shell_repaint_digest(renders != grid_renders_, out, before_)

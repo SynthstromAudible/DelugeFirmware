@@ -764,7 +764,7 @@ currentClipSwitchedOver:
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				instrumentClipView.recalculateColours();
+				deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 				if (whichAnimation == Animation::NONE) {
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
@@ -776,7 +776,7 @@ currentClipSwitchedOver:
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
 				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					instrumentClipView.recalculateColours();
+					deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 				}
 				if (whichAnimation == Animation::NONE) {
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
