@@ -116,10 +116,8 @@ PLACE_SDRAM_BSS Device upstreamUSBMIDICable2 =
     Device::upstream(computerEndpoint, UpstreamPort::Mpe, midiEngine.midiThru);
 PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 =
     Device::upstream(computerEndpoint, UpstreamPort::Sysex, midiEngine.midiThru);
-// The computer sees DELUGE_USB_MIDI_DEVICE_PORTS ports: cable 0 (MIDI) and cable 1 (MPE). Cable 2, upstream's SysEx
-// port, has no port behind it: nothing arrives on it and what is sent on it goes nowhere, until the device model
-// (MIDI phase 5) drops it.
-static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 2, "upstreamUSBMIDICable1 and 2 are the ports the computer sees");
+// The computer sees DELUGE_USB_MIDI_DEVICE_PORTS ports: cable 0 (MIDI), cable 1 (MPE) and cable 2 (SysEx, for tools)
+static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 3, "upstreamUSBMIDICable1, 2 and 3 are the ports the computer sees");
 PLACE_SDRAM_BSS Device dinMIDIPorts = dinDevice();
 
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;

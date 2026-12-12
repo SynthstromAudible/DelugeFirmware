@@ -870,7 +870,8 @@ void leg_endpoints() {
 	       static_cast<uint8_t>(seen.name[0]), static_cast<uint8_t>(gone), static_cast<uint8_t>(replugged - first),
 	       static_cast<uint8_t>(hosting), static_cast<uint8_t>(seen.generation - first),
 	       static_cast<uint8_t>(cable0 == "Deluge MIDI"), static_cast<uint8_t>(past_end)},
-	      {1, DELUGE_MIDI_DIN, 1, DELUGE_MIDI_USB_HOST, 1, DELUGE_MIDI_USB_DEVICE, 2, 2, 0, 0, 1, 0, 2, 1, 0});
+	      {1, DELUGE_MIDI_DIN, 1, DELUGE_MIDI_USB_HOST, 1, DELUGE_MIDI_USB_DEVICE, DELUGE_USB_MIDI_DEVICE_PORTS,
+	       DELUGE_USB_MIDI_DEVICE_PORTS, 0, 0, 1, 0, 2, 1, 0});
 	role_done();
 }
 
