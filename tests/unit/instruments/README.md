@@ -29,6 +29,10 @@ unnoticed.
 | `APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone` | A pad in the clip pressed while one past its end is held is selected alone, and the encoder turns it |
 | `TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd` | The right encoder on two pads selected, the right of which the clip has since been shortened past, writes nothing, not the clip's last step |
 | `APadPastAClipsEndPressedInPadSelectionModeIsIgnored` | A pad past the clip's end pressed in pad selection mode is ignored: the pad or two pads selected stay selected, and the gold knobs turn them |
+| `ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone` | In pad selection mode, shortening the clip with two pads selected leaves the left one selected alone, and the display and both knob indicators show its value |
+| `AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected` | Two pads held stay selected through a turn of the horizontal encoder, which with pads held moves nothing |
+| `ATurnThatScrollsNothingKeepsTwoSelectedPads` | A turn of the horizontal encoder that scrolls nothing leaves two pads selected in pad selection mode as they were |
+| `ScrollingShowsTheStepUnderTheSelectedPad` | A scroll to another page shows the value of the step now under the selected pad, on the display and both knob indicators |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown` | A learned knob turned while its clip is step-edited sets the region as a step, also with the automation editor shown and its interpolation on |
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
