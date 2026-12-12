@@ -519,6 +519,36 @@ TEST(AutomationViewTests, ShiftingMovesOnlyTheShownParametersAutomation) {
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// In the arrangement's editor, the song's automation shifts a step along the arrangement, wrapping round its end, and
+// back. Its value past the end, where a pad pressed on the last step leaves a node, stays put.
+TEST(AutomationViewTests, ShiftingTheSongsAutomationWrapsRoundTheArrangement) {
+	Instruments world;
+	ParamEditor editor(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	const int32_t past_end = editor.at(192);
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	press(button::Y_ENC);
+	automationView.horizontalEncoderAction(1);
+	release(button::Y_ENC);
+	const std::array<int32_t, kDisplayWidth> right = editor.steps();
+	const int32_t past_end_right = editor.at(192);
+	const std::string right_shown = misrendered({}, {});
+	press(button::Y_ENC);
+	automationView.horizontalEncoderAction(-1);
+	release(button::Y_ENC);
+
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		LONGS_EQUAL(before.at((x + kDisplayWidth - 1) % kDisplayWidth), right.at(x));
+	}
+	LONGS_EQUAL(past_end, past_end_right);
+	STRCMP_EQUAL("", right_shown.c_str());
+	CHECK(editor.steps() == before);
+	LONGS_EQUAL(past_end, editor.at(192));
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
 // Copying and pasting ---------------------------------------------------------------------------------------------
 
 // Learn and a gold knob's press copy the shown parameter's automation; shift added, they paste it onto the parameter
