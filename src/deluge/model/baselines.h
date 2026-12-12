@@ -35,6 +35,11 @@ namespace deluge::model {
 /// value moves with it, and each collection reading the owner's baselines is published again, sharing its lanes.
 void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value);
 
+/// @brief Make @p value @p owner's baseline of CC @p cc (project::set_cc_baseline), give each MIDI clip of the owner
+/// lacking the CC its entry at offset 0 where @p value is not 0 (project::gain_cc), then follow it: every clip sends
+/// the CC moved, its offset kept.
+void set_cc_baseline(::Song& song, const project::OwnerId& owner, uint8_t cc, int32_t value);
+
 /// @brief Make @p route @p owner's baseline of route @p depth (project::set_route_baseline), then follow it
 /// (follow_baselines()): each clip holding the route plays it moved, its offset kept, and each clip lacking it plays
 /// the route at its new strength, or no longer where it was cleared.

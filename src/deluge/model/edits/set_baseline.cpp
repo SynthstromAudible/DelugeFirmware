@@ -91,7 +91,8 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 		}
 		break;
 	case project::ParamSpace::MIDI_CC:
-		project::set_cc_baseline(model, at_.owner, static_cast<uint8_t>(at_.id.value), value_);
+		// The CC goes to each clip lacking it, which the undo keeps (#5425's): the inverse restores the baseline only
+		model::set_cc_baseline(ctx.song, at_.owner, static_cast<uint8_t>(at_.id.value), value_);
 		break;
 	case project::ParamSpace::EXPRESSION:
 	case project::ParamSpace::ARP:

@@ -421,6 +421,30 @@ void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value
 	ccs[cc] = value;
 }
 
+std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	std::vector<OwnerKey> gained;
+	const auto gain = [&](const OwnerKey& set_key, DocParamManager& set) {
+		if (baseline_owner_of(song, set_key) != owner) {
+			return;
+		}
+		const auto at = std::ranges::lower_bound(set.midi_params, cc, {}, &DocMidiParam::cc);
+		if (at != set.midi_params.end() && at->cc == cc) {
+			return;
+		}
+		set.midi_params.insert(at, DocMidiParam{.cc = cc, .param = {}});
+		gained.push_back(set_key);
+	};
+	// A MIDI clip keeps its CCs in its own set, by clip; an instrument's sets are by owner
+	for (auto& [id, set] : song.clip_params.by_id) {
+		gain({.owner = OwnerId::clip(id), .clip_id = std::nullopt}, set);
+	}
+	for (auto& [key, set] : song.backed_params.by_owner) {
+		gain({.owner = key.owner, .clip_id = key.clip_id}, set);
+	}
+	return gained;
+}
+
 void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift) {
 	if (shift == 0) {
 		return;

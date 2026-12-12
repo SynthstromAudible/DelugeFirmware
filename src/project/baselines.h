@@ -163,9 +163,13 @@ void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t 
 /// Each clip's offset stays.
 void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route);
 
-/// @brief Make @p value the baseline of CC @p cc of @p owner; 0 erases it. Each clip's offset stays. Only specs call it
-/// until Track Link (c-ii) does.
+/// @brief Make @p value the baseline of CC @p cc of @p owner; 0 erases it. Each clip's offset stays.
 void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value);
+
+/// @brief Give each set of @p owner lacking CC @p cc its entry at offset 0, so it sends the baseline (#5425's linked
+/// CC edit).
+/// @return The sets that gained it.
+[[nodiscard]] std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc);
 
 /// @brief Add @p shift to the clip offset of each lane of @p owner's sets reading the baseline of @p id in @p space:
 /// what an undo of a baseline edit, moved by a preset save past what an int32 baseline holds, keeps (#5425's offset
