@@ -10,8 +10,6 @@
 src/arm_neon_shim.h neon=241
 src/dsp/fixed/dx7/modern_vector_operator.h neon=2
 src/dsp/fixed/osc/supersaw.cpp neon=1
-src/dsp/fixed/sample_read/gather.h neon=69
 src/dsp/fixed/sample_read/native_quads.h neon=85
-src/dsp/fixed/sample_read/quad_mix.h neon=59
 src/dsp/fixed/sample_read/stage.cpp neon=45
 src/synth/engines/fm_engine.cpp neon=2

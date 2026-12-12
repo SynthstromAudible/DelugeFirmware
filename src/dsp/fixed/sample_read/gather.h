@@ -21,7 +21,7 @@
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/stage.h"
 
-#include <arm_neon.h>
+#include <argon.hpp>
 #include <cstdint>
 
 namespace deluge::dsp::fixed::sample_read {
@@ -47,33 +47,35 @@ namespace detail {
 inline constexpr uint32_t kPhaseFraction = (1u << 24) - 1;
 
 /// @brief The windowed-sinc kernel row for @p phase, blended toward the next row per tap: the interpolator's blend.
-[[gnu::always_inline]] inline void sinc_kernel(const int16_t* rows, uint32_t phase, int16x8_t& k0, int16x8_t& k1) {
+[[gnu::always_inline]] inline void sinc_kernel(const int16_t* rows, uint32_t phase, Argon<int16_t>& k0,
+                                               Argon<int16_t>& k1) {
 	// The phase's top four fraction bits pick the row, the next fifteen blend toward the next row: the interpolator's
 	// bit fields of the Q24 word
 	const int16_t* row = rows + ((phase >> 20) * kSincKernelTaps);
 	const auto blend = static_cast<int16_t>((phase >> 5) & 0x7FFF);
-	const int16x8_t r0 = vld1q_s16(row);
-	const int16x8_t r1 = vld1q_s16(row + 8);
-	k0 = vaddq_s16(r0, vqdmulhq_n_s16(vsubq_s16(vld1q_s16(row + kSincKernelTaps), r0), blend));
-	k1 = vaddq_s16(r1, vqdmulhq_n_s16(vsubq_s16(vld1q_s16(row + kSincKernelTaps + 8), r1), blend));
+	const auto r0 = Argon<int16_t>::Load(row);
+	const auto r1 = Argon<int16_t>::Load(row + 8);
+	k0 = r0 + (Argon<int16_t>::Load(row + kSincKernelTaps) - r0).MultiplyFixedQMax(blend);
+	k1 = r1 + (Argon<int16_t>::Load(row + kSincKernelTaps + 8) - r1).MultiplyFixedQMax(blend);
 }
 
 /// @brief The dot of a blended kernel with the sixteen taps from @p taps, folded to two lanes: wrapping sums of the
 /// exact products, whose order is free.
-[[gnu::always_inline]] inline int32x2_t sinc_dot(int16x8_t k0, int16x8_t k1, const int16_t* taps) {
-	const int16x8_t t0 = vld1q_s16(taps);
-	const int16x8_t t1 = vld1q_s16(taps + 8);
-	int32x4_t a = vmull_s16(vget_low_s16(k0), vget_low_s16(t0));
-	a = vmlal_s16(a, vget_high_s16(k0), vget_high_s16(t0));
-	a = vmlal_s16(a, vget_low_s16(k1), vget_low_s16(t1));
-	a = vmlal_s16(a, vget_high_s16(k1), vget_high_s16(t1));
-	return vadd_s32(vget_low_s32(a), vget_high_s32(a));
+[[gnu::always_inline]] inline ArgonHalf<int32_t> sinc_dot(Argon<int16_t> k0, Argon<int16_t> k1, const int16_t* taps) {
+	const auto t0 = Argon<int16_t>::Load(taps);
+	const auto t1 = Argon<int16_t>::Load(taps + 8);
+	Argon<int32_t> a = k0.GetLow().MultiplyLong(t0.GetLow());
+	a = a.MultiplyAddLong(k0.GetHigh(), t0.GetHigh());
+	a = a.MultiplyAddLong(k1.GetLow(), t1.GetLow());
+	a = a.MultiplyAddLong(k1.GetHigh(), t1.GetHigh());
+	return a.GetLow() + a.GetHigh();
 }
 
 /// @brief Four outputs' folded lanes reduced to one vector, output i in lane i.
-[[gnu::always_inline]] inline QVec<31> reduce4(int32x2_t a, int32x2_t b, int32x2_t c, int32x2_t d) {
+[[gnu::always_inline]] inline QVec<31> reduce4(ArgonHalf<int32_t> a, ArgonHalf<int32_t> b, ArgonHalf<int32_t> c,
+                                               ArgonHalf<int32_t> d) {
 	// Each output's dot is a Q30 word of the window's Q15 samples, read as the Q31 sample, as interpolate reads it
-	return QVec<31>::from_raw(vcombine_s32(vpadd_s32(a, b), vpadd_s32(c, d)));
+	return QVec<31>::from_raw(Argon<int32_t>::Combine(a.PairwiseAdd(b), c.PairwiseAdd(d)));
 }
 
 } // namespace detail
@@ -96,9 +98,9 @@ GatherPos sinc_gather(const Staging& s, GatherPos pos, uint32_t inc, int32_t ker
 		newest -= static_cast<int32_t>(phase >> 24);
 		phase &= detail::kPhaseFraction;
 	};
-	auto one = [&] [[gnu::always_inline]] (int32x2_t & dl, int32x2_t & dr) {
-		int16x8_t k0;
-		int16x8_t k1;
+	auto one = [&] [[gnu::always_inline]] (ArgonHalf<int32_t> & dl, ArgonHalf<int32_t> & dr) {
+		Argon<int16_t> k0;
+		Argon<int16_t> k1;
 		detail::sinc_kernel(rows, phase, k0, k1);
 		dl = detail::sinc_dot(k0, k1, s.l.data() + newest);
 		if constexpr (Channels == 2) {
@@ -118,14 +120,14 @@ GatherPos sinc_gather(const Staging& s, GatherPos pos, uint32_t inc, int32_t ker
 	// output, then the step to the next, the step after the last not taken
 	int32_t done = 0;
 	for (; outputs - done >= 4; done += 4) {
-		int32x2_t l0;
-		int32x2_t l1;
-		int32x2_t l2;
-		int32x2_t l3;
-		int32x2_t r0;
-		int32x2_t r1;
-		int32x2_t r2;
-		int32x2_t r3;
+		ArgonHalf<int32_t> l0;
+		ArgonHalf<int32_t> l1;
+		ArgonHalf<int32_t> l2;
+		ArgonHalf<int32_t> l3;
+		ArgonHalf<int32_t> r0;
+		ArgonHalf<int32_t> r1;
+		ArgonHalf<int32_t> r2;
+		ArgonHalf<int32_t> r3;
 		one(l0, r0);
 		step();
 		one(l1, r1);
@@ -141,12 +143,13 @@ GatherPos sinc_gather(const Staging& s, GatherPos pos, uint32_t inc, int32_t ker
 	}
 	// The last one to three outputs
 	const int32_t count = outputs - done;
-	int32x2_t l0;
-	int32x2_t r0;
-	int32x2_t l1 = vdup_n_s32(0);
-	int32x2_t r1 = vdup_n_s32(0);
-	int32x2_t l2 = vdup_n_s32(0);
-	int32x2_t r2 = vdup_n_s32(0);
+	const ArgonHalf<int32_t> zero{0};
+	ArgonHalf<int32_t> l0;
+	ArgonHalf<int32_t> r0;
+	ArgonHalf<int32_t> l1 = zero;
+	ArgonHalf<int32_t> r1 = zero;
+	ArgonHalf<int32_t> l2 = zero;
+	ArgonHalf<int32_t> r2 = zero;
 	one(l0, r0);
 	if (count > 1) {
 		step();
@@ -156,7 +159,7 @@ GatherPos sinc_gather(const Staging& s, GatherPos pos, uint32_t inc, int32_t ker
 		step();
 		one(l2, r2);
 	}
-	sink.put(detail::reduce4(l0, l1, l2, vdup_n_s32(0)), detail::reduce4(r0, r1, r2, vdup_n_s32(0)), count);
+	sink.put(detail::reduce4(l0, l1, l2, zero), detail::reduce4(r0, r1, r2, zero), count);
 	return {.newest = newest, .phase = phase};
 }
 
