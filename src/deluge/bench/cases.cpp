@@ -1576,6 +1576,41 @@ std::span<const Case> float_pool_stages_list() {
 	return stages.cases();
 }
 
+/// @brief The look_ahead list: each SvfAmp voice's Mono bank exact and ahead, warm then cold, and the splits.
+std::span<const Case> look_ahead_list() {
+	using Voice = LookAheadVoice;
+	using synth::fp::LookAhead;
+	static const auto look_ahead = [] {
+		CaseArray<24> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, la_warm_blep_exact, LookAheadMonoCase<Voice::Blep, LookAhead::Off, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_blep_ahead, LookAheadMonoCase<Voice::Blep, LookAhead::On, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_warp_exact, LookAheadMonoCase<Voice::Warp, LookAhead::Off, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_warp_ahead, LookAheadMonoCase<Voice::Warp, LookAhead::On, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_wfm_exact, LookAheadMonoCase<Voice::Wfm, LookAhead::Off, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_wfm_ahead, LookAheadMonoCase<Voice::Wfm, LookAhead::On, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_res_exact, LookAheadMonoCase<Voice::Resonator, LookAhead::Off, false>{});
+		DELUGE_BENCH_CASE(list, la_warm_res_ahead, LookAheadMonoCase<Voice::Resonator, LookAhead::On, false>{});
+		DELUGE_BENCH_CASE(list, la_cold_sweep, CacheSweepCase{});
+		DELUGE_BENCH_CASE(list, la_cold_blep_exact, LookAheadMonoCase<Voice::Blep, LookAhead::Off, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_blep_ahead, LookAheadMonoCase<Voice::Blep, LookAhead::On, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_warp_exact, LookAheadMonoCase<Voice::Warp, LookAhead::Off, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_warp_ahead, LookAheadMonoCase<Voice::Warp, LookAhead::On, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_wfm_exact, LookAheadMonoCase<Voice::Wfm, LookAhead::Off, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_wfm_ahead, LookAheadMonoCase<Voice::Wfm, LookAhead::On, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_res_exact, LookAheadMonoCase<Voice::Resonator, LookAhead::Off, true>{});
+		DELUGE_BENCH_CASE(list, la_cold_res_ahead, LookAheadMonoCase<Voice::Resonator, LookAhead::On, true>{});
+		DELUGE_BENCH_CASE(list, la_split_blep_2, LookAheadSplitCase<Voice::Blep, 2>{});
+		DELUGE_BENCH_CASE(list, la_split_blep_3, LookAheadSplitCase<Voice::Blep, 3>{});
+		DELUGE_BENCH_CASE(list, la_split_blep_4, LookAheadSplitCase<Voice::Blep, 4>{});
+		DELUGE_BENCH_CASE(list, la_split_warp_2, LookAheadSplitCase<Voice::Warp, 2>{});
+		DELUGE_BENCH_CASE(list, la_split_warp_3, LookAheadSplitCase<Voice::Warp, 3>{});
+		DELUGE_BENCH_CASE(list, la_split_warp_4, LookAheadSplitCase<Voice::Warp, 4>{});
+		return list;
+	}();
+	return look_ahead.cases();
+}
+
 /// @brief The sample_lanes list: the shaper's layout breakover, warm and cold, the sweep's control and the placement.
 std::span<const Case> sample_lanes_list() {
 	using Kind = synth::fp::ShaperKind;
@@ -1936,6 +1971,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::SAMPLE_LANES) {
 		return sample_lanes_list();
 	}
+	else if constexpr (L == CaseList::LOOK_AHEAD) {
+		return look_ahead_list();
+	}
 	else if constexpr (L == CaseList::ANALOG_DRUM) {
 		return analog_drum_list();
 	}
@@ -2077,6 +2115,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::RESONATOR>();
 	case CaseList::SAMPLE_LANES:
 		return list_cases<CaseList::SAMPLE_LANES>();
+	case CaseList::LOOK_AHEAD:
+		return list_cases<CaseList::LOOK_AHEAD>();
 	case CaseList::KERNELS:
 		break;
 	}

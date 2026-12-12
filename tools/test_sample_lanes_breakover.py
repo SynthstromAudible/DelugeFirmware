@@ -3,7 +3,9 @@
 Gate sample-lanes-breakover:
     the shaper layout breakover script: tone case names parse, costs divide by blocks, samples and parts, a cold case
     loses its own run's cache sweep and a cold run without one exits 2 naming the file, the winner and breakover part
-    count are right, `choice` takes cold and names a width warm disagrees on, and every batch command is printed
+    count are right, `choice` takes cold and names a width warm disagrees on, and every batch command is printed;
+    `look-ahead` reads each voice's Mono bank exact and ahead, a cold case less its run's sweep (a cold run without it
+    exits 2), decides on where cold ahead is cheaper, prices the splits per voice-sample, and prints its batches
 """
 
 import contextlib
@@ -271,6 +273,110 @@ class BatchesTest(unittest.TestCase):
         self.assertNotIn(
             "sweep", cold_fold[0].split("DELUGE_DSP_BENCH_SKIP=")[1].split()[0]
         )
+
+
+def la(temp: str, voice: str, form: str, cost: float, sweep: int = 0, **events) -> dict:
+    return record(f"la_{temp}_{voice}_{form}", per_sample(cost, 1) + sweep, **events)
+
+
+class LookAheadTest(unittest.TestCase):
+    def setUp(self):
+        self.runs = Runs()
+
+    def tearDown(self):
+        self.runs.close()
+
+    def test_parses_look_ahead_names_and_no_others(self):
+        self.assertEqual(
+            sl.parse_look_ahead("la_cold_blep_ahead"), ("cold", "blep", "ahead")
+        )
+        self.assertEqual(
+            sl.parse_look_ahead("la_warm_res_exact"), ("warm", "res", "exact")
+        )
+        self.assertIsNone(sl.parse_look_ahead("la_cold_sweep"))
+        self.assertIsNone(sl.parse_look_ahead("sl_warm_fold_1_voice"))
+        self.assertEqual(sl.parse_split("la_split_warp_3"), ("warp", 3))
+        self.assertIsNone(sl.parse_split("la_warm_warp_exact"))
+
+    def test_cold_costs_subtract_the_sweep_and_the_decision_takes_cold(self):
+        warm = self.runs.write(
+            "warm.json",
+            [la("warm", "blep", "exact", 89.0), la("warm", "blep", "ahead", 40.0)],
+        )
+        cold = self.runs.write(
+            "cold.json",
+            [
+                record("la_cold_sweep", SWEEP),
+                la("cold", "blep", "exact", 95.0, SWEEP, l1d=K * N * 2),
+                la("cold", "blep", "ahead", 99.0, SWEEP),
+            ],
+        )
+        costs, _ = sl.load_look_ahead([warm, cold], N)
+        self.assertAlmostEqual(costs[("cold", "blep", "exact")].cycles, 95.0, places=2)
+        self.assertAlmostEqual(costs[("cold", "blep", "ahead")].cycles, 99.0, places=2)
+        self.assertAlmostEqual(costs[("warm", "blep", "ahead")].cycles, 40.0, places=2)
+        # warm says ahead, cold says exact: cold decides
+        self.assertEqual(sl.look_ahead_decision(costs, "blep"), "off")
+        out = sl.look_ahead_table(costs, {})
+        self.assertIn("blep", out)
+        self.assertIn("off", out)
+
+    def test_rounds_average_and_the_mean_decides(self):
+        # round 1 says ahead (90 < 95), round 2 says exact (110 > 85): the mean (100 > 90) says exact
+        rounds = [
+            self.runs.write(
+                f"cold-{r}.json",
+                [
+                    record("la_cold_sweep", SWEEP),
+                    la("cold", "blep", "exact", exact, SWEEP),
+                    la("cold", "blep", "ahead", ahead, SWEEP),
+                ],
+            )
+            for r, (exact, ahead) in enumerate(((95.0, 90.0), (85.0, 110.0)))
+        ]
+        costs, _ = sl.load_look_ahead(rounds, N)
+        self.assertAlmostEqual(costs[("cold", "blep", "exact")].cycles, 90.0, places=2)
+        self.assertAlmostEqual(costs[("cold", "blep", "ahead")].cycles, 100.0, places=2)
+        self.assertAlmostEqual(costs[("cold", "blep", "ahead")].spread, 10.0, places=2)
+        self.assertEqual(sl.look_ahead_decision(costs, "blep"), "off")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sl.main(["look-ahead", *rounds]), 0)
+        self.assertIn("100.00 ± 10.00", out.getvalue())
+
+    def test_switches_on_where_cold_ahead_is_cheaper(self):
+        costs = {
+            ("cold", "warp", "exact"): sl.Cost(60.0, 0.0, 0.0),
+            ("cold", "warp", "ahead"): sl.Cost(41.0, 0.0, 0.0),
+        }
+        self.assertEqual(sl.look_ahead_decision(costs, "warp"), "on")
+        self.assertEqual(sl.look_ahead_decision(costs, "wfm"), "?")
+
+    def test_splits_cost_per_voice_sample(self):
+        path = self.runs.write(
+            "splits.json", [record("la_split_blep_4", per_sample(30.0, 4), lanes=4)]
+        )
+        _, splits = sl.load_look_ahead([path], N)
+        self.assertAlmostEqual(splits[("blep", 4)].cycles, 30.0, places=2)
+
+    def test_a_cold_run_without_its_sweep_exits_2_naming_the_file(self):
+        path = self.runs.write("la-cold.json", [la("cold", "res", "exact", 70.0)])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            sl.main(["look-ahead", path])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("la-cold.json", err.getvalue())
+        self.assertIn("la_cold_sweep", err.getvalue())
+
+    def test_look_ahead_batches_cover_warm_cold_and_splits(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sl.main(["look-ahead-batches"]), 0)
+        text = out.getvalue()
+        for batch in ("warm", "cold", "split"):
+            self.assertIn(f"DELUGE_DSP_BENCH_ONLY=la_{batch}_", text)
+            self.assertIn(f"--out .superpowers/estate/look-ahead/{batch}", text)
+        self.assertIn("DELUGE_DSP_BENCH_CASES=look_ahead", text)
 
 
 if __name__ == "__main__":

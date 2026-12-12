@@ -388,6 +388,18 @@ did. At 155 cases the list is far over one capture, so it runs in batches of one
 batch); `table` and `choice` read the runs and print the table and the cheaper layout per kind and width, which
 `synth::fp::kShaperSampleLaned` records.
 
+The `look_ahead` list measures look-ahead's breakover: whether a part alone in a Mono bank renders faster with its
+fused tail stepped four samples at a time in closed form (the SvfAmp path's SVF and envelope) than stepped exactly. It
+times each SvfAmp voice (`blep`, the slice's BLEP voice; `warp`, `wfm` and `res`, the tone chains with the shaper at
+NONE, the resonator a String) in a one-part pool forced to either form (`la_<warm|cold>_<voice>_<exact|ahead>`, per
+sample), warm and cold as `sample_lanes` does (`la_cold_sweep` the sweep alone). `la_split_<blep|warp>_<2|3|4>` price a
+wider sample-laned tail for a follow-up: that many parts each in its own look-ahead Mono bank, per voice-sample, beside
+the Poly2 and Poly4 banks' `fp_pool_blep_N` and `fp_tone_plain_N`. It runs in three batches (`DELUGE_DSP_BENCH_ONLY` of
+`la_warm_`, `la_cold_` and `la_split_`); `tools/sample_lanes_breakover.py look-ahead-batches` prints their commands, and
+`look-ahead` reads every round's runs and prints the table (each case the mean over the rounds ± half their spread), the
+decision per voice (on where the cold ahead mean is cheaper) and the
+comment line that goes beside a chain's `synth::fp::kChainLooksAhead` switch.
+
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
 twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files; with

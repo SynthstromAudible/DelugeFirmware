@@ -301,6 +301,37 @@ struct FilterAmpStage {
 				return P == FilterAmpPath::LpgStrike ? y * state.gate.out_level : y;
 			}
 		}
+		/// @brief SvfAmp's look-ahead forms (look_ahead_stepper): the SVF's for the block, the envelope's for its run.
+		/// The LPG paths have none (their control points and vactrol step exactly), so their steppers do not satisfy
+		/// it.
+		struct SvfAmpLook {
+			Svf::LookAhead svf{};
+			Envelope::LookAhead envelope{};
+		};
+		using LookT = SvfAmpLook;
+		[[nodiscard]] static LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
+		                                const StepT<dsp::f32>& /*prepared*/)
+		requires(P == FilterAmpPath::SvfAmp)
+		{
+			return {.svf = Svf::template look_ahead<M>(block.svf)};
+		}
+		static void look_run(LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                     const StateT<dsp::f32>& state)
+		requires(P == FilterAmpPath::SvfAmp)
+		{
+			look.envelope = Envelope::look_ahead(state.envelope);
+		}
+		/// @brief Four samples through the SVF, then times the envelope, times the gain, both in closed form.
+		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4>
+		step4(const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
+		      const StepT<dsp::f32>& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x)
+		requires(P == FilterAmpPath::SvfAmp)
+		{
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			using Q = dsp::Pack<dsp::f32, 4>;
+			const Q y = Svf::step4(look.svf, state.svf, x);
+			return (y * Envelope::step4(look.envelope, state.envelope)) * Q{block.gain};
+		}
 	};
 	/// @brief Calls @p f with the stepper of the sound's path (and response).
 	template <class F>

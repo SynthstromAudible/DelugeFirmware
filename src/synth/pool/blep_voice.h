@@ -175,6 +175,21 @@ struct SvfStage {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			return Kernel::template step<M, V>(block, dsp::EmptyBlock{}, state, x);
 		}
+		/// @brief The filter's look-ahead form for the block (look_ahead_stepper).
+		using LookT = Kernel::LookAhead;
+		[[nodiscard]] static LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
+		                                const NoStep& /*prepared*/) {
+			return Kernel::template look_ahead<M>(block);
+		}
+		/// @brief No runs.
+		static void look_run(LookT& /*look*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                     const StateT<dsp::f32>& /*state*/) {}
+		/// @brief Four samples filtered by response @p M, in closed form.
+		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4>
+		step4(const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& /*block*/,
+		      const NoStep& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
+			return Kernel::step4(look, state, x);
+		}
 	};
 	/// @brief Calls @p f with the stepper of the sound's response.
 	template <class F>
@@ -277,6 +292,25 @@ struct AmpStage {
 		                                                const dsp::EmptyBlock& prepared, StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			return (x * Envelope::template step<V>(coefficients, prepared, state)) * block.gain;
+		}
+		/// @brief The envelope's look-ahead form for its run (look_ahead_stepper): set by look_run.
+		using LookT = Envelope::LookAhead;
+		[[nodiscard]] static LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                                const BlockT<dsp::f32>& /*block*/, const dsp::EmptyBlock& /*prepared*/) {
+			return {};
+		}
+		/// @brief The run's map, after its prepare_run.
+		static void look_run(LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                     const StateT<dsp::f32>& state) {
+			look = Envelope::look_ahead(state);
+		}
+		/// @brief Four samples times the envelope, times the gain, the envelope in closed form.
+		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4>
+		step4(const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
+		      const dsp::EmptyBlock& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			using P = dsp::Pack<dsp::f32, 4>;
+			return (x * Envelope::step4(look, state)) * P{block.gain};
 		}
 	};
 	/// @brief Calls @p f with the stepper.
