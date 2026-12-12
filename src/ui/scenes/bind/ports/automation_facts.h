@@ -208,7 +208,7 @@ public:
 	virtual void row_audition_changed(bool held) { (void)held; }
 	/// @brief Whether a row's audition is held, the view's own or the arranger's on a row with no track: the UI mode
 	///        `main`'s leaves and pads wait for.
-	[[nodiscard]] virtual bool row_audition_held() const { return false; }
+	[[nodiscard]] virtual bool row_audition_held() const = 0;
 };
 
 /// @brief Where the automation view goes when it is left for a view no `RootViews` request reaches as it does: each

@@ -466,6 +466,7 @@ public:
 				return inner->track_screen(track);
 			}
 			[[nodiscard]] bool vu_meter_on() const override { return inner->vu_meter_on(); }
+			[[nodiscard]] bool row_audition_held() const override { return inner->row_audition_held(); }
 		};
 		deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
 		Counting counting;
