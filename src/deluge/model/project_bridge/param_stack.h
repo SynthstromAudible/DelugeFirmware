@@ -29,6 +29,7 @@
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -106,12 +107,26 @@ struct OwnerLane {
 /// set yet, which a write's lane_exact makes. A pure read.
 [[nodiscard]] bool expression_set_missing(::Song& song, const project::ParamAddress& address);
 
+/// @brief The two bend ranges of an expression set: main, then finger level (BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL).
+using BendRanges = std::array<uint8_t, 2>;
+
+/// @brief What hold_expression_set found: whether the owner held a set before, and the bend ranges its set holds after
+/// the call (zero for none).
+struct ExpressionHold {
+	bool before;
+	BendRanges ranges;
+};
+
 /// @brief The expression set of @p address's owner made (@p held) or dropped (not @p held), for an expression lane of
-/// an owner that keeps expression lanes. A set is dropped only while none of its lanes is automated: the undo of the
-/// write that made it reverts its nodes first.
-/// @return Whether the owner held a set before; none where @p address names no expression lane of such an owner, or a
-/// set to make finds no room (nothing changed).
-[[nodiscard]] std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held);
+/// an owner that keeps expression lanes. A set is dropped only while none of its lanes is automated and, given
+/// @p made, its bend ranges are still those: the undo of the write that made it reverts its nodes first, and a range
+/// set on the set since is no part of the write, so it keeps the set.
+/// @param made The bend ranges the set held when the write made it, for a drop.
+/// @return What the owner held before and its set's ranges after; none where @p address names no expression lane of
+/// such an owner, or a set to make finds no room (nothing changed).
+[[nodiscard]] std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address,
+                                                                bool held,
+                                                                std::optional<BendRanges> made = std::nullopt);
 
 /// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
 /// such lane. Use it at once.

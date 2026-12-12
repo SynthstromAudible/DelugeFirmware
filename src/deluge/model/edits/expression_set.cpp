@@ -9,11 +9,13 @@
 namespace deluge::edits {
 
 std::expected<Inverse, Error> HoldExpressionSet::apply(Context& ctx) {
-	const std::optional<bool> before = bridge::hold_expression_set(ctx.song, lane_, held_);
-	if (!before) {
+	const std::optional<bridge::ExpressionHold> hold = bridge::hold_expression_set(ctx.song, lane_, held_, made_);
+	if (!hold) {
 		return std::unexpected(held_ ? Error::INSUFFICIENT_RAM : Error::BUG);
 	}
-	return make_inverse<HoldExpressionSet>(lane_, *before);
+	// A set this edit made is taken back by its undo while it still holds the ranges it was made with.
+	return make_inverse<HoldExpressionSet>(lane_, hold->before,
+	                                       held_ && !hold->before ? std::optional{hold->ranges} : std::nullopt);
 }
 
 bool make_expression_set(::Song& song, const project::ParamAddress& lane) {

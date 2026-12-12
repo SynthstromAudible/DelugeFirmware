@@ -40,6 +40,7 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -508,7 +509,8 @@ void bind_clip_player(::TimelineCounter* timeline) {
 
 } // namespace
 
-std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held) {
+std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held,
+                                                  std::optional<BendRanges> made) {
 	if (address.space != project::ParamSpace::EXPRESSION) {
 		return std::nullopt;
 	}
@@ -520,6 +522,11 @@ std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddres
 	}
 	ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
 	const bool before = summary->paramCollection != nullptr;
+	const auto ranges_now = [&]() {
+		const auto* const set = static_cast<const ExpressionParamSet*>(summary->paramCollection);
+		return set == nullptr ? BendRanges{}
+		                      : BendRanges{set->bendRange(BEND_RANGE_MAIN), set->bendRange(BEND_RANGE_FINGER_LEVEL)};
+	};
 	if (held && !before) {
 		if (!holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
 			return std::nullopt;
@@ -529,7 +536,7 @@ std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddres
 		// would drop them and start the set at the clip's position.
 		bind_clip_player(holding.timeline);
 	}
-	if (!held && before && !summary->containsAutomation()) {
+	if (!held && before && !summary->containsAutomation() && (!made || *made == ranges_now())) {
 		holding.manager->dropExpressionParamSet();
 		// The store the set moved into the project tree on its first touch goes with it: a set made again later
 		// relocates its own.
@@ -540,7 +547,7 @@ std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddres
 			}
 		}
 	}
-	return before;
+	return ExpressionHold{.before = before, .ranges = ranges_now()};
 }
 
 project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {

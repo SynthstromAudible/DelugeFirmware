@@ -4,12 +4,14 @@
 // nothing.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/expression_set.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/setting_projection.h"
@@ -17,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/model_reader.h"
@@ -227,6 +230,46 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		currentSong = f.song;
 		deluge::edits::bendRangeFor(*f.instrument, nullptr, nullptr, BEND_RANGE_MAIN, 5);
 		expect(f.instrument->docOutput_->bend_range).to_equal(std::optional<int32_t>{});
+		currentSong = nullptr;
+	});
+
+	// The set a pitch-bend write makes goes with that write's undo; a range the menu set on it after the write is no
+	// part of the write, so the set stays, as `main`'s never drops it, and the save keeps the range.
+	it("keeps a bend range set after the write that made the expression set when an undo takes the write back", _ {
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
+		currentSong = f.song;
+		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		actionLogger.deleteAllLogs();
+		const deluge::ui::scenes::bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(
+		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);
+		const deluge::project::ParamAddress bend = deluge::project::ParamAddress::of(
+		    owner.owner, {deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}}, owner.clip_id);
+		expect(deluge::edits::make_expression_set(*f.song, bend)).to_equal(true);
+		deluge::edits::bendRangeFor(*f.instrument, f.clip, nullptr, BEND_RANGE_MAIN, 24);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(f.clip->paramManager.getExpressionParamSet()).not_().to_be_null();
+		const std::string text = saved(*f.song);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+		currentSong = nullptr;
+		expect(text).to_contain(std::string{R"("bendRange": 24)"});
+	});
+
+	// An undo with the range untouched still takes the set back, so no empty set is left behind.
+	it("drops the expression set an undo takes back when no range was set on it", _ {
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
+		currentSong = f.song;
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		const deluge::ui::scenes::bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(
+		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);
+		const deluge::project::ParamAddress bend = deluge::project::ParamAddress::of(
+		    owner.owner, {deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}}, owner.clip_id);
+		expect(deluge::edits::make_expression_set(*f.song, bend)).to_equal(true);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(f.clip->paramManager.getExpressionParamSet()).to_be_null();
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 		currentSong = nullptr;
 	});
 });
