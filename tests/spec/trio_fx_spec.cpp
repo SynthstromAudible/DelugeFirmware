@@ -168,7 +168,8 @@ describe trio_fx("the trio mod FX", ${
 		TrioFX fx;
 		std::vector<StereoSample> buffer = noise(128);
 		fx.process(buffer, 121739, 526133494, 0, 0, true);
-		expect(fx.getSamplesToShutdown()).to_equal(TrioFX::kTailSamples);
+		const int32_t tail = TrioFX::tailFor(TrioFX::settingsFor(121739, 526133494, 0, 0)) + TrioFX::kTailMargin;
+		expect(fx.getSamplesToShutdown()).to_equal(tail);
 		int blocks = 0;
 		while (fx.getSamplesToShutdown() != 0 && blocks < 2000) {
 			std::ranges::fill(buffer, StereoSample{0, 0});
@@ -176,10 +177,88 @@ describe trio_fx("the trio mod FX", ${
 			++blocks;
 		}
 		expect(fx.getSamplesToShutdown()).to_equal(0);
-		expect(blocks * 128).to_be_less_than(TrioFX::kTailSamples + 128);
+		expect(blocks * 128).to_be_less_than(tail + 128);
 		buffer = noise(128);
 		fx.process(buffer, 121739, 526133494, 0, 0, true);
-		expect(fx.getSamplesToShutdown()).to_equal(TrioFX::kTailSamples);
+		expect(fx.getSamplesToShutdown()).to_equal(tail);
+	});
+
+	it("fades a tail that would ring past its longest to zero, within what it told the owner, rather than cutting it", _ {
+		setNeutrals();
+		// The centre band near 17 Hz at full resonance (Q 64), no spread, no movement: it rings for tens of seconds
+		const int32_t rate = 121739 / 256;
+		const q31_t full = std::numeric_limits<int32_t>::max();
+		const q31_t none = std::numeric_limits<int32_t>::min();
+		expect(TrioFX::tailFor(TrioFX::settingsFor(rate, 0, none, full))).to_equal(TrioFX::kMaxTailSamples);
+		// Two seconds of a quarter-scale sine at the band's frequency rings it up
+		const double hz = 440.0 * std::exp2(static_cast<double>(TrioFX::settingsFor(rate, 0, none, full).pitch));
+		TrioFX fx;
+		std::vector<StereoSample> buffer(128);
+		for (int block = 0; block < 2 * 44100 / 128; ++block) {
+			for (std::size_t i = 0; i < buffer.size(); ++i) {
+				const double t = static_cast<double>((block * 128) + static_cast<int>(i)) / 44100.0;
+				buffer[i].l = buffer[i].r = static_cast<int32_t>(0x1p29 * std::sin(2.0 * std::numbers::pi * hz * t));
+			}
+			fx.process(buffer, rate, 0, none, full, true);
+		}
+		const int32_t told = fx.getSamplesToShutdown();
+		std::vector<int32_t> out;
+		while (fx.getSamplesToShutdown() != 0 && out.size() < 20 * 44100) {
+			std::ranges::fill(buffer, StereoSample{0, 0});
+			fx.process(buffer, rate, 0, none, full, false);
+			for (const StereoSample& s : buffer) {
+				out.push_back(s.l);
+			}
+		}
+		expect(fx.getSamplesToShutdown()).to_equal(0);
+		// Rang right through to its longest, and asleep by the deadline it gave the owner
+		expect(static_cast<int32_t>(out.size())).to_be_greater_than(TrioFX::kMaxTailSamples - 1);
+		expect(static_cast<int32_t>(out.size())).to_be_less_than(told + 1);
+		if (static_cast<int32_t>(out.size()) < TrioFX::kMaxTailSamples) {
+			return;
+		}
+		// Still ringing when the fade begins, and faded to nothing by the end
+		const std::size_t fadeStart = TrioFX::kMaxTailSamples - TrioFX::kFadeSamples;
+		int32_t ringing = 0;
+		for (std::size_t i = fadeStart - 1000; i < fadeStart; ++i) {
+			ringing = std::max(ringing, std::abs(out[i]));
+		}
+		expect(ringing).to_be_greater_than(1 << 20);
+		int32_t last = 0;
+		for (std::size_t i = TrioFX::kMaxTailSamples - 32; i < TrioFX::kMaxTailSamples; ++i) {
+			last = std::max(last, std::abs(out[i]));
+		}
+		expect(last).to_be_less_than(ringing / 64);
+	});
+
+	it("glides a knob change across the whole block, as one render of it would", _ {
+		setNeutrals();
+		std::vector<StereoSample> first = noise(128);
+		std::vector<StereoSample> second = noise(256);
+		second.erase(second.begin(), second.begin() + 128);
+		const auto floats = [](const std::vector<StereoSample>& v, bool right) {
+			std::vector<float> f(v.size());
+			for (std::size_t i = 0; i < v.size(); ++i) {
+				f[i] = static_cast<float>(right ? v[i].r : v[i].l) * 0x1p-31f;
+			}
+			return f;
+		};
+		std::vector<float> l1 = floats(first, false), r1 = floats(first, true);
+		std::vector<float> l2 = floats(second, false), r2 = floats(second, true);
+		// A big jump in frequency and resonance between the blocks
+		TrioFX fx;
+		fx.process(first, 121739, 526133494, 0, 0, true);
+		fx.process(second, 121739 * 16, 526133494, 0, 1 << 30, true);
+		Trio kernel;
+		kernel.configure(kRate);
+		kernel.render(TrioFX::settingsFor(121739, 526133494, 0, 0), l1, r1, l1, r1);
+		kernel.render(TrioFX::settingsFor(121739 * 16, 526133494, 0, 1 << 30), l2, r2, l2, r2);
+		float worst = 0.f;
+		for (std::size_t i = 0; i < second.size(); ++i) {
+			worst = std::max(worst, std::abs((static_cast<float>(second[i].l) * 0x1p-31f) - l2[i]));
+			worst = std::max(worst, std::abs((static_cast<float>(second[i].r) * 0x1p-31f) - r2[i]));
+		}
+		expect(worst).to_be_less_than(1e-5f);
 	});
 });
 // clang-format on

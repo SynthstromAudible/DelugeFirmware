@@ -203,7 +203,7 @@ protected:
 	bool enableGrain();
 	void disableGrain();
 	/// Allocates the trio if it has none, else resets it (a trio chosen again starts quiet). @return false if out of
-	/// memory, which leaves the mod FX silent until it can.
+	/// memory, which leaves the mod FX dry (the input passes through) until processFX can allocate it.
 	bool enableTrio();
 	/// Frees the trio.
 	void disableTrio();
