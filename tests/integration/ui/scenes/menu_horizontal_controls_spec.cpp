@@ -37,11 +37,15 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/setting_edit.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "modulation/sync.h"
 #include "plugin/types/arp_rhythm.h"
 #include "processing/sound/sound_instrument.h"
@@ -50,6 +54,7 @@
 #include "util/functions.h"
 
 #include "fakes.h"
+#include "support/lane_stacks.h"
 #include "support/menu_engine.h"
 #include "support/no_notification_sink.h"
 #include "support/popup_capture.h"
@@ -1473,6 +1478,69 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(3120);
 		r.button(kShiftX, kShiftY, false, 3200);
 		expect(menu::bindings::read(menu::nodes::vibrato, ctx)).to_equal(before + 101);
+	});
+
+	it("AHorizontalMenuLeavesARefusedCableEditsErrorShowing", _ {
+		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): a turn on the VIBRATO column whose route a
+		// full set has no slot for shows TOO MANY PATCH CABLES and no value banner over it; with a slot, the turn makes
+		// the route and shows its value
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		PatchCableSet& cables = *r.song.clip->paramManager.getPatchCableSet();
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*r.song.instrument->id());
+		for (int32_t p = 0; cables.numPatchCables < kMaxNumPatchCables && p < deluge::modulation::params::kNumParams; ++p) {
+			const deluge::project::ParamAddress filler{
+			    .owner = owner,
+			    .space = deluge::project::ParamSpace::ENGINE,
+			    .id = deluge::bridge::cable_depth(PatchSource::Velocity, deluge::synth::CableTarget::param(p)),
+			    .clip_id = r.song.clip->id()};
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			(void)deluge::test::cable_stack_at(*r.song.song, filler, Polarity::Unipolar, memory);
+		}
+		expect(cables.numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
+		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
+		r.shell.tick(0);
+		menu_scene().state_for_spec().columns[0].focused = 4; // VIBRATO
+		r.shell.tick(100);
+		const auto kinds = [](const PopupCapture& popups) {
+			std::vector<PopupKind> out;
+			for (const deluge::ui::scenes::spec::PopupEvent& event : popups.events()) {
+				out.push_back(event.kind);
+			}
+			return out;
+		};
+		const auto vibrato = [&] {
+			return cables.getPatchCableIndex(
+			    PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST)));
+		};
+		std::vector<PopupKind> refused;
+		{
+			PopupCapture popups;
+			r.turn(1, 1000);
+			r.shell.tick(1010);
+			r.shell.tick(1020);
+			refused = kinds(popups);
+			expect(popups.last(PopupKind::ERROR_CODE))
+			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
+		}
+		expect(std::ranges::count(refused, PopupKind::NOTIFICATION)).to_equal(0);
+		{
+			// a slot freed: the last filler taken out of the model's list, the set rebuilt from it
+			const deluge::project::ParamAddress sound{owner, deluge::project::ParamSpace::ENGINE, {}, r.song.clip->id()};
+			const std::size_t last = deluge::edits::cables::list_at(*r.song.song, sound).size() - 1;
+			expect(deluge::edits::cables::remove(*r.song.song, sound, last).has_value()).to_be_true();
+			(void)cables.rebuildFromList();
+		}
+		{
+			PopupCapture popups;
+			r.turn(1, 2000);
+			r.shell.tick(2010);
+			r.shell.tick(2020);
+			expect(popups.last(PopupKind::ERROR_CODE)).to_equal(std::optional<std::string>{});
+		}
+		expect(vibrato()).not_().to_equal(uint8_t{255});
+		(void)ctx;
 	});
 
 	it("a select turn with SELECT held moves a horizontal Decimal column 0.01, on the turn's own frame", _ {

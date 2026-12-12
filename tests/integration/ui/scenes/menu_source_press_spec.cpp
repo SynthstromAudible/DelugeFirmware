@@ -433,6 +433,27 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		}
 	});
 
+	it("APatchCableRecreatedFromItsMenuHasThePolarityItShows", _ {
+		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): the page's strength turned to zero and up
+		// again leaves the route with the polarity the page shows, not the default (#5425 removes the route at zero
+		// and makes it again; ours keeps it at zero depth)
+		select_language();
+		Rig r;
+		r.open_velocity_cable();
+		r.press(kCvX, kCvY);
+		for (int detent = 0; detent < 200 && r.st().edit_int > 0; ++detent) {
+			r.turn(-1);
+		}
+		expect(r.st().edit_int).to_equal(0);
+		r.turn(1);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
+		expect(cable).not_().to_be_null();
+		if (cable != nullptr) {
+			expect(std::pair{cable->polarity, r.st().walk.patch_polarity})
+			    .to_equal(std::pair{Polarity::Unipolar, Polarity::Unipolar});
+		}
+	});
+
 	it("a Select-held turn stages the polarity in its render and writes it only in after_render", _ {
 		select_language();
 		Rig r;

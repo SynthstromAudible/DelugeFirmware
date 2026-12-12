@@ -229,7 +229,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		deluge::edits::SetPatchCable one_more{cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ), 0x01000000,
 		                                      Polarity::Unipolar};
-		expect(apply(f, one_more)).to_equal(Error::UNSPECIFIED);
+		expect(apply(f, one_more)).to_equal(Error::TooManyPatchCables); // #5425 names the refusal
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		expect(engine_cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ)).to_be_null();
 	});

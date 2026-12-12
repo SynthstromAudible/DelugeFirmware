@@ -163,16 +163,17 @@ deluge::ui::widgets::core::Response ActiveScalesItem::draw(deluge::ui::widgets::
 	return state.tick.render_resp;
 }
 
-void ActiveScalesItem::commit(const MenuContext& ctx, MenuState& state) const {
+bool ActiveScalesItem::commit(const MenuContext& ctx, MenuState& state) const {
 	// The cursor is the row, and it cannot have moved between the render that set `value_changed`
 	// and this call: `after_render` runs immediately after, with no input in between.
 	const size_t d = depth_of(state);
 	const int32_t cursor = state.list[d].cursor;
 	if (cursor < 0 || static_cast<size_t>(cursor) >= kScaleRows) {
-		return;
+		return true;
 	}
 	const size_t index = static_cast<size_t>(cursor);
 	set_disabled(ctx, index, !is_disabled(ctx, index));
+	return true;
 }
 
 deluge::ui::shell::Result ActiveScalesItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

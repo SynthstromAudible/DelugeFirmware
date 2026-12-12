@@ -239,7 +239,7 @@ public:
 	                                                   const MenuState& /*state*/) const override {
 		return kListInput;
 	}
-	void commit(const MenuContext& ctx, MenuState& state) const override;
+	bool commit(const MenuContext& ctx, MenuState& state) const override;
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;

@@ -243,7 +243,7 @@ public:
 	                                 MenuState& state) const override;
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
 	void on_reread(const MenuContext& ctx, MenuState& state) const override;
-	void commit(const MenuContext& ctx, MenuState& state) const override;
+	bool commit(const MenuContext& ctx, MenuState& state) const override;
 	void leds(deluge::ui::widgets::core::LedFrame& f, const MenuContext& ctx, const MenuState& state) const override;
 
 	/// `Regular::getLearningThing()` / `Range::getLearningThing()`

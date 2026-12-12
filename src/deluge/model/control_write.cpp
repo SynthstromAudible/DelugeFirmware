@@ -287,10 +287,12 @@ Error control_write(::Song& song, const ControlWrite& write, const ControlContex
 			    && (write.source == ControlSource::Knob || write.source == ControlSource::Editor)) {
 				edits::mark_owner_edited(song, write.address);
 			}
-			return *error;
+			return *error == Error::TooManyPatchCables ? noticed(*error) : *error;
 		}
 	}
-	return write_lane(song, write, context);
+	// A route the set has no slot for says so, as under Track Link (#5425's displayError of the refusal)
+	const Error error = write_lane(song, write, context);
+	return error == Error::TooManyPatchCables ? noticed(error) : error;
 }
 
 Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, const ControlWrite& write,

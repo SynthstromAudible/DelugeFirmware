@@ -128,6 +128,28 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 		}
 	});
 
+	it("OneWriteSetsARegionWhoseEndNodeMovesTheNodes", _ {
+		// automation_region_tests.cpp: a region whose first pad holds a node and whose end does not takes one write,
+		// however many nodes come before it (the storage-moved check is #5425's AutoParam mechanism, not ported)
+		constexpr int32_t kStart = 48;
+		constexpr int32_t kLength = 3;
+		constexpr int32_t kWide = 96;
+		std::vector<std::pair<int32_t, int32_t>> wrong;
+		for (int32_t before = 0; before < kStart; ++before) {
+			Lane pan;
+			for (int32_t pos = 0; pos < before; ++pos) {
+				pan.node(pos, 0, false);
+			}
+			pan.node(kStart, 0, false);
+			(void)setValueForRegion(LaneFrame{}, pan.lane, kStart, kLength, kStrength, kWide, false, false, false, false,
+			                        0, false);
+			if (pan.at(kStart, kWide) != kStrength || pan.at(kStart + kLength - 1, kWide) != kStrength) {
+				wrong.emplace_back(before, pan.at(kStart, kWide));
+			}
+		}
+		expect(wrong).to_equal(std::vector<std::pair<int32_t, int32_t>>{});
+	});
+
 	it("TrimmingACurveToOneNodeKeepsItsValue, the trim's half", _ {
 		// The undo's half is the step's lane snapshot (param_by_address's undo legs)
 		Lane volume;

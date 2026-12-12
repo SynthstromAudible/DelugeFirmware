@@ -89,13 +89,9 @@ void move_knob(const LearnedHit& hit, const Owner& owner, Playing* playing, cons
 	if (!address) {
 		return;
 	}
-	std::optional<int32_t> value = value_for_move(facts, *address, region);
-	if (!value) {
-		if (!sink.make_param(*address)) {
-			return;
-		}
-		value = value_for_move(facts, *address, region);
-	}
+	// A route the clip lacks reads as its depth 0 and is made by the write that moves it, not by the read: a
+	// controller short of its value or at it makes none (#5425's getValueForControl over a missing route)
+	const std::optional<int32_t> value = value_for_move(facts, *address, region);
 	const CcMove move{.address = *address,
 	                  .info = facts.param_info(owner.plugin, hit.target.param),
 	                  .value = value.value_or(0),

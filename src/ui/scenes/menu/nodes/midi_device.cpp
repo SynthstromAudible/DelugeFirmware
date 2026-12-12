@@ -400,7 +400,7 @@ deluge::ui::widgets::core::Response MpeZoneChannelsItem::draw(deluge::ui::widget
 	return state.tick.render_resp;
 }
 
-void MpeZoneChannelsItem::commit(const MenuContext& ctx, MenuState& state) const {
+bool MpeZoneChannelsItem::commit(const MenuContext& ctx, MenuState& state) const {
 	// `ZoneNumMemberChannels::writeCurrentValue`
 	// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
 	// The zone, then -- the host's half of the same write -- the recount, the save mark and, for an output, the MCM
@@ -416,6 +416,7 @@ void MpeZoneChannelsItem::commit(const MenuContext& ctx, MenuState& state) const
 			port.upper_last_member = static_cast<uint8_t>(15 - state.edit_int);
 		}
 	});
+	return true;
 }
 
 deluge::ui::shell::Result MpeZoneChannelsItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

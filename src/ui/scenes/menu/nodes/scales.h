@@ -106,7 +106,7 @@ public:
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
-	void commit(const MenuContext& ctx, MenuState& state) const override;
+	bool commit(const MenuContext& ctx, MenuState& state) const override;
 
 	/// @brief Which bitset this item edits. Exposed so a spec can assert the two-item mapping by
 	///        identity rather than re-deriving it.

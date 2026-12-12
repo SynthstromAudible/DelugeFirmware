@@ -13,7 +13,7 @@ Each upstream test is in one of these places:
 
 - **ported**: the spec and leg that port it.
 - **a2**: #5425's layered song strings (the XML format), which plan a2 reads. a2 ported each of these; none is left here.
-- **(b)**: layered editing, after the root-automation flip.
+- **(b)**: layered editing, plan (b). Each of these is now ported (the spec and leg) or not ported (why); none is left here.
 - **c-i**: preset saves moving the baselines, Reset Param Values and the song's baselines, plan (c)'s first half: the spec and leg that port it.
 - **c-ii**: Track Link, its linked edits, clears and undo, and what a control shows, plan (c)'s second half. Each of these is now ported (the spec and leg) or not ported (why); none is left here.
 - **not ported**: the model has no such mechanism, and why.
@@ -196,11 +196,15 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 |---|---|
 | ScalarReadsDoNotRequireAutomationOrAllocateCurveStorage | ported (`track_link_display_spec`): "under link the knob, the menu and MIDI Follow show the baseline while automation plays"; "unlinked they show the clip's own value" |
 | AutomatedControlReadsChoosePresetClipOrLiveValue | ported (`track_link_display_spec`): "under link the knob, the menu and MIDI Follow show the baseline while automation plays"; "unlinked they show the clip's own value" (a read at a position, the automation there); (`control_layer_spec`): "an expression or arp lane is Live even linked"; not ported, its live read of the value playing: play-position kernels the spec harness's stopped transport cannot drive |
-| ClipEditPreservesCurveAndLiveInterpolationState | (b): a knob over automation moves the curve with the clip value (the interpolation state it keeps is the players') |
-| ClipEditRetainsUnclampedCurveOvershoot | (b): a knob edit pushing the curve past the range keeps its offsets |
-| PatchCableEditUsesSameScalarOperation | (b): a route's knob edit moves its curve as any param's does |
+| ClipEditPreservesCurveAndLiveInterpolationState | ported (`layered_editing_spec`): "ClipEditPreservesCurve" (the interpolation state it keeps is the players', which read the lane) |
+| ClipEditRetainsUnclampedCurveOvershoot | ported (`layered_editing_spec`): "ClipEditRetainsUnclampedCurveOvershoot" |
+| PatchCableEditUsesSameScalarOperation | ported (`layered_editing_spec`): "PatchCableEditUsesSameScalarOperation" |
 | EditingInterfaceUpdatesTheLiveParameterWithReadOnlyInspection | not ported: `AutoParam`'s read-only view and its node storage, upstream class mechanics |
 | LiveParameterSerializationReportsTheWrittenValue | not ported: we never write #5425's format (the value the write reports feeds preset saves; our writers record the value they write, c-i's `preset_rebase_spec`: "takes the values the file holds, though automation moved on") |
+
+The file's static_asserts (`AutoParam` hides its scalar restore, its curve representation and its node base, and
+hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a class this model's lanes
+(`project::DocAutoParam`) do not share.
 
 ## parameter_io_tests.cpp (14)
 
@@ -281,7 +285,7 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | AMidiPresetSaveWithoutMemoryForACcGivesItToNoClip | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | AMidiPresetSaveOfSeveralCcsWithoutMemoryGivesAClipNone | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test (its undo half: (`track_link_ccs_spec`) "undo restores the CC baseline and keeps the created CCs") |
-| AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes | (b): automation editor writes, recording, pasting and trimming over the clip value |
+| AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes | ported (`layered_editing_spec`): "AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes" |
 | ALinkedEditWithoutMemoryToPatchARouteKeepsEachClipsPatching | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | SavingAPresetGivesACreatedRouteTheSavedPolarity | c-i (`preset_baselines_spec`): "a route keeps the polarity written"; c-i (`preset_rebase_spec`): "a reset clip plays a route with the polarity the preset saved" |
 | ARouteAClipCreatesFollowsTheBaselineOnlyWithTrackLink | not ported: a clip here plays its owner's route whether it holds it or not, linked or unlinked (c-i (`cable_edits_spec`): "plays its owner's route though the clip lacks it, with the route's polarity"), so #5425's unlinked half (a made route plays 0) is not the model's; its linked half, (`track_link_display_spec`): "a route the clip lacks shows its baseline and makes no cable, linked or not" |
@@ -303,25 +307,25 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | RedoingAResetWithoutASlotForTheRouteIsRefused | not ported: a reset creates no route in the model (a clip plays its owner's routes without holding them), so its redo needs no slot |
 | TemplateRoutesMustAllFitInEveryLinkedClip | not ported: no sound templates in this tree (#5379/#5403 are on the list of main's features to port); the template port takes them |
 | TemplateRoutesMustAllHaveSharedStrengthSlots | not ported: no sound templates in this tree (#5379/#5403 are on the list of main's features to port); the template port takes them |
-| WritingZeroOverTheWholeLoopReportsTheRouteGone | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| RecordingIntoAShortLoopLeavesOtherRoutes | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| PastingACurvePastTheRangeKeepsItsShape | (b): automation editor writes, recording, pasting and trimming over the clip value |
+| WritingZeroOverTheWholeLoopReportsTheRouteGone | ported (`layered_editing_spec`): "WritingZeroOverTheWholeLoopReportsTheRouteGone" |
+| RecordingIntoAShortLoopLeavesOtherRoutes | not ported: it needs a live recording transport over a 3-tick loop, which no rig here drives; the order it guards (the value in place before the route's deletion is notified) is `delete_automation`'s, which AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes goes through |
+| PastingACurvePastTheRangeKeepsItsShape | ported (`upstream_layered_edits_spec`): "PastingACurvePastTheRangeKeepsItsShape" |
 | ClearingARouteWithoutMemoryKeepsOtherRoutes | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | RecallingARouteWithoutMemoryCreatesItInNoClip | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | SavingAPresetWithoutMemoryForPatchingChangesNothing | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | LoadingSynthBaselinesWithoutMemoryFails | not ported: the tables are `std::map`s, which take no allocator the host can fail at one size; a load that runs out of memory is "fails the load when a curve cannot be held" |
 | DeletingCablesWithReservedPatchingCantFail | not ported: ParamManager backups and patching-memory reservation (engine allocation) |
-| HoldingARegionKeepsItsValuePastTheRange | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| HoldingARegionKeepsTheLiveValuePastTheRange | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| ARegionWriteRampsOnlyWhenAsked | (b): automation editor writes, recording, pasting and trimming over the clip value |
-| TrimmingACurveToOneNodeKeepsItsValue | (b): automation editor writes, recording, pasting and trimming over the clip value |
+| HoldingARegionKeepsItsValuePastTheRange | ported (`upstream_layered_edits_spec`): "HoldingARegionKeepsItsValuePastTheRange"; the editor's pins (`automation_edits_spec`): "pins a pad's neighbour at the whole value the curve has there, past the range (#5425)" |
+| HoldingARegionKeepsTheLiveValuePastTheRange | ported (`upstream_layered_edits_spec`): "HoldingARegionKeepsTheLiveValuePastTheRange, the stored step's half"; the live value's half not ported: the players read the lane, holding no value of their own |
+| ARegionWriteRampsOnlyWhenAsked | ported (`upstream_layered_edits_spec`): "ARegionWriteRampsOnlyWhenAsked" |
+| TrimmingACurveToOneNodeKeepsItsValue | ported (`upstream_layered_edits_spec`): "TrimmingACurveToOneNodeKeepsItsValue, the trim's half"; the undo's half is the step's lane snapshot (`param_by_address_spec`'s undo legs) |
 | ARoutesKnobShowsTheStrengthPlayed | ported by its effect (`param_layers_model_spec`): "plays a cable's depth within the knob's ends, however far its clip value goes past them" |
 | ARouteClearedDuringASongSaveKeepsItsDepthRoutes | not ported: we never write #5425's format (edits arriving during its song write) |
 | DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute | ported (`track_link_dormant_spec`): "DuplicatingAClipKeepsTheDepthCurveOfAClearedRoute" |
 | ADepthRouteDeletedDuringASongSaveIsntSaved | not ported: we never write #5425's format (edits arriving during its song write) |
 | DoublingAClipRepeatsTheDepthCurveOfAClearedRoute | ported (`track_link_dormant_spec`): "DoublingAClipRepeatsTheDepthCurveOfAClearedRoute" |
 | RestoringARouteDuringPlaybackPlaysItsDepthAutomation | ported (`track_link_dormant_spec`): "RestoringARouteDuringPlaybackPlaysItsDepthAutomation: restoring the route plays the dormant curve" |
-| PastingOverEveryNodeKeepsTheCurrentValue | (b): automation editor writes, recording, pasting and trimming over the clip value |
+| PastingOverEveryNodeKeepsTheCurrentValue | ported (`upstream_layered_edits_spec`): "PastingOverEveryNodeKeepsTheCurrentValue" |
 | UndoingARecreatedRouteWithoutMemoryRemovesItOrFails | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | UndoingTwoLinkedClearsWithoutMemoryRestoresBothOrNeither | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | AnUndoRefusedForMemoryKeepsTheHistory | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test (an undo refused for want of a slot keeping the history is "UndoingALinkedClearWithoutASlotForTheRouteIsRefused") |
@@ -356,14 +360,14 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | AResetWhichFailsBeforeChangingAnythingKeepsTheRedoHistory | c-i (`reset_param_values_spec`): "keeps what there is to redo when it refuses" |
 | ASongKeepsThePolarityOfEachRoutesBaseline | c-i (`cable_edits_spec`): "saves no route the clip lacks, and plays it again after a load" (its polarity with it) |
 | AResetRecordsAnAutomatedParametersClipValueAlone | c-i (`baselines_spec`): "zeroes each clip offset, keeping nodes"; c-i (`reset_param_values_spec`): "undoes to the values and a removed cable with its polarity, and redoes the reset" |
-| AClipValueEditRecordsTheValueAlone | (b): a clip value edit under automation, and its undo |
+| AClipValueEditRecordsTheValueAlone | ported (`layered_editing_spec`): "AClipValueEditRecordsTheValueAlone" |
 | UndoingAResetOfTheAutomatedSongTempoKeepsItsTempos | c-i (`baselines_spec`): "moves an automated tempo's clip value to its baseline, keeping its tempos" (undo restores the set whole) |
 | APresetSaveShiftsAnEarlierClipValueEditsRecord | c-i (`preset_rebase_spec`): "an earlier edit's undo lands on the new baseline"; "undoing the saved clip's earlier edit gives back the value it had" |
-| UndoingAClipValueEditWhichDeletedARouteRecreatesIt | (b): a clip value edit under automation, and its undo |
+| UndoingAClipValueEditWhichDeletedARouteRecreatesIt | ported (`layered_editing_spec`): "UndoingAnEditWhichDeletedARouteRestoresItsPolarity" (the undo recreates the route, with its polarity) |
 | AnArrangementRepeatStartsWhereTheLastOneEnded | not ported: a take's player keeps the played values (`TrackPlayer::keep`), not a param copy |
 | UndoingALinkedEditRestoresTheBaselinePolarity | ported (`track_link_routes_spec`, in "#5425's route tests"): "UndoingALinkedEditRestoresTheBaselinePolarity" |
 | ASongSaveKeepsEachRoutesStrengthAndPolarityTogether | not ported: we never write #5425's format (edits arriving during its song write) |
-| UndoingAnEditWhichDeletedARouteRestoresItsPolarity | (b): a clip value edit under automation, and its undo |
+| UndoingAnEditWhichDeletedARouteRestoresItsPolarity | ported (`layered_editing_spec`): "UndoingAnEditWhichDeletedARouteRestoresItsPolarity" |
 | AResetChangingNoRouteNeedsNoPatchingMemory | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | ReorderedBaselineFieldsKeepRoutePolarities | ported (`upstream_5425_song_spec`): "reads a route's polarity whichever table comes first" |
 | ALiveInputUpdatesOnlyItsOwnResolvedValue | not ported: no render-value cache or value versions |
@@ -372,7 +376,7 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | UndoingAStrengthEditLeavesAPolaritySavedSince | ported (`track_link_routes_spec`, in "#5425's route tests"): "UndoingAStrengthEditLeavesAPolaritySavedSince" |
 | RedoWithoutARouteSnapshotGivesCreatedRoutesTheChosenPolarity | not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
 | MidiFollowTracksTheValuePlayingDuringPlayback | not ported: play-position kernels the spec harness's stopped transport cannot drive (the value playing, unlinked, which this plan leaves as it was) |
-| AFollowingControllerMovesTheCurveByItsOwnMovement | (b): a controller over automation moves the clip value and the curve with it |
+| AFollowingControllerMovesTheCurveByItsOwnMovement | ported (`layered_editing_spec`): "AFollowingControllerMovesTheCurveByItsOwnMovement" |
 | MidiFollowShowsTheSharedBaselineWithTrackLink | ported (`track_link_display_spec`, in "#5425's display and read tests"): "MidiFollowShowsTheSharedBaselineWithTrackLink"; (`track_link_display_spec`): "under link the knob, the menu and MIDI Follow show the baseline while automation plays" |
 | ATemplateChangingNoCableNeedsNoPatchingMemory | not ported: no sound templates in this tree (#5379/#5403 are on the list of main's features to port); the template port takes them |
 | ATemplateWithoutCableSlotsShowsTooManyPatchCables | not ported: no sound templates in this tree (#5379/#5403 are on the list of main's features to port); the template port takes them |
@@ -380,18 +384,18 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | ASampleTemplateReservesThePatchingOfEveryClip | not ported: no sound templates in this tree (#5379/#5403 are on the list of main's features to port); the template port takes them |
 | AFailedLinkedEditShowsTheStrengthTheRouteHas | ported (`track_link_display_spec`): "a refused linked edit shows the strength the route has" |
 | AnEditWhichDeletedARouteShowsZero | ported (`track_link_display_spec`), linked: "an edit which deleted a route shows zero" (unlinked, a clip holding no route of a zero baseline shows no value, which a learned knob reads as one to make) |
-| DeletingArrangerTimeKeepsTheStepBeforeTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
+| DeletingArrangerTimeKeepsTheStepBeforeTheCut | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeKeepsTheStepBeforeTheCut" |
 | ALinkedEditDuringASongSaveKeepsClipsSavedTogether | not ported: we never write #5425's format (edits arriving during its song write) |
 | AnUnreadableMidiValueLeavesItsCcAlone | ported (`upstream_5425_midi_spec`): "leaves a CC an unreadable string names alone" |
-| NudgingAStepOverTheLoopEndOntoTheOtherKeepsItsValue | (b): automation editor writes, recording, pasting and trimming over the clip value |
+| NudgingAStepOverTheLoopEndOntoTheOtherKeepsItsValue | ported (`upstream_layered_edits_spec`): "NudgingAStepOverTheLoopEndOntoTheOtherKeepsItsValue" |
 | AnOlderSongsCcIsSentOnTheFirstPlay | ported (`upstream_5425_midi_spec`): "sends an older song's CCs at the first play too" |
 | ALinkedClearDuringASongSaveKeepsTheRouteInEveryClip | not ported: we never write #5425's format (edits arriving during its song write) |
 | ASongSaveKeepsEachBaselineSlotsRoute | not ported: we never write #5425's format (edits arriving during its song write) |
-| AFollowingControllerSettingTheSameValueAgainChangesNothing | (b): a controller over automation moves the clip value and the curve with it |
+| AFollowingControllerSettingTheSameValueAgainChangesNothing | ported (`layered_editing_spec`): "AFollowingControllerSettingTheSameValueAgainChangesNothing" |
 | MidiFollowShowsAClipNotPlayingAtItsClipValue | ported (`track_link_display_spec`, in "#5425's display and read tests"): "MidiFollowShowsAClipNotPlayingAtItsClipValue" |
 | ASongSaveKeepsARoutesStrengthAndPolarityAsTheyWere | not ported: we never write #5425's format (edits arriving during its song write) |
-| DeletingArrangerTimeOverEveryStepKeepsTheValueAfterTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
-| DeletingArrangerTimeThroughTheLastStepKeepsTheValueAfterTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
+| DeletingArrangerTimeOverEveryStepKeepsTheValueAfterTheCut | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeOverEveryStepKeepsTheValueAfterTheCut" |
+| DeletingArrangerTimeThroughTheLastStepKeepsTheValueAfterTheCut | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeThroughTheLastStepKeepsTheValueAfterTheCut" |
 | RecordingAutomationLeavesOtherCollectionsResolved | not ported: no render-value cache or value versions |
 | AHeldRampFollowsTheCurveThroughEditsWithoutAllocating | not ported: no held ramp in a collection: the players step the published lanes (`lane_play`) |
 | AVerifyBuildCatchesAHeldRampSteppingOffItsCurve | not ported: no held ramp in a collection: the players step the published lanes (`lane_play`) |
@@ -399,11 +403,11 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | ANodeEventLeavesTheBaselineUnread | not ported: no cached evaluation base; a lane reads its baseline from the model |
 | ADeletedRoutesSlotLetsGoOfItsBaseline | not ported: no binding of a clip value to a baseline slot; a route's baseline is keyed by its depth id |
 | ALinkedEditOfAFixedParameterBindsNoBoundClip | ported (`upstream_5425_track_link_spec`), by its effect (no binding here: clips read baselines by owner): "ALinkedEditOfAFixedParameterBindsNoBoundClip"; its route half, (`track_link_routes_spec`): "a linked strength edit moves the route in every clip, creating nothing" |
-| DeletingArrangerTimeKeepsARampRunningIntoTheCut | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
+| DeletingArrangerTimeKeepsARampRunningIntoTheCut | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeKeepsARampRunningIntoTheCut" |
 | AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit | ported (`track_link_ccs_spec`, in "#5425's MIDI tests"), its leg with room: "AMidiGoldKnobLeavesACcTheClipLacksToTheLinkedEdit"; its leg without room not ported: a failed allocation is #5425's path (its allocator fails on cue); the model holds baselines and sets in std containers, with no recoverable allocation failure to test |
-| DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
-| DeletingArrangerTimeAddsNoNodeItDoesntNeed | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
-| UndoingAnArrangerInsertRestoresTheFadeItStretched | (b): cutting or inserting arranger time edits a curve without exposing the value under it |
+| DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed, with memory"; the half without memory not ported: the harness cannot fail an allocation, and the kernel's nodes are a `std::vector` |
+| DeletingArrangerTimeAddsNoNodeItDoesntNeed | ported (`upstream_layered_edits_spec`): "DeletingArrangerTimeAddsNoNodeItDoesntNeed, with memory"; the half without memory not ported, as above |
+| UndoingAnArrangerInsertRestoresTheFadeItStretched | ported (`upstream_layered_edits_spec`): "UndoingAnArrangerInsertRestoresTheFadeItStretched"; the undo itself (`arrangement_edits_spec`): "undoing inserted time moves the song's automation back, a fade it stretched playing as before (#5425)" |
 | MidiInputDuringASongSaveEndsAsAfterIt | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | AClearSentDuringASongSaveAfterAFailedBindRemovesTheRoute | not ported: we never write #5425's format (edits arriving during its song write) |
 | MidiInputHandledAfterASongSaveIsRecordedForUndo | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
@@ -417,8 +421,58 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | ARecordingClipsEditIsntMadeAgainOnceTheSongIsWritten | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | AnEditRecordedDuringASongSaveHasUndo | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
-| ARecordedEditWithoutMemoryForItsAutomationSetsTheClipsValue | (b): recording a knob turn into automation |
+| ARecordedEditWithoutMemoryForItsAutomationSetsTheClipsValue | not ported: the harness cannot fail an allocation (no allocation-failure hook in `tests/`) |
 | ACCLearnedToACommandIsntOfferedToParameters | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | AnMPEMemberChannelsCCIsntOfferedToLearnedParameters | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | PitchBendLearnedToAParameterWaitsForASongWrite | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | APitchBendARecordingClipTookIsntMadeAgainOnceTheSongIsWritten | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+
+## instrument_input_tests.cpp (39)
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| ASynthPassesALearnedCCToItsSound | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" |
+| APatchCableRecreatedFromItsMenuHasThePolarityItShows | ported (`menu_source_press_spec`): "APatchCableRecreatedFromItsMenuHasThePolarityItShows" (our strength page keeps a zero-depth cable where #5425 removes and remakes it) |
+| AKitPassesALearnedCCToItsOwnKnobsAndItsDrums | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" (the kit, rowB and rowA) |
+| TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd | ported (`automation_edits_spec`): "TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd" |
+| AnAudioOutputPassesALearnedCCToItsKnobs | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" (the audio track) |
+| ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown | ported (`layered_editing_spec`): "ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown" |
+| EveryInstrumentsLearnedEditWaitsForASongWriteAndIsMadeOnce | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| EveryInstrumentPassesLearnedPitchBendOn | ported (`learned_spec`): "offers a bend to each playing output's knobs and rows, and to no output that does not play or MIDI track"; (`learned_dispatch_characterisation_spec`): "maps the 14-bit value to (v << 18) - 2^31, with no takeover"; the song-write wait not ported, as above |
+| AKitPassesLearnedPitchBendToADrumsRow | ported (`learned_dispatch_characterisation_spec`): "writes a kit row's learned bend to the row's own param, as its CC does, the kit's untouched" |
+| MidiFollowTurnsTheCurrentClipsParameter | ported (`midi_follow_spec`): "moves the param a synth's CC names, in one undo step, and marks no instrument edited" |
+| MidiFollowRecordsArrangementAutomationIntoTheTake | ported (`midi_follow_spec`): "writes a held step region into the take, the region read before the clone" |
+| AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| EachMidiFollowTrackChannelTurnsOneOutput | not ported: MIDI Follow's per-track channels are outside layered editing, and no spec here drives them yet (a gap, not a refusal) |
+| AHorizontalMenuLeavesARefusedCableEditsErrorShowing | ported (`menu_horizontal_controls_spec`): "AHorizontalMenuLeavesARefusedCableEditsErrorShowing" (unlinked; the linked half is `track_link_routes_spec`'s "a refused linked edit shows too many patch cables") |
+| AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned | ported (`knob_writes_spec`): "makes a cable the sound lacks, with its source's default polarity" (its read before the turn makes none) |
+| TheAutomationEditorCreatesARouteOnlyForAnEdit | ported (`automation_edits_spec`): "TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites" (the lane shows the route at depth 0 and makes none until a write) |
+| PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent | ported (`layered_editing_spec`): "PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent" |
+| TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites | ported (`automation_edits_spec`): "TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites" |
+| ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp | ported (`learned_dispatch_characterisation_spec`): "ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp" |
+| SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation | ported (`automation_edits_spec`): "SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation" |
+| RedoingALearnedKnobsNewRouteRestoresItsPolarity | ported (`layered_editing_spec`): "RedoingALearnedKnobsNewRouteRestoresItsPolarity" |
+| ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| ATempoKnobTurnedAsACountInEndsDuringASongWriteRecordsNothing | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AClipDisarmedDuringASongWriteIsntEditedAgain | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| MidiFollowsPassToTheInstrumentIsntRepeated | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AMidiFollowTrackChannelsPassToTheInstrumentIsntRepeated | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AMidiFollowTrackMuteIsntRepeatedForAnEditWhichWaited | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AMidiFollowTrackSoloIsntRepeatedForAnEditWhichWaited | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
+| ANewInstrumentsParametersAreBoundToItsBaselines | not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read; the nearest leg (`param_layers_model_spec`): "takes a synth's baselines from its clipless set and makes each clip an offset" |
+| ADeletedKitRowsDrumGetsItsParametersBack | not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read; no leg here yet gives a deleted row's drum a row again and reads its params (a gap) |
+| ARowInAnotherClipIsBoundToTheSameDrum | the linked half ported (`track_link_params_spec`): "a kit row turn moves that drum in every kit clip"; the unlinked half not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read |
+| AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft | not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read; the nearest leg (`param_layers_model_spec`): "keeps a deleted last clip's values in the clipless set" |
+| AnInstrumentIsReplacedInASongWhichGoesOn | ported (`mapping_writers_spec`): "keeps a track's input and knobs through a preset change"; (`track_link_spec`): "carries the flag over an instrument replace" |
+
+## automation_region_tests.cpp (1)
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| OneWriteSetsARegionWhoseEndNodeMovesTheNodes | ported (`upstream_layered_edits_spec`): "OneWriteSetsARegionWhoseEndNodeMovesTheNodes" (the storage-moved check is `AutoParam`'s mechanism, not ported) |
