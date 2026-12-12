@@ -60,6 +60,9 @@ struct Baselines {
 
 	[[nodiscard]] int32_t param(const OwnerId& owner, plugin::ParamId id) const;
 	[[nodiscard]] RouteBaseline route(const OwnerId& owner, plugin::ParamId depth) const;
+	/// @brief Whether @p owner's table holds route @p depth: one with a strength, or a cleared one keeping its
+	/// polarity.
+	[[nodiscard]] bool holds_route(const OwnerId& owner, plugin::ParamId depth) const;
 	[[nodiscard]] int32_t cc(const OwnerId& owner, uint8_t cc) const;
 };
 
@@ -114,6 +117,9 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 /// @param new_routes Depth ids.
 [[nodiscard]] bool routes_fit(const Song& song, const OwnerId& owner, std::span<const plugin::ParamId> new_routes,
                               CableDepthOf depth_of = nullptr);
+/// @brief routes_fit with @p owner's routes read from @p baselines, not @p song's: what a step leaves, say.
+[[nodiscard]] bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& owner,
+                              std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of = nullptr);
 
 /// @brief Take each owner's baselines from a song as read: the clipless set's values where the owner has one, else
 /// its first clip's (its lowest clip id); a route's amount and polarity from the same set. Every lane of the owner's
@@ -196,6 +202,10 @@ struct ClearedCable {
 /// at @p route: what undoing the clear needs. A set which lacked the route is not asked (it gains no cable).
 [[nodiscard]] bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId depth,
                                       RouteBaseline route, std::span<const ClearedCable> cleared,
+                                      CableDepthOf depth_of = nullptr);
+/// @brief cleared_cables_fit with @p owner's other routes read from @p baselines, not @p song's.
+[[nodiscard]] bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner,
+                                      plugin::ParamId depth, RouteBaseline route, std::span<const ClearedCable> cleared,
                                       CableDepthOf depth_of = nullptr);
 
 /// @brief Give each set of @p cleared its cable back where it was, with its depth lane.

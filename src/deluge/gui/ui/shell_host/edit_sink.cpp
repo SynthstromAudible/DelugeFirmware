@@ -254,8 +254,8 @@ std::optional<uint8_t> route_polarity(const project::ParamAddress& address, cons
 	if (offered) {
 		return std::to_underlying(*offered);
 	}
-	if (const auto table = model.baselines.by_owner.find(at.owner);
-	    table != model.baselines.by_owner.end() && table->second.routes.contains(at.id)) {
+	// Asked of the project library: the GUI's copy of a map lookup the render shares would be placed in SDRAM
+	if (model.baselines.holds_route(at.owner, at.id)) {
 		return std::nullopt;
 	}
 	return std::to_underlying(FlashStorage::defaultPatchCablePolarity);

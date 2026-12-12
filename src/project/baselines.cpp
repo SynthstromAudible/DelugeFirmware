@@ -49,6 +49,11 @@ RouteBaseline Baselines::route(const OwnerId& owner, plugin::ParamId depth) cons
 	return route == found->second.routes.end() ? RouteBaseline{} : route->second;
 }
 
+bool Baselines::holds_route(const OwnerId& owner, plugin::ParamId depth) const {
+	const auto table = by_owner.find(owner);
+	return table != by_owner.end() && table->second.routes.contains(depth);
+}
+
 int32_t Baselines::cc(const OwnerId& owner, uint8_t cc) const {
 	const auto found = by_owner.find(owner);
 	if (found == by_owner.end()) {
@@ -311,10 +316,15 @@ std::size_t patched_count(const Baselines& baselines, const OwnerId& owner, std:
 
 bool routes_fit(const Song& song, const OwnerId& owner, std::span<const plugin::ParamId> new_routes,
                 CableDepthOf depth_of) {
+	return routes_fit(song, song.baselines, owner, new_routes, depth_of);
+}
+
+bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& owner,
+                std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of) {
 	return std::ranges::all_of(song.backed_params.by_owner, [&](const auto& entry) {
 		const auto& [key, sets] = entry;
 		return baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id}) != owner
-		       || cables_fit(song.baselines, owner, sets.cables, new_routes, depth_of);
+		       || cables_fit(baselines, owner, sets.cables, new_routes, depth_of);
 	});
 }
 
@@ -502,8 +512,13 @@ std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, p
 
 bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route,
                         std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
+	return cleared_cables_fit(song, song.baselines, owner, depth, route, cleared, depth_of);
+}
+
+bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner, plugin::ParamId depth,
+                        RouteBaseline route, std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
 	Baselines trial;
-	if (const auto found = song.baselines.by_owner.find(owner); found != song.baselines.by_owner.end()) {
+	if (const auto found = baselines.by_owner.find(owner); found != baselines.by_owner.end()) {
 		trial.by_owner[owner] = found->second;
 	}
 	trial.by_owner[owner].routes[depth] = route;
