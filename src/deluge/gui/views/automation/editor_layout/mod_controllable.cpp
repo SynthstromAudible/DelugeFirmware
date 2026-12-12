@@ -507,6 +507,12 @@ void AutomationEditorLayoutModControllable::automationEditPadAction(ModelStackWi
                                                                     Clip* clip, int32_t xDisplay, int32_t yDisplay,
                                                                     int32_t velocity, int32_t effectiveLength,
                                                                     int32_t xScroll, int32_t xZoom) {
+	// a pad past the end has no step: pressing it, or releasing it once pressed there, changes nothing
+	bool past_end = getPosFromSquare(xDisplay, xScroll, xZoom) >= effectiveLength;
+	if (velocity != 0 && past_end) {
+		return;
+	}
+
 	// If button down
 	if (velocity) {
 		// If this is a automation-length-edit press...
@@ -595,6 +601,10 @@ singlePadPressAction:
 			instrumentClipView.endEditPadPress(i);
 
 			instrumentClipView.checkIfAllEditPadPressesEnded();
+		}
+		// or if its press was ignored, past the end
+		else if (past_end) {
+			return;
 		}
 
 		// outside pad selection mode, exit multi pad press once you've let go of the first pad in the
@@ -699,6 +709,12 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 
 		int32_t xScroll = currentSong->xScroll[getNavSysId()];
 		int32_t xZoom = currentSong->xZoom[getNavSysId()];
+
+		// A pad past the clip's end has no step to write, e.g. the right of two selected once the clip has been
+		// shortened past it: the clip's last step isn't its.
+		if (getPosFromSquare(xDisplay, xScroll, xZoom) >= effectiveLength) {
+			return false;
+		}
 
 		// for the second pad pressed in a long press, the square start position is set to the very last
 		// nodes position
