@@ -298,7 +298,6 @@ void configuredAsPeripheral(int32_t ip) {
 	connectedDevice->cable[1] = &upstreamUSBMIDICable2;
 	connectedDevice->cable[2] = &upstreamUSBMIDICable3;
 	connectedDevice->maxPortConnected = 2;
-	connectedDevice->canHaveMIDISent = 1;
 	for (uint8_t cable = 0; cable <= connectedDevice->maxPortConnected; cable++) {
 		(void)connectedDevice->cable[cable]->routes().add(
 		    {.port = connectedDevice->port, .group = cable, .may_send = true});
@@ -787,7 +786,6 @@ void ConnectedUSBMIDIDevice::setup() {
 	maxPortConnected = 0;
 }
 ConnectedUSBMIDIDevice::ConnectedUSBMIDIDevice() {
-	canHaveMIDISent = 0;
 	// The real port is assigned by MIDIDeviceManager::init() before the USB stack
 	// can deliver anything.
 	port = 0;

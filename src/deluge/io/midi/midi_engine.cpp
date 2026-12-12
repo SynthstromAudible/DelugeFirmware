@@ -204,36 +204,22 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 }
 
 void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
-	// The computer's connection, then each hosted slot's: a connection with no cables sends nothing
-	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
-		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			ConnectedUSBMIDIDevice* connectedDevice =
-			    d < 0 ? &peripheralConnections[ip] : &connectedUSBMIDIDevices[ip][d];
-			if (!connectedDevice->canHaveMIDISent) {
-				continue;
-			}
-			int32_t maxPort = connectedDevice->maxPortConnected;
-			for (int32_t p = 0; p <= maxPort; p++) {
-				// if device exists, it's not port 3 (for sysex)
-				const deluge::midi::Device* device = connectedDevice->cable[p];
-				// A device on several cables (a hosted one) is sent to once, on its first
-				if (std::ranges::contains(std::span{connectedDevice->cable, static_cast<size_t>(p)}, device)) {
-					continue;
-				}
-				const bool sysexPort = device != nullptr && device->kind() == deluge::midi::DeviceKind::Upstream
-				                       && device->upstream_port() == deluge::midi::UpstreamPort::Sysex;
-				if (device != nullptr && !sysexPort) {
-					// if it's a clock (or sysex technically but we don't send that to this function)
-					// or if it's a message that this channel wants
-					if (wants_output(*device, message, mpeZoneOf(filter))) {
-
-						// On this port's virtual cable, the group
-						writeMessage(connectedDevice->port, message, static_cast<uint8_t>(p));
-					}
-				}
+	// Every USB device that wants it, on each of its routes it may send on: the computer's two ports (its SysEx port
+	// carries no channel data), then each hosted port, which a connected unit of it routes to its own cable
+	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
+	const auto send_to = [&](const deluge::midi::Device& device) {
+		if (!wants_output(device, message, zone)) {
+			return;
+		}
+		for (const deluge::midi::Route& route : device.routes().entries()) {
+			if (route.may_send) {
+				writeMessage(route.port, message, route.group);
 			}
 		}
-	}
+	};
+	send_to(MIDIDeviceManager::upstreamUSBMIDICable1);
+	send_to(MIDIDeviceManager::upstreamUSBMIDICable2);
+	MIDIDeviceManager::forEachHostedDevice(send_to);
 }
 
 void MidiEngine::sendSerialMidi(Message message) {

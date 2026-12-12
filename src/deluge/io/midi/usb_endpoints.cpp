@@ -165,8 +165,6 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
 	connection.setup();
 	connection.maxPortConnected = cables - 1;
-	// An endpoint with no cables towards it (a source) has nothing to send on
-	connection.canHaveMIDISent = endpoint.cables_to_device > 0 && found->sends_midi();
 	for (uint8_t cable = 0; cable < cables; cable++) {
 		Device& device = *ports[cable];
 		connection.cable[cable] = &device;

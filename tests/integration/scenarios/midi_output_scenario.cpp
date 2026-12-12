@@ -596,6 +596,47 @@ void leg_lumi_once() {
 	connect_routines();
 }
 
+// A clip's note reaches every port of a many-port endpoint, each on its own cable.
+void leg_ports_broadcast() {
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-BCAST", 2, 2, 0x1209, 0x0ec3);
+	deluge_host_usb_endpoint_attach(5, &seam);
+	connect_routines();
+	(void)take_endpoint(5);
+	midiEngine.sendNote(MIDISource{}, true, 0x3C, 0x40, 0, kMIDIOutputFilterNoMPE);
+	drain(5);
+	const std::vector<Packet> sent = take_endpoint(5);
+	check("PORTS-BROADCAST", flatten(on_cable(sent, 0)), {0x09, 0x90, 0x3C, 0x40});
+	check("PORTS-BROADCAST-2", flatten(on_cable(sent, 1)), {0x19, 0x90, 0x3C, 0x40});
+	deluge_host_usb_endpoint_detach(5);
+	connect_routines();
+}
+
+// Each port's own settings decide what it gets: clock off on port 2 sends clock on port 1 only.
+void leg_port_clock_off() {
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-CLOCKS", 2, 2, 0x1209, 0x0ec4);
+	deluge_host_usb_endpoint_attach(5, &seam);
+	connect_routines();
+	(void)take_endpoint(5);
+	deluge::midi::Device* second = hosted_named("MO-CLOCKS 2");
+	if (second != nullptr) {
+		second->settings().send_clock = false;
+	}
+	midiEngine.sendClock(MIDISource{});
+	drain(5);
+	const std::vector<Packet> sent = take_endpoint(5);
+	check("PORT-CLOCK-OFF",
+	      {static_cast<uint8_t>(second != nullptr), static_cast<uint8_t>(on_cable(sent, 0).size()),
+	       static_cast<uint8_t>(on_cable(sent, 1).size())},
+	      {1, 1, 0});
+	if (second != nullptr) {
+		second->settings().send_clock = true;
+	}
+	deluge_host_usb_endpoint_detach(5);
+	connect_routines();
+}
+
 // A device with several cables is one device per port: a broadcast goes once on each port's own cable.
 void leg_endpoint_one_cable() {
 	fresh();
@@ -609,7 +650,7 @@ void leg_endpoint_one_cable() {
 	connect_routines();
 }
 
-// A device with no cables towards it (a source) is never sent to: its route may not send, its connection takes no MIDI.
+// A device with no cables towards it (a source) is never sent to: its route may not send.
 void leg_endpoint_source() {
 	fresh();
 	const DelugeMidiEndpoint seam = endpoint("MO-EP-SOURCE", 1, 0, 0x1209, 0x0ec3);
@@ -618,9 +659,8 @@ void leg_endpoint_source() {
 	deluge::midi::Device* device = hosted_named("MO-EP-SOURCE");
 	const auto routes = device != nullptr ? device->routes().entries() : decltype(device->routes().entries()){};
 	check("ENDPOINT-SOURCE",
-	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(!routes.empty() && routes.front().may_send),
-	       connectedUSBMIDIDevices[0][1].canHaveMIDISent},
-	      {1, 0, 0});
+	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(!routes.empty() && routes.front().may_send)},
+	      {1, 0});
 	deluge_host_usb_endpoint_detach(1);
 	connect_routines();
 }
@@ -949,7 +989,9 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_stale_write,
                                leg_computer_gone_sysex,
                                leg_no_send_ports,
-                               leg_lumi_once};
+                               leg_lumi_once,
+                               leg_ports_broadcast,
+                               leg_port_clock_off};
 
 void run_tick() {
 	switch (g_stage) {

@@ -56,11 +56,6 @@ public:
 
 	uint8_t maxPortConnected;
 
-	// App policy: whether we send MIDI to this device at all (cleared for devices
-	// that must not receive any, e.g. LUMI Keys). Set on (re)connection from the
-	// device's name; read by the send paths.
-	uint8_t canHaveMIDISent;
-
 	// The <libdeluge/midi_io.h> port carrying this device slot's USB-MIDI byte
 	// stream. Assigned once by MIDIDeviceManager::init().
 	DelugeMidiPort port;
