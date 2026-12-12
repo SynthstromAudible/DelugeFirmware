@@ -438,6 +438,13 @@ template <class S>
 	return r;
 }
 
+/// Names a LookAhead and a bound but has no step4: not a look-ahead kernel.
+struct NamesOnly {
+	struct State {};
+	struct LookAhead {};
+	static constexpr f32 kLookAheadBound = 0x1p-18f;
+};
+
 } // namespace
 
 // clang-format off
@@ -448,6 +455,10 @@ describe look_ahead_spec_body("Look-ahead forms", ${
 
 	it("declares the SVF a look-ahead kernel", _ {
 		expect(dsp::look_ahead_kernel<Svf>).to_equal(true);
+	});
+
+	it("does not take a kernel that names the forms' types without step4 for a look-ahead kernel", _ {
+		expect(dsp::look_ahead_kernel<NamesOnly>).to_equal(false);
 	});
 
 	it("steps the SVF's low-pass four samples at a time no further from double than its steps, for 10 s, cutoff by Q", _ {

@@ -28,9 +28,11 @@
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
 
+#include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <tuple>
 #include <vector>
 
@@ -383,6 +385,13 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(kBlepVoiceCosts.poly2).to_be_less_than(kBlepVoiceCosts.poly4);
 		expect(kBlepVoiceCosts.poly4).to_be_less_than(4.f * kBlepVoiceCosts.mono); // the point of lanes
 	});
+	it("takes a NaN as the worst difference, so a bound sees it", _ {
+		const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+		expect(std::isnan(pool_harness::worse(0.5f, nan))).to_equal(true);
+		expect(std::isnan(pool_harness::worse(nan, 0.25f))).to_equal(true);
+		expect(pool_harness::worse(0.5f, 0.25f)).to_equal(0.5f);
+		expect(pool_harness::worse(0.25f, 0.5f)).to_equal(0.5f);
+	});
 	it("with look-ahead, keeps a lone part within the bound of the exact pool through attack, release and a fade", _ {
 		AheadTwin h{voice_sound(), kVoiceControls};
 		h.set_settings(voice_settings());
@@ -438,7 +447,23 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		h.block_length = kBlock;
 		std::ignore = h.pool.note_on({.note = 50.f, .velocity = 0.7f, .offset = 29}, 2);
 		for (int b = 0; b < 4; ++b) { h.block(); }
+		const auto third = h.pool.note_on({.note = 62.f, .velocity = 0.8f, .offset = 20}, 3); // 12 samples: 3 groups
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		h.release(third);
 		expect(h.compared).to_be_greater_than(std::size_t{180});
+		expect(h.worst).to_be_less_than(kAheadBound);
+	});
+	it("with look-ahead, glides a Mono bank's stereo gains four samples at a time within the bound", _ {
+		AheadTwin h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
+		h.mix_both = true;
+		std::ignore = h.pool.note_on({.note = 57.f, .velocity = 0.9f}, 1);
+		for (int b = 0; b < 24; ++b) {
+			h.gain_scale = 0.25f + (0.5f * static_cast<f32>(b % 3)); // a jump each block: the gains glide across it
+			h.block();
+		}
+		expect(h.compared).to_equal(std::size_t{24 * kBlock});
+		expect(h.differing).to_be_greater_than(std::size_t{0});
 		expect(h.worst).to_be_less_than(kAheadBound);
 	});
 	it("with look-ahead, fades a part through its bank's ramp within the bound, into stereo too", _ {

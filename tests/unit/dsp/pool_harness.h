@@ -43,6 +43,16 @@
 namespace pool_harness {
 
 using deluge::dsp::f32;
+
+/// @brief The larger of @p worst and @p d, a NaN in either winning: `std::max(worst, NaN)` keeps worst, which would
+/// let a bound pass a NaN.
+[[nodiscard]] inline f32 worse(f32 worst, f32 d) {
+	if (std::isnan(worst)) {
+		return worst;
+	}
+	return (d <= worst) ? worst : d; // false for a NaN d
+}
+
 using deluge::synth::fp::GainRamp;
 using deluge::synth::fp::NoteOn;
 
@@ -310,7 +320,7 @@ struct Harness {
 				if (got != want[i]) {
 					++mismatches;
 				}
-				worst = std::max(worst, std::fabs(got - want[i]));
+				worst = worse(worst, std::fabs(got - want[i]));
 				peak = std::max(peak, std::fabs(want[i]));
 			}
 		});
@@ -489,7 +499,7 @@ struct Twin {
 				const f32 a = pool.a->output(slot, i);
 				const f32 b = pool.b->output(slot, i);
 				differing += a != b ? 1 : 0;
-				worst = std::max(worst, std::fabs(a - b));
+				worst = worse(worst, std::fabs(a - b));
 			}
 		});
 	}
@@ -509,7 +519,7 @@ struct Twin {
 		for (std::size_t i = 0; i < block_length; ++i) {
 			++compared;
 			differing += (a_l[i] != b_l[i] || a_r[i] != b_r[i]) ? 1 : 0;
-			worst = std::max({worst, std::fabs(a_l[i] - b_l[i]), std::fabs(a_r[i] - b_r[i])});
+			worst = worse(worse(worst, std::fabs(a_l[i] - b_l[i])), std::fabs(a_r[i] - b_r[i]));
 		}
 	}
 	void mix_block() {

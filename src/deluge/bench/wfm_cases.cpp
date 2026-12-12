@@ -362,19 +362,6 @@ using WfmTonePool = synth::fp::OwnedPool<synth::fp::WfmToneChain, 1, kMaxBlock, 
 template <synth::fp::LookAhead kLook>
 WfmTonePool<kLook>* wfm_tone_pool = nullptr;
 
-void free_wfm_tone_pools() {
-	using synth::fp::LookAhead;
-	const auto free = []<LookAhead L>() {
-		if (wfm_tone_pool<L> != nullptr) {
-			std::destroy_at(wfm_tone_pool<L>);
-			memory::dealloc(wfm_tone_pool<L>);
-			wfm_tone_pool<L> = nullptr;
-		}
-	};
-	free.template operator()<LookAhead::Off>();
-	free.template operator()<LookAhead::On>();
-}
-
 /// One part's block values: wfm_pool_controls' operators, the tone blocks on SvfAmp with the SVF as wfm_pool_controls
 /// sets it (cutoff 0.2, Q 0.8) and the amplifier at 0.5.
 template <class Pool>
@@ -395,7 +382,7 @@ void wfm_tone_controls(const typename Pool::Part& part, typename Pool::Blocks& b
 
 template <synth::fp::LookAhead kLook>
 void setup_wfm_tone(std::size_t n) {
-	free_wfm_tone_pools();
+	release_wfm_tone_pools();
 	dsp::fp::build_saw_bands();
 	wfm_pool_shared = synth::fp::wfm_shared_for(pool_sound(WfmPoolRecipe::BASE));
 	void* memory = memory::alloc_fast(sizeof(WfmTonePool<kLook>), alignof(WfmTonePool<kLook>));
@@ -415,6 +402,19 @@ void setup_wfm_tone(std::size_t n) {
 	}
 }
 } // namespace
+
+void release_wfm_tone_pools() {
+	using synth::fp::LookAhead;
+	const auto free = []<LookAhead L>() {
+		if (wfm_tone_pool<L> != nullptr) {
+			std::destroy_at(wfm_tone_pool<L>);
+			memory::dealloc(wfm_tone_pool<L>);
+			wfm_tone_pool<L> = nullptr;
+		}
+	};
+	free.template operator()<LookAhead::Off>();
+	free.template operator()<LookAhead::On>();
+}
 
 void wfm_tone_setup(std::size_t n, synth::fp::LookAhead look) {
 	if (look == synth::fp::LookAhead::On) {

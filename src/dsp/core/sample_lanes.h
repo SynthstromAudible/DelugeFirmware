@@ -48,10 +48,17 @@ namespace deluge::dsp {
 /// kernel's doc states (against its exact steps, or against itself in double where the steps' own rounding is larger)
 /// and its spec holds over long holds. The exact `step` stays the reference; look-ahead never replaces it.
 template <class K>
-concept look_ahead_kernel = requires {
-	typename K::LookAhead;
-	{ K::kLookAheadBound } -> std::convertible_to<f32>;
-};
+concept look_ahead_kernel =
+    requires {
+	    typename K::LookAhead;
+	    { K::kLookAheadBound } -> std::convertible_to<f32>;
+    }
+    && (requires(const K::LookAhead& l, K::State& s, Pack<f32, 4> x) {
+	       { K::step4(l, s, x) } -> std::same_as<Pack<f32, 4>>; // a processor
+       }
+       || requires(const K::LookAhead& l, K::State& s) {
+	          { K::step4(l, s) } -> std::same_as<Pack<f32, 4>>; // a generator
+          });
 
 /// @brief A poly kernel whose state moves on without its signal, so its consecutive samples can step as one pack: it
 /// declares `template <class V> static void advance(const BlockT<V>&, StateT<V>&)` (or over its Block and State).

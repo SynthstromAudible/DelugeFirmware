@@ -731,7 +731,7 @@ struct LookAheadRig {
 	}
 };
 
-/// @brief Frees every look_ahead pool, so a case sets up with the heap as the last left it.
+/// @brief Frees every look_ahead pool, the WFM case's too, so each case sets up on a heap holding none of them.
 void release_look_ahead_pools() {
 	using synth::fp::LookAhead;
 	LookAheadRig<LookAheadVoice::Blep, LookAhead::Off>::release();
@@ -740,6 +740,7 @@ void release_look_ahead_pools() {
 	LookAheadRig<LookAheadVoice::Warp, LookAhead::On>::release();
 	LookAheadRig<LookAheadVoice::Resonator, LookAhead::Off>::release();
 	LookAheadRig<LookAheadVoice::Resonator, LookAhead::On>::release();
+	release_wfm_tone_pools();
 }
 } // namespace
 

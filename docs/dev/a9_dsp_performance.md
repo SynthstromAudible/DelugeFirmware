@@ -2687,6 +2687,13 @@ single-round decision flips between rounds), and every voice's mean favours exac
 `kChainLooksAhead` stays false everywhere, the cost tables are unchanged, and look-ahead is there only for a pool that
 forces it (`LookAhead::On`).
 
+This is a verdict on this implementation, not on look-ahead: the cost was not split between its setup and its loop.
+The setup runs in double: `Svf::look_ahead` once a block per SVF (about 150 double operations and 26 conversions) and
+`Envelope::look_ahead` once a run, an estimated 3 to 5 of the extra cycles per sample at n = 128, which caching the
+SVF's table while its block values hold would save. The loop holds more constants than the A9's sixteen q registers,
+does about four times the exact recurrence's multiplies at the A9's half-rate q issue, and sums the state's input taps
+lane by lane. A PTM trace over `render_tail` (or a setup-only case) would split the two before the idea is closed.
+
 The splits (`la_split_<voice>_<parts>`, each part alone in a look-ahead Mono bank) cost the same per voice-sample at
 every width: BLEP 97.5 at 2, 3 and 4 parts, warp 619.0, 619.2 and 619.7. The Poly banks are far cheaper (the fused
 `fp_pool_blep_2`/`_4`, 52.63 and 48.36, above; `fp_tone_plain_2`/`_4`, 405.52 and 266.25), so a wider sample-laned

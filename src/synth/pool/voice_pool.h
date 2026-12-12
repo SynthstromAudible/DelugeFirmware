@@ -1655,7 +1655,7 @@ private:
 				    assert(m > 0);
 				    auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
 				    const std::size_t end = i + m;
-				    const auto exact_piece = [&] {
+				    const auto exact_piece = [&] [[gnu::always_inline]] {
 					    for (; i < end; ++i) {
 						    V x{0.f};
 						    if constexpr (kF > 0) {

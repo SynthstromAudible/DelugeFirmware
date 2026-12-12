@@ -21,6 +21,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/stages.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -905,5 +906,6 @@ private:
 static_assert(generator_kernel<Envelope>);
 static_assert(poly_kernel<Envelope>);
 static_assert(runs_kernel<Envelope>);
+static_assert(look_ahead_kernel<Envelope>);
 
 } // namespace deluge::dsp::fp

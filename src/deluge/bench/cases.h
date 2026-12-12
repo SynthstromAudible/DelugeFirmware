@@ -2941,6 +2941,8 @@ private:
 /// (WfmPoolCase's BASE sound and operator values, the tone blocks at a cutoff of 0.2 and Q 0.8), and one block of it.
 void wfm_tone_setup(std::size_t n, synth::fp::LookAhead look);
 void wfm_tone_render(std::size_t n, synth::fp::LookAhead look);
+/// @brief Frees the WFM tone pools, if any: release_look_ahead_pools' part for the WFM case's pools.
+void release_wfm_tone_pools();
 
 /// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool, a part per voice of @p kKind: a
 /// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba), a bowed string (the Bow) or a

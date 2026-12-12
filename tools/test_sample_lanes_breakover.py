@@ -321,6 +321,29 @@ class LookAheadTest(unittest.TestCase):
         self.assertIn("blep", out)
         self.assertIn("off", out)
 
+    def test_rounds_average_and_the_mean_decides(self):
+        # round 1 says ahead (90 < 95), round 2 says exact (110 > 85): the mean (100 > 90) says exact
+        rounds = [
+            self.runs.write(
+                f"cold-{r}.json",
+                [
+                    record("la_cold_sweep", SWEEP),
+                    la("cold", "blep", "exact", exact, SWEEP),
+                    la("cold", "blep", "ahead", ahead, SWEEP),
+                ],
+            )
+            for r, (exact, ahead) in enumerate(((95.0, 90.0), (85.0, 110.0)))
+        ]
+        costs, _ = sl.load_look_ahead(rounds, N)
+        self.assertAlmostEqual(costs[("cold", "blep", "exact")].cycles, 90.0, places=2)
+        self.assertAlmostEqual(costs[("cold", "blep", "ahead")].cycles, 100.0, places=2)
+        self.assertAlmostEqual(costs[("cold", "blep", "ahead")].spread, 10.0, places=2)
+        self.assertEqual(sl.look_ahead_decision(costs, "blep"), "off")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sl.main(["look-ahead", *rounds]), 0)
+        self.assertIn("100.00 ± 10.00", out.getvalue())
+
     def test_switches_on_where_cold_ahead_is_cheaper(self):
         costs = {
             ("cold", "warp", "exact"): sl.Cost(60.0, 0.0, 0.0),

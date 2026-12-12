@@ -357,6 +357,7 @@ describe warp_row("the warp engine row", ${
 			std::ignore = exact->note_on({.note = 60.f, .velocity = 1.f}, 1);
 			std::ignore = ahead->note_on({.note = 60.f, .velocity = 1.f}, 1);
 			std::size_t differing = 0;
+			std::size_t differing_before = 0; // before the crossing: a look-ahead path's must be > 0
 			float worst = 0.f;
 			const auto render = [&](auto& pool, std::vector<float>& left, std::vector<float>& right) {
 				std::fill(left.begin(), left.end(), 0.f);
@@ -382,12 +383,19 @@ describe warp_row("the warp engine row", ${
 				render(*exact, el, er);
 				render(*ahead, al, ar);
 				for (std::size_t i = 0; i < kToneBlock; ++i) {
-					differing += el[i] != al[i] ? 1 : 0;
-					worst = std::max(worst, std::fabs(el[i] - al[i]));
+					const bool differs = el[i] != al[i] || er[i] != ar[i];
+					differing += differs ? 1 : 0;
+					differing_before += (differs && b < 5) ? 1 : 0;
+					for (const float d : {std::fabs(el[i] - al[i]), std::fabs(er[i] - ar[i])}) {
+						worst = !(d <= worst) ? d : worst; // a NaN wins
+					}
 				}
 			}
 			if (c.from == c.to) {
 				expect(differing).to_equal(std::size_t{0});
+			}
+			if (c.from == sfp::FilterAmpPath::SvfAmp) {
+				expect(differing_before).to_be_greater_than(std::size_t{0}); // it looked ahead before crossing
 			}
 			expect(worst).to_be_less_than(0x1p-17f);
 		}

@@ -20,6 +20,7 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/detail.h"
 
 #include <algorithm>
@@ -262,5 +263,6 @@ struct Svf {
 };
 
 static_assert(processor_kernel<Svf>);
+static_assert(look_ahead_kernel<Svf>);
 
 } // namespace deluge::dsp::fp

@@ -21,8 +21,9 @@ bench_image.py and dsp_bench.py commands for every batch, each with its own --ou
 another's of the same sha.
 
 `look-ahead` reads `look_ahead` runs (cases `la_<warm|cold>_<blep|warp|wfm|res>_<exact|ahead>`, `la_cold_sweep`
-and `la_split_<blep|warp>_<parts>`): per voice, its Mono bank's cycles per sample exact and ahead, warm and cold (cold
-less its run's sweep), the l1d_refill and dc_stall, and the decision (on where cold ahead is cheaper than cold exact),
+and `la_split_<blep|warp>_<parts>`), every round of each batch: per voice, its Mono bank's cycles per sample exact
+and ahead, warm and cold (cold less its run's sweep), each the mean over the rounds ± half their spread, the l1d_refill
+and dc_stall, and the decision (on where the cold ahead mean is cheaper than the cold exact one),
 then a comment line for its kChainLooksAhead switch; then the splits per voice-sample. `look-ahead-batches` prints its
 three batches' commands.
 
@@ -250,13 +251,36 @@ def parse_split(name: str) -> tuple[str, int] | None:
     return None if m is None else (m.group(1), int(m.group(2)))
 
 
+class RoundsCost(NamedTuple):
+    """One case's cost per (voice-)sample over the rounds: the means, and half the spread of the cycles."""
+
+    cycles: float
+    l1d_refill: float
+    dc_stall: float
+    spread: float
+
+
+def _over_rounds(rounds: list[Cost]) -> RoundsCost:
+    def mean(xs: list[float]) -> float:
+        return sum(xs) / len(xs)
+
+    cycles = [c.cycles for c in rounds]
+    return RoundsCost(
+        mean(cycles),
+        mean([c.l1d_refill for c in rounds]),
+        mean([c.dc_stall for c in rounds]),
+        (max(cycles) - min(cycles)) / 2,
+    )
+
+
 def load_look_ahead(
     paths: list[str], n: int
-) -> tuple[dict[tuple[str, str, str], Cost], dict[tuple[str, int], Cost]]:
-    """Every look_ahead Mono case's cost per sample (a cold case's less its run's sweep) and every split's per
-    voice-sample, at block size @p n over @p paths."""
-    costs: dict[tuple[str, str, str], Cost] = {}
-    splits: dict[tuple[str, int], Cost] = {}
+) -> tuple[dict[tuple[str, str, str], RoundsCost], dict[tuple[str, int], RoundsCost]]:
+    """Every look_ahead Mono case's cost per sample (a cold case's less its own run's sweep) and every split's per
+    voice-sample, at block size @p n: each case's rounds (one per run in @p paths that holds it) averaged, as the
+    cold rounds disagree by more than the forms differ."""
+    costs: dict[tuple[str, str, str], list[Cost]] = {}
+    splits: dict[tuple[str, int], list[Cost]] = {}
     for path in paths:
         records = [
             r for r in json.loads(Path(path).read_text())["records"] if r["n"] == n
@@ -276,15 +300,21 @@ def load_look_ahead(
                         l1d - sweep[1],
                         stall - sweep[2],
                     )
-                costs[key] = Cost(cycles / n, l1d / n, stall / n)
+                costs.setdefault(key, []).append(Cost(cycles / n, l1d / n, stall / n))
             elif (split := parse_split(r["case"])) is not None:
                 samples = n * split[1]
-                splits[split] = Cost(cycles / samples, l1d / samples, stall / samples)
-    return costs, splits
+                splits.setdefault(split, []).append(
+                    Cost(cycles / samples, l1d / samples, stall / samples)
+                )
+    return (
+        {k: _over_rounds(v) for k, v in costs.items()},
+        {k: _over_rounds(v) for k, v in splits.items()},
+    )
 
 
 def look_ahead_decision(costs: dict, voice: str) -> str:
-    """ "on" where the cold look-ahead Mono bank is cheaper than the cold exact one, "off" where not, "?" unmeasured."""
+    """ "on" where the cold look-ahead Mono bank is cheaper than the cold exact one (the means over the rounds), "off"
+    where not, "?" unmeasured."""
     exact = costs.get(("cold", voice, "exact"))
     ahead = costs.get(("cold", voice, "ahead"))
     if exact is None or ahead is None:
@@ -293,15 +323,13 @@ def look_ahead_decision(costs: dict, voice: str) -> str:
 
 
 def look_ahead_table(costs: dict, splits: dict) -> str:
-    def fmt(c: Cost | None) -> str:
-        return (
-            "-"
-            if c is None
-            else f"{c.cycles:.2f} ({c.l1d_refill:.3f}/{c.dc_stall:.2f})"
-        )
+    def fmt(c: RoundsCost | None) -> str:
+        if c is None:
+            return "-"
+        return f"{c.cycles:.2f} ± {c.spread:.2f} ({c.l1d_refill:.3f}/{c.dc_stall:.2f})"
 
     lines = [
-        "cycles per sample (l1d_refill/dc_stall per sample)",
+        "cycles per sample: the mean over the rounds ± half their spread (l1d_refill/dc_stall per sample)",
         "voice | warm exact | warm ahead | cold exact | cold ahead | look-ahead",
     ]
     for voice in LA_VOICES:

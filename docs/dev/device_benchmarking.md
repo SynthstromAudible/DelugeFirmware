@@ -396,7 +396,8 @@ sample), warm and cold as `sample_lanes` does (`la_cold_sweep` the sweep alone).
 wider sample-laned tail for a follow-up: that many parts each in its own look-ahead Mono bank, per voice-sample, beside
 the Poly2 and Poly4 banks' `fp_pool_blep_N` and `fp_tone_plain_N`. It runs in three batches (`DELUGE_DSP_BENCH_ONLY` of
 `la_warm_`, `la_cold_` and `la_split_`); `tools/sample_lanes_breakover.py look-ahead-batches` prints their commands, and
-`look-ahead` reads the runs and prints the table, the decision per voice (on where cold ahead is cheaper) and the
+`look-ahead` reads every round's runs and prints the table (each case the mean over the rounds ± half their spread), the
+decision per voice (on where the cold ahead mean is cheaper) and the
 comment line that goes beside a chain's `synth::fp::kChainLooksAhead` switch.
 
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
