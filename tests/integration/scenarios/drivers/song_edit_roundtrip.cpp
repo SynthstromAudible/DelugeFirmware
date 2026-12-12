@@ -880,7 +880,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		return 3;
 	}
 	// DOM-first edits on the store: a scalar value + an automation lane (two nodes).
-	set_base(store.params[pVal], 0, kSentinel);
+	set_base(store.params[pVal], song->paramManager.getUnpatchedParamSet()->baselineOf(pVal), kSentinel);
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, store.params[pAuto], 0, 111, true);
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, store.params[pAuto], 48, -222, false);
 	// Reproject the store into the engine (+ refresh automation summary flags) so save serializes the edits.
@@ -1572,7 +1572,7 @@ opsChecked:;
 		return 3;
 	}
 	deluge::project::DocParamSet& rstore = *unpatchedStore(reloaded->project.master_params);
-	int32_t storeVal = base_value(0, rstore.params[pVal]);
+	int32_t storeVal = base_value(reloaded->paramManager.getUnpatchedParamSet()->baselineOf(pVal), rstore.params[pVal]);
 	int32_t engineVal = deluge::players::shownValue(*reloaded->paramManager.getUnpatchedParamSet(), pVal);
 
 	const std::vector<deluge::project::ParamNode> storeNodes = deluge::test::resolved_nodes(rstore.params[pAuto]);
