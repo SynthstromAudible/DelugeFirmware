@@ -536,7 +536,7 @@ TEST(AutomationViewTests, ShiftingMovesOnlyTheShownParametersAutomation) {
 	AutoParam* hpf = editor.other(params::Kind::PATCHED, params::LOCAL_HPF_FREQ);
 	CHECK(hpf->setNodeAtPos(0, 0, false) >= 0);
 	CHECK(hpf->setNodeAtPos(96, 1 << 30, false) >= 0);
-	const int32_t hpf_before = hpf->getValueAtPos(100, nullptr);
+	const int32_t hpf_before = hpf->getValueAtPos(100, world.synth_clip->loopLength);
 	const std::array<int32_t, kDisplayWidth> before = editor.steps();
 	press(button::Y_ENC);
 	automationView.horizontalEncoderAction(1);
@@ -546,7 +546,7 @@ TEST(AutomationViewTests, ShiftingMovesOnlyTheShownParametersAutomation) {
 	for (int32_t x = 0; x < kDisplayWidth; ++x) {
 		LONGS_EQUAL(before.at((x + kDisplayWidth - 1) % kDisplayWidth), after.at(x));
 	}
-	LONGS_EQUAL(hpf_before, hpf->getValueAtPos(100, nullptr));
+	LONGS_EQUAL(hpf_before, hpf->getValueAtPos(100, world.synth_clip->loopLength));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
