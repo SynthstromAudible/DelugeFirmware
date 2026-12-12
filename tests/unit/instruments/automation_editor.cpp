@@ -133,7 +133,9 @@ void setUp(Lane& lane) {
 			}
 		}
 	}
-	lane.bipolar = params::isParamBipolar(lane.kind, lane.param->paramId);
+	// As the grid draws it, by the kind of the collection holding it: a MIDI clip's pitch bend is held as an
+	// expression, bipolar (AutomationView::performActualRender()).
+	lane.bipolar = params::isParamBipolar(lane.param->paramCollection->getParamKind(), lane.param->paramId);
 	lane.automated = lane.param->autoParam != nullptr && lane.param->autoParam->isAutomated();
 }
 
@@ -247,6 +249,25 @@ std::string displayMisrendered(const Lane& lane, const std::array<int32_t, 2>& v
 	return "";
 }
 } // namespace
+
+std::string nameMisrendered(const char* name) {
+	static deluge::hid::display::oled_canvas::Canvas expected;
+	expected.clear();
+	const int32_t name_y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3);
+	expected.drawStringCentredShrinkIfNecessary(name, name_y, kTextSpacingX, kTextSpacingY);
+	auto& actual_image = deluge::hid::display::OLED::main.hackGetImageStore();
+	auto& expected_image = expected.hackGetImageStore();
+	// The name's line, down to the automation status below it.
+	for (int32_t row = name_y; row < name_y + 12; ++row) {
+		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
+			const uint8_t bit = 1 << (row & 7);
+			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+				return std::string("display not naming ") + name + "; ";
+			}
+		}
+	}
+	return "";
+}
 
 std::string misrendered(const std::vector<int32_t>& shown, const std::vector<int32_t>& cursors) {
 	Lane lane;
