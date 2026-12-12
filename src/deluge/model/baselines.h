@@ -38,6 +38,7 @@ void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId i
 /// @brief Make @p table @p owner's whole table of baselines (project::replace_baselines), then follow it
 /// (follow_baselines()): every clip's value moves with each baseline that moved, its offsets kept, and each clip plays
 /// the owner's routes it lacks. A MIDI clip's CCs it holds are republished, and send their new values as they play.
+/// Only specs call it until Track Link (c-ii) does.
 void move_baselines(::Song& song, const project::OwnerId& owner, project::DocBaselines table);
 
 /// @brief After @p owner's baselines in @p song changed: republish each collection reading them, and have each cable

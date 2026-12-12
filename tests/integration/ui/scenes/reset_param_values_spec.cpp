@@ -28,8 +28,10 @@
 #include "project/param_layers.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "util/structural_edit_probe.h"
 
 #include "cppspec.hpp"
 
@@ -50,6 +52,7 @@ namespace params = deluge::modulation::params;
 namespace {
 
 constexpr int32_t kBaseline = 0x10000000;
+constexpr int32_t kRoute = 0x20000000;
 
 OwnerKey key_of(const spec::SongFixture& f) {
 	return {.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
@@ -104,6 +107,22 @@ std::optional<uint8_t> own_cable(Song& song, const OwnerKey& key) {
 		}
 	}
 	return std::nullopt;
+}
+
+/// The clip offset of the clip's own lane of the cable from envelope 1 to the resonance, at @p key; 0 where the clip
+/// holds the cable with no lane of its own, nullopt where its list lacks the cable.
+std::optional<int64_t> cable_offset(Song& song, const OwnerKey& key) {
+	if (!own_cable(song, key)) {
+		return std::nullopt;
+	}
+	const deluge::project::DocParamManager* set = song.project.backed_params.find(key.owner, key.clip_id);
+	const deluge::plugin::ParamId depth = resonance_cable(key).id;
+	for (const deluge::project::DocCableDepth& lane : set->cable_depths) {
+		if (lane.depth == depth) {
+			return lane.amount.clip_offset;
+		}
+	}
+	return 0;
 }
 
 /// A synth whose filter frequency has baseline kBaseline and a clip value away from it, and whose clip holds a cable
@@ -166,7 +185,7 @@ describe reset_param_values("Reset Param Values", ${
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
 		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
-		expect(own_cable(*f.song, key_of(f)).has_value()).to_equal(false);
+		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{});
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		if (actionLogger.firstAction[BEFORE] != nullptr) {
 			expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::MISC);
@@ -186,9 +205,44 @@ describe reset_param_values("Reset Param Values", ${
 		    .not_().to_equal(uint8_t{255});
 		actionLogger.revert(AFTER);
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
-		expect(own_cable(*f.song, key_of(f)).has_value()).to_equal(false);
+		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{});
 		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
 		    .to_equal(uint8_t{255});
+	});
+
+	it("saves what it reset: the clip reloads at its owner's baselines, a route it held its own at the route's strength", _ {
+		spec::SongFixture f = edited_synth();
+		const OwnerKey key = key_of(f);
+		const deluge::plugin::ParamId depth = resonance_cable(key).id;
+		f.song->project.baselines.by_owner[key.owner].routes[depth] =
+		    deluge::project::RouteBaseline{.amount = kRoute, .polarity = 0};
+		deluge::model::follow_baselines(*f.song, key.owner);
+		deluge::modulation::followPendingStructure(*f.song).finish();
+		expect(reset(*f.song, key)).to_equal(Error::NONE);
+
+		Song* again = spec::load_song(spec::saved_json(*f.song), deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		SoundInstrument* synth = again != nullptr ? spec::first_synth(*again) : nullptr;
+		Clip* clip = synth != nullptr ? synth->getActiveClip() : nullptr;
+		expect(clip).not_().to_be_null();
+		if (clip == nullptr) {
+			return;
+		}
+		const OwnerKey reloaded{.owner = OwnerId::instrument(*synth->id()), .clip_id = clip->id()};
+		expect(lpf_value(*again, reloaded)).to_equal(std::optional<int64_t>{kBaseline});
+		expect(again->project.baselines.route(reloaded.owner, depth).amount).to_equal(kRoute);
+		expect(cable_offset(*again, reloaded)).to_equal(std::optional<int64_t>{0});
+	});
+
+	it("holds the render off while it and its undo reshape the set's lanes", _ {
+		spec::SongFixture f = edited_synth();
+		const auto noted = [] { return deluge::notedStructuralEdits(deluge::StructuralContainer::PARAM_STORE); };
+		const uint32_t before_reset = noted();
+		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
+		expect(noted()).to_be_greater_than(before_reset);
+		const uint32_t before_undo = noted();
+		actionLogger.revert(BEFORE);
+		expect(noted()).to_be_greater_than(before_undo);
 	});
 
 	it("undoes the removal of a route the clip held at no strength", _ {

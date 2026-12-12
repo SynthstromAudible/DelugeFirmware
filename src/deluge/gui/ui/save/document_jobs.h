@@ -9,18 +9,16 @@
 /// with.
 
 #include "definitions_cxx.hpp"
+#include "model/preset_rebase.h" // save::WrittenValues
 #include "storage/save_dispatch.h"
 
 #include <cstdint>
-#include <memory>
+#include <optional>
 
 class Clip;
 class Instrument;
 class ParamManagerForTimeline;
 class SoundDrum;
-namespace deluge::save {
-struct WrittenValues;
-}
 
 namespace deluge::gui::save {
 
@@ -42,7 +40,7 @@ struct DocumentJob {
 	ParamManagerForTimeline* params = nullptr; ///< KitRow: the row's params
 	bool selected_drum_only = false;           ///< Pattern: the selected drum's row alone, not the whole clip
 	/// InstrumentPreset, KitRow: what serialize() wrote of each owner, which after_write() makes its baselines.
-	std::shared_ptr<deluge::save::WrittenValues> written;
+	std::optional<deluge::save::WrittenValues> written;
 };
 
 /// @brief Build @p job's document in the shared serialiser, which is in memory mode with the prolog written.

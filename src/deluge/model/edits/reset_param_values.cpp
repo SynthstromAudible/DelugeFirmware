@@ -26,7 +26,9 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/structure_follow.h"
 #include "project/baselines.h"
+#include "project/edit_guard.h"
 #include "project/param_layers.h"
+#include "project/preset_baselines.h"
 #include "project/song.h"
 
 #include <algorithm>
@@ -52,15 +54,6 @@ project::DocParamManager* lanes_of(project::Song& model, const project::OwnerKey
 		return nullptr;
 	}
 	return nullptr;
-}
-
-/// The owner whose baselines @p set's lanes are offsets from (none: baseline 0).
-project::OwnerId baseline_owner(const project::Song& model, const project::OwnerKey& set) {
-	return project::baseline_owner_of(model, set).value_or(project::OwnerId::note_row(0, 0));
-}
-
-plugin::ParamId depth_of(plugin::ParamId cable) {
-	return bridge::cableDepthIdOf(cable.value);
 }
 
 /// The song's tempo lane's clip value, where @p set is the song's.
@@ -115,13 +108,24 @@ std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
 	    clock_ ? std::optional{ctx.model.transport.samples_per_timer_tick_big} : std::nullopt;
 	Inverse inverse = make_inverse<RestoreParamSet>(set_, *lanes, clock_now);
 	const project::DocParamManager before = *lanes;
-	*lanes = lanes_;
+	{
+		// The whole set is replaced: lists the render scans are reshaped and may reallocate
+		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		*lanes = lanes_;
+	}
 	follow_param_set(ctx.song, set_, before);
 	if (clock_) {
 		RestoreTempo tempo{*clock_};
 		(void)tempo.apply(ctx);
 	}
 	return inverse;
+}
+
+void RestoreParamSet::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+                                  const project::DocBaselines& after) {
+	if (set == set_) {
+		project::keep_values(lanes_, before, after);
+	}
 }
 
 std::size_t RestoreParamSet::memory_bytes() const noexcept {
@@ -155,7 +159,14 @@ std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
 	const std::optional<int64_t> tempo_before = tempo_of(ctx.model, set_);
 	const uint64_t clock_before = ctx.model.transport.samples_per_timer_tick_big;
 	const project::DocParamManager before = *lanes;
-	if (!project::reset_offsets(*lanes, ctx.model.baselines, baseline_owner(ctx.model, set_), depth_of)) {
+	bool reset = false;
+	{
+		// It drops the cables and CCs that play nothing from lists the render scans
+		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		reset = project::reset_offsets(*lanes, ctx.model.baselines, project::baseline_owner_of(ctx.model, set_),
+		                               bridge::depthOfCableWord);
+	}
+	if (!reset) {
 		return Inverse{make_inverse<RestoreParamSet>(set_, before, std::nullopt)};
 	}
 	follow_param_set(ctx.song, set_, before);
@@ -174,7 +185,8 @@ bool ResetParamValues::changes(Context& ctx, const project::OwnerKey& set) {
 		return false;
 	}
 	project::DocParamManager copy = *lanes;
-	return project::reset_offsets(copy, ctx.model.baselines, baseline_owner(ctx.model, set), depth_of);
+	return project::reset_offsets(copy, ctx.model.baselines, project::baseline_owner_of(ctx.model, set),
+	                              bridge::depthOfCableWord);
 }
 
 Error reset_param_values(Context& ctx, const project::OwnerKey& set) {

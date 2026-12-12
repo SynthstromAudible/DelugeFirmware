@@ -10,6 +10,7 @@
 #include "util/boot.h"
 
 #include <span>
+#include <utility>
 
 PLACE_SDRAM_DATA DocumentSaver documentSaver{};
 
@@ -364,7 +365,8 @@ void DocumentSaver::runFinishPhase() {
 	const deluge::storage::SaveRequest request = request_;
 	const DocumentSaveEvent event = ending_;
 	const Listener listener = listener_;
-	const deluge::gui::save::DocumentJob job = job_;
+	// The job's written values are this save's alone: they move out with it
+	const deluge::gui::save::DocumentJob job = std::exchange(job_, {});
 
 	// Free BEFORE the listener: it may legitimately start another save (confirming the overwrite question is one),
 	// and that must not be refused by this save's own guard.

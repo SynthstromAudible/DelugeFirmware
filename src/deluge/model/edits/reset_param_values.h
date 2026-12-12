@@ -43,6 +43,9 @@ public:
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes and its lanes'.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @copydoc ReversibleEdit::keep_values
+	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+	                 const project::DocBaselines& after) override;
 
 private:
 	project::OwnerKey set_;

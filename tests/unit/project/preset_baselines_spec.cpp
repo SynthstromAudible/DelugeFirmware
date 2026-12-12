@@ -13,6 +13,7 @@
 #include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -26,10 +27,17 @@ using deluge::project::DocParamManager;
 using deluge::project::DocParamSet;
 using deluge::project::OwnerId;
 using deluge::project::OwnerKey;
+using deluge::project::RebaseRefusal;
 using deluge::project::RouteBaseline;
 using deluge::project::WrittenValues;
 
 namespace {
+
+/// What @p rebase refused, or none where it was prepared.
+template <class Rebase>
+std::optional<RebaseRefusal> refusal_of(const Rebase& rebase) {
+	return rebase ? std::nullopt : std::optional{rebase.error()};
+}
 constexpr ParamId kVolume{3};
 constexpr ParamId kOtherParam{4};
 constexpr ParamId kRoute{0x40000105};
@@ -131,7 +139,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.param(synth, kVolume, 125);
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -153,7 +161,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.param(synth, kVolume, kMax);
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -170,7 +178,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.route(synth, kRoute, RouteBaseline{.amount = kStrength, .polarity = 1});
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			const auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(false);
+			expect(refusal_of(rebase)).to_equal(std::optional{RebaseRefusal::TooManyRoutes});
 			expect(song.baselines.route(synth, kRoute).amount).to_equal(0);
 		});
 
@@ -185,7 +193,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.route(synth, kReplacement, RouteBaseline{.amount = kStrength, .polarity = 1});
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -210,7 +218,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.route(synth, kReplacement, RouteBaseline{.amount = kStrength, .polarity = 1});
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -251,7 +259,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.param(synth, kVolume, 0);
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -272,7 +280,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.cc(synth, kOtherCc, 20);
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}
@@ -294,7 +302,7 @@ describe preset_baselines("a preset save's baselines", ${
 			written.cc(synth, kCc, 70);
 			const std::array kept{OwnerKey{.owner = synth, .clip_id = 1}};
 			auto rebase = deluge::project::prepare_preset_rebase(song, written, kept);
-			expect(rebase.has_value()).to_equal(true);
+			expect(refusal_of(rebase)).to_equal(std::optional<RebaseRefusal>{});
 			if (!rebase) {
 				return;
 			}

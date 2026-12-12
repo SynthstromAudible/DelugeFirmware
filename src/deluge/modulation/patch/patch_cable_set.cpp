@@ -185,11 +185,8 @@ std::vector<deluge::project::DocCable> PatchCableSet::listWithDerived() const {
 	if (baselineTable() == nullptr) {
 		return list;
 	}
-	constexpr deluge::project::CableDepthOf kDepthOf = [](deluge::plugin::ParamId cable) {
-		return deluge::bridge::cableDepthIdOf(cable.value);
-	};
 	for (const auto& [depth, route] :
-	     deluge::project::routes_lacking(*baselineTable(), baselineOwner(), own, kDepthOf)) {
+	     deluge::project::routes_lacking(*baselineTable(), baselineOwner(), own, deluge::bridge::depthOfCableWord)) {
 		if (list.size() >= kMaxNumPatchCables) {
 			D_PRINTLN("a set is full: its owner's route %x is not patched", depth.value);
 			continue;
@@ -400,7 +397,8 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 			return derived->amount;
 		}
 		AudioExcludedSection section; // the render scans these lanes too
-		derivedDepths_.reserve(kMaxNumPatchCables);
+		// Room for a lane per route the set derives, in one allocation, not a full set's worth per set
+		derivedDepths_.reserve(std::max(derived_.size(), derivedDepths_.size() + 1));
 		derivedDepths_.push_back({.depth = id, .amount = {}});
 		return derivedDepths_.back().amount;
 	}

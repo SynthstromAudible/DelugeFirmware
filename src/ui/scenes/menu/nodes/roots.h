@@ -106,7 +106,6 @@
 #include "ui/scenes/menu/nodes/output_items.h" // kMidiDeviceLinked, kSpecificOutputSelector
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/sample.h" // kAudioClipWaveform
-
 #include "ui/scenes/menu/nodes/scales.h" // kSongActiveScalesItem
 #include "ui/scenes/menu/nodes/sound_arp.h"
 #include "ui/scenes/menu/nodes/sound_bend.h"
@@ -122,11 +121,11 @@
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/menu/relevance.h"
-#include <array>
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 
+#include <array>
 #include <span>
 
 namespace deluge::ui::scenes::menu {

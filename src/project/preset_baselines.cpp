@@ -51,31 +51,6 @@ int32_t param_value(const DocBaselines& table, plugin::ParamId id) {
 	return found != table.params.end() ? found->second : 0;
 }
 
-/// @brief Keep each value of @p set as @p before resolves it, over @p after: each offset takes the difference.
-void keep_values(DocParamManager& set, const DocBaselines& before, const DocBaselines& after) {
-	for (std::optional<DocParamSet>& block : set.engine_params) {
-		if (!block.has_value()) {
-			continue;
-		}
-		DocParamSet& held = *block;
-		for (std::size_t i = 0; i < held.params.size(); i++) {
-			const plugin::ParamId id{held.first.value + static_cast<uint32_t>(i)};
-			DocAutoParam& lane = held.params[i];
-			lane.clip_offset =
-			    add_saturating(lane.clip_offset, int64_t{param_value(before, id)} - int64_t{param_value(after, id)});
-		}
-	}
-	for (DocCableDepth& depth : set.cable_depths) {
-		depth.amount.clip_offset =
-		    add_saturating(depth.amount.clip_offset,
-		                   int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
-	}
-	for (DocMidiParam& cc : set.midi_params) {
-		cc.param.clip_offset =
-		    add_saturating(cc.param.clip_offset, int64_t{cc_value(before, cc.cc)} - int64_t{cc_value(after, cc.cc)});
-	}
-}
-
 /// @brief Whether @p lane holds nothing of its own: offset 0, no automation.
 bool holds_nothing(const DocAutoParam& lane) {
 	return lane.clip_offset == 0 && lane.nodes.empty();
@@ -118,6 +93,30 @@ void gain_ccs(DocParamManager& set, const DocBaselines& after) {
 }
 
 } // namespace
+
+void keep_values(DocParamManager& set, const DocBaselines& before, const DocBaselines& after) {
+	for (std::optional<DocParamSet>& block : set.engine_params) {
+		if (!block.has_value()) {
+			continue;
+		}
+		DocParamSet& held = *block;
+		for (std::size_t i = 0; i < held.params.size(); i++) {
+			const plugin::ParamId id{held.first.value + static_cast<uint32_t>(i)};
+			DocAutoParam& lane = held.params[i];
+			lane.clip_offset =
+			    add_saturating(lane.clip_offset, int64_t{param_value(before, id)} - int64_t{param_value(after, id)});
+		}
+	}
+	for (DocCableDepth& depth : set.cable_depths) {
+		depth.amount.clip_offset =
+		    add_saturating(depth.amount.clip_offset,
+		                   int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
+	}
+	for (DocMidiParam& cc : set.midi_params) {
+		cc.param.clip_offset =
+		    add_saturating(cc.param.clip_offset, int64_t{cc_value(before, cc.cc)} - int64_t{cc_value(after, cc.cc)});
+	}
+}
 
 DocBaselines preset_baselines(const DocBaselines& now, const WrittenValues::Owner& written) {
 	DocBaselines after = now;
@@ -163,7 +162,7 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 			}
 			drop_cleared(set, move.before, move.after, depth_of);
 			gain_ccs(set, move.after);
-			fits = set.cables.size() + routes_lacking(trial, owner, set.cables, depth_of).size() <= kMaxRoutesPerSet;
+			fits = cables_fit(trial, owner, set.cables, {}, depth_of);
 			move.sets.emplace_back(key, std::move(set));
 		};
 		for (const auto& [key, held] : song.backed_params.by_owner) {

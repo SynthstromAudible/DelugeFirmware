@@ -14,6 +14,11 @@
 #include <utility>
 
 class Action;
+
+namespace deluge::project {
+struct DocBaselines;
+struct OwnerKey;
+} // namespace deluge::project
 enum class ActionAddition;
 
 namespace deluge::edits {
@@ -72,6 +77,11 @@ public:
 	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
 	/// @return What the merge key is scoped to (a row or a clip, packed): edits merge only with the same key and scope.
 	[[nodiscard]] virtual uint64_t merge_scope() const noexcept { return 0; }
+	/// @brief A preset save moved the baselines of @p set's owner from @p before to @p after and kept @p set's values:
+	///        the offsets this edit holds of @p set take the same difference, so applying it gives back the values it
+	///        held. The default holds none.
+	virtual void keep_values(const project::OwnerKey& /*set*/, const project::DocBaselines& /*before*/,
+	                         const project::DocBaselines& /*after*/) {}
 };
 
 /// @brief Makes an inverse in SDRAM.

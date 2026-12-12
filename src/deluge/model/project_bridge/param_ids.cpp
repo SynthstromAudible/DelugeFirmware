@@ -169,6 +169,14 @@ uint32_t cableWordOf(deluge::plugin::ParamId depth) {
 	return instrument::cable_word_of(depth);
 }
 
+deluge::plugin::ParamId depthOfCableWord(deluge::plugin::ParamId cable) {
+	return cableDepthIdOf(cable.value);
+}
+
+deluge::plugin::ParamId cableWordIdOf(deluge::plugin::ParamId depth) {
+	return deluge::plugin::ParamId{cableWordOf(depth)};
+}
+
 deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {
 	const auto at = static_cast<uint32_t>(index);
 	if (kind == params::Kind::PatchCable) { // the index is the runtime's packed cable word

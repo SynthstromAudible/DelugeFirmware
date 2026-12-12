@@ -54,6 +54,10 @@ struct WrittenValues {
 	void cc(const OwnerId& owner, uint8_t cc, int32_t value) { owners[owner].ccs[cc] = value; }
 };
 
+/// @brief Keep each value of @p set as @p before resolves it, over @p after: each offset takes the difference. A set a
+/// preset save keeps, and what an undo record holds of it, both move so.
+void keep_values(DocParamManager& set, const DocBaselines& before, const DocBaselines& after);
+
 /// @brief The table a preset save makes of @p now from @p written: each written param's value; the routes written
 /// nonzero, with their polarity (a route of @p now not written, or written 0, goes); the CCs written nonzero.
 [[nodiscard]] DocBaselines preset_baselines(const DocBaselines& now, const WrittenValues::Owner& written);

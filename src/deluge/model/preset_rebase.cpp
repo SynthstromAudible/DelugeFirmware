@@ -20,6 +20,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/reset_param_values.h"
 #include "model/project_bridge/param_build.h"
@@ -110,10 +111,6 @@ namespace deluge::model {
 
 namespace {
 
-plugin::ParamId depth_of(plugin::ParamId cable) {
-	return bridge::cableDepthIdOf(cable.value);
-}
-
 /// @brief The sets of @p song the preset was written from (@p written's), by their keys.
 std::vector<project::OwnerKey> kept_sets(::Song& song, const save::WrittenValues& written) {
 	std::vector<project::OwnerKey> kept;
@@ -137,6 +134,23 @@ project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& 
 	                                                      : model.backed_params.find(key.owner, key.clip_id);
 }
 
+/// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the
+/// set's offsets).
+void keep_edit(const project::Song& model, const project::PresetRebase& rebase, std::span<const project::OwnerKey> kept,
+               ConsequenceEdit& record) {
+	deluge::edits::ReversibleEdit* edit = record.inverse();
+	if (edit == nullptr) {
+		return;
+	}
+	for (const project::OwnerKey& key : kept) {
+		const std::optional<project::OwnerId> owner = project::baseline_owner_of(model, key);
+		const auto move = std::ranges::find(rebase.moves, owner, &project::OwnerMove::owner);
+		if (owner && move != rebase.moves.end()) {
+			edit->keep_values(key, move->before, move->after);
+		}
+	}
+}
+
 /// @brief Each undo and redo record of a kept set's lane holds its offset over the baseline it moves from: it takes the
 /// same difference as the lane, so undoing it gives back the value it held (#5425's records hold values).
 void keep_records(const project::Song& model, const project::PresetRebase& rebase,
@@ -144,6 +158,10 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 	for (Action* first : actionLogger.firstAction) {
 		for (Action* action = first; action != nullptr; action = action->nextAction) {
 			for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
+				if (c->type == Consequence::CONSEQUENCE_EDIT) {
+					keep_edit(model, rebase, kept, *static_cast<ConsequenceEdit*>(c));
+					continue;
+				}
 				if (c->type != Consequence::PARAM_CHANGE) {
 					continue;
 				}
@@ -175,7 +193,7 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 Error rebase_to_preset(::Song& song, const save::WrittenValues& written) {
 	const std::vector<project::OwnerKey> kept = kept_sets(song, written);
 	std::expected<project::PresetRebase, project::RebaseRefusal> rebase =
-	    project::prepare_preset_rebase(song.project, written.values, kept, depth_of);
+	    project::prepare_preset_rebase(song.project, written.values, kept, bridge::depthOfCableWord);
 	if (!rebase) {
 		return Error::TooManyPatchCables;
 	}

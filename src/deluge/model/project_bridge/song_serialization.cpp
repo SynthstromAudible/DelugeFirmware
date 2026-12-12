@@ -143,19 +143,6 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
-/// The runtime's word a set's cable list names the cable of depth id @p depth by.
-plugin::ParamId wordOfDepth(plugin::ParamId depth) {
-	return plugin::ParamId{cableWordOf(depth)};
-}
-
-/// The depth id of the cable a set's cable list names by @p cable, the runtime's word for it.
-plugin::ParamId depthOfCable(plugin::ParamId cable) {
-	deluge::synth::CableTarget target;
-	PatchSource source = PatchSource::None;
-	PatchCableSet::dissectParamId(cable.value, &target, &source);
-	return cable_depth(source, target);
-}
-
 /// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
 /// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
 constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
@@ -247,20 +234,20 @@ Error loadSong(::Song& song, Deserializer& in) {
 		if (absolute) {
 			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project, named, depthOfCable);
+			project::take_baselines(song.project, named, depthOfCableWord);
 		}
 		song.takeSongBaselines();
 		if (!lackingRoutesFollow) {
-			project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
+			project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
 		}
 		deluge::model::follow_all_baselines(song);
 		return Error::NONE;
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project, {}, depthOfCable);
+	project::take_baselines(song.project, {}, depthOfCableWord);
 	song.takeSongBaselines();
-	project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
+	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
 	deluge::model::follow_all_baselines(song);
 	return Error::NONE;
 }

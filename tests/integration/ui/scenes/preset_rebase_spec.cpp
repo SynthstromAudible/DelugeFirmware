@@ -420,6 +420,29 @@ describe preset_rebase("a preset save moving the baselines", ${
 		nullifyUIs();
 	});
 
+	it("undoing the saved clip's earlier reset gives back the value it had", _ {
+		Loaded loaded = load({lpf(kSavedValue), lpf(kOtherValue)});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{song, song.project};
+		const project::OwnerKey key{.owner = loaded.owner, .clip_id = loaded.clips[0]->id()};
+		expect(deluge::edits::reset_param_values(ctx, key)).to_equal(Error::NONE);
+		const int64_t reset_to = value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency);
+		expect(set_lpf(song, loaded.owner, loaded.clips[0], static_cast<int32_t>(reset_to) + 0x08000000))
+		    .to_equal(Error::NONE);
+		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(reset_to);
+		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{kSavedValue});
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
 	it("a route a full clip lacks refuses with nothing changed, the file saved", _ {
 		Loaded loaded = load({lpf(kSavedValue), lpf(kOtherValue)});
 		if (loaded.clips.size() != 2) {
@@ -444,7 +467,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		                      .instrument = loaded.synth,
 		                      .clip = loaded.clips[0]};
 		(void)write(job);
-		expect(job.written != nullptr ? deluge::model::rebase_to_preset(song, *job.written) : Error::NONE)
+		expect(job.written ? deluge::model::rebase_to_preset(song, *job.written) : Error::NONE)
 		    .to_equal(Error::TooManyPatchCables);
 		written(job);
 		expect(std::pair{song.project.baselines.param(loaded.owner, ip::kLpfFrequency),
@@ -669,11 +692,11 @@ describe preset_rebase("a preset save moving the baselines", ${
 		expect(text).to_contain(std::string{R"(p7="1073741824")"});
 		expect(song->project.baselines.cc(owner, 7)).to_equal(0x40000000);
 		MIDIParamCollection* ccs = clips[0]->paramManager.getMIDIParamCollection();
-		const bool gained = ccs != nullptr && ccs->params.getParamFromCC(7) != nullptr;
-		expect(gained).to_equal(true);
-		if (gained) {
-			expect(project::getValueAtPos(ccs->playedLane(7), 0, kLength, false)).to_equal(0x40000000);
-		}
+		expect(ccs).not_().to_be_null();
+		const std::optional<int32_t> gained = ccs != nullptr && ccs->params.getParamFromCC(7) != nullptr
+		                                          ? std::optional{project::getValueAtPos(ccs->playedLane(7), 0, kLength, false)}
+		                                          : std::nullopt;
+		expect(gained).to_equal(std::optional<int32_t>{0x40000000});
 	});
 });
 // clang-format on

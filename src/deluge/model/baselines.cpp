@@ -56,7 +56,7 @@ void follow_baselines(::Song& song, const project::OwnerId& owner) {
 
 void follow_all_baselines(::Song& song) {
 	bridge::for_each_tree_manager(song, [&](const bridge::ParamOwnerKey& key, ParamManager& manager) {
-		PatchCableSet* set = PatchCableSet::of(manager.summaries[2].paramCollection);
+		PatchCableSet* set = PatchCableSet::of(manager.getPatchCableSetAllowJibberish());
 		const auto* backed = std::get_if<project::BackedParamKey>(&key);
 		if (set == nullptr || backed == nullptr) {
 			return;

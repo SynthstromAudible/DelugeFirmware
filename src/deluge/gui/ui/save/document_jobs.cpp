@@ -35,8 +35,7 @@ namespace {
 /// @brief The end of a preset's save once its document is on the card: the values it wrote become its owners'
 /// baselines, and a refusal is shown after "preset saved", the file being saved whatever happens to them (#5425's).
 void preset_saved(const DocumentJob& job) {
-	const Error error =
-	    job.written != nullptr ? deluge::model::rebase_to_preset(*currentSong, *job.written) : Error::NONE;
+	const Error error = job.written ? deluge::model::rebase_to_preset(*currentSong, *job.written) : Error::NONE;
 	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
 	if (error != Error::NONE) {
 		display->displayError(error);
@@ -46,10 +45,7 @@ void preset_saved(const DocumentJob& job) {
 /// @brief While it lives, the shared serialiser records what @p job's preset writes (save::WrittenValues).
 class RecordingWrites {
 public:
-	explicit RecordingWrites(DocumentJob& job) {
-		job.written = std::make_shared<deluge::save::WrittenValues>();
-		smSerializer.setWrittenValues(job.written.get());
-	}
+	explicit RecordingWrites(DocumentJob& job) { smSerializer.setWrittenValues(&job.written.emplace()); }
 	~RecordingWrites() { smSerializer.setWrittenValues(nullptr); }
 	RecordingWrites(const RecordingWrites&) = delete;
 	RecordingWrites& operator=(const RecordingWrites&) = delete;

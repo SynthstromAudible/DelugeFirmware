@@ -50,8 +50,6 @@ allow = [
   '^(Load|LoadInstrumentPreset|LoadMidiDeviceDefinition|LoadPattern|LoadSong)UI$',
   '^(Save|SaveInstrumentPreset|SaveKitRow|SaveMidiDeviceDefinition|SavePattern|SaveSong)UI$',
   '^(Rename|RenameClip|RenameMidiCC|RenameOutput)UI$',
-  # A preset save's written values, shared by the copies of its save job and released when the save ends.
-  '^std::_Sp_counted_ptr_inplace<deluge::save::WrittenValues,',
 ]
 
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding

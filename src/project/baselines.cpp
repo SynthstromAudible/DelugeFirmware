@@ -263,6 +263,17 @@ void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named,
 	}
 }
 
+namespace {
+
+/// @brief Whether one of @p cables (named through @p depth_of; null: by depth) is the cable of depth id @p depth.
+bool holds_route(std::span<const DocCable> cables, plugin::ParamId depth, CableDepthOf depth_of) {
+	return std::ranges::any_of(cables, [&](const DocCable& cable) {
+		return (depth_of != nullptr ? depth_of(cable.depth) : cable.depth) == depth;
+	});
+}
+
+} // namespace
+
 std::vector<std::pair<plugin::ParamId, RouteBaseline>> routes_lacking(const Baselines& baselines, const OwnerId& owner,
                                                                       std::span<const DocCable> cables,
                                                                       CableDepthOf depth_of) {
@@ -271,13 +282,8 @@ std::vector<std::pair<plugin::ParamId, RouteBaseline>> routes_lacking(const Base
 	if (found == baselines.by_owner.end()) {
 		return lacking;
 	}
-	const auto held = [&](plugin::ParamId depth) {
-		return std::ranges::any_of(cables, [&](const DocCable& cable) {
-			return (depth_of != nullptr ? depth_of(cable.depth) : cable.depth) == depth;
-		});
-	};
 	for (const auto& [depth, route] : found->second.routes) {
-		if (route.amount != 0 && !held(depth)) {
+		if (route.amount != 0 && !holds_route(cables, depth, depth_of)) {
 			lacking.emplace_back(depth, route);
 		}
 	}
@@ -285,33 +291,24 @@ std::vector<std::pair<plugin::ParamId, RouteBaseline>> routes_lacking(const Base
 	return lacking;
 }
 
-namespace {
-
-/// @brief How many cables a set holding @p cables patches with @p owner's routes it lacks and @p new_routes.
-std::size_t patched_with(const Baselines& baselines, const OwnerId& owner, std::span<const DocCable> cables,
-                         std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of) {
+bool cables_fit(const Baselines& baselines, const OwnerId& owner, std::span<const DocCable> cables,
+                std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of) {
 	const auto lacking = routes_lacking(baselines, owner, cables, depth_of);
 	std::size_t count = cables.size() + lacking.size();
 	for (const plugin::ParamId route : new_routes) {
-		const bool held =
-		    std::ranges::any_of(cables,
-		                        [&](const DocCable& cable) {
-			                        return (depth_of != nullptr ? depth_of(cable.depth) : cable.depth) == route;
-		                        })
-		    || std::ranges::any_of(lacking, [&](const auto& entry) { return entry.first == route; });
+		const bool held = holds_route(cables, route, depth_of)
+		                  || std::ranges::contains(lacking, route, &std::pair<plugin::ParamId, RouteBaseline>::first);
 		count += held ? 0 : 1;
 	}
-	return count;
+	return count <= kMaxRoutesPerSet;
 }
-
-} // namespace
 
 bool routes_fit(const Song& song, const OwnerId& owner, std::span<const plugin::ParamId> new_routes,
                 CableDepthOf depth_of) {
 	return std::ranges::all_of(song.backed_params.by_owner, [&](const auto& entry) {
 		const auto& [key, sets] = entry;
 		return baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id}) != owner
-		       || patched_with(song.baselines, owner, sets.cables, new_routes, depth_of) <= kMaxRoutesPerSet;
+		       || cables_fit(song.baselines, owner, sets.cables, new_routes, depth_of);
 	});
 }
 
@@ -354,7 +351,8 @@ void take_song_baselines(Song& song) {
 	rebase_set(song.master_params, table);
 }
 
-bool reset_offsets(DocParamManager& set, const Baselines& baselines, const OwnerId& owner, CableDepthOf depth_of) {
+bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::optional<OwnerId>& owner,
+                   CableDepthOf depth_of) {
 	bool changed = false;
 	const auto zero = [&](DocAutoParam& lane) {
 		changed |= lane.clip_offset != 0;
@@ -375,7 +373,7 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const Owner
 	const auto plays_nothing = [&](plugin::ParamId depth) {
 		const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
 		return (lane == set.cable_depths.end() || lane->amount.nodes.empty())
-		       && baselines.route(owner, depth).amount == 0;
+		       && (!owner || baselines.route(*owner, depth).amount == 0);
 	};
 	const std::size_t cables_before = set.cables.size();
 	std::erase_if(set.cables, [&](const DocCable& cable) {
@@ -384,8 +382,9 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const Owner
 	const std::size_t depths_before = set.cable_depths.size();
 	std::erase_if(set.cable_depths, [&](const DocCableDepth& depth) { return plays_nothing(depth.depth); });
 	const std::size_t ccs_before = set.midi_params.size();
-	std::erase_if(set.midi_params,
-	              [&](const DocMidiParam& cc) { return cc.param.nodes.empty() && baselines.cc(owner, cc.cc) == 0; });
+	std::erase_if(set.midi_params, [&](const DocMidiParam& cc) {
+		return cc.param.nodes.empty() && (!owner || baselines.cc(*owner, cc.cc) == 0);
+	});
 	return changed || set.cables.size() != cables_before || set.cable_depths.size() != depths_before
 	       || set.midi_params.size() != ccs_before;
 }
