@@ -26,11 +26,15 @@ static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::
 
 namespace mapping_detail {
 
+/// A hosted device's port, numbered from 1.
+inline constexpr sch::FieldDesc kHostPort = sch::value_scalar<uint8_t>({.min = 1, .max = kMaxHostPort, .words = {}});
+
 inline constexpr std::array kDeviceFields{
     sch::scalar<&MidiDeviceRef::port>("port", {.words = kMidiPortWords}),
     sch::scalar<&MidiDeviceRef::name>("name"),
     sch::scalar<&MidiDeviceRef::vendor_id>("vendorId"),
     sch::scalar<&MidiDeviceRef::product_id>("productId"),
+    sch::optional<&MidiDeviceRef::host_port>("hostPort", kHostPort),
 };
 
 } // namespace mapping_detail

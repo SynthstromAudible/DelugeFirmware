@@ -67,13 +67,16 @@ void callLumiKeysHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
 } // namespace
 
 void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
+	// A specific device's hooks are its endpoint's: they run with its first port's device, once per endpoint
+	if (device.port() != 0) {
+		return;
+	}
 	if (getSpecificMidiDeviceType(device.vendor_id(), device.product_id()) == SpecificMidiDeviceType::LUMI_KEYS) {
 		callLumiKeysHook(device, hook);
 	}
 }
 
 void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook) {
-	for (deluge::midi::Device* device : MIDIDeviceManager::hostedMIDIDevices) {
-		callSpecificDeviceHook(*device, hook);
-	}
+	MIDIDeviceManager::forEachHostedDevice(
+	    [hook](deluge::midi::Device& device) { callSpecificDeviceHook(device, hook); });
 }

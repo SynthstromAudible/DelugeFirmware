@@ -198,6 +198,25 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating;
 	});
 
+	it("hears a sibling port of the learned device only when the binding means any port", _ {
+		// ANY-PORT: `plain` learned to port 1 of a two-port endpoint, channel 5, inputs told apart by device. A note on
+		// port 2 reaches it only with any_port.
+		Rig rig;
+		const bool saved_differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
+		deluge::midi::Device second = deluge::midi::Device::hosted(rig.a.own_endpoint, 1, false);
+		rig.a.own_endpoint.set_port(1, &second);
+		Rig::note_on(second, 5, 64);
+		expect(holds(*rig.plain, 64)).to_be_false();
+		rig.plain->midiInput.any_port = true;
+		Rig::note_on(second, 5, 65);
+		expect(holds(*rig.plain, 65)).to_be_true();
+		rig.plain->midiInput.clear();
+		expect(rig.plain->midiInput.any_port).to_be_false();
+		rig.a.own_endpoint.set_port(1, nullptr);
+		MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating;
+	});
+
 	it("forgets the notes held on the computer's ports when the computer goes", _ {
 		Rig rig;
 		deluge::midi::Device& usb = MIDIDeviceManager::upstreamUSBMIDICable1;

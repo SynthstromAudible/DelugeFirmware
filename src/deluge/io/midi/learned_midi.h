@@ -42,7 +42,10 @@ public:
 	void clear();
 
 	constexpr bool equalsCable(deluge::midi::Device* newCable) const {
-		return (!MIDIDeviceManager::differentiatingInputsByDevice || !cable || newCable == cable);
+		if (!MIDIDeviceManager::differentiatingInputsByDevice) {
+			return true;
+		}
+		return newCable != nullptr ? deluge::midi::matches_input(cable, any_port, *newCable) : cable == nullptr;
 	}
 
 	constexpr bool equalsChannelOrZone(deluge::midi::Device* newCable, int32_t newChannelOrZone) const {
@@ -109,6 +112,8 @@ public:
 	void readMPEZone(Deserializer& reader);
 
 	deluge::midi::Device* cable{};
+	/// With a hosted `cable`: any port of its endpoint is heard, not `cable`'s only (a reference saved without a port).
+	bool any_port{false};
 	// In addition to being set to channel 0 to 15, can also be MIDI_CHANNEL_MPE_LOWER_ZONE or
 	// MIDI_CHANNEL_MPE_UPPER_ZONE. Channels 18-36 signify CCs on channels 1-16+MPE respectively. Check with the
 	// constant IS_A_CC

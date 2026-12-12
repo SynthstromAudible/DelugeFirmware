@@ -1598,7 +1598,8 @@ void MidiFollow::writeSpecificChannelSettingsToFile(Serializer& writer, MIDIFoll
 
 	if (cable != nullptr) {
 		// write reference inside <device> tag
-		writeReferenceToFile(*cable, writer, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG);
+		writeReferenceToFile(*cable, writer, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG,
+		                     midiEngine.midiFollowChannelType[util::to_underlying(type)].any_port);
 	}
 
 	writer.writeClosingTag(tag_name);
@@ -1898,8 +1899,9 @@ void MidiFollow::readSpecificChannelSettingsFromFile(Deserializer& reader, MIDIF
 		}
 		// step into <device> tag
 		else if (!strcmp(tag_name, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG)) {
-			midiEngine.midiFollowChannelType[util::to_underlying(type)].cable =
-			    MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+			const MIDIDeviceManager::DeviceRef read = MIDIDeviceManager::readDeviceReferenceFromFile(reader);
+			midiEngine.midiFollowChannelType[util::to_underlying(type)].cable = read.device;
+			midiEngine.midiFollowChannelType[util::to_underlying(type)].any_port = read.any_port;
 		}
 		// exit so we can step into next tag
 		reader.exitTag();

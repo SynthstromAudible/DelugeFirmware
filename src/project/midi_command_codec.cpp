@@ -20,6 +20,7 @@
 #include "serialization/tree.h"
 
 #include <cstdio>
+#include <optional>
 #include <string>
 
 namespace deluge::project {
@@ -59,6 +60,9 @@ Value encode_device(const MidiDeviceRef& device) {
 		map.set("name", Value::makeScalar(device.name));
 		map.set("vendorId", hex_text(device.vendor_id, 4));
 		map.set("productId", hex_text(device.product_id, 4));
+		if (device.host_port) {
+			map.set("hostPort", Value::makeNumber(*device.host_port));
+		}
 		break;
 	}
 	return map;
@@ -88,6 +92,10 @@ std::optional<MidiDeviceRef> decode_device(const Value& node) {
 	}
 	hosted.vendor_id = static_cast<uint16_t>(serialization::hex_of(node.find("vendorId")).value_or(0));
 	hosted.product_id = static_cast<uint16_t>(serialization::hex_of(node.find("productId")).value_or(0));
+	if (const std::optional<int32_t> number = serialization::int_of(node.find("hostPort"));
+	    number && *number >= 1 && *number <= kMaxHostPort) {
+		hosted.host_port = static_cast<uint8_t>(*number);
+	}
 	if (!hosted.name.empty() || hosted.vendor_id != 0) {
 		return hosted;
 	}

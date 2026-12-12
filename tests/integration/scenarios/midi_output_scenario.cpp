@@ -380,7 +380,8 @@ void leg_detach() {
 }
 
 /// A device on a cable no shipped device uses, its route set by the leg.
-deluge::midi::Device g_pooled = deluge::midi::Device::hosted("MO-POOLED", 0, 0, false);
+deluge::midi::Endpoint g_pooled_endpoint{"MO-POOLED", 0, 0};
+deluge::midi::Device g_pooled = deluge::midi::Device::hosted(g_pooled_endpoint, 0, false);
 
 // Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the
 // middle of the next abandons it, and after the replug a new one goes out alone.
@@ -484,12 +485,13 @@ void leg_hosted_slots() {
 
 /// The hosted device named @p name, if the Deluge knows one.
 deluge::midi::Device* hosted_named(std::string_view name) {
-	for (deluge::midi::Device* device : MIDIDeviceManager::hostedMIDIDevices) {
-		if (device->name() == name) {
-			return device;
+	deluge::midi::Device* found = nullptr;
+	MIDIDeviceManager::forEachHostedDevice([&](deluge::midi::Device& device) {
+		if (found == nullptr && device.name() == name) {
+			found = &device;
 		}
-	}
-	return nullptr;
+	});
+	return found;
 }
 
 /// How many routes @p device has, and the port of its first (0 when it has none).
@@ -563,7 +565,79 @@ void leg_endpoint_sink() {
 	connect_routines();
 }
 
-// A device with several cables is one device: what the app sends it goes once, on its first cable.
+// An endpoint that takes no MIDI from the Deluge (by its name) gets none on any of its ports.
+void leg_no_send_ports() {
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("Synthstrom MIDI Foot Controller", 2, 2);
+	deluge_host_usb_endpoint_attach(4, &seam);
+	connect_routines();
+	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
+	drain(5);
+	check("NO-SEND-PORTS", flatten(take_endpoint(4)), {});
+	deluge_host_usb_endpoint_detach(4);
+	connect_routines();
+}
+
+// A many-port Lumi Keys runs its connect hook once per connection, not once per port.
+void leg_lumi_once() {
+	fresh();
+	const DelugeMidiEndpoint one = endpoint("MO-LUMI", 1, 1, 0x2af4, 0x0e00);
+	deluge_host_usb_endpoint_attach(2, &one);
+	connect_routines();
+	const uint8_t single = lumi_sysex_count(drain_endpoint(2, 20));
+	deluge_host_usb_endpoint_detach(2);
+	connect_routines();
+	const DelugeMidiEndpoint two = endpoint("MO-LUMI", 2, 2, 0x2af4, 0x0e00);
+	deluge_host_usb_endpoint_attach(2, &two);
+	connect_routines();
+	const uint8_t many = lumi_sysex_count(drain_endpoint(2, 20));
+	check("LUMI-ONCE", {static_cast<uint8_t>(single > 0), static_cast<uint8_t>(many == single)}, {1, 1});
+	deluge_host_usb_endpoint_detach(2);
+	connect_routines();
+}
+
+// A clip's note reaches every port of a many-port endpoint, each on its own cable.
+void leg_ports_broadcast() {
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-BCAST", 2, 2, 0x1209, 0x0ec3);
+	deluge_host_usb_endpoint_attach(5, &seam);
+	connect_routines();
+	(void)take_endpoint(5);
+	midiEngine.sendNote(MIDISource{}, true, 0x3C, 0x40, 0, kMIDIOutputFilterNoMPE);
+	drain(5);
+	const std::vector<Packet> sent = take_endpoint(5);
+	check("PORTS-BROADCAST", flatten(on_cable(sent, 0)), {0x09, 0x90, 0x3C, 0x40});
+	check("PORTS-BROADCAST-2", flatten(on_cable(sent, 1)), {0x19, 0x90, 0x3C, 0x40});
+	deluge_host_usb_endpoint_detach(5);
+	connect_routines();
+}
+
+// Each port's own settings decide what it gets: clock off on port 2 sends clock on port 1 only.
+void leg_port_clock_off() {
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-CLOCKS", 2, 2, 0x1209, 0x0ec4);
+	deluge_host_usb_endpoint_attach(5, &seam);
+	connect_routines();
+	(void)take_endpoint(5);
+	deluge::midi::Device* second = hosted_named("MO-CLOCKS 2");
+	if (second != nullptr) {
+		second->settings().send_clock = false;
+	}
+	midiEngine.sendClock(MIDISource{});
+	drain(5);
+	const std::vector<Packet> sent = take_endpoint(5);
+	check("PORT-CLOCK-OFF",
+	      {static_cast<uint8_t>(second != nullptr), static_cast<uint8_t>(on_cable(sent, 0).size()),
+	       static_cast<uint8_t>(on_cable(sent, 1).size())},
+	      {1, 1, 0});
+	if (second != nullptr) {
+		second->settings().send_clock = true;
+	}
+	deluge_host_usb_endpoint_detach(5);
+	connect_routines();
+}
+
+// A device with several cables is one device per port: a broadcast goes once on each port's own cable.
 void leg_endpoint_one_cable() {
 	fresh();
 	const DelugeMidiEndpoint seam = endpoint("MO-EP-TWO", 2, 2, 0x1209, 0x0ec2);
@@ -571,12 +645,12 @@ void leg_endpoint_one_cable() {
 	connect_routines();
 	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
 	drain(5);
-	check("ENDPOINT-ONE-CABLE", flatten(take_endpoint(5)), {0x09, 0x90, 0x3C, 0x40});
+	check("ENDPOINT-ONE-CABLE", flatten(take_endpoint(5)), {0x09, 0x90, 0x3C, 0x40, 0x19, 0x90, 0x3C, 0x40});
 	deluge_host_usb_endpoint_detach(5);
 	connect_routines();
 }
 
-// A device with no cables towards it (a source) is never sent to: its route may not send, its connection takes no MIDI.
+// A device with no cables towards it (a source) is never sent to: its route may not send.
 void leg_endpoint_source() {
 	fresh();
 	const DelugeMidiEndpoint seam = endpoint("MO-EP-SOURCE", 1, 0, 0x1209, 0x0ec3);
@@ -585,27 +659,33 @@ void leg_endpoint_source() {
 	deluge::midi::Device* device = hosted_named("MO-EP-SOURCE");
 	const auto routes = device != nullptr ? device->routes().entries() : decltype(device->routes().entries()){};
 	check("ENDPOINT-SOURCE",
-	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(!routes.empty() && routes.front().may_send),
-	       connectedUSBMIDIDevices[0][1].canHaveMIDISent},
-	      {1, 0, 0});
+	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(!routes.empty() && routes.front().may_send)},
+	      {1, 0});
 	deluge_host_usb_endpoint_detach(1);
 	connect_routines();
 }
 
-// A device with more cables than a connection holds uses its first four; what comes on a later cable is dropped.
+// Every cable of an endpoint connects, past the fourth, each its own port's device: a note on the sixth cable is held
+// by the sixth port's device, not the first's.
 void leg_endpoint_cables() {
 	fresh();
 	const DelugeMidiEndpoint seam = endpoint("MO-EP-CABLES", 6, 6);
 	deluge_host_usb_endpoint_attach(4, &seam);
 	connect_routines();
-	deluge::midi::Device* device = hosted_named("MO-EP-CABLES");
+	deluge::midi::Device* first_port = hosted_named("MO-EP-CABLES 1");
+	deluge::midi::Device* sixth_port = hosted_named("MO-EP-CABLES 6");
 	endpoint_in(4, {{0x09, 0x90, 0x3C, 0x40}, {0x59, 0x90, 0x3E, 0x40}});
 	drain(5);
-	const bool first = device != nullptr && device->group().held(0, 0x3C);
-	const bool fifth = device != nullptr && device->group().held(0, 0x3E);
+	// Held by each cable's connection, whose state is its own
+	const deluge::midi::GroupProtocol* first_group = connectedUSBMIDIDevices[0][4].group[0];
+	const deluge::midi::GroupProtocol* sixth_group = connectedUSBMIDIDevices[0][4].group[5];
+	const bool first = first_port != nullptr && first_group != nullptr && first_group->held(0, 0x3C);
+	const bool sixth = sixth_port != nullptr && sixth_group != nullptr && sixth_group->held(0, 0x3E);
+	const bool apart = first_group != nullptr && !first_group->held(0, 0x3E);
 	check("ENDPOINT-CABLES",
-	      {connectedUSBMIDIDevices[0][4].maxPortConnected, static_cast<uint8_t>(first), static_cast<uint8_t>(fifth)},
-	      {3, 1, 0});
+	      {connectedUSBMIDIDevices[0][4].maxPortConnected, static_cast<uint8_t>(first), static_cast<uint8_t>(sixth),
+	       static_cast<uint8_t>(apart)},
+	      {5, 1, 1, 1});
 	deluge_host_usb_endpoint_detach(4);
 	connect_routines();
 }
@@ -907,7 +987,11 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_computer_replug,
                                leg_computer_queue,
                                leg_stale_write,
-                               leg_computer_gone_sysex};
+                               leg_computer_gone_sysex,
+                               leg_no_send_ports,
+                               leg_lumi_once,
+                               leg_ports_broadcast,
+                               leg_port_clock_off};
 
 void run_tick() {
 	switch (g_stage) {

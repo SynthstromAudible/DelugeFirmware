@@ -1,5 +1,5 @@
 {
- "revision": 5,
+ "revision": 6,
  "records": [
   {
    "name": "transport",
@@ -1955,6 +1955,16 @@
      "form": "integer",
      "min": 0,
      "max": 65535
+    },
+    {
+     "key": "hostPort",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 1,
+      "max": 16
+     }
     }
    ]
   },

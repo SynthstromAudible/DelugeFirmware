@@ -204,36 +204,22 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 }
 
 void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
-	// The computer's connection, then each hosted slot's: a connection with no cables sends nothing
-	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
-		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			ConnectedUSBMIDIDevice* connectedDevice =
-			    d < 0 ? &peripheralConnections[ip] : &connectedUSBMIDIDevices[ip][d];
-			if (!connectedDevice->canHaveMIDISent) {
-				continue;
-			}
-			int32_t maxPort = connectedDevice->maxPortConnected;
-			for (int32_t p = 0; p <= maxPort; p++) {
-				// if device exists, it's not port 3 (for sysex)
-				const deluge::midi::Device* device = connectedDevice->cable[p];
-				// A device on several cables (a hosted one) is sent to once, on its first
-				if (std::ranges::contains(std::span{connectedDevice->cable, static_cast<size_t>(p)}, device)) {
-					continue;
-				}
-				const bool sysexPort = device != nullptr && device->kind() == deluge::midi::DeviceKind::Upstream
-				                       && device->upstream_port() == deluge::midi::UpstreamPort::Sysex;
-				if (device != nullptr && !sysexPort) {
-					// if it's a clock (or sysex technically but we don't send that to this function)
-					// or if it's a message that this channel wants
-					if (wants_output(*device, message, mpeZoneOf(filter))) {
-
-						// On this port's virtual cable, the group
-						writeMessage(connectedDevice->port, message, static_cast<uint8_t>(p));
-					}
-				}
+	// Every USB device that wants it, on each of its routes it may send on: the computer's two ports (its SysEx port
+	// carries no channel data), then each hosted port, which a connected unit of it routes to its own cable
+	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
+	const auto send_to = [&](const deluge::midi::Device& device) {
+		if (!wants_output(device, message, zone)) {
+			return;
+		}
+		for (const deluge::midi::Route& route : device.routes().entries()) {
+			if (route.may_send) {
+				writeMessage(route.port, message, route.group);
 			}
 		}
-	}
+	};
+	send_to(MIDIDeviceManager::upstreamUSBMIDICable1);
+	send_to(MIDIDeviceManager::upstreamUSBMIDICable2);
+	MIDIDeviceManager::forEachHostedDevice(send_to);
 }
 
 void MidiEngine::sendSerialMidi(Message message) {
@@ -367,16 +353,23 @@ void MidiEngine::send(deluge::midi::Device& device, Message message) {
 	}
 }
 
+void MidiEngine::connection_gone(const deluge::midi::GroupProtocol& group) {
+	smSysex::connectionGone(group);
+}
+
 void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len) {
 	send_sysex(deluge::midi::group_of(device), data, len);
 }
 
 void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
+	// Back on the connection the request came on (one of two identical units), else on the device's first route. A
+	// reply route that may not send (a connection gone, or one the Deluge sends nothing to) drops the reply.
 	const auto routes = from.device().routes().entries();
-	if (routes.empty()) {
+	const std::optional<deluge::midi::Route> reply = from.reply_route();
+	if (reply ? !reply->may_send : routes.empty()) {
 		return;
 	}
-	const deluge::midi::Route& route = routes.front();
+	const deluge::midi::Route route = reply.value_or(routes.front());
 	const int32_t shortest = route.port == DELUGE_MIDI_DIN ? 3 : 6;
 	if (len < shortest || data[0] != 0xf0 || data[len - 1] != 0xf7) {
 		return;
@@ -406,6 +399,31 @@ namespace {
 constexpr uint32_t kPacketsPerRead = 64;
 /// One read's packets, at file scope so the MIDI routine's stack stays as it was.
 PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
+} // namespace
+
+namespace {
+/// Where a reply to what @p connection's @p cable sent goes: that cable, if the Deluge may send on it; else the
+/// connection's first cable (a unit with fewer cables towards it than from it); else nowhere (a route that may not
+/// send).
+deluge::midi::Route replyRouteOf(const ConnectedUSBMIDIDevice& connection, uint8_t cable) {
+	const auto port = static_cast<uint8_t>(connection.port);
+	const auto may_send_on = [&](uint8_t c) {
+		const deluge::midi::Device* device = connection.cable[c];
+		if (device == nullptr) {
+			return false;
+		}
+		const auto routes = device->routes().entries();
+		return std::ranges::any_of(
+		    routes, [&](const deluge::midi::Route& r) { return r.port == port && r.group == c && r.may_send; });
+	};
+	if (may_send_on(cable)) {
+		return {.port = port, .group = cable, .may_send = true};
+	}
+	if (may_send_on(0)) {
+		return {.port = port, .group = 0, .may_send = true};
+	}
+	return {.port = port, .group = cable, .may_send = false};
+}
 } // namespace
 
 void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet) {
@@ -515,8 +533,14 @@ void MidiEngine::checkIncomingUsbMidi() {
 				    || device.cable[group] == nullptr) {
 					continue;
 				}
-				// The cable's device and its group (each device is one group until a device has several)
-				receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
+				// The cable's device and its group: a hosted connection's own, else the device's
+				if (deluge::midi::GroupProtocol* own = device.group[group]) {
+					receivePacket(deluge::midi::GroupRef{*device.cable[group], *own, replyRouteOf(device, group)},
+					              receivedPackets[i]);
+				}
+				else {
+					receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
+				}
 			}
 		}
 	}
@@ -540,6 +564,12 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 	const deluge::midi::Effects& effects = *received;
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
 		return;
+	}
+	// A hosted connection's input state is its own; the port's saved state (zones and bend ranges, which a track
+	// learned from the port reads) follows what it received, the last connection's winning
+	if (&from.group() != &from.device().group()) {
+		from.device().group().expression(deluge::midi::Direction::In) =
+		    from.group().expression(deluge::midi::Direction::In);
 	}
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);

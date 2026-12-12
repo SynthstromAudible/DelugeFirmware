@@ -2173,7 +2173,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
 		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
 		ghost->connection().slots = 0;
-		MIDIDeviceManager::hostedMIDIDevices.push_back(ghost.get());
+		MIDIDeviceManager::hostedEndpoints.push_back(&ghost->own_endpoint);
 		n = listed_devices().size();
 		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
 		expect(with_ghost).not_().to_be_null();
@@ -2181,7 +2181,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(with_ghost->size()).to_equal(n);
 		}
 		expect(n).to_equal(size_t(1));
-		MIDIDeviceManager::hostedMIDIDevices.clear();
+		MIDIDeviceManager::hostedEndpoints.clear();
 	});
 
 	it("seeds the cursor on the cable the context already holds -- and on DIN when it holds none", _ {

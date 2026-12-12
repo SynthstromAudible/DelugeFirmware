@@ -762,7 +762,10 @@ std::string hosted_send_policy_leg(Stage& /*s*/) {
 	}
 	std::string what;
 	for (size_t i = 0; i < kDevices.size(); i++) {
-		const bool sent = connectedUSBMIDIDevices[0][kDevices[i].slot].canHaveMIDISent != 0;
+		// Sent to when the port's route on its slot may send
+		const deluge::midi::Device* port = connectedUSBMIDIDevices[0][kDevices[i].slot].cable[0];
+		const bool sent =
+		    port != nullptr && !port->routes().entries().empty() && port->routes().entries().front().may_send;
 		if (sent != kSent[i] && what.empty()) {
 			what = std::string{kDevices[i].name} + (sent ? " is sent MIDI" : " is not sent MIDI");
 		}

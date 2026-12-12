@@ -37,10 +37,12 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/usb_midi_capture.h"
 #include "serialization/release_version.h"
+#include "storage/smsysex.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -62,6 +64,7 @@ namespace {
 
 using deluge::scenarios::usb_midi::endpoint;
 using deluge::scenarios::usb_midi::endpoint_in;
+using deluge::scenarios::usb_midi::take_endpoint;
 
 using Bytes = std::vector<uint8_t>;
 using Packet = std::array<uint8_t, 4>;
@@ -567,6 +570,248 @@ void leg_endpoint_read() {
 	      {1, 1, 1, 2, 0x12, 1, 0x21, 0x90, 0x3C, 0x40, 0});
 }
 
+/// The device on @p cable of hosted slot @p slot, if the app connected one.
+deluge::midi::Device* hosted_device(uint8_t slot, uint8_t cable) {
+	return connectedUSBMIDIDevices[0][slot].cable[cable];
+}
+
+/// @p e with jack @p names, one per cable.
+DelugeMidiEndpoint with_jacks(DelugeMidiEndpoint e, std::initializer_list<const char*> names) {
+	uint8_t cable = 0;
+	for (const char* name : names) {
+		const std::string_view text{name};
+		std::copy_n(text.data(), std::min(text.size(), sizeof(e.cable_names[0]) - 1), e.cable_names[cable++]);
+	}
+	return e;
+}
+
+/// Whether a note on @p cable of hosted @p slot goes thru to DIN while only @p listener has thru on.
+uint8_t thru_hears(deluge::midi::Device* listener, uint8_t slot, uint8_t cable) {
+	fresh(nullptr);
+	if (listener == nullptr) {
+		return 0;
+	}
+	listener->settings().thru = true;
+	endpoint_in(slot, {{static_cast<uint8_t>(cable << 4 | 0x09), 0x90, 0x3C, 0x40}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	listener->settings().thru = false;
+	return static_cast<uint8_t>(take_din() == Bytes{0x90, 0x3C, 0x40});
+}
+
+// A two-port endpoint's ports are two devices, named by the endpoint and their number, one endpoint's siblings; a
+// note on each cable comes from its own port's device.
+void leg_ports_split() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint sq = endpoint("MI-SQ", 2, 2, 0x1234, 0x0002);
+	deluge_host_usb_endpoint_attach(0, &sq);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* first = hosted_device(0, 0);
+	deluge::midi::Device* second = hosted_device(0, 1);
+	const bool both = first != nullptr && second != nullptr;
+	check("PORTS-SPLIT",
+	      {static_cast<uint8_t>(both && first != second),
+	       static_cast<uint8_t>(both && first->name() == "MI-SQ 1" && second->name() == "MI-SQ 2"),
+	       static_cast<uint8_t>(both && deluge::midi::same_endpoint(*first, *second)), thru_hears(second, 0, 1),
+	       thru_hears(second, 0, 0)},
+	      {1, 1, 1, 1, 0});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
+// Every cable of an endpoint connects, past the fourth.
+void leg_ports_past_4() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint octo = endpoint("MI-OCTO", 8, 8, 0x1234, 0x0008);
+	deluge_host_usb_endpoint_attach(0, &octo);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* seventh = hosted_device(0, 6);
+	check("PORTS-PAST-4",
+	      {static_cast<uint8_t>(seventh != nullptr && seventh->name() == "MI-OCTO 7"), thru_hears(seventh, 0, 6)},
+	      {1, 1});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
+// Plugged in again with other jack names, an endpoint's ports are the same devices: references keep matching.
+void leg_ports_replug_same() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint sq = endpoint("MI-SQ", 2, 2, 0x1234, 0x0002);
+	deluge_host_usb_endpoint_attach(0, &sq);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* first = hosted_device(0, 0);
+	deluge::midi::Device* second = hosted_device(0, 1);
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	const DelugeMidiEndpoint renamed = with_jacks(sq, {"MIDI Out", "Sync Out"});
+	deluge_host_usb_endpoint_attach(0, &renamed);
+	playbackHandler.midiRoutine();
+	check("PORTS-REPLUG-SAME",
+	      {static_cast<uint8_t>(first != nullptr && hosted_device(0, 0) == first),
+	       static_cast<uint8_t>(second != nullptr && hosted_device(0, 1) == second),
+	       static_cast<uint8_t>(second != nullptr && second->name() == "MI-SQ Sync Out")},
+	      {1, 1, 1});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
+/// An identity request with ten data bytes after it (still answered), on cable 0: long enough to reach the app as
+/// several UMP packets, so the app reassembles it. Sent in two halves.
+const std::vector<Packet> kLongIdentityHead{
+    {0x04, 0xF0, 0x7E, 0x7F}, {0x04, 0x06, 0x01, 0x00}, {0x04, 0x00, 0x00, 0x00}};
+const std::vector<Packet> kLongIdentityTail{
+    {0x04, 0x00, 0x00, 0x00}, {0x04, 0x00, 0x00, 0x00}, {0x05, 0xF7, 0x00, 0x00}};
+
+/// Two identical units (same name and ids) in slots 0 and 1, connected.
+void attach_twins() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint twin = endpoint("MI-TWIN", 1, 1, 0x1234, 0x0007);
+	deluge_host_usb_endpoint_attach(0, &twin);
+	deluge_host_usb_endpoint_attach(1, &twin);
+	playbackHandler.midiRoutine();
+	(void)take_endpoint(0);
+	(void)take_endpoint(1);
+}
+
+void detach_twins() {
+	deluge_host_usb_endpoint_detach(0);
+	deluge_host_usb_endpoint_detach(1);
+	playbackHandler.midiRoutine();
+}
+
+/// Whether hosted slot @p slot was sent one identity reply.
+uint8_t replied(uint8_t slot) {
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	return static_cast<uint8_t>(sysex_bytes(take_endpoint(slot)) == identity_reply());
+}
+
+// Two identical units are one device, but each connection reassembles its own SysEx: requests interleaved between them
+// both complete, and each is answered on the connection it came from.
+void leg_twin_sysex() {
+	attach_twins();
+	endpoint_in(0, kLongIdentityHead);
+	endpoint_in(1, kLongIdentityHead);
+	playbackHandler.midiRoutine();
+	endpoint_in(0, kLongIdentityTail);
+	endpoint_in(1, kLongIdentityTail);
+	const uint8_t first = replied(0);
+	check("TWIN-SYSEX", {static_cast<uint8_t>(hosted_device(0, 0) == hosted_device(1, 0)), first, replied(1)},
+	      {1, 1, 1});
+	detach_twins();
+}
+
+// One unit going mid-SysEx leaves the other's SysEx on the same port whole.
+void leg_twin_gone_mid_sysex() {
+	attach_twins();
+	endpoint_in(0, kLongIdentityHead);
+	endpoint_in(1, kLongIdentityHead);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	endpoint_in(1, kLongIdentityTail);
+	check("TWIN-GONE-MID-SYSEX", {replied(1)}, {1});
+	detach_twins();
+}
+
+// An MPE configuration received from one unit sets the port device's zones (saved, shown) and that connection's; the
+// other unit's connection keeps its own.
+void leg_mcm_snapshot() {
+	attach_twins();
+	MIDIDeviceManager::anyChangesToSave = false;
+	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels
+	endpoint_in(0, {{0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x06}, {0x0B, 0xB0, 0x06, 0x05}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::Device* device = hosted_device(0, 0);
+	const deluge::midi::GroupProtocol* other = connectedUSBMIDIDevices[0][1].group[0];
+	const deluge::midi::GroupProtocol* sender = connectedUSBMIDIDevices[0][0].group[0];
+	check(
+	    "MCM-SNAPSHOT",
+	    {static_cast<uint8_t>(device != nullptr ? device->group().zones(deluge::midi::Direction::In).lower_last_member()
+	                                            : 0xFF),
+	     static_cast<uint8_t>(MIDIDeviceManager::anyChangesToSave),
+	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
+	                                            : 0xFF),
+	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
+	    {5, 1, 5, 0});
+	if (device != nullptr) {
+		(void)device->group().set_zones(deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
+	}
+	detach_twins();
+}
+
+// A pitch bend range received from a hosted unit (RPN 0) reaches the port's saved state, which a track learned from the
+// port reads its bend range from.
+void leg_bend_snapshot() {
+	attach_twins();
+	// RPN 0 (pitch bend sensitivity) on channel 3: 48 semitones
+	endpoint_in(0, {{0x0B, 0xB2, 0x65, 0x00}, {0x0B, 0xB2, 0x64, 0x00}, {0x0B, 0xB2, 0x06, 0x30}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::Device* device = hosted_device(0, 0);
+	check("BEND-SNAPSHOT",
+	      {static_cast<uint8_t>(device != nullptr
+	                                ? device->group().expression(deluge::midi::Direction::In).channel_bend_range(2)
+	                                : 0xFF)},
+	      {48});
+	if (device != nullptr) {
+		device->group().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was
+	}
+	detach_twins();
+}
+
+// A Deluge JSON request queued from a unit that is then unplugged is never answered to whatever is plugged into its
+// slot next: its connection's state is gone with it.
+void leg_sysex_after_unplug() {
+	attach_twins();
+	const std::string_view json = R"({"ping":{}})";
+	Bytes request{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x04, 0x01};
+	request.insert(request.end(), json.begin(), json.end());
+	request.push_back(0xF7);
+	endpoint_in(0, sysex_packets(request, 0));
+	playbackHandler.midiRoutine(); // read and queued, not yet answered
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	const DelugeMidiEndpoint other = endpoint("MI-NEXT-IN-SLOT", 1, 1, 0x1234, 0x0008);
+	deluge_host_usb_endpoint_attach(0, &other);
+	playbackHandler.midiRoutine();
+	(void)take_endpoint(0);
+	smSysex::handleNextSysEx();
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	check("SYSEX-AFTER-UNPLUG", {static_cast<uint8_t>(take_endpoint(0).size())}, {0});
+	deluge_host_usb_endpoint_detach(0);
+	detach_twins();
+}
+
+// A global command saved to flash keeps only the device's USB ids, no port: read back, it hears every port of the
+// device.
+void leg_flash_any_port() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint two = endpoint("MI-FLASH", 2, 2, 0x1234, 0x0F1A);
+	deluge_host_usb_endpoint_attach(2, &two);
+	playbackHandler.midiRoutine();
+	const bool saved_differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+	MIDIDeviceManager::differentiatingInputsByDevice = true;
+	const std::array<uint8_t, 4> flash{0x34, 0x12, 0x1A, 0x0F}; // vendor and product ids, little-endian
+	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::PLAY, flash.data());
+	LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+	deluge::midi::Device* second = hosted_device(2, 1);
+	check("FLASH-ANY-PORT",
+	      {static_cast<uint8_t>(play.any_port), static_cast<uint8_t>(second != nullptr && play.equalsCable(second))},
+	      {1, 1});
+	play.clear();
+	MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating;
+	deluge_host_usb_endpoint_detach(2);
+	playbackHandler.midiRoutine();
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -587,7 +832,16 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_clock_receive,
                                leg_clock_song_position,
                                leg_sysex_id,
-                               leg_endpoint_read};
+                               leg_endpoint_read,
+                               leg_ports_split,
+                               leg_ports_past_4,
+                               leg_ports_replug_same,
+                               leg_twin_sysex,
+                               leg_twin_gone_mid_sysex,
+                               leg_mcm_snapshot,
+                               leg_flash_any_port,
+                               leg_bend_snapshot,
+                               leg_sysex_after_unplug};
 
 void run_tick() {
 	switch (g_stage) {

@@ -28,7 +28,7 @@ namespace deluge::bridge {
 using deluge::project::MidiCommand;
 using deluge::project::MidiDeviceRef;
 
-std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable) {
+std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable, bool any_port) {
 	using Port = MidiDeviceRef::Port;
 	if (&cable == &MIDIDeviceManager::dinMIDIPorts) {
 		return MidiDeviceRef{.port = Port::DIN};
@@ -45,8 +45,13 @@ std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable) {
 	if (cable.kind() != deluge::midi::DeviceKind::Hosted) {
 		return std::nullopt;
 	}
-	return MidiDeviceRef{
-	    .port = Port::HOSTED, .name = cable.name(), .vendor_id = cable.vendor_id(), .product_id = cable.product_id()};
+	// The endpoint's name, not the port's display name: a reference names the device, then its port
+	const deluge::midi::Endpoint* endpoint = cable.endpoint();
+	return MidiDeviceRef{.port = Port::HOSTED,
+	                     .name = endpoint != nullptr ? endpoint->name() : cable.name(),
+	                     .vendor_id = cable.vendor_id(),
+	                     .product_id = cable.product_id(),
+	                     .host_port = MIDIDeviceManager::savedHostPort(cable, any_port)};
 }
 
 deluge::midi::Device* find_cable(const MidiDeviceRef& device) {
@@ -63,17 +68,22 @@ deluge::midi::Device* find_cable(const MidiDeviceRef& device) {
 	case Port::HOSTED:
 		break;
 	}
-	// The order the device manager resolves a reference in: by name first, then by USB ids.
+	// The order the device manager resolves a reference in: the endpoint by name first, then by USB ids; then its port
+	const auto port_of = [&](const deluge::midi::Endpoint& endpoint) {
+		const bool named =
+		    device.host_port && *device.host_port >= 1 && *device.host_port <= deluge::project::kMaxHostPort;
+		return endpoint.ports()[named ? *device.host_port - 1 : 0];
+	};
 	if (!device.name.empty()) {
-		for (deluge::midi::Device* candidate : MIDIDeviceManager::hostedMIDIDevices) {
+		for (const deluge::midi::Endpoint* candidate : MIDIDeviceManager::hostedEndpoints) {
 			if (strcasecmp(candidate->name().c_str(), device.name.c_str()) == 0) {
-				return candidate;
+				return port_of(*candidate);
 			}
 		}
 	}
-	for (deluge::midi::Device* candidate : MIDIDeviceManager::hostedMIDIDevices) {
+	for (const deluge::midi::Endpoint* candidate : MIDIDeviceManager::hostedEndpoints) {
 		if (candidate->vendor_id() == device.vendor_id && candidate->product_id() == device.product_id) {
-			return candidate;
+			return port_of(*candidate);
 		}
 	}
 	return nullptr;
@@ -84,13 +94,15 @@ deluge::midi::Device* cable_for(const MidiDeviceRef& device) {
 		return cable;
 	}
 	std::string name = device.name;
-	return MIDIDeviceManager::getOrCreateHostedMIDIDeviceFromDetails(&name, device.vendor_id, device.product_id);
+	return MIDIDeviceManager::getOrCreateHostedPortFromDetails(&name, device.vendor_id, device.product_id,
+	                                                           device.host_port);
 }
 
 LearnedMIDI field_of(const MidiCommand& command) {
 	LearnedMIDI learned = learned_of(command);
 	if (command.device) {
 		learned.cable = cable_for(*command.device);
+		learned.any_port = any_port_of(*command.device);
 	}
 	return learned;
 }
@@ -100,13 +112,14 @@ LearnedMIDI learned_of(const MidiCommand& command) {
 	learned.channelOrZone = command.channel_or_zone;
 	learned.noteOrCC = command.note_or_cc;
 	learned.cable = command.device ? find_cable(*command.device) : nullptr;
+	learned.any_port = command.device && any_port_of(*command.device);
 	return learned;
 }
 
 MidiCommand command_of(const LearnedMIDI& learned) {
 	MidiCommand command{.channel_or_zone = learned.channelOrZone, .note_or_cc = learned.noteOrCC};
 	if (learned.cable != nullptr) {
-		command.device = reference_of(*learned.cable);
+		command.device = reference_of(*learned.cable, learned.any_port);
 	}
 	return command;
 }
@@ -118,7 +131,8 @@ bool matches(const MidiCommand& command, deluge::midi::Device& from, int32_t cha
 	if (!MIDIDeviceManager::differentiatingInputsByDevice || !command.device) {
 		return true;
 	}
-	return find_cable(*command.device) == &from;
+	const deluge::midi::Device* cable = find_cable(*command.device);
+	return cable != nullptr && deluge::midi::matches_input(cable, any_port_of(*command.device), from);
 }
 
 void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRef& device) {
@@ -139,6 +153,9 @@ void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRe
 		writer.writeAttribute("name", device.name.c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id, 4);
 		writer.writeAttributeHex("productId", device.product_id, 4);
+		if (device.host_port) {
+			writer.writeAttribute("hostPort", *device.host_port);
+		}
 		break;
 	}
 	writer.closeTag();

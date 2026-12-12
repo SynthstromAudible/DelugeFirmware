@@ -38,6 +38,7 @@ void store(::LearnedMIDI& learned, const std::optional<LearnedBinding>& binding)
 		}
 	}
 	learned.cable = cable;
+	learned.any_port = false; // learned from this cable
 	learned.channelOrZone = binding->channel_or_zone.value_or(MIDI_CHANNEL_NONE);
 	learned.noteOrCC = binding->note_or_cc.value_or(project::MidiCommand::kNone);
 }

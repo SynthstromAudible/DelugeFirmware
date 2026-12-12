@@ -466,8 +466,8 @@ struct Cables {
 Cables& cables() {
 	static Cables instance;
 	static const bool registered = [] {
-		MIDIDeviceManager::hostedMIDIDevices.push_back(&instance.a);
-		MIDIDeviceManager::hostedMIDIDevices.push_back(&instance.b);
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.a.own_endpoint);
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.b.own_endpoint);
 		return true;
 	}();
 	(void)registered;
@@ -1447,7 +1447,7 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 
 	it("saves a hosted cable as its own name and ids", _ {
 		SpecCable cable{"KEYS"};
-		cable.set_identity(cable.name(), 0x1234, 0x5678);
+		cable.own_endpoint.set_identity(cable.name(), 0x1234, 0x5678);
 		LearnedMIDI learned;
 		learned.cable = &cable;
 		const deluge::project::MidiCommand command = deluge::bridge::command_of(learned);

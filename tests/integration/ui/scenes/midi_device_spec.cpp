@@ -74,9 +74,12 @@
 #include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -618,6 +621,57 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		expect(midi.write(a, *s)).to_be_true();
 		expect(int(f.a->group().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(9);
 		expect(f.a->sent().empty()).to_be_true();
+	});
+
+	it("lists each port of a multi-port device as its own row, in order, each with its own settings", _ {
+		select_language();
+		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		std::string two_name = "MDS-TWO";
+		std::string one_name = "MDS-ONE";
+		deluge::midi::Endpoint* two = MIDIDeviceManager::getOrCreateHostedEndpoint(&two_name, 0x1209, 0x7701);
+		deluge::midi::Endpoint* one = MIDIDeviceManager::getOrCreateHostedEndpoint(&one_name, 0x1209, 0x7702);
+		expect(two).not_().to_be_null();
+		expect(one).not_().to_be_null();
+		if (two == nullptr || one == nullptr) {
+			return;
+		}
+		deluge::midi::Device* first = MIDIDeviceManager::getOrCreateHostedPort(*two, 0);
+		deluge::midi::Device* second = MIDIDeviceManager::getOrCreateHostedPort(*two, 1);
+		deluge::midi::Device* only = MIDIDeviceManager::getOrCreateHostedPort(*one, 0);
+		expect(first).not_().to_be_null();
+		expect(second).not_().to_be_null();
+		expect(only).not_().to_be_null();
+		if (first == nullptr || second == nullptr || only == nullptr) {
+			return;
+		}
+		// Connected, as a unit plugged into a slot is: the list shows connected devices only
+		for (deluge::midi::Device* port : {first, second, only}) {
+			port->connection().slots = 1;
+		}
+		const std::span<const deluge::midi::DeviceId> rows = midi.connected();
+		const std::vector<deluge::midi::DeviceId> listed(rows.begin(), rows.end());
+		const auto at = [&](const deluge::midi::Device& d) {
+			return std::ranges::find(listed, deluge::midi::id_of(d)) - listed.begin();
+		};
+		expect(at(*second) - at(*first)).to_equal(std::ptrdiff_t{1}); // port 2 straight after port 1
+		expect(std::string{midi.name(deluge::midi::id_of(*first))}).to_equal(std::string{"MDS-TWO 1"});
+		expect(std::string{midi.name(deluge::midi::id_of(*second))}).to_equal(std::string{"MDS-TWO 2"});
+		expect(std::string{midi.name(deluge::midi::id_of(*only))}).to_equal(std::string{"MDS-ONE"});
+
+		// Port 2's clock off leaves port 1's on
+		std::optional<bind::MidiDeviceSettings> s = midi.settings(deluge::midi::id_of(*second));
+		expect(s.has_value()).to_be_true();
+		if (s) {
+			s->send_clock = false;
+			expect(midi.write(deluge::midi::id_of(*second), *s)).to_be_true();
+		}
+		expect(second->settings().send_clock).to_be_false();
+		expect(first->settings().send_clock).to_be_true();
+
+		second->settings().send_clock = true;
+		for (deluge::midi::Device* port : {first, second, only}) {
+			port->connection().slots = 0;
+		}
 	});
 
 	it("recounts the smallest zones on any zone change, and marks the devices on any change", _ {

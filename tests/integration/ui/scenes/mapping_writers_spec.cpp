@@ -142,7 +142,7 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 SpecCable& renamedController() {
 	static SpecCable cable{"MW", 0x9999, 0x8888};
 	static const bool registered = [] {
-		MIDIDeviceManager::hostedMIDIDevices.push_back(&cable);
+		MIDIDeviceManager::hostedEndpoints.push_back(&cable.own_endpoint);
 		return true;
 	}();
 	(void)registered;
