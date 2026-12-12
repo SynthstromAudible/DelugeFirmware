@@ -30,7 +30,7 @@ namespace deluge::players {
 
 namespace {
 
-/// Step slot @p s of @p set at @p advance's position, as AutoParam::processCurrentPos stepped its lane: the published
+/// Step slot @p s of @p set at @p advance's position, as AutoParam::processCurrentPos steps its lane: the published
 /// lane, or while recording its working copy with the drift-back written into it, the stray trailing node erased.
 void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	ParamCollection& collection = *set.source().collection();
