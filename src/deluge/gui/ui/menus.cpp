@@ -81,6 +81,8 @@
 #include "gui/menu_item/firmware/version.h"
 #include "gui/menu_item/flash/status.h"
 #include "gui/menu_item/fx/clipping.h"
+#include "gui/menu_item/fx/distortion_mode.h"
+#include "gui/menu_item/fx/saturation.h"
 #include "gui/menu_item/gate/mode.h"
 #include "gui/menu_item/gate/off_time.h"
 #include "gui/menu_item/gate/selection.h"
@@ -709,7 +711,9 @@ HorizontalMenu routingHorizontal{STRING_FOR_FILTER_ROUTE, {&filterRoutingMenu}};
 HorizontalMenuGroup filtersMenuGroup{{&lpfMenu, &hpfMenu, &routingHorizontal}};
 
 // FX ----------------------------------------------------------------------------------------
+fx::DistortionModeSelection distortionModeMenu{STRING_FOR_TYPE};
 fx::Clipping clippingMenu{STRING_FOR_SATURATION};
+fx::Saturation saturationMenu{STRING_FOR_SATURATION, params::UNPATCHED_SATURATION, RenderingStyle::BAR};
 UnpatchedParam srrMenu{STRING_FOR_DECIMATION, params::UNPATCHED_SAMPLE_RATE_REDUCTION, RenderingStyle::BAR};
 UnpatchedParam bitcrushMenu{STRING_FOR_BITCRUSH, params::UNPATCHED_BITCRUSHING, RenderingStyle::BAR};
 patched_param::Integer foldMenu{STRING_FOR_WAVEFOLD, STRING_FOR_WAVEFOLD, params::LOCAL_FOLD, RenderingStyle::BAR};
@@ -717,7 +721,9 @@ patched_param::Integer foldMenu{STRING_FOR_WAVEFOLD, STRING_FOR_WAVEFOLD, params
 HorizontalMenu soundDistortionMenu{
     STRING_FOR_DISTORTION,
     {
+        &distortionModeMenu,
         &clippingMenu,
+        &saturationMenu,
         &bitcrushMenu,
         &srrMenu,
         &foldMenu,
@@ -907,6 +913,7 @@ submenu::ModFxHorizontalMenu globalModFXMenu{
 HorizontalMenu globalDistortionMenu{
     STRING_FOR_DISTORTION,
     {
+        &distortionModeMenu,
         &srrMenu,
         &bitcrushMenu,
     },
@@ -975,7 +982,9 @@ HorizontalMenu audioClipMasterMenu{
 HorizontalMenu audioClipDistortionMenu{
     STRING_FOR_DISTORTION,
     {
+        &distortionModeMenu,
         &clippingMenu,
+        &saturationMenu,
         &bitcrushMenu,
         &srrMenu,
     },
@@ -2031,7 +2040,7 @@ MenuItem* paramShortcutsForSounds[][kDisplayHeight] = {
     {&source1VolumeMenu,		&source1TransposeMenu,		&osc1TypeMenu,					&osc1PulseWidthMenu,			&osc1PhaseMenu,			&source1FeedbackMenu,		&source1WaveIndexMenu,			&oscSyncMenu                       },
     {&modulator0Volume,		&modulator0TransposeMenu,	&modulator0WarpTypeMenu,        comingSoonMenu,                 &modulator0PhaseMenu,	&modulator0FeedbackMenu,	comingSoonMenu,					&sequenceDirectionMenu             },
     {&modulator1Volume,		&modulator1TransposeMenu,	&modulator1WarpTypeMenu,        comingSoonMenu,                 &modulator1PhaseMenu,	&modulator1FeedbackMenu,	&modulatorDestMenu,				&stutterRateMenu                   },
-    {&volumeMenu,			&masterTransposeMenu,		&vibratoMenu,                   &panMenu,                       &synthModeMenu,			&srrMenu,					&bitcrushMenu,					&clippingMenu                      },
+    {&volumeMenu,			&masterTransposeMenu,		&vibratoMenu,                   &panMenu,                       &synthModeMenu,			&srrMenu,					&bitcrushMenu,					&saturationMenu                    },
     {&portaMenu,				&polyphonyMenu,				&priorityMenu,                  &unisonDetuneMenu,              &numUnisonMenu,			&threshold,					nullptr,						&foldMenu                          },
     {&env1ReleaseMenu,		&env1SustainMenu,			&env1DecayMenu,                 &env1AttackMenu,                &lpfMorphMenu,			&lpfModeMenu,				&lpfResMenu,					&lpfFreqMenu                       },
     {&env2ReleaseMenu,		&env2SustainMenu,			&env2DecayMenu,                 &env2AttackMenu,                &hpfMorphMenu,			&hpfModeMenu,				&hpfResMenu,					&hpfFreqMenu                       },
@@ -2069,7 +2078,7 @@ MenuItem* paramShortcutsForAudioClips[kDisplayWidth][kDisplayHeight] = {
     {nullptr,                 &audioClipTransposeMenu, nullptr,                    nullptr,                     nullptr,              nullptr,            nullptr,                  nullptr                            },
     {nullptr,                 nullptr,                 nullptr,                    nullptr,                     nullptr,              nullptr,            nullptr,                  nullptr                            },
     {nullptr,                 nullptr,                 nullptr,                    nullptr,                     nullptr,              nullptr,            nullptr,                  &stutterRateMenu                   },
-    {&globalLevelMenu,        &audioClipTransposeMenu, nullptr,                    &globalPanMenu,              nullptr,              &srrMenu,           &bitcrushMenu,            &clippingMenu                      },
+    {&globalLevelMenu,        &audioClipTransposeMenu, nullptr,                    &globalPanMenu,              nullptr,              &srrMenu,           &bitcrushMenu,            &saturationMenu                    },
     {nullptr,                 nullptr,                 &priorityMenu,              nullptr,                     nullptr,              &threshold,         nullptr,                  comingSoonMenu                     },
     {nullptr,                 nullptr,                 nullptr,                    &audioClipAttackMenu,        &globalLPFMorphMenu,  &lpfModeMenu,       &globalLPFResMenu,        &globalLPFFreqMenu                 },
     {nullptr,                 nullptr,                 nullptr,                    &audioClipAttackMenu,        &globalHPFMorphMenu,  &hpfModeMenu,       &globalHPFResMenu,        &globalHPFFreqMenu                 },
@@ -2168,6 +2177,10 @@ void setCvNumberForTitle(int32_t num)
     cvSubmenu.format(num);
     cvVoltsMenu.format(num);
     cvTransposeMenu.format(num);
+}
+
+MenuItem* legacyShortcutFallback(const MenuItem* item) {
+    return (item == &saturationMenu) ? &clippingMenu : nullptr;
 }
 
 } // namespace deluge::gui

@@ -71,6 +71,22 @@ PLACE_INTERNAL_FRUNK int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES]
 
 namespace {
 
+/// The smooth saturation (dsp/smooth_distortion.h), in place on a voice's buffer of `channels` interleaved,
+/// Not inlined to keep it out of Voice::render's register pressure
+[[gnu::noinline]] void saturateSmoothly(const Sound& sound, int32_t* buffer, size_t frames, size_t channels,
+                                        bool withAmplitude, int32_t amplitude, int32_t increment) {
+	namespace saturation = dsp::smooth::saturation;
+	const saturation::Coefficients from = sound.saturationRamp.from();
+	const saturation::Coefficients to = sound.saturationRamp.to();
+	if (withAmplitude) {
+		saturation::process<true>(buffer, frames, channels, from, to, static_cast<float>(amplitude) * 0x1p-31f,
+		                          static_cast<float>(increment) * 0x1p-31f);
+	}
+	else {
+		saturation::process<false>(buffer, frames, channels, from, to);
+	}
+}
+
 /// Voice::render's output loop with a lowpass gate in it (dsp/filter/lpg.h), mono: per sample the gate's two stages,
 /// the level ramp (the gate's level) and the add into the sound's buffer, mono, stereo or panned. The variant is picked
 /// here once per block rather than tested a sample. (A sound that clips runs the gate in place instead, and then its
@@ -436,6 +452,7 @@ activenessDetermined:
 	}
 
 	previouslyIgnoredNoteOff = false;
+	sustainDeferredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
 	filterGainLastTime = 0;
 
@@ -685,6 +702,7 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 }
 
 void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage) {
+	sustainDeferredNoteOff = false;
 
 	for (int32_t s = 0; s < kNumSources; s++) {
 		guides[s].noteOffReceived = true;
@@ -1696,6 +1714,7 @@ skipUnisonPart: { } break; }
 		break;
 	}
 
+	const Sound::VoiceSaturation saturation = sound.voiceSaturation;
 	if (didStereoTempBuffer) {
 		int32_t* const oscBufferEnd = oscBuffer + (numSamples << 1);
 		// fold
@@ -1710,7 +1729,7 @@ skipUnisonPart: { } break; }
 		bool lpgDone = false;
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
-			if (!sound.clippingAmount) {
+			if (saturation == Sound::VoiceSaturation::OFF) {
 				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
 				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
 				renderLPGStereo(oscBuffer, oscBufferEnd, reinterpret_cast<StereoSample*>(soundBuffer), lpg, level,
@@ -1725,8 +1744,14 @@ skipUnisonPart: { } break; }
 
 		if (lpgDone) {}
 
-		// No clipping
-		else if (!sound.clippingAmount) {
+		// No clipping, or the smooth saturation, which runs in place first, the VCA with it
+		else if (saturation != Sound::VoiceSaturation::LEGACY) {
+			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+			if (saturation == Sound::VoiceSaturation::SMOOTH) {
+				saturateSmoothly(sound, oscBuffer, numSamples, 2, applyAmplitude, overallOscAmplitudeLastTime,
+				                 overallOscillatorAmplitudeIncrement);
+				applyAmplitude = false;
+			}
 
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			StereoSample* __restrict__ outputSample = (StereoSample*)soundBuffer;
@@ -1737,7 +1762,7 @@ skipUnisonPart: { } break; }
 				int32_t outputSampleR = *(oscBufferPos++);
 
 				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
-				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
+				if (applyAmplitude) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
 				}
@@ -1814,7 +1839,7 @@ skipUnisonPart: { } break; }
 		bool lpgDone = false;
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
-			if (!sound.clippingAmount) {
+			if (saturation == Sound::VoiceSaturation::OFF) {
 				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
 				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
 				renderLPGMono(oscBuffer, oscBufferEnd, soundBuffer, lpg, level, increment, soundRenderingInStereo,
@@ -1829,8 +1854,15 @@ skipUnisonPart: { } break; }
 
 		if (lpgDone) {}
 
-		// No clipping
-		else if (!sound.clippingAmount) {
+		// No clipping, or the smooth saturation, which runs in place first, the VCA with it
+		else if (saturation != Sound::VoiceSaturation::LEGACY) {
+			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+			if (saturation == Sound::VoiceSaturation::SMOOTH) {
+				saturateSmoothly(sound, oscBuffer, numSamples, 1, applyAmplitude, overallOscAmplitudeLastTime,
+				                 overallOscillatorAmplitudeIncrement);
+				applyAmplitude = false;
+			}
+
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			int32_t* __restrict__ outputSample = soundBuffer;
 			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
@@ -1838,7 +1870,7 @@ skipUnisonPart: { } break; }
 			do {
 				int32_t output = *oscBufferPos;
 
-				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
+				if (applyAmplitude) {
 					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
 					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
 				}

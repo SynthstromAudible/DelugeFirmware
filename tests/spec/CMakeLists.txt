@@ -15,6 +15,7 @@ add_library(deluge_spec STATIC
 ../../src/deluge/hid/display/rainfall.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
 ../../src/dsp/fixed/osc/analog/part.cpp
+../../src/deluge/dsp/trio/trio_fx.cpp
 ../32bit_unit_tests/mocks/mock_display.cpp
 ../32bit_unit_tests/mocks/mock_print.cpp
 )
@@ -59,11 +60,13 @@ target_link_libraries(all_specs PUBLIC deluge_spec)
 # must agree to the bit. So both get the float arithmetic the Deluge has: single precision, every step rounded, a
 # multiply and an add never fused. A 32-bit x86 build otherwise does its float maths on the x87, at extended precision,
 # rounded only wherever a value happens to be stored.
+# smooth_distortion_spec needs the same: it checks a stereo frame's two samples come out alike, lane for lane.
 set(va_float_options -ffp-contract=off)
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
   list(APPEND va_float_options -msse2 -mfpmath=sse)
 endif ()
-set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp ../../src/dsp/fixed/osc/analog/part.cpp
+set_source_files_properties(va_part_spec.cpp va_glue_spec.cpp smooth_distortion_spec.cpp
+  ../../src/dsp/fixed/osc/analog/part.cpp
   PROPERTIES COMPILE_OPTIONS "${va_float_options}"
 )
 

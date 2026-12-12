@@ -2384,6 +2384,7 @@ skipInstance:
 
 	AudioEngine::logAction("aaa4.2");
 
+	resolveLoadedDistortionModes();
 	setupPatchingForAllParamManagers();
 	AudioEngine::logAction("aaa4.3");
 
@@ -3900,6 +3901,65 @@ void Song::setupPatchingForAllParamManagers() {
 		AudioEngine::logAction("aaa4.26");
 		((Instrument*)instrumentClip->output)->setupPatching(modelStackWithTimelineCounter);
 		AudioEngine::logAction("aaa4.27");
+	}
+}
+
+void Song::resolveLoadedDistortionModes(ModControllableAudio* only) {
+	// The backed up ParamManagers: instruments without a Clip, and a preset just read
+	for (int32_t i = 0; i < backedUpParamManagers.getNumElements(); i++) {
+		auto* backedUp = static_cast<BackedUpParamManager*>(backedUpParamManagers.getElementAddress(i));
+		if (only == nullptr || backedUp->modControllable == only) {
+			backedUp->modControllable->resolveLoadedDistortionMode(&backedUp->paramManager);
+		}
+	}
+	if (only != nullptr) {
+		only->resolveLoadedDistortionMode(nullptr); // its clippingAmount and learned knobs, whatever was backed up
+		return;
+	}
+
+	globalEffectable.resolveLoadedDistortionMode(&paramManager);
+
+	auto audioOf = [](Output* output) -> ModControllableAudio* {
+		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::AUDIO) {
+			return nullptr;
+		}
+		return static_cast<ModControllableAudio*>(output->toModControllable());
+	};
+
+	// Each Clip's ParamManager, and in a kit's Clips each row's
+	for (Clip* clip : AllClips::everywhere(this)) {
+		ModControllableAudio* modControllable = audioOf(clip->output);
+		if (modControllable == nullptr) {
+			continue;
+		}
+		modControllable->resolveLoadedDistortionMode(&clip->paramManager);
+		if (clip->output->type == OutputType::KIT) {
+			auto* instrumentClip = static_cast<InstrumentClip*>(clip);
+			for (int32_t i = 0; i < instrumentClip->noteRows.getNumElements(); i++) {
+				NoteRow* noteRow = instrumentClip->noteRows.getElement(i);
+				if (noteRow->drum != nullptr && noteRow->drum->type == DrumType::SOUND) {
+					static_cast<SoundDrum*>(noteRow->drum)->resolveLoadedDistortionMode(&noteRow->paramManager);
+				}
+			}
+		}
+	}
+
+	// And each one's clippingAmount and learned knobs, whatever ParamManagers it has
+	for (Output* list : {firstOutput, static_cast<Output*>(firstHibernatingInstrument)}) {
+		for (Output* output = list; output != nullptr; output = output->next) {
+			ModControllableAudio* modControllable = audioOf(output);
+			if (modControllable == nullptr) {
+				continue;
+			}
+			modControllable->resolveLoadedDistortionMode(nullptr);
+			if (output->type == OutputType::KIT) {
+				for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+					if (drum->type == DrumType::SOUND) {
+						static_cast<SoundDrum*>(drum)->resolveLoadedDistortionMode(nullptr);
+					}
+				}
+			}
+		}
 	}
 }
 

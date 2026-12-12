@@ -732,8 +732,9 @@ void GlobalEffectable::ensureModFXParamIsValid() {
 			}
 		}
 		else if (currentModFXParam == ModFXParam::OFFSET) {
-			if (modFXType_ != ModFXType::CHORUS && modFXType_ != ModFXType::CHORUS_STEREO
-			    && modFXType_ != ModFXType::GRAIN) {
+			// The types the offset menu (menu_item/mod_fx/offset.h) is relevant to
+			if (!util::one_of(modFXType_, {ModFXType::CHORUS, ModFXType::CHORUS_STEREO, ModFXType::GRAIN,
+			                               ModFXType::WARBLE, ModFXType::DIMENSION, ModFXType::TRIO})) {
 				goto ohNo;
 			}
 		}
@@ -1120,12 +1121,15 @@ ModFXType GlobalEffectable::getActiveModFXType(ParamManager* paramManager) {
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 
-	if ((currentModFXParam == ModFXParam::DEPTH
-	     && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_DEPTH) == -2147483648)
-	    || (currentModFXParam == ModFXParam::FEEDBACK
-	        && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_FEEDBACK) == -2147483648)
-	    || (currentModFXParam == ModFXParam::OFFSET
-	        && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_OFFSET) == -2147483648)) {
+	// The gold knob turned right down switches the effect off - but not the trio's: each of its knobs at 0 (no
+	// movement, no spread, the broadest bands) is still the trio
+	if (modFXTypeNow != ModFXType::TRIO
+	    && ((currentModFXParam == ModFXParam::DEPTH
+	         && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_DEPTH) == -2147483648)
+	        || (currentModFXParam == ModFXParam::FEEDBACK
+	            && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_FEEDBACK) == -2147483648)
+	        || (currentModFXParam == ModFXParam::OFFSET
+	            && unpatchedParams->getValue(params::UNPATCHED_MOD_FX_OFFSET) == -2147483648))) {
 		modFXTypeNow = ModFXType::NONE;
 	}
 	return modFXTypeNow;
@@ -1181,15 +1185,25 @@ void GlobalEffectable::processFXForGlobalEffectable(std::span<StereoSample> buff
 	                                ModFXType::DIMENSION})) {
 		modfx.setupBuffer();
 		disableGrain();
+		disableTrio();
 	}
 	else if (modFXTypeNow == ModFXType::GRAIN) {
 		if (anySoundComingIn && !grainFX) {
 			enableGrain();
 		}
+		disableTrio();
+	}
+	else if (modFXTypeNow == ModFXType::TRIO) {
+		if (anySoundComingIn && !trioFX) {
+			enableTrio();
+		}
+		modfx.disableBuffer();
+		disableGrain();
 	}
 	else {
 		modfx.disableBuffer();
 		disableGrain();
+		disableTrio();
 	}
 
 	processFX(buffer, modFXTypeNow, modFXRate, modFXDepth, delayWorkingState, postFXVolume, paramManager,
@@ -1210,6 +1224,7 @@ deluge::vector<std::string_view> getModNames() {
 	    l10n::getView(STRING_FOR_WARBLE),
 	    l10n::getView(STRING_FOR_DIMENSION), //<
 	    l10n::getView(STRING_FOR_GRAIN),     //<
+	    l10n::getView(STRING_FOR_TRIO),      //<
 	};
 }
 
@@ -1226,6 +1241,19 @@ const char* getParamName(ModFXType type, ModFXParam param, bool shortName) {
 			return l10n::get(shortName ? STRING_FOR_GRAIN_RANDOMNESS_SHORT : STRING_FOR_GRAIN_RANDOMNESS);
 		case ModFXParam::OFFSET:
 			return l10n::get(shortName ? STRING_FOR_GRAIN_DENSITY_SHORT : STRING_FOR_GRAIN_DENSITY);
+		default:
+			return l10n::get(STRING_FOR_NONE);
+		}
+	}
+
+	case ModFXType::TRIO: {
+		switch (param) {
+		case ModFXParam::DEPTH:
+			return l10n::get(STRING_FOR_TRIO_SPREAD);
+		case ModFXParam::FEEDBACK:
+			return l10n::get(shortName ? STRING_FOR_TRIO_RESONANCE_SHORT : STRING_FOR_RESONANCE);
+		case ModFXParam::OFFSET:
+			return l10n::get(shortName ? STRING_FOR_TRIO_MOVEMENT_SHORT : STRING_FOR_TRIO_MOVEMENT);
 		default:
 			return l10n::get(STRING_FOR_NONE);
 		}
@@ -1264,8 +1292,19 @@ const char* modFXToString(ModFXType type) {
 		return l10n::get(STRING_FOR_GRAIN);
 	case ModFXType::WARBLE:
 		return l10n::get(STRING_FOR_WARBLE);
+	case ModFXType::TRIO:
+		return l10n::get(STRING_FOR_TRIO);
 	default:
 		return l10n::get(STRING_FOR_DISABLED);
 	}
+}
+
+const char* getRateName(ModFXType type, bool shortName) {
+	using enum deluge::l10n::String;
+	using namespace deluge;
+	if (type == ModFXType::TRIO) {
+		return l10n::get(shortName ? STRING_FOR_TRIO_FREQUENCY_SHORT : STRING_FOR_FREQUENCY);
+	}
+	return nullptr;
 }
 } // namespace modfx

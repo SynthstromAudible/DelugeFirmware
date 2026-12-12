@@ -26,9 +26,15 @@
 
 namespace deluge::gui::menu_item::fx {
 
+/// The legacy saturation, in 15 steps (ModControllableAudio::clippingAmount), for whatever runs the legacy
+/// distortions. The smooth saturation is Saturation
 class Clipping final : public IntegerWithOff {
 public:
 	using IntegerWithOff::IntegerWithOff;
+
+	[[nodiscard]] bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
+		return modControllable == nullptr || !modControllable->smoothDistortion();
+	}
 
 	void readCurrentValue() override { this->setValue(soundEditor.currentModControllable->clippingAmount); }
 	bool usesAffectEntire() override { return true; }

@@ -19,8 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/granular/GranularProcessor.h"
+#include "deluge/dsp/trio/trio_fx.h"
 #include "dsp/compressor/rms_feedback.h"
 #include "dsp/delay/delay.h"
+#include "dsp/smooth_distortion.h"
 #include "dsp/stereo_sample.h"
 #include "hid/button.h"
 #include "model/fx/stutterer.h"
@@ -44,6 +46,14 @@ class Serializer;
 class Serializer;
 class Deserializer;
 
+/// Which saturation, bitcrush and decimation a sound, kit, audio clip or song runs
+enum class DistortionMode : uint8_t {
+	/// The original ones: saturation in 15 steps (clippingAmount), bitcrush in 8, decimation interpolating
+	LEGACY,
+	/// dsp/smooth_distortion.h: all three continuous, saturation a param (UNPATCHED_SATURATION)
+	SMOOTH,
+};
+
 class ModControllableAudio : public ModControllable {
 public:
 	ModControllableAudio();
@@ -58,7 +68,12 @@ public:
 	void writeTagsToFile(Serializer& writer);
 	virtual Error readTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                              int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
-	void processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume, ParamManager* paramManager);
+	/// @param unit The q31 level normal signals peak at here, for the smooth bitcrush's floor (kSoundUnit for a sound,
+	/// kClipUnit for a kit, audio clip or the song)
+	void processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume, ParamManager* paramManager,
+	                              float unit);
+	/// processSRRAndBitcrushing() for DistortionMode::SMOOTH
+	void processSmoothBitcrushingAndDecimation(std::span<StereoSample> buffer, ParamManager* paramManager, float unit);
 	static void writeParamAttributesToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
 	                                       int32_t* valuesForOverride = nullptr);
 	static void writeParamTagsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
@@ -107,7 +122,25 @@ public:
 	StutterConfig stutterConfig;
 
 	bool sampleRateReductionOnLastTime;
-	uint8_t clippingAmount; // Song probably doesn't currently use this?
+	uint8_t clippingAmount; // The legacy saturation, 0 to 15. Song probably doesn't currently use this?
+	/// SMOOTH for anything new. A file from before there was a choice loads as LEGACY if it uses any of the three, so
+	/// it sounds as it did (resolveLoadedDistortionMode())
+	DistortionMode distortionMode = DistortionMode::SMOOTH;
+	/// Whether distortionMode was read from the file, so resolveLoadedDistortionMode() leaves it as it is
+	bool distortionModeInFile = false;
+	[[nodiscard]] bool smoothDistortion() const { return distortionMode == DistortionMode::SMOOTH; }
+	/// After reading a file, once for each ParamManager that goes with this: if the file didn't say which mode and
+	/// any of saturation, bitcrush or decimation is in use (on, automated or MIDI learned), LEGACY
+	void resolveLoadedDistortionMode(ParamManager* paramManager);
+	/// Whether any of the legacy saturation, bitcrush or decimation is in use here, with this ParamManager (or none)
+	bool usesLegacyDistortion(ParamManager* paramManager);
+	/// The smooth saturation's drive as it ramps from one render to the next. A Sound's voices share their Sound's
+	deluge::dsp::smooth::saturation::Ramp saturationRamp;
+
+	/// The q31 levels normal signals peak at, for a sound and for a kit, audio clip or the song: where the smooth
+	/// saturation's knee and the smooth bitcrush's floor sit
+	static constexpr float kSoundUnit = 67108864.f; // 2^26
+	static constexpr float kClipUnit = 268435456.f; // 2^28
 	FilterMode lpfMode;
 	FilterMode hpfMode;
 	FilterRoute filterRoute;
@@ -117,6 +150,7 @@ public:
 	ModFXProcessor modfx{};
 	RMSFeedbackCompressor compressor;
 	GranularProcessor* grainFX{nullptr};
+	TrioFX* trioFX{nullptr}; ///< Allocated while the mod FX is the trio.
 
 	uint32_t lowSampleRatePos{};
 	uint32_t highSampleRatePos{};
@@ -168,6 +202,11 @@ protected:
 	// returns whether it succeeded
 	bool enableGrain();
 	void disableGrain();
+	/// Allocates the trio if it has none, else resets it (a trio chosen again starts quiet). @return false if out of
+	/// memory, which leaves the mod FX dry (the input passes through) until processFX can allocate it.
+	bool enableTrio();
+	/// Frees the trio.
+	void disableTrio();
 
 private:
 	void doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount, int32_t trebleAmount);

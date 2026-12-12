@@ -375,14 +375,25 @@ bool Sound::setModFXType(ModFXType newType) {
 	                           ModFXType::DIMENSION})) {
 		modfx.setupBuffer();
 		disableGrain();
+		disableTrio();
 	}
 	else if (newType == ModFXType::GRAIN) {
 		enableGrain();
 		modfx.disableBuffer();
+		disableTrio();
+	}
+	else if (newType == ModFXType::TRIO) {
+		const bool allocated = enableTrio();
+		modfx.disableBuffer();
+		disableGrain();
+		// Out of memory: still the trio (processFX tries again while sound comes in), but say so
+		modFXType_ = newType;
+		return allocated;
 	}
 	else {
 		modfx.disableBuffer();
 		disableGrain();
+		disableTrio();
 	}
 
 	modFXType_ = newType;
@@ -1997,6 +2008,13 @@ void Sound::noteOffPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t
 		if ((voice->noteCodeAfterArpeggiation == noteCode || noteCode == ALL_NOTES_OFF)
 		    && voice->envelopes[0].state < EnvelopeStage::RELEASE) { // Don't bother if it's already "releasing"
 
+			// MIDI sustain applies only to internal synth voices. ALL_NOTES_OFF (transport stop / panic)
+			// must still release voices, even while the pedal is held.
+			if (!isDrum() && sustainPedalDown && noteCode != ALL_NOTES_OFF) {
+				voice->sustainDeferredNoteOff = true;
+				continue;
+			}
+
 			// If we have actual arpeggiation, just switch off.
 			if ((arpSettings != nullptr) && arpSettings->mode != ArpMode::OFF) {
 				goto justSwitchOff;
@@ -2639,6 +2657,17 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		analogBlock = virtualAnalogBlock(*this);
 	}
 
+	// Which saturation the voices run. The smooth one's ramp is updated even with no voices, so the next voice doesn't
+	// ramp from a drive long gone
+	if (!smoothDistortion()) {
+		voiceSaturation = clippingAmount ? VoiceSaturation::LEGACY : VoiceSaturation::OFF;
+	}
+	else {
+		const int32_t drive = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SATURATION);
+		const bool on = saturationRamp.update(drive, kSoundUnit);
+		voiceSaturation = on ? VoiceSaturation::SMOOTH : VoiceSaturation::OFF;
+	}
+
 	if (!voices_.empty()) {
 
 		// Very often, we'll just apply panning here at the Sound level rather than the Voice level
@@ -2738,7 +2767,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	int32_t modFXDepth = paramFinalValues[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL];
 	int32_t modFXRate = paramFinalValues[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL];
 
-	processSRRAndBitcrushing(sound_stereo, &postFXVolume, paramManager);
+	processSRRAndBitcrushing(sound_stereo, &postFXVolume, paramManager, kSoundUnit);
 	processFX(sound_stereo, modFXType_, modFXRate, modFXDepth, delayWorkingState, &postFXVolume, paramManager,
 	          !voices_.empty(), reverbSendAmount >> 1);
 	processStutter(sound_stereo, paramManager);

@@ -142,7 +142,15 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 	compressor.setThreshold(compThreshold);
 
 	// Render saturation
-	if (clippingAmount != 0u) {
+	if (smoothDistortion()) {
+		const int32_t drive = unpatchedParams->getValue(params::UNPATCHED_SATURATION);
+		if (saturationRamp.update(drive, kClipUnit)) {
+			auto* samples = reinterpret_cast<int32_t*>(global_effectable_audio.data());
+			deluge::dsp::smooth::saturation::process<false>(samples, global_effectable_audio.size(), 2,
+			                                                saturationRamp.from(), saturationRamp.to());
+		}
+	}
+	else if (clippingAmount != 0u) {
 		int32_t shiftAmount = getShiftAmountForSaturation();
 		for (StereoSample& sample : global_effectable_audio) {
 			sample.l = saturate(sample.l, &lastSaturationTanHWorkingValue[0], shiftAmount);
@@ -155,7 +163,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 		processFilters(global_effectable_audio);
 
 		// Render FX
-		processSRRAndBitcrushing(global_effectable_audio, &volumePostFX, paramManagerForClip);
+		processSRRAndBitcrushing(global_effectable_audio, &volumePostFX, paramManagerForClip, kClipUnit);
 	}
 
 	processFXForGlobalEffectable(global_effectable_audio, &volumePostFX, paramManagerForClip, delayWorkingState,

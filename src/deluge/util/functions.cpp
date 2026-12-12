@@ -913,6 +913,8 @@ char const* fxTypeToString(ModFXType fxType) {
 		return "StereoChorus";
 	case ModFXType::GRAIN:
 		return "grainFX";
+	case ModFXType::TRIO:
+		return "trio";
 
 	case ModFXType::PHASER:
 		return "phaser";
@@ -940,6 +942,9 @@ ModFXType stringToFXType(char const* string) {
 	}
 	else if (!strcmp(string, "grainFX")) {
 		return ModFXType::GRAIN;
+	}
+	else if (!strcmp(string, "trio")) {
+		return ModFXType::TRIO;
 	}
 	else if (!strcmp(string, "phaser")) {
 		return ModFXType::PHASER;
