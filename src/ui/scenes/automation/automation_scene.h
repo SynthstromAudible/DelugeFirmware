@@ -532,8 +532,6 @@ private:
 	};
 	/// None while the row does not blink: the next note editor frame starts it, on.
 	std::optional<RowBlink> row_blink_;
-	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
-	/// frame that blinks it flashes at once.
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;
@@ -568,6 +566,8 @@ private:
 	/// @brief The param editor's three lines for @p address's lane, showing @p screen.
 	void draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
 	                       const ParamScreen& screen) const;
+	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
+	/// frame that blinks it flashes at once.
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
 	/// Whether the interpolation shortcut flashes not at all until `blink_shortcuts` or its toggle starts it again:
