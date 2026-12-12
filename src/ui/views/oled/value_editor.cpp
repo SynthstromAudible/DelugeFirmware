@@ -17,35 +17,33 @@ bool tall(const OledFrame& f) {
 	return f.style.menu_base_y == widgets::core::kMenuBaseY64;
 }
 
-/// One Apple7 line across the frame at @p y.
-void line(OledFrame& f, int32_t y, std::string_view s, widgets::oled::TextStyle style) {
-	widgets::oled::text(f, gfx::oled::Rect{0, y, f.bounds().w, widgets::core::kTextSpacingY}, s, style);
+/// One Apple7 line across the frame, on @p row of the editors' lines from @p first_y.
+void line(OledFrame& f, int32_t first_y, int32_t row, std::string_view s, widgets::oled::TextStyle style) {
+	widgets::oled::row_text(f, first_y, row, kValueEditorLinePitch, s, style);
 }
 
-void value_line(OledFrame& f, int32_t y, const ValueLine& v) {
+void value_line(OledFrame& f, int32_t first_y, int32_t row, const ValueLine& v) {
 	if (v.right.empty()) {
-		line(f, y, v.left, {.font = FontId::Apple7, .align = Align::Centre});
+		line(f, first_y, row, v.left, {.font = FontId::Apple7, .align = Align::Centre});
 		return;
 	}
-	line(f, y, v.left, {.font = FontId::Apple7, .align = Align::Left});
-	line(f, y, v.right, {.font = FontId::Apple7, .align = Align::Right});
+	line(f, first_y, row, v.left, {.font = FontId::Apple7, .align = Align::Left});
+	line(f, first_y, row, v.right, {.font = FontId::Apple7, .align = Align::Right});
 }
 
 /// The editors' three lines: a name shrunk to fit, a centred line, the value line.
 void three_lines(OledFrame& f, std::string_view first, std::string_view second, const ValueLine& value) {
-	int32_t y = tall(f) ? kValueEditorFirstY64 : kValueEditorFirstY48;
-	line(f, y, first, {.font = FontId::Apple7, .shrink = true});
-	y += kValueEditorLinePitch;
-	line(f, y, second, {.font = FontId::Apple7, .align = Align::Centre});
-	y += kValueEditorLinePitch;
-	value_line(f, y, value);
+	const int32_t first_y = tall(f) ? kValueEditorFirstY64 : kValueEditorFirstY48;
+	line(f, first_y, 0, first, {.font = FontId::Apple7, .shrink = true});
+	line(f, first_y, 1, second, {.font = FontId::Apple7, .align = Align::Centre});
+	value_line(f, first_y, 2, value);
 }
 
 } // namespace
 
 void value_editor(OledFrame& f, const ValueEditor& d) {
 	if (const auto* overview = std::get_if<ValueEditor::Overview>(&d.screen)) {
-		line(f, tall(f) ? kValueEditorOverviewY64 : kValueEditorOverviewY48, overview->text,
+		line(f, tall(f) ? kValueEditorOverviewY64 : kValueEditorOverviewY48, 0, overview->text,
 		     {.font = FontId::Apple7, .align = Align::Centre});
 	}
 	else if (const auto* select = std::get_if<ValueEditor::SelectRow>(&d.screen)) {

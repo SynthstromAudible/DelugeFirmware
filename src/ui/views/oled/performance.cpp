@@ -9,9 +9,8 @@ namespace {
 
 /// @brief Draw @p s centred on row @p row (twelve pixels each) below the display's first row.
 void centred(widgets::oled::OledFrame& f, int32_t first_y, int32_t row, std::string_view s) {
-	const int32_t h = widgets::oled::text_height_for(f.style.row_font);
-	widgets::oled::text(f, gfx::oled::Rect{f.bounds().x, first_y + row * 12, f.bounds().w, h}, s,
-	                    widgets::oled::TextStyle{.font = f.style.row_font, .align = widgets::oled::Align::Centre});
+	widgets::oled::row_text(f, first_y, row, 12, s,
+	                        widgets::oled::TextStyle{.font = f.style.row_font, .align = widgets::oled::Align::Centre});
 }
 
 } // namespace

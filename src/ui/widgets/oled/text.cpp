@@ -35,6 +35,11 @@ int32_t spacing_x_for(FontId font) {
 	}
 }
 
+void row_text(OledFrame& f, int32_t first_y, int32_t row, int32_t pitch, std::string_view s, TextStyle ts) {
+	text(f, Rect{.x = f.bounds().x, .y = first_y + row * pitch, .w = f.bounds().w, .h = text_height_for(ts.font)}, s,
+	     ts);
+}
+
 Size measure(std::string_view s, FontId font) {
 	const int32_t h = text_height_for(font);
 	return Size{string_width_px(s, h), h};
