@@ -73,6 +73,14 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 /// @param lengthToInsert Gap length, in ticks.
 void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert);
 
+/// @brief Undo insertTime(): every node at or after `pos + length` moves back by @p length, so what the insert
+/// stretched plays as before it (#5425's removeInsertedTime). Nodes inside the inserted gap go. Unlike deleteTime(),
+/// which keeps both passages of a cut as they played, it adds no node.
+/// @param lane   The automation.
+/// @param pos    Where the gap opened.
+/// @param length The gap's length, in ticks.
+void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length);
+
 /// @brief Rotate all node positions by @p amount ticks within a loop of @p effectiveLength, wrapping around the loop
 /// point and keeping `nodes` sorted (see OrderedPosVector::shiftHorizontal).
 /// @param p               The automation.
@@ -268,6 +276,16 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
                                                    int32_t value, int32_t effectiveLength, bool interpolateLeftNode,
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed);
+
+/// @brief Hold the value the lane has at @p pos over [pos, pos+length): the automation editor's pins either side of a
+/// pad (#5425's holdValueForRegion). The node it leaves at @p pos keeps the whole of its value, which may lie past the
+/// param's range, and the lane's clip value is unchanged: a hold changes no value, so lowering a clip value that took
+/// the curve past the range brings the held nodes back as they were. Arguments and result as setValueForRegion()'s (@p
+/// ramp_in and @p ramp_out its interpolateLeftNode and interpolateRightNode, @p reversed its currentlyPlayingReversed).
+std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoParam& lane, uint32_t pos,
+                                                       uint32_t length, int32_t effective_length, bool ramp_in,
+                                                       bool ramp_out, bool recording_linearly, bool clock_active,
+                                                       int32_t live_pos, bool reversed);
 
 /// @brief A cable depth's value @p value as another param's: doubled. Within the cable's range it is held to 31 bits
 ///        first, as it always was (so the knob's end, 2^30, doubles to 2^31 - 2); past it, it doubles whole.

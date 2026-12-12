@@ -167,6 +167,17 @@ void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 	}
 }
 
+void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
+	EditGuard guard{ModelEdit::NODE_KERNEL};
+	auto& nodes = lane.nodes;
+	const auto gap = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
+	const auto after = std::ranges::lower_bound(gap, nodes.end(), pos + length, {}, &RelativeParamNode::pos);
+	for (auto it = after; it != nodes.end(); ++it) {
+		it->pos -= length;
+	}
+	nodes.erase(gap, after);
+}
+
 void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
@@ -1138,6 +1149,27 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
 		                         .currentValueEffect = RegionCurrentValueEffect::SetAndResetInterp};
 	}
 	return RegionWriteResult{true, RegionCurrentValueEffect::NotifyOnly};
+}
+
+std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoParam& lane, uint32_t pos,
+                                                       uint32_t length, int32_t effective_length, bool ramp_in,
+                                                       bool ramp_out, bool recording_linearly, bool clock_active,
+                                                       int32_t live_pos, bool reversed) {
+	const int64_t clip = clip_value(frame.baseline, lane);
+	const int64_t held = wide_value_at_pos(LaneView::of(lane, frame.baseline, frame.range), pos, effective_length);
+	const std::optional<RegionWriteResult> result =
+	    setValueForRegion(frame, lane, pos, length, clamp_to(frame.range, held), effective_length, ramp_in, ramp_out,
+	                      recording_linearly, clock_active, live_pos, reversed);
+	if (!result || lane.nodes.empty()) {
+		return result; // nothing touched, or a whole-loop hold, which leaves the value as the clip value
+	}
+	EditGuard guard{ModelEdit::NODE_KERNEL};
+	set_base(lane, frame.baseline, clip); // the curve where it is, over the clip value it had
+	const auto at = std::ranges::lower_bound(lane.nodes, static_cast<int32_t>(pos), {}, &RelativeParamNode::pos);
+	if (at != lane.nodes.end() && at->pos == static_cast<int32_t>(pos)) {
+		at->set_offset(add_saturating(held, -node_reference(frame.baseline, lane)));
+	}
+	return result;
 }
 
 void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength,

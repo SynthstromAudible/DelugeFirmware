@@ -33,6 +33,8 @@ public:
 		USER,  ///< a knob turn: undone and recorded as automation as the engine's setter does
 		SETUP, ///< a default set up for the user: the value alone, as setCurrentValueWithNoReversionOrRecording sets
 		       ///< it (no undo step, no automation); found as EXACT
+		HOLD,  ///< a region holding the value the lane has at its start, whole, as the automation editor pins a pad's
+		       ///< neighbours (project::hold_value_for_region()); the clip value kept and the value given not used
 	};
 
 	/// @param address                   The param's address.

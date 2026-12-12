@@ -327,6 +327,16 @@ void ParamSet::insertTime(ModelStackWithParamCollection* modelStack, int32_t pos
 	FOR_EACH_PARAM_END
 }
 
+void ParamSet::removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length) {
+	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
+
+	FOR_EACH_FLAGGED_PARAM(summary.whichParamsAreAutomated);
+
+	deluge::project::remove_inserted_time(*docForParam(p), pos, length);
+
+	FOR_EACH_PARAM_END
+}
+
 /// this is used in arranger view to delete time between automation nodes (shift + <>)
 void ParamSet::deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once

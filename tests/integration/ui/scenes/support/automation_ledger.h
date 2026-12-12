@@ -1525,6 +1525,15 @@ constexpr std::string_view kLayeredEditingAndEditor =
     "knob, the curve moving with it "
     "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)";
 
+/// @brief kLayeredEditingAndEditor, and the editor's pins holding the whole value a curve has past the range.
+constexpr std::string_view kLayeredEditingEditorAndPins =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value (View::setKnobIndicatorLevels); the automation editor's encoders with no pad held edit the clip value as a "
+    "gold knob (AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad); a pad's pins hold "
+    "the whole value the curve has there, past the param's range (ParamCollection::holdRegionValue, "
+    "AutoParam::holdValueForRegion)";
+
 /// @brief A press while the song plays (kHeldPlaying), then #5425's editor encoders (kLayeredEditor).
 constexpr std::string_view kHeldPlayingEditor =
     "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
@@ -1552,7 +1561,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditor},
     ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditor},
     ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditing},
-    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingAndEditor},
+    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingEditorAndPins},
     ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditor},
     ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditing},
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},

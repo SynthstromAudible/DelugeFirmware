@@ -14,6 +14,7 @@
 #include "support/midi_out_tap.h"
 #include "support/transport_ticks.h"
 
+#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -661,6 +662,35 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			run.settle();
 			expect(facts.knob_at(lpf(), pos)).to_equal(knob.transform([](int32_t k) { return k + 3; }));
 		});
+	});
+
+	it("pins a pad's neighbour at the whole value the curve has there, past the range (#5425)", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		(void)pad_write(edits, 3, 7);
+		run.settle();
+		// The clip value raised so the curve after pad 3's right pin lies 2^28 past the range
+		const std::vector<int64_t> offsets = layers_of(lpf()).second;
+		expect(offsets.empty()).to_be_false();
+		if (offsets.empty()) {
+			return;
+		}
+		const int64_t past = int64_t{INT32_MAX} + (1 << 28);
+		put_clip_value(lpf(), past - offsets.back());
+		(void)pad_write(edits, 8, 0);
+		run.settle();
+		const auto [clip, after] = layers_of(lpf());
+		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, lpf());
+		std::optional<int64_t> pinned;
+		const int32_t left = ClipColumns{}.pos(8) - deluge::gui::shell_host::automation::kParamNodeWidth;
+		for (std::size_t i = 0; doc != nullptr && clip && i < doc->nodes.size(); ++i) {
+			if (doc->nodes[i].pos == left) {
+				pinned = *clip + after[i];
+			}
+		}
+		expect(pinned).to_equal(std::optional{past});
 	});
 
 	it("files a single region write as one undo step, the region and its two pinned neighbours its only nodes", _ {

@@ -224,30 +224,29 @@ public:
 	/// The effective length the lane spans.
 	[[nodiscard]] int32_t length() const { return effective_length(address_, lane_); }
 
-	/// @p region set to @p value, a node pinned on each side at the lane's value there; each pin joins as the lane's
-	/// own nodes around the region join, the region as @p interpolation says.
+	/// @p region set to @p value, a node pinned on each side at the lane's value there, whole, past the range where the
+	/// curve is (#5425's holdRegionValue); each pin joins as the lane's own nodes around the region join, the region as
+	/// @p interpolation says.
 	void write_pinned(bind::LaneRegion region, int32_t value, Interpolation interpolation) {
 		const Interpolation pins{.ramp_in = node_ramps(region.pos, true), .ramp_out = node_ramps(region.pos, false)};
+		using Write = edits::SetParamValue::Write;
 		if (const int32_t left = region.pos - kParamNodeWidth; left >= 0) {
-			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, left), pins);
+			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, left), pins,
+			      Write::HOLD);
 		}
 		if (const int32_t right = region.pos + kParamNodeWidth; right < length()) {
-			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, right), pins);
+			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, right), pins,
+			      Write::HOLD);
 		}
 		write(region, value, interpolation);
 	}
 
-	/// @p region set to @p value, joined as @p interpolation says.
-	void write(bind::LaneRegion region, int32_t value, Interpolation interpolation) const {
+	/// @p region set to @p value, joined as @p interpolation says; @p write HOLD holds the lane's own value there.
+	void write(bind::LaneRegion region, int32_t value, Interpolation interpolation,
+	           edits::SetParamValue::Write write = edits::SetParamValue::Write::USER) const {
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetParamValue edit{address_,
-		                          value,
-		                          region.pos,
-		                          region.length,
-		                          edits::SetParamValue::Resolve::EXACT,
-		                          true,
-		                          edits::SetParamValue::Write::USER,
-		                          interpolation};
+		edits::SetParamValue edit{address_, value, region.pos,   region.length, edits::SetParamValue::Resolve::EXACT,
+		                          true,     write, interpolation};
 		(void)edits::apply(ctx, edit);
 	}
 

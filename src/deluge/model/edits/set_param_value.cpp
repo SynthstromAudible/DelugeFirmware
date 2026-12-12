@@ -41,9 +41,9 @@ namespace {
 // livePos/reversed are consulted by the kernel only when the clock is active (auto_param.cpp routes to
 // yesChangeCurrentValue otherwise), so they are gathered lazily and stay safe on a stopped-transport stack.
 deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTarget& lane,
-                                                    project::Interpolation interpolation) {
+                                                    project::Interpolation interpolation, bool hold) {
 	const deluge::bridge::LaneTiming timing = deluge::bridge::lane_timing(lane);
-	deluge::snapshot::RegionContext r{};
+	deluge::snapshot::RegionContext r{.hold = hold};
 	r.effectiveLength = timing.loop_length;
 	r.interpolation = interpolation;
 	r.recordingLinearly = timing.recording_linearly;
@@ -191,7 +191,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		if (action != nullptr) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane);
 		}
-		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_);
+		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_, write_ == Write::HOLD);
 		std::optional<deluge::project::RegionWriteResult> result =
 		    deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, pos_, length_, region);
 		if (result.has_value()) {
