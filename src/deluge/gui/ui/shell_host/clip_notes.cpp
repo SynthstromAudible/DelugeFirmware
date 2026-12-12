@@ -2,6 +2,7 @@
 /// @brief The host's `ClipNotes`: a scene's pad notes on the current song's clips, sounded and recorded through the
 ///        live-note entry, with what legacy's keyboard did around each note.
 
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -137,7 +138,7 @@ public:
 			return;
 		}
 		Drum* drum = static_cast<Kit*>(clip->output)->getDrumFromNoteCode(clip, note.note);
-		instrumentClipView.setSelectedDrum(drum, true, nullptr, /*shouldSendMidiFeedback=*/false);
+		shell_host::select_drum(drum, true, nullptr, /*send_midi_feedback=*/false);
 	}
 
 	void set_auditioning(bool on) override {

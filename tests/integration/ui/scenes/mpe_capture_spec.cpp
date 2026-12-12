@@ -239,9 +239,9 @@ describe mpe_capture_group("model MPE capture: MPE input written into the notes 
 		expect(expression_at(row, kY, kNoteStart)).to_equal(0);
 	});
 
-	// The instruments report a note's MPE through the model's capture, so their objects name no clip view member but
-	// the kit's selected drum, which stays the clip screen's.
-	it("leaves the instruments naming no clip view member but the kit's selected drum", _ {
+	// The instruments report a note's MPE through the model's capture, and a kit posts the row its MIDI input selects,
+	// so their objects name no clip view member.
+	it("leaves the instruments naming no clip view member", _ {
 		const std::string dir = std::string{DELUGE_APP_OBJECT_DIR} + "/model/";
 		const std::string kit = dir + "instrument/kit.cpp.o";
 		const std::string melodic = dir + "instrument/melodic_instrument.cpp.o";
@@ -250,7 +250,7 @@ describe mpe_capture_group("model MPE capture: MPE input written into the notes 
 			expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		}
 
-		expect(view_members_of(kit)).to_equal(std::vector<std::string>{"InstrumentClipView::setSelectedDrum"});
+		expect(view_members_of(kit)).to_equal(std::vector<std::string>{});
 		expect(view_members_of(melodic)).to_equal(std::vector<std::string>{});
 		expect(view_members_of(note_row)).to_equal(std::vector<std::string>{});
 		expect(mpe_calls_of(kit))

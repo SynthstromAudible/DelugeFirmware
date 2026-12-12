@@ -27,6 +27,7 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
@@ -3063,84 +3064,7 @@ int32_t InstrumentClipView::getYVisualWithinOctaveFromYDisplay(int32_t yDisplay)
 // never should do this anymore...
 void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit* selectedKit,
                                          bool shouldSendMidiFeedback) {
-	Clip* clip = getCurrentClip();
-	// check if you've already selected this drum
-	Kit* kit;
-	if (selectedKit) {
-		kit = selectedKit;
-	}
-	else {
-		kit = (Kit*)clip->output;
-	}
-	UI* currentUI = getCurrentUI();
-
-	bool drumSelectionChanged = false;
-
-	bool inNoteOrNoteRowEditor = deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
-
-	// is the drum the same as the currently selected drum in the kit?
-	// if so, no need to reselect it or redraw the clip or resend midi feedback
-	// if no, update selected drum
-	if (kit->selected_drum() != drum) {
-		if ((!deluge::gui::ui::menuCurrent() || inNoteOrNoteRowEditor) && !deluge::gui::ui::drumSelectionFrozen()) {
-
-			kit->select_drum(drum);
-			drumSelectionChanged = true;
-		}
-	}
-
-	if (shouldRedrawStuff) {
-		// make sure the clip we're displaying actually belongs to this kit
-		// if you selected a clip and then sent a midi note to a kit that is part of a different clip, well
-		// we don't need to do anything here because we're in a different clip.
-		// Note: don't gate on the kit's *active* clip - when editing a clip that isn't the one currently
-		// playing, the displayed clip still needs its sidebar redrawn so stale audition squares clear (#2897).
-		if (clip->output == kit) {
-			// let's make sure that that the output type for that clip is a kit
-			//(if for some strange reason you changed the drum selection for a hibernated instrument...)
-			if (clip->output->type == OutputType::KIT) {
-				// are we currently in the instrument clip UI?
-				// if yes, we may need to refresh it (main pads and / or sidebar)
-				if (currentUI == &instrumentClipView || automation_current() || currentUI == &keyboardScreen
-				    || inNoteOrNoteRowEditor) {
-					bool affectEntire = ((InstrumentClip*)clip)->affectEntire;
-
-					// don't reset mod controllable when affect entire is enabled because mod controllable is
-					// unchanged
-					//(you can't control the newly selected row's model stack with gold encoders when affect entire
-					// is
-					// enabled) no need to potentially send midi follow feedback either because context hasn't
-					// changed
-					if (!affectEntire && drumSelectionChanged) {
-						// reset mod controllable stack / send midi feedback
-						// redraw mod (gold) encoder led indicators
-						view.setActiveModControllableTimelineCounter(clip, shouldSendMidiFeedback);
-					}
-
-					// if in automation clip view with affect entire disabled
-					// redraw main pads (go back to overview) + sidebar
-					if (automation_current() && !affectEntire && drumSelectionChanged) {
-						if (!automation_notes_root()) {
-							deluge::gui::shell_host::automation_params_drum_changed();
-						}
-						uiNeedsRendering(getRootUI());
-					}
-					// if in instrument clip view
-					// or automation clip view (with affect entire enabled)
-					// or just auditioning the same drum selection
-					// redraw sidebar
-					else if (currentUI != &keyboardScreen) {
-						renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-					}
-				}
-				else if (getRootUI() != &keyboardScreen) {
-					// Some other top-level view currently, don't overwrite the knobs' owner but do
-					// request rendering
-					renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-				}
-			}
-		}
-	}
+	deluge::gui::shell_host::select_drum(drum, shouldRedrawStuff, selectedKit, shouldSendMidiFeedback);
 }
 
 ActionResult InstrumentClipView::auditionPadAction(int32_t velocity, int32_t yDisplay, bool shiftButtonDown) {

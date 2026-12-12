@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
@@ -675,6 +674,8 @@ void Kit::remove_from_pool(Drum* drum) {
 	if (!holds(drum)) {
 		return;
 	}
+	Drum* posted = drum;
+	(void)midi_selection_.compare_exchange_strong(posted, nullptr, std::memory_order_acq_rel);
 	const deluge::project::KitRowId row{*drum->id()};
 	AudioExcludedSection section; // the render reaches this kit's drums: see noteDrumListEdit()
 	noteDrumListEdit(nullptr);
@@ -683,6 +684,8 @@ void Kit::remove_from_pool(Drum* drum) {
 }
 
 void Kit::drumRemoved(Drum* drum) {
+	Drum* posted = drum;
+	(void)midi_selection_.compare_exchange_strong(posted, nullptr, std::memory_order_acq_rel);
 	// Drop the drum's DOM structural record on genuine removal. Guarded on currentSong && docDrum_ so
 	// whole-song teardown (currentSong nulled first, the project destroyed wholesale) does no per-drum removal.
 	if (currentSong != nullptr && drum->docDrum_ != nullptr) {
@@ -1558,7 +1561,9 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge:
                               int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
                               bool* doingMidiThru, Drum* thisDrum) {
 	// do we need to update the selected drum?
-	possiblySetSelectedDrumAndRefreshUI(thisDrum);
+	if (midiEngine.midiSelectKitRow) {
+		post_midi_selection(thisDrum);
+	}
 
 	// If MIDIDrum, outputting same note, then don't additionally do thru
 	if (doingMidiThru && thisDrum->type == DrumType::MIDI && ((MIDIDrum*)thisDrum)->channel() == channel
@@ -1618,10 +1623,9 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge:
 	}
 }
 
-void Kit::possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum) {
-	if (midiEngine.midiSelectKitRow) {
-		instrumentClipView.setSelectedDrum(thisDrum, true, this);
-	}
+void Kit::post_midi_selection(Drum* drum) {
+	midi_selection_.store(drum, std::memory_order_release);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::SelectedDrum);
 }
 
 void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,

@@ -1,0 +1,98 @@
+/// @file
+/// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
+
+#include "gui/ui/shell_host/drum_selection.h"
+
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
+#include "gui/views/view.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
+#include "model/song/song.h"
+#include "util/note_editor_open.h"
+#include "util/sound_menu_open.h"
+
+namespace deluge::gui::shell_host {
+
+namespace {
+
+namespace note_edit = deluge::gui::ui::note_edit;
+
+/// @brief Whether the automation view takes note edits and nothing at all lies over it.
+[[nodiscard]] bool automation_current() {
+	const std::optional<note_edit::Surface> owner = note_edit::owner();
+	return getCurrentUI() == getRootUI()
+	       && (owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS);
+}
+
+/// @brief Refreshes what shows the selection on @p clip, the kit's clip on screen, with its view current.
+void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {
+	const bool automation = automation_current();
+	const bool affect_entire = static_cast<InstrumentClip&>(clip).affectEntire;
+	// With AFFECT ENTIRE on, the knobs control the whole kit, whichever row is selected.
+	if (!affect_entire && changed) {
+		view.setActiveModControllableTimelineCounter(&clip, send_midi_feedback);
+	}
+	if (automation && !affect_entire && changed) {
+		// The automation overview lists the selected drum's params.
+		if (note_edit::root_surface() != note_edit::Surface::AUTOMATION_NOTES) {
+			automation_params_drum_changed();
+		}
+		uiNeedsRendering(getRootUI());
+	}
+	else if (getCurrentUI() != &keyboardScreen) {
+		renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+	}
+}
+
+} // namespace
+
+void select_drum(Drum* drum, bool redraw, Kit* kit, bool send_midi_feedback) {
+	Clip* clip = getCurrentClip();
+	if (kit == nullptr) {
+		if (clip == nullptr) {
+			return;
+		}
+		kit = static_cast<Kit*>(clip->output);
+	}
+	const bool in_note_editor = deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen();
+	bool changed = false;
+	if (kit->selected_drum() != drum && (!deluge::gui::ui::menuCurrent() || in_note_editor)
+	    && !deluge::gui::ui::drumSelectionFrozen()) {
+		kit->select_drum(drum);
+		changed = true;
+	}
+	// Only the clip on screen shows the selection: a note for another clip's kit refreshes nothing. The kit's
+	// *active* clip is not the test, so a clip edited while another plays still clears its stale audition squares.
+	if (!redraw || clip == nullptr || clip->output != kit || clip->output->type != OutputType::KIT) {
+		return;
+	}
+	const UI* current = getCurrentUI();
+	if (current == &instrumentClipView || automation_current() || current == &keyboardScreen || in_note_editor) {
+		refresh_selection(*clip, changed, send_midi_feedback);
+	}
+	else if (getRootUI() != &keyboardScreen) {
+		// Another view is on top: the knobs' owner stays, the grid is redrawn.
+		renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+	}
+}
+
+void apply_midi_drum_selections() {
+	if (currentSong == nullptr) {
+		return;
+	}
+	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::KIT) {
+			continue;
+		}
+		auto& kit = static_cast<Kit&>(*output);
+		if (Drum* drum = kit.take_midi_selection(); drum != nullptr && kit.holds(drum)) {
+			select_drum(drum, true, &kit);
+		}
+	}
+}
+
+} // namespace deluge::gui::shell_host

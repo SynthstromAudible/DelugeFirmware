@@ -1,6 +1,7 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -29,6 +30,11 @@ void drain_notifications() {
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
 	deluge::gui::shell_host::runPendingSongActions();
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
+	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change here,
+	// before the redraws below read them.
+	if (d.has(Dirty::SelectedDrum)) {
+		deluge::gui::shell_host::apply_midi_drum_selections();
+	}
 	// The shell keeps its own copy of every fact; a guest asleep when one arrives is woken for it.
 	shellHostUI.wakeForPendingFacts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it.

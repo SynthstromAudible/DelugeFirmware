@@ -6,6 +6,7 @@
 /// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
@@ -441,7 +442,7 @@ public:
 		::NoteRow& row = *target->row;
 		::InstrumentClip* clip = target->clip;
 		if (clip->output->type == OutputType::KIT) {
-			instrumentClipView.setSelectedDrum(row.drum);
+			shell_host::select_drum(row.drum);
 		}
 		// The knobs on the held notes' region: from the first note to the next note after the last, at least the
 		// square.
