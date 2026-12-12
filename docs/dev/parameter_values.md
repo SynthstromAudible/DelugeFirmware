@@ -24,7 +24,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 
 | Pain point | Why it happened | Now |
 | --- | --- | --- |
-| Code needing a value had to reach into the AutoParam | It held the only value | Each layer can be read without an AutoParam (`getClipValueStorage(id)`, the owner's `getPresetValue()`), and rendering reads an unautomated parameter's clip value directly |
+| Code needing a value had to reach into the AutoParam | It held the only value | Each layer can be read without an AutoParam (`getClipValueStorage(id)`, the owner's `getPresetValue()`), and rendering reads resolved values in one load |
 | An automation curve couldn't be moved up or down as a whole | Nodes held absolute values, and a knob turn only overrode the curve until its next node | Nodes are offsets from the clip value, so changing the clip value shifts the whole curve without rewriting it |
 | Automation irreversibly replaced the value the preset had given | Playback wrote the curve into the only value, so the value from before the automation was lost | The clip value is kept separately from the curve, and the preset's value separately again, as the owner's baseline. Automation never changes either |
 | Deleting automation kept the value of the last node played | The current value stayed where playback left it | Deleting automation reveals the clip value from before the automation |
@@ -42,7 +42,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | A knob turn on an automated parameter, outside recording | A temporary override until the next node | Sets the clip value, moving the curve with it |
 | Automation playback | Overwrites the current value | Changes only the automation offset |
 | Deleting automation | Keeps the last value played | Reveals the clip value |
-| Reading a value | Through `AutoParam::getCurrentValue()` | Each layer directly, or the evaluated value |
+| Reading a value | Through `AutoParam::getCurrentValue()` | Each layer directly; rendering reads resolved values |
 | Song files | The current value and absolute nodes | A versioned string of the clip value and node offsets, and baselines saved with the output |
 
 ## The three layers
@@ -481,8 +481,9 @@ Emulator A/B/C inspection uses layout offsets compiled from each revision, not a
 | `AutoParam` without automation | 8 bytes | Only its lazy curve pointer and clip-value binding |
 | Clip value (`ClipParamValue`) | 12 bytes | Its offset, normally as the difference of two int32 endpoints |
 | Curve runtime value | 24 bytes | The full-width offset, its cached base and result, and the baseline version it was evaluated against |
-| `ParamNodeVector` | 96 bytes | Before allocator rounding |
+| `ParamNodeVector` | 104 bytes | Before allocator rounding, including the pointers to a ramp its collection holds |
 | Automation node | 12 bytes | `ParamNodeOffset` packs the offset into 56 signed bits after the interpolation flag |
+| Resolved render value | 4 bytes | One per fixed parameter, and one per patch cable slot |
 | Preset-save record entry | 16 bytes | Plus array capacity, only while a preset saves |
 
 - Detaching or rebinding saturated values can need more than 33 bits. A second pointer tag then stores a signed
@@ -495,6 +496,9 @@ Emulator A/B/C inspection uses layout offsets compiled from each revision, not a
   allocations rather than fragmenting the heap.
 - The collections a `ParamManager` sets up together (unpatched, patched and patch cable sets) share one allocation,
   as they're always moved and freed together. Expression parameters, which come and go separately, have their own.
+- An unpatched set alone, e.g. a kit's, an audio clip's or the song's, keeps its resolved values (172 bytes) in a
+  block of their own. The 920-byte set then stays in the 1 KB size class rather than taking a 2 KB block. One
+  sharing a block with patched parameters keeps them in that block, after the set.
 - Preset arrays and additional firmware code still consume memory. Emulator A/B measurements must include those
   costs as well as heap allocations. Hardware rendering performance needs separate verification before release.
 
@@ -513,17 +517,83 @@ Emulator A/B/C inspection uses layout offsets compiled from each revision, not a
   (`getNodeBaseForPlayback()`).
 - `ClipParamValue` edits, binding changes and baseline writes advance the version. Code that writes baseline storage
   directly must call `parameterBaselinesChanged()`.
+- A control edit of a clip value is the exception, since only its own parameter reads it.
+  `ParamCollection::setValueFromControl` writes it with `setValueForOwner()`, and the collection's
+  `clipValueChanged()` updates just that parameter's curve, held ramp and resolved value, or, in a MIDI CC
+  collection, which holds no resolved values, just the CC's curve. Turning a knob therefore doesn't make every curve evaluate
+  and every collection resolve again.
 - Attaching, copying or structurally editing a curve marks its evaluation as unchecked, so an emptied curve reads as
   unautomated.
-- Render reads with parameter-manager context can use its existing automation summary to read the clip value
-  directly for an unautomated parameter. No pointer to that movable summary is kept in the parameter set.
-- Audio-path collection getters share a non-inlined resolver, to reduce duplicated layer-selection code and
-  instruction-cache pressure.
+
+### Resolved render values
+
+Rendering reads resolved values rather than the layers. Each fixed parameter set keeps one int32 per parameter, and
+each patch cable set one unclamped strength per cable slot, holding the value its parameter resolves to through
+the automation summary.
+
+- A second global version, `parameter_value_epoch`, advances whenever any parameter value may have changed:
+  - every baseline change;
+  - every curve or standalone value change;
+  - gaining or losing a curve, or an automation summary bit;
+  - `setupPatching()`.
+- A render read whose collection was resolved at an older version first resolves the whole collection again.
+  Otherwise a render read is one load.
+- Playback doesn't advance the version for the parameters it moves. A tick writes the parameter's resolved value
+  directly, and the collection playback loops (`processCurrentPos`, `setPlayPos`, `grabValuesFromPos`) hold a
+  `ParameterPlaybackScope` naming the parameter they advance and its resolved value, so its changes are written
+  there instead of announced.
+- A live input, e.g. MPE, a learned CC or an expression returning to zero, changes one parameter the same way
+  (`AutoParam::setLiveValue()`): an unautomated clip value through `setValueForOwner()` and the collection's
+  `clipValueChanged()`, otherwise within a `ParameterPlaybackScope` naming the parameter's resolved value. So
+  continuous pitch bend doesn't make every playing track's collections resolve again.
+- Any other value change, including one made during a notification from the loop, is announced. Code that changes
+  a curve or standalone value must do so through the `AutoParamData` mutators, which announce or record the
+  change.
+- So while a song plays without edits, nothing is resolved again, and an edit costs one resolution of each
+  collection that renders afterwards.
+- Building with `PARAMETER_RESOLVED_VERIFY` defined checks every resolved read against the layers, and counts
+  reads, mismatches, version changes and resolutions in global variables for emulator inspection. A read of a
+  parameter whose ramp its collection holds is counted (`parameterVerifyHeldReads`) and left alone, as resolving it
+  would store the ramp back into its curve: each tick checks a held ramp against its curve instead, for the slots
+  it's held in, the step it advances by and the value it advanced from. The host tests
+  built this way (`-DPARAMETER_TESTS_RESOLVED_VERIFY=ON`) fail if any read mismatched. On the emulator, a firmware
+  built this way played 8 of the problem songs as saved and 2 while a knob turn was recorded, with no mismatch.
+
+### Held ramps
+
+A curve's memory is separate from the arrays that rendering reads, so it's rarely in cache when playback next
+advances it.
+
+- While a bound, current curve ramps by a 32-bit step per half tick and stays below its limits, its collection
+  holds the ramp: the parameter's resolved render value is its current value, and a step array, indexed like the
+  render values, holds its step. Ticks then advance only the render value.
+- The step array is allocated when the collection first has automation: when a parameter gains its first node, when
+  automation is read from a file, and when a clone copies it. Ticks run while rendering, so they don't allocate it.
+  If the allocation fails it isn't tried again, and the collection's curves advance without held ramps. A tick
+  still allocates it for a collection which gained automation some other way, so no path has to be covered for
+  playback to be right.
+- The curve records where its ramp is held. Its offset is brought up to date (the held value minus the base it was
+  evaluated against) whenever anything else obtains the curve through `LazyParamNodeVector::get()`. Node queries,
+  which don't involve the value, leave the ramp held.
+- Patch cable sets store held ramps before moving cables between indices.
+- A collection's tick loop only advances held ramps if no baseline has changed since its previous tick. Otherwise
+  each parameter takes the general path, which stores the ramp and evaluates the curve again.
+- Only collections with automation pay for the step array: 4 bytes for each parameter or cable slot, so 220 bytes
+  for a sound's fixed parameters, 172 for an unpatched set and 128 for a patch cable set, each in a 256-byte block.
+
+### Notifications
+
+- Playback ticks pass the value they produced to `ParamCollection::notifyParamValueModified`, so a notification
+  doesn't read the layered value again in each collection layer.
+- Other callers use `notifyParamModifiedInSomeWay`, which removes the automation offset of a parameter that lost
+  its automation, then reads the new value once.
 
 ### Code placement
 
-- Code that runs only on load, save, clone, undo/redo or a user edit is placed in SDRAM with `PLACE_SDRAM_TEXT`,
-  as GUI code is, leaving internal RAM for the audio path.
+- Code that runs only on load, save, clone, undo/redo or a user edit runs from SDRAM, leaving internal RAM for the
+  audio path.
+- The linker script places serialization there, as it does GUI code: any function named `*ToFile` or `*FromFile`,
+  or taking a `Serializer` or `Deserializer`. Other such code is marked `PLACE_SDRAM_TEXT`.
 - `PLACE_SDRAM_TEXT` must never be used on code that can run while rendering.
 
 ## Control access boundary
@@ -549,19 +619,20 @@ not an AutoParam pointer.
 
 ### Render API
 
-Audio rendering uses a separate read-only API. Both render routes use the automation summary to avoid touching
-AutoParam for unautomated parameters.
+Audio rendering uses a separate read-only API, reading the resolved values described under
+[Resolved render values](#resolved-render-values). Patching reads cable strengths with
+`PatchCableSet::getStrengthForRender`.
 
 | Route | For | Cost |
 | --- | --- | --- |
-| `ParamManager::getPatchedValueForRender`, `getUnpatchedValueForRender` | Isolated reads | Out-of-line calls, which keep call sites compact |
-| `patchedRenderValues()` or `unpatchedRenderValues()` once, then the returned reader's `get()` | Repeated reads within a render operation | Include `param_set.h` where `get()` is called, so it can inline |
+| `ParamManager::getPatchedValueForRender`, `getUnpatchedValueForRender` | Isolated reads | Checks the value version, then one load |
+| `patchedRenderValues()` or `unpatchedRenderValues()` once, then the returned reader's `get()` | Repeated reads within a render operation | One load |
 
-- Benchmark hot callers before replacing compact calls: extra inlined code and longer-lived references can increase
-  cache misses and register pressure.
 - Only ParamManager can construct a `ParamRenderValues` reader, pairing the set with its own automation summary.
-- The raw ParamSet render accessor is private. The reader is a live view, not a value snapshot: it mustn't outlive
-  collection replacement, cloning or song loading. It adds no persistent parameter storage.
+- The reader brings the set's resolved values up to date when it's made, then reads them directly, and playback
+  keeps them current. So it mustn't be kept across any other parameter value change, nor across collection
+  replacement, cloning or song loading.
+- The resolved values live in the `ParamCollection` base, so these reads need only `param_render_values.h`.
 - Render readers must not be used to choose which value a control edits. That decision belongs to the control API.
 
 ### AutoParam access

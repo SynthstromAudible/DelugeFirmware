@@ -12,6 +12,7 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#include <utility>
 
 namespace {
 // Records what's written, and lets a test change parameters at a chosen point during the write, as playback and MIDI
@@ -370,6 +371,39 @@ TEST(ParameterSaveTests, ASongSavesARoutesPolarityWithItsStrength) {
 	bool unipolar_with_second =
 	    occurrences(written.bytes, "polarity=unipolar") == 1 && occurrences(written.bytes, layered(1 << 29)) == 1;
 	CHECK(bipolar_with_first || unipolar_with_second);
+}
+
+// Copying a parameter to write it announces no change: the copy is the writer's alone, and an announcement would make
+// every collection, e.g. of the clips playing while a song saves, resolve its render values again. The copy writes
+// what the parameter would.
+TEST(ParameterSaveTests, CopyingAParameterToWriteItAnnouncesNothing) {
+	int32_t preset = INT32_MAX - 100;
+	ClipParamValue clip;
+	clip.bindPreset(&preset);
+	clip.setUnclampedValue(int64_t{INT32_MAX} + 1000);
+	AutoParam live;
+	live.bindClipValue(&clip);
+	CHECK(live.setNodeAtPos(0, 40, false) >= 0);
+	CHECK(live.setNodeAtPos(16, 80, true) >= 0);
+	AutoParam standalone;
+	standalone.setCurrentValueBasicForSetup(1234);
+	for (auto [param, value] :
+	     {std::pair{&live, &clip}, std::pair{&standalone, static_cast<ClipParamValue*>(nullptr)}}) {
+		ScriptedSerializer expected;
+		param->writeLayeredToFile(expected);
+		uint32_t values = parameter_value_epoch;
+		uint32_t baselines = parameter_baseline_epoch;
+		{
+			AutoParamSnapshot copy;
+			CHECK(copy.take(*param, value));
+			ScriptedSerializer written;
+			copy.param().writeLayeredToFile(written);
+			STRCMP_EQUAL(expected.bytes.c_str(), written.bytes.c_str());
+		}
+		CHECK_EQUAL(values, parameter_value_epoch);
+		CHECK_EQUAL(baselines, parameter_baseline_epoch);
+	}
+	live.deleteAutomationBasicForSetup();
 }
 
 // Reading a layered string without memory for its nodes reports running out of memory and leaves the parameter

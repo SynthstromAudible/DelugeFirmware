@@ -37,6 +37,40 @@ public:
 	int32_t nodeBase = 0;
 };
 
+class AutoParamData;
+
+// While a collection's playback loop advances one of its parameters, that parameter's
+// value changes write its resolved render value directly instead of announcing a change
+// which would make every collection refresh. Any other change is announced.
+class ParameterPlaybackScope {
+public:
+	// slot is the parameter's resolved render value, or null for collections without one.
+	ParameterPlaybackScope(const AutoParamData& param, int32_t* slot)
+	    : previousParam_(owned_param), previousSlot_(owned_slot) {
+		owned_param = &param;
+		owned_slot = slot;
+	}
+	~ParameterPlaybackScope() {
+		owned_param = previousParam_;
+		owned_slot = previousSlot_;
+	}
+	ParameterPlaybackScope(const ParameterPlaybackScope&) = delete;
+	ParameterPlaybackScope& operator=(const ParameterPlaybackScope&) = delete;
+	[[gnu::always_inline]] static bool owns(const AutoParamData* param) { return param == owned_param; }
+	// Only for the owned parameter: its new value for rendering.
+	[[gnu::always_inline]] static void write(int32_t value) {
+		if (owned_slot != nullptr) {
+			*owned_slot = value;
+		}
+	}
+
+private:
+	inline static const AutoParamData* owned_param = nullptr;
+	inline static int32_t* owned_slot = nullptr;
+	const AutoParamData* previousParam_;
+	int32_t* previousSlot_;
+};
+
 // Independently owned parameter data and algorithms, shared by firmware and unit tests.
 // A live AutoParam privately inherits this storage and exposes only a const view.
 class AutoParamData {
@@ -104,7 +138,32 @@ public:
 	}
 	void captureState(AutoParamState& state, bool stealNodes);
 	void swapStateBasicForSetup(AutoParamState* state);
+#ifdef PARAMETER_RESOLVED_VERIFY
+	// Whether the collection holds this parameter's ramp in slot. For a verified render read: resolving the parameter
+	// from its layers would store the ramp back into the curve, so that verifying changed what playback does next.
+	[[nodiscard]] bool holdsRampIn(const int32_t* slot) const {
+		const ParamNodeVector* curve = nodes.peek();
+		return curve != nullptr && curve->heldStep_ != nullptr && curve->heldValue_ == slot;
+	}
+#endif
+	// Stores back any ramp a collection holds for this parameter, as LazyParamNodeVector::get() does.
+	// Call before the collection holding the ramp rearranges its storage.
+	void storeHeldRamp() const { static_cast<void>(nodes.get()); }
+	// After setValueForOwner() changed this parameter's clip value: only its own curve and resolved
+	// value depend on it. slot, if given, is the resolved render value its collection holds.
+	void clipValueChangedLocally(int32_t* slot) {
+		// Stores any ramp the collection held, which was relative to the old value.
+		ParamNodeVector* curve = nodes.get();
+		if (curve != nullptr) {
+			curve->value.invalidate();
+		}
+		if (slot != nullptr) {
+			*slot = getValueForRender();
+		}
+	}
 	void rebindClipValueAfterMove(ClipParamValue* clip) {
+		// A held ramp is relative to the old binding's base.
+		storeHeldRamp();
 		// Any curve evaluated through the old binding must evaluate again.
 		parameterBaselinesChanged();
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
@@ -126,6 +185,7 @@ public:
 	void clearAutomationOffset() {
 		if (nodes.get() != nullptr) {
 			nodes.get()->value.setOffsetForBase(0, getNodeBase());
+			announceValueChange();
 		}
 	}
 	void setCurrentValueBasicForSetup(int32_t value);
@@ -168,6 +228,16 @@ protected:
 
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
 		binding_.standalone = value;
+		announceValueChange();
+	}
+	// Every change to the curve value or standalone value goes through here.
+	void announceValueChange() const {
+		if (ParameterPlaybackScope::owns(this)) {
+			ParameterPlaybackScope::write(getValueForRender());
+		}
+		else {
+			parameterValuesChanged();
+		}
 	}
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
 	[[nodiscard]] ClipParamValue* clipValue() const { return nodes.hasClipValue() ? binding_.clip : nullptr; }
@@ -182,8 +252,22 @@ protected:
 		}
 		else if (nodes.get() != nullptr) {
 			nodes.get()->value.setOffsetForBase(offset, getNodeBase());
+			announceValueChange();
 		}
 	}
+	// The base playback evaluates the curve against, which is the clip value. While the curve's evaluation is current
+	// that's the base it holds, so a node event, like a tick, reads neither the clip value nor the baseline it refers
+	// to, which is in SDRAM.
+	[[nodiscard]] int32_t getNodeBaseForPlayback() const {
+		const ParamNodeVector* curve = nodes.get();
+		if (curve != nullptr && clipValue() != nullptr && curve->value.isCurrent()) [[likely]] {
+			return curve->value.currentBase();
+		}
+		return getNodeBase();
+	}
+	// As setCurveValue(), for the value playback reaches at a node or a new play position. Out of line, so the two
+	// places playback does that share one copy in internal RAM.
+	void setCurveValueForPlayback(int64_t offset);
 	[[nodiscard]] uint32_t getOverridingTime() const {
 		return (nodes.get() != nullptr) ? nodes.get()->renewedOverridingAtTime : 0;
 	}

@@ -69,6 +69,10 @@ public:
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;
+	// Storage a collection keeps in a block of its own, which a clone needs a new block for before beenCloned().
+	[[nodiscard]] virtual uint32_t separateStorageSize() const { return 0; }
+	// A clone's block of separateStorageSize() bytes, given to it before beenCloned().
+	virtual void adoptSeparateStorage(void* /*storage*/) {}
 
 	/// tick interpolation by a number of ticks
 	virtual void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) = 0;
@@ -93,10 +97,16 @@ public:
 	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                             ModelStackWithParamCollection* modelStack) = 0;
-	virtual void
-	notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue, bool automationChanged,
-	                             bool automatedBefore,
-	                             bool automatedNow); // Watch the heck out! This might delete the AutoParam in question.
+	// Announces that a parameter's value and/or automation may have changed. If the parameter lost its
+	// automation, first removes its automation offset; then reads its current value and passes it to
+	// notifyParamValueModified(). Watch the heck out! This might delete the AutoParam in question.
+	void notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+	                                  bool automationChanged, bool automatedBefore, bool automatedNow);
+	// The same announcement, for callers which already know the parameter's new current value, such as
+	// playback ticks. Does not clear the automation offset. Watch the heck out! This might delete the
+	// AutoParam in question: PatchCableSet deletes a cable whose strength and automation become zero.
+	virtual void notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+	                                      bool automationChanged, bool automatedBefore, bool automatedNow);
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings
@@ -110,13 +120,50 @@ public:
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
 	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
 	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
+	// After a control set a parameter's clip value with ClipParamValue::setValueForOwner(). Collections
+	// which know where they hold the parameter's resolved value invalidate only that parameter.
+	virtual void clipValueChanged(ModelStackWithAutoParam const* modelStack);
+	// Where the collection holds the parameter's resolved render value, if it does.
+	virtual int32_t* resolvedValueSlot(int32_t /*paramId*/) { return nullptr; }
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
 	const int32_t objectSize;
 	int32_t ticksTilNextEvent;
 
+protected:
+	void setRenderValues(int32_t* values) {
+		renderValues_ = values;
+		renderVersion_ = 0;
+	}
+	[[nodiscard]] int32_t* renderValues() const { return renderValues_; }
+	[[nodiscard]] uint32_t* renderVersionStorage() const { return &renderVersion_; }
+	// The step array, allocated on first use. Null if that failed, which isn't retried, so playback doesn't search
+	// for memory on every tick.
+	int32_t* rampSteps(int32_t count) {
+		return (rampSteps_ != nullptr || rampStepsFailed_) ? rampSteps_ : allocateRampSteps(count);
+	}
+	// Allocates the step array where a collection gains or takes on automation, e.g. an edit, a load or a clone, so
+	// the first tick to hold a ramp, which runs while rendering, finds it there.
+	void prepareRampSteps(int32_t count) { static_cast<void>(rampSteps(count)); }
+	// For a clone, whose copied pointer is its source's.
+	void forgetRampSteps() {
+		rampSteps_ = nullptr;
+		rampStepsFailed_ = false;
+	}
+
 private:
 	// After a write which may have deleted the stack's parameter, looks it up again, updating the stack's autoParam
 	// to the parameter's current one, or nullptr if it's gone. Returns whether it's still there.
 	static bool findParamAgain(ModelStackWithAutoParam* modelStack);
+	friend class ParamRenderValues;
+	// For collections rendering reads through ParamRenderValues: the values resolved from the
+	// layers, refreshed whenever parameter_value_epoch moves. Playback loops keep the parameters
+	// they advance up to date.
+	int32_t* renderValues_ = nullptr;
+	mutable uint32_t renderVersion_ = 0;
+	// Steps of ramps held for parameters with interpolating automation, indexed like
+	// renderValues_. Allocated when the collection first has automation; a clone allocates its own.
+	int32_t* rampSteps_ = nullptr;
+	bool rampStepsFailed_ = false;
+	[[gnu::noinline]] int32_t* allocateRampSteps(int32_t count);
 };

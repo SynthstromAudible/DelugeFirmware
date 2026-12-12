@@ -50,7 +50,10 @@ static_assert(std::is_same_v<decltype(std::declval<ParamManager&>().unpatchedRen
 static_assert(!std::is_constructible_v<ParamRenderValues, const ParamCollectionSummary&>);
 static_assert(!std::is_default_constructible_v<ParamRenderValues>);
 static_assert(std::is_same_v<decltype(std::declval<const ParamRenderValues&>().get(0)), int32_t>);
-static_assert(sizeof(ParamRenderValues) == 2 * sizeof(void*));
+// The reader is brought up to date when made, then is just the resolved values.
+#ifndef PARAMETER_RESOLVED_VERIFY
+static_assert(sizeof(ParamRenderValues) == sizeof(void*));
+#endif
 static_assert(requires(const ExpressionParamSet& params) { params.getExpressionValue(0); });
 
 TEST_GROUP(ParameterControlValueTests) {
@@ -106,6 +109,7 @@ TEST(ParameterControlValueTests, ClipEditPreservesCurveAndLiveInterpolationState
 	curve->valueIncrementPerHalfTick = 3;
 	curve->renewedOverridingAtTime = 1234;
 	CHECK_EQUAL(145, setClipValueFromControl(scalar, automation, 150));
+	automation.clipValueChangedLocally(nullptr);
 	CHECK_EQUAL(100, preset);
 	CHECK_EQUAL(150, scalar.getValue());
 	CHECK_EQUAL(170, automation.getCurrentValue());
@@ -124,10 +128,12 @@ TEST(ParameterControlValueTests, ClipEditPreservesCurveAndLiveInterpolationState
 TEST(ParameterControlValueTests, ClipEditRetainsUnclampedCurveOvershoot) {
 	addCurve();
 	CHECK_EQUAL(145, setClipValueFromControl(scalar, automation, INT32_MAX));
+	automation.clipValueChangedLocally(nullptr);
 	CHECK_EQUAL(INT32_MAX, automation.getCurrentValue());
 	CHECK_EQUAL(10, automation.editNodes().getElement(0)->offset);
 	CHECK_EQUAL(30, automation.editNodes().getElement(1)->offset);
 	CHECK_EQUAL(INT32_MAX, setClipValueFromControl(scalar, automation, 125));
+	automation.clipValueChangedLocally(nullptr);
 	CHECK_EQUAL(145, automation.getCurrentValue());
 }
 
@@ -139,6 +145,7 @@ TEST(ParameterControlValueTests, PatchCableEditUsesSameScalarOperation) {
 	cable.clipValue.setValue(125);
 	CHECK(cable.param.setNodeAtPos(0, 145, false) >= 0);
 	CHECK_EQUAL(125, setClipValueFromControl(cable.clipValue, cable.param.data(), 150));
+	cable.param.clipValueChangedLocally(nullptr);
 	CHECK_EQUAL(100, preset);
 	CHECK_EQUAL(170, cable.param.getValueAtPos(0, 32));
 	CHECK_EQUAL(20, cable.param.nodeAt(0)->offset);
