@@ -119,8 +119,10 @@ def main():
         if outport and not inport:
             inport = outport
 
-        outport = util.ensure_midi_port("output", midiout, outport)
-        inport = util.ensure_midi_port("input ", midiin, inport)
+        outport = util.ensure_midi_port(
+            "output", midiout, outport, prefer="Deluge SysEx"
+        )
+        inport = util.ensure_midi_port("input ", midiin, inport, prefer="Deluge SysEx")
 
         midiout.open_port(outport)
         midiin.open_port(inport)

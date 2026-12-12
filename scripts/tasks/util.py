@@ -253,15 +253,27 @@ def get_dbt_version():
     return open(get_git_root() / "toolchain" / "REQUIRED_VERSION").readline().rstrip()
 
 
-def ensure_midi_port(type, midi, port, default_port_index=0):
-    # The Deluge's first port (Deluge MIDI) unless told otherwise; the second is its MPE port.
+def ensure_midi_port(type, midi, port, default_port_index=0, prefer=None):
+    # The Deluge's first port (Deluge MIDI) unless told otherwise; the second is its MPE port, the third its SysEx
+    # port. A tool that names a port to `prefer` ("Deluge SysEx") gets it by name; where the names are lost (Windows
+    # 10's class driver lists "Deluge", "MIDIIN2 (Deluge)", ...) the third of three Deluge ports; on firmware with
+    # fewer ports, the first.
     if port is None:
         deluge_ports = []
         for i, p in enumerate(midi.get_ports()):
             if "DELUGE" in str(p).upper():
                 deluge_ports.append(i)
 
-        if len(deluge_ports) > 0:
+        named = [
+            i
+            for i in deluge_ports
+            if prefer is not None and prefer.upper() in str(midi.get_ports()[i]).upper()
+        ]
+        if named:
+            port = named[0]
+        elif prefer is not None and len(deluge_ports) == 3:
+            port = deluge_ports[2]
+        elif len(deluge_ports) > 0:
             port = deluge_ports[default_port_index]
 
     if port is None:
