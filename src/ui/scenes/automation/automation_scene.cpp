@@ -152,6 +152,8 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
                            const project::Song* model) {
 	model_ = model;
 	x_holding_ = false;
+	// A SCALE press the view was left under has no release here.
+	scale_pressed_ms_.reset();
 	held_screen_.reset();
 	press_screen_.reset();
 	// Fold presses left from the last visit are stale.
@@ -422,7 +424,7 @@ Result AutomationScene::leave(Leave to) {
 	const bool auditioning = s != nullptr && s->auditioning();
 	// Pads held in pad selection are let go; anything else held refuses the leave.
 	const bool selecting = pad_selection_mode_ && mode() == Mode::Param && pressed && !auditioning;
-	if (to == Leave::Refused || track_audition_ || (!idle() && !selecting) || ports_ == nullptr) {
+	if (to == Leave::Refused || track_audition_ || scale_pressed_ms_ || (!idle() && !selecting) || ports_ == nullptr) {
 		return handled();
 	}
 	if (pad_selection_mode_) {

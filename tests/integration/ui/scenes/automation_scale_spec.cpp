@@ -12,6 +12,7 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_address_for.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
@@ -185,6 +186,31 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		const size_t within = rows_with(under, &bind::ClipSidebarRowFact::within_range);
 		expect(within).to_be_greater_than(size_t{0});
 		expect(within).to_be_less_than(under.rows.size());
+	});
+
+	// `main`'s CLIP, SESSION and KEYBOARD act only with no UI mode, and the scale-button mode is one.
+	it("refuses CLIP, SESSION and KEYBOARD while SCALE is held, as main does", _ {
+		RootRun run{K::SYNTH};
+		run.feed(Steps{}.hold(ButtonId::Scale).wait(500));
+		expect(sidebar().scale_mode_button).to_equal(true, "SCALE held");
+		for (const ButtonId b : {ButtonId::Clip, ButtonId::Session, ButtonId::Keyboard}) {
+			run.feed(Steps{}.tap(b));
+			expect(run.last.model)
+			    .to_contain(std::string{" root=t "}, std::format("the view is still the root after button {}", static_cast<int>(b)));
+		}
+		run.feed(Steps{}.release(ButtonId::Scale));
+	});
+
+	// A SCALE press the view was left under has no release in the next visit: it must not keep that visit's sidebar
+	// pads waiting.
+	it("takes a mute pad press after the view reopens with SCALE still held from the last visit", _ {
+		RootRun run{K::SYNTH};
+		const uint8_t y = note_row(K::SYNTH, 0);
+		run.feed(Steps{}.hold(ButtonId::Scale).wait(500));
+		RootRun::scene().open(deluge::edits::clipAddressFor(*getCurrentClip()), &currentSong->project);
+		run.feed(Steps{}.pad(kMute, y));
+		expect(sidebar().rows[y].muted).to_equal(true, "the press taken");
+		run.feed(Steps{}.release(ButtonId::Scale));
 	});
 });
 // clang-format on
