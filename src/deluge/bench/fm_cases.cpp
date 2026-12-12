@@ -48,7 +48,7 @@ constexpr Q<31> kFeedback = dsp::q<31>(0.3);
 
 struct FmRig {
 	synth::FMEngine engine{};
-	std::array<synth::UnisonPart, kMaxNumVoicesUnison> parts{};
+	std::array<synth::UnisonPart, synth::kMaxNumVoicesUnison> parts{};
 	synth::SoundConfig config{};
 	synth::NoteSetup setup{};
 	synth::SourceLevels levels{};
