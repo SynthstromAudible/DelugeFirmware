@@ -307,7 +307,9 @@ describe param_by_address("a param set by its address", ${
 		expect(f.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
 	});
 
-	it("keeps the value a lane showed as its base when its automation is cleared, on every owner", _ {
+	// #5425's layered editing: a clear reveals the clip value under the curve (here kLate, the base the last region
+	// write left), where legacy kept the value the lane showed
+	it("reveals the clip value under a lane's automation when it is cleared, on every owner", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		spec::SongFixture kit = spec::make_kit_song();
 		auto* drum = spec::add_drum<SoundDrum>(kit);
@@ -340,11 +342,11 @@ describe param_by_address("a param set by its address", ${
 		for (const Lane& lane : lanes) {
 			expect(automate_and_position(lane.song, lane.address)).to_be_true();
 			expect(clear(lane.song, lane.address)).to_equal(Error::NONE);
-			expect(shows_as_base(lane.song, lane.address, kEarly)).to_be_true();
+			expect(shows_as_base(lane.song, lane.address, kLate)).to_be_true();
 		}
 	});
 
-	it("keeps the value each lane showed when a clip's or the song's automation is cleared all at once", _ {
+	it("reveals each lane's clip value when a clip's or the song's automation is cleared all at once", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		const OwnerId sound = OwnerId::instrument(*synth.instrument->id());
 		const std::optional<ParamAddress> cable = made_cable(synth, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
@@ -369,14 +371,14 @@ describe param_by_address("a param set by its address", ${
 		    &synth.clip->paramManager);
 		synth.clip->paramManager.deleteAllAutomation(nullptr, clip_stack);
 		for (const ParamAddress& address : clip_lanes) {
-			expect(shows_as_base(*synth.song, address, kEarly)).to_be_true();
+			expect(shows_as_base(*synth.song, address, kLate)).to_be_true();
 		}
 		ModelStackWithThreeMainThings* song_stack = synth.song->setupModelStackWithSongAsTimelineCounter(memory);
 		synth.song->paramManager.deleteAllAutomation(nullptr, song_stack);
-		expect(shows_as_base(*synth.song, song_lpf, kEarly)).to_be_true();
+		expect(shows_as_base(*synth.song, song_lpf, kLate)).to_be_true();
 	});
 
-	it("undoes a clear back to the automation and redoes it to the value the lane showed", _ {
+	it("undoes a clear back to the automation and redoes it to the clip value", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		const ParamAddress lpf = address_of(OwnerId::instrument(*synth.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, synth.clip->id());
@@ -384,7 +386,7 @@ describe param_by_address("a param set by its address", ${
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
-		expect(shows_as_base(*synth.song, lpf, kEarly)).to_be_true();
+		expect(shows_as_base(*synth.song, lpf, kLate)).to_be_true();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		const deluge::project::DocAutoParam* record = model_lane(*synth.song, lpf);
 		expect(record).not_().to_be_null();
@@ -394,7 +396,7 @@ describe param_by_address("a param set by its address", ${
 		}
 		expect(engine_value(*synth.song, lpf)).to_equal(std::optional{kEarly});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
-		expect(shows_as_base(*synth.song, lpf, kEarly)).to_be_true();
+		expect(shows_as_base(*synth.song, lpf, kLate)).to_be_true();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});

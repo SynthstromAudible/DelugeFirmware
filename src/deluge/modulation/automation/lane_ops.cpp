@@ -396,6 +396,18 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 	                                                     .keeps_interpolation = keeps});
 }
 
+namespace {
+/// Whether deleting @p lane's automation reveals a clip value of its own: a lane of relative nodes in a space with clip
+/// values (engine params and MIDI CCs), not tempo's absolute lane or an expression or arp lane's live value.
+bool reveals_clip_value(const bridge::LaneTarget& lane) {
+	if (bridge::doc_of(lane)->absolute_nodes) {
+		return false;
+	}
+	const std::optional<project::ParamAddress> address = bridge::address_of(lane);
+	return address && address->space != project::ParamSpace::EXPRESSION && address->space != project::ParamSpace::ARP;
+}
+} // namespace
+
 // action is optional. If you don't supply it, consequences won't be recorded
 void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify) {
 	if (lane.song != nullptr) {
@@ -411,16 +423,20 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 		action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 	}
 	nodesRef.clear();
-	// The lane keeps the value it showed, as stripAutomationKeeping() does: it becomes the base, so the player that
-	// follows the cleared lane plays it and a set no player plays reads it, and the two agree
-	if (wasAutomated) {
-		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, shownBefore);
+	// The lane reveals the clip value under its curve (#5425's layered editing): the nodes go, the clip value stays. A
+	// lane with no clip value apart from what it plays (tempo's absolute nodes, an expression or arp lane) keeps the
+	// value it showed, as stripAutomationKeeping() does. Either way the base is what the player that follows the
+	// cleared lane plays and what a set no player plays reads, so the two agree.
+	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
+	if (wasAutomated && !reveals_clip_value(lane)) {
+		project::set_base(*bridge::doc_of(lane), frame.baseline, shownBefore);
 	}
+	const int32_t base = project::base_value(frame.baseline, *bridge::doc_of(lane));
 	if (!deluge::memory::onRenderTier()) {
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
 		if (wasAutomated) {
 			deluge::modulation::postLaneCommand(
-			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = shownBefore}, 0);
+			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = base}, 0);
 		}
 	}
 

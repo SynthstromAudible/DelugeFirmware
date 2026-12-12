@@ -47,9 +47,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -285,6 +287,69 @@ struct Transport {
 
 // clang-format off
 describe layered_editing("Layered editing", ${
+	context("deleting automation", _ {
+		// #5425's ParameterControlValueTests' tail: a delete clears the curve and reveals the clip value under it,
+		// whichever way it comes; the fixture's clip value is 125 under nodes 135 and 155
+		const auto revealed = [](const std::function<void(Loaded&, const project::ParamAddress&)>& clear) {
+			Loaded loaded = fixture();
+			if (loaded.clips.size() != 1) {
+				return std::tuple{std::optional<int64_t>{}, std::size_t{99}, std::optional<int32_t>{}};
+			}
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			clear(loaded, lpf);
+			auto out = std::tuple{clip_value_of(*loaded.song, lpf), offsets_of(*loaded.song, lpf).size(),
+			                      deluge::model::control_value(*loaded.song, lpf, {})};
+			spec::make_current(nullptr);
+			return out;
+		};
+		const auto kRevealed = std::tuple{std::optional<int64_t>{125}, std::size_t{0}, std::optional<int32_t>{125}};
+
+		it("reveals the clip value through the menu's delete (shift+select)", _ {
+			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
+				(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+			})).to_equal(kRevealed);
+		});
+
+		it("reveals the clip value through a gold knob's delete (shift+push)", _ {
+			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
+				(void)deluge::gui::shell_host::host_ports().controls_sink->delete_knob_automation(lpf);
+			})).to_equal(kRevealed);
+		});
+
+		it("reveals the clip value through the automation editor's clear", _ {
+			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
+				deluge::gui::shell_host::automation_edits().clear(lpf);
+			})).to_equal(kRevealed);
+		});
+
+		it("reveals the clip value through clearing all of a clip's automation", _ {
+			expect(revealed([](Loaded& loaded, const project::ParamAddress& lpf) {
+				// The seeded nodes flagged as a write's notify flags them: clearing all walks the flagged lanes
+				if (const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*loaded.song, lpf)) {
+					lane->collection->notifyParamModifiedInSomeWay(
+					    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
+				}
+				deluge::gui::shell_host::automation_edits().clear_all(
+				    {.owner = loaded.owner, .clip_id = loaded.clips[0]->id()});
+			})).to_equal(kRevealed);
+		});
+
+		it("undoing a delete brings the curve back over the same clip value", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_equal(true);
+			expect(undo()).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
+			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
+			spec::make_current(nullptr);
+		});
+	});
+
 	context("MIDI Follow over automation", _ {
 		// #5425's TrackLinkTests' filter: nodes k at 0 and 3k at 16 (a ramp) over the clip value 2k, playing at 16
 		const auto followed = [] {
