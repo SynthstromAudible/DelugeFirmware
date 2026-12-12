@@ -196,7 +196,8 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		for (const ButtonId b : {ButtonId::Clip, ButtonId::Session, ButtonId::Keyboard}) {
 			run.feed(Steps{}.tap(b));
 			expect(run.last.model)
-			    .to_contain(std::string{" root=t "}, std::format("the view is still the root after button {}", static_cast<int>(b)));
+			    .to_contain(std::string{" root=t "},
+			                std::format("the view is still the root after button {}", static_cast<int>(b)));
 		}
 		run.feed(Steps{}.release(ButtonId::Scale));
 	});

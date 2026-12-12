@@ -271,14 +271,16 @@ describe velocity_edits("velocity editor ports", ${
 
 	it("lays the fold's columns out at the clip's navigation, each spanning to the next's start", _ {
 		OnView rig{K::KIT};
-		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
+		const bind::FoldLayout layout =
+		    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(layout.starts[0]).to_equal(0u);
 		for (size_t x = 0; x < bind::kVelocityColumns; ++x) {
 			expect(layout.starts[x + 1]).to_be_greater_than(layout.starts[x]);
 			expect(layout.past_end[x]).to_be_false(std::format("column {} inside the clip", x));
 		}
 		zoom_out(4);
-		const bind::FoldLayout wide = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
+		const bind::FoldLayout wide =
+		    deluge::gui::shell_host::velocity_facts().fold_layout(current_clip(), am::clip_window());
 		expect(wide.past_end[15]).to_be_true("zoomed out, the last column lies past the clip's end");
 	});
 
