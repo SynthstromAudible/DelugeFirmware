@@ -1,0 +1,71 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): Track Link on from clip 1's Actions menu, then the strength of
+# LFO 1 to volume, a route neither clip holds, set from clip 1's cable menu (SHIFT + the volume pad, then SHIFT + LFO 1's
+# source pad): under the flag it is the synth's route, so clip 2's cable menu, opened the same way, shows the strength
+# set; both then play. Run against #5425's own image, every snapshot, its audio and its DIN MIDI must match.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load synth
+14000  snapshot loaded
+22000  pad 0 7 down
+22020  pad 0 7 up
+23000  snapshot clip
+31000  button SelectEnc down
+31020  button SelectEnc up
+32000  button SelectEnc down
+32020  button SelectEnc up
+33000  encoder Select +4
+34000  button SelectEnc down
+34020  button SelectEnc up
+35000  encoder Select +1
+36000  snapshot track-link-on
+44000  button Back down
+44020  button Back up
+45000  button Back down
+45020  button Back up
+46000  button Back down
+46020  button Back up
+47000  snapshot clip-linked
+55000  button Shift down
+55100  pad 6 0 down
+55140  pad 6 0 up
+55200  button Shift up
+56000  snapshot volume
+64000  button Shift down
+64100  pad 14 5 down
+64140  pad 14 5 up
+64200  button Shift up
+65000  snapshot lfo-strength
+73000  encoder Select +8
+74000  snapshot lfo-strength-set
+82000  button Back down
+82020  button Back up
+83000  button Back down
+83020  button Back up
+84000  button Session down
+84020  button Session up
+85000  snapshot session
+93000  pad 0 6 down
+93020  pad 0 6 up
+94000  snapshot clip-2
+102000 button Shift down
+102100 pad 6 0 down
+102140 pad 6 0 up
+102200 button Shift up
+103000 button Shift down
+103100 pad 14 5 down
+103140 pad 14 5 up
+103200 button Shift up
+104000 snapshot clip-2-lfo-strength
+112000 button Back down
+112020 button Back up
+113000 button Back down
+113020 button Back up
+114000 button Play down
+114020 button Play up
+115000 snapshot playing
+123000 button Play down
+123020 button Play up
+124000 snapshot stopped
