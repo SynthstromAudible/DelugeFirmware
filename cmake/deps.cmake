@@ -17,11 +17,9 @@ function(deluge_argon_headers_are_system)
   set_target_properties(argon PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${includes}")
 endfunction()
 
-# TEMPORARY (refactor/dsp-audit-step2): Argon's deluge/opaque from the worktree's own checkout, until it is pushed;
-# Task 8 restores the stellar-aria URL at the pushed commit.
 FetchContent_Declare(argon
-        GIT_REPOSITORY ${CMAKE_CURRENT_LIST_DIR}/../src/storage/sample/convert/third_party/argon
-        GIT_TAG f30fbdd
+        GIT_REPOSITORY https://github.com/stellar-aria/argon
+        GIT_TAG f30fbdd26b8fac1be91e804c9f57659e32814c49
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
 # stellar-aria's fork, its deluge branch: upstream master (bf2fb00) with vabs_f32/vabs_f64/vabsh_f16 clearing the sign
