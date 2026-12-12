@@ -49,15 +49,38 @@ char const* displayName(const Device& device) {
 	return "";
 }
 
+namespace {
+/// How a file names the computer's port @p port.
+char const* upstreamPortName(UpstreamPort port) {
+	switch (port) {
+	case UpstreamPort::Midi:
+		return "upstreamUSB";
+	case UpstreamPort::Mpe:
+		return "upstreamUSB2";
+	case UpstreamPort::Sysex:
+		return "upstreamUSB3";
+	}
+	return "upstreamUSB";
+}
+} // namespace
+
 void writeDeviceToFlash(const Device& device, uint8_t* memory) {
 	switch (device.kind()) {
 	case DeviceKind::Din:
 		*(uint16_t*)memory = VENDOR_ID_DIN;
 		break;
 	case DeviceKind::Upstream:
-		// Port 3 is saved as port 2, as it always has been, until the SysEx port has a reference of its own
-		*(uint16_t*)memory =
-		    device.upstream_port() == UpstreamPort::Midi ? VENDOR_ID_UPSTREAM_USB : VENDOR_ID_UPSTREAM_USB2;
+		switch (device.upstream_port()) {
+		case UpstreamPort::Midi:
+			*(uint16_t*)memory = VENDOR_ID_UPSTREAM_USB;
+			break;
+		case UpstreamPort::Mpe:
+			*(uint16_t*)memory = VENDOR_ID_UPSTREAM_USB2;
+			break;
+		case UpstreamPort::Sysex:
+			*(uint16_t*)memory = VENDOR_ID_UPSTREAM_USB3;
+			break;
+		}
 		break;
 	case DeviceKind::Hosted:
 		*(uint16_t*)memory = device.vendor_id();
@@ -73,10 +96,8 @@ void writeReferenceAttributes(const Device& device, Serializer& writer, bool any
 		writer.writeAttribute("port", "din", false);
 		break;
 	case DeviceKind::Upstream:
-		// Same line. Usually the user wouldn't have default velocity sensitivity set for their computer. Port 3 is
-		// saved as port 2, as it always has been, until the SysEx port has a reference of its own.
-		writer.writeAttribute("port", device.upstream_port() == UpstreamPort::Midi ? "upstreamUSB" : "upstreamUSB2",
-		                      false);
+		// Same line. Usually the user wouldn't have default velocity sensitivity set for their computer.
+		writer.writeAttribute("port", upstreamPortName(device.upstream_port()), false);
 		break;
 	case DeviceKind::Hosted:
 		// The device's name, not its port's: a reference names the device, then (hostPort) its port

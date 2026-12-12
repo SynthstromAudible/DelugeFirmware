@@ -146,8 +146,10 @@ void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRe
 		writer.writeAttribute("port", "upstreamUSB", false);
 		break;
 	case Port::UPSTREAM_USB_2:
-	case Port::UPSTREAM_USB_3: // the upstream cables write every port after the first as "upstreamUSB2"
 		writer.writeAttribute("port", "upstreamUSB2", false);
+		break;
+	case Port::UPSTREAM_USB_3:
+		writer.writeAttribute("port", "upstreamUSB3", false);
 		break;
 	case Port::HOSTED:
 		writer.writeAttribute("name", device.name.c_str());

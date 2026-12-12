@@ -762,12 +762,17 @@ std::string hosted_send_policy_leg(Stage& /*s*/) {
 	}
 	std::string what;
 	for (size_t i = 0; i < kDevices.size(); i++) {
-		// Sent to when the port's route on its slot may send
+		// Sent to when the port's policy sends everything; its route can carry output either way (it has a cable
+		// towards it), the policy alone deciding
 		const deluge::midi::Device* port = connectedUSBMIDIDevices[0][kDevices[i].slot].cable[0];
-		const bool sent =
+		const bool sent = port != nullptr && port->policy().sends == deluge::midi::Sends::Everything;
+		const bool routed =
 		    port != nullptr && !port->routes().entries().empty() && port->routes().entries().front().may_send;
 		if (sent != kSent[i] && what.empty()) {
 			what = std::string{kDevices[i].name} + (sent ? " is sent MIDI" : " is not sent MIDI");
+		}
+		if (!routed && what.empty()) {
+			what = std::string{kDevices[i].name} + "'s route cannot carry output";
 		}
 	}
 	for (const LateDevice& device : kDevices) {

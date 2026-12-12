@@ -380,7 +380,7 @@ void leg_detach() {
 }
 
 /// A device on a cable no shipped device uses, its route set by the leg.
-deluge::midi::Endpoint g_pooled_endpoint{"MO-POOLED", 0, 0};
+deluge::midi::Endpoint g_pooled_endpoint{deluge::midi::EndpointKind::Hosted, "MO-POOLED", 0, 0};
 deluge::midi::Device g_pooled = deluge::midi::Device::hosted(g_pooled_endpoint, 0, false);
 
 // Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the
@@ -870,7 +870,8 @@ void leg_endpoints() {
 	       static_cast<uint8_t>(seen.name[0]), static_cast<uint8_t>(gone), static_cast<uint8_t>(replugged - first),
 	       static_cast<uint8_t>(hosting), static_cast<uint8_t>(seen.generation - first),
 	       static_cast<uint8_t>(cable0 == "Deluge MIDI"), static_cast<uint8_t>(past_end)},
-	      {1, DELUGE_MIDI_DIN, 1, DELUGE_MIDI_USB_HOST, 1, DELUGE_MIDI_USB_DEVICE, 2, 2, 0, 0, 1, 0, 2, 1, 0});
+	      {1, DELUGE_MIDI_DIN, 1, DELUGE_MIDI_USB_HOST, 1, DELUGE_MIDI_USB_DEVICE, DELUGE_USB_MIDI_DEVICE_PORTS,
+	       DELUGE_USB_MIDI_DEVICE_PORTS, 0, 0, 1, 0, 2, 1, 0});
 	role_done();
 }
 
@@ -952,6 +953,62 @@ void leg_reset_keeps_connection() {
 	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
 }
 
+// The computer's third port, "Deluge SysEx", is for tools: nothing is broadcast to it, though it is set to take
+// everything (clock on, every zone open).
+void leg_sysex_port_broadcast() {
+	fresh();
+	connect_routines();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const bool saved = port.settings().send_clock;
+	port.settings().send_clock = true;
+	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
+	midiEngine.sendUsbMidi(Message::control_change(0, 0x07, 0x40), kMIDIOutputFilterNoMPE);
+	midiEngine.sendUsbMidi(Message::clock(), kMIDIOutputFilterNoMPE);
+	port.settings().send_clock = saved;
+	check("SYSEX-PORT-BROADCAST", flatten(on_cable(take_usb(), 2)), {});
+}
+
+// Nor are its output zones announced to it.
+void leg_sysex_port_announce() {
+	fresh();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	midiEngine.announce_output_zones(port);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	check("SYSEX-PORT-ANNOUNCE", flatten(on_cable(take_usb(), 2)), {});
+}
+
+// Its output zones narrow no other port's: the zones the Deluge keeps to on its outputs are those without it.
+void leg_sysex_port_recount() {
+	fresh();
+	connect_routines();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 0, 15);
+	MIDIDeviceManager::recountSmallestMPEZones();
+	const uint8_t without = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	MIDIDeviceManager::recountSmallestMPEZones();
+	const uint8_t with = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
+	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	MIDIDeviceManager::recountSmallestMPEZones();
+	check("SYSEX-PORT-RECOUNT", {with}, {without});
+}
+
+// A real LUMI Keys BLOCK is a device the Deluge sends no music to, but its own configuration (zones, colours, scale)
+// is still sent to it: the policy drops music and replies, not what the device's driver addresses to it.
+void leg_lumi_block_config() {
+	fresh();
+	const DelugeMidiEndpoint lumi = endpoint("LUMI Keys BLOCK", 1, 1, 0x2af4, 0x0e00);
+	deluge_host_usb_endpoint_attach(2, &lumi);
+	connect_routines();
+	const uint8_t configured = lumi_sysex_count(drain_endpoint(2, 20));
+	check("LUMI-BLOCK-CONFIG", {static_cast<uint8_t>(configured > 0)}, {1});
+	deluge_host_usb_endpoint_detach(2);
+	connect_routines();
+}
+
 constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_usb_kinds,
                                leg_din_sysex,
@@ -991,7 +1048,11 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_no_send_ports,
                                leg_lumi_once,
                                leg_ports_broadcast,
-                               leg_port_clock_off};
+                               leg_port_clock_off,
+                               leg_sysex_port_broadcast,
+                               leg_sysex_port_announce,
+                               leg_sysex_port_recount,
+                               leg_lumi_block_config};
 
 void run_tick() {
 	switch (g_stage) {

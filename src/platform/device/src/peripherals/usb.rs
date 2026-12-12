@@ -31,12 +31,14 @@ use super::usb_computer::{self, COMPUTER, ComputerHandler};
 use super::usb_role::{Session, plan_first_session, role_from_c, session_for};
 
 /// The USB-MIDI ports a computer sees, one per cable: port 1 for MIDI, port 2 for MPE (an MPE zone's member channels
-/// kept clear of ordinary per-channel MIDI). As many as the libdeluge ABI says, or this does not compile.
+/// kept clear of ordinary per-channel MIDI), port 3 for tools (SysEx only, so one can reach the Deluge while a DAW holds
+/// the others). As many as the libdeluge ABI says, or this does not compile.
 const _: () =
     assert!(usb_computer::PORT_NAMES.len() == crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize);
 static USB_MIDI_PORTS: [MidiPort; crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize] = [
     MidiPort::named(usb_computer::PORT_NAMES[0]),
     MidiPort::named(usb_computer::PORT_NAMES[1]),
+    MidiPort::named(usb_computer::PORT_NAMES[2]),
 ];
 
 // Descriptor and control buffers for the embassy-usb builder. The configuration descriptor holds
@@ -254,9 +256,9 @@ async fn run_device(
     config.manufacturer = Some("Synthstrom Audible");
     config.product = Some("Deluge");
     // The configuration's descriptors, which hosts cache by this: the MIDI-only device's differ from the audio one's.
-    // 0x0022/0x0023 from MIDI phase 3c's two named MIDI ports, so a host that cached the one-port descriptors reads
-    // them again.
-    config.device_release = if with_audio { 0x0022 } else { 0x0023 };
+    // 0x0024/0x0025 from the third ("Deluge SysEx") MIDI port, so a host that cached the two-port descriptors reads
+    // them again (0x0022/0x0023 were MIDI phase 3c's two named ports).
+    config.device_release = if with_audio { 0x0024 } else { 0x0025 };
     config.self_powered = false;
     config.max_power = 250; // 500 mA
 

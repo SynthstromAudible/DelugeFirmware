@@ -99,7 +99,8 @@ inline Bytes sysex_bytes(const std::vector<Packet>& packets) {
 class SysexLoopback {
 public:
 	SysexLoopback(const char* name, uint8_t cable)
-	    : endpoint_{name, 0, 0}, device{midi::Device::hosted(endpoint_, 0, false)}, cable_{cable} {}
+	    : endpoint_{midi::EndpointKind::Hosted, name, 0, 0}, device{midi::Device::hosted(endpoint_, 0, false)},
+	      cable_{cable} {}
 	SysexLoopback(const SysexLoopback&) = delete;
 	SysexLoopback& operator=(const SysexLoopback&) = delete;
 

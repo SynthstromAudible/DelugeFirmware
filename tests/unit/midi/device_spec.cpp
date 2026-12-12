@@ -34,6 +34,11 @@ namespace deluge::midi {
 std::ostream& operator<<(std::ostream& out, const Route& route) {
 	return out << "{" << int{route.port} << "," << int{route.group} << "," << route.may_send << "}";
 }
+/// A failed comparison prints its policy.
+std::ostream& operator<<(std::ostream& out, const PortPolicy& policy) {
+	return out << "{" << int{static_cast<uint8_t>(policy.sends)} << "," << int{static_cast<uint8_t>(policy.hears)}
+	           << "}";
+}
 } // namespace deluge::midi
 
 using namespace deluge::midi;
@@ -41,7 +46,8 @@ using namespace deluge::midi;
 namespace {
 
 /// An endpoint for specs whose hosted device's identity does not matter.
-Endpoint g_endpoint{"x", 1, 2};
+Endpoint g_endpoint{EndpointKind::Hosted, "x", 1, 2};
+Endpoint g_computer{EndpointKind::Computer, "Computer", 0, 0};
 
 /// @p endpoint with a device made for each of @p count ports, named.
 std::vector<Device> ports_of(Endpoint& endpoint, uint8_t count) {
@@ -66,25 +72,25 @@ std::vector<Route> routes_of(const Device& device) {
 // clang-format off
 describe device("device", $ {
 	it("builds each kind as today's cables are constructed", _ {
-		const Device mpe = Device::upstream(UpstreamPort::Mpe, false);
+		const Device mpe = Device::upstream(g_computer, UpstreamPort::Mpe, false);
 		expect(mpe.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{7});
 		expect(mpe.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{8});
 		expect(mpe.group().zones(Direction::Out).lower_last_member()).to_equal(uint8_t{7});
 		expect(mpe.group().zones(Direction::Out).upper_last_member()).to_equal(uint8_t{8});
 		expect(mpe.settings().receive_clock).to_equal(false);
 
-		const Device midi = Device::upstream(UpstreamPort::Midi, false);
+		const Device midi = Device::upstream(g_computer, UpstreamPort::Midi, false);
 		expect(midi.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
 		expect(midi.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
 		expect(midi.settings().receive_clock).to_equal(true);
 
-		const Device sysex = Device::upstream(UpstreamPort::Sysex, false);
+		const Device sysex = Device::upstream(g_computer, UpstreamPort::Sysex, false);
 		expect(sysex.settings().receive_clock).to_equal(false);
 
 		expect(Device::din(true).settings().thru).to_equal(true);
 		expect(Device::din(true).kind()).to_equal(DeviceKind::Din);
 
-		Endpoint lumi_keys{"Lumi", 0x2af4, 0xe00};
+		Endpoint lumi_keys{EndpointKind::Hosted, "Lumi", 0x2af4, 0xe00};
 		Device lumi = Device::hosted(lumi_keys, 0, false);
 		lumi_keys.set_port(0, &lumi);
 		refresh_port_names(lumi_keys);
@@ -97,7 +103,7 @@ describe device("device", $ {
 	});
 
 	it("wants a channel message outside the output zones' member channels", _ {
-		for (Device device : {Device::din(false), Device::upstream(UpstreamPort::Midi, false),
+		for (Device device : {Device::din(false), Device::upstream(g_computer, UpstreamPort::Midi, false),
 		                      Device::hosted(g_endpoint, 0, false)}) {
 			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(true);
 			(void)device.group().set_zones(Direction::Out, 5, 15);
@@ -112,7 +118,7 @@ describe device("device", $ {
 	});
 
 	it("wants a zone's messages only while that output zone is on", _ {
-		Device device = Device::upstream(UpstreamPort::Midi, false);
+		Device device = Device::upstream(g_computer, UpstreamPort::Midi, false);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Lower)).to_equal(false);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(false);
 		(void)device.group().set_zones(Direction::Out, 4, 15);
@@ -124,7 +130,7 @@ describe device("device", $ {
 
 	it("sends system messages to DIN always and to USB only with clock out on", _ {
 		Device din = Device::din(false);
-		Device upstream = Device::upstream(UpstreamPort::Midi, false);
+		Device upstream = Device::upstream(g_computer, UpstreamPort::Midi, false);
 		Device hosted = Device::hosted(g_endpoint, 0, false);
 		for (Device* device : {&din, &upstream, &hosted}) {
 			device->settings().send_clock = false;
@@ -156,20 +162,20 @@ describe device("device", $ {
 	});
 
 	it("names a one-port endpoint's device by the endpoint", _ {
-		Endpoint keys{"Keys", 1, 2};
+		Endpoint keys{EndpointKind::Hosted, "Keys", 1, 2};
 		const std::vector<Device> ports = ports_of(keys, 1);
 		expect(ports[0].name()).to_equal(std::string{"Keys"});
 	});
 
 	it("numbers a many-port endpoint's devices without jack names", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(ports[0].name()).to_equal(std::string{"SQ-1 1"});
 		expect(ports[1].name()).to_equal(std::string{"SQ-1 2"});
 	});
 
 	it("uses distinct jack names, prefixed with the endpoint's unless they start with it", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::array<std::string_view, 2> jacks{"sq-1 MIDI", "Sync"};
 		sq1.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(sq1, 2);
@@ -178,7 +184,7 @@ describe device("device", $ {
 	});
 
 	it("keeps the jack names of the ports a device reports when a saved reference adds a port past them", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
 		sq1.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(sq1, 3); // port 3 named by a song, not on the device
@@ -188,10 +194,10 @@ describe device("device", $ {
 	});
 
 	it("names the ports of an endpoint with no name by their jacks or numbers alone", _ {
-		Endpoint unnamed{"", 1, 2};
+		Endpoint unnamed{EndpointKind::Hosted, "", 1, 2};
 		const std::vector<Device> numbered = ports_of(unnamed, 2);
 		expect(numbered[1].name()).to_equal(std::string{"2"});
-		Endpoint jacked{"", 1, 3};
+		Endpoint jacked{EndpointKind::Hosted, "", 1, 3};
 		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
 		jacked.set_jack_names(jacks);
 		const std::vector<Device> named = ports_of(jacked, 2);
@@ -199,7 +205,7 @@ describe device("device", $ {
 	});
 
 	it("numbers ports when jack names repeat or are empty", _ {
-		Endpoint box{"Box", 1, 2};
+		Endpoint box{EndpointKind::Hosted, "Box", 1, 2};
 		const std::array<std::string_view, 3> jacks{"MIDI", "MIDI", ""};
 		box.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(box, 3);
@@ -208,8 +214,8 @@ describe device("device", $ {
 	});
 
 	it("knows sibling ports of one endpoint only", _ {
-		Endpoint a{"Twin", 1, 2};
-		Endpoint b{"Twin", 1, 2};
+		Endpoint a{EndpointKind::Hosted, "Twin", 1, 2};
+		Endpoint b{EndpointKind::Hosted, "Twin", 1, 2};
 		const std::vector<Device> as = ports_of(a, 2);
 		const std::vector<Device> bs = ports_of(b, 1);
 		expect(same_endpoint(as[0], as[1])).to_equal(true);
@@ -218,22 +224,22 @@ describe device("device", $ {
 	});
 
 	it("matches_input_port_bound_hears_its_port_only", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(matches_input(&ports[0], false, ports[0])).to_equal(true);
 		expect(matches_input(&ports[0], false, ports[1])).to_equal(false);
 	});
 
 	it("matches_input_any_port_hears_siblings", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(matches_input(&ports[0], true, ports[1])).to_equal(true);
 		expect(matches_input(&ports[1], true, ports[0])).to_equal(true);
 	});
 
 	it("matches_input_any_port_not_other_endpoints", _ {
-		Endpoint a{"Twin", 1, 2};
-		Endpoint b{"Other", 1, 3};
+		Endpoint a{EndpointKind::Hosted, "Twin", 1, 2};
+		Endpoint b{EndpointKind::Hosted, "Other", 1, 3};
 		const std::vector<Device> as = ports_of(a, 1);
 		const std::vector<Device> bs = ports_of(b, 1);
 		Device din = Device::din(false);
@@ -242,10 +248,39 @@ describe device("device", $ {
 	});
 
 	it("matches_input_unbound_hears_all", _ {
-		Endpoint sq1{"SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 1);
 		expect(matches_input(nullptr, false, ports[0])).to_equal(true);
 		expect(matches_input(nullptr, true, Device::din(false))).to_equal(true);
+	});
+
+	it("gives a port its endpoint's policy for that port", _ {
+		Endpoint e{EndpointKind::Hosted, "X", 1, 2};
+		e.set_policy(1, {.sends = Sends::RepliesOnly, .hears = Hears::SysexOnly});
+		const Device second = Device::hosted(e, 1, false);
+		const Device first = Device::hosted(e, 0, false);
+		expect(second.policy()).to_equal(PortPolicy{.sends = Sends::RepliesOnly, .hears = Hears::SysexOnly});
+		expect(first.policy()).to_equal(PortPolicy{});
+	});
+
+	it("sets one policy on every port", _ {
+		Endpoint e{EndpointKind::Hosted, "X", 1, 2};
+		e.set_policies({.sends = Sends::Nothing});
+		expect(e.policy(0)).to_equal(PortPolicy{.sends = Sends::Nothing, .hears = Hears::Everything});
+		expect(e.policy(15)).to_equal(PortPolicy{.sends = Sends::Nothing, .hears = Hears::Everything});
+	});
+
+	it("gives a device with no endpoint the default policy", _ {
+		expect(Device::din(false).policy()).to_equal(PortPolicy{});
+	});
+
+	it("leaves a computer endpoint's ports their own names", _ {
+		Endpoint computer{EndpointKind::Computer, "Computer", 0, 0};
+		const std::array<std::string_view, 2> jacks{"Deluge MIDI", "Deluge MPE"};
+		computer.set_jack_names(jacks);
+		Device port = Device::hosted(computer, 1, false);
+		port.refresh_name();
+		expect(port.name()).to_equal(std::string{});
 	});
 
 	it("names a received message's device and group", _ {
