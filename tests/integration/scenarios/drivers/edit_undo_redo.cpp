@@ -98,6 +98,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -2650,11 +2651,16 @@ void quantizeRunTarget(Song* song) {
 	first->notes[0].pos += 20; // a note off the grid
 	const auto turns = [&](std::initializer_list<int8_t> offsets) {
 		instrumentClipView.checkIfAllEditPadPressesEnded(false); // the quantize amount back at none
+		// The tempo encoder quantizes with the feature on, as the device's quantize runs are made.
+		const uint32_t saved_feature = runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize);
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
+		                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
 		enterUIMode(UI_MODE_QUANTIZE);
 		for (const int8_t offset : offsets) {
-			instrumentClipView.tempoEncoderAction(offset, /*encoderButtonPressed=*/true, false);
+			(void)instrumentClipView.tempoEncoderAction(offset, /*encoderButtonPressed=*/true, false);
 		}
 		exitUIMode(UI_MODE_QUANTIZE);
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, saved_feature);
 		display->cancelPopup();
 	};
 

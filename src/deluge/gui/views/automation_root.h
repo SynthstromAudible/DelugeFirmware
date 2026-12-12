@@ -46,7 +46,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
 	    deluge::gui::ui::root_hook::ModEncoderClaimed, deluge::gui::ui::root_hook::ModEncoderPushed,
 	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::AffectEntire,
-	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained>;
+	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained,
+	    deluge::gui::ui::root_hook::TempoEncoder>;
 	/// @brief The song's knobs in the arrangement, the clip's otherwise.
 	static UIModControllableContext knobs_now();
 	/// @brief A clip screen except in the arrangement.
@@ -70,6 +71,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
 	/// @brief `main`'s `focusRegained` statements on the shared legacy state.
 	static void focus_regained();
+	/// @brief The tempo encoder in the note editor: its quantize over held auditions (the feature on), else the tempo.
+	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
 };
 
 /// @brief The automation scene as a legacy root view.

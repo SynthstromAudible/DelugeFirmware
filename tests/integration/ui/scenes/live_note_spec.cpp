@@ -10,6 +10,7 @@
 
 #include "support/song_fixture.h"
 
+#include "gui/ui/ui.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"

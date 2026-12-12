@@ -23,7 +23,6 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"

@@ -44,6 +44,10 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 			instrumentClipView.recalculateColours();
 		}
 	}
+	// The clip view peeks fill notes while fill is held.
+	if (d.has(Dirty::FillMode) && getRootUI() == &instrumentClipView) {
+		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+	}
 }
 
 void drain_notifications() {

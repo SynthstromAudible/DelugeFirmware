@@ -19,7 +19,6 @@
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"
 #include "storage/storage_manager.h"
@@ -47,21 +46,17 @@ void NonAudioDrum::killAllVoices() {
 	arpeggiator.reset();
 }
 
-int8_t NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset,
-                                      uint8_t whichModEncoder) {
-
-	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)) {
-		if (whichModEncoder == 0) {
-			modChange(modelStack, offset, &channelEncoderCurrentOffset, &docDrum_->channel, getNumChannels());
-		}
+bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
+	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
+	    && whichModEncoder == 0) {
+		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &docDrum_->channel, getNumChannels());
 	}
-
-	return -64;
+	return false;
 }
 
 extern int16_t zeroMPEValues[];
 
-void NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
+bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
                              uint8_t* value, int32_t numValues) {
 
 	*encoderOffset += offset;
@@ -74,7 +69,7 @@ void NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		valueChange = -1;
 	}
 	else {
-		return;
+		return false;
 	}
 
 	bool wasOn = state_;
@@ -96,11 +91,10 @@ void NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 	// NonAudioDrum::modEncoderAction, or `&docDrum_->note` from MIDIDrum), so writing it IS the model write.
 	*value = newValue;
 
-	instrumentClipView.drawDrumName(this, true);
-
 	if (wasOn) {
 		noteOn(modelStack, lastVelocity, zeroMPEValues);
 	}
+	return true;
 }
 
 void NonAudioDrum::writeArpeggiatorToFile(Serializer& writer) {

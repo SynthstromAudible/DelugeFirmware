@@ -363,11 +363,6 @@ public:
 	// ----- TimelineCounter implementation -------
 	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
 
-	bool renderSidebar(uint32_t whichRows = 0, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) override {
-		return instrumentClipView.renderSidebar(whichRows, image, occupancyMask);
-	};
-
 protected:
 	void posReachedEnd(ModelStackWithTimelineCounter* modelStack) override;
 	bool wantsToBeginLinearRecording(Song* song) override;

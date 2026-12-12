@@ -9,6 +9,7 @@
 
 #include "effects/settings.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"

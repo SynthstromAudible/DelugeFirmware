@@ -406,6 +406,15 @@ void AutomationRootHooks::focus_regained() {
 	automation_focus_regained();
 }
 
+ActionResult AutomationRootHooks::tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed) {
+	// The note editor quantizes as the clip view does, over the auditions held there; the param editor leaves the
+	// encoder to the tempo.
+	if (!automation_in_note_editor()) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	return instrumentClipView.tempoEncoderAction(offset, encoder_pressed, shift_pressed);
+}
+
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::automation::AutomationScene>);
 

@@ -17,13 +17,14 @@
 
 #include "model/drum/midi_drum.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "io/midi/midi_engine.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/song/note_spelling.h"
 #include "project/doc_drum.h"
 #include "storage/storage_manager.h"
+#include "util/functions.h"
 #include "util/string.h"
 
 #include <string.h>
@@ -155,18 +156,16 @@ std::string MIDIDrum::getDrumName() {
 	return buffer;
 }
 
-int8_t MIDIDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
-
-	NonAudioDrum::modEncoderAction(modelStack, offset, whichModEncoder);
-
-	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)) {
-		if (whichModEncoder == 1) {
-			// modChange writes the authoritative DOM scalar in place (`value` points at docDrum_->note).
-			modChange(modelStack, offset, &noteEncoderCurrentOffset, &docDrum_->note, 128);
-		}
+bool MIDIDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
+	if (NonAudioDrum::modEncoderAction(modelStack, offset, whichModEncoder)) {
+		return true;
 	}
-
-	return -64;
+	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
+	    && whichModEncoder == 1) {
+		// modChange writes the authoritative DOM scalar in place (`value` points at docDrum_->note).
+		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &docDrum_->note, 128);
+	}
+	return false;
 }
 
 void MIDIDrum::expressionEvent(int32_t newValue, int32_t expressionDimension) {

@@ -233,7 +233,7 @@ public:
 	void dontDeleteNotesOnDepress();
 
 	// tempo encoder commands
-	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
+	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override;
 	ActionResult commandStopQuantize(int32_t y);
 
 	void sendAuditionNote(bool on, uint8_t yDisplay, uint8_t velocity, uint32_t sampleSyncLength);

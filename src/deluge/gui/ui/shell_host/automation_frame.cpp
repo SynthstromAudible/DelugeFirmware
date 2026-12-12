@@ -7,6 +7,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/views/audio_clip_sidebar.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
@@ -33,6 +34,18 @@ void off_screen_rows(const ::Clip& clip) {
 	}
 }
 
+/// @brief The clip's sidebar for its kind, in store rows @p image (occupancy @p occupancy): the instrument clip view's
+///        mute and audition columns, or the audio clip's.
+void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
+                  uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
+	if (clip.type == ClipType::INSTRUMENT) {
+		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
+	}
+	else {
+		(void)renderAudioClipSidebar(0xFFFFFFFF, image, occupancy);
+	}
+}
+
 } // namespace
 
 ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
@@ -49,12 +62,12 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	case FrameUse::EXPAND:
 		clip_context();
 		automation_transition_pads(image, occupancy);
-		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
+		clip_sidebar(clip, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::COLLAPSE:
 		automation_transition_pads(image, occupancy);
-		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
+		clip_sidebar(clip, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::IMPLODE:

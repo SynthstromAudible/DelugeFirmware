@@ -40,6 +40,7 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
@@ -982,15 +983,8 @@ private:
 			ui.modEncoderAction(1, detents);
 			break;
 		case EncoderRole::Tempo:
-			if ((&ui == &instrumentClipView || (automation_is(&ui) && automation_in_note_editor()))
-			    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize) == RuntimeFeatureStateToggle::On) {
-				instrumentClipView.tempoEncoderAction(detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-				                                      Buttons::isShiftButtonPressed());
-			}
-			else {
-				playbackHandler.tempoEncoderAction(detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-				                                   Buttons::isShiftButtonPressed());
-			}
+			deluge::hid::encoders::tempoTurned(ui, detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			                                   Buttons::isShiftButtonPressed());
 			break;
 		default: // `kIdle`: no input
 			break;

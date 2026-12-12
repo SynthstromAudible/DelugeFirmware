@@ -4267,20 +4267,23 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 	}
 }
 
-void InstrumentClipView::tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+ActionResult InstrumentClipView::tempoEncoderAction(int8_t offset, bool encoderButtonPressed,
+                                                    bool /*shiftButtonPressed*/) {
+	// The tempo encoder quantizes only with the feature on; otherwise, and with nothing to quantize, it is the tempo.
+	if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize) != RuntimeFeatureStateToggle::On) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
 	exitedShortcutOverview = true;
 	auto quantizeType = encoderButtonPressed ? NudgeMode::QUANTIZE_ALL : NudgeMode::QUANTIZE;
 	if (isUIModeActive(UI_MODE_QUANTIZE)) {
 		commandQuantizeNotes(offset, quantizeType);
+		return ActionResult::DEALT_WITH;
 	}
-	else if (isUIModeActive(UI_MODE_AUDITIONING)
-	         && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize)
-	                == RuntimeFeatureStateToggle::On) { // quantize
+	if (isUIModeActive(UI_MODE_AUDITIONING)) {
 		commandStartQuantize(offset, quantizeType);
+		return ActionResult::DEALT_WITH;
 	}
-	else {
-		playbackHandler.tempoEncoderAction(offset, encoderButtonPressed, shiftButtonPressed);
-	}
+	return ActionResult::NOT_DEALT_WITH;
 }
 
 void appendQuantizeMode(etl::istring& text, int8_t direction, NudgeMode mode) {
@@ -4920,8 +4923,9 @@ void InstrumentClipView::modEncoderAction(int32_t whichModEncoder, int32_t offse
 			        ? deluge::bridge::drum_stack_on(*modelStack->addTimelineCounter(kit->getActiveClip()), *kit,
 			                                        static_cast<InstrumentClip*>(kit->getActiveClip()), *drum->lane())
 			        : nullptr;
-			if (modelStackWithThreeMainThings != nullptr) {
-				drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder);
+			if (modelStackWithThreeMainThings != nullptr
+			    && drum->modEncoderAction(modelStackWithThreeMainThings, offset, whichModEncoder)) {
+				drawDrumName(drum, true);
 			}
 		}
 	}

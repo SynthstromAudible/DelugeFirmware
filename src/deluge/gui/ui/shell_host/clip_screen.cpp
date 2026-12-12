@@ -9,6 +9,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"

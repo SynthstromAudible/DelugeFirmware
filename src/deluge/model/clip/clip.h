@@ -301,8 +301,6 @@ public:
 
 	virtual bool isEmpty(bool displayPopup = true) = 0;
 
-	virtual bool renderSidebar(uint32_t whichRows = 0, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                           uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) = 0;
 	// Setup the name per clip on session/song/grid view and to be selectable on the arranger
 	std::string name{};
 

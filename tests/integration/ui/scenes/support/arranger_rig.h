@@ -35,6 +35,7 @@
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -760,8 +761,7 @@ private:
 			ui.modEncoderAction(1, detents);
 			break;
 		case EncoderRole::Tempo:
-			// The tempo encoder goes to the transport, not the view, in the arranger.
-			playbackHandler.tempoEncoderAction(detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			deluge::hid::encoders::tempoTurned(ui, detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
 			                                   ::Buttons::isShiftButtonPressed());
 			break;
 		default:

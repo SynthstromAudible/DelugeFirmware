@@ -81,6 +81,7 @@ struct GraphicsRoutine;
 struct AffectEntire;
 struct PadTaken;
 struct FocusRegained;
+struct TempoEncoder;
 } // namespace root_hook
 
 /// @brief A hooks type's list of the hooks it provides (`root_hook` names).
@@ -120,6 +121,9 @@ struct RootHookList {};
 /// * `static void focus_regained()` (`root_hook::FocusRegained`) -- the view's half of its focus coming back on the
 ///   shared legacy `View` (the knobs onto its clip), which the scene, below `View`, cannot take; after the shell's
 ///   held buttons are brought to the hardware's. Else nothing.
+/// * `static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed)`
+///   (`root_hook::TempoEncoder`) -- the view's use of a tempo encoder turn while it is the current UI
+///   (`UI::tempoEncoderAction`); NOT_DEALT_WITH leaves it to the tempo. Else NOT_DEALT_WITH.
 ///
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
@@ -179,6 +183,10 @@ template <typename H>
 concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
 	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
 };
+template <typename H>
+concept HasTempoEncoder = requires(int8_t offset, bool encoder_pressed, bool shift_pressed) {
+	{ H::tempo_encoder(offset, encoder_pressed, shift_pressed) } -> std::same_as<ActionResult>;
+};
 
 /// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
 template <typename Hook, typename H>
@@ -205,6 +213,8 @@ template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::FocusRegained, H> = HasFocusRegained<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::TempoEncoder, H> = HasTempoEncoder<H>;
 
 /// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
 template <typename Hook, typename H>
@@ -231,6 +241,8 @@ template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
 template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::FocusRegained, H> = requires { &H::focus_regained; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::TempoEncoder, H> = requires { &H::tempo_encoder; };
 
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
@@ -253,10 +265,10 @@ inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
     ((!kRootHookNamed<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
 
 /// @brief Every hook in the shared set.
-using AllRootHooks =
-    RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
-                 root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
-                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained>;
+using AllRootHooks = RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType,
+                                  root_hook::Opening, root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned,
+                                  root_hook::ModEncoderPushed, root_hook::GraphicsRoutine, root_hook::AffectEntire,
+                                  root_hook::PadTaken, root_hook::FocusRegained, root_hook::TempoEncoder>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
@@ -440,6 +452,13 @@ public:
 		ShellRuntime::armTickSoon();
 		// As the guest: the transport and SHIFT arms after the current UI's are legacy's tail, which the shell does
 		// not take.
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
+		if constexpr (HasTempoEncoder<Hooks>) {
+			return Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed);
+		}
 		return ActionResult::NOT_DEALT_WITH;
 	}
 

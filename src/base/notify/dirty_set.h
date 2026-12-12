@@ -23,6 +23,7 @@ enum class Dirty : uint8_t {
 	MidiLearn,
 	StemExportFinished, ///< a stem export ended: the UI shows its DONE window
 	RowColours,         ///< the current clip's rows moved under the pads: their colours are worked out again; no redraw
+	FillMode,           ///< fill was held or let go: a root that peeks fill notes draws its rows again
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);
