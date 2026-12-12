@@ -2,6 +2,7 @@
 
 Fixed parameters, MIDI CCs and patch-cable strengths each resolve their value from three layers. This document
 describes where the layers live, how controls edit them, how they're saved and loaded, and what they cost.
+Later sections cover the song's own baselines,
 
 ## Background: parameters before the layers
 
@@ -44,6 +45,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | Deleting automation | Keeps the last value played | Reveals the clip value |
 | Reading a value | Through `AutoParam::getCurrentValue()` | Each layer directly; rendering reads resolved values |
 | Song files | The current value and absolute nodes | A versioned string of the clip value and node offsets, and baselines saved with the output |
+| The song's own parameters | One current value each | A song baseline, captured on load, with its own clip values |
 
 ## The three layers
 
@@ -595,6 +597,40 @@ advances it.
 - The linker script places serialization there, as it does GUI code: any function named `*ToFile` or `*FromFile`,
   or taking a `Serializer` or `Deserializer`. Other such code is marked `PLACE_SDRAM_TEXT`.
 - `PLACE_SDRAM_TEXT` must never be used on code that can run while rendering.
+
+## Song baselines
+
+### Owner and capture
+
+- The song's `GlobalEffectableForSong` owns its baseline.
+- New songs capture their initialized values. Loaded songs capture their saved, resolved song values after loading
+  and migration, so each load establishes a fresh baseline.
+- Song value offsets become zero, except for hidden overshoot kept by the saved string.
+- Song parameters are saved as strings like any clip's. Historical song baselines aren't saved.
+
+### Automation
+
+- Song automation stays relative to the independent song value, except tempo automation, which holds absolute
+  tempos. Changing the tempo value never moves it.
+- Leaving arrangement playback clears the current automation offset and reveals the song value, including edits
+  made during playback.
+- Loading a song clears it too, as the song loads into session playback. The tempo then follows the clock the file
+  saved.
+
+### Tempo and the clock
+
+| Change | Effect |
+| --- | --- |
+| A tempo edit | Sets the value of unautomated tempo. Like any live input, it overrides automated tempo until the next node, or records it. |
+| Tap tempo, or tempo taken from an audio clip | Sets the clock exactly. The value of unautomated tempo follows. |
+| Tempo undo or redo | Restores the value together with the timer period. |
+| Leaving arrangement playback | Refreshes the clock unless it already plays the song tempo, so an exact tapped clock is kept. |
+| Removing song tempo automation | Refreshes the clock immediately, so the value applies even while playback is stopped. |
+
+- A clock set by a tempo edit, tap tempo, an audio clip or undo keeps playing over automated tempo until the
+  automation's value next changes.
+- Clock-facing reads clamp a nonpositive tempo, which only a damaged file could hold, to 0.01 BPM, without altering
+  stored curves.
 
 ## Control access boundary
 
