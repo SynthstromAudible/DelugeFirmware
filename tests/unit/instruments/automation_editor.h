@@ -22,6 +22,10 @@ extern uint8_t knobIndicatorLevels[];
 // end is greyed.
 std::string misrendered(const std::vector<int32_t>& shown, const std::vector<int32_t>& cursors);
 
+// What the automation editor's display shows wrongly of the name of the parameter it edits, on its top line, shrunk to
+// fit (AutomationEditorLayoutModControllable::renderAutomationEditorDisplayOLED()); empty if nothing.
+std::string nameMisrendered(const char* name);
+
 // What the automation overview shows wrongly of which parameters are automated: the pads of those automated, and only
 // those, are white. automated are the pads, as {x, y}.
 std::string overviewMisrendered(const std::vector<std::array<int32_t, 2>>& automated);

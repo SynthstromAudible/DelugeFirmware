@@ -187,6 +187,23 @@ public:
 		return clip;
 	}
 
+	// A CV clip, on a CV output, as the session view makes a new one, after the song's other clips.
+	InstrumentClip* addCvClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		bool already_in_song = false;
+		Instrument* cv = song->getNonAudioInstrumentToSwitchTo(OutputType::CV, Availability::INSTRUMENT_UNUSED, 0, -1,
+		                                                       &already_in_song);
+		CHECK(cv != nullptr);
+		clip->output = cv;
+		CHECK(clip->setNonAudioInstrument(cv, song) == Error::NONE);
+		CHECK(song->sessionClips.insertClipAtIndex(clip, song->sessionClips.getNumElements()) == Error::NONE);
+		song->addOutput(cv);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		cv->setActiveClip(stack(memory)->addTimelineCounter(clip), PgmChangeSend::NEVER);
+		return clip;
+	}
+
 	// MIDI input as the MIDI engine hands it to the firmware.
 	void cc(uint8_t number, uint8_t value, uint8_t channel = 0) { ccFrom(cable, number, value, channel); }
 	static void ccFrom(MIDICable& from, uint8_t number, uint8_t value, uint8_t channel) {

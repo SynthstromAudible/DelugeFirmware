@@ -23,6 +23,8 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "playback/mode/arrangement.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "song_files.h"
@@ -102,6 +104,25 @@ int32_t lfoToPan() {
 	route.setToHaveParamAndSource(params::LOCAL_PAN, PatchSource::LFO_GLOBAL_1);
 	return static_cast<int32_t>(route.data);
 }
+// The route from velocity to volume, which a sample drum has from the start (Sound::setupAsSample()).
+int32_t velocityToVolume() {
+	ParamDescriptor route;
+	route.setToHaveParamAndSource(params::LOCAL_VOLUME, PatchSource::VELOCITY);
+	return static_cast<int32_t>(route.data);
+}
+// Depth routes: a route controlling the depth of another, its source furthest from the parameter. The first envelope
+// controlling the depth of the first global LFO's route to the synth's pan; and the first global LFO controlling the
+// depth of a sample drum's route from velocity to volume.
+int32_t envelopeToLfoToPan() {
+	ParamDescriptor route;
+	route.setToHaveParamAndTwoSources(params::LOCAL_PAN, PatchSource::LFO_GLOBAL_1, PatchSource::ENVELOPE_1);
+	return static_cast<int32_t>(route.data);
+}
+int32_t lfoToVelocityToVolume() {
+	ParamDescriptor route;
+	route.setToHaveParamAndTwoSources(params::LOCAL_VOLUME, PatchSource::VELOCITY, PatchSource::LFO_GLOBAL_1);
+	return static_cast<int32_t>(route.data);
+}
 
 // The automation editor on one parameter of a clip, the clip 192 ticks unless said otherwise: the grid's sixteen pads,
 // twelve to a pad, a page.
@@ -120,6 +141,9 @@ public:
 	// The automation editor on one of the arrangement's parameters, the arrangement 192 ticks long.
 	ParamEditor(Instruments& world, params::Kind kind, int32_t id) : world_(world), clip_(world.synth_clip) {
 		world.song->setCurrentClip(world.synth_clip);
+		// Reached from the arranger, which marks the song as in it, so play plays the arrangement
+		// (ArrangerView::focusRegained(), PlaybackHandler::decideOnCurrentPlaybackMode()).
+		world.song->lastClipInstanceEnteredStartPos = 0;
 		const int32_t i = world.synth->clipInstances.insertAtKey(0);
 		ClipInstance* instance = world.synth->clipInstances.getElement(i);
 		instance->length = 192;
@@ -188,6 +212,13 @@ private:
 	void start(params::Kind kind, int32_t id) {
 		clip_->lastSelectedParamID = id;
 		clip_->lastSelectedParamKind = kind;
+		// A route is chosen with its source furthest from the parameter, which names it
+		// (AutomationView::handleParameterSelection()).
+		if (kind == params::Kind::PATCH_CABLE) {
+			ParamDescriptor route;
+			route.data = static_cast<uint32_t>(id);
+			clip_->lastSelectedPatchSource = route.getBottomLevelSource();
+		}
 		automationView.initPadSelection();
 		automationView.padSelectionOn = false;
 		automationView.interpolation = FlashStorage::automationInterpolate;
@@ -1254,13 +1285,18 @@ TEST(AutomationViewTests, LengthChangesAreUndoneAndRedone) {
 }
 
 namespace {
-// Playback on the internal clock, as pressing play starts it, for as long as this lives: the synth's clip alone, and
-// no MIDI clock sent.
+// Playback on the internal clock, as pressing play starts it, for as long as this lives: one clip alone, the synth's
+// unless said otherwise, or the arrangement, for the song's parameters, and no MIDI clock sent.
 class Playback {
 public:
-	explicit Playback(Instruments& world) : world_(world), midi_clock_(playbackHandler.midiOutClockEnabled) {
-		world.kit_clip->activeIfNoSolo = false;
-		world.audio_clip->activeIfNoSolo = false;
+	explicit Playback(Instruments& world) : Playback(world, world.synth_clip) {}
+	// For nullptr, the arrangement, which plays the song's parameters.
+	Playback(Instruments& world, Clip* clip)
+	    : world_(world), clip_(clip), midi_clock_(playbackHandler.midiOutClockEnabled) {
+		for (int32_t i = 0; i < world.song->sessionClips.getNumElements(); ++i) {
+			Clip* other = world.song->sessionClips.getClipAtIndex(i);
+			other->activeIfNoSolo = other == clip;
+		}
 		playbackHandler.midiOutClockEnabled = false;
 		// The value playing, not one at a position edited in the clip view (View::setModRegion()).
 		view.setModRegion();
@@ -1277,8 +1313,8 @@ public:
 	Playback& operator=(Playback&&) = delete;
 
 	// Plays on for some samples, as the audio engine does: each tick actioned as it falls due
-	// (AudioEngine::tickSongFinalizeWindows(), which the tests don't build), and the synth's automation interpolated
-	// through each render window between them, as its render does (SoundInstrument::renderOutput()).
+	// (AudioEngine::tickSongFinalizeWindows(), which the tests don't build), and the automation interpolated through
+	// each render window between them, as the render does (tickSamples()).
 	void play(uint32_t samples) {
 		const uint32_t end = AudioEngine::audioSampleTimer + samples;
 		while (true) {
@@ -1304,12 +1340,7 @@ public:
 			if (window == 0) {
 				break;
 			}
-			std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-			ModelStackWithThreeMainThings* stack =
-			    setupModelStackWithSong(memory.data(), world_.song)
-			        ->addTimelineCounter(world_.synth_clip)
-			        ->addOtherTwoThingsButNoNoteRow(world_.synth, &world_.synth_clip->paramManager);
-			world_.synth_clip->paramManager.tickSamples(static_cast<int32_t>(window), stack);
+			tickSamples(static_cast<int32_t>(window));
 			AudioEngine::audioSampleTimer += window;
 		}
 	}
@@ -1323,9 +1354,40 @@ public:
 	}
 
 private:
+	// A window's automation interpolated, as the output's render does: a synth's (SoundInstrument::renderOutput()), a
+	// kit's or an audio output's (GlobalEffectableForClip::renderOutput()), with each of a kit's sound drums' rows
+	// (Kit::renderGlobalEffectableForClip()), or the song's, in the arrangement (Song::renderAudio()). A MIDI or CV
+	// clip's automation moves only on its ticks (Clip::processCurrentPos()).
+	void tickSamples(int32_t window) {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStack* stack = setupModelStackWithSong(memory.data(), world_.song);
+		if (clip_ == nullptr) {
+			world_.song->paramManager.tickSamples(window, world_.song->addToModelStack(stack));
+			return;
+		}
+		if (clip_->output->type == OutputType::MIDI_OUT || clip_->output->type == OutputType::CV) {
+			return;
+		}
+		ModelStackWithTimelineCounter* timeline_stack = stack->addTimelineCounter(clip_);
+		clip_->paramManager.tickSamples(window, timeline_stack->addOtherTwoThingsButNoNoteRow(
+		                                            clip_->output->toModControllable(), &clip_->paramManager));
+		if (clip_->output->type != OutputType::KIT) {
+			return;
+		}
+		auto& rows = static_cast<InstrumentClip*>(clip_)->noteRows;
+		for (int32_t i = 0; i < rows.getNumElements(); ++i) {
+			NoteRow* row = rows.getElement(i);
+			if (row->drum != nullptr && row->drum->type == DrumType::SOUND) {
+				row->paramManager.tickSamples(window, timeline_stack->addNoteRow(i, row)->addOtherTwoThings(
+				                                          static_cast<SoundDrum*>(row->drum), &row->paramManager));
+			}
+		}
+	}
+
 	// The samples the device renders at a time.
 	static constexpr uint32_t kRenderWindow = 128;
 	Instruments& world_;
+	Clip* clip_;
 	bool midi_clock_;
 };
 // The samples a tick takes at the Instruments' tempo, and a step's.
@@ -1501,4 +1563,397 @@ TEST(AutomationViewTests, AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack) 
 	STRCMP_EQUAL("", shown_undone.c_str());
 	CHECK(editor.steps() == recorded);
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// Entering automation on the grid during playback --------------------------------------------------------------
+
+namespace {
+// A lane of the grid: a clip's parameter, or for no clip, the song's, in the arrangement's editor.
+struct GridLane {
+	Clip* clip;
+	params::Kind kind;
+	int32_t id;
+	// What the display names it.
+	const char* name;
+};
+
+// The knob position a pad's row enters: a route's rows run from -128 to 128 (ARoutesPadsRunFromMinusFiftyToFifty), and
+// the top row of a MIDI CC enters 127 (AMidiClipsCCRunsToOneHundredAndTwentySeven). So does an expression's Y or Z,
+// on any clip, matching a MIDI CC's range: its top row stores the maximum, which reads back as 127
+// (ExpressionParamSet::paramValueToKnobPos()).
+int32_t rowValue(params::Kind kind, int32_t id, int32_t y) {
+	if (kind == params::Kind::PATCH_CABLE) {
+		return kRouteRowValues.at(y);
+	}
+	const bool to_127 =
+	    kind == params::Kind::MIDI || (kind == params::Kind::EXPRESSION && id != Expression::X_PITCH_BEND);
+	return to_127 && y == kDisplayHeight - 1 ? 127 : kRowValues.at(y);
+}
+
+// The row pressed in each step as playback reaches it: every row, each step a different one from the last.
+constexpr std::array<int32_t, kDisplayWidth> kEntryRows{0, 3, 6, 1, 4, 7, 2, 5, 0, 3, 6, 1, 4, 7, 2, 5};
+
+// Each step of a clip, a step 12 ticks wide, at the value expected at its start; and without interpolation, held to its
+// end. With interpolation, a step's middle lies between its value and the next step's.
+void checkSteps(const ParamEditor& editor, const std::array<int32_t, kDisplayWidth>& expected, int32_t length,
+                bool interpolate, const char* when) {
+	for (int32_t x = 0; x < kDisplayWidth && x * 12 < length; ++x) {
+		const std::string where = std::string(when) + ", step " + std::to_string(x);
+		LONGS_EQUAL_TEXT(expected.at(x), editor.at(x * 12), where.c_str());
+		if (!interpolate) {
+			LONGS_EQUAL_TEXT(expected.at(x), editor.at((x * 12) + 11), where.c_str());
+		}
+		else if ((x + 1) * 12 < length) {
+			const int32_t middle = editor.at((x * 12) + 6);
+			CHECK_TEXT(middle >= std::min(expected.at(x), expected.at(x + 1)), where.c_str());
+			CHECK_TEXT(middle <= std::max(expected.at(x), expected.at(x + 1)), where.c_str());
+		}
+	}
+}
+
+// What the grid, the gold knobs' indicators and the display show as playback goes on, once the UI timer has shown
+// the value playing, the display naming the parameter.
+void checkShown(Playback& playback, const GridLane& lane, const char* when) {
+	playback.play(kSamplesPerTick);
+	Playback::showAutomation();
+	STRCMP_EQUAL_TEXT("", (misrendered({}, {}) + nameMisrendered(lane.name)).c_str(), when);
+}
+
+using Steps = std::array<int32_t, kDisplayWidth>;
+
+// A pad pressed in each step as playback reaches it, giving the values entered.
+Steps enterEachStep(Playback& playback, const ParamEditor& editor, const GridLane& lane, bool interpolate) {
+	Steps entered{};
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		if (x > 0) {
+			playback.play(kSamplesPerStep);
+		}
+		tap(x, kEntryRows.at(x));
+		entered.at(x) = rowValue(lane.kind, lane.id, kEntryRows.at(x));
+	}
+	CHECK(editor.automated());
+	checkSteps(editor, entered, 192, interpolate, "entered");
+	checkShown(playback, lane, "entered");
+	return entered;
+}
+
+// Rotated a step to the right, the last step wrapping round to the first, giving the steps' values.
+Steps rotateAStep(Playback& playback, const ParamEditor& editor, const GridLane& lane, bool interpolate,
+                  const Steps& entered) {
+	press(button::Y_ENC);
+	automationView.horizontalEncoderAction(1);
+	release(button::Y_ENC);
+	Steps rotated{};
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		rotated.at(x) = entered.at((x + kDisplayWidth - 1) % kDisplayWidth);
+	}
+	checkSteps(editor, rotated, 192, interpolate, "rotated");
+	checkShown(playback, lane, "rotated");
+	return rotated;
+}
+
+// Shortened a step: the grid greys the step past the clip's end.
+void shortenAStep(Playback& playback, const ParamEditor& editor, const GridLane& lane, bool interpolate,
+                  const Steps& rotated) {
+	press(button::SHIFT);
+	automationView.horizontalEncoderAction(-1);
+	release(button::SHIFT);
+	finishAnimations();
+	LONGS_EQUAL(180, lane.clip->loopLength);
+	checkSteps(editor, rotated, lane.clip->loopLength, interpolate, "shortened");
+	checkShown(playback, lane, "shortened");
+}
+
+// Zoomed in, to 6 ticks a pad: a pad pressed sets half of what was a step, leaving its first half.
+void zoomInAndEdit(Playback& playback, const ParamEditor& editor, const GridLane& lane, bool interpolate,
+                   const Steps& rotated) {
+	zoom(1);
+	LONGS_EQUAL(6, currentSong->xZoom[automationView.navSysId]);
+	tap(3, 7);
+	LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 7), editor.at(18), "zoomed in");
+	LONGS_EQUAL_TEXT(rotated.at(1), editor.at(12), "zoomed in");
+	if (!interpolate) {
+		LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 7), editor.at(23), "zoomed in");
+	}
+	LONGS_EQUAL_TEXT(rotated.at(2), editor.at(24), "zoomed in");
+	checkShown(playback, lane, "zoomed in");
+}
+
+// Scrolled a page, to tick 96: two pads pressed, leaving the steps between.
+void scrollAndEdit(Playback& playback, const ParamEditor& editor, const GridLane& lane, const Steps& rotated) {
+	scroll(1);
+	LONGS_EQUAL(96, currentSong->xScroll[automationView.navSysId]);
+	tap(2, 1);
+	tap(9, 6);
+	LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 1), editor.at(108), "scrolled");
+	LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 6), editor.at(150), "scrolled");
+	LONGS_EQUAL_TEXT(rotated.at(8), editor.at(96), "scrolled");
+	LONGS_EQUAL_TEXT(rotated.at(10), editor.at(120), "scrolled");
+	checkShown(playback, lane, "scrolled");
+}
+
+// The pads of a ramp from the page's fifth pad to its twelfth, each rising from the last: smoothly with interpolation,
+// and without, each pad but the last holding its value.
+void checkRampsPads(const ParamEditor& editor, bool interpolate) {
+	for (int32_t pad = 5; pad <= 11; ++pad) {
+		const std::string where = "ramp, pad " + std::to_string(pad);
+		const int32_t start = 96 + (pad * 6);
+		CHECK_TEXT(editor.at(start) > editor.at(start - 6), where.c_str());
+		if (interpolate) {
+			CHECK_TEXT(editor.at(start + 3) > editor.at(start), where.c_str());
+		}
+		else if (pad < 11) {
+			LONGS_EQUAL_TEXT(editor.at(start), editor.at(start + 3), where.c_str());
+		}
+	}
+}
+
+// A long press from the page's fifth pad, at tick 120, to its twelfth, ending at tick 167, ramps from the bottom row's
+// value at the first's start to the top's at the last's last node: smoothly with interpolation, and without, in steps a
+// pad wide between them, each end pad holding its own value for a node.
+void enterARamp(Playback& playback, const ParamEditor& editor, const GridLane& lane, bool interpolate) {
+	automationView.padAction(4, 0, 127);
+	automationView.padAction(11, 7, 127);
+	STRCMP_EQUAL_TEXT("", (misrendered({4, 11}, {}) + nameMisrendered(lane.name)).c_str(), "ramp held");
+	automationView.padAction(11, 7, 0);
+	automationView.padAction(4, 0, 0);
+	LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 0), editor.at(120), "ramp");
+	LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 7), editor.at(165), "ramp");
+	if (!interpolate) {
+		LONGS_EQUAL_TEXT(rowValue(lane.kind, lane.id, 0), editor.at(122), "ramp");
+	}
+	checkRampsPads(editor, interpolate);
+	checkShown(playback, lane, "ramp");
+}
+
+// Automation entered on the grid during playback, as a user would: interpolation turned on or off with its shortcut,
+// then a pad pressed in each step as playback reaches it, the automation rotated a step, the clip shortened a step, the
+// grid zoomed in and a pad pressed, scrolled a page and two pressed, and a ramp entered with a long press. After each,
+// the steps hold what was entered, and the grid, the gold knobs' indicators and the display show it. The arrangement
+// has no clip to shorten.
+void enterAutomationDuringPlayback(Instruments& world, const ParamEditor& editor, const GridLane& lane,
+                                   bool interpolate) {
+	if (automationView.interpolation != interpolate) {
+		press(button::SHIFT);
+		tap(0, kInterpolationPadY);
+		release(button::SHIFT);
+	}
+	CHECK_EQUAL(interpolate, automationView.interpolation);
+	Playback playback(world, lane.clip);
+	playback.play(1);
+	CHECK(playbackHandler.isEitherClockActive());
+	CHECK(currentPlaybackMode == (lane.clip == nullptr ? static_cast<PlaybackMode*>(&arrangement) : &session));
+
+	const Steps entered = enterEachStep(playback, editor, lane, interpolate);
+	const Steps rotated = rotateAStep(playback, editor, lane, interpolate, entered);
+	if (lane.clip != nullptr) {
+		shortenAStep(playback, editor, lane, interpolate, rotated);
+	}
+	zoomInAndEdit(playback, editor, lane, interpolate, rotated);
+	scrollAndEdit(playback, editor, lane, rotated);
+	enterARamp(playback, editor, lane, interpolate);
+}
+
+// The first global LFO's route to the synth's pan given depth, as a user would: chosen in the editor with playback
+// stopped, and its gold knob turned up.
+void turnUpLfoToPan(Instruments& world) {
+	ParamEditor route(world, world.synth_clip, params::Kind::PATCH_CABLE, lfoToPan());
+	for (int32_t i = 0; i < 32; ++i) {
+		automationView.modEncoderAction(0, 1);
+	}
+	CHECK_FALSE(route.automated());
+	CHECK(route.at(0) > 0);
+}
+
+// The clip's parameter shown in its editor, entered during playback.
+void enterClipAutomation(Instruments& world, Clip* clip, params::Kind kind, int32_t id, const char* name,
+                         bool interpolate) {
+	const ParamEditor editor(world, clip, kind, id);
+	enterAutomationDuringPlayback(world, editor, {.clip = clip, .kind = kind, .id = id, .name = name}, interpolate);
+}
+// The song's parameter shown in the arrangement's editor, entered as the arrangement plays.
+void enterSongAutomation(Instruments& world, params::Kind kind, int32_t id, const char* name, bool interpolate) {
+	const ParamEditor editor(world, kind, id);
+	enterAutomationDuringPlayback(world, editor, {.clip = nullptr, .kind = kind, .id = id, .name = name}, interpolate);
+}
+} // namespace
+
+TEST(AutomationViewTests, ASynthsFilterEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, "LPF frequency", true);
+}
+TEST(AutomationViewTests, ASynthsFilterEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, "LPF frequency", false);
+}
+TEST(AutomationViewTests, AMidiClipsCCEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, 74, "CC 74", true);
+}
+TEST(AutomationViewTests, AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, 74, "CC 74", false);
+}
+TEST(AutomationViewTests, ASynthsPitchBendEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::X_PITCH_BEND, "Pitch bend",
+	                    true);
+}
+TEST(AutomationViewTests, ASynthsPitchBendEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::X_PITCH_BEND, "Pitch bend",
+	                    false);
+}
+TEST(AutomationViewTests, ASynthsTimbreEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::Y_SLIDE_TIMBRE, "Mod wheel",
+	                    true);
+}
+TEST(AutomationViewTests, ASynthsTimbreEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::Y_SLIDE_TIMBRE, "Mod wheel",
+	                    false);
+}
+TEST(AutomationViewTests, ASynthsPressureEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::Z_PRESSURE, "Channel pressure",
+	                    true);
+}
+TEST(AutomationViewTests, ASynthsPressureEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::EXPRESSION, Expression::Z_PRESSURE, "Channel pressure",
+	                    false);
+}
+TEST(AutomationViewTests, AMidiClipsPitchBendEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_PITCH_BEND, "Pitch bend", true);
+}
+TEST(AutomationViewTests, AMidiClipsPitchBendEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_PITCH_BEND, "Pitch bend", false);
+}
+TEST(AutomationViewTests, AMidiClipsTimbreEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_Y_AXIS, "Mod wheel", true);
+}
+TEST(AutomationViewTests, AMidiClipsTimbreEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_Y_AXIS, "Mod wheel", false);
+}
+TEST(AutomationViewTests, AMidiClipsPressureEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_AFTERTOUCH, "Channel pressure", true);
+}
+TEST(AutomationViewTests, AMidiClipsPressureEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, CC_NUMBER_AFTERTOUCH, "Channel pressure",
+	                    false);
+}
+TEST(AutomationViewTests, ACvClipsPitchBendEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::X_PITCH_BEND, "Pitch bend",
+	                    true);
+}
+TEST(AutomationViewTests, ACvClipsPitchBendEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::X_PITCH_BEND, "Pitch bend",
+	                    false);
+}
+TEST(AutomationViewTests, ACvClipsTimbreEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::Y_SLIDE_TIMBRE, "Mod wheel",
+	                    true);
+}
+TEST(AutomationViewTests, ACvClipsTimbreEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::Y_SLIDE_TIMBRE, "Mod wheel",
+	                    false);
+}
+TEST(AutomationViewTests, ACvClipsPressureEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::Z_PRESSURE, "Channel pressure",
+	                    true);
+}
+TEST(AutomationViewTests, ACvClipsPressureEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::EXPRESSION, Expression::Z_PRESSURE, "Channel pressure",
+	                    false);
+}
+TEST(AutomationViewTests, ASynthsRouteEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCH_CABLE, lfoToPan(), "lfo1 -> Pan", true);
+}
+TEST(AutomationViewTests, ASynthsRouteEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCH_CABLE, lfoToPan(), "lfo1 -> Pan", false);
+}
+TEST(AutomationViewTests, AKitRowsRouteEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	enterClipAutomation(world, world.kit_clip, params::Kind::PATCH_CABLE, velocityToVolume(), "velo -> Level", true);
+}
+TEST(AutomationViewTests, AKitRowsRouteEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	enterClipAutomation(world, world.kit_clip, params::Kind::PATCH_CABLE, velocityToVolume(), "velo -> Level", false);
+}
+TEST(AutomationViewTests, ASynthsDepthRouteEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	turnUpLfoToPan(world);
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCH_CABLE, envelopeToLfoToPan(), "env2 -> lfo1 -> Pan",
+	                    true);
+}
+TEST(AutomationViewTests, ASynthsDepthRouteEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	turnUpLfoToPan(world);
+	enterClipAutomation(world, world.synth_clip, params::Kind::PATCH_CABLE, envelopeToLfoToPan(), "env2 -> lfo1 -> Pan",
+	                    false);
+}
+TEST(AutomationViewTests, AKitRowsDepthRouteEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	enterClipAutomation(world, world.kit_clip, params::Kind::PATCH_CABLE, lfoToVelocityToVolume(),
+	                    "lfo1 -> velo -> Level", true);
+}
+TEST(AutomationViewTests, AKitRowsDepthRouteEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	enterClipAutomation(world, world.kit_clip, params::Kind::PATCH_CABLE, lfoToVelocityToVolume(),
+	                    "lfo1 -> velo -> Level", false);
+}
+TEST(AutomationViewTests, TheSongsFilterEnteredAsTheArrangementPlaysWithInterpolation) {
+	Instruments world;
+	enterSongAutomation(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ, "LPF frequency", true);
+}
+TEST(AutomationViewTests, TheSongsFilterEnteredAsTheArrangementPlaysWithoutInterpolation) {
+	Instruments world;
+	enterSongAutomation(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ, "LPF frequency", false);
+}
+TEST(AutomationViewTests, AnAudioClipsFilterEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.audio_clip, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ,
+	                    "LPF frequency", true);
+}
+TEST(AutomationViewTests, AnAudioClipsFilterEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.audio_clip, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ,
+	                    "LPF frequency", false);
+}
+TEST(AutomationViewTests, AKitsFilterEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	world.kit_clip->affectEntire = true;
+	enterClipAutomation(world, world.kit_clip, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ,
+	                    "LPF frequency", true);
+	world.kit_clip->affectEntire = false;
+}
+TEST(AutomationViewTests, AKitsFilterEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	world.kit_clip->affectEntire = true;
+	enterClipAutomation(world, world.kit_clip, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ,
+	                    "LPF frequency", false);
+	world.kit_clip->affectEntire = false;
 }
