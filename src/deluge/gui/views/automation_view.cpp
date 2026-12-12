@@ -2360,7 +2360,8 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 	}
 
 	// exit multi pad press selection but keep single pad press selection (if it's selected), unless the turn leaves the
-	// multi pad press's steps where they were (updatePadSelectionAfterHorizontalTurn())
+	// multi pad press's steps where they were (updatePadSelectionAfterHorizontalTurn()) or shifts the automation under
+	// them (updatePadSelectionAfterShift())
 	int32_t right_pad_was_selected_x = kNoSelection;
 	if (inAutomationEditor()) {
 		if (multiPadPressSelected) {
@@ -2408,6 +2409,8 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
 
 			shiftAutomationHorizontally(modelStackWithParam, shiftAmount, effectiveLength);
+			automationEditorLayoutModControllable.updatePadSelectionAfterShift(
+			    modelStackWithParam, getCurrentClip(), effectiveLength, right_pad_was_selected_x);
 
 			if (offset < 0) {
 				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SHIFT_LEFT));

@@ -76,6 +76,8 @@ public:
 	                                             int32_t xDisplay = kNoSelection, bool modEncoderAction = false);
 	void updatePadSelectionAfterHorizontalTurn(ModelStackWithAutoParam* modelStackWithParam, int32_t effectiveLength,
 	                                           int32_t rightPadWasSelectedX, bool stepsMoved);
+	void updatePadSelectionAfterShift(ModelStackWithAutoParam* modelStackWithParam, Clip* clip, int32_t effectiveLength,
+	                                  int32_t rightPadWasSelectedX);
 
 private:
 	void getAutomationParameterName(Clip* clip, OutputType outputType, StringBuf& parameterName);

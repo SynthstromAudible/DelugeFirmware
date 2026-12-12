@@ -1398,6 +1398,33 @@ void AutomationEditorLayoutModControllable::updatePadSelectionAfterHorizontalTur
 	}
 }
 
+// after a shift of the shown parameter's automation, which leaves the grid's steps where they are: a multi pad press
+// selection stays selected, as through a turn that scrolls nothing, and in pad selection mode the selection shows, and
+// the sound auditions, the values shifted under it
+void AutomationEditorLayoutModControllable::updatePadSelectionAfterShift(ModelStackWithAutoParam* modelStackWithParam,
+                                                                         Clip* clip, int32_t effectiveLength,
+                                                                         int32_t rightPadWasSelectedX) {
+	if (rightPadWasSelectedX != kNoSelection) {
+		getMultiPadPressSelected() = true;
+		getRightPadSelectedX() = rightPadWasSelectedX;
+	}
+
+	if (!getPadSelectionOn()) {
+		return;
+	}
+
+	int32_t x_scroll = currentSong->xScroll[getNavSysId()];
+	auto x_zoom = static_cast<int32_t>(currentSong->xZoom[getNavSysId()]);
+
+	if (getMultiPadPressSelected()) {
+		renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, x_scroll, x_zoom);
+	}
+	else if (getLeftPadSelectedX() != kNoSelection) {
+		updateAutomationModPosition(modelStackWithParam,
+		                            getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, x_scroll, x_zoom));
+	}
+}
+
 } // namespace deluge::gui
 
 //}; // namespace deluge::gui::views::automation::editor_layout
