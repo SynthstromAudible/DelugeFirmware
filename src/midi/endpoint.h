@@ -20,11 +20,15 @@
 /// @brief A hosted USB-MIDI endpoint (L4): what belongs to the whole USB device — its identity, its jack names and the
 ///        Deluge's policy towards it — and its ports, each a `Device` of its own.
 
+#include "midi/device_settings.h"
+#include "midi/protocol/mpe_zones.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,6 +36,14 @@
 namespace deluge::midi {
 
 class Device;
+
+/// @brief The settings and zones a hosted device's ports start from: a saved entry that named no port (every entry
+/// before ports were told apart) applies to every port, those made after it was read too.
+struct PortSeed {
+	DeviceSettings settings;
+	MpeZones in;
+	MpeZones out;
+};
 
 /// @brief One hosted USB device: identity (name, then USB ids, as references find it), jack names and policy. Its
 /// ports are the `Device`s the app made for them, by port index; an endpoint known only from a file holds the ports
@@ -101,6 +113,10 @@ public:
 	/// @brief Records that a saved reference named one of its ports, so it is several-port while unplugged too.
 	constexpr void set_multi_port() { multi_port_ = true; }
 
+	/// @brief What a port made from now on starts from, if a port-less entry was read.
+	[[nodiscard]] const std::optional<PortSeed>& seed() const { return seed_; }
+	void set_seed(const PortSeed& seed) { seed_ = seed; }
+
 private:
 	[[nodiscard]] bool jacks_named(size_t count) const {
 		if (jack_count_ < count) {
@@ -129,6 +145,7 @@ private:
 	size_t jack_count_ = 0;
 	bool sends_midi_ = true;
 	bool multi_port_ = false;
+	std::optional<PortSeed> seed_;
 };
 
 } // namespace deluge::midi

@@ -23,6 +23,7 @@
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
+#include "io/midi/device_app.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -41,8 +42,10 @@
 #include <algorithm>
 #include <initializer_list>
 #include <new>
+#include <optional>
 #include <string_view>
 #include <strings.h>
+#include <utility>
 
 #pragma GCC diagnostic push
 // This is supported by GCC and other compilers should error (not warn), so turn off for this file
@@ -691,18 +694,36 @@ void parseDevices(Deserializer& reader) {
 	deluge::gui::ui::mpeZonesPotentiallyUpdated();
 }
 
-void readAHostedDeviceFromFile(Deserializer& reader) {
-	Device* device = nullptr;
+namespace {
+/// Starts @p port from @p seed: its settings, and each zone the port has not set (as reading a zone leaves one an MCM
+/// or the user set since).
+void applySeed(Device& port, const deluge::midi::PortSeed& seed) {
+	port.settings() = seed.settings;
+	for (const auto& [direction, zones] :
+	     {std::pair{deluge::midi::Direction::In, seed.in}, std::pair{deluge::midi::Direction::Out, seed.out}}) {
+		const deluge::midi::MpeZones& now = port.group().zones(direction);
+		const uint8_t lower = now.lower_last_member() != deluge::midi::MpeZones::kLowerOff ? now.lower_last_member()
+		                                                                                   : zones.lower_last_member();
+		const uint8_t upper = now.upper_last_member() != deluge::midi::MpeZones::kUpperOff ? now.upper_last_member()
+		                                                                                   : zones.upper_last_member();
+		(void)port.group().set_zones(direction, lower, upper);
+	}
+}
+} // namespace
 
+void readAHostedDeviceFromFile(Deserializer& reader) {
 	std::string name;
 	uint16_t vendorId = 0;
 	uint16_t productId = 0;
+	std::optional<uint8_t> hostPort;
+	// The entry's settings go into the port it names, or (it names none: written before ports were told apart) into a
+	// scratch port that then seeds every port of the device. Made at its first setting, once the identity is read.
+	Device* port = nullptr;
+	Endpoint* seeded = nullptr;
+	std::optional<Device> scratch;
 
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-
-		int32_t whichPort;
-
 		if (!strcmp(tagName, "vendorId")) {
 			vendorId = reader.readTagOrAttributeValueHex(0);
 		}
@@ -712,96 +733,40 @@ void readAHostedDeviceFromFile(Deserializer& reader) {
 		else if (!strcmp(tagName, "name")) {
 			reader.readTagOrAttributeValueString(name);
 		}
-		else if (!strcmp(tagName, "input")) {
-			whichPort = MIDI_DIRECTION_INPUT_TO_DELUGE;
-checkDevice:
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
+		else if (!strcmp(tagName, "hostPort")) {
+			const int32_t number = reader.readTagOrAttributeValueInt();
+			if (number >= 1 && number <= deluge::project::kMaxHostPort) {
+				hostPort = static_cast<uint8_t>(number);
+			}
+		}
+		else {
+			if (port == nullptr && !scratch && (!name.empty() || vendorId != 0)) {
+				if (hostPort) {
+					port = getOrCreateHostedPortFromDetails(&name, vendorId, productId, hostPort);
+				}
+				else if ((seeded = getOrCreateHostedEndpoint(&name, vendorId, productId)) != nullptr) {
+					scratch.emplace(Device::hosted(*seeded, 0, midiEngine.midiThru));
 				}
 			}
-
-			if (device) {
-				readPort(*device, reader, midiDirection(whichPort));
+			if (Device* into = port != nullptr ? port : (scratch ? &*scratch : nullptr)) {
+				(void)readDeviceTag(*into, tagName, reader);
 			}
 		}
-		else if (!strcmp(tagName, "output")) {
-			whichPort = MIDI_DIRECTION_OUTPUT_FROM_DELUGE;
-			goto checkDevice;
-		}
-		else if (!strcmp(tagName, "defaultVolumeVelocitySensitivity")) {
-
-			// Sorry, I cloned this code from above.
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
-				}
-			}
-
-			if (device) {
-				device->settings().velocity_to_level = reader.readTagOrAttributeValueInt();
-			}
-		}
-		else if (!strcmp(tagName, "sendClock")) {
-			// this is actually not much duplicated code, just checks for nulls and then an attempt to create a device
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
-				}
-			}
-
-			if (device) {
-				device->settings().send_clock = reader.readTagOrAttributeValueInt();
-			}
-		}
-		else if (!strcmp(tagName, "receiveClock")) {
-			// this is actually not much duplicated code, just checks for nulls and then an attempt to create a device
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
-				}
-			}
-
-			if (device) {
-				device->settings().receive_clock = reader.readTagOrAttributeValueInt();
-			}
-		}
-		else if (!strcmp(tagName, "is_relative")) {
-			// this is actually not much duplicated code, just checks for nulls and then an attempt to create a device
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
-				}
-			}
-
-			if (device) {
-				device->settings().relative = reader.readTagOrAttributeValueInt();
-			}
-		}
-		else if (!strcmp(tagName, "midi_thru")) {
-			// this is actually not much duplicated code, just checks for nulls and then an attempt to create a device
-			if (!device) {
-				if (!name.empty() || vendorId) {
-					device = getOrCreateHostedMIDIDeviceFromDetails(&name, vendorId,
-					                                                productId); // Will return NULL if error.
-				}
-			}
-
-			if (device) {
-				device->settings().thru = reader.readTagOrAttributeValueInt() != 0;
-			}
-		}
-
 		reader.exitTag();
 	}
 
-	// Hook point!
-	if (device) {}
+	if (scratch && seeded != nullptr) {
+		const deluge::midi::PortSeed seed{.settings = scratch->settings(),
+		                                  .in = scratch->group().zones(deluge::midi::Direction::In),
+		                                  .out = scratch->group().zones(deluge::midi::Direction::Out)};
+		seeded->set_seed(seed);
+		(void)getOrCreateHostedPort(*seeded, 0); // the device the entry describes, made as it always was
+		for (Device* each : seeded->ports()) {
+			if (each != nullptr) {
+				applySeed(*each, seed);
+			}
+		}
+	}
 }
 
 } // namespace MIDIDeviceManager

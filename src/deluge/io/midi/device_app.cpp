@@ -121,31 +121,39 @@ void writeDeviceToFile(const Device& device, Serializer& writer, char const* tag
 	writer.writeClosingTag(tagName);
 }
 
-void readDeviceFromFile(Device& device, Deserializer& reader) {
+bool readDeviceTag(Device& device, char const* tagName, Deserializer& reader) {
 	deluge::midi::DeviceSettings& settings = device.settings();
+	if (!strcmp(tagName, "input")) {
+		readPort(device, reader, Direction::In);
+	}
+	else if (!strcmp(tagName, "output")) {
+		readPort(device, reader, Direction::Out);
+	}
+	else if (!strcmp(tagName, "defaultVolumeVelocitySensitivity")) {
+		settings.velocity_to_level = reader.readTagOrAttributeValueInt();
+	}
+	else if (!strcmp(tagName, "sendClock")) {
+		settings.send_clock = reader.readTagOrAttributeValueInt();
+	}
+	else if (!strcmp(tagName, "receiveClock")) {
+		settings.receive_clock = reader.readTagOrAttributeValueInt();
+	}
+	else if (!strcmp(tagName, "is_relative")) {
+		settings.relative = reader.readTagOrAttributeValueInt();
+	}
+	else if (!strcmp(tagName, "midi_thru")) {
+		settings.thru = reader.readTagOrAttributeValueInt() != 0;
+	}
+	else {
+		return false;
+	}
+	return true;
+}
+
+void readDeviceFromFile(Device& device, Deserializer& reader) {
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		if (!strcmp(tagName, "input")) {
-			readPort(device, reader, Direction::In);
-		}
-		else if (!strcmp(tagName, "output")) {
-			readPort(device, reader, Direction::Out);
-		}
-		else if (!strcmp(tagName, "defaultVolumeVelocitySensitivity")) {
-			settings.velocity_to_level = reader.readTagOrAttributeValueInt();
-		}
-		else if (!strcmp(tagName, "sendClock")) {
-			settings.send_clock = reader.readTagOrAttributeValueInt();
-		}
-		else if (!strcmp(tagName, "receiveClock")) {
-			settings.receive_clock = reader.readTagOrAttributeValueInt();
-		}
-		else if (!strcmp(tagName, "is_relative")) {
-			settings.relative = reader.readTagOrAttributeValueInt();
-		}
-		else if (strcmp(tagName, "midi_thru") == 0) {
-			settings.thru = reader.readTagOrAttributeValueInt() != 0;
-		}
+		(void)readDeviceTag(device, tagName, reader);
 		reader.exitTag();
 	}
 }

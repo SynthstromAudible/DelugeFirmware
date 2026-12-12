@@ -20,6 +20,7 @@
 /// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
 ///        protocol state, its output routes, and the output filter over them. Plain data; the engine does the sending.
 
+#include "midi/device_settings.h"
 #include "midi/endpoint.h"
 #include "midi/message.h"
 #include "midi/protocol/group_protocol.h"
@@ -42,15 +43,6 @@ enum class DeviceKind : uint8_t { Din, Upstream, Hosted };
 /// @brief Which of the Deluge's own USB ports an upstream device is: port 1 (cable 0), port 2 (cable 1, MPE) or port 3
 /// (cable 2, SysEx).
 enum class UpstreamPort : uint8_t { Midi, Mpe, Sysex };
-
-/// @brief A device's settings: plain, saved.
-struct DeviceSettings {
-	bool send_clock = true;
-	bool receive_clock = true;
-	bool relative = false;         ///< Receives relative CCs (MIDI takeover).
-	bool thru = false;             ///< Its input is sent on to the outputs.
-	int32_t velocity_to_level = 0; ///< 0 means none set.
-};
 
 /// @brief One place a device's output goes: an ABI port (a libdeluge `DelugeMidiPort`) and the group on it.
 struct Route {
@@ -127,6 +119,12 @@ public:
 		Device device{DeviceKind::Hosted, thru};
 		device.endpoint_ = &endpoint;
 		device.port_ = port;
+		// A port made after its device's settings were read (a port-less entry) starts from them
+		if (const std::optional<PortSeed>& seed = endpoint.seed()) {
+			device.settings_ = seed->settings;
+			(void)device.group_.set_zones(Direction::In, seed->in.lower_last_member(), seed->in.upper_last_member());
+			(void)device.group_.set_zones(Direction::Out, seed->out.lower_last_member(), seed->out.upper_last_member());
+		}
 		device.refresh_name();
 		return device;
 	}
