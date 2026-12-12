@@ -920,8 +920,8 @@ note editor is the instrument clip's alone.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
     `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
 * **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`). `tests/integration/ui/scenes/automation_differential_spec.cpp`
-  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. The rows D300-D318 in
-  `tests/ui-scripts/parity/DIFFERENCES.md` are the view's differences from `main`.
+  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. The automation view's rows in
+  `tests/ui-scripts/parity/DIFFERENCES.md` are its differences from `main`.
 
 ### The waveform views
 
