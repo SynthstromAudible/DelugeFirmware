@@ -244,6 +244,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.automation).not_().to_be_null();
 		expect(p.automation_selection).not_().to_be_null();
 		expect(p.automation_edits).not_().to_be_null();
+		expect(p.clip_rows).not_().to_be_null();
 		expect(p.follow).not_().to_be_null();
 		if (p.audio != nullptr && p.take_actions != nullptr) {
 			// No take is held between cases.

@@ -108,4 +108,23 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	    ->addOtherTwoThings(model::owner_of(*drum), params);
 }
 
+bool row_draws_tails(::Song& song, ::InstrumentClip& clip, ::NoteRow* row) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithNoteRow* stack = row != nullptr ? row_stack_of(memory, song, clip, *row) : nullptr;
+	if (stack == nullptr) {
+		stack = setupModelStackWithTimelineCounter(memory, &song, &clip)->addNoteRow(0, nullptr);
+	}
+	return clip.allowNoteTails(stack);
+}
+
+std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddress address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithNoteRow* stack = row_stack_at(memory, song, address);
+	::NoteRow* row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
+	if (row == nullptr || !row->hasIndependentPlayPos()) {
+		return std::nullopt;
+	}
+	return static_cast<int32_t>(row->getLivePos(stack));
+}
+
 } // namespace deluge::bridge

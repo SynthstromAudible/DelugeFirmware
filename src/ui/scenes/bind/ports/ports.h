@@ -18,6 +18,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
@@ -150,6 +151,7 @@ struct Ports {
 	///        automation view's arranger context share, which the host owns and hands every scene with the ports.
 	services::RecordArming* record_arming{nullptr};
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
+	const ClipRowFacts* clip_rows{nullptr};       ///< what an instrument clip's rows show on the main pads
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

@@ -505,6 +505,8 @@ void forget_automation_clipboard();
 /// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
 ///        screen (`shell_host/automation_facts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();
+/// @brief What an instrument clip's rows show on the main pads (`shell_host/clip_rows.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::ClipRowFacts& clip_row_facts();
 /// @brief The velocity editor's reads of a row's squares (`shell_host/velocity_edits.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
 /// @brief The velocity editor's sets, scales and ramps, in the hold's `NOTE_EDIT` step

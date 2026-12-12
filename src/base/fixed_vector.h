@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstddef>
 
 namespace deluge::base {
@@ -48,6 +49,13 @@ public:
 	const T* begin() const { return items_; }
 	const T* end() const { return items_ + n_; }
 	/// @}
+
+	/// @brief Equal when both hold the same elements in the same order; capacity beyond `size()` plays no part.
+	bool operator==(const FixedVector& other) const
+	requires requires(const T& a) { a == a; }
+	{
+		return std::equal(begin(), end(), other.begin(), other.end());
+	}
 
 private:
 	T items_[N]{};

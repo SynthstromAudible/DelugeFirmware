@@ -20,6 +20,7 @@ namespace deluge::music {
 struct PitchRange {
 	int32_t first;
 	int32_t last;
+	bool operator==(const PitchRange&) const = default;
 };
 
 /// @return The pitches drawn on the in-scale row at @p row_pitch: the semitones up to the next in-key pitch in a sharp

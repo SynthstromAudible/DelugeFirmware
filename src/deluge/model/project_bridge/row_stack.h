@@ -113,4 +113,16 @@ namespace deluge::bridge {
 [[nodiscard]] ::ModelStackWithThreeMainThings* drum_stack_on(::ModelStackWithTimelineCounter& stack, ::Kit& kit,
                                                              ::InstrumentClip* clip, project::KitRowId lane);
 
+/// @brief Whether @p row's notes draw their tails in @p clip: always for a MIDI or CV track, else as the row's sound (a
+///        kit row's drum, a synth's sound) sustains.
+/// @param song The song.
+/// @param clip The clip.
+/// @param row The row, which may be null: then a synth's own sound decides, and a kit draws tails.
+[[nodiscard]] bool row_draws_tails(::Song& song, ::InstrumentClip& clip, ::NoteRow* row);
+
+/// @brief The play position @p address's row is at, in ticks, while it plays at a position of its own (its own loop
+///        length or direction).
+/// @return The position; nullopt for no such row, or a row the clip's position stands for.
+[[nodiscard]] std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddress address);
+
 } // namespace deluge::bridge

@@ -1,0 +1,257 @@
+/// @file
+/// @brief The host's `ClipRowFacts`: what an instrument clip's rows show on the main pads, read from the song.
+
+#include "gui/ui/shell_host/shell_host.h"
+
+#include "definitions_cxx.hpp"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
+#include "model/song/song.h"
+#include "music/spelling.h"
+#include "playback/playback_handler.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace deluge::gui::shell_host {
+
+namespace {
+
+namespace bind = deluge::ui::scenes::bind;
+
+bind::PadColour pad_colour(RGB c) {
+	return {.r = c.r, .g = c.g, .b = c.b};
+}
+
+/// @brief How one column of a row is decided: by which note, and whether it starts there.
+enum class Decided : uint8_t { NOTHING, HEAD, WITHIN, TAIL };
+
+/// @return The song's instrument clip @p address names, or null.
+::InstrumentClip* instrument_clip(project::ClipId id) {
+	return currentSong != nullptr ? bridge::instrument_clip_at(*currentSong, id) : nullptr;
+}
+
+::InstrumentClip* instrument_clip(project::ClipAddress address) {
+	return instrument_clip(project::ClipId{address.clip_id});
+}
+
+bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
+                       const std::optional<music::SpelledKey>& key) {
+	const bool kit = clip.output->type == OutputType::KIT;
+	bind::RowFact fact{};
+	fact.note = static_cast<int16_t>(note);
+	if (row != nullptr) {
+		if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, *row)) {
+			fact.row = *address;
+		}
+	}
+	else {
+		fact.row = project::PitchRow{.clip = project::ClipId{clip.id()}, .pitch = static_cast<int16_t>(note)};
+	}
+	const RGB colour = clip.getMainColourFromY(note, row != nullptr ? row->getColourOffset(&clip) : int8_t{0});
+	fact.colour = pad_colour(colour);
+	fact.tail = pad_colour(colour.forTail());
+	fact.blur = pad_colour(colour.forBlur());
+	fact.muted = row != nullptr && row->muted();
+	fact.sounding = kit ? row != nullptr && row->drum != nullptr && row->drum->auditioned
+	                    : static_cast<MelodicInstrument*>(clip.output)->isNoteAuditioning(note);
+	fact.tails = bridge::row_draws_tails(*currentSong, clip, row);
+	fact.loop_length = static_cast<uint32_t>(row != nullptr ? bridge::loop_length_of(clip, *row) : clip.loopLength());
+	if (key) {
+		fact.hidden = music::hidden_pitches(*key, note);
+		if (fact.hidden) {
+			for (int32_t pitch = fact.hidden->first; pitch <= fact.hidden->last; ++pitch) {
+				::NoteRow* hidden = clip.getNoteRowForYNote(pitch);
+				if (hidden == nullptr) {
+					continue;
+				}
+				if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, *hidden)) {
+					fact.hidden_rows.push_back(*address);
+				}
+			}
+		}
+	}
+	return fact;
+}
+
+/// @brief How the column starting at tick @p start is decided, as the row draws it: by the last note starting before
+///        the column's end (the @p found - 1th), else by the last note's tail wrapped round the loop of @p loop ticks.
+std::pair<Decided, Note*> decide(::NoteRow& row, int32_t found, int32_t start, int32_t loop) {
+	Note* note = row.notes.tryGet(found - 1);
+	if (note != nullptr && note->pos > start) {
+		return {Decided::WITHIN, note};
+	}
+	if (note != nullptr && note->pos == start) {
+		return {Decided::HEAD, note};
+	}
+	const bool wrapping = found == 0;
+	if (wrapping) {
+		note = row.notes.tryGetLast();
+	}
+	const int32_t end = note->pos + note->length - (wrapping ? loop : 0);
+	return {end > start ? Decided::TAIL : Decided::NOTHING, note};
+}
+
+/// @return Whether @p note has a probability, iterance or fill other than the default.
+bool non_default_params(Note& note) {
+	return note.getProbability() != project::kProbabilityValueCount || note.getIterance() != project::kIteranceOff
+	       || note.getFill() != std::to_underlying(project::FillMode::OFF);
+}
+
+class HostClipRowFacts final : public bind::ClipRowFacts {
+public:
+	[[nodiscard]] std::array<std::optional<bind::RowFact>, 8> rows_on_screen(project::ClipAddress address,
+	                                                                         int32_t y_scroll) const override {
+		std::array<std::optional<bind::RowFact>, 8> out{};
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr) {
+			return out;
+		}
+		const bool kit = clip->output->type == OutputType::KIT;
+		std::optional<music::SpelledKey> key;
+		if (!kit && clip->isScaleModeClip()) {
+			key.emplace(currentSong->project.scale.key);
+		}
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			::NoteRow* row = nullptr;
+			int32_t note = 0;
+			if (kit) {
+				const int32_t index = y + y_scroll;
+				if (index < 0 || index >= static_cast<int32_t>(clip->noteRows.size())) {
+					continue;
+				}
+				row = &clip->noteRows[index];
+				note = index;
+			}
+			else {
+				note = clip->getYNoteFromYVisual(y + y_scroll, currentSong);
+				row = clip->getNoteRowForYNote(note);
+			}
+			out[y] = row_fact(*clip, note, row, key);
+		}
+		return out;
+	}
+
+	[[nodiscard]] bind::RowCells row_cells(project::NoteRowAddress address,
+	                                       const bind::SquareEdges& edges) const override {
+		bind::RowCells out;
+		::NoteRow* row = currentSong != nullptr ? bridge::row_at(*currentSong, address) : nullptr;
+		::InstrumentClip* clip = instrument_clip(address.clip);
+		if (row == nullptr || clip == nullptr || row->notes.empty()) {
+			return out;
+		}
+		const int32_t loop = bridge::loop_length_of(*clip, *row);
+		constexpr int32_t kCols = static_cast<int32_t>(bind::kClipRowColumns);
+		// The note each column is decided by: the last one starting before the column's end.
+		std::array<int32_t, kCols> search{};
+		std::copy(edges.begin() + 1, edges.end(), search.begin());
+		row->notes.searchMultiple(search.data(), kCols);
+		const Note* current = nullptr;
+		for (int32_t x = 0; x < kCols; ++x) {
+			const auto [decided, note] = decide(*row, search[x], edges[x], loop);
+			if (decided == Decided::HEAD || decided == Decided::WITHIN) {
+				out.push_back({.start_col = static_cast<int16_t>(x),
+				               .len_cols = 1,
+				               .velocity = static_cast<uint8_t>(note->getVelocity()),
+				               .starts_within = decided == Decided::WITHIN,
+				               .fill = static_cast<project::FillMode>(note->getFill()),
+				               .non_default = non_default_params(*note)});
+				current = note;
+			}
+			else if (decided == Decided::TAIL) {
+				if (current == nullptr || out.empty()) {
+					// Continuing in from the left of the window: a start before it, which draws nothing.
+					out.push_back({.start_col = -1, .len_cols = 1});
+					current = note;
+				}
+				out[out.size() - 1].len_cols++;
+			}
+			else {
+				current = nullptr;
+			}
+		}
+		return out;
+	}
+
+	[[nodiscard]] std::array<bind::SquareFact, bind::kClipRowColumns>
+	squares(project::NoteRowAddress address, const bind::SquareEdges& edges) const override {
+		std::array<bind::SquareFact, bind::kClipRowColumns> out{};
+		::NoteRow* row = currentSong != nullptr ? bridge::row_at(*currentSong, address) : nullptr;
+		::InstrumentClip* clip = instrument_clip(address.clip);
+		if (row == nullptr || clip == nullptr) {
+			return out;
+		}
+		std::array<SquareInfo, kDisplayWidth> info{};
+		row->getRowSquareInfo(bridge::loop_length_of(*clip, *row), edges, info);
+		for (size_t x = 0; x < out.size(); ++x) {
+			if (info[x].numNotes == 0 || info[x].firstNote == nullptr) {
+				continue;
+			}
+			out[x] = {.notes = static_cast<uint8_t>(std::min<int32_t>(info[x].numNotes, 255)),
+			          .first_pos = static_cast<uint32_t>(info[x].firstNote->pos),
+			          .first_length = static_cast<uint32_t>(info[x].firstNote->getLength()),
+			          .velocity = static_cast<uint8_t>(info[x].averageVelocity),
+			          .tail = info[x].squareType == SQUARE_NOTE_TAIL};
+		}
+		return out;
+	}
+
+	[[nodiscard]] std::optional<int32_t> row_live_pos(project::NoteRowAddress address) const override {
+		if (currentSong == nullptr || !playbackHandler.isEitherClockActive()) {
+			return std::nullopt;
+		}
+		::InstrumentClip* clip = instrument_clip(address.clip);
+		if (clip == nullptr || !currentSong->isClipActive(clip)) {
+			return std::nullopt;
+		}
+		return bridge::independent_play_pos(*currentSong, address);
+	}
+
+	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(project::ClipAddress address) const override {
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr) {
+			return std::nullopt;
+		}
+		const music::MusicalKey& key = currentSong->project.scale.key;
+		const bool kit = clip->output->type == OutputType::KIT;
+		return bind::ClipScreenFacts{
+		    .y_scroll = clip->yScroll,
+		    .scale_mode = clip->isScaleModeClip(),
+		    .root = static_cast<uint8_t>(key.rootNote % kOctaveSize),
+		    .scale = key.getCurrentScale(),
+		    .loop_length = static_cast<uint32_t>(clip->loopLength()),
+		    .max_zoom = static_cast<uint32_t>(clip->getMaxZoom()),
+		    .kit = kit,
+		    .kit_rows = kit ? static_cast<int32_t>(clip->noteRows.size()) : 0,
+		    .affect_entire = kit && clip->affectEntire,
+		    .recording = clip->getCurrentlyRecordingLinearly(),
+		};
+	}
+
+	[[nodiscard]] std::optional<std::string> drum_name(project::NoteRowAddress address) const override {
+		::NoteRow* row = currentSong != nullptr ? bridge::row_at(*currentSong, address) : nullptr;
+		if (row == nullptr || row->drum == nullptr) {
+			return std::nullopt;
+		}
+		return row->drum->getDrumName();
+	}
+};
+
+} // namespace
+
+const deluge::ui::scenes::bind::ClipRowFacts& clip_row_facts() {
+	static constinit HostClipRowFacts facts;
+	return facts;
+}
+
+} // namespace deluge::gui::shell_host
