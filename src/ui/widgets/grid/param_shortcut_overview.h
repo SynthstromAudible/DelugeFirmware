@@ -66,10 +66,10 @@ inline constexpr std::array<RGB, kGradientCcs> kCcGradient = detail::cc_gradient
 ///
 /// | mark | colour |
 /// |---|---|
-/// | `AUTOMATED` | `kAutomatedMark`, `{130, 120, 130}` |
-/// | `PRESENT`, @p cc below 120 | `kCcGradient[*cc]` |
-/// | `PRESENT`, otherwise | `colours::grey` |
-/// | `ABSENT` | black |
+/// | `Automated` | `kAutomatedMark`, `{130, 120, 130}` |
+/// | `Present`, @p cc below 120 | `kCcGradient[*cc]` |
+/// | `Present`, otherwise | `colours::grey` |
+/// | `Absent` | black |
 ///
 /// @param mark The pad's mark.
 /// @param cc   The real CC the pad names, given only where the gradient shows: a MIDI clip's overview, outside the
