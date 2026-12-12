@@ -27,6 +27,8 @@
 #include "model/song/song.h"
 #include <string_view>
 
+namespace deluge::gui {
+
 RenameMidiCCUI renameMidiCCUI{"CC Name"};
 
 bool RenameMidiCCUI::canRename() const {
@@ -55,3 +57,5 @@ bool RenameMidiCCUI::trySetName(std::string_view name) {
 
 	return true;
 }
+
+} // namespace deluge::gui

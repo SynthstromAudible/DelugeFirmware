@@ -32,6 +32,8 @@
 #include <algorithm>
 #include <string.h>
 
+namespace deluge::gui {
+
 void TimelineView::scrollFinished() {
 	exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 	// Needed because sometimes we initiate a scroll before reverting an Action, so we need to
@@ -259,8 +261,9 @@ void TimelineView::displayNumberOfBarsAndBeats(uint32_t number, uint32_t quantiz
 	}
 
 	if (display->haveOLED()) {
-		char buffer[15];
-		sprintf(buffer, "%d : %d : %d", whichBar, whichBeat, whichSubBeat);
+		// Three numbers of up to 11 chars each (very long clips have bar counts in the millions) plus " : " twice
+		char buffer[40];
+		snprintf(buffer, sizeof(buffer), "%d : %d : %d", whichBar, whichBeat, whichSubBeat);
 		display->popupTextTemporary(buffer);
 	}
 	else {
@@ -553,3 +556,5 @@ bool TimelineView::inTripletsView() const {
 void TimelineView::midiLearnFlash() {
 	uiNeedsRendering(this, 0, 0xFFFFFFFF);
 }
+
+} // namespace deluge::gui

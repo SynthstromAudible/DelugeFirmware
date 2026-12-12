@@ -3,6 +3,16 @@ capability-order: 3
 sub-capability: Playback Mode (Arranger)
 sub-capability-order: 1
 
+# Switch between session and arranger view
+
+#OFFICIAL #ARRANGER #SESSION
+
+```shortcut
+press(SONG)
+```
+
+In session view, press Song to go to arranger view. In arranger view, press Song to go back to session view.
+
 # Add clip into arranger
 
 #OFFICIAL #ARRANGER
@@ -117,7 +127,7 @@ Click on the instance tail only. Pressing Play after entering a clip this way co
 press(CROSS)
 ```
 
-Only works when playback is on and the progress bar is visible.
+Toggles automatic scrolling so the view follows the playhead (the Cross button lights when on). It can be toggled with playback stopped and takes effect once playback runs.
 
 # Start arranger playback from current screen
 
@@ -141,7 +151,7 @@ hold(GRID_LIT) + press(PLAY)
 Hold a clip pad in arranger view and press play to start or restart playback from that clip.
 ```
 
-# Make clip instance unique (white; left-most clip grid button)
+# Make clip instance unique (white)
 
 #OFFICIAL #ARRANGER
 
@@ -149,7 +159,7 @@ Hold a clip pad in arranger view and press play to start or restart playback fro
 hold(SHIFT) + press(GRID_LIT)
 ```
 
-The colored instance turns white to indicate a unique instance. It contains note and parameter data too.
+Press any pad of the instance. The colored instance turns white to indicate a unique instance. It contains note and parameter data too.
 
 # Copy clip from arranger to song mode, eg to save white instance as its own clip
 
@@ -183,23 +193,23 @@ Applies to the currently visible screen. Notes falling off the left side are del
 
 # Enable loop play mode from arranger to song mode
 
-#OFFICIAL #ARRANGER
+#OFFICIAL #ARRANGER #SESSION
 
 ```shortcut
-press(AUDITION)
+press(SONG), press(AUDITION)
 ```
 
-Playing instruments are indicated by colored lit audition buttons. Once a button is pressed, all audition buttons light to show loop mode is active.
+While the arrangement is playing, switch to Song view and press an audition (section) pad or a launch pad. Playback switches from the arrangement to session clip looping. Pressing an audition pad in arranger view only auditions the track.
 
 # Disable loop play mode from arranger to song mode
 
 #OFFICIAL #ARRANGER
 
 ```shortcut
-press(LAUNCH)
+hold(X) + press(PLAY)
 ```
 
-Play switches from clip loop mode back to arranger at the left-most visible column. The change happens at the end of the loop, in time with the sequence.
+In arranger view, hold the horizontal encoder and press Play to switch from session clip looping back to the arrangement, starting at the left-most visible column (or hold a row pad to start from that position). The change happens at the end of the loop, in time with the sequence. With accessibility shortcuts enabled, hold Cross instead of the horizontal encoder.
 
 # Change instrument preset
 
@@ -218,6 +228,16 @@ Not for audio clips.
 ```shortcut
 hold(AUDITION) + press(SYNTH)
 ```
+
+# Change clip type to kit
+
+#OFFICIAL #ARRANGER
+
+```shortcut
+hold(AUDITION) + press(KIT)
+```
+
+Only works on a track with no notes. Tracks with notes can't be changed to or from a kit.
 
 # Change clip type to MIDI
 
@@ -277,7 +297,7 @@ hold(AUDITION) + press(CV)
 hold(AUDITION) + press(SAVE)
 ```
 
-If the row contains unique / white instances they are lost completely.
+Only works when the track has no clips in Song view and no clip instances in the arrangement; otherwise a popup asks you to delete them first.
 
 # Rename track
 
@@ -287,7 +307,7 @@ If the row contains unique / white instances they are lost completely.
 hold(AUDITION) + press(NAME)
 ```
 
-The only way to rename tracks is in Arranger mode.
+In clip view you can also rename a synth, MIDI, CV or audio track with Shift + Name Pad, under EDIT NAME > EDIT TRACK NAME.
 
 # Start playback from current scroll position (Alternative Playback)
 
@@ -309,6 +329,26 @@ hold(X) + press(PLAY)
 
 Requires "Alternative Playback Start Behaviour" enabled. With playback off.
 
+# Record tempo automation
+
+#COMMUNITY #ARRANGER
+
+```shortcut
+press(RECORD), press(PLAY), turn(TEMPO)
+```
+
+While recording into the arrangement, tempo changes are recorded where they happen. Shift + Tempo removes all tempo automation.
+
+# Show / set tempo at a clip instance
+
+#COMMUNITY #ARRANGER
+
+```shortcut
+hold(GRID_LIT) + turn(TEMPO)
+```
+
+The first turn shows the tempo at the held pad's position. Turning again sets it from there up to the next tempo change. Not available while following an external clock.
+
 # Toggle Arranger Auto-Scroll
 
 #COMMUNITY #ARRANGER #AUTOMATION_PARAMETER
@@ -317,4 +357,4 @@ Requires "Alternative Playback Start Behaviour" enabled. With playback off.
 press(CROSS)
 ```
 
-Toggles automatic scrolling during playback in Arranger View.
+Toggles automatic scrolling during playback in Arranger View. While it's on, pressing Play in Arranger View starts from the current screen, and holding the horizontal encoder + Play starts from the beginning instead.

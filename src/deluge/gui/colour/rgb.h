@@ -7,6 +7,8 @@
 #include <limits>
 #include <type_traits>
 
+namespace deluge::gui {
+
 /**
  * @brief This class represents the colour format most used by the Deluge globally
  *
@@ -325,3 +327,7 @@ private:
 	}
 };
 static_assert(std::is_trivially_copyable_v<RGB>, "RGB must be trivially copyable");
+
+} // namespace deluge::gui
+
+using deluge::gui::RGB;

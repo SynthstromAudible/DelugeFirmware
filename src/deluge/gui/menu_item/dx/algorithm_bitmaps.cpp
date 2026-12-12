@@ -4,7 +4,7 @@
 namespace deluge::gui::menu_item::dx {
 
 // clang-format off
-PLACE_SDRAM_RODATA const uint8_t kAlgorithmBitmapData[] = {
+const uint8_t kAlgorithmBitmapData[] = {
     // Algorithm 1
     0x00, 0xFC, 0xF1, 0x07, 0x00, 0x04, 0xF1, 0x07, 0x00, 0x04, 0xF1, 0x07, 0x00, 0x04, 0xF1, 0x07,
     0x00, 0x04, 0xF1, 0x07, 0x00, 0xEC, 0xB1, 0x05, 0x00, 0xAC, 0x1F, 0x04, 0x00, 0xBC, 0xF1, 0x05,
@@ -513,7 +513,7 @@ PLACE_SDRAM_RODATA const uint8_t kAlgorithmBitmapData[] = {
 };
 
 // {offset, x, y, width, height, numBytesTall}, positioned as in the spreadsheet mockups
-PLACE_SDRAM_RODATA const AlgorithmBitmap kAlgorithmBitmaps[kNumAlgorithms] = {
+const AlgorithmBitmap kAlgorithmBitmaps[kNumAlgorithms] = {
     {   0,  47, 19,  57, 27, 4}, // 1
     { 228,  43, 19,  57, 27, 4}, // 2
     { 456,  47, 19,  37, 27, 4}, // 3

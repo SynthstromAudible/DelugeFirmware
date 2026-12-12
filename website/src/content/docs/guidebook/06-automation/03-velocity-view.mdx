@@ -1,0 +1,92 @@
+---
+title: "6.3 Velocity View"
+description: "Velocity view turns the grid into one note row so you can draw and edit note velocities like automation."
+sidebar:
+  order: 2
+guidebook:
+  section: "6.3"
+  chapter: 6
+  pdfPages: []
+  printedPages: []
+  firmware: "c1.2.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+<StepFocus />
+
+<Badge text="c1.2" variant="tip" />
+
+Velocity view shows a single note row (or kit row) across the whole grid, with each column a step and the height of the column the velocity of the note on that step. You edit velocities by pressing pads, the same way you edit a parameter in [automation view](/guidebook/06-automation/02-parameter-automation-view), and you can add and remove notes as you go. This makes it quick to draw accents, crescendos and ghost notes.
+
+Columns run from blue at low velocity to red at high velocity. The bottom pad of a column is velocity 1 and the top pad 127.
+
+## Opening velocity view
+
+<Steps>
+
+1. In clip view or automation view, hold the :key[Audition Pad] of the row you want to edit.
+2. Press the velocity :key[Pad] (the velocity patch source pad in the last column). The grid shows the velocities of that row.
+3. To edit another row, press its :key[Audition Pad] or :key[Turn Vertical].
+4. To leave, press :key[Clip] to go back to clip view, or press :key[Shift + Clip] to go to the automation overview.
+
+</Steps>
+
+## Editing velocities and notes
+
+- Press a pad in an empty column to add a note at that velocity.
+- Press a pad in a column with a note to change the note's velocity.
+- Press the top lit pad of a column (the pad at the note's current velocity) briefly to remove the note.
+- Hold two pads in the same column to set the velocity halfway between them.
+- To ramp the velocity across several notes, hold a pad in a column that has a note, then press a pad in another column that has a note. Every note in between is set along the ramp.
+- Press :key[CrossScreen] to edit across several screens, when the clip or row is longer than one screen.
+
+Hold the top lit pad of a note to select it, as you would hold a note in clip view. While it's held:
+
+- :key[Turn Horizontal] to fine-tune its velocity.
+- :key[Turn Select] left for its probability, right for its iterance.
+- Press :key[SyncScaling] to change its fill setting (if `SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION` is set to `FILL`).
+- :key[Press Turn Vertical] to change its note repeats.
+
+## Editing the whole row
+
+The row controls from clip view also work here, as long as no note is held:
+
+- :key[Audition Pad + Turn Select] left or right to change the row's probability or iterance.
+- :key[Audition Pad + Press Turn Vertical] to fill the row with Euclidean rhythms.
+- :key[Press Turn Vertical] to transpose the whole clip (not in kits).
+- :key[Audition Pad + Turn Horizontal] to change the length of the row, and :key[Shift + Turn Horizontal] to change the length of the clip.
+- :key[Vertical + Turn Horizontal] or :key[Audition Pad + Press Turn Horizontal] to rotate the row.
+- :key[Horizontal + Back] to clear the notes in the row.
+
+See [Velocity View](/features/automation_view_velocity_editor) for the details.
+
+## Editing every note row at once <Badge text="c1.4" variant="tip" />
+
+Velocity view normally edits one note row at a time. Pressing :key[AffectEntire] folds every note row in the clip into a single velocity lane, so the dynamics of a whole drum beat or chord progression can be shaped in one pass. FOLD appears briefly, then the display shows ALL NOTES (ALL DRUMS in a kit) in place of the row name, and the :key[AffectEntire] LED lights while folded. Press :key[AffectEntire] again to unfold (UNFOLD) and go back to the selected row.
+
+Each row is drawn in the same colour it has in clip view. In every column the rows stack up as bands of colour: the quietest at the bottom, each band reaching up to that row's velocity on the step. Pads where several rows share exactly the same velocity show a blend of their colours.
+
+A press edits every note that starts on that step, in every row. The loudest note goes to the velocity pressed and the others are scaled with it, so accents and the balance between rows are kept. Steps with no notes are left alone and notes can't be added or removed while folded.
+
+In a kit, folding is the same as turning the kit's affect entire on, so the gold knobs edit the whole kit while folded. Entering velocity view from a kit with affect entire already on opens it folded.
+
+### Shaping the velocity of a whole clip
+
+<Steps>
+
+1. Open velocity view: in clip view or automation view, hold an :key[Audition Pad] and press the velocity patch source :key[Pad].
+2. With nothing held, press :key[AffectEntire]. The display shows ALL NOTES or ALL DRUMS.
+3. Press a grid :key[Pad] in a column to set the velocity of every note on that step.
+4. To set a value between two pads, hold two :key[Pad]s in the same column. To ramp the velocity over several steps, hold a :key[Pad] in one column and then press a :key[Pad] in another. The first step keeps its velocity and the second pad sets the end of the ramp.
+5. For finer changes, hold a :key[Pad] and :key[Turn Horizontal] to nudge the velocity of every note on that step.
+6. Press :key[AffectEntire] again to unfold and go back to editing one row at a time.
+
+</Steps>
+
+See also [Edit All Note Rows at Once](/features/automation_view_velocity_editor#edit-all-note-rows-at-once-affect-entire) in the Velocity View feature documentation.

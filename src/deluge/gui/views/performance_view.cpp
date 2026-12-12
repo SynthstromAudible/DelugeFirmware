@@ -70,6 +70,8 @@ using namespace gui;
 
 using namespace deluge::modulation::params;
 
+namespace deluge::gui {
+
 // Performance View constants
 constexpr int32_t kNumParamsForPerformance = 20;
 
@@ -176,7 +178,7 @@ const int32_t nonDelayPadPressValues[kDisplayHeight] = {0, 18, 37, 55, 73, 91, 1
 const int32_t delayPadPressValues[kDisplayHeight] = {0, 9, 18, 27, 36, 45, 54, 63};
 const int32_t quantizedStutterPressValues[kDisplayHeight] = {-52, -37, -22, -7, 8, 23, 38, 53};
 
-PLACE_SDRAM_BSS PerformanceView performanceView{};
+PerformanceView performanceView{};
 
 // initialize variables
 PerformanceView::PerformanceView() {
@@ -311,9 +313,7 @@ void PerformanceView::graphicsRoutine() {
 
 	// if we're not currently selecting a clip
 	if (!((currentSong->lastClipInstanceEnteredStartPos != -1) && arrangerView.getClipForSelection())) {
-		if (view.potentiallyRenderVUMeter(PadLEDs::image)) {
-			PadLEDs::sendOutSidebarColours();
-		}
+		view.potentiallyRenderAndSendVUMeter();
 	}
 
 	bool reallyNoTickSquare =
@@ -848,6 +848,9 @@ ActionResult PerformanceView::buttonAction(deluge::hid::Button b, bool on, bool 
 	// save performance view layout
 	else if (b == KEYBOARD && isUIModeActive(UI_MODE_HOLDING_SAVE_BUTTON)) {
 		if (on) {
+			if (inCardRoutine) { // Writes a file - FatFs can't be re-entered from inside another card access
+				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+			}
 			savePerformanceViewLayout();
 			display->displayPopup(l10n::get(l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED));
 			exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON);
@@ -857,6 +860,9 @@ ActionResult PerformanceView::buttonAction(deluge::hid::Button b, bool on, bool 
 	// load performance view layout
 	else if (b == KEYBOARD && isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
 		if (on) {
+			if (inCardRoutine) { // Reads a file - see above
+				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+			}
 			loadPerformanceViewLayout();
 			renderViewDisplay();
 			display->displayPopup(l10n::get(l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED));
@@ -2087,3 +2093,5 @@ void PerformanceView::initializeHeldFX(int32_t xDisplay) {
 		initFXPress(backupXMLDefaultFXPress[xDisplay]);
 	}
 }
+
+} // namespace deluge::gui

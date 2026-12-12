@@ -24,6 +24,8 @@
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include <span>
 
+namespace deluge::gui {
+
 enum class PatchingSourceShortcutTarget { PARAMETER, RANGE, PARENT };
 
 enum class MenuPermission {
@@ -39,6 +41,12 @@ struct SlotPosition {
 	uint8_t height{0};
 };
 
+} // namespace deluge::gui
+
+using deluge::gui::MenuPermission;
+using deluge::gui::PatchingSourceShortcutTarget;
+using deluge::gui::SlotPosition;
+
 class Sound;
 class MultiRange;
 class MIDICable;
@@ -47,6 +55,8 @@ namespace deluge::gui::menu_item {
 class Submenu;
 class HorizontalMenu;
 } // namespace deluge::gui::menu_item
+
+namespace deluge::gui {
 
 /// Base class for all menu items.
 class MenuItem {
@@ -119,10 +129,29 @@ public:
 	/// Double-check that this MenuItem will work with the currently selected sound range.
 	virtual MenuPermission checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
 	                                                     MultiRange** currentRange);
+
+	/// @brief The source (oscillator) whose per-zone data this item edits, or -1 for items that
+	/// aren't zone-scoped.
+	///
+	/// When entering an item returns MenuPermission::MUST_SELECT_RANGE, the sound editor opens the
+	/// note-range picker, which operates on soundEditor.currentSource. The shortcut-pad entry path
+	/// pins currentSource from the pad position before that happens, but menu-only navigation has no
+	/// pad to learn the source from - this accessor closes that gap so the picker always lists the
+	/// zones of the oscillator the item actually belongs to.
+	[[nodiscard]] virtual int32_t getSourceIndexForRangeSelection() const { return -1; }
+
+	/// @brief The item to actually open once the note range for this one is known.
+	///
+	/// Asked right after the note-range picker confirms a range for this item, and when the editor is set
+	/// up straight onto it with a range already settled. Almost every item is its own destination. An item
+	/// that only exists to ask a further question - which slot, say - can answer it here when there's
+	/// only one possible answer, so that the question is skipped.
+	virtual MenuItem* destinationOnceRangeIsKnown() { return this; }
 	/// @brief Begin an editing session with this menu item.
 	///
 	/// Should make sure the menu's internal state matches the system and redraw the display.
 	virtual void beginSession(MenuItem* navigatedBackwardFrom = nullptr) {};
+	virtual void deletePress() {}
 
 	/// @brief End an editing session with this menu item
 	virtual void endSession();
@@ -304,6 +333,14 @@ public:
 	/// true by default, but can be overridden
 	[[nodiscard]] virtual bool showColumnLabel() const { return true; }
 
+	/// @brief Whether this item's slot should be left completely blank (no label, no "-" placeholder) when
+	/// it's not relevant within a FIXED-layout Horizontal menu.
+	///
+	/// false by default, but can be overridden for a pair of mutually exclusive items that share the same
+	/// slot role, so the currently-irrelevant one doesn't clutter the grid with a redundant "-" while its
+	/// sibling is in use.
+	[[nodiscard]] virtual bool hideWhenIrrelevant() const { return false; }
+
 	/// @brief Get the number of occupied slots in Horizontal menu.
 	///
 	/// 1 by default, but can be overridden
@@ -313,6 +350,10 @@ public:
 	///
 	/// true by default, but can be overridden
 	[[nodiscard]] virtual bool showNotification() const { return true; }
+	/// Whether the item refused its last edit, showing why, e.g. a patch cable without a free slot. A horizontal menu
+	/// then leaves the reason showing, rather than replacing it with a notification of the value the edit didn't
+	/// change.
+	[[nodiscard]] virtual bool lastEditRefused() const { return false; }
 
 	/// @brief Allow entering menu session by selecting the menu item twice in Horizontal menu
 	///
@@ -326,6 +367,14 @@ public:
 
 	virtual void renderInHorizontalMenu(const SlotPosition& slot) {};
 
+	/// Called on each item of a horizontal menu when that menu closes. Items in a horizontal menu get no session of
+	/// their own, so this is where one can drop state it only keeps while the menu is open
+	virtual void parentMenuClosed() {}
+
+	/// In a horizontal menu, pressing the column button of the item that already has focus acts like SELECT, unless
+	/// this returns false
+	virtual bool columnButtonActsAsSelect() { return true; }
+
 	deluge::gui::menu_item::HorizontalMenu* parent{nullptr};
 
 	virtual bool selectEncoderActionIsPermitted() { return true; }
@@ -338,3 +387,8 @@ public:
 /// @brief  Returns true if the item is relevant using current soundEditor
 /// modControllable and sourceIndex.
 bool isItemRelevant(MenuItem* item);
+
+} // namespace deluge::gui
+
+using deluge::gui::isItemRelevant;
+using deluge::gui::MenuItem;

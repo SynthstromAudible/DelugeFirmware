@@ -20,6 +20,8 @@
 #include "gui/views/timeline_view.h"
 #include <cstdint>
 
+namespace deluge::gui {
+
 class ClipNavigationTimelineView : public TimelineView {
 public:
 	ClipNavigationTimelineView() = default;
@@ -31,3 +33,7 @@ protected:
 
 	static int32_t xScrollBeforeFollowingAutoExtendingLinearRecording; // -1 means none
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::ClipNavigationTimelineView;

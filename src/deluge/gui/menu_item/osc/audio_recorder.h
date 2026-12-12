@@ -17,11 +17,13 @@
 #pragma once
 #include "gui/l10n/l10n.h"
 #include "gui/menu_item/formatted_title.h"
+#include "gui/menu_item/horizontal_menu.h"
 #include "gui/menu_item/menu_item.h"
 #include "gui/ui/audio_recorder.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui_timer_manager.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/flash_storage.h"
 
 namespace deluge::gui::menu_item::osc {
@@ -37,15 +39,16 @@ public:
 		soundEditor.shouldGoUpOneLevelOnBegin = true;
 		soundEditor.setCurrentSource(source_id_);
 
-		if (parentMenuHeadingTo != nullptr && menuItemHeadingTo != nullptr) {
+		// These can be left over from a session that never began, so only go there if it'll render horizontally
+		if (parentMenuHeadingTo != nullptr && menuItemHeadingTo != nullptr
+		    && parentMenuHeadingTo->renderingStyle() == Submenu::HORIZONTAL) {
 			parentMenuHeadingTo->focusChild(menuItemHeadingTo);
 			soundEditor.navigationDepth = 0;
 			soundEditor.menuItemNavigationRecord[soundEditor.navigationDepth] = parentMenuHeadingTo;
 			soundEditor.shouldGoUpOneLevelOnBegin = false;
-
-			parentMenuHeadingTo = nullptr;
-			menuItemHeadingTo = nullptr;
 		}
+		parentMenuHeadingTo = nullptr;
+		menuItemHeadingTo = nullptr;
 
 		if (bool success = openUI(&audioRecorder); !success) {
 			if (getCurrentUI() == &soundEditor) {
@@ -59,7 +62,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
-		return sound->getSynthMode() == SynthMode::SUBTRACTIVE;
+		return synth_mode::allowsSampleOscillators(sound->synthMode);
 	}
 
 	MenuPermission checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t,
@@ -77,6 +80,7 @@ public:
 	[[nodiscard]] int32_t getOccupiedSlots() const override { return 2; }
 	[[nodiscard]] bool showColumnLabel() const override { return false; }
 	[[nodiscard]] bool showNotification() const override { return false; }
+	[[nodiscard]] int32_t getSourceIndexForRangeSelection() const override { return source_id_; }
 
 	void renderInHorizontalMenu(const SlotPosition& slot) override {
 		using namespace hid::display;

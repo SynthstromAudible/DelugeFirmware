@@ -1,0 +1,70 @@
+---
+title: "10.2 Modulation Routing Advanced"
+description: "Multiple sources can modulate multiple parameters."
+sidebar:
+  order: 1
+guidebook:
+  section: "10.2"
+  chapter: 10
+  pdfPages: [144, 145]
+  printedPages: [138, 139]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import Figure from "../../../../components/guidebook/Figure.astro"
+import fig_fig_10_2_1 from "../../../../assets/guidebook/figs/10-modulation__02-modulation-routing-advanced--1.svg?raw"
+import fig_fig_10_2_2 from "../../../../assets/guidebook/figs/10-modulation__02-modulation-routing-advanced--2.svg?raw"
+import { Badge, Steps } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+Multiple sources can modulate multiple parameters. In addition, modulation sources can also modulate other modulators creating complex and advanced patching systems. The same methodology applies in connecting parameters but must start with the destination. The modulation depth is where to drill down to further modulation options. Pads will flash showing the routing based on the selected in focus parameter.
+
+## Example 1:
+
+LFO 2 modulates LFO 1 to modulate LPF : frequency cutoff.
+
+<Figure
+  id="fig-10.2-1"
+  src={fig_fig_10_2_1}
+  alt={
+    "Diagram: Destination Parameter Flashes quickly when connected to a modulation source and the destination parameter is selected / in-focus. [SHIFT] +…"
+  }
+  page={138}
+/>
+
+## Example 2:
+
+As per example 1, plus also demonstrates multiple modulators LFO and ENV 1 to one destination parameter and multiple destinations of one modulator i.e. ENV 1. Follow the same process drilling down from the in focus modulator value to access available modulator options.
+
+<Figure
+  id="fig-10.2-2"
+  src={fig_fig_10_2_2}
+  alt={
+    "Diagram: Destination Parameters LFP frequency and resonance Resonance Cutoff Freq Filter Modulator. Depth LFO 1 LFO 2 Rate"
+  }
+  page={139}
+/>
+
+## Unipolar and bipolar cables <Badge text="c1.3" variant="tip" />
+
+Each patch cable is either bipolar or unipolar. A bipolar cable moves the destination both ways around its own
+setting: an LFO pushes it up and down, and velocity raises it for notes above the middle and lowers it for notes
+below. A unipolar cable only moves the destination one way from its setting, up for a positive amount and down for a
+negative one: an LFO then sweeps from the setting upwards, and velocity has no effect at 0 and the full amount at 127.
+
+<Steps>
+
+1. Open the patch cable's amount, either with the shortcuts above or through the destination's modulation menu.
+2. Press and turn :key[Select]: turn right for unipolar or left for bipolar.
+3. On OLED you can also press :key[MIDI] for bipolar or :key[CV] for unipolar. The display shows `BI` or `UNI`, and
+   the MIDI or CV button lights to match. On 7SEG the display briefly shows `UPLR` or `BPLR`, and a dot at the
+   right of the value means the cable is unipolar.
+
+</Steps>
+
+New cables use the polarity set in `SETTINGS > DEFAULTS > PATCH CABLE POLARITY`, which is bipolar unless you change
+it. A few sources don't follow it: aftertouch cables start unipolar, sidechain cables start bipolar, and X and Y (mod
+wheel and MPE Y) are always bipolar and can't be switched.

@@ -17,6 +17,7 @@
 #pragma once
 #include "integer.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::patched_param {
 class IntegerNonFM : public Integer {
@@ -24,7 +25,7 @@ public:
 	using Integer::Integer;
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return (sound->synthMode != SynthMode::FM);
+		return synth_mode::hasNoise(sound->synthMode);
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }

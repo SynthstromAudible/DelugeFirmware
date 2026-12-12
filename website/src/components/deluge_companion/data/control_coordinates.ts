@@ -367,6 +367,17 @@ export const controlCoordinates: Partial<Record<Control, Coordinate[]>> = {
   // ========== Voice Shortcuts ==========
   [Control.VOICE_POLYPHONY]: [{ x: 7, y: 1 }],
 
+  // ========== Sound / Clip Settings Shortcuts ==========
+  [Control.PLAY_DIRECTION]: [{ x: 4, y: 7 }],
+  [Control.WAVEFORM]: [
+    { x: 0, y: 7 },
+    { x: 1, y: 7 },
+  ],
+
+  // ========== Automation View Shortcuts ==========
+  [Control.AUTOMATION_INTERPOLATION]: [{ x: 0, y: 6 }],
+  [Control.AUTOMATION_PAD_SELECTION]: [{ x: 0, y: 7 }],
+
   // ========== Patch Source Pads (X=15, right edge) ==========
   [Control.NOTE_PATCH_SOURCE]: [{ x: 15, y: 3 }],
   [Control.RANDOM_PATCH_SOURCE]: [{ x: 15, y: 2 }],

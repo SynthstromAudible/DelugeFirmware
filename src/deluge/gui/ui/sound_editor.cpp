@@ -10,6 +10,8 @@
 #include "gui/menu_item/menu_item.h"
 #include "gui/menu_item/mpe/zone_num_member_channels.h"
 #include "gui/menu_item/multi_range.h"
+#include "gui/menu_item/sample/round_robin.h"
+#include "gui/menu_item/sample/slot_picker.h"
 #include "gui/ui/audio_recorder.h"
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
@@ -30,6 +32,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "hid/mic_velocity/mic_velocity.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
@@ -45,6 +48,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -59,6 +63,8 @@ using namespace deluge::gui;
 using namespace deluge::gui::menu_item;
 
 #define comingSoonMenu (MenuItem*)0xFFFFFFFF
+
+namespace deluge::gui {
 
 // 255 means none. 254 means soon
 PatchSource modSourceShortcuts[2][8] = {
@@ -126,7 +132,7 @@ constexpr RGB mod_source_colour = colours::blue;
 constexpr RGB none_colour = colours::black;
 constexpr RGB meta_colour = colours::white;
 // clang-format off
-PLACE_SDRAM_RODATA constexpr RGB shortcut_colours [][kDisplayHeight] = {
+constexpr RGB shortcut_colours [][kDisplayHeight] = {
   // Post V3
     {sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,		sample_colour,		sample_colour		},
 	{sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,			sample_colour,		sample_colour,		sample_colour		},
@@ -156,7 +162,7 @@ static bool isDxShortcutLayoutActive() {
 // Each column lists rows from bottom to top: LFO, pitch envelope/global, then operators 1–6.
 // The last three columns select velocity sensitivity, amplitude modulation sensitivity, and rate scaling.
 // clang-format off
-PLACE_SDRAM_RODATA constexpr RGB dx_shortcut_colours[][kDisplayHeight] = {
+constexpr RGB dx_shortcut_colours[][kDisplayHeight] = {
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
 	{colours::pastel::blue , colours::pastel::green, colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan         , colours::cyan},
@@ -177,6 +183,11 @@ PLACE_SDRAM_RODATA constexpr RGB dx_shortcut_colours[][kDisplayHeight] = {
 // clang-format on
 
 bool isRelevant(ModControllableAudio* forThing, MenuItem* menuitem, int32_t thing) {
+	// On an oscillator that uses variants, its sample pads lead to its slot picker, so they're live there
+	// even though the items main opens have stepped aside.
+	if (getSlotPickerForShortcut(menuitem, forThing, nullptr) != nullptr) {
+		return true;
+	}
 	// we have a menuitem, and we either have nothing to check or we checked and it's relevant
 	return ((menuitem != nullptr) and (menuitem != comingSoonMenu))
 	       and ((forThing == nullptr) or menuitem->isRelevant(forThing, thing));
@@ -195,6 +206,10 @@ void SoundEditor::renderMainShortcutsOnly(ModControllableAudio* forThing, RGB im
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 		for (int32_t xDisplay = 0; xDisplay < kDisplayWidth; xDisplay++) {
 			auto [menuitem, _] = get_basic_shortcut_action(xDisplay, yDisplay, doKitAffectEntire);
+			if (MenuItem* legacy = legacyShortcutFallback(menuitem);
+			    legacy != nullptr && !isRelevant(forThing, menuitem, xDisplay % 2)) {
+				menuitem = legacy;
+			}
 			if (dxShortcuts) {
 				image[yDisplay][xDisplay] = dx_shortcut_colours[xDisplay][yDisplay];
 			}
@@ -249,8 +264,6 @@ bool SoundEditor::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth +
                                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
 
 	if (!image) {
-		D_PRINTLN("no image");
-
 		return should_render_shortcut_overlay();
 	}
 	// Restore the underlying UI grey-out when the overlay disappears.
@@ -514,6 +527,9 @@ bool SoundEditor::opened() {
 	// we don't want to process select button release when entering menu
 	Buttons::selectButtonPressUsedUp = true;
 
+	// Belt and braces: no variant-slot audition override should survive from a previous session.
+	MultisampleRange::clearAuditionSlot();
+
 	bool success = beginScreen(); // Could fail for instance if going into WaveformView but sample not found on card, or
 	                              // going into SampleBrowser but card not present
 	if (!success) {
@@ -582,10 +598,21 @@ void SoundEditor::enterSubmenu(MenuItem* newItem, MenuItem* navigatedBackwardFro
 	// end current menu item session before beginning new menu item session
 	endScreen();
 
-	navigationDepth++;
-	menuItemNavigationRecord[navigationDepth] = newItem;
+	pushNavigationRecord(navigationDepth, newItem);
 	display->setNextTransitionDirection(1);
 	beginScreen(navigatedBackwardFrom);
+}
+
+void SoundEditor::pushNavigationRecord(int32_t parentDepth, MenuItem* newItem) {
+	// Some menus can be entered from each other in a loop (e.g. the patch cable range menus), so the depth has no
+	// natural limit. When the record is full, forget the oldest level above the root so BACK still ends at the root.
+	if (parentDepth >= kNavigationRecordSize - 1) {
+		parentDepth = kNavigationRecordSize - 2;
+		memmove(&menuItemNavigationRecord[1], &menuItemNavigationRecord[2],
+		        (kNavigationRecordSize - 2) * sizeof(menuItemNavigationRecord[0]));
+	}
+	navigationDepth = parentDepth + 1;
+	menuItemNavigationRecord[navigationDepth] = newItem;
 }
 
 ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
@@ -627,12 +654,26 @@ ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCa
 
 							if (result != MenuPermission::NO) {
 								if (result == MenuPermission::MUST_SELECT_RANGE) {
+									// The note-range picker operates on currentSource. Reached through
+									// menu navigation alone (the shortcut-pad path pins the source in
+									// setup() instead), currentSource may still point at
+									// the other oscillator - pin it to the item's own source first.
+									int32_t rangeSourceIndex = newItem->getSourceIndexForRangeSelection();
+									if (rangeSourceIndex >= 0 && currentSound != nullptr) {
+										setCurrentSource(rangeSourceIndex);
+									}
 									currentMultiRange = nullptr;
 									menu_item::multiRangeMenu.menuItemHeadingTo = newItem;
 									newItem = &menu_item::multiRangeMenu;
 								}
 								else {
-									HorizontalMenu* parent = maybeGetParentMenu(newItem);
+									// Coming back from the note-range picker, a value item wants to land on its
+									// horizontal menu page with itself highlighted, ready for the encoder. A
+									// submenu wants opening instead - redirecting it to the parent page means it
+									// never opens at all, and pushes that page onto the stack a second time, so
+									// Back then goes from the page to the same page.
+									HorizontalMenu* parent =
+									    newItem->isSubmenu() ? nullptr : maybeGetParentMenu(newItem);
 									if (parent != nullptr && parent != currentMenuItem && parent->focusChild(newItem)) {
 										navigatedBackwardFrom = newItem;
 										newItem = parent;
@@ -716,9 +757,7 @@ ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCa
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
 			if (Buttons::isShiftButtonPressed()) {
-				if (getCurrentMenuItem() == &menu_item::multiRangeMenu) {
-					menu_item::multiRangeMenu.deletePress();
-				}
+				getCurrentMenuItem()->deletePress();
 			}
 			else {
 				openUI(&saveInstrumentPresetUI);
@@ -831,7 +870,12 @@ ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCa
 		// the note row editor keeps the selected row auditioning while open; exitCompletely() ends that audition
 		bool onlyRowEditorAuditioning = inNoteRowEditor() && isUIModeActiveExclusively(UI_MODE_AUDITIONING);
 		if (on && (currentUIMode == UI_MODE_NONE || onlyRowEditorAuditioning)) {
-			exitCompletely();
+			// exitCompletely() may need to write settings to the card, so it can't run inside the card routine - it
+			// returns this instead. Changing the root UI regardless would tear down the UI stack under the code that's
+			// waiting for the card.
+			if (inCardRoutine || exitCompletely() == ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE) {
+				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+			}
 			if (currentSong->lastClipInstanceEnteredStartPos != -1) {
 				changeRootUI(&arrangerView);
 			}
@@ -977,9 +1021,14 @@ ActionResult SoundEditor::exitCompletely() {
 		MIDIDeviceManager::writeDevicesToFile();
 		runtimeFeatureSettings.writeSettingsToFile();
 		midiFollow.writeDefaultsToFile();
+		deluge::mic_velocity::writeSettingsIfChanged();
 		display->removeWorkingAnimation();
 	}
 	else if (inNoteEditor()) {
+		// A lock value being edited is written when its item ends, which needs the notes still targeted
+		if (getCurrentMenuItem() == &noteParamLockValueMenu) {
+			noteParamLockValueMenu.commit();
+		}
 		instrumentClipView.exitNoteEditor();
 		// refresh grid to potentially unhighlight edited notes
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
@@ -990,6 +1039,10 @@ ActionResult SoundEditor::exitCompletely() {
 
 	// end current menu item session before exiting
 	endScreen();
+
+	// Any variant-slot audition override belongs to the menu session that just ended.
+	MultisampleRange::clearAuditionSlot();
+
 	navigationDepth = 0;
 	shouldGoUpOneLevelOnBegin = false;
 	menuItemNavigationRecord[navigationDepth] = nullptr;
@@ -1351,8 +1404,6 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 		bool hadNoteTails;
 		SynthMode oldMode;
 		OscType oldOscTypes[kNumSources];
-		char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithSoundFlags* modelStack = getCurrentModelStack(modelStackMemory)->addSoundFlags();
 
 		if (currentSound) {
 			char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -1477,6 +1528,13 @@ std::tuple<MenuItem*, bool> SoundEditor::get_basic_shortcut_action(int32_t x, in
 static const uint32_t shortcutPadUIModes[] = {UI_MODE_AUDITIONING, UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
 
 ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool on) {
+	// Underlying views can forward pads here while the sound editor is open. Apply
+	// this restriction here too, so keyboard/performance shortcuts cannot bypass it.
+	// Settings has no clip parameter context for sound parameter shortcuts.
+	if (isUIOpen(this) && (inSettingsMenu() || inNoteEditor() || inNoteRowEditor())) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
 	// a bunch of other views call this, in which case we actually want to know if we *would* edit kit affect entire
 	// if we were to open a menu. There's a weird edge case in kits otherwise where trying to open a kit param that
 	// doesn't exist in the current selected drum row (like if a filter is off or different modfx) otherwise
@@ -1516,6 +1574,8 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 		}
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
 		const MenuItem* item = nullptr;
+		// A sound shortcut's second layer, to open instead if its first layer doesn't apply to this sound
+		MenuItem* secondLayerFallback = nullptr;
 
 		D_PRINTLN("getting potential actions, kit? %b", editingKitAffectEntire());
 		// session views (arranger, song, performance)
@@ -1588,8 +1648,7 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 
 							modulationItemFound = true;
 							item = nullptr; // don't open another shortcut on top of this
-							navigationDepth = newNavigationDepth + 1;
-							menuItemNavigationRecord[navigationDepth] = newMenuItem;
+							pushNavigationRecord(newNavigationDepth, newMenuItem);
 							if (!wentBack) {
 								display->setNextTransitionDirection(1);
 							}
@@ -1632,6 +1691,9 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 						item = secondLayerItem;
 					}
 				}
+				else {
+					secondLayerFallback = paramShortcutsForSoundsSecondLayer[x][y];
+				}
 			}
 		}
 
@@ -1672,8 +1734,37 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			D_PRINTLN("trying the setup");
 			bool setupSuccess = setup(currentClip, item, thingIndex);
 
-			if (!setupSuccess && item == &modulator0Volume && currentSource->oscType == OscType::DX7) {
+			// setup() fails before it sets currentSource, which may still point into the Sound of an earlier session
+			// (possibly deleted since), so look at the Sound this shortcut is for directly
+			Sound* shortcutSound = nullptr;
+			if (!setupSuccess && currentClip->type == ClipType::INSTRUMENT) {
+				Output* output = currentClip->output;
+				if (output->type == OutputType::SYNTH) {
+					shortcutSound = (SoundInstrument*)output;
+				}
+				else if (output->type == OutputType::KIT) {
+					Drum* selectedDrum = ((Kit*)output)->selectedDrum;
+					if (selectedDrum && selectedDrum->type == DrumType::SOUND) {
+						shortcutSound = (SoundDrum*)selectedDrum;
+					}
+				}
+			}
+
+			if (!setupSuccess && item == &modulator0Volume && shortcutSound
+			    && shortcutSound->sources[thingIndex].oscType == OscType::DX7) {
 				item = &dxParam;
+				setupSuccess = setup(currentClip, item, thingIndex);
+			}
+
+			// The smooth distortions' items for a sound or clip running the legacy ones
+			if (!setupSuccess && legacyShortcutFallback(item) != nullptr) {
+				item = legacyShortcutFallback(item);
+				setupSuccess = setup(currentClip, item, thingIndex);
+			}
+
+			// The first layer doesn't apply to this sound (like Synth Mode for samples), so open the second layer
+			if (!setupSuccess && secondLayerFallback != nullptr) {
+				item = secondLayerFallback;
 				setupSuccess = setup(currentClip, item, thingIndex);
 			}
 
@@ -1720,7 +1811,11 @@ void SoundEditor::enterOrUpdateSoundEditor(bool on) {
 	}
 }
 
+} // namespace deluge::gui
+
 extern uint16_t batteryMV;
+
+namespace deluge::gui {
 
 ActionResult SoundEditor::padAction(int32_t x, int32_t y, int32_t on) {
 	if (sdRoutineLock) {
@@ -1729,11 +1824,9 @@ ActionResult SoundEditor::padAction(int32_t x, int32_t y, int32_t on) {
 
 	RootUI* rootUI = getRootUI();
 
-	if (!inSettingsMenu() && !inNoteEditor() && !inNoteRowEditor()) {
-		ActionResult result = potentialShortcutPadAction(x, y, on);
-		if (result != ActionResult::NOT_DEALT_WITH) {
-			return result;
-		}
+	ActionResult result = potentialShortcutPadAction(x, y, on);
+	if (result != ActionResult::NOT_DEALT_WITH) {
+		return result;
 	}
 
 	if (rootUI == &keyboardScreen) {
@@ -2031,6 +2124,16 @@ bool SoundEditor::setup(Clip* clip, const MenuItem* item, int32_t sourceIndex) {
 
 	if (item) {
 		newItem = (MenuItem*)item;
+
+		// On an oscillator that uses variants, its FILE, START, END and TRANSPOSE pads go through its slot
+		// picker instead of the items main opens, which step aside there.
+		menu_item::sample::SlotPickerTarget slotPickerTarget;
+		if (newSound != nullptr) {
+			if (auto* slotPicker = getSlotPickerForShortcut(newItem, newSound, &slotPickerTarget)) {
+				slotPicker->setTarget(slotPickerTarget);
+				newItem = slotPicker;
+			}
+		}
 	}
 	else {
 		if (clip) {
@@ -2094,8 +2197,12 @@ doMIDIOrCV:
 
 	// This isn't a very nice solution, but we have to set currentParamManager before calling
 	// checkPermissionToBeginSession(), because in a minority of cases, like "patch cable strength" / "modulation
-	// depth", it needs this.
+	// depth", it needs this. If permission is refused, the menu that's open stays open, so put these back - or it'd
+	// be left reading through another output's ParamManager (E411 if that has no patched params)
+	ParamManagerForTimeline* const previousParamManager = currentParamManager;
+	ModControllableAudio* const previousModControllable = currentModControllable;
 	currentParamManager = newParamManager;
+	view.setSoundEditorParamManager(currentParamManager);
 	// And we also have to set currentModControllable before focusing on the child item in a horizontal menu
 	currentModControllable = newModControllable;
 
@@ -2112,6 +2219,11 @@ doMIDIOrCV:
 	    horizontal_menu_child->checkPermissionToBeginSession(newModControllable, sourceIndex, &newRange);
 
 	if (result == MenuPermission::NO) {
+		// The browser won't be opened so forget where maybeGetParentMenu() said to go once a file is chosen
+		sampleBrowser.clearMenuHeadingTo();
+		currentParamManager = previousParamManager;
+		view.setSoundEditorParamManager(currentParamManager);
+		currentModControllable = previousModControllable;
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 		return false;
 	}
@@ -2158,10 +2270,16 @@ doMIDIOrCV:
 			}
 		}
 	}
-	else if (clip->type == ClipType::AUDIO) {
+	else if (clip != nullptr && clip->type == ClipType::AUDIO) { // No clip for the song-level menus
 		AudioClip* audioClip = (AudioClip*)clip;
 		currentSampleControls = &audioClip->sampleControls;
 		currentPriority = &audioClip->voicePriority;
+	}
+
+	// With the range settled, an item that only asks a further question can lead straight on when there's
+	// one answer - see MenuItem::destinationOnceRangeIsKnown().
+	if (result == MenuPermission::YES) {
+		newItem = newItem->destinationOnceRangeIsKnown();
 	}
 
 	// end current menu item session before beginning new menu item session
@@ -2245,8 +2363,12 @@ void SoundEditor::toggleNoteEditorParamMenu(int32_t on) {
 }
 
 bool SoundEditor::isUntransposedNoteWithinRange(int32_t noteCode) {
-	return (soundEditor.currentSource->ranges.getNumElements() > 1
-	        && soundEditor.currentSource->getRange(noteCode + soundEditor.currentSound->transpose)
+	// getRangeIndex(), not getRange(): this runs for every visible pad on each redraw, and getRange() also moves
+	// the source's defaultRangeI, which the note-range picker opens on. It would end up on the zone of the
+	// highest note shown rather than the one last picked or played.
+	Source& source = *soundEditor.currentSource;
+	return (source.ranges.getNumElements() > 1
+	        && source.ranges.getElement(source.getRangeIndex(noteCode + soundEditor.currentSound->transpose))
 	               == soundEditor.currentMultiRange);
 }
 
@@ -2305,30 +2427,25 @@ AudioFileHolder* SoundEditor::getCurrentAudioFileHolder() {
 }
 
 ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	Instrument* instrument = getCurrentInstrument();
-
 	if (!rootUIIsClipMinderScreen()) {
 		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
 	}
-	else if (instrument->type == OutputType::KIT && clip->affectEntire) {
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(memory);
 
-		return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
-	}
-	else {
-		NoteRow* noteRow = nullptr;
-		int32_t noteRowIndex;
-		if (instrument->type == OutputType::KIT) {
-			Drum* selectedDrum = ((Kit*)instrument)->selectedDrum;
-			if (selectedDrum) {
-				noteRow = clip->getNoteRowForDrum(selectedDrum, &noteRowIndex);
+	auto* modelStack = currentSong->setupModelStackWithCurrentClip(memory);
+	auto* clip = getCurrentClip();
+	if (clip && clip->type == ClipType::INSTRUMENT && clip->output && clip->output->type == OutputType::KIT
+	    && !static_cast<InstrumentClip*>(clip)->affectEntire) {
+		auto* drum = static_cast<Kit*>(clip->output)->selectedDrum;
+		if (drum) {
+			int32_t noteRowIndex;
+			auto* noteRow = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(drum, &noteRowIndex);
+			if (noteRow) {
+				return modelStack->addNoteRow(noteRowIndex, noteRow)
+				    ->addOtherTwoThings(currentModControllable, currentParamManager);
 			}
 		}
-
-		return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, getCurrentClip(), noteRowIndex,
-		                                                          noteRow, currentModControllable, currentParamManager);
 	}
+	return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
 }
 
 void SoundEditor::mpeZonesPotentiallyUpdated() {
@@ -2414,6 +2531,78 @@ void SoundEditor::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) 
 		currentMenuItem->renderOLED();
 	}
 }
+
+// Zone-scoped menus carry the picked zone in their own title (see submenu::ActualSource and
+// sample::RoundRobinSlot) rather than drawing it separately - the top-right corner of the title row
+// is already taken by the horizontal menu's page counter.
+int32_t SoundEditor::getCurrentZoneIndex(int32_t sourceId) {
+	if (currentSound == nullptr) {
+		return -1;
+	}
+	Source& source = currentSound->sources[sourceId];
+	int32_t numRanges = source.ranges.getNumElements();
+	if (numRanges == 0) {
+		return -1;
+	}
+	if (numRanges == 1) {
+		return 0;
+	}
+
+	// The zone picked for this editing session, while the editor still holds it. Found by address rather
+	// than read from currentMultiRangeIndex: setCurrentSource() can point currentMultiRange at the first
+	// zone without updating the index, and a title built from the index would then name a different zone
+	// from the one the pads, the browser and the marker editor are working on.
+	if (currentSourceIndex == sourceId && currentMultiRange != nullptr) {
+		for (int32_t i = 0; i < numRanges; i++) {
+			if (source.ranges.getElement(i) == currentMultiRange) {
+				return i;
+			}
+		}
+	}
+
+	// No zone held: say so rather than guess. The source's defaultRangeI isn't a record of the zone you
+	// picked - playback moves it, and so does the keyboard-pad zone highlight, which checks every visible
+	// pad and usually leaves it on the zone of the highest note shown - so falling back to it could name,
+	// and edit, a zone you never chose. Every way into the zone-scoped menus holds a zone, and they keep
+	// it as you move around them; if one is ever lost, they step aside instead.
+	return -1;
+}
+
+void SoundEditor::appendCurrentZoneDescription(std::string& out, int32_t sourceId) {
+	if (currentSound == nullptr) {
+		return;
+	}
+	Source& source = currentSound->sources[sourceId];
+	int32_t numRanges = source.ranges.getNumElements();
+	int32_t zoneIndex = getCurrentZoneIndex(sourceId);
+	// Nothing to say on a single-zone source: there is no other zone to distinguish it from.
+	if (numRanges <= 1 || zoneIndex < 0) {
+		return;
+	}
+
+	// Same vocabulary the note-range picker itself uses: "-C4" for the bottom zone, "C#4-" for the
+	// top one, "C3-F#4" in between.
+	char zoneText[12];
+	char* pos = zoneText;
+	if (zoneIndex > 0) {
+		noteCodeToString(source.ranges.getElement(zoneIndex - 1)->topNote + 1, pos, nullptr, true,
+		                 useSharpsForNoteNames());
+		pos = zoneText + strlen(zoneText);
+	}
+	*(pos++) = '-';
+	*pos = 0;
+	if (zoneIndex < numRanges - 1) {
+		noteCodeToString(source.ranges.getElement(zoneIndex)->topNote, pos, nullptr, true, useSharpsForNoteNames());
+	}
+
+	out += " ";
+	out += zoneText;
+}
+
+bool SoundEditor::inNoteRangePicker() {
+	return getCurrentMenuItem() == &menu_item::multiRangeMenu;
+}
+} // namespace deluge::gui
 
 /*
 char modelStackMemory[MODEL_STACK_MAX_SIZE];

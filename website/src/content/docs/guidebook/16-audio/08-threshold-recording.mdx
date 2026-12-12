@@ -1,0 +1,70 @@
+---
+title: "16.8 Threshold Recording"
+description: "Start recording automatically when the input signal crosses a threshold."
+sidebar:
+  order: 7
+guidebook:
+  section: "16.8"
+  chapter: 16
+  pdfPages: []
+  printedPages: []
+  firmware: "c1.3.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+<StepFocus />
+
+<Badge text="c1.3" variant="tip" />
+
+Threshold recording waits for sound before it starts recording. The Deluge starts recording when the input gets loud enough, so there is no silence at the start of the sample and you don't have to rush back to your instrument.
+
+It works on external audio coming in through the line input, a microphone or USB audio, in two cases:
+
+- Recording a sample into a kit row or synth (see [Sampling & Recording Audio within Kits](/guidebook/09-kits/05-sampling-recording-audio-within-kits)).
+- Recording the first audio clip in a song when nothing else sets the tempo, as in [Recording audio clips ‘pedal style’](/guidebook/17-looping/03-basic-looping). The tempo is worked out from the moment the input first crosses the threshold to the moment you end the recording, so the loop starts on your first note.
+
+It has no effect on other audio clip recordings (which stay locked in time with the song) or on recordings of the Deluge's own sound (MIX, OUTPUT, a specific track or resampling).
+
+## Turning threshold recording on
+
+<Steps>
+
+1. Press :key[Shift + Select] to open the settings menu.
+2. Go to `RECORDING > THRESHOLD RECORDING > MODE` (`THRE` on 7SEG).
+3. :key[Turn Select] to choose a mode and press :key[Select] to confirm.
+
+</Steps>
+
+The modes are:
+
+- `DISABLED`: recording starts straight away. This is the default.
+- `LOW`: a low threshold, for quiet sources.
+- `MEDIUM`: good for most sources, including the built-in microphone with the gain off.
+- `HIGH`: a high threshold, for noisy sources or a microphone with gain.
+
+If recording starts on background noise, choose a higher mode. If it doesn't start when you play softly, choose a lower one.
+
+## Changing the threshold for the current song
+
+The setting in the settings menu is the default for new songs, and changing it also changes the current song. To change it for the current song only:
+
+- Hold :key[Record] and turn :key[Select]. The first click shows the current mode; keep turning to change it.
+- Or, in song or arranger view, press :key[Select] to open the song menu and go to `THRESHOLD RECORDING > MODE`.
+
+The song setting isn't saved with the song. When you load a song or start a new one, it goes back to the default.
+
+See [Threshold Recording](/features/community_features#333---threshold-recording) for the details.
+
+## The threshold recording screen <Badge text="c1.4" variant="tip" />
+
+On OLED, recording with a threshold shows a level meter for the left (L) and right (R) inputs, so it's easy to see how close the signal is to starting the recording.
+
+- While waiting, the screen shows WAITING... and a blinking dotted line on the meter marks the threshold level. Recording starts when the input crosses it.
+- Once recording starts, the screen shows RECORDING with a blinking record dot, and the meter stays up for the rest of the take.
+- A dotted line near the right-hand end of the meter marks where the input is getting loud. If either input goes past it, a ! warns that the level may be too high.

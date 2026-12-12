@@ -1,0 +1,195 @@
+---
+title: "12.4 Working in Session Grid View"
+description: "An optional way of presenting the song mode is to use the grid view."
+sidebar:
+  order: 3
+guidebook:
+  section: "12.4"
+  chapter: 12
+  pdfPages: [169, 170, 171, 172, 173, 174]
+  printedPages: [163, 164, 165, 166, 167, 168]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import Figure from "../../../../components/guidebook/Figure.astro"
+import fig_fig_12_4_1 from "../../../../assets/guidebook/figs/12-session-view__04-working-in-session-grid-view--1.svg?raw"
+import fig_fig_12_4_2 from "../../../../assets/guidebook/figs/12-session-view__04-working-in-session-grid-view--2.svg?raw"
+
+import { Steps } from "@astrojs/starlight/components"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+An optional way of presenting the session mode is to use the grid view. Generally speaking this still offers the same core session mode functionality but is presented with a grid style as opposed to a row view and the play and edit modes need to be selected. The functions in row or grid view are generally the same but with some visualisation and application differences.
+
+<Figure
+  id="fig-12.4-1"
+  src={fig_fig_12_4_1}
+  alt={
+    "Pad grid: Song view compresses all clips and takes an overall view of the song ‘project’. First time entering song view only one clip will be…"
+  }
+  page={163}
+/>
+
+Deluge will only play one instrument at one time in session view. So for example, if two clips use the same synth preset 1 or clone of 1, the clip rows can each be launched but each one will stop playback of the other, allowing only one instance of each instrument to play at one time.
+
+<StepFocus />
+
+## Playing a song grid pattern
+
+<Steps>
+
+1. Press :key[Song] to switch to session view. The button illuminates blue. If this is a new song and the first this time the session mode is selected, the song may be empty or only show the first clip compressed to the first row.
+2. Hold :key[Song + Turn Select] to change between song row and grid view. Select Grid view.
+3. Press :key[Play] to playback the song.
+4. The grid of pads represents consolidated clips and sections. Only the first clip in a section is visible on a pad. Track column colours are randomly generated.
+5. Press :key[Play] to stop and reset playback position to the song start.
+
+</Steps>
+
+## Selecting an existing clip to edit from session grid view
+
+<Steps>
+
+1. Press :key[Song] to switch to session mode. The button illuminates blue. Press :key[Song + Turn Select] to switch to grid view.
+2. Press the blue :key[Audition Pad] to select pad edit, blue mode.
+3. Press a :key[Pad] of any occupied row from the 16 x 8 main grid. The occupied pads containing clips will be illuminated fully or in part.
+4. Deluge transfers the view from song to clip view ready to edit.
+5. Any edits, steps created etc in the clip will be reflected when switching back to :key[Song] view.
+
+</Steps>
+
+Note: Overdub recording and copying clips is not supported in Session Grid View. These functions should be performed in the default session row view.
+
+### Launch Control of Single Clips in Session Grid View
+
+More advanced options are available in session grid view than just the start stop commands for individual clips. Clips are armed to ensure the timing of the clip start aligns with the overall song.
+
+<Figure
+  id="fig-12.4-2"
+  src={fig_fig_12_4_2}
+  alt={
+    "Diagram: [LAUNCH] Mute / launch column pad enables the arming and triggering of clip sections in time with a playing song. To launch clips GREEN…"
+  }
+  page={166}
+/>
+
+Display shows countdown of loops to complete when a clip row is ‘armed’ and launching or stopping clips, default is 1. To increase the loops to play prior to launch / stop, :key[Turn Select] to change the loop countdown.
+
+Press :key[Select] to cancel loop countdown.
+
+Press :key[Shift + Launch Pad] to immediately play the clip row in session view.
+
+<span id="selected-clip-pulsing"></span>
+
+The selected clip, the last one you pressed, created or opened, slowly pulses between its colour and a paler version of it <Badge text="c1.3" variant="tip" />. This shows which clip the gold knobs, MIDI follow and loop recording will act on, and which clip :key[Clip] opens.
+
+## Launching / stopping a clip or section in session grid view
+
+<Steps>
+
+1. With the sequencer playing, Press :key[Pad] to launch a clip. A clip pad will flash to signify it is armed and at the appropriate time will launch the clip playback.
+2. With the sequencer playing, Press :key[Launch Pad] to launch a clip section. The associated clip pads will flash to signify they are armed and at the appropriate time will launch the all clip playback.
+3. If the clip was already playing it will be armed to stopped.
+4. Playing clips are lit bright and clips which are stopped are lit dimmed.
+
+</Steps>
+
+<span id="editing-section-repeats-in-green-mode"></span>
+
+With SELECT IN GREEN MODE enabled in the [session view settings](/guidebook/12-session-view/08-session-view-settings), you can also set a section's repeat count from green mode <Badge text="c1.3" variant="tip" />. Hold the :key[Section Pad] in the left sidebar column until the repeat count shows on the display, then :key[Turn Select] to change it, as in blue mode. A short press still arms the section, but the section launches when you release the pad rather than when you press it.
+
+## Adjusting armed countdown on the fly
+
+<Steps>
+
+1. When a clip is armed to launch or to stop it will flash. Clips which are not playing are dimmed and those playing lit bright. During this time the display will show a countdown number that signifies a full or part loop to complete prior to launch / stop.
+2. While the number is displayed, :key[Turn Select] to adjust the number of the loop countdown - increasing or reducing the wait timer to trigger the launch / stop command.
+3. While the number is displayed, press :key[Select] to clear the countdown timer and clear arming of the clip.
+
+</Steps>
+
+## Soloing clips in session grid view
+
+<Steps>
+
+1. To solo a clip, press & hold :key[Horizontal + Pad] of clip to toggle solo on or off.
+2. If the sequence is playing the solo request will be ‘armed’ to solo on the next repeat cycle. Pad will flash when armed.
+3. Other clips of course will be muted and these will be extra dimly lit.
+4. To solo immediately without arming, press & hold :key[Shift + Horizontal + Pad] to toggle solo on or off.
+
+</Steps>
+
+## Record-arming new clips <Badge text="c1.1" variant="tip" />
+
+When you're building up a song live you can create a clip and arm it for recording with one press, without stopping or switching to blue mode. This works for audio clips as well as synth, kit, MIDI and CV clips.
+
+<Steps>
+
+1. Press :key[Shift + Select] and go to `DEFAULTS > UI > SONG > GRID > EMPTY PADS`. Turn `CREATE + RECORD` on, then leave the menu to save the setting.
+2. In grid view, press the green :key[Audition Pad] to select green (launch) mode.
+3. Press :key[Play] to start playback and press :key[Record] to enable recording.
+4. Press an empty :key[Pad] in an existing track's column. The Deluge creates a new clip there, selects it and arms it to record. Recording starts when the clip launches.
+5. Press :key[Record], or press the new clip's :key[Pad], to stop recording.
+
+</Steps>
+
+Repeat step 4 to record more takes into the same track or into other tracks. With `CREATE + RECORD` off, or with recording not enabled, pressing an empty pad in green mode only creates the clip.
+
+With `EMPTY PADS > UNARM` on, pressing an empty pad in a track stops the clips playing in that track instead of creating a clip. The exception is while recording with `CREATE + RECORD` on, when the pad creates and arms a clip as above. See [Recording and Looping in Session Grid View](/features/recording_looping_in_grid_view) for the other ways to loop in grid view.
+
+## Entering clips in green mode <Badge text="c1.3" variant="tip" />
+
+With SELECT IN GREEN MODE enabled (the default), you don't have to leave green mode to open a clip. Hold the clip's :key[Pad] and press :key[Clip] to enter it. Pressing :key[Clip] on its own opens the selected (pulsing) clip, in either mode.
+
+Learning an instrument to a MIDI controller and choosing the input of an audio clip also work in green mode. Hold :key[Learn] and press a clip's :key[Pad]: for a synth, kit, MIDI or CV clip the track learns its MIDI input from the next note you play on your controller, and for an audio clip the audio source menu opens. Clip and section launches are learnt in `MIDI LEARN` in the [Song Menu](/guidebook/12-session-view/06-song-menu). See [Song MIDI learn menu](/guidebook/18-midi/03-midi-in#song-midi-learn-menu).
+
+## Choosing the type of a new track <Badge text="c1.2" variant="tip" />
+
+When you press an empty pad in the column just to the right of the last track, the Deluge asks what type of clip the new track should hold. The type is shown on the display and its clip type button blinks.
+
+- Tap the :key[Pad] to create the clip with the type shown.
+- Hold the :key[Pad] and :key[Turn Select] to choose another type (audio, synth, kit, MIDI or CV), then release the pad or press :key[Select] to create it.
+- Hold the :key[Pad] and press :key[Synth], :key[Kit], :key[MIDI] or :key[CV] to create that type straight away.
+- Press :key[Back] before releasing the pad to cancel.
+
+The type offered first is set in `SETTINGS > DEFAULTS > UI > CLIP TYPE`. `NEW CLIP TYPE` sets the default, and turning on `USE LAST CLIP TYPE` offers the type you created last instead, which is quicker when you're adding several tracks of the same kind. New clips in an existing track always take that track's type.
+
+## Reordering tracks and sections <Badge text="c1.4" variant="tip" />
+
+Tracks (columns) and sections (rows) can be moved around the grid to keep a song organised. Both work in blue mode or in green mode when SELECT IN GREEN MODE is enabled in the session view settings.
+
+### Moving a track
+
+<Steps>
+
+1. Hold any clip :key[Pad] in the track's column.
+2. :key[Turn Horizontal] to move the whole column left or right. The held clip stays under your finger while the other columns move past it.
+3. Release the :key[Pad]. Releasing after a turn doesn't open or launch the clip.
+
+</Steps>
+
+The track moves in arranger view too. Moving a track clears the undo history.
+
+### Moving a section
+
+<Steps>
+
+1. Hold the section :key[Pad] in the left sidebar column.
+2. :key[Turn Vertical] to move the section up or down, swapping places with its neighbours. Its clips, colour, repeat count and MIDI learn all move with it.
+3. Release the section :key[Pad] to confirm.
+
+</Steps>
+
+However many steps the section moved the whole move is one undo step. Moving it back to where it started doesn't add an undo step at all.
+
+:::note[See also]
+
+- [Creating a new clip from session view](/guidebook/03-clips/03-creating-a-clip#creating-a-new-clip-from-session-view): 3.3 Creating a Clip
+- [Changing a clip colour](/guidebook/03-clips/07-clip-colour#changing-a-clip-colour): 3.7 Clip Colour
+- [Copying a clip in session grid view](/guidebook/03-clips/09-copying-cloning-deleting-clips#copying-a-clip-in-session-grid-view): 3.9 Copying, Cloning & Deleting Clips
+
+:::

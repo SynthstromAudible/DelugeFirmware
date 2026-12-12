@@ -9,7 +9,11 @@
 
 namespace deluge::gui::menu_item {
 void Submenu::beginSession(MenuItem* navigatedBackwardFrom) {
-	soundEditor.currentMultiRange = nullptr;
+	// A submenu that edits one zone keeps the zone it was entered with: its items need it to tell whether they
+	// apply, and the highlight is chosen from them below.
+	if (!isRangeDependent()) {
+		soundEditor.currentMultiRange = nullptr;
+	}
 
 	if (navigatedBackwardFrom == nullptr && initial_index_ > 0) {
 		navigatedBackwardFrom = items[initial_index_];
@@ -62,6 +66,12 @@ void Submenu::renderInHorizontalMenu(const SlotPosition& slot) {
 }
 
 void Submenu::drawPixelsForOled() {
+	// The walks below only stop if current_item_ points into our own items. A HorizontalMenuGroup points it into its
+	// child menus' items, so if one is ever drawn vertically, draw nothing rather than walking off through memory
+	if (current_item_ < items.begin() || current_item_ > items.end()) {
+		return;
+	}
+
 	// Collect items before the current item, this is possibly more than we need.
 	etl::vector<MenuItem*, kOLEDMenuNumOptionsVisible> before = {};
 	for (auto it = current_item_ - 1; it != items.begin() - 1 && before.size() < before.capacity(); it--) {

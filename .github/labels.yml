@@ -156,9 +156,9 @@
   from_name: "ui-accessibility"
 
 # ---- backport: ----
-# Adding `backport: release/X.Y` to a PR targeting main makes
-# .github/workflows/backport.yml open a cherry-pick PR against release/X.Y once
-# it merges. Add one such label per active release branch.
+# A PR merged into main with `backport: release/X.Y` gets a cherry-pick PR against
+# release/X.Y from .github/workflows/backport.yml, on merge or in its nightly sweep.
+# Add one such label per active release branch.
 - name: "backport: release/1.3"
   color: "f57b73"
   description: "Backport this PR to release/1.3 after it merges"
@@ -175,7 +175,7 @@
 
 # ---- affects: ----
 # Triage label on issues: this bug is present in that release. A fix PR that closes the
-# issue then gets the matching `backport:` label (.github/workflows/backport-from-issue.yml).
+# issue gets the matching `backport:` label when it merges (.github/workflows/backport.yml).
 - name: "affects: release/1.3"
   color: "e99695"
   description: "Bug is present in release/1.3"

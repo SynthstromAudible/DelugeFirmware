@@ -41,6 +41,9 @@ void DxParam::beginSession(MenuItem* navigatedBackwardFrom) {
 #define MAX_PARAM_IDX 143
 
 int DxParam::getValue() {
+	if (patch == nullptr) {
+		return 0;
+	}
 	if (param >= 0 && param <= MAX_PARAM_IDX) {
 		return patch->params[param];
 	}
@@ -53,6 +56,9 @@ int DxParam::getValue() {
 }
 
 void DxParam::setValue(int val) {
+	if (patch == nullptr) {
+		return;
+	}
 	if (param >= 0 && param <= MAX_PARAM_IDX) {
 		patch->params[param] = val;
 	}
@@ -333,7 +339,8 @@ const char* shapes_short[]{"tri", "sawd", "sawu", "sqre", "sin", "shld"};
 
 void DxParam::flashParamName() {
 	if (0 <= param && param < 6 * 21) {
-		char buf[12] = {0};
+		// "o6 " prefix plus the longest desc_op_short name ("rate scale", 10 chars) plus the terminator
+		char buf[16] = {0};
 		int op = param / 21;
 		int idx = param % 21;
 		buf[0] = 'o';
@@ -524,6 +531,9 @@ void DxParam::drawPixelsForOled() {
 		int val = getValue();
 		intToString(val, buffer, param < 0 ? 2 : 1);
 		OLED::main.drawString(buffer, 50, y0, kTextHugeSpacingX, kTextHugeSizeY);
+		return;
+	}
+	if (patch == nullptr) {
 		return;
 	}
 

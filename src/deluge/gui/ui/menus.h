@@ -8,6 +8,7 @@
 #include "gui/menu_item/note/iterance_divisor.h"
 #include "gui/menu_item/note/iterance_preset.h"
 #include "gui/menu_item/note/iterance_step_toggle.h"
+#include "gui/menu_item/note/param_locks.h"
 #include "gui/menu_item/note/probability.h"
 #include "gui/menu_item/note/velocity.h"
 #include "gui/menu_item/note_row/fill.h"
@@ -35,7 +36,14 @@ namespace deluge::gui::menu_item {
 class HorizontalMenu;
 class HorizontalMenuGroup;
 class HorizontalMenuContainer;
+namespace sample {
+class SlotPicker;
+enum class SlotPickerTarget : uint8_t;
+} // namespace sample
 } // namespace deluge::gui::menu_item
+class ModControllableAudio;
+
+namespace deluge::gui {
 
 extern gui::menu_item::patched_param::IntegerNonFM noiseMenu;
 extern gui::menu_item::osc::Sync oscSyncMenu;
@@ -91,6 +99,8 @@ extern gui::menu_item::note::IteranceStepToggle noteCustomIteranceStep6;
 extern gui::menu_item::note::IteranceStepToggle noteCustomIteranceStep7;
 extern gui::menu_item::note::IteranceStepToggle noteCustomIteranceStep8;
 extern gui::menu_item::note::Fill noteFillMenu;
+extern gui::menu_item::note::ParamLocks noteParamLocksMenu;
+extern gui::menu_item::note::ParamLockValue noteParamLockValueMenu;
 // note row editor menu's
 extern gui::menu_item::HorizontalMenu noteRowEditorRootMenu;
 extern gui::menu_item::note_row::Probability noteRowProbabilityMenu;
@@ -126,4 +136,101 @@ extern deluge::vector<gui::menu_item::HorizontalMenu*> horizontalMenusChainForMi
 extern deluge::vector<gui::menu_item::HorizontalMenuContainer*> horizontalMenuContainers;
 
 extern gui::menu_item::HorizontalMenuGroup sourceMenuGroup;
+
+/// The item a shortcut opens instead for a sound or clip running the legacy distortions (the legacy saturation for
+/// the smooth one), or nullptr
+MenuItem* legacyShortcutFallback(const MenuItem* item);
 extern gui::menu_item::HorizontalMenu audioClipSampleMenu;
+
+/// The slot picker an oscillator FILE, START, END or TRANSPOSE shortcut pad leads to on this sound, when that
+/// oscillator uses variants, or nullptr when the pad opens its own item as on main. Fills in which of the four
+/// pads it is when target isn't null. Always nullptr in an audio clip, whose FILE pad is the same item.
+gui::menu_item::sample::SlotPicker* getSlotPickerForShortcut(MenuItem* item, ModControllableAudio* modControllable,
+                                                             gui::menu_item::sample::SlotPickerTarget* target);
+
+} // namespace deluge::gui
+
+using deluge::gui::audioClipSampleMarkerEditorMenuEnd;
+using deluge::gui::audioClipSampleMarkerEditorMenuStart;
+using deluge::gui::audioClipSampleMenu;
+using deluge::gui::drumNameEditMenu;
+using deluge::gui::dxMenu;
+using deluge::gui::editNameMenu;
+using deluge::gui::firmwareVersionMenu;
+using deluge::gui::gateDrumParamShortcuts;
+using deluge::gui::getSlotPickerForShortcut;
+using deluge::gui::globalModFXMenu;
+using deluge::gui::horizontalMenuContainers;
+using deluge::gui::horizontalMenusChainForAudioClip;
+using deluge::gui::horizontalMenusChainForKit;
+using deluge::gui::horizontalMenusChainForMidiOrCv;
+using deluge::gui::horizontalMenusChainForSong;
+using deluge::gui::horizontalMenusChainForSound;
+using deluge::gui::legacyShortcutFallback;
+using deluge::gui::midiOrCVParamShortcuts;
+using deluge::gui::modFXMenu;
+using deluge::gui::modulator0Volume;
+using deluge::gui::modulator1Volume;
+using deluge::gui::nameEditMenu;
+using deluge::gui::noiseMenu;
+using deluge::gui::noteCustomIteranceDivisor;
+using deluge::gui::noteCustomIteranceStep1;
+using deluge::gui::noteCustomIteranceStep2;
+using deluge::gui::noteCustomIteranceStep3;
+using deluge::gui::noteCustomIteranceStep4;
+using deluge::gui::noteCustomIteranceStep5;
+using deluge::gui::noteCustomIteranceStep6;
+using deluge::gui::noteCustomIteranceStep7;
+using deluge::gui::noteCustomIteranceStep8;
+using deluge::gui::noteEditorRootMenu;
+using deluge::gui::noteFillMenu;
+using deluge::gui::noteIteranceMenu;
+using deluge::gui::noteParamLocksMenu;
+using deluge::gui::noteParamLockValueMenu;
+using deluge::gui::noteProbabilityMenu;
+using deluge::gui::noteRowCustomIteranceDivisor;
+using deluge::gui::noteRowCustomIteranceStep1;
+using deluge::gui::noteRowCustomIteranceStep2;
+using deluge::gui::noteRowCustomIteranceStep3;
+using deluge::gui::noteRowCustomIteranceStep4;
+using deluge::gui::noteRowCustomIteranceStep5;
+using deluge::gui::noteRowCustomIteranceStep6;
+using deluge::gui::noteRowCustomIteranceStep7;
+using deluge::gui::noteRowCustomIteranceStep8;
+using deluge::gui::noteRowEditorRootMenu;
+using deluge::gui::noteRowFillMenu;
+using deluge::gui::noteRowIteranceMenu;
+using deluge::gui::noteRowProbabilityMenu;
+using deluge::gui::noteVelocityMenu;
+using deluge::gui::oscSyncMenu;
+using deluge::gui::paramShortcutsForAudioClips;
+using deluge::gui::paramShortcutsForKitGlobalFX;
+using deluge::gui::paramShortcutsForSongView;
+using deluge::gui::paramShortcutsForSounds;
+using deluge::gui::paramShortcutsForSoundsSecondLayer;
+using deluge::gui::patchCablesMenu;
+using deluge::gui::randomizerLockMenu;
+using deluge::gui::randomizerNoteProbabilityMenuMIDIOrCV;
+using deluge::gui::sample0EndMenu;
+using deluge::gui::sample0RecorderMenu;
+using deluge::gui::sample0StartMenu;
+using deluge::gui::sample1EndMenu;
+using deluge::gui::sample1RecorderMenu;
+using deluge::gui::sample1StartMenu;
+using deluge::gui::sequenceDirectionMenu;
+using deluge::gui::settingsRootMenu;
+using deluge::gui::soundEditorRootMenu;
+using deluge::gui::soundEditorRootMenuAudioClip;
+using deluge::gui::soundEditorRootMenuDrum;
+using deluge::gui::soundEditorRootMenuGateDrum;
+using deluge::gui::soundEditorRootMenuKitGlobalFX;
+using deluge::gui::soundEditorRootMenuMidiDrum;
+using deluge::gui::soundEditorRootMenuMIDIOrCV;
+using deluge::gui::soundEditorRootMenuPerformanceView;
+using deluge::gui::soundEditorRootMenuSongView;
+using deluge::gui::source0WaveIndexMenu;
+using deluge::gui::source1WaveIndexMenu;
+using deluge::gui::sourceMenuGroup;
+using deluge::gui::spreadVelocityMenuMIDIOrCV;
+using deluge::gui::startStemExportMenu;
+using deluge::gui::stemExportMenu;

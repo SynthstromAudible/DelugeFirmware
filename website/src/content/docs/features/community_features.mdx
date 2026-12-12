@@ -135,7 +135,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 
 ### 3.3 - MIDI
 
-- (#47) <Badge text="c1.0" variant="tip" />`Extra MIDI ports on the USB interface for MPE.` Port 2 shows in the MIDI device menu, and improves the
+- (#47) <Badge text="c1.0" variant="tip" /> `Extra MIDI ports on the USB interface for MPE.` Port 2 shows in the MIDI device menu, and improves the
   usability of MPE-capable devices through the USB interface by allowing MPE zones to be sent to port 2 and non-MPE to
   be sent to port 1 (or vice versa). A third port is added for future use such as a desktop/mobile companion app, DAW
   control or Mackie HUI emulation. When USB for MIDI is plugged into the Deluge, you can browse these settings
@@ -163,12 +163,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   **4. `RELATIVE`<Badge text="c1.1" variant="tip" />:** The Deluge will increase/decrease its internal encoder position/Parameter value using the relative value changes (offset) sent by the controller. The controller must be actually sending relative value changes (127 for down and 1 for up) in order for this to work.
 
 - (#837) <Badge text="c1.1" variant="tip" /> `MIDI control over transpose / scale.`
-  - Accessed via external MIDI via a new learnable global MIDI command in `SETTINGS > MIDI > CMD > TRANSPOSE`. It
-    learns the entire channel, not just a single note.
+  - Set the external MIDI input in `Settings > MIDI > Learn > Transpose > Channel`. Turn SELECT to choose a channel or MPE zone, or hold LEARN and send a note or CC from the controller.
   - Accessed internally from a MIDI clip. Turn the channel to the end of the list past the MPE zones to 'Transpose'.
     Notes in this clip now alter the transposition of the song.
   - Clips not in scale mode are unaffected (similar to the existing transpose behaviour from the encoders).
-  - Configureable in `SETTINGS > MIDI > TRANSPOSE` between chromatic and in-scale transposition.
+  - Choose In-Key or Chromatic in `Settings > MIDI > Learn > Transpose > Mode`.
     - When set to `in-scale mode`:
       - an incoming MIDI note that is already in-scale will set the root note, and rotate the existing notes into
         place. Eg, starting in C major, an incoming D will set the root note to D, but keep the scale notes,
@@ -199,11 +198,11 @@ Here is a list of general improvements that have been made, ordered from newest 
   - Comes with a MIDI feedback mode to send updated parameter values on the MIDI follow channel for learned MIDI cc's.
     Feedback is sent whenever you change context on the deluge and whenever parameter values for the active context
     are changed.
-  - Settings related to MIDI Follow Mode can be found in `SETTINGS > MIDI > MIDI-FOLLOW`.
+  - Settings related to MIDI Follow Mode can be found in `SETTINGS > MIDI > LEARN > FOLLOW`.
   - (#976) For users of Loopy Pro, you will find a MIDI Follow template in this
     folder: [MIDI Follow Mode Loopy Pro Template]
     - It is setup to send and receive on channel 15 when the Deluge is connected via USB (and detected as “Deluge Port
-      1”), so you must go to your Deluge, and do Shift + Select to enter the main menu, go to MIDI -> MIDI-FOLLOW -> CHANNEL A,
+      1”), so you must go to your Deluge, and do Shift + Select to enter the main menu, go to `MIDI > LEARN > FOLLOW > CHANNEL > CHANNEL A`,
       and set it to 15. In case your port is detected with a different name in Loopy (it could happen if the language of your
       iOS device is not English), like for example "Deluge **Puerto** 1" (in Spanish), you can always transfer the existing
       midi bindings from one port to the other by going to Loopy's Menu -> Control Settings -> Current Project -> Default ->
@@ -217,7 +216,7 @@ Here is a list of general improvements that have been made, ordered from newest 
       Pages "A" and "B" are just the "user facing" controls, tied to the stepped dials from the other two pages.
     - **How to setup Feedback:** In Loopy, go to Menu -> Control Settings -> MIDI Devices section -> Deluge Port 1 -> make sure
       that Feedback switch is enabled.
-      In your Deluge, do Shift + Select to enter the main menu, go to MIDI -> MIDI-FOLLOW -> FEEDBACK. Here you can select the
+      In your Deluge, do Shift + Select to enter the main menu, go to `MIDI > LEARN > FOLLOW > FEEDBACK`. Here you can select the
       Channel to send feedback to, the Rate at which feedback is sent for Automation, and you must set Filter Responses to DISABLED.
   - (#1053) For users of Touch OSC, you will find a MIDI Follow template in this
     folder: [MIDI Follow Mode Touch OSC Template]
@@ -384,9 +383,13 @@ Here is a list of general improvements that have been made, ordered from newest 
 - (#1589) <Badge text="c1.1" variant="tip" /> Added a new default setting that controls which playback mode new slices of a kit will get.
 - To change the setting, press :key[Shift + Select] : `MENU > DEFAULTS > SAMPLE SLICE MODE`.
 - every new slice in a kit using the slicer will now get one of the modes by default
-  - `CUT`, `ONCE`, `LOOP`, `STRETCH`
+  - `CUT`, `ONCE`, `LOOP`, `STRETCH`, `PINGPONG`
   - the setting is persistent after reboot
   - if a kit slice is shorter then 2s, the slicer will automatically switch to `ONCE` (default behaviour)
+- Slicing just the loop <Badge text="c1.3" variant="tip" />: when the sample has loop points saved in the file, pressing :key[Select] to slice opens a menu: `LOOP ONLY` (the default) or `WHOLE FILE`.
+  - `LOOP ONLY` divides just the loop so each slice starts on its beat
+  - `WHOLE FILE` divides the entire sample
+  - Samples without loop points are sliced straight away and manual slicing always uses the whole file.
 
 ### 3.20 - Default Hold Press Time
 
@@ -461,6 +464,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 
 - (#2615) <Badge text="c1.3" variant="tip" /> Added ability to start / restart arrangement playback from the clip pad you're holding in arranger view.
   - Note: you need to select a pad of any clip in arranger in order for this to work (it cannot be an empty pad)
+  - See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for all the ways to start and restart playback.
 
 ### 3.31 - Added Song New Midi Learn Menu
 
@@ -487,6 +491,13 @@ Here is a list of general improvements that have been made, ordered from newest 
     - Enter the Song menu while in Song or Arranger View by pressing :key[Select] and entering the `SONG > THRESHOLD RECORDING (THRE) > MODE` submenu
   - Note: `THRESHOLD RECORDING` only applies to audio recorded to kit rows and to the first “tempoless” audio clip.
     - For the first "tempoless" audio clip, the tempo will be set from the time the recorded audio first exceeds the threshold to the time the recording is ended.
+  - (#5229) <Badge text="c1.4" variant="tip" /> On OLED, recording with a threshold shows a level meter for the left
+    and right inputs, so you can see how close the signal is to triggering:
+    - While waiting, the screen shows `WAITING...` and a blinking dotted line on the meter marks the threshold level.
+    - Once the threshold is reached, the screen shows `RECORDING` with a blinking record dot, and the meter stays up
+      for the rest of the take.
+    - A dotted line near the right of the meter marks where the input gets loud. If either input goes past it, a `!`
+      warns that the input may be too hot.
 
 ### 3.34 - Polyphony / Voice Count
 
@@ -507,6 +518,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 ### 3.36 - Selectable Accidental
 
 - (#3794) <Badge text="c1.3" variant="tip" /> Added toggle in `SETTINGS > DEFAULTS > UI > USE SHARPS(#) (SHRP)` to allow users to choose which accidentals to display. When enabled in OLED mode, notes will be displayed as A# or D#, as they did prior to this change. When disabled, notes will be displayed as B♭ or E♭. In 7SEG mode, a dot is used to indicade when the note has the configured accidental. If selected, `D.` will mean D#. If not selected, `D.` will mean D♭.
+- (#5345) <Badge text="c1.4" variant="tip" /> Note names now follow the song's key instead of a setting, and the `USE SHARPS` toggle has been removed. Keys that are normally written with flats (those whose relative major is F, B♭, E♭, A♭ or D♭) show flats, all other keys show sharps. Changing the root note or scale changes the spelling to match. In 7SEG mode the dot means sharp in a sharp key and flat in a flat key.
 
 ### 3.37 - Battery Level Display in System Menu
 
@@ -516,6 +528,20 @@ Here is a list of general improvements that have been made, ordered from newest 
   - On 7-segment displays: Shows battery percentage
   - The battery level menu item can be toggled on/off via the Community Features menu
   - This feature is `ON` by default and can be set to `ON` or `OFF` via `SETTINGS > COMMUNITY FEATURES > SHOW BATTERY LEVEL`
+
+### 3.38 - Numbered Choke Groups <Badge text="c1.4" variant="tip" />
+
+- Kit drums set to `Choke` under `VOICE (VOIC) > Polyphony Type (POLY)` can now be assigned to one of 8 numbered
+  choke groups instead of always sharing a single kit-wide group. Triggering a `Choke`-mode drum only silences other
+  `Choke`-mode drums in the _same_ numbered group, leaving drums in other groups unaffected.
+  - Access the `CHOKE GROUP (CGRP)` menu by selecting `Choke` in the `VOICE (VOIC) > Polyphony Type (POLY)` menu and
+    pressing :key[Select].
+  - As with `Max Voices`, holding :key[AffectEntire] while changing the choke group applies the new group number to
+    every `Choke`-mode drum in the kit at once.
+  - New drums default to choke group `1`. Since every drum that was already using `Choke` mode before this feature
+    existed also defaults to group `1`, old kits keep behaving exactly as before with no manual changes required.
+  - Kit drum exports record drums that share a choke group together into one file, so they still choke each other in
+    the exported audio. See the [Audio Export Documentation](/features/audio_export#choke-groups) for details.
 
 ## 4. New Features Added
 
@@ -642,6 +668,11 @@ Here is a list of features that have been added to the firmware as a list, group
   - LAYER will continuously layer over the existing audio without extending the loop
     - This works like an overdub on a pedal style looper
   - Only the midi loop commands work at this time but loop controls will be added to grid down the road
+- (#5314) <Badge text="c1.4" variant="tip" /> Holding a section pad and turning :key[Turn Vertical] moves that section, including all of its clips, colour, repeat count and MIDI learn, up or down by swapping it with the neighbouring section. Section colours are saved with the song. This also works in `Green mode` when green selection is enabled. Releasing the section pad confirms the final placement as one undoable change, regardless of how many encoder steps were taken. Returning to the starting placement creates no undo action. Undo and redo scroll vertically when needed to keep the section’s destination visible.
+- (#5331) <Badge text="c1.4" variant="tip" /> Hold a clip and turn the horizontal encoder to reorder its entire track column. This works in blue mode and in green
+  mode with `Select in green mode` enabled. The held clip stays beneath your finger while the other columns move; release
+  it to restore normal scrolling bounds. Releasing after a turn does not open or launch the clip. The corresponding
+  arranger tracks move too. As with arranger track reordering, this clears undo history.
 
 ### 4.1.6 - Performance View
 
@@ -824,7 +855,7 @@ Additional synchronization modes accessible through `SYNC` shortcuts for `ARP`, 
   probability range. Notes set to `FILL` are only played when fill mode is active. These notes will be highlighted in
   bright blue color when the Fill button is held. There are two ways to activate `FILL` mode - set it as a Global MIDI
   Command and/or set it to override the front panel `SYNC-SCALING` button. For Global MIDI Commands go
-  to `SETTINGS > MIDI > CMD > FILL`. To override to `SYNC-SCALING`, set `SETTINGS > COMMUNITY FEATURES > SYNC`
+  to `SETTINGS > MIDI > LEARN > COMMANDS > FILL`. To override to `SYNC-SCALING`, set `SETTINGS > COMMUNITY FEATURES > SYNC`
   to `FILL`. The orignal :key[SyncScaling] function is moved to :key[Shift + SyncScaling].
 - (#994) <Badge text="c1.1" variant="tip" /> Additionaly, there is also the Not Fill Mode, which is right before the `FILL` setting in the probability
   selector. On the OLED Deluge, this is shown as `NOT FILL`, and on 7-SEG Deluge, this will be shown as `FILL.` (with a
@@ -979,6 +1010,8 @@ For a detailed description of this feature, please refer to the feature document
 
 - (#2046) <Badge text="c1.2" variant="tip" /> Added `VELOCITY VIEW`, accessible from `AUTOMATION VIEW OVERVIEW` by pressing the `VELOCITY` shortcut or from `INSTRUMENT CLIP VIEW` by pressing `AUDITION PAD + VELOCITY`. Velocity View enables you to edit the velocities and other parameters of notes in a single note row using a similar interface to `AUTOMATION VIEW`.
 
+- (#5365) <Badge text="c1.4" variant="tip" /> Pressing `AFFECT ENTIRE` in `VELOCITY VIEW` folds every note row of the clip into one velocity lane (`ALL NOTES`, or `ALL DRUMS` in a kit). Press `AFFECT ENTIRE` again to unfold. In a kit folding is linked to the kit's affect entire on so you can now also enter `VELOCITY VIEW` with it on. See [Edit All Note Rows at Once](/features/automation_view_velocity_editor#edit-all-note-rows-at-once-affect-entire).
+
 ### 4.3.11 - Enhanced Note Probability, Iterance and Fill
 
 - (#2641, #2751) <Badge text="c1.3" variant="tip" /> Enhanced existing note probability, iteration and fill function functionality by enabling you to use each type independently. This means that you can now apply probability to iteration and fill and you can also apply iteration to fill.
@@ -1125,7 +1158,9 @@ For a detailed description of this feature, please refer to the feature document
       Marva (Indian), Arabian
     - `6-note scales:` Whole Tone, Blues
     - `5-note scales:` Pentatonic Minor, Hirajoshi (Japanese)
-  - You rotate through them the same way as before, using Shift + Scale.
+  - You rotate through them the same way as before, using Shift + Scale. <Badge text="c1.4" variant="tip" /> (#5345)
+    :key[Shift + Scale] now opens a list of the active scales instead: turn :key[Select] to highlight one, press
+    :key[Select] to change to it, or press :key[Back] to cancel.
   - **Improvement:** when you exit Scale mode, and enter Scale mode again, if there was already a selected Scale, and
     it fits the notes you have entered, the Deluge will prefer that scale, instead of trying to change your scale or
     root note to other scale.
@@ -1135,22 +1170,56 @@ For a detailed description of this feature, please refer to the feature document
     Tone, or from Blues to Pentatonic), in order for the Deluge to be able to transpose them, the notes entered among
     all clips in the song must fit the new scale. If you have added more notes that what can fit in the new scale, the
     Deluge will omit those scales, and cycle back to the beginning of the Scales list (that is, going back to the
-    Major scale).
+    Major scale). <Badge text="c1.4" variant="tip" /> (#5345) This limitation no longer applies to scales of up to
+    7 notes, see [Accidentals](#443---accidentals).
 
 - (#2365) <Badge text="c1.2" variant="tip" /> Added learning a user specified scale.
   - Press :key[Learn + Scale] while in clip view. Notes from current clip & all scale mode clips are learned as the "USER"
-    scale. This scale is part of the normal scale rotation, accessible with :key[Shift + Scale], and saved as part of the song.
+    scale. This scale is part of the normal scale list, accessible with :key[Shift + Scale], and saved as part of the song.
     If another user scale is learned, the previous one is overwritten: currently each song can only have one user scale.
   - If you enter scale mode from a chromatic clip, and the implied scale cannot be represented by any of the existing
     preset scales, it will be learned as a user scale, overwriting the previous `USER` scale.
+    <Badge text="c1.4" variant="tip" /> (#5345) Entering scale mode now always
+    keeps the song's key, and notes outside it become
+    [accidentals](#443---accidentals), so a user scale is only learned with
+    :key[Learn + Scale].
   - NOTE: extended support for user scales is planned, allowing multiple user scales to be learned, saved, and loaded. Soon!
 
 - (#2376) <Badge text="c1.2" variant="tip" /> Added `ACTIVE SCALES` menu.
-  - `SONG > ACTIVE SCALES` toggles scales on and off from the `SHIFT + SCALE` rotation for the current song. Active scales
+  - `SONG > ACTIVE SCALES` toggles scales on and off from the `SHIFT + SCALE` list for the current song. Active scales
     are saved as part of the song. On 7-segment display dot indicates that the named scale is active, lack of dot indicates
     it has been disabled.
   - `DEFAULTS > SCALE > ACTIVE SCALES` sets the active scales for new songs. When `RANDOM` is set as
     `DEFAULTS > SCALE > INIT SCALE`, the random scale is selected from default active scales.
+
+### 4.4.3 - Accidentals
+
+- (#5345) <Badge text="c1.4" variant="tip" /> Scale mode clips can hold notes outside the scale ("accidentals"), and
+  the scale only changes when you change it.
+  - **The scale is never changed automatically.** Recording or playing a note outside the scale into a scale mode clip
+    no longer adds it to the scale, and entering scale mode keeps the song's root note and scale instead of guessing
+    them from the clip's notes. Notes outside the scale become accidentals. To change the key, use
+    :key[Scale + Audition Pad] (root note), :key[Shift + Scale] (scale) or :key[Learn + Scale] (user scale).
+  - **Display:** an accidental is drawn in a dimmer, washed-out version of the row colour on the neighbouring in-scale
+    row: the row below it in a sharp key (C♯ on the C row), the row above it in a flat key (D♭ on the D row). If an
+    in-scale note and an accidental share a pad, the in-scale note is shown. With scale mode off, every note is on its
+    own row as before.
+  - **Editing:** pressing a pad that shows an accidental edits the accidental (length, velocity, probability, nudge,
+    delete, note editor), and auditions its actual pitch. Copy and paste keep accidentals.
+  - **Creating:** hold one or more note pads and turn :key[Shift + Turn Vertical] to move the held notes up or down a
+    semitone, out of the scale or back into it. The display shows the new note name. Nothing moves if a held note would
+    land on top of another note. (:key[Shift + Turn Vertical] without a note held still changes the clip colour.)
+  - **Changing scale:** notes are mapped by scale degree (the 3rd goes to the new scale's 3rd, and so on), so changing
+    to a scale with fewer notes is always possible: notes on a degree the new scale lacks keep their pitch and become
+    accidentals. Accidentals move with the in-scale note they are displayed on. User scales with more than 7 notes
+    are still mapped the previous way, and can still be refused.
+  - **Transposing:** when nudging the clip by scale steps (:key[Shift + Press Turn Vertical]) or transposing in-scale
+    over MIDI, accidentals move with the in-scale note they are displayed on. When a single scale note is sharpened or
+    flattened (:key[Audition Pad] + :key[Press Turn Select]), accidentals keep their pitch.
+  - If one of these changes lands an accidental on a scale note, the Deluge remembers where it came from, so reversing
+    the change brings the accidental back. This is saved with the song. Moving the note yourself forgets it.
+  - A scale change or in-key transposition that moves notes between rows or merges rows makes everything done
+    before it impossible to undo or redo.
 
 ## 4.5 - Instrument Clip View - Synth/Kit Clip Features
 
@@ -1211,6 +1280,143 @@ For a detailed description of this feature, please refer to the feature document
   (and also base note for drums) that will be sent at the same time as the sound triggers.
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
+
+### 4.5.11 - Round-Robin Sample Variants <Badge text="c1.4" variant="tip" />
+
+- Each oscillator sample zone in Synth and Kit sound sources can now hold up to 4 sample variants: the primary
+  sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
+  multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
+  repeated drum hits.
+- For a detailed description of this feature, please refer to the feature documentation:
+  [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
+
+### 4.5.12 - Loop Crossfade <Badge text="c1.4" variant="tip" />
+
+- (#5308) Added a `LOOP XFADE` setting to each sample oscillator, right after `REPEAT MODE`
+  (`OSCILLATOR 1 / 2 > LOOP XFADE`), from `OFF` up to 1000 ms in 10 ms steps. It smooths out loops that don't join up perfectly.
+  - When playback gets that close to the loop end, the next pass through the loop starts from the loop start alongside
+    it. The end of the loop fades out while its start fades in (equal-power), then the new pass carries on alone.
+  - The crossfade is limited to half the loop length, so there are never more than two passes playing at once. With no
+    loop points set, the loop is the whole sample.
+  - It's measured in the sample's own time, so it gets shorter as the sample is played higher.
+  - It works when the sample loops (`LOOP` or `PINGPONG` mode, or a loop end point while the note is held), forwards or
+    reversed. In `PINGPONG` mode, the next pass runs the other way, so it starts from the boundary being reached and
+    each turnaround is crossfaded.
+  - It needs pitch and speed linked (`PITCH/SPEED`) and `SPEED` at 0. With them unlinked, the Deluge time-stretches any
+    note that isn't at the sample's own pitch (other keys, unison detune, vibrato), and the loop then jumps as usual.
+  - While it's on, a looping sample doesn't use the playback cache, and the voice reads the sample twice during each
+    crossfade, so it uses a bit more CPU. Set to `OFF`, it costs nothing.
+
+### 4.5.13 - Supersaw Oscillator <Badge text="c1.4" variant="tip" />
+
+- (#5198) Added a `SUPERSAW` oscillator type (`OSCILLATOR 1 / 2 > TYPE > SUPERSAW`, `SSAW` on 7SEG), right after
+  `ANALOG SAW`. It plays a stack of up to seven extra detuned sawtooth waves from a single oscillator.
+  - `WAVE-INDEX` (the `WAVETABLE` shortcut pad) sets the spread. At 0 the saws are all in tune. Turning it up detunes
+    them further apart and brings the outer saws up in the mix.
+  - `PULSE WIDTH` (the `PW` shortcut pad) sets how many saws play. At 0 all seven play, and turning it up removes
+    them one at a time, down to a single saw at the top.
+  - `RETRIGGER PHASE` affects every saw in the stack so it can be used to make very percussive attacks
+
+### 4.5.14 - Per-Note Parameter Locks <Badge text="c1.4" variant="tip" />
+
+- (#5346) Individual notes in synth clips and kit sound rows can now have their own sound settings ("parameter
+  locks"), for example a brighter filter, a longer release or a different oscillator level on just one step.
+  - To set a lock, hold one or more note :key[Pad]s in `CLIP VIEW` and turn a gold knob (or a MIDI-learned or MIDI
+    Follow knob). The change is heard right away and applies only to the held notes. OLED shows `LOCK <param>` in the
+    value popup, and 7SEG lights the dot after the value.
+  - Releasing the pads saves the change as one undo step. With `CROSS SCREEN` editing on every copy of the note
+    gets the lock.
+  - Each note can lock up to 8 parameters. Patch cables (LFOs, envelopes, velocity...) modulate a locked
+    parameter starting from the locked value.
+  - Settings that each note plays with can be locked: oscillator and FM levels and pitch, pulse width, etc. Settings shared by
+    the whole sound (e.g. reverb, delay, mod FX, LFO 1 / LFO 3 rate, the arpeggiator rate, EQ, bitcrush), patch cable
+    depths and MIDI CCs can't be locked. Turning one of those while holding notes adds step automation instead. The first
+    time this happens on a press, OLED shows `NOT LOCKABLE: AUTO`, then `AUTO <param>`.
+  - Notes with locks are drawn white in the grid so they're easy to spot.
+  - To see, change or remove a note's locks, open the note editor menu (hold the note and press :key[Select]) and go
+    to `PARAM LOCKS` (on OLED, on the menu's second page). It lists every lock on the note with its value. Press :key[Select] on a lock to
+    change its value, press :key[Shift + Save] on a lock to delete it, or choose `CLEAR ALL` to remove them all. See
+    [Note Editor Menu](/features/note_noterow_editor#param-locks).
+  - Locks stay with their notes when you copy and paste notes, duplicate clips or move notes, and notes played through
+    the arpeggiator keep the locks of the note that started them.
+  - Locks are saved with the song. Older firmware plays the notes without their locks.
+
+### 4.5.15 - Envelope Modes and Curve <Badge text="c1.4" variant="tip" />
+
+- (#5296) Each envelope (`ENVELOPE 1` to `ENVELOPE 4`) has new `MODE` and `CURVE` settings, after the attack, decay,
+  sustain and release settings (on OLED, on the envelope menu's second page). The names of the other settings and the
+  envelope graph change to match the mode, and on the gold knobs too.
+  - `MODE`:
+    - `ADSR`: attack, decay, sustain and release, as before. This is the default.
+    - `AHD`: attack, then hold at full level, then decay to zero. It plays through once and ignores note-offs, which
+      makes it good for drums and plucks. The decay setting becomes `HOLD` and the release setting becomes `DECAY`,
+      so the release gold knob still sets how long the sound lasts.
+    - `AR`: while the note is held, the envelope rises to its `LEVEL` (the sustain setting) at the attack rate, and
+      releases to zero at note-off. With `LEVEL` at maximum it's a simple attack/release envelope. Automating
+      `LEVEL`, or patching something to it, makes the envelope glide smoothly to each new level, rising at the attack
+      rate and falling at the release rate.
+    - `MPE`: like `AR`, but the envelope also follows an expression input, chosen with the new `FOLLOW` setting:
+      `PRESSURE (Z)` (MPE pressure or aftertouch) or `MOD WHEEL (Y)` (the mod wheel or MPE Y). With no expression it
+      rests at `LEVEL`. With full expression it rises to the maximum.
+  - `CURVE` (-50 to 50) sets the shape of the attack, decay and release. 0 is a straight line. Positive values move
+    fastest at the start of each stage, like an analog envelope. Negative values start slowly and speed up. The
+    default of 32 is the classic Deluge shape.
+  - In a kit hold :key[AffectEntire] while changing `MODE`, `CURVE` or `FOLLOW` to change it for every sound row.
+
+### 4.5.16 - Sound Templates <Badge text="c1.4" variant="tip" />
+
+- A new `TEMPLATE` setting in the sound's `MASTER` menu, next to `SYNTH MODE`, sets a sound up for a style of playing
+  in one step. To get to it from the grid, press the `SYNTH MODE` shortcut pad twice (once on sample sounds, which
+  have no `SYNTH MODE`). Turn the select encoder to choose
+  a template, then press it to apply the template, or press :key[Back] to leave without applying. A template sets the
+  sound up the same way whatever it was like before, including setting the envelopes' `CURVE` back to 32.
+  - `ADSR`: envelopes 1 and 2 go back to `ADSR` with the settings a new synth has, and the pressure-to-volume and
+    Y-to-filter patch cables a new synth has are added if they're missing.
+  - `DRUM`: envelopes 1 and 2 become `AHD`, with no attack and a short hold and decay, for one-shot hits that play
+    through whether or not the note is held. Envelope 2 decays faster than envelope 1, so in the default patch the
+    filter gives each hit a click. Use the release gold knob to change how long the hit lasts.
+  - `MPE`: envelope 1 becomes `MPE` following pressure, so the note's volume follows pressure and is silent without
+    it. Envelope 2 becomes `MPE` following Y, so in the default patch the filter follows Y. The pressure-to-volume and
+    Y-to-filter patch cables are removed because the envelopes now do that job.
+  - `SAMPLE`: sets the sound up for sample playback (sample oscillators, subtractive mode, both filters off, no
+    transpose or unison, `AR` envelopes at full level, and only the velocity patch cable), then opens the sample
+    browser.
+  - `DX7`: sets the sound up the way a new DX7 synth is and opens the DX7 menu to pick a patch.
+  - In a kit, hold :key[AffectEntire] while pressing the select encoder to apply the template to every sound row, for
+    example to make a whole kit AHD envelopes.
+
+### 4.5.17 - Complex Synth Mode <Badge text="c1.4" variant="tip" />
+
+- For a detailed description of each oscillator and modulator please refer to the
+  feature documentation: [Complex Synth Mode](/features/complex_synth)
+
+- Added a fourth synth mode, `COMPLEX` (`COMP` on 7SEG).
+  Each voice is two pairs, `OSCILLATOR 1` with `MODULATOR 1` and `OSCILLATOR 2` with `MODULATOR 2`.
+  The filters, noise, envelopes, LFOs, unison and effects work as in the subtractive mode.
+  - The current oscillator `TYPE`s are `SINE`, `SQUARE` or `SAW`. Each can be algorithmically modified:
+    - `TIMBRE` (-25 to +25, the `PULSE WIDTH` shortcut) moves where the wave jumps within its cycle, sweeping a set of
+      notches through its harmonics.
+    - `COLOUR` (-25 to +25, sine 0 to 50, the `WAVE INDEX` shortcut) adds or takes away a smooth harmonic, changing
+      the body of the sound without adding brightness.
+    - `SHAPE` (0 to 50, the `FEEDBACK` shortcut) bends the wave between its jumps.
+  - Each modulator's `TYPE` is currently `OFF`, `FM`, `SYNC` or `RINGMOD`. Its `RATIO` (0.01 to 32.00, the `TRANSPOSE` shortcut)
+    is its pitch as a multiple of its oscillator's and its level (`OSC MIXER > MOD1 / MOD2 COLOUR`, 0 to 50) is the depth.
+  - More oscillator and modulator types are planned for future releases.
+  - Modulator 1 always works on oscillator 1 and modulator 2 on oscillator 2. This will expand in the future.
+  - Note: The patch cable destinations keep their names from the other modes. This will be fixed in the future.
+
+### 4.5.18 - Ping-Pong Sample Repeat Mode <Badge text="c1.4" variant="tip" />
+
+- (#5309) Added a `PINGPONG` option to the sample oscillator's `REPEAT MODE` (`OSCILLATOR 1 / 2 > REPEAT MODE`), and
+  to `SAMPLE SLICE MODE` in the defaults menu.
+  - It plays like `LOOP`, but turns around at each loop boundary instead of jumping back to the loop start, so it plays
+    back and forth between the loop points. With no loop points set, it bounces between the start and end points.
+  - It works with `REVERSE`: a reversed sample plays its first pass backwards, then forwards, and so on.
+  - It also bounces while the sample is time-stretched (pitch and speed unlinked, or a `SPEED` other than 0).
+  - It only bounces with `UNISON > NUMBER` at 1. With more unison voices, it loops like `LOOP`.
+  - A ping-pong sample doesn't use the playback cache, so a transposed one uses a bit more CPU than in `LOOP` mode.
+  - With `LOOP XFADE` on, each turnaround is crossfaded: the pass heading back starts from the loop boundary alongside
+    the one arriving at it. Like the crossfade itself, that needs pitch and speed linked and `SPEED` at 0.
 
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
@@ -1329,8 +1535,27 @@ for the Lumi Keys Studio Edition, described below.
   - `SETTINGS > USB AUDIO > INPUT` chooses whether the computer's audio is mixed straight into the Deluge's outputs
     (on by default). `SETTINGS > USB AUDIO > OUTPUT` chooses whether the computer receives the Deluge's main mix (the
     default) or its line input.
-  - USB audio can be turned off in `SETTINGS > USB AUDIO > ENABLED`, after which the Deluge is a USB MIDI device only.
+  - The computer's own volume and mute controls work for the Deluge. They set the level its audio arrives at, so
+    they affect what's recorded from `USB INPUT` as well as what you hear.
+  - `SETTINGS > USB AUDIO > MODE` turns USB audio off (the Deluge is then a USB MIDI device only), or switches it to
+    multitrack: 8 channels of 16-bit audio to the computer - the main mix plus three stereo buses that tracks can be
+    routed to with each track's `USB BUS` setting - and 4 back, a second stereo input being `USB INPUT 3/4`.
   - See [USB Audio](/features/usb_audio) for details.
+
+## 4.12 - Mic Velocity <Badge text="c1.4" variant="tip" />
+
+- The pads can play at the velocity they're tapped with: the Deluge hears each tap through its built-in microphone.
+  - It works on the pads in keyboard view and on the audition pads in clip and automation view. The velocity reaches
+    the sound, MIDI and CV out, recordings and the arpeggiator. Placing notes on the grid in clip view still uses the
+    default velocity.
+  - `SETTINGS > PADS > MIC VELOCITY > CALIBRATE` lights the centre pad and each corner in turn for two soft and two
+    hard taps, then lets you try any pad before `SELECT` saves the calibration and turns mic velocity on.
+  - `MIN VELOCITY`, `MAX VELOCITY` and `CURVE` set how tap strength maps onto velocity, and `ENABLED` turns it off and
+    on again.
+  - It needs nothing plugged into the `MIC` or `LINE IN` sockets, which switch the built-in microphone off. It takes
+    the built-in speaker's sound back out of what the microphone hears, and that of speakers on the line outputs once
+    `CALIBRATE SPEAKERS` has played them a short hiss to find how far away they are.
+  - See [Mic Velocity](/features/mic_velocity) for details.
 
 ## 5. Community Features Menu (aka Runtime Settings)
 
@@ -1355,8 +1580,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Allow Insecure Develop Sysex Messages (SYSX)` <Badge text="c1.0" variant="tip" />
   - When On, the ability to load firmware over USB is enabled.
 - `Sync Scaling Action (SCAL)` <Badge text="c1.0" variant="tip" />
-  - When set to Fill, it changes the behaviour of the "SYNC-SCALING" button is changed to activate "FILL" mode. The
-    original Sync Scaling button function is moved to "SHIFT" + "SYNC-SCALING".
+  - When set to Fill, hold Sync Scaling to activate Fill mode. To use the button for sync scaling again, change this setting back to Sync Scaling.
 - `Highlight Incoming Notes (HIGH)` <Badge text="c1.0" variant="tip" />
   - When On, In-Key and Isometric Keyboard layouts display incoming MIDI notes with their velocity.
 - `Display Norns Layout (NORN)` <Badge text="c1.0" variant="tip" />
@@ -1389,6 +1613,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - When On, the behaviour of playback start shortcuts changes as follows:
     - With playback off, pressing :key[play] will start playback from the current grid scroll position
     - With playback off, pressing :key[horizontal + play] will start playback from the start of the arrangement or clip
+  - See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for how this interacts with Arranger Cross Screen mode and the accessibility shortcuts.
 - `Grid View Loop Pads (LOOP)` <Badge text="c1.2" variant="tip" />
   - When On, two pads (Red and Magenta) in the `GRID VIEW` sidebar will be illuminated and enable you to trigger the `LOOP` (Red) and `LAYERING LOOP` (Magenta) global MIDI commands to make it easier for you to loop in `GRID VIEW` without a MIDI controller.
 - `Alternative Tap Tempo Behaviour (TAPT)` <Badge text="c1.3" variant="tip" />

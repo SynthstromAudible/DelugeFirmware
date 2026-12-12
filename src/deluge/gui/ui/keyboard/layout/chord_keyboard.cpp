@@ -25,6 +25,7 @@
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/note_spelling.h"
 #include "util/functions.h"
 #include <stdlib.h>
 
@@ -69,7 +70,7 @@ void KeyboardLayoutChord::evaluatePadsRow(deluge::gui::ui::keyboard::PressedPad 
 	if (pressed.x < kChordKeyboardColumns - 1) {
 		int32_t note = noteFromCoordsRow(pressed.x, pressed.y, root, scaleNotes, scaleNoteCount);
 		drawChordName(note); // TODO: print full chord played on all pads?
-		enableNote(note, velocity);
+		enableNote(note, velocityFor(pressed));
 	}
 	else if (pressed.x == kChordKeyboardColumns - 1) {
 		for (int32_t i = 0; i < 3; ++i) {
@@ -77,7 +78,7 @@ void KeyboardLayoutChord::evaluatePadsRow(deluge::gui::ui::keyboard::PressedPad 
 			if (i == 0) {
 				drawChordName(note); // TODO: print quality
 			}
-			enableNote(note, velocity);
+			enableNote(note, velocityFor(pressed));
 		}
 	}
 }
@@ -115,7 +116,7 @@ void KeyboardLayoutChord::evaluatePadsColumn(PressedPad pressed) {
 		else {
 			note = root + offset + octaveDisplacement * kOctaveSize;
 		}
-		enableNote(note, velocity);
+		enableNote(note, velocityFor(pressed));
 	}
 }
 
@@ -266,7 +267,7 @@ void KeyboardLayoutChord::handleControlButton(int32_t x, int32_t y) {
 void KeyboardLayoutChord::drawChordName(int16_t noteCode, const char* chordName, const char* voicingName) {
 	char noteName[3] = {0};
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(noteCode, noteName, &isNatural, false);
+	noteCodeToString(noteCode, noteName, &isNatural, false, useSharpsForNoteNames());
 
 	char fullChordName[300];
 

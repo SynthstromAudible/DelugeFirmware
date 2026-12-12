@@ -24,6 +24,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
+#include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_view.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
@@ -41,7 +42,9 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "storage/storage_manager.h"
+#include "util/fast_divide.h"
 #include <algorithm>
+#include <arm_neon.h>
 
 namespace params = deluge::modulation::params;
 
@@ -91,6 +94,8 @@ void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
 	lpfMode = other->lpfMode;
 	hpfMode = other->hpfMode;
 	clippingAmount = other->clippingAmount;
+	distortionMode = other->distortionMode;
+	distortionModeInFile = other->distortionModeInFile;
 	modFXType_ = other->modFXType_;
 	bassFreq = other->bassFreq; // Eventually, these shouldn't be variables like this
 	trebleFreq = other->trebleFreq;
@@ -134,6 +139,8 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 	unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_BITCRUSHING].setCurrentValueBasicForSetup(-2147483648);
+
+	unpatchedParams->params[params::UNPATCHED_SATURATION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
@@ -211,6 +218,61 @@ void ModControllableAudio::processGrainFX(std::span<StereoSample> buffer, int32_
 	}
 }
 
+// Sends each sample to the reverb (if sendToReverb), then applies the volume, which first steps by the increment.
+// Two samples at a time with NEON, doing exactly the scalar arithmetic in each lane: multiply_32x32_rshift32() is the
+// top half of the 64-bit product, which is what vmull then vshrn #32 give.
+template <bool sendToReverb>
+[[gnu::always_inline]] static inline void
+applyReverbSendAndVolume(std::span<StereoSample> buffer, int32_t* __restrict__ reverbBuffer,
+                         int32_t reverbSendAmountAndPostFXVolume, int32_t volumeL, int32_t volumeR, int32_t incrementL,
+                         int32_t incrementR) {
+	StereoSample* __restrict__ sample = buffer.data();
+	size_t numPairs = buffer.size() / 2;
+
+	if (numPairs != 0) {
+		// The volumes for the two samples in each pair, and how much they step by from one pair to the next. Unsigned
+		// so that wrapping round is defined, as it is for the scalar adds
+		uint32x4_t volume = {(uint32_t)volumeL + (uint32_t)incrementL, (uint32_t)volumeR + (uint32_t)incrementR,
+		                     (uint32_t)volumeL + 2 * (uint32_t)incrementL,
+		                     (uint32_t)volumeR + 2 * (uint32_t)incrementR};
+		uint32x4_t step = {2 * (uint32_t)incrementL, 2 * (uint32_t)incrementR, 2 * (uint32_t)incrementL,
+		                   2 * (uint32_t)incrementR};
+		int32x2_t send = vdup_n_s32(reverbSendAmountAndPostFXVolume);
+
+		for (size_t i = 0; i < numPairs; i++) {
+			int32x4_t lr = vld1q_s32(&sample->l); // l0, r0, l1, r1
+
+			if constexpr (sendToReverb) {
+				int32x2_t sums = vpadd_s32(vget_low_s32(lr), vget_high_s32(lr)); // l0 + r0, l1 + r1
+				int32x2_t toReverb = vshl_n_s32(vshrn_n_s64(vmull_s32(sums, send), 32), 1);
+				vst1_s32(reverbBuffer, vadd_s32(vld1_s32(reverbBuffer), toReverb));
+				reverbBuffer += 2;
+			}
+
+			int32x4_t volumeNow = vreinterpretq_s32_u32(volume);
+			int32x2_t low = vshrn_n_s64(vmull_s32(vget_low_s32(lr), vget_low_s32(volumeNow)), 32);
+			int32x2_t high = vshrn_n_s64(vmull_s32(vget_high_s32(lr), vget_high_s32(volumeNow)), 32);
+			vst1q_s32(&sample->l, vshlq_n_s32(vcombine_s32(low, high), 5));
+
+			volume = vaddq_u32(volume, step);
+			sample += 2;
+		}
+		volumeL = (uint32_t)volumeL + 2 * numPairs * (uint32_t)incrementL;
+		volumeR = (uint32_t)volumeR + 2 * numPairs * (uint32_t)incrementR;
+	}
+
+	// An odd one left over
+	if (buffer.size() & 1) {
+		if constexpr (sendToReverb) {
+			*reverbBuffer += multiply_32x32_rshift32(sample->l + sample->r, reverbSendAmountAndPostFXVolume) << 1;
+		}
+		volumeL += incrementL;
+		volumeR += incrementR;
+		sample->l = multiply_32x32_rshift32(sample->l, volumeL) << 5;
+		sample->r = multiply_32x32_rshift32(sample->r, volumeR) << 5;
+	}
+}
+
 void ModControllableAudio::processReverbSendAndVolume(std::span<StereoSample> buffer, int32_t* reverbBuffer,
                                                       int32_t postFXVolume, int32_t postReverbVolume,
                                                       int32_t reverbSendAmount, int32_t pan,
@@ -218,14 +280,16 @@ void ModControllableAudio::processReverbSendAndVolume(std::span<StereoSample> bu
 
 	int32_t reverbSendAmountAndPostFXVolume = multiply_32x32_rshift32(postFXVolume, reverbSendAmount) << 5;
 
-	int32_t postFXAndReverbVolumeL, postFXAndReverbVolumeR, amplitudeIncrementL, amplitudeIncrementR;
+	int32_t postFXAndReverbVolumeL, postFXAndReverbVolumeR;
 	postFXAndReverbVolumeL = postFXAndReverbVolumeR = (multiply_32x32_rshift32(postReverbVolume, postFXVolume) << 5);
+	int32_t amplitudeIncrementL = 0;
+	int32_t amplitudeIncrementR = 0;
 
 	// The amplitude increment applies to the post-FX volume. We want to have it just so that we can respond better to
 	// sidechain volume ducking, which is done through post-FX volume.
 	if (doAmplitudeIncrement) {
-		auto postReverbSendVolumeIncrement =
-		    (int32_t)((double)(postReverbVolume - postReverbVolumeLastTime) / (double)buffer.size());
+		int32_t postReverbSendVolumeIncrement =
+		    deluge::divideBySmall(postReverbVolume - postReverbVolumeLastTime, (int32_t)buffer.size());
 		amplitudeIncrementL = amplitudeIncrementR =
 		    (multiply_32x32_rshift32(postFXVolume, postReverbSendVolumeIncrement) << 5);
 	}
@@ -243,20 +307,14 @@ void ModControllableAudio::processReverbSendAndVolume(std::span<StereoSample> bu
 		amplitudeIncrementR = multiply_32x32_rshift32(amplitudeIncrementR, amplitudeR) << 2;
 	}
 
-	for (StereoSample& sample : buffer) {
-		// Send to reverb
-		if (reverbSendAmount != 0) {
-			*(reverbBuffer++) += multiply_32x32_rshift32(sample.l + sample.r, reverbSendAmountAndPostFXVolume) << 1;
-		}
-
-		if (doAmplitudeIncrement) {
-			postFXAndReverbVolumeL += amplitudeIncrementL;
-			postFXAndReverbVolumeR += amplitudeIncrementR;
-		}
-
-		// Apply post-fx and post-reverb-send volume
-		sample.l = multiply_32x32_rshift32(sample.l, postFXAndReverbVolumeL) << 5;
-		sample.r = multiply_32x32_rshift32(sample.r, postFXAndReverbVolumeR) << 5;
+	// Send to reverb, and apply post-fx and post-reverb-send volume
+	if (reverbSendAmount != 0) {
+		applyReverbSendAndVolume<true>(buffer, reverbBuffer, reverbSendAmountAndPostFXVolume, postFXAndReverbVolumeL,
+		                               postFXAndReverbVolumeR, amplitudeIncrementL, amplitudeIncrementR);
+	}
+	else {
+		applyReverbSendAndVolume<false>(buffer, reverbBuffer, reverbSendAmountAndPostFXVolume, postFXAndReverbVolumeL,
+		                                postFXAndReverbVolumeR, amplitudeIncrementL, amplitudeIncrementR);
 	}
 
 	// We've generated some sound. If reverb is happening, make note
@@ -276,11 +334,85 @@ bool ModControllableAudio::isSRREnabled(ParamManager* paramManager) {
 	return (unpatchedParams->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION) != -2147483648);
 }
 
+namespace {
+
+bool isDistortionParam(int32_t unpatchedParam) {
+	return unpatchedParam == params::UNPATCHED_BITCRUSHING || unpatchedParam == params::UNPATCHED_SAMPLE_RATE_REDUCTION;
+}
+
+} // namespace
+
+void ModControllableAudio::resolveLoadedDistortionMode(ParamManager* paramManager) {
+	if (distortionModeInFile || distortionMode == DistortionMode::LEGACY) {
+		return;
+	}
+	if (usesLegacyDistortion(paramManager)) {
+		distortionMode = DistortionMode::LEGACY;
+	}
+}
+
+bool ModControllableAudio::usesLegacyDistortion(ParamManager* paramManager) {
+	if (clippingAmount != 0) {
+		return true;
+	}
+
+	// Bitcrush or decimation on, or automated (so on somewhere, even if not where this was saved)
+	if (paramManager != nullptr && paramManager->containsAnyMainParamCollections()) {
+		UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
+		if (isBitcrushingEnabled(paramManager) || isSRREnabled(paramManager)
+		    || unpatchedParams->params[params::UNPATCHED_BITCRUSHING].isAutomated()
+		    || unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].isAutomated()) {
+			return true;
+		}
+	}
+
+	// A MIDI controller learned to either, which could turn it up later
+	return std::ranges::any_of(midi_knobs, [](const MIDIKnob& knob) {
+		return knob.paramDescriptor.isJustAParam()
+		       && isDistortionParam(knob.paramDescriptor.getJustTheParam() - params::UNPATCHED_START);
+	});
+}
+
+void ModControllableAudio::processSmoothBitcrushingAndDecimation(std::span<StereoSample> buffer,
+                                                                 ParamManager* paramManager, float unit) {
+	namespace smooth = deluge::dsp::smooth;
+	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
+	auto* samples = reinterpret_cast<int32_t*>(buffer.data());
+
+	// Bitcrush first: it works on each sample alone, so it's the same before the hold as after it
+	if (isBitcrushingEnabled(paramManager)) {
+		const float amount = smooth::knob(unpatchedParams->getValue(params::UNPATCHED_BITCRUSHING));
+		smooth::bitcrush::process(samples, buffer.size() * 2, smooth::bitcrush::settings(amount, unit));
+	}
+
+	if (!isSRREnabled(paramManager)) {
+		sampleRateReductionOnLastTime = false;
+		return;
+	}
+
+	// The hold's state lives in the legacy decimation's, which isn't running
+	if (!sampleRateReductionOnLastTime) {
+		sampleRateReductionOnLastTime = true;
+		lowSampleRatePos = 0xFFFFFFFFu; // so the first sample is taken straight away
+		grabbedSample.l = grabbedSample.r = 0;
+	}
+	const float amount = smooth::knob(unpatchedParams->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION));
+	smooth::decimation::State state{lowSampleRatePos, grabbedSample.l, grabbedSample.r};
+	smooth::decimation::process(samples, buffer.size(), smooth::decimation::increment(amount), state);
+	lowSampleRatePos = state.phase;
+	grabbedSample.l = state.heldL;
+	grabbedSample.r = state.heldR;
+}
+
 void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume,
-                                                    ParamManager* paramManager) {
-	uint32_t bitCrushMaskForSRR = 0xFFFFFFFF;
+                                                    ParamManager* paramManager, float unit) {
+	if (smoothDistortion()) {
+		processSmoothBitcrushingAndDecimation(buffer, paramManager, unit);
+		return;
+	}
 
 	bool srrEnabled = isSRREnabled(paramManager);
+	uint32_t bitCrushMaskForSRR = 0xFFFFFFFF;
 
 	// Bitcrushing ------------------------------------------------------------------------------
 	if (isBitcrushingEnabled(paramManager)) {
@@ -324,46 +456,58 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 		int32_t highSampleRateIncrement = ((uint32_t)0xFFFFFFFF / (lowSampleRateIncrement >> 6)) << 6;
 		// int32_t highSampleRateIncrement = getExp(4194304, -(int32_t)(positivePreset >> 3)); // This would work too
 
+		// Work in locals, which the compiler would otherwise have to reload after every store to the buffer
+		uint32_t lowPos = lowSampleRatePos;
+		uint32_t highPos = highSampleRatePos;
+		StereoSample last = lastSample;
+		StereoSample grabbed = grabbedSample;
+		StereoSample lastGrabbed = lastGrabbedSample;
+
 		for (StereoSample& sample : buffer) {
 			// Convert down.
 			// If time to "grab" another sample for down-conversion...
-			if (lowSampleRatePos < 4194304) {
-				int32_t strength2 = lowSampleRatePos;
+			if (lowPos < 4194304) {
+				int32_t strength2 = lowPos;
 				int32_t strength1 = 4194303 - strength2;
 
-				lastGrabbedSample = grabbedSample; // What was current is now last
-				grabbedSample.l = multiply_32x32_rshift32_rounded(lastSample.l, strength1 << 9)
-				                  + multiply_32x32_rshift32_rounded(sample.l, strength2 << 9);
-				grabbedSample.r = multiply_32x32_rshift32_rounded(lastSample.r, strength1 << 9)
-				                  + multiply_32x32_rshift32_rounded(sample.r, strength2 << 9);
-				grabbedSample.l &= bitCrushMaskForSRR;
-				grabbedSample.r &= bitCrushMaskForSRR;
+				lastGrabbed = grabbed; // What was current is now last
+				grabbed.l = multiply_32x32_rshift32_rounded(last.l, strength1 << 9)
+				            + multiply_32x32_rshift32_rounded(sample.l, strength2 << 9);
+				grabbed.r = multiply_32x32_rshift32_rounded(last.r, strength1 << 9)
+				            + multiply_32x32_rshift32_rounded(sample.r, strength2 << 9);
+				grabbed.l &= bitCrushMaskForSRR;
+				grabbed.r &= bitCrushMaskForSRR;
 
 				// Set the "time" at which we want to "grab" our next sample for down-conversion.
-				lowSampleRatePos += lowSampleRateIncrement;
+				lowPos += lowSampleRateIncrement;
 
 				// "Re-sync" the up-conversion spinner.
 				// I previously had it using strength2 instead of "lowSampleRatePos & 16777215", but that just works
 				// better. Ah, writing the massive explanation would take ages.
-				highSampleRatePos =
-				    multiply_32x32_rshift32_rounded(lowSampleRatePos & 4194303, highSampleRateIncrement << 8) << 2;
+				highPos = multiply_32x32_rshift32_rounded(lowPos & 4194303, highSampleRateIncrement << 8) << 2;
 			}
-			lowSampleRatePos -= 4194304; // We're one step closer to grabbing our next sample for down-conversion
-			lastSample = sample;
+			lowPos -= 4194304; // We're one step closer to grabbing our next sample for down-conversion
+			last = sample;
 
 			// Convert up
 			// Would only overshoot if we raised the sample rate during playback
-			int32_t strength2 = std::min(highSampleRatePos, (uint32_t)4194303);
+			int32_t strength2 = std::min(highPos, (uint32_t)4194303);
 			int32_t strength1 = 4194303 - strength2;
-			sample.l = (multiply_32x32_rshift32_rounded(lastGrabbedSample.l, strength1 << 9)
-			            + multiply_32x32_rshift32_rounded(grabbedSample.l, strength2 << 9))
+			sample.l = (multiply_32x32_rshift32_rounded(lastGrabbed.l, strength1 << 9)
+			            + multiply_32x32_rshift32_rounded(grabbed.l, strength2 << 9))
 			           << 2;
-			sample.r = (multiply_32x32_rshift32_rounded(lastGrabbedSample.r, strength1 << 9)
-			            + multiply_32x32_rshift32_rounded(grabbedSample.r, strength2 << 9))
+			sample.r = (multiply_32x32_rshift32_rounded(lastGrabbed.r, strength1 << 9)
+			            + multiply_32x32_rshift32_rounded(grabbed.r, strength2 << 9))
 			           << 2;
 
-			highSampleRatePos += highSampleRateIncrement;
+			highPos += highSampleRateIncrement;
 		}
+
+		lowSampleRatePos = lowPos;
+		highSampleRatePos = highPos;
+		lastSample = last;
+		grabbedSample = grabbed;
+		lastGrabbedSample = lastGrabbed;
 	}
 	else {
 		sampleRateReductionOnLastTime = false;
@@ -409,6 +553,7 @@ void ModControllableAudio::writeAttributesToFile(Serializer& writer) {
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeAttribute("hpfMode", (char*)lpfTypeToString(hpfMode));
 	writer.writeAttribute("filterRoute", (char*)filterRouteToString(filterRoute));
+	writer.writeAttribute("distortionMode", smoothDistortion() ? "smooth" : "legacy");
 	if (clippingAmount) {
 		writer.writeAttribute("clippingAmount", clippingAmount);
 	}
@@ -503,6 +648,8 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	unpatchedParams->writeParamAsAttribute(writer, "compressorThreshold", params::UNPATCHED_COMPRESSOR_THRESHOLD,
 	                                       writeAutomation, false, valuesForOverride);
+	unpatchedParams->writeParamAsAttribute(writer, "saturation", params::UNPATCHED_SATURATION, writeAutomation, false,
+	                                       valuesForOverride);
 
 	unpatchedParams->writeParamAsAttribute(writer, "arpeggiatorGate", params::UNPATCHED_ARP_GATE, writeAutomation);
 	unpatchedParams->writeParamAsAttribute(writer, "noteProbability", params::UNPATCHED_NOTE_PROBABILITY,
@@ -615,6 +762,10 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
 		                           readAutomationUpToPos);
 		reader.exitTag("compressorThreshold");
 	}
+	else if (!strcmp(tagName, "saturation")) {
+		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_SATURATION, readAutomationUpToPos);
+		reader.exitTag("saturation");
+	}
 
 	// Arpeggiator stuff
 
@@ -722,6 +873,12 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 
 	if (!strcmp(tagName, "lpfMode")) {
 		lpfMode = stringToLPFType(reader.readTagOrAttributeValue());
+		// The lowpass gate needs a voice (offersLowpassGate). A kit's, audio clip's or song's filter saved with it (it
+		// isn't offered there, so only a hand-edited file would have it) gets the nearest lowpass: the 12 dB ladder,
+		// the same slope
+		if (lpfMode == FilterMode::LPG && !offersLowpassGate()) {
+			lpfMode = FilterMode::TRANSISTOR_12DB;
+		}
 		reader.exitTag("lpfMode");
 	}
 	else if (!strcmp(tagName, "hpfMode")) {
@@ -736,6 +893,13 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 	else if (!strcmp(tagName, "clippingAmount")) {
 		clippingAmount = reader.readTagOrAttributeValueInt();
 		reader.exitTag("clippingAmount");
+	}
+
+	else if (!strcmp(tagName, "distortionMode")) {
+		distortionMode =
+		    strcmp(reader.readTagOrAttributeValue(), "legacy") ? DistortionMode::SMOOTH : DistortionMode::LEGACY;
+		distortionModeInFile = true;
+		reader.exitTag("distortionMode");
 	}
 
 	// Arpeggiator
@@ -1098,8 +1262,18 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				int32_t newKnobPos;
 				int32_t currentValue;
 
+				// Holding note pads in the clip view locks a local param on those notes instead of step-automating it
+				HeldNoteLock held = isStepEditing
+				                        ? instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &currentValue)
+				                        : HeldNoteLock::NONE;
+				if (held == HeldNoteLock::NO_NOTE) {
+					continue; // No held note plays this param's Sound
+				}
+				bool noteLock = (held == HeldNoteLock::LOCK);
+
 				// get current value
-				if (isStepEditing) {
+				if (noteLock) {}
+				else if (isStepEditing) {
 					currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 				}
 				else {
@@ -1124,8 +1298,13 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
 
 				// Set the new Parameter Value for the MIDI Learned Parameter
-				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				if (noteLock) {
+					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
+				}
+				else {
+					modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
+				}
 
 				// if you're in automation view and editing the same parameter that was just updated
 				// by a learned midi knob, then re-render the pads on the automation editor grid
@@ -1188,8 +1367,18 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 				int32_t newKnobPos;
 				int32_t currentValue;
 
+				// Holding note pads in the clip view locks a local param on those notes instead of step-automating it
+				HeldNoteLock held = isStepEditing
+				                        ? instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &currentValue)
+				                        : HeldNoteLock::NONE;
+				if (held == HeldNoteLock::NO_NOTE) {
+					continue; // No held note plays this param's Sound
+				}
+				bool noteLock = (held == HeldNoteLock::LOCK);
+
 				// get current value
-				if (isStepEditing) {
+				if (noteLock) {}
+				else if (isStepEditing) {
 					currentValue = modelStackWithParam->autoParam->getValuePossiblyAtPos(modPos, modelStackWithParam);
 				}
 				else {
@@ -1214,8 +1403,13 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 				    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
 
 				// Set the new Parameter Value for the MIDI Learned Parameter
-				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				if (noteLock) {
+					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
+				}
+				else {
+					modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
+				}
 
 				// check if you're currently editing the same learned param in automation view or
 				// performance view if so, you will need to refresh the automation editor grid or the
@@ -1284,8 +1478,18 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 
 				int32_t newValue = (value14 << 18) - 2147483648;
 
-				modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				// Holding note pads in the clip view locks a local param on those notes instead of step-automating it
+				int32_t heldValue;
+				HeldNoteLock held = modLength
+				                        ? instrumentClipView.noteLocks.getHeldValue(modelStackWithParam, &heldValue)
+				                        : HeldNoteLock::NONE;
+				if (held == HeldNoteLock::LOCK) {
+					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
+				}
+				else if (held == HeldNoteLock::NONE) {
+					modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, modPos,
+					                                                          modLength);
+				}
 				return true;
 			}
 		}
@@ -1401,6 +1605,9 @@ char const* ModControllableAudio::getFilterTypeDisplayName(FilterType currentFil
 
 void ModControllableAudio::switchLPFMode() {
 	lpfMode = static_cast<FilterMode>((util::to_underlying(lpfMode) + 1) % kNumLPFModes);
+	if (lpfMode == FilterMode::LPG && !offersLowpassGate()) { // only where there are voices to run it
+		lpfMode = static_cast<FilterMode>(util::to_underlying(lpfMode) + 1);
+	}
 }
 
 // for future use with FM
@@ -1439,6 +1646,8 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 		return l10n::get(STRING_FOR_24DB_LADDER);
 	case FilterMode::TRANSISTOR_24DB_DRIVE:
 		return l10n::get(STRING_FOR_DRIVE);
+	case FilterMode::LPG:
+		return l10n::get(STRING_FOR_LPG);
 	case FilterMode::SVF_BAND:
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:
@@ -1486,11 +1695,37 @@ void ModControllableAudio::wontBeRenderedForAWhile() {
 
 void ModControllableAudio::clearModFXMemory() {
 	if (modFXType_ == ModFXType::GRAIN) {
-		grainFX->clearGrainFXBuffer();
+		if (grainFX) { // Null if enableGrain()'s allocation failed
+			grainFX->clearGrainFXBuffer();
+		}
 	}
 	else if (modFXType_ != ModFXType::NONE) {
 		modfx.resetMemory();
 	}
+}
+
+int32_t ModControllableAudio::getSamplesUntilFXTailsEnd(ModFXType modFXType) const {
+	if (modFXType == ModFXType::NONE && compressor.getThreshold() <= 0) {
+		return 0;
+	}
+	int32_t modFXSamples = 0;
+	switch (modFXType) {
+	case ModFXType::NONE:
+		break;
+	case ModFXType::CHORUS:
+		[[fallthrough]];
+	case ModFXType::CHORUS_STEREO:
+		[[fallthrough]];
+	case ModFXType::DIMENSION:
+		modFXSamples = kModFXTailSamplesWithoutFeedback;
+		break;
+	case ModFXType::GRAIN:
+		modFXSamples = (grainFX != nullptr) ? grainFX->getSamplesToShutdown() : 0;
+		break;
+	default:
+		modFXSamples = kModFXTailSamplesWithFeedback;
+	}
+	return std::max(modFXSamples, static_cast<int32_t>(compressor.getReleaseMS() * 44));
 }
 
 bool ModControllableAudio::setModFXType(ModFXType newType) {

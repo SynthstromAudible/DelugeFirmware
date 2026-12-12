@@ -35,17 +35,17 @@ Adjusts selected note's repeats.
 
 # Edit note velocity
 
-#OFFICIAL #SYNTH #KIT #MIDI #CV
+#OFFICIAL #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
 ```shortcut
 hold(GRID_LIT) + turn(X)
 ```
 
-Multiple notes can be selected. New notes default to the last velocity setting. Default velocity is 64, with a range of 0-127.
+Multiple notes can be selected. New notes default to the last velocity setting. Default velocity is 64, with a range of 1-127.
 
 # Edit Note Probability or Iterance
 
-#OFFICIAL #COMMUNITY #SYNTH #KIT #MIDI #CV
+#OFFICIAL #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
 ```shortcut
 hold(GRID_LIT) + turn(SELECT)
@@ -102,9 +102,19 @@ hold(SHIFT) + hold(LEARN) + press(X)
 
 Paste applies to all notes in the vertical columns at the current zoom level, including notes not visible above and below the grid.
 
+# Copy notes from selected rows
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV
+
+```shortcut
+hold(AUDITION) + hold(LEARN) + press(X)
+```
+
+Hold one or more audition pads while copying to copy only the notes in those rows.
+
 # Cross screen editing, real time note cloning
 
-#OFFICIAL #SYNTH #KIT #MIDI #CV
+#OFFICIAL #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
 ```shortcut
 press(CROSS)
@@ -120,17 +130,27 @@ Cross-screen mode is linked to zoom level. Turn it on or off if you want to appl
 hold(AUDITION) + press(KIT), turn(SELECT), press(SELECT)
 ```
 
-Scroll to a sample. Press Back to go up one folder level.
+Hold an empty audition pad (above the last row) to add a new row, then scroll to a sample. On an existing row this replaces that row's sound instead. Press Back to go up one folder level.
 
 # Shift all notes horizontally
 
-#OFFICIAL #SYNTH #KIT #MIDI #CV
+#OFFICIAL #SYNTH #KIT #MIDI #CV #AUDIO #AUTOMATION
 
 ```shortcut
 hold(Y) + turn(X)
 ```
 
-Shifts all clip notes horizontally left or right.
+Shifts all clip notes horizontally left or right. In Automation View it shifts the selected parameter's automation instead. In audio clips it shifts the clip's automation, but only when "Settings > Defaults > Automation > Shift" is off.
+
+# Shift all notes horizontally (holding Clip)
+
+#OFFICIAL #SYNTH #KIT #MIDI #CV #AUDIO #AUTOMATION
+
+```shortcut
+hold(X) + hold(CLIP) + turn(X)
+```
+
+Works the same as holding Vertical and turning Horizontal. Press and hold Horizontal before Clip, because pressing Clip on its own opens or closes Automation View.
 
 # Clear clip
 
@@ -172,15 +192,55 @@ hold(AUDITION) + hold(LAUNCH) + turn(Y)
 hold(GRID_LIT) + hold(X) + turn(X)
 ```
 
+# Mute / unmute note row
+
+#OFFICIAL #SYNTH #KIT #MIDI #CV
+
+```shortcut
+press(LAUNCH)
+```
+
+Press a row's launch (mute) pad in clip view to mute or unmute that note row.
+
+# Edit Note Fill
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
+
+```shortcut
+hold(GRID_LIT) + press(SYNC)
+```
+
+Each press cycles the held note's fill setting through OFF, NOT FILL and FILL. In the Note Velocity Editor, hold the note's top lit pad. Requires SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION set to FILL.
+
+# Set MPE expression for a note
+
+#OFFICIAL #SYNTH #KIT #MIDI #CV
+
+```shortcut
+hold(GRID_LIT) + press(EXTERNAL)
+```
+
+Hold a note's pad, then play the same note on a connected MPE controller and apply the expression (for example pressure). When you release, the expression is recorded into the held note.
+
 # Clip play direction
 
 #OFFICIAL #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-hold(SHIFT) + press(GRID)
+hold(SHIFT) + press(PLAY_DIRECTION)
 ```
 
-The play-direction pad may not be labelled on the grid.
+Hold Shift and press the fifth pad in the top row to open the play direction menu. The pad may not be labelled on the grid.
+
+# Note row play direction
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV
+
+```shortcut
+hold(AUDITION) + press(PLAY_DIRECTION)
+```
+
+Opens the play direction menu for the held row: FORWARD, REVERSED, PING-PONG or NONE (follow the clip). While the menu is open, press other audition pads to set their rows too.
 
 # Euclidean - adjust selected note row events / notes
 
@@ -214,13 +274,13 @@ Rotates the selected note row horizontally.
 
 # Quantize / humanize
 
-#OFFICIAL #SYNTH #KIT #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
 hold(AUDITION) + turn(TEMPO)
 ```
 
-Turn clockwise to quantize or counter-clockwise to humanize. Applies to one row or all rows depending on context.
+Turn clockwise to quantize or counter-clockwise to humanize the held row. Push and turn the Tempo knob to apply to all rows. Requires SETTINGS > COMMUNITY FEATURES > QUANTIZE (on by default).
 
 # Enter Note Velocity Automation View
 
@@ -270,7 +330,7 @@ Community: A note row can have both note probability and note iterance set.
 - Hold audition pad and turn the select encoder right to enter note iterance editing mode.
 ```
 
-# Note Row Velocity
+# Note Row Length (Velocity Editor)
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -278,7 +338,7 @@ Community: A note row can have both note probability and note iterance set.
 hold(AUDITION) + turn(X)
 ```
 
-Adjusts the selected note row's velocity. All note's in the note row will be set with the same value.
+Changes the length (number of steps) of the selected note row while in the Note Velocity Editor.
 
 # Edit Note Row Fill
 
@@ -310,7 +370,7 @@ press(BACK)
 
 Exits the note editor menu.
 
-# Note Editor Cross-Screen Editing
+# Switch Note Editor menu page
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -318,7 +378,7 @@ Exits the note editor menu.
 press(CROSS)
 ```
 
-Edits notes across multiple screens while in the note editor.
+While the Note Editor menu is open, switches between its pages (for example to the parameter lock page).
 
 # Enter Note Row Editor
 
@@ -340,7 +400,7 @@ press(BACK)
 
 Exits the note row editor menu.
 
-# Note Row Transpose
+# Transpose clip by octave (Velocity Editor)
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
 
@@ -348,7 +408,7 @@ Exits the note row editor menu.
 hold(Y) + turn(Y)
 ```
 
-Transposes the selected note row while editing velocity data.
+Transposes the whole clip by an octave while in the Note Velocity Editor, the same as in clip view.
 
 # Clear Selected Note Row
 
@@ -378,7 +438,27 @@ Rotates the selected note row horizontally in velocity editor.
 hold(AUDITION) + press(TEMPO) + turn(TEMPO)
 ```
 
-Adjusts note quantize or humanize amount in the velocity editor.
+Adjusts note quantize or humanize amount in the velocity editor. Pushing the Tempo knob while turning applies it to all rows (QUANTIZE ALL); turn without pushing to affect only the held row.
+
+# Fold all rows in Note Velocity Editor
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
+
+```shortcut
+press(ENTIRE)
+```
+
+Folds every note row into one velocity lane, each row in its own colour. Pressing a pad sets the velocity of every note starting on that step; pressing two pads in different columns ramps between them. Press Affect Entire again to unfold.
+
+# Fine-tune step velocity (folded Note Velocity Editor)
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV #AUTOMATION #AUTOMATION_VELOCITY
+
+```shortcut
+hold(GRID_LIT) + turn(X)
+```
+
+While the Note Velocity Editor is folded, hold a step and turn Horizontal to adjust the velocity of every note starting on that step.
 
 # Transpose screen
 
@@ -396,42 +476,52 @@ hold(X) + turn(Y)
 hold(X) + press(Y) + turn(Y)
 ```
 
-# Save Melodic Pattern
+# Save Pattern
 
-#COMMUNITY #SYNTH #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-press(SAVE) + press(X)
+hold(SAVE) + press(X)
 ```
 
-Saves the current melodic pattern to a pattern file.
+Saves the notes on the current screen to a pattern file. In a kit, Affect Entire on saves the whole kit, off saves the selected row.
 
-# Load Melodic Pattern
+# Load Pattern
 
-#COMMUNITY #SYNTH #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-press(LOAD) + press(X)
+hold(LOAD) + press(X)
 ```
 
-Loads a melodic pattern from a pattern file.
+Loads a pattern from a pattern file. In a kit, Affect Entire on loads a whole-kit pattern, off loads into the selected row.
 
-# Load Melodic Pattern without Overwriting Notes
+# Preview Pattern
 
-#COMMUNITY #SYNTH #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-press(SAVE) + press(CROSS) + press(X)
+hold(PLAY)
 ```
 
-Loads a pattern into the clipboard without replacing the existing notes.
+In the pattern load browser, hold Play to hear the highlighted pattern before loading it.
 
-# Load Melodic Pattern without Scaling
+# Load Pattern without Overwriting Notes
 
-#COMMUNITY #SYNTH #MIDI #CV
+#COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-press(LOAD) + press(SCALE) + press(X)
+hold(LOAD) + hold(CROSS) + press(X)
+```
+
+Opens the pattern browser. The loaded pattern is pasted on top of the existing notes instead of replacing them.
+
+# Load Pattern without Scaling
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV
+
+```shortcut
+hold(LOAD) + hold(SCALE) + press(X)
 ```
 
 Loads a pattern without scaling the original file.
@@ -441,20 +531,20 @@ Loads a pattern without scaling the original file.
 #COMMUNITY #SYNTH #MIDI #CV #KIT
 
 ```shortcut
-hold(SHIFT) + press(LEARN) + press(X)
+hold(SHIFT) + hold(LEARN) + press(X)
 ```
 
-Pastes a loaded pattern from the clipboard.
+Pastes the clipboard, which holds the last loaded pattern or copied notes.
 
-# Gentle Paste Loaded Pattern
+# Gentle Paste
 
 #COMMUNITY #SYNTH #MIDI #CV #KIT
 
 ```shortcut
-hold(SHIFT) + press(CROSS) + press(X)
+hold(SHIFT) + hold(CROSS) + press(X)
 ```
 
-Gentle-pastes a loaded pattern from the clipboard.
+Pastes the clipboard (copied notes or a loaded pattern) on top of the existing notes instead of replacing them.
 
 # Toggle Randomizer Lock
 
@@ -472,7 +562,7 @@ hold(SHIFT) + press(RANDOM_PATCH_SOURCE)
 hold(SHIFT) + press(NOTE_PATCH_SOURCE)
 ```
 
-# Edit Randomizer Velocity Probability
+# Edit Randomizer Velocity Spread
 
 #COMMUNITY #SYNTH #KIT #MIDI #CV
 
@@ -482,7 +572,7 @@ hold(SHIFT) + press(VELOCITY_PATCH_SOURCE)
 
 # Transpose clip by octave
 
-#COMMUNITY #SYNTH #MIDI #CV
+#OFFICIAL #SYNTH #MIDI #CV
 
 ```shortcut
 hold(Y) + turn(Y)
@@ -496,10 +586,22 @@ hold(Y) + turn(Y)
 hold(SHIFT) + hold(Y) + turn(Y)
 ```
 
-# Transpose all clips by semitone (scale on)
+# Transpose current clip by scale step (scale on)
 
 #OFFICIAL #COMMUNITY #SYNTH #MIDI #CV
 
 ```shortcut
 hold(SHIFT) + hold(Y) + turn(Y)
 ```
+
+Moves every note in the current clip up or down one step of the current scale. Other clips are not affected.
+
+# Move held notes by a semitone (accidentals)
+
+#COMMUNITY #SYNTH #MIDI #CV
+
+```shortcut
+hold(GRID_LIT) + hold(SHIFT) + turn(Y)
+```
+
+In a scale mode clip, hold one or more note pads, hold Shift and turn the vertical encoder to move the held notes up or down a semitone, out of the scale (as an accidental) or back into it. Nothing moves if a note would land on another note. Without a note held, Shift + turning vertical changes the clip colour.

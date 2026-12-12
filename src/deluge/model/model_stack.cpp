@@ -24,6 +24,7 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 using namespace deluge::modulation::params;
 
@@ -214,7 +215,7 @@ bool ModelStackWithSoundFlags::checkSourceEverActive(int32_t s) {
 		if (flagValue) { // Does an &&
 			Sound* sound = (Sound*)modControllable;
 			flagValue =
-			    sound->synthMode == SynthMode::FM
+			    !synth_mode::mayHaveResourceOscillators(sound->synthMode)
 			    || (sound->sources[s].oscType != OscType::SAMPLE && sound->sources[s].oscType != OscType::WAVETABLE)
 			    || sound->sources[s].hasAtLeastOneAudioFileLoaded();
 		}
@@ -267,11 +268,14 @@ ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchCableAutoParamFr
 }
 
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getExpressionAutoParamFromID(int32_t newParamId) {
-	if (newParamId >= kNumExpressionDimensions) {
+	if (!paramManager || newParamId < 0 || newParamId >= kNumExpressionDimensions) {
 		return addParamCollectionAndId(nullptr, nullptr, 0)->addAutoParam(nullptr); // "No param"
 	}
 
-	paramManager->ensureExpressionParamSetExists(); // Allowed to fail
+	// Allowed to fail (no RAM), in which case there's no collection to look the param up in
+	if (!paramManager->ensureExpressionParamSetExists()) {
+		return addParamCollectionAndId(nullptr, nullptr, 0)->addAutoParam(nullptr); // "No param"
+	}
 	ParamCollectionSummary* summary = paramManager->getExpressionParamSetSummary();
 	ModelStackWithParamId* modelStackWithParamId =
 	    addParamCollectionAndId(summary->paramCollection, summary, newParamId);

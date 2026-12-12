@@ -29,7 +29,10 @@ extern "C" {
 #include "RZA1/uart/sio_char.h"
 }
 
+namespace deluge::gui {
 class UI;
+} // namespace deluge::gui
+using deluge::gui::UI;
 class AudioClip;
 
 namespace PadLEDs {
@@ -69,6 +72,7 @@ void clearColumnWithoutSending(int32_t x);
 
 void sendOutMainPadColours();
 void sendOutMainPadColoursSoon();
+void sendOutMainPadColoursForColumn(int32_t x);
 void sendOutSidebarColours();
 void sendOutSidebarColoursSoon();
 
@@ -112,7 +116,8 @@ void refreshSidebarOccupancy(RGB rowImage[], uint8_t rowOccupancyMask[]);
 /// whatever the previous transition left there.
 void clearTransitionStoreOffScreenRows();
 void clearTickSquares(bool shouldSend = true);
-void setTickSquares(const uint8_t* squares, const uint8_t* colours);
+/// extraColumn is a second cursor, drawn the full height of the grid (255 for none)
+void setTickSquares(const uint8_t* squares, const uint8_t* colours, uint8_t extraColumn = 255);
 void renderExplodeAnimation(int32_t explodedness, bool shouldSendOut = true);
 void renderAudioClipExplodeAnimation(int32_t explodedness, bool shouldSendOut = true);
 void clearSideBar();

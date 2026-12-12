@@ -1,0 +1,219 @@
+---
+title: "6.2 Parameter Automation View"
+description: "A dedicated and complimentary parameter automation view is available within clip mode."
+sidebar:
+  order: 1
+guidebook:
+  section: "6.2"
+  chapter: 6
+  pdfPages: [80, 81, 82, 83, 84, 85]
+  printedPages: [74, 75, 76, 77, 78, 79]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import Figure from "../../../../components/guidebook/Figure.astro"
+import fig_fig_6_2_1 from "../../../../assets/guidebook/figs/06-automation__02-parameter-automation-view--1.svg?raw"
+
+import { Steps } from "@astrojs/starlight/components"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+A dedicated and complimentary parameter automation view is available within clip mode. Consider this as a pattern automation layer per parameter overlaid over the Instrument Clip View for Synths, Kits and Midi instrument clip types.
+
+The audition sidebar button for the instrument clip types is available in the automation Instrument clip view so that you can previews sounds while viewing/editing parameter automations. The behaviour of these buttons is configurable in the settings &gt; community features.
+
+<StepFocus />
+
+## Selecting parameter automation view
+
+<Steps>
+
+1. Press :key[Clip] button to cycle through the normal or automation views.
+2. The :key[Clip] button will flash blue when automation view is selected. The display will also state ‘AUTOMATION OVERVIEW’.
+
+</Steps>
+
+### Parameter Automation Options
+
+Synths, Kits with affect entire DISABLED plus MIDI.
+
+| Function   | Parameters (55 Total)                                      |
+| ---------- | ---------------------------------------------------------- |
+| Master     | Level, Pitch, Pan                                          |
+| LPF        | Frequency, Resonance, Morph                                |
+| HPF        | Frequency, Resonance, Morph                                |
+| EQ         | Bass, Bass Frequency, Treble, Treble Frequency             |
+| Reverb     | Amount                                                     |
+| Delay      | Rate, Amount                                               |
+| Sidechain  | Level, Shape                                               |
+| Distortion | Decimation, Bitcrush, Wavefold                             |
+| Osc 1      | Level, Pitch, Phase Width, Carrier Feedback, Wave Position |
+| Osc 2      | Level, Pitch, Phase Width, Carrier Feedback, Wave Position |
+| FM Mod 1   | Level, Pitch, Feedback                                     |
+| FM Mod 2   | Level, Pitch, Feedback                                     |
+| Env 1      | Attack, Decay, Sustain, Release                            |
+| Env 2      | Attack, Decay, Sustain, Release                            |
+| LFO 1      | Rate                                                       |
+| LFO 2      | Rate                                                       |
+| Mod FX     | Offset, Feedback, Depth, Rate                              |
+| Arp        | Rate, Gate                                                 |
+| Noise      | Level                                                      |
+| Portamento | Portamento                                                 |
+
+### Parameter Automation Options
+
+Kits with affect entire ENABLED.
+
+| Function   | Parameters (24 Total)                          |
+| ---------- | ---------------------------------------------- |
+| Master     | Level, Pitch, Pan                              |
+| LPF        | Frequency, Resonance                           |
+| HPF        | Frequency, Resonance                           |
+| EQ         | Bass, Bass Frequency, Treble, Treble Frequency |
+| Reverb     | Amount                                         |
+| Delay      | Rate, Amount                                   |
+| Sidechain  | Level, Shape                                   |
+| Distortion | Decimation, Bitcrush                           |
+| Mod FX     | Offset, Feedback, Depth, Rate                  |
+| Arp        | Gate                                           |
+| Portamento | Portamento                                     |
+
+When moving from Automation Instrument Clip View to Song/Arranger View, the Deluge will remember the state on a per Instrument Clip basis. This means that transitioning back to an Instrument Clip will re-load the Automation Instrument Clip View if previously in that view. This information is saved with the song.
+
+You can load up the Keyboard Screen while in the Automation Instrument Clip View so you can quickly switch between editing a Parameter and playing notes on the Keyboard.
+
+Automation settings are saved per Instrument per Clip with the Song
+
+Automations that are recorded using the Gold :key[Upper Gold] and :key[Lower Gold] Mod Encoders and are always recorded with Interpolation.
+
+Automation can be recorded live.
+
+MPE automations are not covered/edited by this Automation Instrument Clip View. If MPE must be edited/nudged/shifted, it must be done in the current Instrument Clip View.
+
+## Selecting a parameter to edit in automation view
+
+<Steps>
+
+1. Select Automation View. Press :key[Clip] button until it flashes blue.
+2. Select a parameter to edit. Only the parameters available to automate are accessible.
+   - :key[Turn Select] to cycle through the parameters to select.
+   - Alternatively, Hold :key[Shift + Pad] to select the parameter to edit from the available automation parameters.
+   - The default ‘AUTOMATION OVERVIEW’ may be on show and the pads lit white which contain the available parameters to automate. Bright white contains automated parameters while dimmed will not be automated. Tap the :key[Pad] for the selected parameter to edit. This may change when selecting and editing instruments and parameters as the previous view is restored when navigating from / to automation.
+3. Once the parameter is selected and shown on the display, its automation can be edited. The current state i.e. ‘NOT AUTOMATED’ vs ‘AUTOMATED’ is displayed along with the parameter name and value.
+   - :key[Turn Upper Gold] or :key[Lower Gold] knob to adjust the parameter equally across the step range. General parameters operating over a 0-50 displayed range which in reality represents the 0-128 of the parameter value. Pads illuminate to show the value per step.
+   - To use Pads for automation creating and editing.
+   - Press :key[Shift + Waveform Pad] to toggle the ‘Pad Selection’ mode On or Off. Set to Off to edit automation by pressing pads.
+   - Press / Slide across the :key[Pad] grid buttons. The profile of the pads selected represents the shape of automation curve applied to the parameter across the pattern. Pads illuminate to show the value per step in the pad columns.
+   - To enter a long multi-step automation slope across a column range, Hold :key[Pad] as the start point while pressing another :key[Pad]. An automation shape is applied with values interpolated between the selected start ‘L’ and end ‘R’ :key[Pad]’s
+   - To adjust an individual pad column value from the current value, hold the upper :key[Pad + Turn Upper Gold] or :key[Lower Gold].
+
+</Steps>
+
+<Figure
+  id="fig-6.2-1"
+  animate="playhead"
+  src={fig_fig_6_2_1}
+  alt={
+    "Pad grid: [CLIP] Tap the clip button until it flashes to enter automation view. Turn (SELECT) to change the Turn (UPPER) or (LOWER) to parameter or…"
+  }
+  page={77}
+/>
+
+Press :key[Shift + Waveform Pad] to turn pad selection editing On /Off. Off to edit automation pads.
+
+Press pads to assign a value to a step column. i.e ‘A’
+
+Hold :key[Pad]’s ‘X’ Start and Press ‘Y’ End to select a multi-step automation curve. Press :key[Shift + Interpolation Pad] to turn interpolation ON for a smooth step change or OFF to create stepped changes between column steps.
+
+## Automation overview in MIDI clips <Badge text="c1.4" variant="tip" />
+
+In MIDI clips the automation overview shows every MIDI CC that can be automated in number order.
+
+- CC 0–119 run from left to right and bottom to top. The bottom row holds CC 0–14, the next row CC 15–30, and so on, each row continuing from the last.
+- Z (aftertouch) is the last pad of the bottom row. X (pitch bend) and Y (mod wheel) come straight after CC 119 on the top row.
+- CCs that are automated are lit white.
+- Tap a :key[Pad] to edit that CC's automation.
+
+## Automation View Editing Quick Reference
+
+| Context    | Action                              | Command                                                                                                                                            |
+| ---------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automation | Enter Automation View               | :key[Clip] Until its flashes blue                                                                                                                  |
+| Automation | Select Parameter to Edit            | :key[Turn Select]                                                                                                                                  |
+| Automation | Select Parameter to Edit            | Press :key[Pad]. White pads illuminate when selectable in automation overview mode                                                                 |
+| Automation | Select Parameter to Edit            | Hold :key[Shift + Pad] of an editable parameter.                                                                                                   |
+| Automation | Edit Parameter Value                | :key[Turn Upper Gold] or :key[Lower Gold]                                                                                                          |
+| Automation | Pad Selection Mode On/Off           | Press :key[Shift + Waveform Pad]. Off to edit with pads.                                                                                           |
+| Automation | Edit Value in Pad Selection Mode    | Press a :key[Pad] to set the column value based on row selected                                                                                    |
+| Automation | Edit Range in Pad Selection Mode    | Hold Start L :key[Pad] + End R :key[Pad] to set an automation curve.                                                                               |
+| Automation | Edit Range Start L / End R Values   | Hold existing Start L :key[Pad] + End R :key[Pad] and :key[Turn Upper Gold] to adjust :key[Lower Gold] for Start L and :key[Upper Gold] for End R. |
+| Automation | Set interpolation of L-R Range      | Press :key[Shift + Interpolation Pad] before entering range to select a smooth or jump transition between automation steps.                        |
+| Automation | Edit a Value in Pad Selection Mode  | Hold upper :key[Pad] in a column + :key[Turn Upper Gold] or :key[Lower Gold]                                                                       |
+| Automation | Shift automation curve horizontally | Press & hold :key[Vertical + Turn Horizontal]                                                                                                      |
+| Automation | Adjust clip length                  | Hold :key[Shift + Turn Horizontal] in the automation editor.                                                                                       |
+| Automation | Adjust note clip row length         | Hold :key[Audition Pad + Turn Horizontal]. Does not display the range edited when in automation view.                                              |
+| Automation | Double clip length                  | Press :key[Shift + Horizontal] in the automation editor. Doubles the clip, notes and automation.                                                   |
+| Automation | Clear automation                    | :key[Horizontal + Back]. Clears all of the clip's automation from the overview, or the selected parameter's automation from the editor.            |
+| Automation | Quick access settings menu          | :key[Shift + Select]                                                                                                                               |
+| Automation | Copy the automation                 | Hold :key[LearnInput + Upper Gold] or :key[Lower Gold]. Copies from the currently selected parameter.                                              |
+| Automation | Paste the automation                | Hold :key[LearnInput + Shift + Upper Gold] or :key[Lower Gold]. Pastes to a new currently selected parameter.                                      |
+| Automation | Zoom grid resolution                | :key[Press Turn Horizontal]                                                                                                                        |
+| Automation | Delete / Reset Automation           | Hold :key[Shift + Upper Gold] or :key[Lower Gold] to reset automation to the last value set on the grid or played in the pattern.                  |
+
+## Additional Automation View Notes
+
+- Settings to delineate behaviour from the associated Note patterns is provided in the Settings &gt; Community Features.
+- Interpolation can be set on and off for manually edited automation. Recorded automation is always recorded with interpolation on.
+- Some clip view shortcuts work differently, or not at all, in automation view:
+  - :key[Shift + Pad] selects that parameter for automation instead of opening its menu.
+  - Holding an :key[Audition Pad] and pressing :key[Load] or :key[Kit], or :key[Press Turn Select], doesn't change the row's sound or note.
+  - Kit rows can't be added or moved.
+  - Per-note MPE can't be edited.
+
+## Patch cables, bipolar display and interpolation <Badge text="c1.1" variant="tip" />
+
+Patch cables (modulation depths) can be automated like any other parameter. Open the patch cable's menu in the sound editor, the one showing `SOURCE -> DESTINATION`, and press :key[Clip] to open the automation editor for that cable. While in the automation editor, :key[Turn Select] also scrolls through every patch cable the sound has, after the regular parameters.
+
+You can also open the automation editor straight from any automatable parameter's menu. With the menu open, press :key[Clip] and the grid shows that parameter's automation while you stay in the menu. When you leave the menu you return to the view you came from.
+
+Patch cables and other bipolar parameters, such as pan and pitch, are drawn from the middle of the column outwards:
+
+- At the middle value no pads are lit.
+- Positive values light the top four pads, rising towards the top as the value increases.
+- Negative values light the bottom four pads, reaching down as the value decreases.
+
+For a patch cable the bottom pad sets -50 and the top pad +50. To set the middle value (0), press the two middle pads of a column together. More generally, pressing any two pads in one column sets the value halfway between them. When you fine-tune with the gold knobs, their LEDs blink as you reach the middle value and the knob resists turning past it.
+
+Two shortcut pads in the first column of the grid toggle editing modes, and blink while their mode is on:
+
+- :key[Shift + Interpolation Pad] (second pad from the top) turns interpolation on or off. Interpolation only affects ramps you enter by holding one pad and pressing another. Set whether it starts on in `SETTINGS > DEFAULTS > AUTOMATION > INTERPOLATION`.
+- :key[Shift + Waveform Pad] (the top pad) turns pad selection mode on or off. In pad selection mode, pressing pads selects steps instead of changing them, so you can check a step's value and fine-tune it with the gold knobs.
+
+## MPE expression, vibrato and sidechain cables <Badge text="c1.3" variant="tip" />
+
+In synth, MIDI and CV clips, and kit rows with :key[AffectEntire] off, the three channel expression controls can be automated: X (pitch bend), Y (mod wheel) and Z (channel pressure, or aftertouch). They sit on the corner pads of the last two columns in the automation overview: X at the top of the second last column, Y at the top of the last column and Z at the bottom of the last column. These are clip-wide expression values. Per-note MPE recorded from an MPE controller is still not edited in automation view.
+
+Two patch cables have their own shortcut pads in the automation overview and the automation editor: :key[Vibrato Pad] (LFO 1 to pitch) and :key[Volume Ducking Pad] (sidechain to volume). Press either pad in the overview, or :key[Shift + Pad] in the editor, to automate that cable.
+
+The velocity pad in the automation overview now selects Velocity Spread, a randomizer parameter that can be automated (see [Probabilities, spread and lock](/guidebook/08-arpeggiator/01-arpeggiator#probabilities-spread-and-lock)). To edit note velocities, hold an :key[Audition Pad] and press the velocity pad to open [Velocity View](/guidebook/06-automation/03-velocity-view).
+
+## Copying and pasting automation <Badge text="c1.3" variant="tip" />
+
+In the automation editor you can copy the automation of the parameter you're editing and paste it onto another parameter, another clip or another part of the timeline. Only what is visible on the grid is copied, so zoom and scroll first to choose the section you want.
+
+<Steps>
+
+1. Open the automation editor for the parameter you want to copy.
+2. Hold :key[Learn] and press :key[Horizontal]. The display shows AUTOMATION COPIED.
+3. Select the parameter to paste onto, and scroll to where the automation should go.
+4. Hold :key[Shift + Learn] and press :key[Horizontal]. The display shows AUTOMATION PASTED.
+
+</Steps>
+
+This is the same shortcut that copies and pastes notes in clip view. Holding :key[Learn] or :key[Shift + Learn] and pressing a gold knob also copies and pastes, as before.
+
+See [Automation View](/features/automation_view) for the details.

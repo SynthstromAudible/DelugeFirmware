@@ -1,0 +1,43 @@
+---
+title: "21.6 OLED Display"
+description: "OLED display options, including 7SEG emulation, rounded corners and the saving animation."
+sidebar:
+  order: 5
+guidebook:
+  section: "21.6"
+  chapter: 21
+  pdfPages: []
+  printedPages: []
+  firmware: "c1.1.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+<StepFocus />
+
+## 7SEG emulation <Badge text="c1.1" variant="tip" />
+
+A Deluge with an OLED display can imitate the four-character 7SEG display of earlier Deluges. This is useful for seeing how something looks on a 7SEG Deluge, for example when helping someone who has one, or if you simply prefer the plainer display. Choose the mode in `SETTINGS > COMMUNITY FEATURES > EMULATED DISPLAY`:
+
+- `OLED`: the normal display. This is the default.
+- `TOGGLE`: press :key[Shift + LearnInput + AffectEntire] to switch between the OLED display and the emulated 7SEG display at any time.
+- `7SEG`: the Deluge starts up with the emulated 7SEG display. The same shortcut switches back to the OLED display until the next start-up.
+
+Menus and messages then use their 7SEG names, as listed throughout this guidebook. A Deluge with a 7SEG display has the same setting, with the choices the other way round, but it needs an app that mirrors the display over USB to show the OLED screen (see [SysEx](/guidebook/18-midi/15-sysex-lumi#sysex)).
+
+<span id="fonts"></span>
+
+The OLED fonts and character spacing were redrawn in <Badge text="c1.2" variant="tip" /> to make text clearer and neater.
+
+<span id="rounded-corners"></span>
+
+Menu highlights, value boxes and pop-ups on the OLED have rounded corners <Badge text="c1.3" variant="tip" />. If you prefer square corners, turn off `SETTINGS > COMMUNITY FEATURES > ROUNDED CORNERS`.
+
+<span id="saving-animation"></span>
+
+While the Deluge saves or loads a file, a small animation plays in the top right corner of the OLED <Badge text="c1.3" variant="tip" />, so you can keep reading the display while you browse presets.

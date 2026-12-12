@@ -83,8 +83,9 @@ extern void freezeWithError(char const* errmsg);
 #define PLACE_SDRAM_BSS __attribute__((__section__(".sdram_bss")))
 #define PLACE_SDRAM_DATA __attribute__((__section__(".sdram_data")))
 #define PLACE_SDRAM_RODATA __attribute__((__section__(".sdram_rodata")))
-// #define PLACE_SDRAM_TEXT __attribute__((__section__(".sdram_text"))) // Paul: I had problems with execution from
-// SDRAM, maybe timing?
+// Cold code only (load/save, boot, UI): an instruction miss to SDRAM costs several times an SRAM one.
+// Never use on render, ISR or anything that runs before resetprg relocates the SDRAM sections.
+#define PLACE_SDRAM_TEXT __attribute__((__section__(".sdram_text")))
 #else
 #define PLACE_SDRAM_BSS
 #define PLACE_SDRAM_DATA

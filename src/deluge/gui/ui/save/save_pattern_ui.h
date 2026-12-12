@@ -20,6 +20,8 @@
 
 class Song;
 
+namespace deluge::gui {
+
 class SavePatternUI final : public SaveUI {
 public:
 	SavePatternUI();
@@ -45,3 +47,8 @@ private:
 };
 
 extern SavePatternUI savePatternUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SavePatternUI;
+using deluge::gui::savePatternUI;

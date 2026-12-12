@@ -24,6 +24,8 @@ class InstrumentClip;
 class Clip;
 class Sample;
 
+namespace deluge::gui {
+
 class RootUI : public UI {
 public:
 	RootUI() = default;
@@ -38,3 +40,7 @@ public:
 	virtual void sampleNeedsReRendering(Sample* sample) {}
 	virtual void midiLearnFlash() {}
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::RootUI;

@@ -1,0 +1,70 @@
+---
+title: "2.2 General Operating Controls"
+description: "More in-depth details of the controls will come later."
+sidebar:
+  order: 1
+guidebook:
+  section: "2.2"
+  chapter: 2
+  pdfPages: [23]
+  printedPages: [17]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import { Badge, Steps } from "@astrojs/starlight/components"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+More in-depth details of the controls will come later. Some of the basic and fundamental controls are summarised here.
+
+<StepFocus />
+
+## Adjusting the main volume level
+
+<Steps>
+
+1. In any view, turn the (OUTPUT LEVEL) gold coloured rotary control.
+2. This control adjusts the main output audio and headphone output levels. Care should be taken when adjusting as there is no display or indicator of the current level.
+
+</Steps>
+
+## Adjusting the tempo
+
+<Steps>
+
+1. In any view, turn the :key[Tempo] black coloured rotary control.
+2. Tempo changes in incremental +/- 1 BPM Steps. For larger resolution increments press & :key[Turn Tempo] control. This behaviour can be reversed in the settings under the community features, ‘fine tempo knob’ parameter.
+3. The display will indicate the tempo change.
+
+</Steps>
+
+## Playing and stopping a song
+
+<Steps>
+
+1. In any view, press :key[Play] the button illuminates green when playing.
+2. To stop the sequencer press :key[Play] while its running. The button will be unlit and the sequencer resets to the beginning when play is resumed.
+
+</Steps>
+
+## Scrolling through menus
+
+Turning the :key[Select] encoder scrolls through menu options and values. To jump 5 options or steps at a time, hold :key[Shift] while turning: :key[Shift + Turn Select].
+
+## Gold encoder values
+
+When you turn a gold encoder, a pop-up shows the parameter's value (on OLED it also shows its name).
+
+## Shift button <Badge text="c1.0" variant="tip" />
+
+:key[Shift] normally works only while you hold it. Two community features change this, both off by default:
+
+- `SETTINGS > COMMUNITY FEATURES > STICKY SHIFT`: a quick tap on :key[Shift] locks shift on until you tap it again. Holding :key[Shift] while you press another button still works as a normal, momentary shift.
+- `SETTINGS > COMMUNITY FEATURES > LIGHT SHIFT`: the :key[Shift] LED lights while shift is active. Turning sticky shift on also turns this on so you can see when shift is locked. You can turn it off again afterwards if it bothers you.
+
+<span id="hold-press-time"></span>
+
+Whether a press counts as a tap or a hold is set by `SETTINGS > DEFAULTS > HOLD PRESS TIME` <Badge text="c1.1" variant="tip" />. It runs from 50 MS to 1 SEC in 50 ms steps with the default at 100 MS. The same setting is used by sticky shift, the performance view pads and the keyboard view sidebar controls. See [Default Hold Press Time](/features/community_features#320---default-hold-press-time) for the details.

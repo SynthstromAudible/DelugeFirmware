@@ -58,7 +58,7 @@ void FavouritesManager::setCategory(const std::string& category) {
 	loadFavouritesBank();
 }
 
-std::string FavouritesManager::getFilenameForSave() const {
+PLACE_SDRAM_TEXT std::string FavouritesManager::getFilenameForSave() const {
 	return "SETTINGS/FAVOURITES/" + currentCategory + "_Bank" + std::to_string(currentBankNumber) + ".xml";
 }
 

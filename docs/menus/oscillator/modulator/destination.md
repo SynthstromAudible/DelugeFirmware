@@ -1,1 +1,1 @@
-Modulator destination.
+Modulator destination. FM synth mode only.

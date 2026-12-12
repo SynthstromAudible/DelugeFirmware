@@ -1,0 +1,107 @@
+---
+title: "10.3 Envelopes and Low Frequency Oscillators"
+description: "Envelopes are used to shape the sound typically over one cycle of the envelope."
+sidebar:
+  order: 2
+guidebook:
+  section: "10.3"
+  chapter: 10
+  pdfPages: [146, 147]
+  printedPages: [140, 141]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import EnvelopeFigure from "../../../../components/guidebook/EnvelopeFigure.astro"
+import LfoFigure from "../../../../components/guidebook/LfoFigure.astro"
+import { Badge } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+Envelopes are used to shape the sound typically over one cycle of the envelope. ENV1 controls volume amplitude by default. In addition it can be patched to other parameters. ENV2 has freely assignable destinations. The envelopes are traditional ADSR (attack, decay, sustain, release) type.
+
+<EnvelopeFigure
+  id="fig-10.3-1"
+  attack={47}
+  decay={14}
+  sustain={35}
+  release={22}
+  alt="An envelope between note on and note off, modulating a destination: the attack rises over about 1.8 s to full mod depth, the decay falls over about 2 s to the sustain level, a little above the destination's own value, which holds until note off, then the release falls over about 1.9 s. ENV1 attack 47, decay 14, sustain 35, release 22."
+/>
+
+When either of the 2 envelopes modulate a parameter other than volume level, it does so with a 'bipolar' behaviour. This means that when the sustain is set to 25 (default for ENV2), that stage of the envelope will match the current setting of the target parameter without modulation. Sustain settings below 25 will then modulate the parameter lower than its current setting, also determined by mod depth. Bipolar behaviour affects all stages of the envelope but is most important when considering sustain level settings, as the others are time based.
+
+The LFO is a continuous modulation function. Wave options are `SINE`, `TRIANGLE`, `SQUARE`, `SAW`, `S&H`, `RANDOM WALK` and `WARBLE`. Sample and hold (`S&H`) jumps to a new random value at the start of each cycle and holds it until the next. `RANDOM WALK` starts at zero and takes a small random step up or down each cycle, drifting back towards zero the further it wanders.
+
+The LFO speed is set by it's sync or rate. Rate will only apply if sync is set to off, when sync is on the LFO speed is locked to that interval.
+
+LFO1 does not retrigger and covers all voices. LFO2 is retriggerable and exists for each voice separately.
+
+<LfoFigure
+  id="fig-10.3-2"
+  alt="The LFO shapes: sine, triangle, square, saw, sample and hold, random walk and warbler, each plotted as amplitude over time."
+/>
+
+## Envelopes 3 and 4 <Badge text="c1.3" variant="tip" />
+
+Synths and kit rows have four envelopes. Envelopes 3 and 4 are freely assignable, like envelope 2: they do nothing
+until you patch them to a destination.
+
+To reach them, use the envelope shortcut pads a second time. Hold :key[Shift] and press an ENV1 shortcut pad (attack,
+decay, sustain or release) to open envelope 1, then press the same pad again, still holding :key[Shift], to switch to
+envelope 3. The ENV2 pads switch between envelope 2 and envelope 4 the same way. When patching, the ENV1 and ENV2
+modulation source pads are layered too: press one twice to choose envelope 3 or 4 as the source.
+See [Layered shortcuts](/guidebook/02-basics/04-menus#layered-shortcuts) and [More
+envelopes](/features/community_features#458---more-envelopes) for the details.
+
+## Envelope modes and curve <Badge text="c1.4" variant="tip" />
+
+Each of the four envelopes has a MODE and a CURVE setting, found in the envelope's menu after attack, decay, sustain and release (on OLED, on the second page). The other settings, their gold knobs and the envelope graph are renamed to match the mode.
+
+- **ADSR**: the classic attack, decay, sustain and release envelope. This is the default.
+- **AHD**: attack, hold at full level, then decay to zero. It always plays through once and ignores the note being released, which suits drums and plucks. DECAY becomes HOLD and RELEASE becomes DECAY, so the release gold knob still sets how long the sound lasts.
+- **AR**: while the note is held, the envelope rises to its LEVEL (in place of sustain) at the attack rate. When the note is released it falls to zero at the release rate. With LEVEL at full it's a simple attack/release envelope. If LEVEL is automated or modulated, the envelope glides to each new value instead of jumping, rising at the attack rate and falling at the release rate.
+- **MPE**: like AR, but the envelope also follows an expression input, chosen with FOLLOW: PRESSURE (Z), which is MPE pressure or aftertouch, or MOD WHEEL (Y), which is the mod wheel or MPE Y. With no expression it rests at LEVEL, and with full expression it rises all the way.
+
+CURVE (-50 to 50) shapes the attack, decay and release. At 0 each stage is a straight line. Positive values move fastest at the start of each stage, like an analog envelope, and negative values start slowly and speed up. The default of 32 is the shape Deluge envelopes have always had.
+
+In a kit, hold :key[AffectEntire] while changing MODE, CURVE or FOLLOW to change it for every sound row.
+
+### Sound templates
+
+TEMPLATE, in the sound's MASTER menu next to SYNTH MODE, sets a sound up for a style of playing in one step. Its shortcut is the SYNTH MODE shortcut pad pressed twice, or once on sample sounds. Turn the select encoder to choose a template and press it to apply, or press :key[Back] to leave without applying. A template sets the sound up the same way whatever it was like before, including the envelopes' CURVE.
+
+- **ADSR**: envelopes 1 and 2 go back to ADSR with the settings a new synth has, and the pressure-to-volume and Y-to-filter patch cables a new synth has are added if they're missing. A new synth (:key[Shift + Synth]) is a supersaw with a square an octave down and the filter at 40, set up with this template.
+- **DRUM**: envelopes 1 and 2 become AHD with no attack and a short hold and decay, for one-shot hits. Envelope 2 decays faster, so in the default patch the filter adds a click to each hit. The release gold knob sets how long the hit lasts. Like ADSR, it adds the pressure and Y patch cables if they're missing.
+- **MPE**: envelope 1 follows pressure, so volume follows pressure and the note is silent without it. Envelope 2 follows Y, so in the default patch the filter follows Y. The pressure-to-volume and Y-to-filter patch cables are removed because the envelopes take over their job.
+- **SAMPLE**: sets the sound up the way a new kit row is, with sample oscillators, both filters off, AR envelopes and no pressure or Y patch cables, then opens the sample browser. New kit rows start out this way too.
+- **DX7**: sets the sound up the way a new DX7 synth is, with the DX7 engine on oscillator 1, an open filter, a long release and only the pressure and Y patch cables, then opens the DX7 menu to pick a patch.
+
+In a kit, hold :key[AffectEntire] while pressing the select encoder to apply a template to every sound row.
+
+## LFOs 3 and 4 <Badge text="c1.3" variant="tip" />
+
+There are four LFOs. LFO3 works like LFO1: it is global, so one LFO is shared by all voices and doesn't retrigger.
+LFO4 works like LFO2: each voice has its own, restarting with each note. Each has the same `SHAPE`, `SYNC` and `RATE`
+settings as LFO1 and LFO2.
+
+Reach them as you do envelopes 3 and 4: hold :key[Shift] and press an LFO1 shortcut pad (rate, sync or shape), then
+press it again to switch to LFO3. The LFO2 pads switch between LFO2 and LFO4, and the LFO1 and LFO2 modulation source
+pads are layered in the same way when patching. LFO3 and LFO4 are also in the sound menu as `LFO 3` and `LFO 4`.
+See [More LFOs](/features/community_features#459---more-lfos) for the details.
+
+### LFO2 sync <Badge text="c1.2" variant="tip" />
+
+LFO2 can be synced too, using the LFO2 SYNC shortcut pad or `LFO 2 > SYNC` in the menu. LFO1 syncs to the song's
+grid, so its cycle lines up with the beat whenever notes start. LFO2 syncs relative to each note instead: its cycle
+starts when the note starts and runs at the chosen note value from there. LFO3 syncs like LFO1, and LFO4 like LFO2. See
+[New LFO Synchronization
+Options](/features/community_features#432---new-lfo-synchronization-options) for the details.
+
+### Warble LFO shape <Badge text="c1.3" variant="tip" />
+
+`WARBLE` is the randomly drifting wave at the heart of the Warbler mod FX, made available as an LFO shape. Each cycle
+it picks a new random target and glides smoothly towards it, so it gives slow, organic, unpredictable movement,
+smoother than `S&H` or `RANDOM WALK`. On pitch it gives a tape-style wobble. See [Warble
+LFO](/features/community_features#426---warble-lfo) for the details.

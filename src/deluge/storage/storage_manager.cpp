@@ -40,6 +40,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/file_item.h"
 
+#include "util/exceptions.h"
 #include "util/firmware_version.h"
 #include "util/functions.h"
 #include "util/try.h"
@@ -346,30 +347,42 @@ Error StorageManager::loadInstrumentFromFile(Song* song, InstrumentClip* clip, O
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	error = newInstrument->readFromFile(smDeserializer, song, clip, 0);
+	try {
+		error = newInstrument->readFromFile(smDeserializer, song, clip, 0);
+	} catch (deluge::exception e) {
+		// Reading an instrument also allocates through the STL - drum names, for one - and that goes through
+		// the throwing operator new (memory/operators.cpp), not the checked allocator calls guarded below.
+		// Uncaught, running out of memory there reached std::terminate() and froze the device with
+		// "ERROR: TERM"; it was seen on hardware loading a kit with many variants while RAM was short. Report
+		// it like every other allocation failure in this function.
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	FRESULT fileSuccess = activeDeserializer->closeWriter();
 
 	// If that somehow didn't work...
 	if (error != Error::NONE || fileSuccess != FR_OK) {
 		D_PRINTLN("reading instrument file failed -  %s", name->get());
-		if (!fileSuccess) {
+		if (fileSuccess != FR_OK) {
 			error = Error::SD_CARD;
 		}
 
 deleteInstrumentAndGetOut:
 		D_PRINTLN("abandoning load -  %s", name->get());
 		newInstrument->deleteBackedUpParamManagers(song);
-		void* toDealloc = static_cast<void*>(newInstrument);
+		// Instrument isn't the first base of SoundInstrument, so the allocation starts before newInstrument
+		void* toDealloc = dynamic_cast<void*>(newInstrument);
 		newInstrument->~Instrument();
 		delugeDealloc(toDealloc);
 
 		return error;
 	}
 
-	// Check that a ParamManager was actually loaded for the Instrument, cos if not, that'd spell havoc
-	if (!song->getBackedUpParamManagerPreferablyWithClip((ModControllableAudio*)newInstrument->toModControllable(),
-	                                                     nullptr)) {
+	// Check that a ParamManager was actually loaded for the Instrument, cos if not, that'd spell havoc. MIDI
+	// instruments create their ParamManager later and are not ModControllableAudio objects.
+	if (outputType != OutputType::MIDI_OUT
+	    && !song->getBackedUpParamManagerPreferablyWithClip(
+	        static_cast<ModControllableAudio*>(newInstrument->toModControllable()), nullptr)) {
 
 		// Prior to V2.0 (or was it only in V1.0 on the 40-pad?) Kits didn't have anything that would have caused the
 		// paramManager to be created when we read the Kit just now. So, just make one.
@@ -383,9 +396,6 @@ deleteInstrumentAndGetOut:
 			GlobalEffectableForClip::initParams(&paramManager);
 			((Kit*)newInstrument)->compensateInstrumentVolumeForResonance(&paramManager, song); // Necessary?
 			song->backUpParamManager(((Kit*)newInstrument), clip, &paramManager, true);
-		}
-		else if (outputType == OutputType::MIDI_OUT) {
-			// midi instruments make the param manager later
 		}
 		else {
 paramManagersMissing:
@@ -405,6 +415,18 @@ paramManagersMissing:
 				// If no backedUpParamManager...
 				if (!currentSong->getBackedUpParamManagerPreferablyWithClip(soundDrum, NULL)) {
 					goto paramManagersMissing;
+				}
+			}
+		}
+	}
+
+	// A preset from before the distortion modes runs the legacy distortions if it uses them
+	if (outputType == OutputType::SYNTH || outputType == OutputType::KIT) {
+		song->resolveLoadedDistortionModes(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
+		if (outputType == OutputType::KIT) {
+			for (Drum* thisDrum = ((Kit*)newInstrument)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+				if (thisDrum->type == DrumType::SOUND) {
+					song->resolveLoadedDistortionModes((SoundDrum*)thisDrum);
 				}
 			}
 		}
@@ -456,7 +478,7 @@ Error StorageManager::loadMidiDeviceDefinitionFile(MIDIInstrument* midiInstrumen
 	// If that somehow didn't work...
 	if (error != Error::NONE || fileSuccess != FR_OK) {
 		D_PRINTLN("reading midi device definition file failed -  %s", fileName->get());
-		if (!fileSuccess) {
+		if (fileSuccess != FR_OK) {
 			error = Error::SD_CARD;
 		}
 
@@ -515,7 +537,7 @@ Error StorageManager::loadPatternFile(FilePointer* filePointer, String* fileName
 
 	// If that somehow didn't work...
 	if (error != Error::NONE || fileSuccess != FR_OK) {
-		if (!fileSuccess) {
+		if (fileSuccess != FR_OK) {
 			error = Error::SD_CARD;
 		}
 
@@ -543,7 +565,7 @@ Error StorageManager::loadFavouriteFile(FilePointer* filePointer, String* fileNa
 
 	// If that somehow didn't work...
 	if (error != Error::NONE || fileSuccess != FR_OK) {
-		if (!fileSuccess) {
+		if (fileSuccess != FR_OK) {
 			error = Error::SD_CARD;
 		}
 
@@ -569,28 +591,32 @@ Error StorageManager::loadSynthToDrum(Song* song, InstrumentClip* clip, bool may
 
 	Error error = openInstrumentFile(outputType, filePointer);
 	if (error != Error::NONE) {
-		return error;
+		goto deleteDrumAndGetOut;
 	}
 
 	AudioEngine::logAction("loadInstrumentFromFile");
 
-	error = newDrum->readFromFile(smDeserializer, song, clip, 0);
-
-	bool fileSuccess = activeDeserializer->closeWriter() == FR_OK;
+	try {
+		error = newDrum->readFromFile(smDeserializer, song, clip, 0);
+	} catch (deluge::exception e) {
+		// Out of memory in an STL allocation while reading - see the catch in loadInstrumentFromFile() above.
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
-	if (error != Error::NONE || !fileSuccess) {
-
-		void* toDealloc = static_cast<void*>(newDrum);
-		newDrum->~SoundDrum();
-		GeneralMemoryAllocator::get().dealloc(toDealloc);
-		return error;
-
-		if (!fileSuccess) {
-			error = Error::SD_CARD;
-			return error;
-		}
+	if (activeDeserializer->closeWriter() != FR_OK && error == Error::NONE) {
+		error = Error::SD_CARD;
 	}
+	if (error != Error::NONE) {
+		// readFromFile() may already have backed up a ParamManager keyed by this drum
+		song->deleteBackedUpParamManagersForModControllable(newDrum);
+deleteDrumAndGetOut:
+		newDrum->~SoundDrum();
+		delugeDealloc(newDrum);
+		return error;
+	}
+	song->resolveLoadedDistortionModes(newDrum); // A preset from before the distortion modes
+
 	// The caller owns whatever drum this replaces - it may still be referenced by NoteRows in several Clips, so it's up
 	// to the caller to move those over before deleting it
 	*getInstrument = newDrum;
@@ -788,8 +814,8 @@ bool StorageManager::buildPathToFile(const char* fileName) {
 }
 
 FileReader::FileReader() {
-	void* temp = GeneralMemoryAllocator::get().allocLowSpeed(32768 + CACHE_LINE_SIZE * 2);
-	fileClusterBuffer = (char*)temp + CACHE_LINE_SIZE;
+	fileClusterBufferAllocation = GeneralMemoryAllocator::get().allocLowSpeed(32768 + CACHE_LINE_SIZE * 2);
+	fileClusterBuffer = fileClusterBufferAllocation ? (char*)fileClusterBufferAllocation + CACHE_LINE_SIZE : nullptr;
 }
 
 // Used to read an in-memory file stream.
@@ -803,8 +829,7 @@ FileReader::FileReader(char* memBuffer, uint32_t bufLen) {
 }
 
 FileReader::~FileReader() {
-	if (!memoryBased)
-		GeneralMemoryAllocator::get().dealloc(fileClusterBuffer);
+	GeneralMemoryAllocator::get().dealloc(fileClusterBufferAllocation);
 }
 
 void FileReader::resetReader() {
@@ -822,6 +847,11 @@ void FileReader::resetReader() {
 // Returns whether successful loading took place
 // return true "if still going".
 bool FileReader::readFileClusterIfNecessary() {
+	if (!fileClusterBuffer) {
+		reachedBufferEnd = true;
+		return false;
+	}
+
 	if (memoryBased) {
 		if (fileReadBufferCurrentPos >= currentReadBufferEndPos) {
 			reachedBufferEnd = true;
@@ -925,8 +955,8 @@ FRESULT FileReader::closeWriter() {
 
 FileWriter::FileWriter() {
 	bufferSize = 32768;
-	void* temp = GeneralMemoryAllocator::get().allocLowSpeed(bufferSize + CACHE_LINE_SIZE * 2);
-	writeClusterBuffer = (char*)temp + CACHE_LINE_SIZE;
+	writeClusterBufferAllocation = GeneralMemoryAllocator::get().allocLowSpeed(bufferSize + CACHE_LINE_SIZE * 2);
+	writeClusterBuffer = writeClusterBufferAllocation ? (char*)writeClusterBufferAllocation + CACHE_LINE_SIZE : nullptr;
 }
 
 FileWriter::FileWriter(bool inMem) : FileWriter() {
@@ -934,7 +964,7 @@ FileWriter::FileWriter(bool inMem) : FileWriter() {
 }
 
 FileWriter::~FileWriter() {
-	GeneralMemoryAllocator::get().dealloc(writeClusterBuffer);
+	GeneralMemoryAllocator::get().dealloc(writeClusterBufferAllocation);
 }
 
 int32_t FileWriter::bytesWritten() {
@@ -949,7 +979,7 @@ void FileWriter::resetWriter() {
 
 FRESULT FileWriter::closeWriter() {
 	if (memoryBased) {
-		if (fileWriteBufferCurrentPos < bufferSize) {
+		if (writeClusterBuffer && fileWriteBufferCurrentPos < bufferSize) {
 			writeClusterBuffer[fileWriteBufferCurrentPos] = 0;
 			return FRESULT::FR_OK;
 		}
@@ -969,6 +999,11 @@ void FileWriter::writeBlock(uint8_t* block, uint32_t size) {
 extern "C" void routineForSD(void);
 
 void FileWriter::writeByte(int8_t b) {
+
+	if (!writeClusterBuffer) {
+		fileAccessFailedDuringWrite = true;
+		return;
+	}
 
 	if (fileWriteBufferCurrentPos == bufferSize) {
 		if (!memoryBased && !fileAccessFailedDuringWrite) {
@@ -1001,6 +1036,9 @@ void FileWriter::writeChars(char const* output) {
 }
 
 Error FileWriter::writeBufferToFile() {
+	if (!writeClusterBuffer) {
+		return Error::INSUFFICIENT_RAM;
+	}
 	UINT bytesWritten;
 	FRESULT result = f_write(&writeFIL, writeClusterBuffer, fileWriteBufferCurrentPos, &bytesWritten);
 	if (result != FR_OK || bytesWritten != fileWriteBufferCurrentPos) {

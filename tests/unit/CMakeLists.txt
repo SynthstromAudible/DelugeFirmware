@@ -34,6 +34,11 @@ else ()
 endif ()
 
 FetchContent_MakeAvailable(CppUTest)
+if (TESTS_UBSAN)
+    # The test framework's own undefined behaviour, e.g. its 32-bit timer overflowing, is its to fix.
+    target_compile_options(CppUTest PRIVATE -fno-sanitize=all)
+    target_compile_options(CppUTestExt PRIVATE -fno-sanitize=all)
+endif ()
 
 file(GLOB_RECURSE deluge_SOURCES
         # Mock implementations
@@ -46,6 +51,7 @@ file(GLOB_RECURSE deluge_SOURCES
         # For value scaling
         ../../src/deluge/gui/menu_item/value_scaling.cpp
         # For scale tests
+        ../../src/deluge/model/scale/accidentals.cpp
         ../../src/deluge/model/scale/musical_key.cpp
         ../../src/deluge/model/scale/note_set.cpp
         ../../src/deluge/model/scale/preset_scales.cpp
@@ -53,6 +59,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/scale/preset_scales.cpp
         ../../src/deluge/model/scale/scale_change.cpp
         ../../src/deluge/model/scale/scale_mapper.cpp
+        ../../src/deluge/model/scale/scale_degrees.cpp
         # For clip iterator tests
         ../../src/deluge/model/song/clip_iterators.cpp
         # For sync tests
@@ -64,6 +71,8 @@ file(GLOB_RECURSE deluge_SOURCES
         # For name comparison / default naming tests
         ../../src/deluge/util/name_compare.cpp
         ../../src/deluge/gui/ui/browser/default_name.cpp
+        # For sample-folder-import velocity parsing tests
+        ../../src/deluge/util/sample_velocity_parse.cpp
         # For iterance migration tests (links against the real iterancePresets[]
         # from lookuptables.cpp, already included above)
         ../../src/deluge/model/iterance/iterance_migration.cpp
@@ -72,18 +81,33 @@ file(GLOB_RECURSE deluge_SOURCES
         # For MIDI message / queue tests
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
+        # For integer formatting tests
+        ../../src/deluge/util/cfunctions.c
         # For FFT magnitude tests
         ../../src/deluge/util/fast_pythag.cpp
+        # For note parameter lock tests
+        ../../src/deluge/model/note/note_locks.cpp
+        ../../src/deluge/model/note/note_lock_playback.cpp
+        # For mic velocity's thump detector and echo canceller
+        ../../src/deluge/dsp/mic_velocity/thump_detector.cpp
+        ../../src/deluge/dsp/mic_velocity/echo_canceller.cpp
+        ../../src/deluge/dsp/mic_velocity/velocity_map.cpp
+        ../../src/deluge/dsp/mic_velocity/delay_finder.cpp
 )
 
 add_executable(UnitTests
         RunAllTests.cpp
         scheduler_tests.cpp
         lfo_tests.cpp
+        choke_group_tests.cpp
+        multisample_round_robin_tests.cpp
+        round_robin_parser_tests.cpp
         scale_tests.cpp
+        accidentals_tests.cpp
         value_scaling_tests.cpp
         clip_iterator_tests.cpp
         function_tests.cpp
+        int_to_string_tests.cpp
         volume_param_gain_tests.cpp
         db_shift_tests.cpp
         sync_tests.cpp
@@ -95,11 +119,20 @@ add_executable(UnitTests
         encoder_acceleration_tests.cpp
         rgb_tests.cpp
         notes_state_tests.cpp
+        sample_velocity_parse_tests.cpp
         iterance_migration_tests.cpp
         waveform_peak_math_tests.cpp
         midi_queue_tests.cpp
         fast_pythag_tests.cpp
+        fast_divide_tests.cpp
         tick_interpolation_tests.cpp
+        envelope_curve_tests.cpp
+        note_locks_tests.cpp
+        mic_velocity_detector_tests.cpp
+        mic_velocity_echo_tests.cpp
+        mic_velocity_map_tests.cpp
+        mic_velocity_delay_tests.cpp
+        sample_folder_index_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
@@ -121,6 +154,9 @@ set_target_properties(UnitTests
 )
 
 target_link_libraries(UnitTests CppUTestExt etl::etl)
+
+# Recordings from a Deluge's internal mic, for the mic velocity tests
+target_compile_definitions(UnitTests PRIVATE MIC_VELOCITY_TEST_DATA="${CMAKE_CURRENT_LIST_DIR}/data/mic_velocity")
 
 # strchr is seemingly different in x86
 target_compile_options(UnitTests PUBLIC

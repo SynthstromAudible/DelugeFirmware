@@ -21,6 +21,7 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc {
 class RetriggerPhase final : public Decimal, public FormattedTitle {
@@ -86,14 +87,14 @@ public:
 		const auto sound = static_cast<Sound*>(modControllable);
 		Source& source = sound->sources[source_id_];
 
-		if (for_modulator_ && sound->getSynthMode() != SynthMode::FM) {
+		if (for_modulator_ && !synth_mode::hasModulators(sound->synthMode)) {
 			return false;
 		}
 		if (source.oscType == OscType::WAVETABLE) {
 			return source.hasAtLeastOneAudioFileLoaded();
 		}
 
-		return source.oscType != OscType::SAMPLE || sound->getSynthMode() == SynthMode::FM;
+		return source.oscType != OscType::SAMPLE || !synth_mode::mayHaveResourceOscillators(sound->synthMode);
 	}
 
 	int32_t getNumberEditSize() override {

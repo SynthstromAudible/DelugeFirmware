@@ -16,6 +16,7 @@
 
 #include <math.h>
 
+#include "definitions.h"
 #include "engine.h"
 #include "math_lut.h"
 
@@ -115,7 +116,7 @@ int32_t Freqlut::lookup(int32_t logfreq) {
 	return y >> (MAX_LOGFREQ_INT - hibits);
 }
 
-void dx_init_lut_data() {
+PLACE_SDRAM_TEXT void dx_init_lut_data() {
 	exp2_init(dxEngine->exp2tab);
 	tanh_init(dxEngine->tanhtab);
 	sin_init(dxEngine->sintab);

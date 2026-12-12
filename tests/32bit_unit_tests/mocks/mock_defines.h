@@ -5,7 +5,9 @@ uint32_t __frunk_slack_end = 0;
 uint32_t program_stack_start = 0;
 uint32_t program_stack_end = 0;
 uint32_t __heap_start = 0;
+namespace deluge::gui {
 uint32_t currentUIMode = 0;
+} // namespace deluge::gui
 
 #define NUM_ENCODERS 6
 #define NUM_FUNCTION_ENCODERS 4

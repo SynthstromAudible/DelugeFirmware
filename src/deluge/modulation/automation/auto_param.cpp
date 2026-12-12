@@ -18,7 +18,6 @@
 #include "modulation/automation/auto_param.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -691,6 +690,15 @@ adjustNodeJustReached:
 					int32_t iNew = nodes.insertAtKey(
 					    posOverridingEnds); // Can only do this now, after updating nodeJustReached, above
 					if (iNew != -1) {
+						// The insert shifted the later nodes and may have moved the array, and nodeJustReached is read
+						// again below when reversed. (Only reversed: otherwise a redundant node may have been
+						// deleted above, so iJustReached isn't valid any more - and isn't needed.)
+						if (reversed) {
+							if (iNew <= iJustReached) {
+								iJustReached++;
+							}
+							nodeJustReached = nodes.getElement(iJustReached);
+						}
 						iRight = iNew;
 						nextNodeInOurDirection = nodes.getElement(iRight);
 						nextNodeInOurDirection->value = valueOverridingEnds;
@@ -995,9 +1003,10 @@ bool AutoParam::tickTicks(int32_t numTicks, bool use_float_interpolation) {
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos,
-                                          int32_t length, bool mayDeleteNodesInLinearRun) {
+                                          int32_t length, bool mayDeleteNodesInLinearRun,
+                                          RegionInterpolation interpolation) {
 	if (length && modelStack->timelineCounterIsSet()) {
-		setValueForRegion(pos, length, value, modelStack);
+		setValueForRegion(pos, length, value, modelStack, ActionType::NOTE_EDIT, interpolation);
 	}
 	else {
 		setCurrentValueInResponseToUserInput(value, modelStack, true, -1, mayDeleteNodesInLinearRun);
@@ -1043,12 +1052,14 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 		}
 
 		if (wrapping) {
-			if (resultingIndexes[0]) {
-				nodes.deleteAtIndex(0, resultingIndexes[0]);
-			}
+			// Delete the nodes at the end first: deleting the ones at the start first would shift
+			// resultingIndexes[1] down, so the end range would be computed from a stale index.
 			int32_t numAtEnd = nodes.getNumElements() - resultingIndexes[1];
 			if (numAtEnd) {
 				nodes.deleteAtIndex(resultingIndexes[1], numAtEnd);
+			}
+			if (resultingIndexes[0]) {
+				nodes.deleteAtIndex(0, resultingIndexes[0]);
 			}
 		}
 
@@ -1095,7 +1106,8 @@ setupNode:
 }
 
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
-                                  ModelStackWithAutoParam const* modelStack, ActionType actionType) {
+                                  ModelStackWithAutoParam const* modelStack, ActionType actionType,
+                                  RegionInterpolation interpolation) {
 
 	int32_t oldValue = currentValue;
 	bool automatedBefore = isAutomated();
@@ -1140,17 +1152,8 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 		nodes.testSequentiality("E441");
 #endif
 
-		// automation interpolation
-		// when this feature is enabled, interpolation is enforced on manual automation editing in the automation
-		// instrument clip view
-
-		if (getRootUI() == &automationView) {
-			firstI = homogenizeRegion(modelStack, pos, length, value, automationView.interpolationBefore,
-			                          automationView.interpolationAfter, effectiveLength, false);
-		}
-		else {
-			firstI = homogenizeRegion(modelStack, pos, length, value, false, false, effectiveLength, false);
-		}
+		firstI = homogenizeRegion(modelStack, static_cast<int32_t>(pos), static_cast<int32_t>(length), value,
+		                          interpolation.before, interpolation.after, effectiveLength, false);
 
 		if (firstI == -1) {
 			return;
@@ -2049,7 +2052,7 @@ Error AutoParam::readFromFile(Deserializer& reader, int32_t readAutomationUpToPo
 	}
 
 	// If a decimal, then read the rest of the digits
-	if (*(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+	if (!startsHex(firstChars)) {
 		char buffer[12];
 		buffer[0] = firstChars[0];
 		buffer[1] = firstChars[1];
@@ -2965,6 +2968,11 @@ void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t po
 				int32_t sourceI = resultingIndexes[0];
 				int32_t stopAtI = resultingIndexes[1];
 				int32_t destI = 0;
+				// Whether the second pass (the nodes after the wrap, at the start of the array) has been done. This
+				// used to be inferred from stopAtI != numNodesToStealAfterWrap, which is wrong whenever the first
+				// pass's end index happens to equal that count - then the second pass was skipped and its part of
+				// the allocated block was left uninitialised.
+				bool doneAfterWrap = false;
 
 goAgain:
 				while (sourceI < stopAtI) {
@@ -2980,7 +2988,8 @@ goAgain:
 					destI++;
 				}
 
-				if (stopAtI != numNodesToStealAfterWrap) {
+				if (!doneAfterWrap) {
+					doneAfterWrap = true;
 					sourceI = 0;
 					stopAtI = numNodesToStealAfterWrap;
 					goto goAgain;

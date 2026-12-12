@@ -145,8 +145,8 @@ void String::set(String const* otherString) {
 			FREEZE_WITH_ERROR("S001");
 			return;
 		}
-		// or if it doesn't have an allocation
-		if (!GeneralMemoryAllocator::get().getAllocatedSize(sm)) {
+		// or if it doesn't have an allocation, whose block starts at its count of reasons, before its text
+		if (GeneralMemoryAllocator::get().getAllocatedSize(sm - 4) == 0) {
 			FREEZE_WITH_ERROR("S002");
 			return;
 		}
@@ -203,7 +203,8 @@ Error String::shorten(int32_t newLength) {
 Error String::concatenate(String* otherString) {
 	if (!stringMemory) {
 		set(otherString);
-		if (getNumReasons() < 2 && otherString->stringMemory != nullptr) {
+		// Test otherString first: if it's empty we're still empty, and getNumReasons() would read before null
+		if (otherString->stringMemory != nullptr && getNumReasons() < 2) {
 			FREEZE_WITH_ERROR("S003");
 		}
 		return Error::NONE;

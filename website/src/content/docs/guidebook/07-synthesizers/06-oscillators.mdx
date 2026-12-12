@@ -1,0 +1,200 @@
+---
+title: "7.6 Oscillators"
+description: "Deluge provides several oscillator types, set within the OSC 1 & OSC 2, TYPE Setting."
+sidebar:
+  order: 5
+guidebook:
+  section: "7.6"
+  chapter: 7
+  pdfPages: [111, 112, 113]
+  printedPages: [105, 106, 107]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import fig_fig_7_6_5_b from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-b.svg?raw"
+import fig_fig_7_6_5_c from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-c.svg?raw"
+import fig_fig_7_6_5_d from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5-d.svg?raw"
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
+import Figure from "../../../../components/guidebook/Figure.astro"
+import OscFigure from "../../../../components/guidebook/OscFigure.astro"
+import fig_fig_7_6_1 from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--1.svg?raw"
+import fig_fig_7_6_5 from "../../../../assets/guidebook/figs/07-synthesizers__06-oscillators--5.svg?raw"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+Deluge provides several oscillator types, set within the OSC 1 & OSC 2, TYPE Setting.
+
+<Figure
+  id="fig-7.6-1"
+  src={fig_fig_7_6_1}
+  alt={"OLED screen: OSC1 TYPE SINE TRIANGLE SQUARE"}
+  page={105}
+/>
+
+## Digital Waveforms
+
+<OscFigure
+  id="fig-7.6-2"
+  group="digital"
+  alt="The digital oscillator shapes: triangle, sine, sawtooth and square, each plotted as amplitude over time."
+/>
+
+## Analog Waveforms
+
+<OscFigure
+  id="fig-7.6-4"
+  group="analog"
+  alt="The analog oscillator shapes, sawtooth and ASquare, as the Deluge plays them at C3: recorded single cycles, each plotted as amplitude over time."
+/>
+
+## Supersaw <Badge text="c1.4" variant="tip" />
+
+The supersaw plays a stack of up to eight detuned sawtooth waves from a single oscillator. As the saws drift in and out of phase with each other they give the thick shimmering sound heard in trance leads, lush pads and big saw basses.
+Select SUPERSAW in the oscillator TYPE menu, just after ANALOG SAW (SSAW on 7SEG).
+
+Two oscillator settings take on new jobs when the type is supersaw:
+
+- **Spread** is set with :key[Wavetable Pad]. At 0 the saws are all in tune. Turning it up detunes them further apart and brings the outer saws up in the mix. Spread can be automated or modulated like any other parameter.
+- **Number of saws** is set with :key[Pulse Width Pad]. At 0 all seven saws play. Turning it up removes them one at a time
+
+The volume stays about the same when the spread or the number of saws changes so either one can be adjusted freely while playing.
+
+With RETRIGGER PHASE set every saw starts from the same phase. This makes the attack punchier since they'll all add with no phase cancellation at the beginning.
+
+See also [Supersaw Oscillator](/features/community_features#4513---supersaw-oscillator) in the Feature Overview.
+
+### Setting up a supersaw
+
+<Steps>
+
+1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
+2. Select synth by pressing :key[Synth] if not already selected. The synth button illuminates red.
+3. Press :key[Shift + Type Pad] for OSC 1 or 2. Alternatively use the nested menu options by pressing :key[Select] and navigating to ‘TYPE’.
+4. Turning :key[Select] navigates the waveform options. Select SUPERSAW.
+5. Press :key[Shift + Wavetable Pad] for the same oscillator and turn :key[Select] to set the spread. Play some notes on the audition pads while turning to hear the saws move apart.
+6. Press :key[Shift + Pulse Width Pad] and turn :key[Select] to set the number of saws. Leave it at 0 for the full seven.
+7. For an even wider sound, add unison voices with some UNISON STEREO SPREAD, or a little chorus. Patch an LFO or envelope to WAVE-INDEX to make the spread move.
+
+</Steps>
+
+## Complex synth mode <Badge text="c1.4" variant="tip" />
+
+COMPLEX (COMP on 7SEG) is a fourth synth mode, alongside subtractive, ring mod and FM. It is modelled on the west coast "complex oscillator": each of the two oscillators is paired with a modulator of its own that bends or reshapes its wave.
+
+Switching to complex sets both oscillators to SAW and both modulators to FM at a ratio of 1.00
+
+Each oscillator's TYPE is SINE, SQUARE or SAW, and up to three settings change the shape of its wave. Settings that a wave doesn't use are hidden.
+
+- **TIMBRE** (:key[Pulse Width Pad]): Moves where the wave jumps within its cycle, sweeping a set of notches through its harmonics
+- **COLOUR** (:key[Wavetable Pad]): Adds or takes away a smooth harmonic, changing the body of the sound without adding brightness
+- **SHAPE** (:key[Feedback Pad]): Bends the wave between its jumps
+
+Each modulator has a TYPE of OFF, FM, SYNC or RINGMOD, and these settings:
+
+- **RATIO** (:key[Pitch Pad]): the modulator's pitch as a multiple of its oscillator's. 1.00 is the same pitch, 2.00 an octave up and 1.50 a fifth up. Whole-number ratios give harmonic sounds, others give inharmonic, bell-like ones.
+- **Level** (:key[Level Pad]): how strongly the modulator works on its oscillator.
+- **SHAPE** (:key[Feedback Pad]): Same as for oscillators
+
+FM phase modulates the oscillator, adding harmonics as the level rises. SYNC is hard sync: the oscillator restarts at the note's pitch and RATIO sets how fast it runs in between, which gives the classic sync sweep when RATIO is modulated. RINGMOD multiplies the oscillator by a sine at RATIO times its pitch for metallic tones.
+
+The OSCILLATOR SYNC pad isn't used in this mode: set a modulator to SYNC instead.
+
+See [Complex Synth Mode](/features/complex_synth) for the details, with pictures of the waveforms.
+
+## Audio / Inputs as an Oscillator Waveform
+
+{/* aside fig-7.6-5 */}
+
+<div class="gb-aside">
+
+<Figure
+  id="fig-7.6-5"
+  src={fig_fig_7_6_5}
+  alt={"OLED screen: TYPE INL INR INLR"}
+  page={106}
+/>
+
+<div>
+
+In left/right, in right or in left, are automatically available when a physical line in is connected.
+
+</div>
+
+</div>
+
+<div class="gb-aside">
+
+<Figure
+  id="fig-7.6-5-b"
+  src={fig_fig_7_6_5_b}
+  alt={"OLED screen: TYPE INR INLR SAMPLE"}
+  page={106}
+/>
+
+<div>
+
+An audio sample can be used as the oscillator source. A series of sample specific options are available in the sound editor when SAMPLE is selected.
+
+</div>
+
+</div>
+
+<div class="gb-aside">
+
+<Figure
+  id="fig-7.6-5-c"
+  src={fig_fig_7_6_5_c}
+  alt={"OLED screen: TYPE INLR SAMPLE WAVETABLE"}
+  page={106}
+/>
+
+<div>
+
+A wavetable file can be assigned to the oscillator source to create a wavetable synth. The main parameter is the wave position used by the oscillator. Navigation function of the wave is accessed in the oscillator options or via the keyboard shortcut.
+
+</div>
+
+</div>
+
+<div class="gb-aside">
+
+<Figure
+  id="fig-7.6-5-d"
+  src={fig_fig_7_6_5_d}
+  alt={"Diagram: figure from guidebook page 106"}
+  page={106}
+/>
+
+<div>
+
+Wavetable navigation set per Osc. Available when Type is Wavetable.
+
+</div>
+
+</div>
+
+{/* /aside fig-7.6-5 */}
+
+The ability to use a standard audio sample as an oscillator is also possible. While single cycles are also useful here, they are better applied in a wavetable synth.
+
+<StepFocus />
+
+## Using a sample as an oscillator waveform source
+
+<Steps>
+
+1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
+2. Select synth by pressing :key[Synth] if not already selected. The synth button illuminates red.
+3. Press :key[Shift + Type Pad] as quick access shortcut for OSC 1 or 2. Alternatively use the nested menu options by pressing :key[Select] and navigating to ‘TYPE’.
+4. Turning :key[Select] navigates the waveform options. Select SAMPLE.
+5. Use :key[BackUndo] to exit sub-menu and back up a level. A new set of parameters, made available by selecting the SAMPLE option are now accessible.
+6. Select a sample by navigating to ‘FILE BROWSER’ by turning :key[Select].
+7. Pressing :key[Select] while FILE BROWSER is in focus opens the option to browse and select a sample, ‘BOTTOM-TO-TOP’ will appear on the display to indicate the bottom-to-top note range.
+8. Press :key[Select] to enter the sample browser. By default the factory folders for ARTISTS, DRUMS, RECORD, RESAMPLE are available which can be selected by turning and then pressing :key[Select] when the folder is in-focus.
+9. Navigate samples and folders by turning :key[Select]. The sample will audition and an illustration of the sample will be mapped across the grid.
+10. Press :key[Select] to load the sample as the oscillator wave.
+
+</Steps>

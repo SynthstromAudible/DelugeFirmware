@@ -519,7 +519,11 @@ int32_t SevenSegment::encodeText(std::string_view newText, uint8_t* destination,
 			}
 		}
 
-		prevSegment = *segments;
+		// Only the left-aligned dot handling uses this. Right-aligned, a trailing dot leaves segments one past the end
+		// of the output here.
+		if (!alignRight) {
+			prevSegment = *segments;
+		}
 
 		if (alignRight) {
 			readPos--;
@@ -693,7 +697,7 @@ void SevenSegment::setTextVeryBasicA1(char const* text) {
 	PIC::update7SEG(segments);
 }
 
-// Highest error code used, main branch: E455
+// Highest error code used, main branch: E459
 // Highest error code used, fix branch: i041
 
 void SevenSegment::freezeWithError(char const* text) {

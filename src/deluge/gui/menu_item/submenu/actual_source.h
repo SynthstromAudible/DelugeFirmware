@@ -17,6 +17,7 @@
 #pragma once
 #include "gui/ui/sound_editor.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "string.h"
 
 namespace deluge::gui::menu_item::submenu {
@@ -27,6 +28,11 @@ public:
 
 	[[nodiscard]] std::string_view getName() const override { return getNameOrTitle(title); }
 	[[nodiscard]] std::string_view getTitle() const override {
+		// Deliberately says nothing about the keyboard zone. Once any zone has variants, everything
+		// left on this page - type, reverse, repeat, speed, pitch/speed, interpolation - is a setting
+		// for the whole oscillator; the zone-scoped items have moved under VARIANTS. Naming a zone
+		// here would claim a scope the page doesn't have. The zone is named on the Variants screen and
+		// its slot pages instead, which is where editing really is confined to one zone.
 		auto l10nString = title;
 
 		// If we are in the sample oscillator menu and not on the first page,
@@ -41,7 +47,7 @@ public:
 
 	// 7seg Only
 	void drawName() override {
-		if (soundEditor.currentSound->getSynthMode() == SynthMode::FM) {
+		if (synth_mode::hasModulators(soundEditor.currentSound->synthMode)) {
 			char buffer[5];
 			strcpy(buffer, "CAR");
 			intToString(source_id_ + 1, buffer + 3);

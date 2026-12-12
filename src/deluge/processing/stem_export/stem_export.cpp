@@ -30,8 +30,10 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/choke_group.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/note/note_row.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -39,6 +41,7 @@
 #include "processing/engines/audio_engine.h"
 #include "scheduler_api.h"
 #include "storage/audio/audio_file_manager.h"
+#include <array>
 #include <new>
 #include <string.h>
 
@@ -82,7 +85,7 @@ StemExport::StemExport() {
 
 /// starts stem export process which includes setting up UI mode, timer, and preparing
 /// instruments / clips / kit rows for exporting
-void StemExport::startStemExportProcess(StemExportType stemExportType) {
+PLACE_SDRAM_TEXT void StemExport::startStemExportProcess(StemExportType stemExportType) {
 	// in case playback is active when you start stem export, stop it.
 	stopPlayback();
 
@@ -568,6 +571,69 @@ int32_t StemExport::exportClipStems(StemExportType stemExportType) {
 	return totalNumClips;
 }
 
+namespace {
+/// Indexed by choke group number, 1-8; [0] is left unused.
+using RowsPerChokeGroup = std::array<int32_t, deluge::drum::kMaxChokeGroup + 1>;
+
+/// The choke group of a row armed by disarmAllDrumsForStemExport(), or 0 if the row isn't armed or
+/// its drum isn't in CHOKE mode. Every drum carries a chokeGroup, defaulting to 1, but it only
+/// means anything in CHOKE mode: a POLY drum left in group 1 chokes nothing and is cut off by
+/// nothing, so it records on its own.
+uint8_t armedChokeGroupOf(NoteRow* noteRow) {
+	// only SOUND drums are ever armed
+	if (noteRow == nullptr || !noteRow->exportStem) {
+		return 0;
+	}
+	auto* soundDrum = static_cast<SoundDrum*>(noteRow->drum);
+	if (soundDrum->polyphonic != PolyphonyMode::CHOKE || soundDrum->chokeGroup < deluge::drum::kMinChokeGroup
+	    || soundDrum->chokeGroup > deluge::drum::kMaxChokeGroup) {
+		return 0;
+	}
+	return soundDrum->chokeGroup;
+}
+
+RowsPerChokeGroup countArmedRowsPerChokeGroup(InstrumentClip* clip, int32_t totalNumNoteRows) {
+	RowsPerChokeGroup rows{};
+	for (int32_t idxNoteRow = 0; idxNoteRow < totalNumNoteRows; ++idxNoteRow) {
+		uint8_t group = armedChokeGroupOf(clip->noteRows.getElement(idxNoteRow));
+		if (group != 0) {
+			rows[group]++;
+		}
+	}
+	return rows;
+}
+
+/// The choke group this row records together with, or 0 if it records on its own. A group of one
+/// has nothing to choke it, so it records on its own and keeps its drum's name.
+uint8_t sharedChokeGroupOf(NoteRow* noteRow, const RowsPerChokeGroup& rowsPerGroup) {
+	uint8_t group = armedChokeGroupOf(noteRow);
+	return rowsPerGroup[group] > 1 ? group : 0;
+}
+
+void setChokeGroupMuted(InstrumentClip* clip, int32_t totalNumNoteRows, uint8_t group, bool muted) {
+	for (int32_t idxNoteRow = 0; idxNoteRow < totalNumNoteRows; ++idxNoteRow) {
+		NoteRow* thisNoteRow = clip->noteRows.getElement(idxNoteRow);
+		if (armedChokeGroupOf(thisNoteRow) == group) {
+			thisNoteRow->muted = muted;
+		}
+	}
+}
+
+/// a group's stem runs until the longest of its rows has played through
+int32_t chokeGroupLoopLength(InstrumentClip* clip, int32_t totalNumNoteRows, uint8_t group) {
+	int32_t loopLength = 0;
+	for (int32_t idxNoteRow = 0; idxNoteRow < totalNumNoteRows; ++idxNoteRow) {
+		NoteRow* thisNoteRow = clip->noteRows.getElement(idxNoteRow);
+		if (armedChokeGroupOf(thisNoteRow) == group) {
+			int32_t rowLoopLength =
+			    thisNoteRow->loopLengthIfIndependent != 0 ? thisNoteRow->loopLengthIfIndependent : clip->loopLength;
+			loopLength = std::max(loopLength, rowLoopLength);
+		}
+	}
+	return loopLength;
+}
+} // namespace
+
 /// disarms and prepares all the drums so that they can be exported
 int32_t StemExport::disarmAllDrumsForStemExport() {
 	// when we begin stem export, we haven't exported any drums yet, so initialize these variables
@@ -605,6 +671,13 @@ int32_t StemExport::disarmAllDrumsForStemExport() {
 				thisNoteRow->muted = true;
 			}
 		}
+
+		// the drums of a choke group record together, so a group is one stem however many rows it has
+		for (int32_t rows : countArmedRowsPerChokeGroup(clip, totalNumNoteRows)) {
+			if (rows > 1) {
+				totalNumStemsToExport -= rows - 1;
+			}
+		}
 	}
 
 	return totalNumNoteRows;
@@ -623,6 +696,8 @@ void StemExport::restoreAllDrumMutes(int32_t totalNumNoteRows) {
 }
 
 /// iterates through all drums, arming one drum at a time for recording
+/// drums that share a choke group are armed and recorded together instead, so that they cut each
+/// other off in the stem the way they do when the song plays
 /// simulates the button combo action of pressing record + play twice to enable resample
 /// and stop recording at the end of the arrangement
 int32_t StemExport::exportDrumStems(StemExportType stemExportType) {
@@ -636,13 +711,25 @@ int32_t StemExport::exportDrumStems(StemExportType stemExportType) {
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		Output* output = clip->output;
 		OutputType outputType = output->type;
+		RowsPerChokeGroup rowsPerGroup = countArmedRowsPerChokeGroup(clip, totalNumNoteRows);
+		std::array<bool, deluge::drum::kMaxChokeGroup + 1> groupExported{};
 		for (int32_t idxNoteRow = totalNumNoteRows - 1; idxNoteRow >= 0; --idxNoteRow) {
 			NoteRow* thisNoteRow = clip->noteRows.getElement(idxNoteRow);
-			if (thisNoteRow != nullptr) {
+			// 0 when this drum records on its own
+			uint8_t chokeGroup = sharedChokeGroupOf(thisNoteRow, rowsPerGroup);
+			// a group records once, at its first row, and its other rows are already in that stem
+			bool exportedWithItsGroup = chokeGroup != 0 && groupExported[chokeGroup];
+			if (thisNoteRow != nullptr && !exportedWithItsGroup) {
 				clip->activeIfNoSolo = true; // unmute clip
 
 				// set the loop length that the drum stem export should be stopped at
-				if (thisNoteRow->loopLengthIfIndependent != 0) {
+				if (chokeGroup != 0) {
+					// the rest of the group records along with this row
+					setChokeGroupMuted(clip, totalNumNoteRows, chokeGroup, false);
+					groupExported[chokeGroup] = true;
+					loopLengthToStopStemExport = chokeGroupLoopLength(clip, totalNumNoteRows, chokeGroup);
+				}
+				else if (thisNoteRow->loopLengthIfIndependent != 0) {
 					loopLengthToStopStemExport = thisNoteRow->loopLengthIfIndependent;
 				}
 				else {
@@ -650,8 +737,10 @@ int32_t StemExport::exportDrumStems(StemExportType stemExportType) {
 				}
 				getLoopEndPointInSamplesForAudioFile(loopLengthToStopStemExport);
 
+				// a group's stem is named after the group rather than any one of its drums
+				SoundDrum* drum = chokeGroup != 0 ? nullptr : (SoundDrum*)thisNoteRow->drum;
 				bool started = startCurrentStemExport(stemExportType, output, thisNoteRow->muted, idxNoteRow,
-				                                      thisNoteRow->exportStem, (SoundDrum*)thisNoteRow->drum);
+				                                      thisNoteRow->exportStem, drum, chokeGroup);
 
 				if (!started) {
 					// the export may have been aborted rather than this stem simply being skipped
@@ -675,6 +764,11 @@ int32_t StemExport::exportDrumStems(StemExportType stemExportType) {
 				});
 
 				finishCurrentStemExport(stemExportType, thisNoteRow->muted);
+
+				if (chokeGroup != 0) {
+					// mute the rest of the group again so it isn't heard in the stems that follow
+					setChokeGroupMuted(clip, totalNumNoteRows, chokeGroup, true);
+				}
 			}
 			// in the event that stem exporting is cancelled while iterating through drums
 			// break out of the loop
@@ -693,7 +787,7 @@ int32_t StemExport::exportDrumStems(StemExportType stemExportType) {
 }
 
 bool StemExport::startCurrentStemExport(StemExportType stemExportType, Output* output, bool& muteState,
-                                        int32_t indexNumber, bool exportStem, SoundDrum* drum) {
+                                        int32_t indexNumber, bool exportStem, SoundDrum* drum, uint8_t chokeGroup) {
 	updateScrollPosition(stemExportType, indexNumber + 1);
 
 	// exclude empty clips / outputs, muted outputs (arranger), MIDI and CV outputs
@@ -714,7 +808,7 @@ bool StemExport::startCurrentStemExport(StemExportType stemExportType, Output* o
 	uiNeedsRendering(getCurrentUI());
 
 	// set wav file name for stem to be exported
-	if (!setWavFileNameForStemExport(stemExportType, output, indexNumber, drum)) {
+	if (!setWavFileNameForStemExport(stemExportType, output, indexNumber, drum, chokeGroup)) {
 		abortStemExportProcess(deluge::l10n::String::STRING_FOR_STEM_NAME_TOO_LONG);
 		return false;
 	}
@@ -1087,9 +1181,10 @@ constexpr int32_t kMaxStemFileNameChars = FF_MAX_LFN;
 /// example: /SYNTH_TRACK_BASS SYNTH_TEMPO_ROOT NOTE-SCALE_00000.WAV
 /// example: /MIXDOWN_TEMPO_ROOT NOTE-SCALE.WAV
 /// example: /KIT_DRUM_808 KIT_SNARE_ROOT NOTE_SCALE_00000.WAV
+/// example: /KIT_DRUM_808 KIT_ChokeGroup1_ROOT NOTE_SCALE_00000.WAV
 /// this wavFileName is then concatenate to the filePath name to export the WAV file
 bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Output* output, int32_t fileNumber,
-                                             SoundDrum* drum) {
+                                             SoundDrum* drum, uint8_t chokeGroup) {
 	// wavFileNameForStemExport = "/"
 	Error error = wavFileNameForStemExport.set("/");
 	if (error != Error::NONE) {
@@ -1142,9 +1237,13 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	int32_t tempo = std::round(playbackHandler.calculateBPMForDisplay());
 
 	// get song root note
-	char noteName[5];
+	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->key.rootNote, noteName, &isNatural);
+	noteCodeToString(currentSong->key.rootNote, noteName, &isNatural, true, useSharpsForNoteNames());
+	// if the note is a flat, replace the flat character with 'b'
+	if (static_cast<uint8_t>(noteName[1]) == FLAT_CHAR) {
+		noteName[1] = 'b';
+	}
 
 	// get song scale
 	const char* scaleName = getScaleName(currentSong->getCurrentScale());
@@ -1155,6 +1254,11 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	// wavFileNameForStemExport = /StemExportType_tempo_noteName-scaleName.WAV
 	if (stemExportType == StemExportType::MIXDOWN) {
 		length = snprintf(fileName, sizeof(fileName), "%s_%dBPM_%s-%s.WAV", exportType, tempo, noteName, scaleName);
+	}
+	// wavFileNameForStemExport = /OutputType_StemExportType_OutputName_ChokeGroupN_tempo_noteName-scaleName_###.WAV
+	else if (stemExportType == StemExportType::DRUM && chokeGroup != 0) {
+		length = snprintf(fileName, sizeof(fileName), "%s_%s_%s_ChokeGroup%d_%dBPM_%s-%s_%03d.WAV", outputType,
+		                  exportType, outputName, chokeGroup, tempo, noteName, scaleName, fileNumber);
 	}
 	// wavFileNameForStemExport = /OutputType_StemExportType_OutputName_DrumName_tempo_noteName-scaleName_###.WAV
 	else if (stemExportType == StemExportType::DRUM) {

@@ -58,6 +58,9 @@ void GranularProcessor::processGrainFX(std::span<StereoSample> buffer, int32_t g
 			setWrapsToShutdown();
 		}
 		setupGrainFX(grainRate, grainMix, grainDensity, pitchRandomness, postFXVolume, tempoBPM);
+		// processOneGrainSample() wraps the index to 0 before using it
+		uint32_t startIndex = (bufferWriteIndex >= kModFXGrainBufferSize) ? 0 : bufferWriteIndex;
+		samplesUntilGrain = (_grainRate - (int32_t)(startIndex % _grainRate)) % _grainRate;
 		int i = 0;
 		for (StereoSample& sample : buffer) {
 			StereoSample grainWet = processOneGrainSample(sample);
@@ -131,9 +134,13 @@ StereoSample GranularProcessor::processOneGrainSample(StereoSample currentSample
 	if (bufferWriteIndex >= kModFXGrainBufferSize) {
 		bufferWriteIndex = 0;
 		wrapsToShutdown -= 1;
+		samplesUntilGrain = 0;
 	}
 	int32_t writeIndex = bufferWriteIndex; // % kModFXGrainBufferSize
-	if (bufferFull && bufferWriteIndex % _grainRate == 0) [[unlikely]] {
+	// Same as bufferWriteIndex % _grainRate == 0
+	bool grainDue = (samplesUntilGrain == 0);
+	samplesUntilGrain = (grainDue ? _grainRate : samplesUntilGrain) - 1;
+	if (bufferFull && grainDue) [[unlikely]] {
 		setupGrainsIfNeeded(writeIndex);
 	}
 

@@ -24,6 +24,8 @@
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 DxSyxBrowser::DxSyxBrowser() {
 	fileIcon = deluge::hid::display::OLED::waveIcon;
 	title = "DX7 syx files";
@@ -124,3 +126,5 @@ void DxSyxBrowser::enterKeyPress() {
 }
 
 DxSyxBrowser dxBrowser{};
+
+} // namespace deluge::gui

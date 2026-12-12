@@ -18,6 +18,7 @@
 #include "gui/ui/slicer.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "gui/context_menu/sample_browser/slice_region.h"
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/views/instrument_clip_view.h"
@@ -50,9 +51,15 @@
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 Slicer slicer{};
 
+} // namespace deluge::gui
+
 namespace params = deluge::modulation::params;
+
+namespace deluge::gui {
 
 void Slicer::focusRegained() {
 
@@ -107,13 +114,13 @@ bool Slicer::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
 
 	if (slicerMode == SLICER_MODE_REGION) {
-		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 		waveformRenderer.renderFullScreen(waveformBasicNavigator.sample, waveformBasicNavigator.xScroll,
 		                                  waveformBasicNavigator.xZoom, image, &waveformBasicNavigator.renderData);
 	}
 	else if (slicerMode == SLICER_MODE_MANUAL) {
 
-		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+		// renderFullScreen() returns early, without drawing, if it can't get the waveform yet (e.g. the card's busy)
+		RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		waveformRenderer.renderFullScreen(waveformBasicNavigator.sample, waveformBasicNavigator.xScroll,
 		                                  waveformBasicNavigator.xZoom, myImage, &waveformBasicNavigator.renderData);
 
@@ -156,6 +163,7 @@ bool Slicer::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 
 const uint8_t zeroes[] = {0, 0, 0, 0, 0, 0, 0, 0};
 
+// must have both a current kit and a first drum
 void Slicer::graphicsRoutine() {
 
 	int32_t newTickSquare = 255;
@@ -164,8 +172,17 @@ void Slicer::graphicsRoutine() {
 
 	MultisampleRange* range;
 	Kit* kit = getCurrentKit();
-	SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+	if (kit == nullptr) {
+		FREEZE_WITH_ERROR("E459");
+		return;
+	}
+	auto drum = static_cast<SoundDrum*>(kit->firstDrum);
+	if (drum == nullptr) {
+		FREEZE_WITH_ERROR("E459");
+		return;
+	}
 
+	// I think this is always gonna be true? Dunno if there's some non kit non drum way to get here
 	if (getCurrentClip()->type == ClipType::INSTRUMENT && drum->hasActiveVoices()) {
 		range = (MultisampleRange*)drum->sources[0].getOrCreateFirstRange();
 
@@ -379,12 +396,20 @@ ActionResult Slicer::buttonAction(deluge::hid::Button b, bool on, bool inCardRou
 			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 		}
 		if (slicerMode == SLICER_MODE_REGION) {
-			doSlice();
+			// A file with a loop region, as the Deluge's own recordings have, gets asked whether to slice just that
+			auto& menu = deluge::gui::context_menu::sample_browser::sliceRegion;
+			if (hasLoopRegion(waveformBasicNavigator.sample) && menu.setupAndCheckAvailability()) {
+				display->setNextTransitionDirection(1);
+				openUI(&menu);
+			}
+			else {
+				doSlice(false);
+			}
 		}
 		else {
 			getCurrentKit()->firstDrum->killAllVoices(); // stop
 			numClips = numManualSlice;
-			doSlice();
+			doSlice(false);
 			Kit* kit = getCurrentKit();
 			for (int32_t i = 0; i < numManualSlice; i++) {
 				Drum* drum = kit->getDrumFromIndex(i);
@@ -431,7 +456,7 @@ ActionResult Slicer::buttonAction(deluge::hid::Button b, bool on, bool inCardRou
 
 void Slicer::stopAnyPreviewing() {
 	Kit* kit = getCurrentKit();
-	SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+	SoundDrum* drum = &static_cast<SoundDrum&>(*kit->firstDrum);
 	drum->killAllVoices();
 	if (drum->sources[0].ranges.getNumElements()) {
 		MultisampleRange* range = (MultisampleRange*)drum->sources[0].ranges.getElement(0);
@@ -441,7 +466,7 @@ void Slicer::stopAnyPreviewing() {
 void Slicer::preview(int64_t startPoint, int64_t endPoint, int32_t transpose, int32_t on) {
 	if (on) {
 		Kit* kit = getCurrentKit();
-		SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+		SoundDrum* drum = &static_cast<SoundDrum&>(*kit->firstDrum);
 
 		char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithThreeMainThings* modelStack = soundEditor.getCurrentModelStack(modelStackMemory);
@@ -504,7 +529,7 @@ ActionResult Slicer::padAction(int32_t x, int32_t y, int32_t on) {
 			SamplePlaybackGuide* guide = nullptr;
 			MultisampleRange* range;
 			Kit* kit = getCurrentKit();
-			SoundDrum* drum = (SoundDrum*)kit->firstDrum;
+			SoundDrum* drum = &static_cast<SoundDrum&>(*kit->firstDrum);
 
 			if (getCurrentClip()->type == ClipType::INSTRUMENT && drum->hasActiveVoices()) {
 				auto valid_voices_view = drum->voices() | std::views::filter([&](const Sound::ActiveVoice& voice) {
@@ -567,7 +592,15 @@ ActionResult Slicer::padAction(int32_t x, int32_t y, int32_t on) {
 	return sampleBrowser.padAction(x, y, on);
 }
 
-void Slicer::doSlice() {
+// Whether the file has a usable loop region, as the Deluge's own recordings do (they pad the loop with a little audio
+// before and after). The same sanity checks as SampleHolderForClip::sampleBeenSet() when it takes the loop points as an
+// audio clip's start and end.
+bool Slicer::hasLoopRegion(Sample* sample) {
+	return sample && sample->fileLoopEndSamples && sample->fileLoopEndSamples <= sample->lengthInSamples
+	       && sample->fileLoopStartSamples < sample->fileLoopEndSamples;
+}
+
+bool Slicer::doSlice(bool loopRegionOnly) {
 
 	AudioEngine::stopAnyPreviewing();
 
@@ -575,7 +608,7 @@ void Slicer::doSlice() {
 	if (error != Error::NONE) {
 getOut:
 		display->displayError(error);
-		return;
+		return false;
 	}
 
 	Kit* kit = getCurrentKit();
@@ -586,6 +619,12 @@ getOut:
 	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
 		soundEditor.currentSound->killAllVoices();
 		soundEditor.currentSource->setOscType(OscType::SAMPLE);
+	}
+
+	// This drum is about to become the first slice. Any round-robin variants it had would otherwise stay, and
+	// it would alternate between its slice and them.
+	if (soundEditor.currentSource->hasMultisampleRanges() && soundEditor.currentMultiRange != nullptr) {
+		static_cast<MultisampleRange*>(soundEditor.currentMultiRange)->clearAllAlternates(*soundEditor.currentSound);
 	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -615,17 +654,24 @@ getOut:
 
 		Sample* sample = (Sample*)firstRange->sampleHolder.audioFile;
 
-		uint32_t lengthInSamples = sample->lengthInSamples;
+		// Cut just the loop region if asked, so the slices fall on its beats, or else the whole file
+		bool useLoopRegion = loopRegionOnly && hasLoopRegion(sample);
+		uint32_t regionStart = useLoopRegion ? sample->fileLoopStartSamples : 0;
+		uint32_t regionEnd = useLoopRegion ? sample->fileLoopEndSamples : sample->lengthInSamples;
+		uint32_t regionLength = regionEnd - regionStart;
 
-		uint32_t lengthSamplesPerSlice = lengthInSamples / numClips;
+		uint32_t lengthSamplesPerSlice = regionLength / numClips;
 		uint32_t lengthMSPerSlice = lengthSamplesPerSlice * 1000 / sample->sampleRate;
 
 		bool doEnvelopes =
 		    (lengthMSPerSlice >= 90); // Only do fades in and out if we've got at least 100ms to play with
 
-		firstRange->sampleHolder.startPos = 0;
-		uint32_t nextDrumStart = lengthInSamples / numClips;
+		firstRange->sampleHolder.startPos = regionStart;
+		uint32_t nextDrumStart = regionStart + regionLength / numClips;
 		firstRange->sampleHolder.endPos = nextDrumStart;
+		// Picking the file set its loop markers already so clear them
+		firstRange->sampleHolder.loopStartPos = 0;
+		firstRange->sampleHolder.loopEndPos = 0;
 
 		firstDrum->sources[0].repeatMode =
 		    (lengthMSPerSlice < 2002) ? SampleRepeatMode::ONCE : FlashStorage::defaultSliceMode;
@@ -684,7 +730,7 @@ ramError2:
 			newDrum->setupAsSample(&paramManager);
 
 			range->sampleHolder.startPos = nextDrumStart;
-			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / numClips;
+			nextDrumStart = regionStart + (uint64_t)regionLength * (i + 1) / numClips;
 			range->sampleHolder.endPos = nextDrumStart;
 
 			newDrum->sources[0].repeatMode =
@@ -721,4 +767,7 @@ ramError2:
 	display->setNextTransitionDirection(-1);
 	sampleBrowser.exitAndNeverDeleteDrum();
 	uiNeedsRendering(&instrumentClipView);
+	return true;
 }
+
+} // namespace deluge::gui

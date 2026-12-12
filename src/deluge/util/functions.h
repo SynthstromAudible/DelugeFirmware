@@ -34,9 +34,12 @@
 #include <cstring>
 #include <string>
 
+namespace deluge::gui {
 class UI;
-
-extern UI* getCurrentUI();
+UI* getCurrentUI();
+} // namespace deluge::gui
+using deluge::gui::getCurrentUI;
+using deluge::gui::UI;
 
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];
@@ -117,6 +120,19 @@ template <uint8_t lshift>
 
 [[gnu::always_inline]] constexpr uint16_t charsToIntegerConstant(char a, char b) {
 	return (static_cast<uint16_t>(a)) | (static_cast<uint16_t>(b) << 8);
+}
+
+/// A string's first four characters as one number, which a switch compares with charsToIntegerConstant()'s. They're
+/// copied out, as the string needn't be aligned for a 32-bit read.
+[[gnu::always_inline]] inline uint32_t firstFourChars(char const* string) {
+	uint32_t chars = 0;
+	std::memcpy(&chars, string, sizeof(chars));
+	return chars;
+}
+
+/// Whether a value read from a file begins "0x", as a hex number does.
+[[gnu::always_inline]] inline bool startsHex(char const* chars) {
+	return std::memcmp(chars, "0x", 2) == 0;
 }
 /**
  * replace single asterix with a single digit
@@ -378,22 +394,35 @@ inline RGB drawSquare(const RGB& squareColour, int32_t intensity, const RGB& squ
 }
 
 int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from);
-void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot = nullptr,
-                      bool appendOctaveNo = true);
+/// Fits noteCodeToString() output for any int32_t note code (e.g. "A#-178956973"). Transposition isn't clamped, so
+/// note codes can reach octaves needing more than one digit.
+constexpr size_t kNoteCodeStringBufferSize = 13;
+/// Pass useSharpsForNoteNames() (model/song/note_spelling.h) for useSharps to follow the song key. Nothing is
+/// defaulted, so that no caller gets a spelling it didn't choose.
+void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot, bool appendOctaveNo,
+                      bool useSharps);
 void concatenateLines(const char* lines[], size_t numLines, char* resultString);
 double ConvertFromIeeeExtended(unsigned char* bytes /* LCN */);
 int32_t divide_round_negative(int32_t dividend, int32_t divisor);
 
 [[gnu::always_inline]] inline uint32_t swapEndianness32(uint32_t input) {
+#if defined(__arm__)
 	int32_t out;
 	asm("rev %0, %1" : "=r"(out) : "r"(input));
 	return out;
+#else
+	return __builtin_bswap32(input);
+#endif
 }
 
 [[gnu::always_inline]] inline uint32_t swapEndianness2x16(uint32_t input) {
+#if defined(__arm__)
 	int32_t out;
 	asm("rev16 %0, %1" : "=r"(out) : "r"(input));
 	return out;
+#else
+	return ((input & 0xFF00FF00U) >> 8) | ((input & 0x00FF00FFU) << 8);
+#endif
 }
 
 [[gnu::always_inline]] inline int32_t getMagnitudeOld(uint32_t input) {

@@ -21,6 +21,8 @@
 
 // namespace deluge::gui::views::automation {
 
+namespace deluge::gui {
+
 class AutomationEditorLayout {
 public:
 	AutomationEditorLayout() = default;
@@ -51,12 +53,9 @@ protected:
 	}
 
 	// interpolation
-	inline void initInterpolation() { automationView.initInterpolation(); }
 	inline void resetInterpolationShortcutBlinking() { automationView.resetInterpolationShortcutBlinking(); }
 	inline void blinkInterpolationShortcut() { automationView.blinkInterpolationShortcut(); }
 	inline bool& getInterpolation() { return automationView.interpolation; }
-	inline bool& getInterpolationBefore() { return automationView.interpolationBefore; }
-	inline bool& getInterpolationAfter() { return automationView.interpolationAfter; }
 
 	// pad selection mode
 	inline bool& getPadSelectionOn() { return automationView.padSelectionOn; }
@@ -90,5 +89,9 @@ protected:
 		return automationView.getModelStackWithParamForClip(modelStack, clip, paramID, paramKind);
 	}
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayout;
 
 // }; // namespace deluge::gui::views::automation

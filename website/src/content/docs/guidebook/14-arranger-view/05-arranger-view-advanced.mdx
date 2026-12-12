@@ -1,0 +1,121 @@
+---
+title: "14.5 Arranger View - Advanced"
+description: "Arranger view is a powerful persona and view within Deluge."
+sidebar:
+  order: 4
+guidebook:
+  section: "14.5"
+  chapter: 14
+  pdfPages: [196, 197, 198]
+  printedPages: [190, 191, 192]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+Arranger view is a powerful persona and view within Deluge. Understanding the basics is important to get started. More advanced functions also exist to integrate tightly with session view and align common functions such as song and clip playback.
+
+<StepFocus />
+
+## Opening clips in arranger directly from session view
+
+<Steps>
+
+1. Select session view :key[Song], button is lit solid blue.
+2. Press & hold :key[Pad], the clip row to drag to arranger + press :key[Song].
+3. The view will switch to arranger.
+4. While still holding the :key[Pad] in arranger view, :key[Turn Horizontal] to locate the position to a column across the instrument row.
+5. Release :key[Pad] to drop the clip instance in the arranger grid.
+
+</Steps>
+
+## Opening clips in session view directly from arranger
+
+<Steps>
+
+1. Select arranger view :key[Song], :key[Song]. Button flashes blue.
+2. Press & hold :key[Pad], the clip instance to drag to session view + press :key[Song]. The typical use would be to drag over a white clip, which by default doesn't exist in session view.
+3. The view will switch to session view.
+4. While still holding the :key[Pad] in session view, :key[Turn Vertical] to locate the position within the clip rows.
+5. Release :key[Pad] to drop the clip into the song grid row position.
+6. Once in session view, the clip will change from white to an assigned section and its associated colour. This colour will now be reflected in the clip instance in arrangement view.
+
+</Steps>
+
+## Synchronising playback between views
+
+<Steps>
+
+1. In arranger view:
+   1. Press the dimly lit :key[Pad] clip ‘tail’, not the left most bright pad, which will switch to clip view.
+   2. Pressing :key[Play] after entering clip view this way will start playback in the arranger from the beginning of this clip instance.
+2. In arranger view:
+   1. Press :key[Play] to play back the arrangement.
+   2. Switch to session view :key[Song], button lit solid blue.
+   3. The pads will be lit slightly dim while arranger controls the transport playback.
+   4. Control can be regained within the session mode. Sections and clips can be triggered in session mode which override the arranger.
+3. In session view:
+   1. Press :key[Play].
+   2. Press :key[Song] which will switch to the arranger view.
+   3. :key[Turn Horizontal] to set the playback start position in the arranger view.
+   4. Press & hold :key[Horizontal + Play] to start arranger playback from the new position once the song loop completes.
+
+</Steps>
+
+<span id="playing-from-the-scroll-position"></span>
+
+With playback stopped, :key[Play] starts the arrangement from the beginning and :key[Horizontal + Play] starts it from the current scroll position, the left edge of the screen.
+
+Two things swap these round, so that :key[Play] on its own starts from where you're looking and :key[Horizontal + Play] starts from the beginning <Badge text="c1.2" variant="tip" />:
+
+- Turning on `SETTINGS > COMMUNITY FEATURES > ALTERNATIVE PLAYBACK START BEHAVIOUR` (`STAR` on 7SEG), which works in every view.
+- Having cross screen auto scroll on in arranger view.
+
+See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for every combination.
+
+## Clip rendering <Badge text="c1.2" variant="tip" />
+
+Clip instances are drawn so that you can read their shape at a glance.
+
+- The **head**, the first pad of an instance, is lit brightly in the clip's colour.
+- **Loop points**, the pads where the clip starts again when the instance is longer than the clip, are lit dimly in the clip's colour.
+- The **tail**, the pads in between, is lit dimly in a paler version of the clip's colour.
+
+White (arranger-only) clip instances follow the same pattern in white, with a dimmer tail instead of a paler one.
+
+## Starting from a held clip pad <Badge text="c1.3" variant="tip" />
+
+To hear the arrangement from a particular point, hold a pad of a clip instance there and press :key[Play]. Playback starts from the pad you're holding, whatever the playback start settings are. If the arrangement is already playing, it restarts from that pad.
+
+See [Added ability to Start / Restart Playback from Specific Clip Pad in Arranger View](/features/community_features#330---added-ability-to-start--restart-playback-from-specific-clip-pad-in-arranger-view) and [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for the details.
+
+## Tempo automation <Badge text="c1.2" variant="tip" />
+
+The song tempo can be automated in the arrangement, for a tempo change between sections, a slow-down at the end or a gradual build.
+
+<Steps>
+
+1. In arranger view, press :key[Record] and then :key[Play] to start recording into the arrangement.
+2. :key[Turn Tempo] (or :key[Press Turn Tempo] for the other step size) as the arrangement plays. The tempo changes are recorded where they happen.
+3. Press :key[Play] to stop.
+
+</Steps>
+
+You can also set the tempo at a specific point without recording <Badge text="c1.3" variant="tip" />. Hold the pad of a clip instance at that point and :key[Turn Tempo]. The first turn shows the tempo at that position; turning again changes it from there up to the next tempo change. This doesn't work while the Deluge is following an external clock.
+
+To remove all tempo automation from the song, press :key[Shift + Tempo].
+
+## Inserting and deleting time with automation <Badge text="c1.3" variant="tip" />
+
+When you insert or delete time with :key[Shift + Turn Horizontal] (see [Inserting or deleting time slots in arranger](/guidebook/14-arranger-view/03-arranger-view-basics#inserting-or-deleting-time-slots-in-arranger)), the song's arrangement automation moves with the clip instances, including tempo automation and the song-level effects. Time is inserted or deleted at the left edge of the screen, and you can't do it while the arrangement is playing.
+
+:::note[See also]
+
+- [Changing a tracks preset when in arranger view](/guidebook/03-clips/04-presets#changing-a-tracks-preset-when-in-arranger-view): 3.4 Presets
+
+:::

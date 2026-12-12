@@ -1,5 +1,7 @@
 from dmui.dsl import Menu
 
+from . import round_robin
+
 _available_txt = 'Oscillator has its type set to <string-for name="STRING_FOR_SAMPLE">SAMPLE</string-for>'
 
 sync = Menu(
@@ -39,6 +41,7 @@ for i in range(2):
             "oscillator/file_browser.md",
             name="STRING_FOR_FILE_BROWSER",
         ),
+        round_robin.build(i),
         Menu(
             "sample::Transpose",
             f"source{i}TransposeMenu",
@@ -99,6 +102,15 @@ for i in range(2):
             "oscillator/sample/repeat.md",
             name="STRING_FOR_REPEAT_MODE",
             title="STRING_FOR_SAMP_REPEAT_MENU_TITLE",
+            available_when=_available_txt,
+        ),
+        Menu(
+            "sample::LoopCrossfade",
+            f"sample{i}LoopCrossfadeMenu",
+            ["{name}", "{title}", f"{i}"],
+            "oscillator/sample/loop_crossfade.md",
+            name="STRING_FOR_LOOP_CROSSFADE",
+            title="STRING_FOR_SAMP_LOOP_XFADE_MENU_TITLE",
             available_when=_available_txt,
         ),
         Menu(

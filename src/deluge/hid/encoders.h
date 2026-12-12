@@ -19,6 +19,7 @@
 
 #include "OSLikeStuff/scheduler_api.h"
 #include "hid/encoder_acceleration.h"
+#include "hid/encoder_quadrature.h"
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -31,8 +32,15 @@ namespace deluge::hid::encoders {
 /// reversal needs two (the pending edge is retraced before reverse edges confirm).
 /// Partial reverse travel cancels on returning to the detent, without undoing the
 /// reported click or discarding forward progress.
+///
+/// These thresholds only line up with the physical clicks if the decoder starts at the
+/// detent's resting pin state; see initializeDecoderAtBoot().
 class DetentedEncoder {
 public:
+	/// Black encoders rest in a detent with both contacts open (A and B pulled high), as 1.x assumed.
+	static constexpr bool kRestA = true;
+	static constexpr bool kRestB = true;
+
 	DetentedEncoder() = default;
 	DetentedEncoder(const DetentedEncoder&) = delete;
 	DetentedEncoder& operator=(const DetentedEncoder&) = delete;
@@ -72,6 +80,20 @@ private:
 	std::atomic_int32_t pos = 0;  ///< Written by the IRQ (apply_edges), drained by the encoder task.
 };
 
+/// Sets a decoder's starting state at boot from the pins as read then.
+/// Detented encoders ignore that read and start from their resting state: DetentedEncoder counts clicks from the
+/// starting state, so a read that catches contact bounce or an unsettled input would leave every click out of step
+/// until the next reboot, making the first click after each reversal do nothing. Continuous encoders have no resting
+/// state, so they start from the pins as read.
+inline void initializeDecoderAtBoot(QuadratureDecoder& decoder, bool detented, bool pinA, bool pinB) {
+	if (detented) {
+		decoder.initialize(DetentedEncoder::kRestA, DetentedEncoder::kRestB);
+	}
+	else {
+		decoder.initialize(pinA, pinB);
+	}
+}
+
 /// Gold mod encoders (MOD_0, MOD_1) are continuous, and accumulate raw edges for velocity.
 /// Four quadrature edges per cycle, matching 1.x.
 class ContinuousEncoder {
@@ -85,15 +107,39 @@ public:
 	/// True if any ticks are waiting to be consumed.
 	bool pending() const { return pos.load(std::memory_order_relaxed) != 0; }
 
-	/// Returns the accumulated tick count and resets pos to 0.
-	int8_t take() { return pos.exchange(0, std::memory_order_relaxed); }
+	/// Drain accumulated movement, applying any center resistance before acceleration.
+	int8_t take() {
+		int8_t offset = pos.exchange(0, std::memory_order_relaxed);
+		if (hold_at_center_ && offset != 0) {
+			// Spend one physical edge leaving center, before applying acceleration.
+			offset += offset > 0 ? -1 : 1;
+			clearCenterHold();
+		}
+		return offset;
+	}
 
-	/// Returns multiplier for encoder offset
-	double calcNextKnobSpeed(int8_t offset);
+	/// Stop an accelerated turn at a parameter's center on the way across.
+	static constexpr int32_t stopAtCenter(int32_t previous, int32_t target, int32_t center) {
+		if ((previous < center && target > center) || (previous > center && target < center)) {
+			return center;
+		}
+		return target;
+	}
+
+	void holdAtCenter() {
+		hold_at_center_ = true;
+		acceleration_.reset();
+	}
+
+	void clearCenterHold() { hold_at_center_ = false; }
+
+	/// Apply gold-knob acceleration to the drained movement.
+	int32_t scaledOffset(int8_t offset);
 
 private:
 	std::atomic_int8_t pos = 0; ///< Written by the IRQ (apply_edges), drained by the encoder task.
 	EncoderAcceleration acceleration_;
+	bool hold_at_center_ = false;
 };
 
 // ── Named encoder globals ─────────────────────────────────────────────────
@@ -112,12 +158,6 @@ constexpr size_t kNumModEncoders = 2;
 
 DetentedEncoder& functionEncoderAt(size_t i); ///< 0=scrollY 1=scrollX 2=tempo 3=select
 ContinuousEncoder& modEncoderAt(size_t i);    ///< 0=mod0 1=mod1
-
-// ── Shared timestamp ──────────────────────────────────────────────────────
-
-/// Last AudioEngine::audioSampleTimer tick at which we noticed a change on one of the mod encoders.
-/// Defined in encoder_input.cpp; also written by view.cpp.
-extern uint32_t timeModEncoderLastTurned[];
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────
 

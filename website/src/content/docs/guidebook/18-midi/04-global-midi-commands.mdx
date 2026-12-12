@@ -1,0 +1,96 @@
+---
+title: "18.4 Global MIDI Commands"
+description: "The Deluge can be controlled at a system level for example play and stop, using external MIDI commands."
+sidebar:
+  order: 3
+guidebook:
+  section: "18.4"
+  chapter: 18
+  pdfPages: [283, 284]
+  printedPages: [277, 278]
+  firmware: "c1.0.0"
+  communityEquivalent: null
+  mergeStatus: "unreviewed"
+---
+
+import StepFocus from "../../../../components/guidebook/StepFocus.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
+import Figure from "../../../../components/guidebook/Figure.astro"
+import fig_fig_18_4_1 from "../../../../assets/guidebook/figs/18-midi__04-global-midi-commands--1.svg?raw"
+
+<div data-pagefind-filter="source:guidebook" hidden />
+
+The Deluge can be controlled at a system level for example play and stop, using external MIDI commands. Any external controller can be used including a keyboard, pads or a foot controller switch.
+
+To assign a global MIDI command, open [Settings > MIDI > Learn > Commands](/manual/engines/midi_engine#midi-learn).
+
+These are:
+
+    - ‘PLAY’ - play & stop playback. Same as pressing the :key[Play] button.
+    - ‘RESTART’ - restart playback. If already playing will restart from the beginning. Same as pressing the :key[Horizontal + Play] buttons.
+    - ‘RECORD’ - Same as pressing :key[Record] button.
+    - ‘TAP TEMPO’ - Will count and set tempo based on taps. Equivalent to tapping :key[TapTempo] button.
+    - ‘UNDO’ - backup the last command’s. This is the same as pressing the :key[BackUndo] button.
+    - ‘REDO’ - restate the last command’s. This is the same as pressing the :key[Shift + BackUndo] buttons.
+    - ‘LOOP’ - Will record as a loop. Essentially this will automatically step through the process; 1. Start playback. 2. Begin recording on any clip(s). 3. Finish recording of clip.
+    - ‘LAYERING LOOP’ - Same as loop but overdubs as continuous layers.
+    - ‘FILL’ - Turns fill mode on while the note or CC is held: notes set to fill play and notes set to not fill are skipped. Same as holding :key[SyncScaling] when it is set to fill mode. See [Using the fill option](/guidebook/04-sequencing/07-note-creativity-probability-iteration-dependance#using-the-fill-option).
+
+Notes on other MIDI command use.
+
+The common functions when using external MIDI is to control notes and parameters. Also the global commands can be controlled externally for overall control of deluge and when working with loops.. Other MIDI control functions are also available, for example, Song specific functions:
+
+    - Launching of clips or sections.
+    - Muting / unmuting clip rows on session mode.
+    - Playing one sound in a kit clip.
+    - Playing a synth belonging to a clip.
+
+To learn one of these, hold :key[LearnInput] and the button or pad, and send a note or CC from the controller. To unlearn it, hold the same buttons without sending anything.
+
+- :key[LearnInput + Play] and :key[LearnInput + Record] learn play and record.
+- :key[LearnInput + Launch Pad] in session row view learns launching (muting and unmuting) that clip. In grid view, use the song menu's [MIDI LEARN](/guidebook/18-midi/03-midi-in#song-midi-learn-menu). A section pad learns launching that section in either view.
+- :key[LearnInput + Mute Pad] in a kit clip learns muting and unmuting that row.
+- :key[LearnInput + Audition Pad] learns playing a kit row or a synth (see [Setting up an external keyboard or pads](/guidebook/18-midi/03-midi-in#setting-up-an-external-keyboard-or-pads)).
+
+<StepFocus />
+
+## Setting up an external MIDI foot switch controller
+
+<Steps>
+
+1. Connect the foot switch to the MIDI-in connection of Deluge.
+2. Global commands are ideal for controlling with an external foot controller.
+3. Press :key[Shift + Select] to open the settings menu.
+4. Open `MIDI > Learn`, then turn :key[Select] to ‘COMMANDS’.
+5. With ‘COMMANDS’ in-focus, press :key[Select] to open the global MIDI command menu options.
+6. Choose the option to map to the external switch: example; switch 1 = play / stop, switch 2 = record, switch 3 = undo, switch 4 = redo.
+7. With the option in-focus press :key[Select] and the :key[LearnInput] button will blink indicating it is available for mapping. NONE displays if no MIDI note or channel is currently assigned.
+8. Press & hold :key[LearnInput] and press the associated switch on the external MIDI foot controller.
+9. The display will indicate ‘SET to show the setup is now complete and the switch is mapped to the function.
+10. To unmap the command :key[Turn Select] when the function setting is in-focus or set it to a new input.
+
+</Steps>
+
+<Figure
+  id="fig-18.4-1"
+  src={fig_fig_18_4_1}
+  alt={
+    "Diagram: 1 2 3 4 Play / Stop Record Undo Redo None None Restart Loop None None Tap Layer"
+  }
+  page={278}
+/>
+
+## Program change commands <Badge text="c1.1" variant="tip" />
+
+Global commands can be learnt to a program change message as well as to a note or a CC. Learn it in the same way as in [Setting up an external MIDI foot switch controller](#setting-up-an-external-midi-foot-switch-controller), sending a program change instead of a note. This suits footswitches and controllers that only send program changes.
+
+`FILL` is the one exception: it lasts only as long as the note or CC is held, so it can't be learnt to a program change. Learning a CC works for every command. See [MIDI](/features/community_features#33---midi) for the details.
+
+## Load next song and shift commands <Badge text="c1.3" variant="tip" />
+
+Two more commands are in `SETTINGS > MIDI > COMMANDS`:
+
+- `LOAD NEXT SONG` (`SONG` on 7SEG) loads the next song in the current song's folder, as if you had chosen it in the song browser while playing (see [15.1 Saving & Loading Songs](/guidebook/15-songs-and-files/01-saving-loading-songs)). It only works while the Deluge is playing, and it wraps round to the first song after the last one. Use it to step through a set from a footswitch.
+- `SHIFT` (`SHFT` on 7SEG) acts as the :key[Shift] button. A note on or a CC above 0 presses shift, and a note off or a CC of 0 releases it. It behaves like the physical button, including sticky shift and launching clips straight away.
+
+See [MIDI](/features/community_features#33---midi) for the details.

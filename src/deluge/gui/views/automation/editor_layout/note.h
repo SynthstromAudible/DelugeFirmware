@@ -21,6 +21,8 @@
 
 // namespace deluge::gui::views::automation::editor_layout {
 
+namespace deluge::gui {
+
 class AutomationEditorLayoutNote : public AutomationEditorLayout {
 public:
 	AutomationEditorLayoutNote() = default;
@@ -44,6 +46,7 @@ public:
 	void renderNoteEditorDisplay7SEG(InstrumentClip* clip, OutputType outputType, int32_t knobPosLeft);
 
 private:
+	std::string getSelectedNoteRowName(InstrumentClip* clip, bool isKit);
 	std::string getNoteRowName(NoteRow* noteRow, bool isKit);
 };
 
@@ -52,3 +55,8 @@ private:
 // extern deluge::gui::views::automation::editor_layout::AutomationEditorLayoutNote automationEditorLayoutNote;
 
 extern AutomationEditorLayoutNote automationEditorLayoutNote;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationEditorLayoutNote;
+using deluge::gui::automationEditorLayoutNote;

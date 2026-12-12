@@ -34,6 +34,8 @@ namespace params = deluge::modulation::params;
 
 using namespace deluge::gui;
 
+namespace deluge::gui {
+
 constexpr int32_t kParamNodeWidth = 3;
 
 // VU meter style colours for the automation editor
@@ -86,7 +88,7 @@ const int32_t patchCableMaxPadDisplayValues[kDisplayHeight] = {-97, -65, -33, -1
 // y = 1 ::  17 <  18 <  32
 // y = 0 ::  0  <   0 <  16
 
-PLACE_SDRAM_BSS AutomationEditorLayoutModControllable automationEditorLayoutModControllable{};
+AutomationEditorLayoutModControllable automationEditorLayoutModControllable{};
 
 // gets the length of the clip, renders the pads corresponding to current parameter values set up to the
 // clip length renders the undefined area of the clip that the user can't interact with
@@ -451,7 +453,6 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 bool AutomationEditorLayoutModControllable::toggleAutomationInterpolation() {
 	if (getInterpolation()) {
 		getInterpolation() = false;
-		initInterpolation();
 		resetInterpolationShortcutBlinking();
 
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_INTERPOLATION_DISABLED));
@@ -647,6 +648,7 @@ bool AutomationEditorLayoutModControllable::recordAutomationSinglePadPress(int32
 		instrumentClipView.editPadPresses[i].isActive = true;
 		instrumentClipView.editPadPresses[i].yDisplay = yDisplay;
 		instrumentClipView.editPadPresses[i].xDisplay = xDisplay;
+		instrumentClipView.editPadPresses[i].yNoteOverride.reset();
 		instrumentClipView.numEditPadPresses++;
 		instrumentClipView.numEditPadPressesPerNoteRowOnScreen[yDisplay]++;
 		enterUIMode(UI_MODE_NOTES_PRESSED);
@@ -690,7 +692,7 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 			}
 		}
 
-		uint32_t squareStart = 0;
+		int32_t square_start = 0;
 
 		int32_t xScroll = currentSong->xScroll[getNavSysId()];
 		int32_t xZoom = currentSong->xZoom[getNavSysId()];
@@ -699,25 +701,22 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 		// nodes position
 		if (getMultiPadPressSelected() && (whichModEncoder == 1)) {
 			int32_t squareRightEdge = getPosFromSquare(xDisplay + 1, xScroll, xZoom);
-			squareStart = std::min(effectiveLength, squareRightEdge) - kParamNodeWidth;
+			square_start = std::min(effectiveLength, squareRightEdge) - kParamNodeWidth;
 		}
 		else {
-			squareStart = getPosFromSquare(xDisplay, xScroll, xZoom);
+			square_start = getPosFromSquare(xDisplay, xScroll, xZoom);
 		}
 
-		if (squareStart < effectiveLength) {
+		if (square_start >= 0 && square_start < effectiveLength) {
 
-			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, squareStart);
+			int32_t knob_pos = getAutomationParameterKnobPos(modelStackWithParam, static_cast<uint32_t>(square_start));
 
-			int32_t newKnobPos = calculateAutomationKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knob_pos, offset);
 
-			// use default interpolation settings
-			initInterpolation();
-
-			setAutomationParameterValue(modelStackWithParam, newKnobPos, squareStart, xDisplay, effectiveLength,
+			setAutomationParameterValue(modelStackWithParam, new_knob_pos, square_start, xDisplay, effectiveLength,
 			                            xScroll, xZoom, true);
 
-			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 			// once first or last pad in a multi pad press is adjusted, re-render calculate multi pad
 			// press based on revised start/ending values
@@ -748,13 +747,10 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			int32_t knobPos = getAutomationParameterKnobPos(modelStackWithParam, view.modPos);
 
-			int32_t newKnobPos = calculateAutomationKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
+			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
 			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
-
-			// use default interpolation settings
-			initInterpolation();
+			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
 			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, view.modPos,
 			                                                          view.modLength);
@@ -764,16 +760,16 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 			}
 
 			if (!playbackHandler.isEitherClockActive() || !modelStackWithParam->autoParam->isAutomated()) {
-				int32_t knobPos = newKnobPos + kKnobPosOffset;
-				renderDisplay(knobPos, kNoSelection, true);
-				setAutomationKnobIndicatorLevels(modelStackWithParam, knobPos, knobPos);
+				int32_t knob_pos = new_knob_pos + kKnobPosOffset;
+				renderDisplay(knob_pos, kNoSelection, true);
+				setAutomationKnobIndicatorLevels(modelStackWithParam, knob_pos, knob_pos);
 			}
 
-			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, newKnobPos);
+			view.potentiallyMakeItHarderToTurnKnob(whichModEncoder, modelStackWithParam, new_knob_pos);
 
 			// midi follow and midi feedback enabled
 			// re-send midi cc because learned parameter value has changed
-			view.sendMidiFollowFeedback(modelStackWithParam, newKnobPos);
+			view.sendMidiFollowFeedback(modelStackWithParam, new_knob_pos);
 		}
 	}
 }
@@ -962,15 +958,15 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	// interpolation turned on to fix this, re-create those nodes with their current value with
 	// interpolation off
 
-	getInterpolationBefore() = getAutomationNodeInterpolation(modelStack, squareStart, true);
-	getInterpolationAfter() = getAutomationNodeInterpolation(modelStack, squareStart, false);
+	const RegionInterpolation around{.before = getAutomationNodeInterpolation(modelStack, squareStart, true),
+	                                 .after = getAutomationNodeInterpolation(modelStack, squareStart, false)};
 
 	// create a node to the left with the current interpolation status
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart,
-		                                                 kParamNodeWidth);
+		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart, kParamNodeWidth,
+		                                                 true, around);
 	}
 
 	// create a node to the right with the current interpolation status
@@ -978,17 +974,10 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	if (squareNodeRightStart < effectiveLength) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
 		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeRightStart,
-		                                                 kParamNodeWidth);
+		                                                 kParamNodeWidth, true, around);
 	}
 
-	// reset interpolation to false for the single pad we're changing (so that the nodes around it don't
-	// also change)
-	initInterpolation();
-
-	// called twice because there was a weird bug where for some reason the first call wasn't taking
-	// effect on one pad (and whatever pad it was changed every time)...super weird...calling twice
-	// fixed it...
-	modelStack->autoParam->setValuePossiblyForRegion(newValue, modelStack, squareStart, squareWidth);
+	// the single pad we're changing steps, so that the nodes around it don't also change
 	modelStack->autoParam->setValuePossiblyForRegion(newValue, modelStack, squareStart, squareWidth);
 
 	if (!getOnArrangerView()) {
@@ -1113,9 +1102,6 @@ void AutomationEditorLayoutModControllable::handleAutomationParameterChange(
 		uint32_t squareStart = getPosFromSquare(xDisplay, xScroll, xZoom);
 
 		if (squareStart < effectiveLength) {
-			// use default interpolation settings
-			initInterpolation();
-
 			int32_t newKnobPos = calculateAutomationKnobPosForPadPress(modelStackWithParam, outputType, yDisplay);
 			setAutomationParameterValue(modelStackWithParam, newKnobPos, squareStart, xDisplay, effectiveLength,
 			                            xScroll, xZoom);
@@ -1231,9 +1217,6 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 		// clear existing nodes from long press range
 
-		// reset interpolation settings to default
-		initInterpolation();
-
 		// set value for beginning pad press at the very first node position within that pad
 		setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge, firstPadX,
 		                            effectiveLength, xScroll, xZoom);
@@ -1288,26 +1271,18 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 			// if interpolation is off, values for nodes in between first and second pad will not be set
 			// in a staggered/step fashion
-			if (getInterpolation()) {
-				getInterpolationBefore() = true;
-				getInterpolationAfter() = true;
-			}
+			const RegionInterpolation line{.before = getInterpolation(), .after = getInterpolation()};
 
 			// set value for pads in between
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
 			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, squareStart,
-			                                                          squareWidth);
-			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, squareStart,
-			                                                          squareWidth);
+			                                                          squareWidth, true, line);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
 			}
 		}
-
-		// reset interpolation settings to off
-		initInterpolation();
 
 		// render the multi pad press
 		uiNeedsRendering(getAutomationView());
@@ -1367,15 +1342,6 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 	}
 }
 
-// used to calculate new knobPos when you turn the mod encoders (gold knobs)
-int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForModEncoderTurn(
-    ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos, int32_t offset) {
-
-	params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
-
-	int32_t newKnobPos = view.calculateKnobPosForModEncoderTurn(kind, knobPos, offset);
-
-	return newKnobPos;
-}
+} // namespace deluge::gui
 
 //}; // namespace deluge::gui::views::automation::editor_layout

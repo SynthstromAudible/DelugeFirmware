@@ -21,6 +21,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::osc {
 class Sync final : public Toggle {
@@ -41,7 +42,8 @@ public:
 				if (thisDrum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(thisDrum);
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
-					if (soundDrum->synthMode != SynthMode::FM && soundDrum->sources[0].oscType != OscType::SAMPLE
+					if (synth_mode::allowsOscSync(soundDrum->synthMode)
+					    && soundDrum->sources[0].oscType != OscType::SAMPLE
 					    && soundDrum->sources[1].oscType != OscType::SAMPLE) {
 						soundDrum->oscillatorSync = current_value;
 					}
@@ -55,7 +57,7 @@ public:
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return sound->synthMode != SynthMode::FM && sound->sources[0].oscType != OscType::SAMPLE
+		return synth_mode::allowsOscSync(sound->synthMode) && sound->sources[0].oscType != OscType::SAMPLE
 		       && sound->sources[1].oscType != OscType::SAMPLE;
 	}
 
