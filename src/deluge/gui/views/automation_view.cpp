@@ -1148,8 +1148,13 @@ void AutomationView::displayAutomation(bool padSelected, bool updateDisplay) {
 			if (modelStackWithParam->getTimelineCounter()
 			    == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 
-				bool show_control_value = !padSelected && !padSelectionOn && !isUIModeActive(UI_MODE_NOTES_PRESSED)
-				                          && !playbackHandler.isEitherClockActive();
+				// Callers pass padSelected to redraw too, e.g. returning from clip view, so whether a position is
+				// selected is read here: without one, a stopped clip shows its clip value, which a turn edits.
+				bool position_selected = (padSelectionOn && leftPadSelectedX != kNoSelection) || (view.modLength != 0u);
+				bool show_control_value =
+				    !playbackHandler.isEitherClockActive()
+				    && (!position_selected
+				        || (!padSelected && !padSelectionOn && !isUIModeActive(UI_MODE_NOTES_PRESSED)));
 				int32_t knob_pos = 0;
 				if (show_control_value) {
 					int32_t value = modelStackWithParam->paramCollection->getValueForControl(modelStackWithParam);
