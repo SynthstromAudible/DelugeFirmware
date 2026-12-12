@@ -23,7 +23,6 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
 #include "modulation/arpeggiator.h"
