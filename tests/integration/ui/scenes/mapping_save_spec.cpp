@@ -395,6 +395,17 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		}
 	});
 
+	it("saves an input on the computer's SysEx port as that port", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);
+		input.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_3};
+		f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		f.instrument->midiInput.clear();
+		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
+		expect(saved.has_value()).to_be_true();
+		expect(text(saved->find("inputMidiDevice"), "port")).to_equal(std::string{"upstreamUSB3"});
+	});
+
 	it("saves a synth's input zone and device", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);

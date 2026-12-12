@@ -896,6 +896,21 @@ void leg_sysex_port_replug() {
 	check("SYSEX-PORT-REPLUG", got, {});
 }
 
+// A global command on the computer's SysEx port is saved to flash as that port, and read back to it.
+void leg_flash_port_3() {
+	fresh(nullptr);
+	LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+	play.clear();
+	play.cable = &MIDIDeviceManager::upstreamUSBMIDICable3;
+	std::array<uint8_t, 4> flash{};
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAY, flash.data());
+	play.clear();
+	MIDIDeviceManager::readDeviceReferenceFromFlash(GlobalMIDICommand::PLAY, flash.data());
+	const bool port_3 = play.cable == &MIDIDeviceManager::upstreamUSBMIDICable3;
+	play.clear();
+	check("FLASH-PORT-3", {flash[0], flash[1], static_cast<uint8_t>(port_3)}, {VENDOR_ID_UPSTREAM_USB3, 0, 1});
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -931,7 +946,8 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_sysex_port_mcm,
                                leg_sysex_port_identity,
                                leg_sysex_port_json,
-                               leg_sysex_port_replug};
+                               leg_sysex_port_replug,
+                               leg_flash_port_3};
 
 void run_tick() {
 	switch (g_stage) {
