@@ -414,6 +414,32 @@ void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value
 	ccs[cc] = value;
 }
 
+void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift) {
+	if (shift == 0) {
+		return;
+	}
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	const model_map<OwnerId, OwnerSets> owners = owners_of(song);
+	const auto found = owners.find(owner);
+	if (found == owners.end()) {
+		return;
+	}
+	found->second.each([&](DocParamManager& set) {
+		DocAutoParam* lane = nullptr;
+		if (space == ParamSpace::ENGINE) {
+			lane = set.findEngineParam(id);
+		}
+		else if (space == ParamSpace::MIDI_CC) {
+			const auto cc =
+			    std::ranges::find(set.midi_params, id.value, [](const DocMidiParam& p) { return uint32_t{p.cc}; });
+			lane = cc != set.midi_params.end() ? &cc->param : nullptr;
+		}
+		if (lane != nullptr) {
+			lane->clip_offset = add_saturating(lane->clip_offset, shift);
+		}
+	});
+}
+
 void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	song.baselines.by_owner[owner] = std::move(table);

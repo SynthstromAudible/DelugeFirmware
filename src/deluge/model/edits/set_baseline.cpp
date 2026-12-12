@@ -1,0 +1,98 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "model/edits/set_baseline.h"
+
+#include "model/baselines.h"
+#include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
+#include "project/baselines.h"
+#include "project/song.h"
+
+#include <algorithm>
+#include <limits>
+#include <utility>
+
+namespace deluge::edits {
+
+namespace {
+
+/// @brief Whether @p at names a cable route: an engine id with the depth flag.
+bool is_route(const project::BaselineAddress& at) {
+	return at.space == project::ParamSpace::ENGINE && (at.id.value & plugin::kCableDepthFlag) != 0;
+}
+
+/// @brief The baseline at @p at that @p table, @p at.owner's, holds.
+int32_t baseline_in(const project::DocBaselines& table, const project::BaselineAddress& at) {
+	project::Baselines one;
+	one.by_owner.emplace(at.owner, table);
+	return project::baseline_of(one, at.owner, at.space, at.id);
+}
+
+} // namespace
+
+std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
+	project::Song& model = ctx.model;
+	const int32_t before = project::baseline_of(model.baselines, at_.owner, at_.space, at_.id);
+	std::optional<uint8_t> before_polarity;
+	switch (at_.space) {
+	case project::ParamSpace::ENGINE:
+		if (is_route(at_)) {
+			const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
+			before_polarity = route.polarity;
+			project::set_route_baseline(model, at_.owner, at_.id,
+			                            {.amount = value_, .polarity = polarity_.value_or(route.polarity)});
+		}
+		else {
+			project::set_baseline(model, at_.owner, at_.id, value_);
+		}
+		break;
+	case project::ParamSpace::MIDI_CC:
+		project::set_cc_baseline(model, at_.owner, static_cast<uint8_t>(at_.id.value), value_);
+		break;
+	case project::ParamSpace::EXPRESSION:
+	case project::ParamSpace::ARP:
+		return std::unexpected(Error::UNSPECIFIED); // no baseline: such a lane plays over 0
+	}
+	project::shift_offsets(model, at_.owner, at_.space, at_.id, offset_shift_);
+	model::follow_baselines(ctx.song, at_.owner);
+	// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	return make_inverse<SetBaseline>(at_, before, before_polarity, -offset_shift_);
+}
+
+uint64_t SetBaseline::merge_scope() const noexcept {
+	// The owner's kind and id, the space and the id: an owner id past 2^27 may share a scope with another's
+	constexpr uint64_t kOwnerIdMask = (uint64_t{1} << 27) - 1;
+	return (uint64_t{std::to_underlying(at_.owner.kind)} << 61) | (uint64_t{std::to_underlying(at_.space)} << 59)
+	       | ((uint64_t{at_.owner.id} & kOwnerIdMask) << 32) | uint64_t{at_.id.value};
+}
+
+void SetBaseline::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+                                 const project::DocBaselines& after) {
+	if (owner != at_.owner) {
+		return;
+	}
+	// What this record restores moves as the baseline did; the part an int32 cannot hold shifts every clip offset
+	const int64_t target =
+	    int64_t{value_} + offset_shift_ + int64_t{baseline_in(after, at_)} - baseline_in(before, at_);
+	value_ = static_cast<int32_t>(
+	    std::clamp<int64_t>(target, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+	offset_shift_ = target - value_;
+}
+
+} // namespace deluge::edits

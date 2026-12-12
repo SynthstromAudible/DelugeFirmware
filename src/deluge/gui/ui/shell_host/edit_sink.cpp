@@ -17,10 +17,12 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/control_layer.h"
 #include "model/drum/drum.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/set_baseline.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -48,14 +50,17 @@
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
+#include "project/baseline_address.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
 
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -202,6 +207,51 @@ std::optional<project::ParamAddress> midi_knob_lane(project::ClipAddress clip, c
 	return std::nullopt;
 }
 
+/// @brief The baseline a control of @p address edits, where it edits one (Track Link, control_layer()); else none.
+/// @param address       The lane the control names.
+/// @param region_length The span a mod region covers; 0 for none.
+std::optional<project::BaselineAddress> linked_baseline(const project::ParamAddress& address,
+                                                        int32_t region_length = 0) {
+	if (deluge::model::control_layer(*currentSong, address, {.region_length = region_length})
+	    != deluge::model::ControlLayer::Baseline) {
+		return std::nullopt;
+	}
+	return project::baseline_address_of(currentSong->project, address);
+}
+
+/// @brief Make @p value the baseline at @p at, in the step a param change takes, as `recordUnautomatedParamChange`
+/// opens it: the newest open one of its type joined, a run on one baseline kept as its oldest value; while the song
+/// records, the pass's own.
+Error write_baseline(const project::BaselineAddress& at, int32_t value) {
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::SetBaseline edit{at, value};
+	const ActionType type = actionLogger.getParameterChangeActionType();
+	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
+	if (type == ActionType::RECORD) {
+		opening.owner = deluge::playback::current_pass();
+	}
+	return edits::apply(ctx, edit, opening);
+}
+
+/// @brief Affect Entire under Track Link: each sound drum of @p kit_output with a row in @p clip_id has its own
+/// baseline of @p target set to @p value, one undo step for them all, as `SetKitParamValue` writes each drum's clip.
+/// @return Whether the kit and the clip were found.
+bool write_kit_baselines(uint32_t kit_output, uint32_t clip_id, project::ParamTarget target, int32_t value) {
+	::Kit* kit = bridge::kitAt(*currentSong, kit_output);
+	auto* clip = static_cast<::InstrumentClip*>(currentSong->clipForId(clip_id));
+	if (kit == nullptr || clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output != kit) {
+		return false;
+	}
+	for (::Drum* drum : kit->drums()) {
+		if (drum->type != DrumType::SOUND || !drum->id() || clip->getNoteRowForDrum(drum) == nullptr) {
+			continue;
+		}
+		(void)write_baseline({.owner = project::OwnerId::drum(*drum->id()), .space = target.space, .id = target.id},
+		                     value);
+	}
+	return true;
+}
+
 } // namespace
 
 HostEditSink& edit_sink() {
@@ -224,11 +274,24 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	Error error = Error::NONE;
 	const Addresses& where = request.where;
+	const std::optional<project::BaselineAddress> baseline = linked_baseline(*address);
 	if (where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
 	    && where.slot->kind == project::SlotAddress::Kind::DRUM) {
-		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit.
-		edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(), request.param_value};
-		error = edits::apply(ctx, edit);
+		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit; linked, each
+		// drum's baseline.
+		if (baseline) {
+			error = write_kit_baselines(*where.kit_output, where.clip->clip_id, address->target(), request.param_value)
+			            ? Error::NONE
+			            : Error::UNSPECIFIED;
+		}
+		else {
+			edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(),
+			                             request.param_value};
+			error = edits::apply(ctx, edit);
+		}
+	}
+	else if (baseline) {
+		error = write_baseline(*baseline, request.param_value);
 	}
 	else {
 		edits::SetParamValue edit{*address, request.param_value};
@@ -277,6 +340,17 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
                                deluge::ui::controls::Resolution resolution) {
 	if (currentSong == nullptr) {
 		return false;
+	}
+	// Under Track Link the knob moves its track's baseline, every clip following
+	if (const std::optional<project::BaselineAddress> baseline = linked_baseline(address, length)) {
+		if (write_baseline(*baseline, value) != Error::NONE) {
+			refusals_++;
+			return false;
+		}
+		if (resolution != deluge::ui::controls::Resolution::Learned) {
+			edits::mark_owner_edited(*currentSong, address);
+		}
+		return true;
 	}
 	// What the knob turns is made and a take recording the clip is written; a gold knob's write also marks the
 	// instrument edited, a learned knob's does not.

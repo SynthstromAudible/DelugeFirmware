@@ -17,6 +17,7 @@ class Action;
 
 namespace deluge::project {
 struct DocBaselines;
+struct OwnerId;
 struct OwnerKey;
 } // namespace deluge::project
 enum class ActionAddition;
@@ -47,6 +48,8 @@ enum class MergeKey : uint8_t {
 	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
 	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
+	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
+	                   ///< baseline).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -82,6 +85,12 @@ public:
 	///        held. The default holds none.
 	virtual void keep_values(const project::OwnerKey& /*set*/, const project::DocBaselines& /*before*/,
 	                         const project::DocBaselines& /*after*/) {}
+	/// @brief A preset save moved @p owner's baselines from @p before to @p after, once per owner whatever sets it
+	/// kept:
+	///        the baselines this edit holds of @p owner take the same difference, so applying it moves values by what
+	///        it did. The default holds none.
+	virtual void keep_baselines(const project::OwnerId& /*owner*/, const project::DocBaselines& /*before*/,
+	                            const project::DocBaselines& /*after*/) {}
 };
 
 /// @brief Makes an inverse in SDRAM.

@@ -163,6 +163,11 @@ void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth,
 /// until Track Link (c-ii) does.
 void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value);
 
+/// @brief Add @p shift to the clip offset of each lane of @p owner's sets reading the baseline of @p id in @p space:
+/// what an undo of a baseline edit, moved by a preset save past what an int32 baseline holds, keeps (#5425's offset
+/// shift). A set lacking the lane is left alone.
+void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift);
+
 /// @brief Make @p table @p owner's whole table of baselines at once, moving none of its clips' offsets. Where @p owner
 /// has a table already it allocates nothing the moved-in table did not bring (a preset save's last step, which cannot
 /// fail).

@@ -51,6 +51,7 @@
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
+#include "support/layered_songs.h"
 #include "support/param_values.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
@@ -73,6 +74,7 @@ namespace project = deluge::project;
 namespace ip = deluge::instruments::classic::param;
 namespace params = deluge::modulation::params;
 namespace save = deluge::gui::save;
+using namespace deluge::ui::scenes::spec::layered;
 
 namespace {
 
@@ -80,158 +82,6 @@ constexpr int32_t kLength = 1536;
 constexpr int32_t kTrackValue = 0x20000000;
 constexpr int32_t kSavedValue = 0x10000000;
 constexpr int32_t kOtherValue = 0x30000000;
-
-/// @brief A song of one synth "LYR" (its own filter frequency @p kTrackValue) with a session clip per entry of
-/// @p clips (each its `soundParams` attributes), and a synth "OTHER" with a clip of its own.
-std::string song_xml(const std::vector<std::string>& clips) {
-	std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2">
-	<instruments>
-		<sound presetName="LYR" presetFolder="SYNTHS" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
-			<osc1 type="saw" transpose="0" cents="0" retrigPhase="-1" />
-			<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
-			<defaultParams lpfFrequency="0x20000000" />
-		</sound>
-		<sound presetName="OTHER" presetFolder="SYNTHS" polyphonic="poly" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
-			<osc1 type="saw" transpose="0" cents="0" retrigPhase="-1" />
-			<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
-		</sound>
-	</instruments>
-	<sessionClips>
-)";
-	for (const std::string& params : clips) {
-		const bool children = params.find('>') != std::string::npos;
-		xml +=
-		    R"(		<instrumentClip instrumentPresetName="LYR" instrumentPresetFolder="SYNTHS" length="1536" section="0">
-			<soundParams )"
-		    + params + (children ? "</soundParams>" : " />") + R"(
-		</instrumentClip>
-)";
-	}
-	xml +=
-	    R"(		<instrumentClip instrumentPresetName="OTHER" instrumentPresetFolder="SYNTHS" length="1536" section="0">
-			<soundParams lpfFrequency="0x08000000" />
-		</instrumentClip>
-	</sessionClips>
-</song>
-)";
-	return xml;
-}
-
-std::string lpf(int32_t value) {
-	std::ostringstream text;
-	text << R"(lpfFrequency="0x)" << std::hex << std::uppercase << value << '"';
-	return text.str();
-}
-
-/// A #5425 fixture's text.
-std::string fixture(std::string_view name) {
-	const std::filesystem::path path = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/upstream_5425" / name;
-	std::ifstream file{path};
-	std::stringstream text;
-	text << file.rdbuf();
-	return text.str();
-}
-
-/// The first element @p tag at or after @p from.
-std::size_t find_element(std::string_view xml, std::string_view tag, std::size_t from = 0) {
-	const std::string open = "<" + std::string{tag};
-	for (std::size_t at = xml.find(open, from); at != std::string_view::npos; at = xml.find(open, at + 1)) {
-		const std::size_t next = at + open.size();
-		if (next < xml.size()
-		    && (xml[next] == ' ' || xml[next] == '\t' || xml[next] == '\n' || xml[next] == '>' || xml[next] == '/'
-		        || xml[next] == '\r')) {
-			return at;
-		}
-	}
-	return std::string_view::npos;
-}
-
-/// @p xml's kit drums given ids, and its rows naming them by id (#5425's fixtures name them by index).
-std::string with_drum_ids(std::string xml) {
-	const std::size_t sources = xml.find("<soundSources>");
-	const std::size_t sources_end = xml.find("</soundSources>", sources);
-	int id = 1;
-	for (std::size_t at = find_element(xml, "sound", sources); at != std::string::npos && at < sources_end;
-	     at = find_element(xml, "sound", at + 1)) {
-		xml.insert(at + 6, " id=\"" + std::to_string(id++) + "\"");
-	}
-	for (std::size_t at = xml.find("drumIndex=\""); at != std::string::npos; at = xml.find("drumIndex=\"", at)) {
-		const std::size_t value = at + 11;
-		const std::size_t value_end = xml.find('"', value);
-		const int index = std::stoi(xml.substr(value, value_end - value));
-		xml.replace(at, value_end + 1 - at, "drumId=\"" + std::to_string(index + 1) + "\"");
-	}
-	return xml;
-}
-
-/// #5425's kit fixture with its kit clip split in two: the first plays the first drum's row, the second (after it)
-/// the second drum's.
-std::string split_kit_song() {
-	std::string xml = fixture("KIT_LAYERED.XML");
-	const std::size_t named = xml.find(R"(instrumentPresetName="RSK")");
-	const std::size_t start = xml.rfind("<instrumentClip", named);
-	const std::size_t end = xml.find("</instrumentClip>", named) + std::string_view{"</instrumentClip>"}.size();
-	const std::string block = xml.substr(start, end - start);
-	const auto without_row = [&](int row) {
-		std::string copy = block;
-		std::size_t at = find_element(copy, "noteRow");
-		for (int r = 0; r < row; r++) {
-			at = find_element(copy, "noteRow", at + 1);
-		}
-		const std::size_t row_end = copy.find("</noteRow>", at) + std::string_view{"</noteRow>"}.size();
-		copy.erase(at, row_end - at);
-		return copy;
-	};
-	std::string second = without_row(0);
-	// One clip plays: the first
-	if (const std::size_t playing = second.find(R"(isPlaying="1")"); playing != std::string::npos) {
-		second.replace(playing, 13, R"(isPlaying="0")");
-	}
-	if (const std::size_t selected = second.find(R"(selected="1")"); selected != std::string::npos) {
-		second.replace(selected, 12, R"(selected="0")");
-	}
-	xml.replace(start, end - start, without_row(1) + "\n\t\t" + second);
-	return with_drum_ids(xml);
-}
-
-/// The loaded song's synth "LYR", its clips in session order, and its owner.
-struct Loaded {
-	Song* song = nullptr;
-	SoundInstrument* synth = nullptr;
-	std::vector<Clip*> clips;
-	project::OwnerId owner;
-};
-
-Loaded load(const std::vector<std::string>& clips) {
-	Loaded out;
-	out.song = spec::load_song(song_xml(clips));
-	if (out.song == nullptr) {
-		return out;
-	}
-	out.synth = spec::first_synth(*out.song);
-	for (Clip* clip : out.song->live.clips.session_clips) {
-		if (clip->output == out.synth) {
-			out.clips.push_back(clip);
-		}
-	}
-	if (out.synth != nullptr && out.synth->id()) {
-		out.owner = project::OwnerId::instrument(*out.synth->id());
-	}
-	spec::make_current(out.song);
-	return out;
-}
-
-/// @p song's session clips of @p output, in session order.
-std::vector<Clip*> clips_of(Song& song, const Output* output) {
-	std::vector<Clip*> out;
-	for (Clip* clip : song.live.clips.session_clips) {
-		if (clip->output == output) {
-			out.push_back(clip);
-		}
-	}
-	return out;
-}
 
 template <class T>
 T* first_of(Song& song, OutputType type) {
@@ -241,49 +91,6 @@ T* first_of(Song& song, OutputType type) {
 		}
 	}
 	return nullptr;
-}
-
-/// @brief @p job's document, as the save writes it into the shared serialiser.
-std::string write(save::DocumentJob& job) {
-	smSerializer.reset();
-	smSerializer.setMemoryBased();
-	const bool written = save::serialize(job);
-	const int32_t length = smSerializer.bytesWritten();
-	std::string text = written ? std::string{smSerializer.getBufferPtr(), static_cast<std::size_t>(std::max(length, 0))}
-	                           : std::string{};
-	smSerializer.clearMemoryBased();
-	return text;
-}
-
-/// @brief What the save does once @p job's document is on the card, the preset named "SAVED".
-void written(const save::DocumentJob& job) {
-	save::after_write(job, {.mayOverwrite = false,
-	                        .collectingSamples = false,
-	                        .filePath = "SYNTHS/SAVED.XML",
-	                        .enteredText = "SAVED",
-	                        .dirPath = "SYNTHS"});
-}
-
-/// @brief Save @p instrument's preset from @p clip, as the save browser does; its document.
-std::string save_preset(Instrument& instrument, Clip& clip, OutputType type) {
-	save::DocumentJob job{
-	    .kind = save::DocumentKind::InstrumentPreset, .output_type = type, .instrument = &instrument, .clip = &clip};
-	std::string text = write(job);
-	written(job);
-	return text;
-}
-
-/// The model's lane of param @p id of @p owner in @p clip's set, or null.
-const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, const Clip* clip,
-                                     deluge::plugin::ParamId id) {
-	project::DocParamManager* set = song.project.backed_params.find(owner, clip->id());
-	return set != nullptr ? set->findEngineParam(id) : nullptr;
-}
-
-/// The value @p owner's param @p id holds in @p clip: its clip value over the owner's baseline.
-int64_t value_of(Song& song, const project::OwnerId& owner, const Clip* clip, deluge::plugin::ParamId id) {
-	const project::DocAutoParam* lane = lane_of(song, owner, clip, id);
-	return lane != nullptr ? project::clip_value(song.project.baselines.param(owner, id), *lane) : -1;
 }
 
 /// @brief A value a fixed step from @p baseline, on whichever side of it has room: a baseline at either end of the

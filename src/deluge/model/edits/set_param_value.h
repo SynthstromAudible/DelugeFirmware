@@ -87,4 +87,8 @@ private:
 std::optional<bridge::LaneTarget> lane_for(::Song& song, project::ParamAddress& address,
                                            SetParamValue::Resolve resolve);
 
+/// @brief Mark the instrument that owns @p address edited, as a gold knob's write does: an INSTRUMENT owner, or the
+/// kit holding a DRUM owner (an audio track is no instrument).
+void mark_owner_edited(::Song& song, const project::ParamAddress& address);
+
 } // namespace deluge::edits
