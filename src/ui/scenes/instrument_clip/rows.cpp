@@ -70,6 +70,14 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 			}
 			return repainted();
 		}
+		// SESSION held: the release runs the row's song macro, with the two buttons it reads
+		if (state_.session_held) {
+			if (bind::SessionMacros* m = bind::port_of(ports_, &bind::Ports::macros);
+			    m != nullptr && !on && event.y < bind::SessionMacros::kSlots) {
+				m->activate(event.y, {.affect_entire = ctx.held.has(ButtonId::AffectEntire), .shift = ctx.shift});
+			}
+			return repainted();
+		}
 		if (kit_row_drag_pad(event.y, on, ctx)) {
 			return repainted();
 		}

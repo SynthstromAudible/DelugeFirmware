@@ -21,10 +21,12 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -674,7 +676,91 @@ describe instrument_clip_navigation("scenes/instrument_clip InstrumentClipScene 
 		expect(f.screen.calls).to_equal(Calls{"end_hold", "open_pattern_load", "end_hold", "open_pattern_save"});
 	});
 });
+describe instrument_clip_screens("scenes/instrument_clip InstrumentClipScene screens, learn and song macros", ${
+	using Calls = std::vector<std::string>;
+
+	/// @brief The fixture with the commands and the song's macros bound.
+	struct ScreenFixture : EditFixture {
+		deluge::ui::scenes::spec::RecordingClipCommands commands;
+		deluge::ui::scenes::bind::test::FakeSessionMacros macros;
+		ScreenFixture() {
+			ports.clip_commands = &commands;
+			ports.macros = &macros;
+		}
+	};
+
+	it("draws the resting name screen on a 48- and a 64-row panel", _ {
+		const EmptyClipRows rows;
+		NamingScreen screen;
+		const deluge::project::Song song{};
+		bind::Ports ports{};
+		ports.clip_rows = &rows;
+		ports.clip_screen = &screen;
+		ic::InstrumentClipScene scene;
+		scene.set_ports(&ports);
+		scene.open(ClipAddress{}, &song);
+		const auto lit_rows = [](auto& rig, int height) {
+			int first = height;
+			int last = -1;
+			for (int y = 0; y < height; ++y) {
+				for (int x = 0; x < 128; ++x) {
+					if (rig.lit(x, y)) {
+						first = std::min(first, y);
+						last = std::max(last, y);
+					}
+				}
+			}
+			return std::pair{first, last};
+		};
+		Rig48 short_panel;
+		short_panel.begin_tick(0);
+		scene.render_oled(deluge::ui::shell::SurfaceRole::Main, short_panel.frame);
+		deluge::ui::test::Rig64 tall_panel;
+		tall_panel.begin_tick(0);
+		scene.render_oled(deluge::ui::shell::SurfaceRole::Main, tall_panel.frame);
+		const auto [first48, last48] = lit_rows(short_panel, 48);
+		const auto [first64, last64] = lit_rows(tall_panel, 64);
+		expect(last48).to_be_greater_than(first48);
+		expect(last64).to_be_greater_than(first64);
+		expect(last64).to_be_less_than(64);
+	});
+
+	it("learns a mute pad and an audition pad with LEARN held, on the press and the release", _ {
+		ScreenFixture f;
+		f.pad(ic::kMuteColumn, true, 1000, holding(ButtonId::Learn));
+		f.pad(ic::kMuteColumn, false, 1010, holding(ButtonId::Learn));
+		f.pad(ic::kAuditionColumn, true, 1020, holding(ButtonId::Learn));
+		f.pad(ic::kAuditionColumn, false, 1030, holding(ButtonId::Learn));
+		expect(f.commands.calls.size()).to_equal(size_t{4});
+		expect(f.commands.calls[0].starts_with("learn_mute_pad")).to_be_true();
+		expect(f.commands.calls[0].ends_with(" on")).to_be_true();
+		expect(f.commands.calls[1].ends_with(" off")).to_be_true();
+		expect(f.commands.calls[2].starts_with("learn_audition_pad")).to_be_true();
+		expect(f.row_edits.calls).to_equal(Calls{});
+	});
+
+	it("runs a row's song macro on a mute pad's release while SESSION is held from rest", _ {
+		ScreenFixture f;
+		(void)f.button(ButtonId::Session, true, 1000);
+		expect(f.scene.session_held()).to_be_true();
+		f.pad(ic::kMuteColumn, true, 1010, holding(ButtonId::Session), 2);
+		expect(f.macros.activations.size()).to_equal(size_t{0});
+		f.pad(ic::kMuteColumn, false, 1020, holding(ButtonId::Session), 2);
+		expect(f.macros.activations.size()).to_equal(size_t{1});
+		expect(static_cast<int>(f.macros.activations[0].first)).to_equal(2);
+		expect(f.row_edits.calls).to_equal(Calls{});
+		(void)f.button(ButtonId::Session, false, 1030);
+		expect(f.scene.session_held()).to_be_false();
+	});
+
+	it("takes no SESSION hold over a held note", _ {
+		ScreenFixture f;
+		f.hold_note(2, 1000);
+		(void)f.button(ButtonId::Session, true, 1010);
+		expect(f.scene.session_held()).to_be_false();
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows,
-            instrument_clip_kit, instrument_clip_scale, instrument_clip_navigation)
+            instrument_clip_kit, instrument_clip_scale, instrument_clip_navigation, instrument_clip_screens)

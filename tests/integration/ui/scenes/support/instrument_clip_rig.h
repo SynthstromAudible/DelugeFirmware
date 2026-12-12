@@ -378,6 +378,9 @@ public:
 		else if (mode == UI_MODE_NONE && services_->learn->active()) {
 			currentUIMode = UI_MODE_MIDI_LEARN;
 		}
+		else if (mode == UI_MODE_NONE && scene().session_held()) {
+			currentUIMode = UI_MODE_HOLDING_SONG_BUTTON;
+		}
 		else if (mode == UI_MODE_NONE && scene().collapsing(epoch_ms_ + at_ms)) {
 			currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
 		}

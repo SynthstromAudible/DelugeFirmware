@@ -288,6 +288,18 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.hold(ButtonId::Learn).pad(kMute, s.r1).pad(kAudition, s.r1).release(ButtonId::Learn));
 	add(out, "midi_clip_screen", K::MIDI, 11, Steps{}.down(kAudition, s.r1).wait(100).up(kAudition, s.r1));
 	add(out, "cv_clip_screen", K::CV, 11, Steps{}.pad(3, s.r0).idle(500));
+	add(out, "audition_drum_name", K::KIT, 11, Steps{}.down(kAudition, k.r1).wait(100).up(kAudition, k.r1));
+	add(out, "held_note_first_press", K::SYNTH, 11, Steps{}.down(2, s.r0).wait(100).up(2, s.r0));
+	add(out, "shortcut_pad_under_shift", K::SYNTH, 11,
+	    Steps{}.hold(ButtonId::Shift).idle(300).pad(0, 7).release(ButtonId::Shift).back());
+	add(out, "session_held_sidebar", K::SYNTH, 11,
+	    Steps{}.hold(ButtonId::Session).wait(600).down(kMute, s.r2).up(kMute, s.r2).release(ButtonId::Session));
+	// Every row on screen holds a drum: main's learn flash reads a missing row's drum (QI20)
+	add(out, "learn_held_audition_kit", K::KIT_SIXTEEN_ROWS, 11,
+	    Steps{}.hold(ButtonId::Learn).down(kAudition, 1).up(kAudition, 1).release(ButtonId::Learn));
+	for (LedgerCase& lc : out) {
+		lc.open = lc.open && lc.ledger_row != 11;
+	}
 
 	// Row 12: mode switches and the menu editors.
 	add(out, "scale_list_by_shift", K::SYNTH, 12, Steps{}.chord({ButtonId::Shift}, ButtonId::Scale).back());
@@ -298,7 +310,9 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.down(4, s.r1).hold(ButtonId::SelectEnc).release(ButtonId::SelectEnc).up(4, s.r1).back());
 	add(out, "note_row_editor", K::SYNTH, 12,
 	    Steps{}.down(kAudition, s.r1).tap(ButtonId::SelectEnc).up(kAudition, s.r1).back());
+	add(out, "select_opens_song_menu", K::SYNTH, 12, Steps{}.tap(ButtonId::SelectEnc).back());
 	add(out, "shortcut_overview", K::SYNTH, 12, Steps{}.hold(ButtonId::Shift).idle(300).release(ButtonId::Shift));
+	out.back().open = false;
 
 	// Row 13: lifecycle and drawing (every case's first frame); playback begun and ended over the view.
 	for (const auto& [name, song] :

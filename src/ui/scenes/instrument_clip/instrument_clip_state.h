@@ -34,8 +34,10 @@ struct MovedRow {
 };
 
 struct InstrumentClipState {
-	/// SESSION is held: the sidebar shows the session macros.
+	/// SESSION is held, pressed with nothing else held: a mute pad's release runs its row's song macro.
 	bool session_held = false;
+	/// When SESSION was pressed: the macro colours show once it has been held past the short press.
+	uint32_t session_pressed_ms = 0;
 	/// X holds the timeline's X mode (pressed without LEARN), which its release ends, taking any popup down.
 	bool x_mode = false;
 	/// The hold has nudged: no new press joins it.

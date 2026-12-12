@@ -79,6 +79,8 @@ public:
 	void reset();
 	/// @brief A scroll or zoom slide running, or asked for.
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
+	/// @return Whether SESSION is held from rest, the song-button mode legacy reads.
+	[[nodiscard]] bool session_held() const { return state_.session_held; }
 	/// @brief The slide asked for or running ends at once.
 	void finish_slides() { slides_.finish(); }
 
@@ -110,7 +112,8 @@ public:
 	/// @param cells The note cells the rows' spans point into: the caller's, alive while the result is drawn.
 	[[nodiscard]] views::grid::NoteGrid present_grid(GridCells& cells) const;
 	/// @brief The mute and audition columns, or the session macros while SESSION is held.
-	[[nodiscard]] views::grid::ClipSidebar present_sidebar() const;
+	/// @param frame The grid frame drawn: its time and the held sidebar pads (the macro column's brightened pad).
+	[[nodiscard]] views::grid::ClipSidebar present_sidebar(const widgets::grid::GridFrame& frame) const;
 	/// @brief The resting screen: the clip's output's kind and name.
 	[[nodiscard]] std::optional<views::oled::ClipNameScreen> present_name() const;
 	/// @}

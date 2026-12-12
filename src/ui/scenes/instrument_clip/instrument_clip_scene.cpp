@@ -13,6 +13,7 @@
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace deluge::ui::scenes::instrument_clip {
@@ -118,7 +119,15 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 			return r;
 		}
 		if (event.button == ButtonId::Session) {
-			state_.session_held = event.on;
+			// Held only when pressed from rest, as legacy enters its song-button mode only from none
+			if (event.on && navigation_idle(ctx)) {
+				state_.session_held = true;
+				state_.session_pressed_ms = ctx.now_ms;
+			}
+			else if (!event.on) {
+				state_.session_held = false;
+			}
+			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 		}
 		else if (event.button == ButtonId::XEnc) {
 			x_button(event.on, ctx);
@@ -283,7 +292,12 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 	if (!slides_.step(frame, main_rect, paint)) {
 		slides_.settle(frame, main_rect, paint);
 	}
-	views::grid::clip_sidebar(frame, kMainColumns, present_sidebar());
+	const views::grid::ClipSidebar sidebar = present_sidebar(frame);
+	views::grid::clip_sidebar(frame, kMainColumns, sidebar);
+	if (sidebar.macros && controls_ != nullptr
+	    && std::ranges::any_of(sidebar.cells, widgets::grid::macro_wants_arm_flash)) {
+		controls_->flash_play_enable(frame.now_ms());
+	}
 }
 
 void InstrumentClipScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {

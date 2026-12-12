@@ -4,8 +4,11 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "ui/scenes/services/clip_sidebar_rows.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/timeline/timeline.h"
 
 #include <algorithm>
 #include <bitset>
@@ -191,7 +194,7 @@ void InstrumentClipScene::store_moved_rows(widgets::grid::GridFrame& frame, size
 	}
 }
 
-views::grid::ClipSidebar InstrumentClipScene::present_sidebar() const {
+views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::grid::GridFrame& frame) const {
 	const services::NoteEditSession* s = session();
 	const std::optional<bind::ClipSidebarFact> fact =
 	    clip_ && ports_ != nullptr && ports_->clips != nullptr ? ports_->clips->clip_sidebar(*clip_) : std::nullopt;
@@ -200,6 +203,17 @@ views::grid::ClipSidebar InstrumentClipScene::present_sidebar() const {
 	}
 	views::grid::ClipSidebar out = services::clip_sidebar_of(*fact, *s, /*note_editor=*/false, /*row_flash=*/false,
 	                                                         learn_ != nullptr && learn_->flash_on());
+	// SESSION held past the short press: the song's macros over the mute column, each held pad brightened
+	if (state_.session_held && frame.now_ms() - state_.session_pressed_ms >= timeline::kShortPressMs) {
+		const bind::SessionMacros* m = bind::port_of(ports_, &bind::Ports::macros);
+		const bool flash_on = controls_ != nullptr && controls_->clip_arm_flash_on();
+		out.macros = true;
+		static_assert(bind::SessionMacros::kSlots == kRows, "one macro per row");
+		for (uint8_t y = 0; y < kRows; y++) {
+			out.cells[y] = services::macro_cell(m != nullptr ? m->macro(y) : bind::MacroFact{}, flash_on,
+			                                    frame.held_pads().test(kMainColumns, y));
+		}
+	}
 	// The drum creator's pad row lights as an audition does
 	if (state_.new_kit_row.has_value() && out.rows.has_value()) {
 		const int32_t y = state_.new_kit_row->y;
