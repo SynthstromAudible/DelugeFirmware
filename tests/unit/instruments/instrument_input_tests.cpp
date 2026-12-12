@@ -415,6 +415,52 @@ TEST(InstrumentInputTests, APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlon
 	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
 }
 
+// Turning one end of two pads selected in pad selection mode ramps the steps between them again, from the other end's
+// value, which stays as it was however far the turned end goes.
+TEST(InstrumentInputTests, TurningOneEndOfTwoSelectedPadsLeavesTheOther) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 144;
+	// The two ends' nodes: the first pad's first, and the sixth pad's last, a node (three ticks,
+	// kParamNodeWidth in mod_controllable.cpp) before the pad's end at 72.
+	constexpr int32_t left_end = 0;
+	constexpr int32_t right_end = 69;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(5, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(5, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	const int32_t left_value = editor.panAt(left_end);
+	const uint8_t left_level = indicator_leds::knobIndicatorLevels[0];
+	const std::string selected_misrendered = misrendered({0, 5}, {0, 5});
+	// The right end turned all the way up, then the left end all the way down.
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(1, 1);
+	}
+	const std::array<int32_t, 2> values_after_right{editor.panAt(left_end), editor.panAt(right_end)};
+	const std::array<uint8_t, 2> levels_after_right{indicator_leds::knobIndicatorLevels[0],
+	                                                indicator_leds::knobIndicatorLevels[1]};
+	const std::string right_misrendered = misrendered({0, 5}, {0, 5});
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(0, -1);
+	}
+
+	CHECK(two_selected);
+	// The right end's turn left the left end's value, and its indicator, as they were.
+	LONGS_EQUAL(left_value, values_after_right[0]);
+	LONGS_EQUAL(left_level, levels_after_right[0]);
+	LONGS_EQUAL(std::numeric_limits<int32_t>::max(), values_after_right[1]);
+	LONGS_EQUAL(128, levels_after_right[1]);
+	// The left end's turn left the right end's value, and its indicator, as they were.
+	LONGS_EQUAL(std::numeric_limits<int32_t>::min(), editor.panAt(left_end));
+	LONGS_EQUAL(0, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(values_after_right[1], editor.panAt(right_end));
+	LONGS_EQUAL(levels_after_right[1], indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", selected_misrendered.c_str());
+	STRCMP_EQUAL("", right_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0, 5}, {0, 5}).c_str());
+}
+
 // An audio output passes a learned CC to its own knobs (AudioOutput::offerReceivedCCToLearnedParams()).
 TEST(InstrumentInputTests, AnAudioOutputPassesALearnedCCToItsKnobs) {
 	Instruments world;
