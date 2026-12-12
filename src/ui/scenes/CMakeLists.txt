@@ -176,6 +176,8 @@ add_library(deluge_ui_scenes STATIC
     # `audio_clip/audio_clip_scene.h`.
     audio_clip/audio_clip_scene.cpp
     audio_clip/present.cpp
+    # The instrument clip view's words, which its scene pops up itself.
+    instrument_clip/words.cpp
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp
     automation/note_gestures.cpp
