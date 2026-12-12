@@ -9,65 +9,12 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_node.h"
 #include "modulation/patch/patch_cable.h"
+#include "song_files.h"
 #include <format>
 #include <string>
 #include <vector>
 
 namespace {
-// The firmware's XML reader, reading a song's text from memory, whole, rather than from a card a cluster at a time.
-class XmlInMemory final : public XMLDeserializer {
-public:
-	explicit XmlInMemory(std::string& text) : text_(&text) { XmlInMemory::reset(); }
-	void reset() override {
-		XMLDeserializer::reset();
-		fileClusterBuffer = text_->data();
-		fileReadBufferCurrentPos = 0;
-		currentReadBufferEndPos = text_->size();
-		memoryBased = true;
-		callRoutines = false;
-	}
-
-private:
-	std::string* text_;
-};
-
-// The buffer of the writer a song is saved through (GetSerializer()), which its class keeps to itself.
-struct WriterBuffer : XMLSerializer {
-	static char* FileWriter::* memory() { return &WriterBuffer::writeClusterBuffer; }
-	static uint32_t FileWriter::* size() { return &WriterBuffer::bufferSize; }
-};
-
-// Saves a song as saving one does, with the song's writer writing to memory, as the tests have no card. The writer's
-// own buffer is one cluster, which the firmware writes to the card each time it fills: in memory, a song with every
-// parameter set outgrows it, so the writer borrows one with room for the whole song.
-std::string save(Song& song) {
-	std::vector<char> buffer(1 << 20);
-	char* const own_memory = smSerializer.*WriterBuffer::memory();
-	const uint32_t own_size = smSerializer.*WriterBuffer::size();
-	smSerializer.*WriterBuffer::memory() = buffer.data();
-	smSerializer.*WriterBuffer::size() = buffer.size();
-	smSerializer.setMemoryBased();
-	song.writeToFile();
-	const auto written = static_cast<size_t>(smSerializer.bytesWritten());
-	smSerializer.*WriterBuffer::memory() = own_memory;
-	smSerializer.*WriterBuffer::size() = own_size;
-	// Had the song filled the buffer, the rest would be lost.
-	CHECK(written < buffer.size());
-	return {buffer.data(), written};
-}
-
-// Loads a song as loading one does (LoadSongUI::performLoad()): a new song with its own parameters, then what the
-// file has.
-Song* load(std::string& text) {
-	Song* song = create<Song>();
-	CHECK(song->paramManager.setupUnpatched() == Error::NONE);
-	GlobalEffectable::initParams(&song->paramManager);
-	XmlInMemory reader(text);
-	CHECK(reader.openXMLFile(nullptr, "song") == Error::NONE);
-	CHECK(song->readFromFile(reader) == Error::NONE);
-	return song;
-}
-
 // A value for each parameter, unlike any other in the song and unlike any default. The count wraps, in unsigned
 // arithmetic, and each value is its bits as a signed one.
 int32_t distinct(uint32_t& next) {
@@ -94,11 +41,28 @@ bool isFixed(ParamSet& set, int32_t p) {
 	}
 }
 
+// A curve's current value isn't saved: a loaded one starts at what it plays at the loop start, the value of its node
+// there or else of its last node, held across the loop to the first. A MIDI clip's CC instead starts at its clip value.
+int32_t valueAtLoopStart(AutoParam& param) {
+	const ParamNode* first = param.nodeAt(0);
+	if (first->pos == 0) {
+		return param.getNodeValue(first);
+	}
+	// Ramping into the first node, the value at the loop start would be part way between.
+	CHECK_FALSE(first->interpolated);
+	return param.getNodeValue(param.nodeAt(param.nodeCount() - 1));
+}
+
+// A parameter's value as saved, as a load gives it back, or as it was read.
+int32_t current(AutoParam& param, bool saved) {
+	return saved && param.isAutomated() ? valueAtLoopStart(param) : param.getCurrentValue();
+}
+
 std::string nodes(AutoParam& param) {
 	std::string text;
-	for (int32_t i = 0; i < param.nodes.getNumElements(); ++i) {
-		ParamNode* node = param.nodes.getElement(i);
-		text += std::format(" {}:{}{}", node->pos, node->value, node->interpolated ? "~" : "");
+	for (int32_t i = 0; i < param.nodeCount(); ++i) {
+		const ParamNode* node = param.nodeAt(i);
+		text += std::format(" {}:{}{}", node->pos, param.getNodeValue(node), node->interpolated ? "~" : "");
 	}
 	return text;
 }
@@ -136,8 +100,9 @@ void setAll(ParamManager& manager, uint32_t& next) {
 	}
 }
 
-// Everything a parameter manager holds, a line for each parameter: its value and its automation's nodes.
-std::vector<std::string> contents(std::string const& owner, ParamManager& manager) {
+// Everything a parameter manager holds, a line for each parameter: its value and its automation's nodes. Saved, an
+// automated parameter's value is the one a load gives it.
+std::vector<std::string> contents(std::string const& owner, ParamManager& manager, bool saved) {
 	std::vector<std::string> lines;
 	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager.summaries[i].paramCollection != nullptr; ++i) {
 		ParamCollection* collection = manager.summaries[i].paramCollection;
@@ -149,7 +114,7 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 				PatchCable& cable = cables->patchCables[c];
 				lines.push_back(std::format("{} route {}->{:x} {} {}{}", owner, static_cast<int32_t>(cable.from),
 				                            cable.destinationParamDescriptor.data, static_cast<int32_t>(cable.polarity),
-				                            cable.param.getCurrentValue(), nodes(cable.param)));
+				                            current(cable.param, saved), nodes(cable.param)));
 			}
 			break;
 		}
@@ -165,8 +130,8 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p,
-				                            set->params[p].getCurrentValue(), nodes(set->params[p])));
+				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p, current(set->params[p], saved),
+				                            nodes(set->params[p])));
 			}
 		}
 		}
@@ -176,18 +141,18 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 
 // Everything the song's parameter managers hold: the song's, each clip's in the order the song has them, and each of a
 // kit clip's rows'.
-std::vector<std::string> contents(Song& song) {
-	std::vector<std::string> lines = contents("song", song.paramManager);
+std::vector<std::string> contents(Song& song, bool saved) {
+	std::vector<std::string> lines = contents("song", song.paramManager, saved);
 	for (int32_t c = 0; c < song.sessionClips.getNumElements(); ++c) {
 		Clip* clip = song.sessionClips.getClipAtIndex(c);
 		std::string owner = std::format("clip {}", c);
-		std::ranges::copy(contents(owner, clip->paramManager), std::back_inserter(lines));
+		std::ranges::copy(contents(owner, clip->paramManager, saved), std::back_inserter(lines));
 		if (clip->type == ClipType::INSTRUMENT) {
 			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
 			for (int32_t r = 0; r < instrument_clip->noteRows.getNumElements(); ++r) {
-				std::ranges::copy(
-				    contents(std::format("{} row {}", owner, r), instrument_clip->noteRows.getElement(r)->paramManager),
-				    std::back_inserter(lines));
+				std::ranges::copy(contents(std::format("{} row {}", owner, r),
+				                           instrument_clip->noteRows.getElement(r)->paramManager, saved),
+				                  std::back_inserter(lines));
 			}
 		}
 	}
@@ -206,7 +171,7 @@ void addRoute(ParamManager& manager, PatchSource source, int32_t param) {
 // Automates a parameter over a step of a clip, as the automation editor writes a pad's step.
 void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
 	CHECK(stack->autoParam != nullptr);
-	stack->autoParam->setValuePossiblyForRegion(value, stack, pos, 12);
+	stack->autoParam->setLiveValuePossiblyForRegion(value, stack, pos, 12);
 }
 } // namespace
 
@@ -214,7 +179,8 @@ TEST_GROUP(SongRoundTripTests){};
 
 // A song with a synth, a kit with a sound drum, an audio output and a MIDI clip, every parameter of each set apart from
 // the others, routes on the synth and the drum, CCs on the MIDI clip and automation in each clip, saves and loads back
-// with each value, route and automation node as it was.
+// with each value, route and automation node as it was, but an automated parameter, which starts at what its curve
+// plays at the loop start.
 TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	Instruments world;
 	InstrumentClip* midi_clip = world.addMidiClip();
@@ -265,10 +231,10 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	             ->getUnpatchedAutoParamFromId(params::UNPATCHED_PAN),
 	         distinct(next), 60);
 
-	const std::vector<std::string> saved = contents(*world.song);
+	const std::vector<std::string> saved = contents(*world.song, true);
 	std::string text = save(*world.song);
 	Song* loaded = load(text);
-	const std::vector<std::string> read = contents(*loaded);
+	const std::vector<std::string> read = contents(*loaded, false);
 	loaded->~Song();
 	delugeDealloc(loaded);
 

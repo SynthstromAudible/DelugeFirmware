@@ -115,6 +115,16 @@ void Action::addConsequence(Consequence* consequence) {
 	firstConsequence = consequence;
 }
 
+Error Action::reservePatching(TimeType time, ModelStack* modelStack, PatchingReservation& reservation) const {
+	for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+		Error error = cons->reservePatching(time, modelStack, reservation);
+		if (error != Error::NONE) {
+			return error;
+		}
+	}
+	return Error::NONE;
+}
+
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
 	Consequence* thisConsequence = firstConsequence;
@@ -146,6 +156,11 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 			}
 		}
 
+		// These are deleted below, so each finishes at once.
+		if (type == ActionType::ARRANGEMENT_RECORD && error == Error::NONE) {
+			thisConsequence->actionReverted(time, modelStack);
+		}
+
 		Consequence* nextConsequence = thisConsequence->next;
 
 		// Special case for arrangement-record. See big comment above
@@ -171,6 +186,11 @@ Error Action::revert(TimeType time, ModelStack* modelStack) {
 
 	if (type != ActionType::ARRANGEMENT_RECORD) {
 		firstConsequence = newFirstConsequence;
+		if (error == Error::NONE) {
+			for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+				cons->actionReverted(time, modelStack);
+			}
+		}
 	}
 
 	return error;
@@ -198,7 +218,7 @@ void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam co
 		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
 		// instead.
 		if (stealData) {
-			modelStack->autoParam->nodes.empty();
+			modelStack->autoParam->releaseNodes();
 		}
 		return;
 	}
@@ -215,6 +235,30 @@ void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelSta
 		ConsequenceParamChange* newCons = new (consMemory) ConsequenceParamChange(modelStack, stealData);
 		addConsequence(newCons);
 	}
+}
+
+PLACE_SDRAM_TEXT bool Action::recordClipValueChange(ModelStackWithAutoParam const* modelStack,
+                                                    bool silentForInactiveMidiClips) {
+	// A snapshot of the whole parameter, or its clip value recorded earlier, already restores what this change
+	// replaces.
+	if (containsConsequenceParamChange(modelStack->paramCollection, modelStack->paramId)) {
+		return true;
+	}
+	for (Consequence* cons = firstConsequence; cons != nullptr; cons = cons->next) {
+		if (cons->type == Consequence::CLIP_VALUE_CHANGE
+		    && static_cast<ConsequenceClipValueChange*>(cons)->records(modelStack->paramCollection,
+		                                                               modelStack->paramId)) {
+			return true;
+		}
+	}
+	void* memory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceClipValueChange));
+	if (memory == nullptr) {
+		return false;
+	}
+	// Ownership passes to the action, which destroys and deallocates the consequence.
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	addConsequence(new (memory) ConsequenceClipValueChange(modelStack, silentForInactiveMidiClips));
+	return true;
 }
 
 bool Action::containsConsequenceNoteArrayChange(InstrumentClip* clip, int32_t noteRowId, bool moveToFrontIfFound) {

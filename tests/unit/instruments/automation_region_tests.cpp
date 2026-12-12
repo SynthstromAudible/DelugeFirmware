@@ -32,9 +32,9 @@ TEST(AutomationRegionTests, OneWriteSetsARegionWhoseEndNodeMovesTheNodes) {
 			CHECK(pan->setNodeAtPos(pos, 0, false) >= 0);
 		}
 		CHECK(pan->setNodeAtPos(kStart, 0, false) >= 0);
-		const void* nodes = pan->nodes.getElementAddress(0);
-		pan->setValuePossiblyForRegion(kValue, lane, kStart, kLength);
-		moved = pan->nodes.getElementAddress(0) != nodes;
+		const void* nodes = pan->nodeAt(0);
+		pan->setLiveValuePossiblyForRegion(kValue, lane, kStart, kLength);
+		moved = pan->nodeAt(0) != nodes;
 		LONGS_EQUAL(kValue, pan->getValuePossiblyAtPos(kStart, lane));
 		LONGS_EQUAL(kValue, pan->getValuePossiblyAtPos(kStart + kLength - 1, lane));
 	}

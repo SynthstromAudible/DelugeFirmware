@@ -5,9 +5,12 @@
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "storage/storage_manager.h"
 #include "util/algorithm/quick_sorter.h"
+#include "util/db_shift.h"
 #include <array>
 #include <cstdint>
+#include <string>
 
 namespace {
 using namespace parameter_test;
@@ -37,6 +40,13 @@ void checkPatchedLayout(ParamManager& manager) {
 }
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.setNodeAtPos(0, value, false) >= 0);
+}
+// A parameter's value is its clip value until it's automated.
+void setupValue(ParamSet* set, int32_t value) {
+	set->getClipValueStorage(0)->setValue(value);
+}
+int32_t firstNodeValue(AutoParam const& param) {
+	return param.getNodeValue(param.nodeAt(0));
 }
 // Give every concrete collection owned data. The real destructors must release
 // these allocations; clearing the manager's pointers alone cannot pass the test.
@@ -70,10 +80,10 @@ TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	CHECK_EQUAL(1, allocationAttempts());
 	CHECK_EQUAL(1, held());
 	checkPatchedLayout(manager);
-	manager.getUnpatchedParamSet()->params[0].setCurrentValueBasicForSetup(123);
-	manager.getPatchedParamSet()->params[0].setCurrentValueBasicForSetup(456);
-	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->getValue(0));
-	CHECK_EQUAL(456, manager.getPatchedParamSet()->getValue(0));
+	setupValue(manager.getUnpatchedParamSet(), 123);
+	setupValue(manager.getPatchedParamSet(), 456);
+	CHECK_EQUAL(123, manager.getUnpatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(456, manager.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK_EQUAL(0, manager.getPatchCableSet()->numPatchCables);
 }
 
@@ -106,16 +116,17 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	populateCollections(manager);
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
-	expression->params[0].setCurrentValueBasicForSetup(77);
+	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
-	CHECK_EQUAL(2, held());
+	// The unpatched set, its resolved values' block and the expression set.
+	CHECK_EQUAL(3, held());
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	CHECK_EQUAL(2, held());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(77, expression->getValue(0));
+	CHECK_EQUAL(77, expression->params[0].getCurrentValue());
 	CHECK_EQUAL(1, manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0]);
 	checkPatchedLayout(manager);
 }
@@ -132,7 +143,7 @@ TEST(ParamManagerTests, RemovingMainCollectionsRetainsExpression) {
 	manager.destructAndForgetMainParamCollections();
 	CHECK(!manager.containsAnyMainParamCollections());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(44, expression->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(44, firstNodeValue(expression->params[0]));
 	manager.destructAndForgetParamCollections();
 	CHECK_EQUAL(0, held());
 	// Destruction after explicit cleanup must be harmless.
@@ -153,15 +164,15 @@ TEST(ParamManagerTests, CloneOwnsIndependentCollectionsAndAutomation) {
 		checkPatchedLayout(clone);
 		CHECK(clone.getUnpatchedParamSet() != source.getUnpatchedParamSet());
 		CHECK(clone.getExpressionParamSet() != source.getExpressionParamSet());
-		CHECK_EQUAL(11, clone.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
-		CHECK_EQUAL(22, clone.getPatchedParamSet()->params[0].nodes.getFirst()->value);
-		CHECK_EQUAL(33, clone.getPatchCableSet()->patchCables[0].param.nodes.getFirst()->value);
-		CHECK_EQUAL(44, clone.getExpressionParamSet()->params[0].nodes.getFirst()->value);
-		clone.getPatchedParamSet()->params[0].nodes.getFirst()->value = 99;
-		CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+		CHECK_EQUAL(11, firstNodeValue(clone.getUnpatchedParamSet()->params[0]));
+		CHECK_EQUAL(22, firstNodeValue(clone.getPatchedParamSet()->params[0]));
+		CHECK_EQUAL(33, firstNodeValue(clone.getPatchCableSet()->patchCables[0].param));
+		CHECK_EQUAL(44, firstNodeValue(clone.getExpressionParamSet()->params[0]));
+		addNode(clone.getPatchedParamSet()->params[0], 99);
+		CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
 	}
 	CHECK_EQUAL(original_live, held());
-	CHECK_EQUAL(11, source.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(11, firstNodeValue(source.getUnpatchedParamSet()->params[0]));
 }
 
 TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
@@ -182,7 +193,7 @@ TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
 TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpression) {
 	ParamManager source;
 	CHECK(source.setupUnpatched() == Error::NONE);
-	source.getUnpatchedParamSet()->params[0].setCurrentValueBasicForSetup(55);
+	setupValue(source.getUnpatchedParamSet(), 55);
 	CHECK(source.ensureExpressionParamSetExists());
 	ParamManager destination;
 	CHECK(destination.setupWithPatching() == Error::NONE);
@@ -191,14 +202,18 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	auto* expression = destination.getExpressionParamSet();
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
-	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->getValue(0));
-	CHECK_EQUAL(4, held());
+	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
+	// Each manager's unpatched set, its resolved values' block and its expression set.
+	CHECK_EQUAL(6, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
 		POINTERS_EQUAL(nullptr, destination.summaries[i].paramCollection);
 	}
 }
 
+// Stealing (ParamManager::stealParamCollectionsFrom()) moves the source's main collections without allocating, frees
+// the destination's old ones and, by default, leaves each manager its own expression set. The destination's
+// collections, automation included, then survive the source's destruction.
 TEST(ParamManagerTests, StealReleasesDestinationAndKeepsBothExpressionsByDefault) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
@@ -218,9 +233,9 @@ TEST(ParamManagerTests, StealReleasesDestinationAndKeepsBothExpressionsByDefault
 	POINTERS_EQUAL(source_expression, source.getExpressionParamSet());
 	POINTERS_EQUAL(destination_expression, destination.getExpressionParamSet());
 	CHECK(!source.containsAnyMainParamCollections());
-	CHECK_EQUAL(33, destination.getPatchCableSet()->patchCables[0].param.nodes.getFirst()->value);
+	CHECK_EQUAL(33, firstNodeValue(destination.getPatchCableSet()->patchCables[0].param));
 	source.destructAndForgetParamCollections();
-	CHECK_EQUAL(11, destination.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(11, firstNodeValue(destination.getUnpatchedParamSet()->params[0]));
 }
 
 // Stealing with expression parameters into a manager without any moves the source's expression set across with its
@@ -279,8 +294,42 @@ TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	CHECK(manager.setupWithPatching() == Error::INSUFFICIENT_RAM);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(2, held());
+	CHECK_EQUAL(3, held());
 	CHECK_EQUAL(0, freeCount());
+}
+
+// Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB
+// class. A clone gets its own block, before anything else, so failing to get it allocates nothing.
+TEST(ParamManagerTests, AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues) {
+	ParamManager source;
+	CHECK(source.setupUnpatched() == Error::NONE);
+	setupValue(source.getUnpatchedParamSet(), 55);
+	auto* set = source.getUnpatchedParamSet();
+	CHECK_EQUAL(UnpatchedParamSet::kResolvedBytes, set->separateStorageSize());
+	CHECK_EQUAL(sizeof(UnpatchedParamSet), static_cast<size_t>(set->objectSize));
+	ParamManager clone;
+	CHECK(clone.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
+	CHECK_EQUAL(55, clone.getUnpatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(4, held());
+	ParamManager failed;
+	size_t attempts = allocationAttempts();
+	failAllocationAfter(0);
+	CHECK(failed.cloneParamCollectionsFrom(&source, true, true) == Error::INSUFFICIENT_RAM);
+	CHECK_EQUAL(attempts + 1, allocationAttempts());
+	CHECK_EQUAL(4, held());
+	resetAllocator();
+	CHECK_FALSE(failed.containsAnyMainParamCollections());
+}
+
+// With patched parameters and cables, the unpatched set's resolved values follow it in their shared block.
+TEST(ParamManagerTests, ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBlock) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	CHECK_EQUAL(0, manager.getUnpatchedParamSet()->separateStorageSize());
+	CHECK_EQUAL(1, held());
+	ParamManager clone;
+	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
+	CHECK_EQUAL(2, held());
 }
 
 // Failing to allocate an expression set reports the failure and leaves no expression set, with the main collections
@@ -330,10 +379,10 @@ TEST(ParamManagerTests, BeenClonedRepairsShallowCopyWithoutFreeingOriginal) {
 		CHECK(clone.beenCloned() == Error::NONE);
 		CHECK(clone.getUnpatchedParamSet() != source.getUnpatchedParamSet());
 		CHECK(clone.getExpressionParamSet() != source.getExpressionParamSet());
-		CHECK_EQUAL(22, clone.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+		CHECK_EQUAL(22, firstNodeValue(clone.getPatchedParamSet()->params[0]));
 	}
 	CHECK_EQUAL(live, held());
-	CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
 }
 
 // When ParamManager::beenCloned() runs out of memory, the byte-wise copy forgets every collection pointer it borrowed
@@ -377,6 +426,8 @@ TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	CHECK(clone.getExpressionParamSet() != expression);
 }
 
+// Cloning a manager with no collections succeeds without allocating, and cloning one with only an expression set gives
+// an independent copy of that set and its automation, with no main collections.
 TEST(ParamManagerTests, EmptyAndExpressionOnlyManagersCanBeCloned) {
 	ParamManager source;
 	ParamManager destination;
@@ -387,21 +438,117 @@ TEST(ParamManagerTests, EmptyAndExpressionOnlyManagersCanBeCloned) {
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	CHECK(!destination.containsAnyMainParamCollections());
 	CHECK(destination.getExpressionParamSet() != source.getExpressionParamSet());
-	CHECK_EQUAL(66, destination.getExpressionParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(66, firstNodeValue(destination.getExpressionParamSet()->params[0]));
 }
 
+// A clone without automation, as a clip taking on another's parameters makes, keeps the clip values but none of the
+// automation, rather than sharing the source's nodes, which would be freed or edited through the clone.
 TEST(ParamManagerTests, CloneWithoutAutomationKeepsValuesButDoesNotShareNodes) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
+	// Nodes are relative to the clip value, so set it before the curve exists.
+	setupValue(source.getPatchedParamSet(), 99);
 	populateCollections(source);
-	source.getPatchedParamSet()->params[0].setCurrentValueBasicForSetup(99);
 	ParamManager destination;
 	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
-	CHECK_EQUAL(99, destination.getPatchedParamSet()->getValue(0));
+	CHECK_EQUAL(99, destination.getPatchedParamSet()->params[0].getCurrentValue());
 	CHECK(!destination.getUnpatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchedParamSet()->params[0].isAutomated());
 	CHECK(!destination.getPatchCableSet()->patchCables[0].param.isAutomated());
-	CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
+	CHECK_EQUAL(22, firstNodeValue(source.getPatchedParamSet()->params[0]));
+}
+
+// A clone keeps an unautomated clip value's whole offset from its preset, even the part hidden while a raised preset
+// saturates it, so when the preset returns the clone reads the same value as the original rather than a clamped one.
+TEST(ParamManagerTests, CloneKeepsAnUnautomatedParameterSaturatedOffset) {
+	ParamManager source;
+	CHECK(source.setupWithPatching() == Error::NONE);
+	int32_t preset = 0;
+	auto* clip = source.getPatchedParamSet()->getClipValueStorage(0);
+	clip->bindPreset(&preset);
+	clip->setValue(INT32_MAX - 10);
+	// A shared baseline change saturates the clip value, hiding part of its offset.
+	preset = 100;
+	parameterBaselinesChanged();
+	ParamManager destination;
+	CHECK(destination.cloneParamCollectionsFrom(&source, false) == Error::NONE);
+	preset = 0;
+	parameterBaselinesChanged();
+	CHECK_EQUAL(INT32_MAX - 10, source.getPatchedParamSet()->params[0].getCurrentValue());
+	CHECK_EQUAL(INT32_MAX - 10, destination.getPatchedParamSet()->params[0].getCurrentValue());
+}
+
+// A JSON expression data object loads its pitch bend automation and leaves the reader at the field after it, so the
+// clip's following fields still load.
+TEST(ParamManagerTests, JsonExpressionDataLoadsAutomationAndTheFollowingField) {
+	std::string json = R"({"expressionData":{"pitchBend":"0x000000640000006400000000"},"next":17})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("expressionData", reader.readNextTagOrAttributeName());
+	ParamManager manager;
+	CHECK(manager.ensureExpressionParamSetExists());
+	auto* summary = manager.getExpressionParamSetSummary();
+	manager.getExpressionParamSet()->readFromFile(reader, summary, 2147483647);
+	CHECK_EQUAL(1, manager.getExpressionParamSet()->params[0].nodeCount());
+	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// An empty JSON expression data object loads no automation and doesn't consume the field after it, here the bend
+// range, which would otherwise be lost.
+TEST(ParamManagerTests, EmptyJsonExpressionDataLeavesTheFollowingField) {
+	std::string json = R"({"expressionData":{},"bendRange":7})";
+	JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+	CHECK(reader.match('{'));
+	STRCMP_EQUAL("expressionData", reader.readNextTagOrAttributeName());
+	ParamManager manager;
+	CHECK(manager.ensureExpressionParamSetExists());
+	manager.getExpressionParamSet()->readFromFile(reader, manager.getExpressionParamSetSummary(), 2147483647);
+	CHECK_EQUAL(0, manager.getExpressionParamSet()->params[0].nodeCount());
+	STRCMP_EQUAL("bendRange", reader.readNextTagOrAttributeName());
+	CHECK_EQUAL(7, reader.readTagOrAttributeValueInt());
+}
+
+// Converting an old song's automated value converts its clip value too, which removing the automation leaves.
+TEST(ParamManagerTests, ShiftingAnAutomatedValueShiftsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	setupValue(patched, 100);
+	addNode(patched->params[0], 300);
+	patched->params[0].shiftValues(50);
+	CHECK_EQUAL(350, firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(150, patched->params[0].getCurrentValue());
+}
+
+// Shifting an automated volume by decibels (ParamSet::shiftParamVolumeByDB()), as an old song's resonance compensation
+// does, shifts its clip value as well as its nodes, so removing the automation leaves the compensated volume.
+TEST(ParamManagerTests, ShiftingAnAutomatedVolumeShiftsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	constexpr int32_t volume = 1 << 28;
+	constexpr float db = -3.0F;
+	setupValue(patched, volume);
+	addNode(patched->params[0], volume * 2);
+	patched->shiftParamVolumeByDB(0, db);
+	CHECK_EQUAL(shiftVolumeByDB(volume * 2, db), firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(shiftVolumeByDB(volume, db), patched->params[0].getCurrentValue());
+}
+
+// Converting an old MIDI song's automated aftertouch to channel pressure converts its clip value too.
+TEST(ParamManagerTests, ConvertingAutomatedAftertouchConvertsWhatRemovingTheAutomationLeaves) {
+	ParamManager manager;
+	CHECK(manager.setupWithPatching() == Error::NONE);
+	auto* patched = manager.getPatchedParamSet();
+	setupValue(patched, 0);
+	addNode(patched->params[0], 1 << 29);
+	patched->params[0].transposeCCValuesToChannelPressureValues();
+	CHECK_EQUAL((1 << 28) + (1 << 30), firstNodeValue(patched->params[0]));
+	patched->params[0].deleteAutomationBasicForSetup();
+	CHECK_EQUAL(1 << 30, patched->params[0].getCurrentValue());
 }
 
 // The collection source links QuickSorter. Exercise its host pointer arithmetic

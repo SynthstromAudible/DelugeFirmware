@@ -3675,6 +3675,7 @@ getOut: {}
 			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
 			if (expressionParams) {
 				expressionParams->readFromFile(reader, summary, readAutomationUpToPos);
+				continue; // It exits the tag itself.
 			}
 		}
 
@@ -3917,6 +3918,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 				}
 			}
 		}
+
+		soundDrum->bindPresetValues(&paramManager);
 
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThings(soundDrum, &paramManager);
@@ -4612,8 +4615,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 		bool doMPEMode = (distanceToNextNode >= distanceToNextNote);
 
-		param->setCurrentValueInResponseToUserInput(
-		    newValueBig, modelStackWithAutoParam, true, livePos, false,
+		param->setValueForLiveInput(
+		    newValueBig, modelStackWithAutoParam, static_cast<int32_t>(livePos), false,
 		    doMPEMode); // Don't allow deletion of nodes in linear run. See comments above that function
 	}
 

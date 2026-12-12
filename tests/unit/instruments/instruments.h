@@ -2,7 +2,6 @@
 // the firmware makes them, and the MIDI input and reads the tests use on them.
 #pragma once
 #include "CppUTest/TestHarness.h"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -33,22 +32,6 @@
 #include <utility>
 
 namespace params = deluge::modulation::params;
-
-// The UI's navigation (gui/ui/ui.cpp). The firmware never goes back to showing no UI, as the tests begin: closing
-// every UI keeps the last for getCurrentUI() to return (nullifyUIs()), for a song's load.
-namespace deluge::gui {
-// NOLINTBEGIN(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
-extern int32_t numUIsOpen;
-extern UI* lastUIBeforeNullifying;
-// NOLINTEND(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
-} // namespace deluge::gui
-namespace {
-// Shows no UI again after a test showed one, for the next test.
-[[maybe_unused]] void showNoUI() {
-	deluge::gui::numUIsOpen = 0;
-	deluge::gui::lastUIBeforeNullifying = nullptr;
-}
-} // namespace
 
 namespace {
 class SilentCable final : public MIDICable {
@@ -187,6 +170,23 @@ public:
 		return clip;
 	}
 
+	// A CV clip, on a CV output, as the session view makes a new one, after the song's other clips.
+	InstrumentClip* addCvClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		bool already_in_song = false;
+		Instrument* cv = song->getNonAudioInstrumentToSwitchTo(OutputType::CV, Availability::INSTRUMENT_UNUSED, 0, -1,
+		                                                       &already_in_song);
+		CHECK(cv != nullptr);
+		clip->output = cv;
+		CHECK(clip->setNonAudioInstrument(cv, song) == Error::NONE);
+		CHECK(song->sessionClips.insertClipAtIndex(clip, song->sessionClips.getNumElements()) == Error::NONE);
+		song->addOutput(cv);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		cv->setActiveClip(stack(memory)->addTimelineCounter(clip), PgmChangeSend::NEVER);
+		return clip;
+	}
+
 	// MIDI input as the MIDI engine hands it to the firmware.
 	void cc(uint8_t number, uint8_t value, uint8_t channel = 0) { ccFrom(cable, number, value, channel); }
 	static void ccFrom(MIDICable& from, uint8_t number, uint8_t value, uint8_t channel) {
@@ -227,12 +227,64 @@ public:
 		return audio_clip->paramManager.getUnpatchedParamSet()->params[unpatched].getCurrentValue();
 	}
 	// The synth's mod wheel: the expression its own use of CC 1 sets (MelodicInstrument::receivedCC()), which isn't
-	// an edit of a parameter.
+	// an edit of a parameter and so doesn't wait for a song's write.
 	[[nodiscard]] int32_t modWheel() const {
 		ExpressionParamSet* expression = synth_clip->paramManager.getExpressionParamSet();
 		return expression != nullptr ? expression->params[1].getCurrentValue() : 0;
 	}
 	static int32_t wheelAt(uint8_t value) { return static_cast<int32_t>(value) << 24; }
+	// A clip of the synth only in the arrangement, added as arrangement recording adds its clones
+	// (Output::SongWrite::addArrangementOnlyClip()). Its parameters are cloned from the synth's other clip
+	// (Clip::solicitParamManager()).
+	InstrumentClip* addArrangementClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
+		Output::SongWrite::addArrangementOnlyClip(song, clip);
+		return clip;
+	}
+	// What a knob on a patched parameter shows: the value a control reads, with Track Link on or off.
+	[[nodiscard]] int32_t shown(Clip* clip, ModControllable* owner, ParamManager& manager, int32_t patched) const {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithAutoParam* lane = stack(memory)
+		                                    ->addTimelineCounter(clip)
+		                                    ->addOtherTwoThingsButNoNoteRow(owner, &manager)
+		                                    ->getPatchedAutoParamFromId(patched);
+		return lane->paramCollection->getValueForControl(lane);
+	}
+	[[nodiscard]] int32_t shownBySynth(InstrumentClip* clip, int32_t patched) const {
+		return shown(clip, synth, clip->paramManager, patched);
+	}
+	[[nodiscard]] int32_t shownByDrum(int32_t patched) const {
+		return shown(kit_clip, drum, row->paramManager, patched);
+	}
+	// Another clip of the synth, as the song view makes one for an instrument which has clips already: its
+	// parameters come from the song's backups, or else are cloned from another of the instrument's clips
+	// (Clip::solicitParamManager()).
+	InstrumentClip* addSynthClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		CHECK(song->sessionClips.insertClipAtIndex(clip, song->sessionClips.getNumElements()) == Error::NONE);
+		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
+		return clip;
+	}
+	// The knob's clip: the synth's active one.
+	void activate(InstrumentClip* clip) {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		synth->setActiveClip(stack(memory)->addTimelineCounter(clip), PgmChangeSend::NEVER);
+	}
+	[[nodiscard]] int32_t backups() const { return song->backedUpParamManagers.getNumElements(); }
+	// Whether every set of parameters in the song's backups is bound to its owner's baselines, by the firmware's
+	// own check. One which isn't would miss a linked edit made while it's there.
+	[[nodiscard]] bool backupsAreBound() const {
+		for (int32_t i = 0; i < backups(); ++i) {
+			auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
+			if (!backup->modControllable->isBoundToPresetValues(&backup->paramManager)) {
+				return false;
+			}
+		}
+		return true;
+	}
 	// The four pans one CC is learned to in several tests: the synth's, the drum's, the kit's and the audio output's.
 	[[nodiscard]] std::array<int32_t, 4> pans() const {
 		return {ofSynth(params::LOCAL_PAN), ofDrum(params::LOCAL_PAN), ofKit(params::UNPATCHED_PAN),

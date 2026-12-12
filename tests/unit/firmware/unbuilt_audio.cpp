@@ -102,8 +102,10 @@ void voiceSampleUnassigned(VoiceSample* /*voiceSample*/) {
 void voiceStarted(uint32_t /*ticksTaken*/) {
 	unbuiltFirmware();
 }
+// With no codec, no render runs to start a voice in: a note waits for one (DeferredNoteOns), e.g. the note a pad in
+// the clip view auditions.
 bool wouldRefuseVoiceStart() {
-	unbuiltFirmware();
+	return true;
 }
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays,cppcoreguidelines-avoid-non-const-global-variables)
@@ -122,7 +124,6 @@ SoundDrum* sampleForPreview;
 int32_t cpuDireness = 0;
 uint32_t timeThereWasLastSomeReverb = 0x8FFFFFFF;
 uint32_t nextVoiceState = 1;
-bool bypassCulling = false;
 bool renderInStereo = true;
 bool audioRoutineLocked = false;
 uint32_t audioSampleTimer = 0;

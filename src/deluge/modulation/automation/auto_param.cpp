@@ -32,6 +32,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/params/param_control.h"
 #include "modulation/params/param_node.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -51,56 +52,66 @@
 #define UNINTERPOLATED_NODE_CANCELS_OVERRIDING_AFTER_SAMPLES                                                           \
 	6630 // 150ms. Only seems to have an effect for MIDI, which is confusing me...
 
-AutoParam::AutoParam() {
-	init();
-	currentValue = 0;
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
-}
-
-void AutoParam::init() {
-	nodes.init();
-}
-
-void AutoParam::cloneFrom(AutoParam* otherParam, bool copyAutomation) {
-	if (copyAutomation) {
-		nodes.cloneFrom(&otherParam->nodes);
-	}
-	else {
-		nodes.init();
-	}
-	currentValue = otherParam->currentValue;
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
-}
-
 void AutoParam::copyOverridingFrom(AutoParam* otherParam) {
-	if (otherParam->renewedOverridingAtTime) {
-		renewedOverridingAtTime = otherParam->renewedOverridingAtTime;
+	if (otherParam->getOverridingTime() != 0u) {
+		setOverridingTime(otherParam->getOverridingTime());
 		resetInterpolationIncrement();
 	}
-	currentValue = otherParam->currentValue;
+	// A layered value can hold more than its playing value, e.g. after its baseline moved, or the automation over
+	// it, past the range. Copy it whole, so a later edit bringing it back into range gives the same value as
+	// the original.
+	if (clipValue() == nullptr || otherParam->clipValue() == nullptr) {
+		setCurrentValueBasicForSetup(otherParam->getCurrentValue());
+		return;
+	}
+	int64_t offset = otherParam->getAutomationOffset();
+	if (isAutomated()) {
+		// A curve is relative to the clip value it plays over, so it takes the source's curve value against the
+		// source's.
+		setCurveValue(int64_t{otherParam->getNodeBase()} + offset - getNodeBase());
+		return;
+	}
+	// The clip value takes the source's whole, with the source's automation over it, so it moves the same way as the
+	// source's with a later baseline change, e.g. when the next repeat lacks the automation recorded into this one.
+	// Automation applies over the clip value as it plays, clamped, so where the whole would play differently from the
+	// source, e.g. automation lowering a value pushed past the range, the clamped value with the automation takes over.
+	int64_t whole = otherParam->getUnclampedClipValue() + offset;
+	int64_t playing = int64_t{otherParam->getNodeBase()} + offset;
+	clipValue()->setUnclampedValue(ClipParamValue::resolve(whole) == ClipParamValue::resolve(playing) ? whole
+	                                                                                                  : playing);
+	clearAutomationOffset();
 }
 
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
 // automation, or when playback is stopped.
 void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
-	int32_t oldValue = currentValue;
-	currentValue = value;
+	int32_t old_value = getCurrentValue();
+	setLiveValue(value, modelStack);
 	bool automatedNow = isAutomated();
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, false, automatedNow, automatedNow);
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, false, automatedNow, automatedNow);
+}
+
+void AutoParam::setLiveValue(int32_t value, ModelStackWithAutoParam const* modelStack) {
+	ParamCollection* collection = modelStack->paramCollection;
+	if (clipValue() != nullptr && !isAutomated()) {
+		clipValue()->setValueForOwner(value);
+		collection->clipValueChanged(modelStack);
+		return;
+	}
+	ParameterPlaybackScope scope(data(), collection->resolvedValueSlot(modelStack->paramId));
+	setCurrentValueBasicForSetup(value);
 }
 
 // Clip not required, but if you don't supply it, you can't record anything.
-// You can assume that this will always change the currentValue.
+// You can assume that this will always change the current value.
 // livePos may be supplied as -1, meaning get it live. Or, you can override this by specifying one.
 // The main purpose of mayDeleteNodesInLinearRun is so that it can be prevented from happening for MPE recording - even
 // though MPE will normally interpolate for internal synths, we want to preserve the original MIDI as closely as
 // possible in case they later switch it from Synth to MIDI output.
-void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, ModelStackWithAutoParam const* modelStack,
-                                                     bool shouldLogAction, int32_t livePos,
-                                                     bool mayDeleteNodesInLinearRun, bool doMPEMode) {
-	int32_t oldValue = currentValue;
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+void AutoParam::setValueForLiveInput(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t livePos,
+                                     bool mayDeleteNodesInLinearRun, bool doMPEMode) {
+	int32_t old_value = getCurrentValue();
 	bool automatedBefore = isAutomated();
 	bool automationChanged = false;
 	resetInterpolationIncrement();
@@ -112,8 +123,7 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, ModelStackWi
 	if (isPlaying) {
 
 		// If recording...
-		if (playbackHandler.recording != RecordingMode::OFF && modelStack->timelineCounterIsSet()
-		    && modelStack->getTimelineCounter()->armedForRecording) {
+		if (ParamCollection::recordsAutomation(modelStack->getTimelineCounterAllowNull())) {
 
 			// If in record mode and shift button held down, delete automation
 			if (Buttons::isShiftButtonPressed()) {
@@ -143,7 +153,10 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, ModelStackWi
 			// If the Clip is too short to meaningfully record anything / not cause an error
 			int32_t effectiveLength = modelStack->getLoopLength();
 			if (ticksToClear >= effectiveLength) {
-				deleteAutomation(nullptr, modelStack);
+				// Notified once the value is in place, at getOut: notifying now could delete a patch cable left with
+				// no effect, moving another cable into this one's place.
+				automationChanged = isAutomated();
+				deleteAutomation(nullptr, modelStack, false);
 				goto getOut;
 			}
 
@@ -263,7 +276,7 @@ skipThat: {}
 #endif
 
 			if (!doMPEMode) {
-				renewedOverridingAtTime = 1; // Latch - until we come to the next node
+				setOverridingTime(1); // Latch - until we come to the next node
 			}
 			automationChanged = true;
 
@@ -280,9 +293,9 @@ skipThat: {}
 		// Or if not recording...
 		else {
 			if (nodes.getNumElements()) {
-				renewedOverridingAtTime = AudioEngine::audioSampleTimer;
-				if (renewedOverridingAtTime <= 1) {
-					renewedOverridingAtTime = 0xFFFFFFFF;
+				setOverridingTime(AudioEngine::audioSampleTimer);
+				if (getOverridingTime() <= 1) {
+					setOverridingTime(0xFFFFFFFF);
 				}
 			}
 		}
@@ -290,15 +303,15 @@ skipThat: {}
 
 	// If still unautomated (or not currently playing), record value change
 	if (!nodes.getNumElements() || !isPlaying) {
-		if (value != currentValue) {
+		if (value != getCurrentValue()) {
 			actionLogger.recordUnautomatedParamChange(modelStack);
 		}
 	}
 
 getOut:
-	currentValue = value;
+	setLiveValue(value, modelStack);
 	bool automatedNow = isAutomated();
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore,
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, automationChanged, automatedBefore,
 	                                                          automatedNow);
 }
 
@@ -333,8 +346,8 @@ bool AutoParam::deleteRedundantNodeInLinearRun(int32_t lastNodeInRunI, int32_t e
 		}
 		ParamNode* firstNodeInRun = nodes.getElement(firstNodeInRunI);
 
-		if (middleNodeInRun->value == firstNodeInRun->value
-		    && (middleNodeInRun->value == lastNodeInRun->value || !middleNodeInRun->interpolated)) {
+		if (middleNodeInRun->offset == firstNodeInRun->offset
+		    && (middleNodeInRun->offset == lastNodeInRun->offset || !middleNodeInRun->interpolated)) {
 removeMiddleNodeInRun:
 			nodes.deleteAtIndex(middleNodeInRunI);
 			return true;
@@ -344,8 +357,8 @@ removeMiddleNodeInRun:
 
 			// float timeFraction = (float)howFarAfter(middleNodeInRun->pos, firstNodeInRun->pos, clip) /
 			// howFarAfter(prevNode->pos, firstNodeInRun->pos, clip);
-			float valueFraction = (float)((middleNodeInRun->value >> 1) - (firstNodeInRun->value >> 1))
-			                      / ((lastNodeInRun->value >> 1) - (firstNodeInRun->value >> 1));
+			float value_fraction = (float)((middleNodeInRun->offset >> 1) - (firstNodeInRun->offset >> 1))
+			                       / static_cast<float>((lastNodeInRun->offset >> 1) - (firstNodeInRun->offset >> 1));
 
 			int32_t distanceFirstToLast = lastNodeInRun->pos - firstNodeInRun->pos;
 			if (distanceFirstToLast <= 0) {
@@ -358,7 +371,8 @@ removeMiddleNodeInRun:
 			}
 
 			// If nodes lay in a straight line (approximately)
-			if (round(valueFraction * distanceFirstToLast) == distanceFirstToMiddle) {
+			if (round(value_fraction * static_cast<float>(distanceFirstToLast))
+			    == static_cast<float>(distanceFirstToMiddle)) {
 
 				goto removeMiddleNodeInRun;
 			}
@@ -371,6 +385,7 @@ removeMiddleNodeInRun:
 void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify) {
 
 	bool wasAutomated = isAutomated();
+	int32_t value_before_deletion = getCurrentValue();
 
 	if (action) {
 		action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true);
@@ -380,20 +395,13 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 		nodes.empty();
 	}
 
+	clearAutomationOffset();
 	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
+	setOverridingTime(0);
 
 	if (shouldNotify && wasAutomated) {
-		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, getCurrentValue(), true, true, false);
+		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, value_before_deletion, true, true, false);
 	}
-}
-
-// Beware. As this will do no notifying, the caller must ensure that any required notification is done.
-// I.e. a ParamSet must be notified if automation is deleted.
-void AutoParam::deleteAutomationBasicForSetup() {
-	nodes.empty();
-	resetInterpolationIncrement();
-	renewedOverridingAtTime = 0;
 }
 
 #define OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING 15 // Means 2^x audio samples in length
@@ -435,7 +443,7 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 		return howFarUntilThisNode;
 	}
 
-	int32_t valueJustReached = nodeJustReached->value;
+	int64_t value_just_reached = nodeJustReached->offset;
 	bool noNeedToJumpToValue = nodeJustReached->interpolated && mayInterpolate;
 
 	// Ok, if we're here, we just reached the node!
@@ -445,10 +453,10 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	    D_PRINT("at node: ");
 	    D_PRINT(nodeJustReached->pos);
 	    D_PRINT(", ");
-	    D_PRINT(nodeJustReached->value);
+	    D_PRINT(nodeJustReached->offset);
 	    if (nodeJustReached->interpolated) D_PRINT(", interp");
 	    D_PRINTLN("");
-	    if (renewedOverridingAtTime) D_PRINTLN("overriding");
+	    if (getOverridingTime()) D_PRINTLN("overriding");
 	*/
 
 	// Stop any pre-existing interpolation (though we might set up some more, below)
@@ -470,8 +478,8 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 		ParamNode* nodeToLeft = nodes.getElement(iLeft);
 
 		if (!noNeedToJumpToValue) {
-			valueJustReached = nodeToLeft->value; // At the time of this condition, weInterpolatedHere still means the
-			                                      // interpolation to our *left*.
+			value_just_reached = nodeToLeft->offset; // At the time of this condition, weInterpolatedHere still means
+			                                         // the interpolation to our *left*.
 		}
 		// noNeedToJumpToValue = noNeedToJumpToValue || nodeToRight->interpolated; 	// If playing reversed, we probably
 		// want to jump directly to the value of the node to the left,
@@ -485,13 +493,13 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 	}
 
 	// If overriding...
-	if (renewedOverridingAtTime) {
+	if (getOverridingTime() != 0u) {
 
 		int32_t timeSinceOverrideEnd;
 		bool shouldCancelOverridingNow;
 
 		// If latched...
-		if (renewedOverridingAtTime == 1) {
+		if (getOverridingTime() == 1) {
 
 			// If recording, we need to actually modify the node we just reached.
 			if (playbackHandler.isCurrentlyRecording()) {
@@ -502,18 +510,18 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 			// recording, so they must have just cancelled recording. So, exit out of latching and just give them normal
 			// overriding.
 			else {
-				renewedOverridingAtTime = AudioEngine::audioSampleTimer
-				                          - SAMPLES_TO_CLEAR_AFTER_RECORD; // Copied from below. Specifics don't really
-				                                                           // matter - this is a rare case
-				if (renewedOverridingAtTime <= 1) {
-					renewedOverridingAtTime = 0xFFFFFFFF;
+				setOverridingTime(AudioEngine::audioSampleTimer
+				                  - SAMPLES_TO_CLEAR_AFTER_RECORD); // Copied from below. Specifics don't really
+				                                                    // matter - this is a rare case
+				if (getOverridingTime() <= 1) {
+					setOverridingTime(0xFFFFFFFF);
 				}
 				goto getOut; // Nothing else to do. We don't want to even obey any automation just now.
 			}
 		}
 
-		timeSinceOverrideEnd =
-		    AudioEngine::audioSampleTimer - (uint32_t)renewedOverridingAtTime - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE;
+		timeSinceOverrideEnd = static_cast<int32_t>(AudioEngine::audioSampleTimer - getOverridingTime()
+		                                            - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE);
 
 		// If we overrode (turned the knob) less than 0.2s ago and are not recording, then we don't want to obey any
 		// automation at all
@@ -543,7 +551,7 @@ int32_t AutoParam::processCurrentPos(ModelStackWithAutoParam const* modelStack, 
 
 		if (shouldCancelOverridingNow) {
 yesCancelOverriding:
-			renewedOverridingAtTime = 0;
+			setOverridingTime(0);
 			D_PRINTLN("cancel overriding, basic way");
 		}
 
@@ -645,12 +653,12 @@ recordOverNodeJustReached:
 
 				// Or if next node's actually coming up quite soon, cancel latching if it was on
 				else {
-					if (renewedOverridingAtTime == 1) {
+					if (getOverridingTime() == 1) {
 
 						// If the upcoming node is non-interpolated, we want no overriding at all so we can jump
 						// directly to it
 						if (!nextNodeInOurDirection->interpolated) {
-							renewedOverridingAtTime = 0;
+							setOverridingTime(0);
 							// That's how overriding is most often cancelled for non-MIDI params. But for some reason,
 							// MIDI CCs, even if we removed their overriding cancellation code above, don't seem
 							// affected by this...
@@ -660,9 +668,9 @@ recordOverNodeJustReached:
 						else {
 							// Pretend that it began SAMPLES_TO_CLEAR_AFTER_RECORD samples ago - because we had to wait
 							// that long to get to this node just now after we recorded a value
-							renewedOverridingAtTime = AudioEngine::audioSampleTimer - SAMPLES_TO_CLEAR_AFTER_RECORD;
-							if (renewedOverridingAtTime <= 1) {
-								renewedOverridingAtTime = 0xFFFFFFFF;
+							setOverridingTime(AudioEngine::audioSampleTimer - SAMPLES_TO_CLEAR_AFTER_RECORD);
+							if (getOverridingTime() <= 1) {
+								setOverridingTime(0xFFFFFFFF);
 							}
 						}
 						D_PRINTLN("cancel latching");
@@ -672,7 +680,7 @@ recordOverNodeJustReached:
 adjustNodeJustReached:
 				// D_PRINTLN("adjusting node value");
 				if (!didPinpong) {
-					nodeJustReached->value = currentValue;
+					setNodeValue(nodeJustReached, getCurrentValue());
 				}
 				nodeJustReached->interpolated = true;
 				// TODO: if reversing, should we set the one to the right to interpolating too?
@@ -701,7 +709,7 @@ adjustNodeJustReached:
 						}
 						iRight = iNew;
 						nextNodeInOurDirection = nodes.getElement(iRight);
-						nextNodeInOurDirection->value = valueOverridingEnds;
+						setNodeValue(nextNodeInOurDirection, valueOverridingEnds);
 						nextNodeInOurDirection->interpolated = newNodeShouldBeInterpolated;
 
 						/*
@@ -737,9 +745,9 @@ adjustNodeJustReached:
 	// If this node we've just reached wasn't interpolated, and automation is not overridden (which may have only just
 	// become the case), we need to jump to the node's value. (Or, it'll be the value of the node to the left if the
 	// node here isn't interpolated.)
-	if ((!noNeedToJumpToValue || mustUpdateValueAtEveryNode) && !renewedOverridingAtTime) {
-		int32_t oldValue = currentValue;
-		currentValue = valueJustReached;
+	if ((!noNeedToJumpToValue || mustUpdateValueAtEveryNode) && (getOverridingTime() == 0u)) {
+		int32_t old_value = getCurrentValue();
+		setCurveValueForPlayback(value_just_reached);
 
 		// The call to notifyParamModifiedInSomeWay() below normally has the ability to delete this AutoParam, which we
 		// want it not to. It won't if we still contain automation, which I think we have to... Let's just verify that.
@@ -748,7 +756,7 @@ adjustNodeJustReached:
 			FREEZE_WITH_ERROR("E372");
 		}
 #endif
-		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, false, true, true);
+		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, false, true, true);
 	}
 
 	if (mayInterpolate) {
@@ -781,31 +789,20 @@ getOut:
 	return ticksTilNextNode;
 }
 
-/// identifies if a parameter is currently interpolating
-/// the value increment is used to increment / decrement the parameters current value
-bool AutoParam::hasInterpolationIncrement(bool use_float_interpolation) {
-	if (use_float_interpolation) [[unlikely]] {
-		return value_increment_per_half_tick_float != 0.0f;
-	}
-	return valueIncrementPerHalfTick != 0;
-}
-
-/// resets interpolation increment to zero (can happen if we reached parameter value limits)
-/// or if we've reached another node in which case we'll be re-calculating the increment
-void AutoParam::resetInterpolationIncrement() {
-	valueIncrementPerHalfTick = 0;
-	interpolation_increment_remainder_float = 0.0f;
-}
-
+// The collection interpolation mode selects the active member of the playback increment union.
+// NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
 /// reverse the interpolation increment in case we're now interpolating backwards to the previous node
 void AutoParam::reverseInterpolationIncrement(bool use_float_interpolation) {
+	if (nodes.get() == nullptr) {
+		return;
+	}
 	if (use_float_interpolation) [[unlikely]] {
-		value_increment_per_half_tick_float = -value_increment_per_half_tick_float;
+		nodes.get()->value_increment_per_half_tick_float = -nodes.get()->value_increment_per_half_tick_float;
 	}
 	else {
-		valueIncrementPerHalfTick = -valueIncrementPerHalfTick;
+		nodes.get()->valueIncrementPerHalfTick = -nodes.get()->valueIncrementPerHalfTick;
 	}
-	interpolation_increment_remainder_float = -interpolation_increment_remainder_float;
+	nodes.get()->interpolation_increment_remainder_float_ = -nodes.get()->interpolation_increment_remainder_float_;
 }
 
 /// identifies if the current parameter should use float interpolation (e.g. tempo)
@@ -818,13 +815,16 @@ bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack)
 void AutoParam::setupInterpolation(ModelStackWithAutoParam const* modelStack, ParamNode* nextNodeInOurDirection,
                                    int32_t effectiveLength, int32_t currentPos, bool reversed) {
 
-	if (renewedOverridingAtTime == 1) {
+	if (getOverridingTime() == 1) {
 		return; // If it's latched-until-next-node-hit, we're not allowed to interpolate.
 	}
 
-	int32_t halfDistance = (nextNodeInOurDirection->value >> 1) - (currentValue >> 1);
+	// Preserve the old rounding in absolute coordinates, without clipping the
+	// curve before interpolation when a clip adjustment takes it past a limit.
+	int64_t base = getNodeBaseForPlayback();
+	int64_t half_distance = ((base + nextNodeInOurDirection->offset) >> 1) - ((base + getCurveValue()) >> 1);
 
-	if (!halfDistance) {
+	if (half_distance == 0) {
 		return;
 	}
 
@@ -839,24 +839,24 @@ void AutoParam::setupInterpolation(ModelStackWithAutoParam const* modelStack, Pa
 
 	bool use_float_interpolation = useFloatInterpolation(modelStack);
 
-	calculateInterpolationIncrement(halfDistance, ticksTilNextNode, use_float_interpolation);
+	calculateInterpolationIncrement(half_distance, ticksTilNextNode, use_float_interpolation);
 
 	// If automation still overridden (at least to some extent), limit how fast interpolation can occur
-	if (renewedOverridingAtTime) {
+	if (getOverridingTime() != 0u) {
 
-		int32_t timeSinceOverridden =
-		    AudioEngine::audioSampleTimer - (uint32_t)renewedOverridingAtTime - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE;
+		auto time_since_overridden = static_cast<int32_t>(AudioEngine::audioSampleTimer - getOverridingTime()
+		                                                  - SAMPLES_TO_IGNORE_AFTER_BEGIN_OVERRIDE);
 
 		// If overriding was renewed aaages ago, we can just stop that.
-		if (timeSinceOverridden >= (1 << OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING)) {
-			renewedOverridingAtTime = 0;
+		if (time_since_overridden >= (1 << OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING)) {
+			setOverridingTime(0);
 		}
 
 		// Or if still going...
 		else {
-			timeSinceOverridden = std::max(timeSinceOverridden, (int32_t)0);
+			time_since_overridden = std::max(time_since_overridden, int32_t{0});
 
-			int32_t limit = timeSinceOverridden << (26 - OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING);
+			int32_t limit = time_since_overridden << (26 - OVERRIDE_DURATION_MAGNITUDE_INTERPOLATING);
 			potentiallyOverrideInterpolationIncrement(limit, use_float_interpolation);
 		}
 	}
@@ -864,152 +864,264 @@ void AutoParam::setupInterpolation(ModelStackWithAutoParam const* modelStack, Pa
 
 /// calculates the amount to increment / decrement the current parameter value to interpolate to
 /// the next node's parameter value
-void AutoParam::calculateInterpolationIncrement(int32_t half_distance, int32_t ticks_til_next_node,
+void AutoParam::calculateInterpolationIncrement(int64_t half_distance, int32_t ticks_til_next_node,
                                                 bool use_float_interpolation) {
 	if (use_float_interpolation) [[unlikely]] {
-		value_increment_per_half_tick_float = (float)half_distance / (float)ticks_til_next_node;
+		nodes.get()->value_increment_per_half_tick_float =
+		    static_cast<float>(half_distance) / static_cast<float>(ticks_til_next_node);
 	}
 	else {
-		valueIncrementPerHalfTick = half_distance / ticks_til_next_node;
+		nodes.get()->valueIncrementPerHalfTick = half_distance == static_cast<int32_t>(half_distance)
+		                                             ? static_cast<int32_t>(half_distance) / ticks_til_next_node
+		                                             : half_distance / ticks_til_next_node;
 	}
 }
 
 /// used to limit how fast you interpolate
 void AutoParam::potentiallyOverrideInterpolationIncrement(int32_t limit, bool use_float_interpolation) {
 	if (use_float_interpolation) [[unlikely]] {
-		if (value_increment_per_half_tick_float > (float)limit) {
-			value_increment_per_half_tick_float = (float)limit;
+		if (nodes.get()->value_increment_per_half_tick_float > static_cast<float>(limit)) {
+			nodes.get()->value_increment_per_half_tick_float = static_cast<float>(limit);
 		}
-		else if (value_increment_per_half_tick_float < (float)-limit) {
-			value_increment_per_half_tick_float = (float)-limit;
+		else if (nodes.get()->value_increment_per_half_tick_float < static_cast<float>(-limit)) {
+			nodes.get()->value_increment_per_half_tick_float = static_cast<float>(-limit);
 		}
 		else {
 			// If we didn't even have to limit it, there's no need to be overriding anymore
-			renewedOverridingAtTime = 0;
+			setOverridingTime(0);
 		}
 	}
 	else {
-		if (valueIncrementPerHalfTick > limit) {
-			valueIncrementPerHalfTick = limit;
+		if (nodes.get()->valueIncrementPerHalfTick > limit) {
+			nodes.get()->valueIncrementPerHalfTick = limit;
 		}
-		else if (valueIncrementPerHalfTick < -limit) {
-			valueIncrementPerHalfTick = -limit;
+		else if (nodes.get()->valueIncrementPerHalfTick < -limit) {
+			nodes.get()->valueIncrementPerHalfTick = -limit;
 		}
 		else {
 			// If we didn't even have to limit it, there's no need to be overriding anymore
-			renewedOverridingAtTime = 0;
+			setOverridingTime(0);
 		}
 	}
 }
 
 /// used with float interpolation to accumulate increments between whole values
 /// so that you know when to increment the current parameter value by a whole value
-int32_t AutoParam::consumeFloatInterpolationIncrement(float value_increment) {
+int64_t AutoParam::consumeFloatInterpolationIncrement(float value_increment) {
 	// accumulate float increments
-	interpolation_increment_remainder_float += value_increment;
+	nodes.get()->interpolation_increment_remainder_float_ += value_increment;
 
 	// truncate the accumulated float increment so it's just the whole value
 	// (e.g. round 1.1 down to 1, or round 0.1 down to 0)
-	float whole_value_increment = truncf(interpolation_increment_remainder_float);
+	float whole_value_increment = truncf(nodes.get()->interpolation_increment_remainder_float_);
 
 	// subtract whole value from the accumulated amount to get the remainder (e.g. 1.1 - 1 = .1)
-	interpolation_increment_remainder_float -= whole_value_increment;
+	nodes.get()->interpolation_increment_remainder_float_ -= whole_value_increment;
 
 	// return whole value increment (e.g. 1 or 0)
-	return (int32_t)whole_value_increment;
+	return (int64_t)whole_value_increment;
 }
 
-/// applies the whole value increment and resets interpolation increment if we've reached current value limits
-bool AutoParam::applyValueIncrement(int32_t value_increment) {
-	// if increment is 0, return false --> current value won't change
+/// Applies the whole value increment. Interpolation does not announce the change: slot, if
+/// given, receives the new value for rendering instead.
+[[gnu::always_inline]] inline bool AutoParam::applyValueIncrement(int64_t value_increment, AutomationStep& step,
+                                                                  int32_t* slot) {
+	ClipParamValue* clip = clipValue();
+	ParamNodeVector* curve = nodes.get();
+	if (clip != nullptr && curve != nullptr) [[likely]] {
+		if (curve->value.isCurrent() && value_increment == static_cast<int32_t>(value_increment)) [[likely]] {
+			step.oldValue = curve->value.currentValue();
+			if (value_increment == 0) {
+				return false;
+			}
+			// A current curve has nodes, so its value is also its render value.
+			step.newValue = curve->value.advanceCurrent(static_cast<int32_t>(value_increment));
+			if (slot != nullptr) {
+				*slot = step.newValue;
+			}
+			return step.newValue != step.oldValue;
+		}
+		// The per-render path. While no baseline has changed, the curve's evaluated
+		// base is still the clip value, so the baseline need not be read at all.
+		// The 64-bit curve offset cannot saturate, so interpolation never needs resetting here.
+		bool current = curve->value.isCurrent();
+		int32_t base = current ? curve->value.currentBase() : clip->getValue();
+		step.oldValue = curve->value.getValueForBase(base);
+		if (value_increment == 0) {
+			return false;
+		}
+		curve->value.setOffsetForBase(curve->value.getOffset() + value_increment, base);
+		if (!current && curve->getNumElements() != 0) {
+			curve->value.markCurrent();
+		}
+		if (slot != nullptr) {
+			*slot = getValueForRender();
+		}
+		step.newValue = curve->value.currentValue();
+		return step.newValue != step.oldValue;
+	}
+	step.oldValue = getCurrentValue();
 	if (value_increment == 0) {
 		return false;
 	}
-
-	// store current value (so we can check if it changed below)
-	int32_t oldValue = currentValue;
-
-	// add value increment, clamp within the int32 limits (-2147483648, 2147483647)
-	currentValue = add_saturate(currentValue, value_increment);
-
-	// check if overflow occurred (e.g. increment would push current value over limit)
-	bool overflow_occurred = (value_increment > 0 && oldValue > INT32_MAX - value_increment)
-	                         || (value_increment < 0 && oldValue < INT32_MIN - value_increment);
-
-	// if overflow occurred, reset interpolation increment
-	if (overflow_occurred) {
+	// Keep progressing along the relative curve even while its audible value
+	// is clipped. Otherwise a shifted ramp would stall at a parameter limit.
+	int64_t next = getCurveValue() + value_increment;
+	{
+		ParameterPlaybackScope scope(data(), slot);
+		setCurveValue(next);
+	}
+	if (getCurveValue() != next) {
+		// Standalone MIDI/patch-cable parameters retain their saturation behavior.
 		resetInterpolationIncrement();
 	}
-
-	// return if we changed the current value
-	return (currentValue != oldValue);
+	step.newValue = getCurrentValue();
+	return step.newValue != step.oldValue;
 }
 
-/// multiplies a per-half-tick increment by a number of half ticks, clamping to the int32 range rather than wrapping.
-/// A steep increment (a short segment covering a big value change) times a large number of skipped ticks overflows an
-/// int32 easily, and a wrapped increment sends currentValue in the wrong direction entirely.
-static int32_t saturatingIncrement(int32_t incrementPerHalfTick, int64_t halfTicks) {
-	int64_t increment = (int64_t)incrementPerHalfTick * halfTicks;
-	return (int32_t)std::clamp<int64_t>(increment, INT32_MIN, INT32_MAX);
-}
-
-bool AutoParam::tickSamples(int32_t numSamples, bool use_float_interpolation) {
+[[gnu::noinline]] bool AutoParam::tickSamplesGeneral(int32_t numSamples, uint32_t inverse, bool use_float_interpolation,
+                                                     AutomationStep& step, int32_t* slot) {
 	// if we don't have any interpolation to apply, return false
 	if (!hasInterpolationIncrement(use_float_interpolation)) {
 		return false;
 	}
-
-	int32_t value_increment = 0;
-
+	int64_t value_increment = 0;
 	// non-float interpolation
-	if (!use_float_interpolation) [[likely]] {
-		value_increment = saturatingIncrement(
-		    multiply_32x32_rshift32_rounded(valueIncrementPerHalfTick, playbackHandler.getTimePerInternalTickInverse()),
-		    (int64_t)6 * numSamples);
+	if (!use_float_interpolation) {
+		value_increment = automationSampleIncrement(nodes.get()->valueIncrementPerHalfTick, inverse, numSamples);
 	}
 	// float interpolation
 	else {
-		float half_ticks =
-		    (float)playbackHandler.getTimePerInternalTickInverse() * (1.0f / 4294967296.0f) * 6.0f * numSamples;
-		value_increment = consumeFloatInterpolationIncrement(value_increment_per_half_tick_float * half_ticks);
+		float half_ticks = static_cast<float>(inverse) * (1.0f / 4294967296.0f) * 6.0f * static_cast<float>(numSamples);
+		value_increment =
+		    consumeFloatInterpolationIncrement(nodes.get()->value_increment_per_half_tick_float * half_ticks);
 	}
-
 	// potentially update current value
 	// return if we've changed the current value
-	return applyValueIncrement(value_increment);
+	return applyValueIncrement(value_increment, step, slot);
 }
 
-bool AutoParam::tickTicks(int32_t numTicks, bool use_float_interpolation) {
+// Advances a ramp held by the collection while its step stays within 32 bits and the value
+// within its limits. Returns whether it did; otherwise the curve must advance instead.
+[[gnu::always_inline]] inline bool AutoParam::advanceHeldRamp(int32_t ramp_step, int32_t numSamples, uint32_t inverse,
+                                                              AutomationStep& step, int32_t* slot) {
+	int32_t rate = multiply_32x32_rshift32_rounded(ramp_step, static_cast<int32_t>(inverse));
+	int32_t scaled_samples = 6 * numSamples;
+	int64_t increment = int64_t{rate} * scaled_samples;
+	int32_t old_value = *slot;
+	int32_t new_value = 0;
+	if (increment != static_cast<int32_t>(increment)
+	    || __builtin_add_overflow(old_value, static_cast<int32_t>(increment), &new_value)) [[unlikely]] {
+		return false;
+	}
+	step.oldValue = old_value;
+	step.newValue = new_value;
+	if (increment != 0) {
+		*slot = new_value;
+	}
+	return true;
+}
+
+#ifdef PARAMETER_RESOLVED_VERIFY
+// Checks a ramp held by the collection against the curve it belongs to: that the curve's ramp is held in these slots,
+// that the step the tick advanced by is still the curve's, and that the value it advanced from is one the layers give.
+void AutoParam::verifyHeldRamp(int32_t old_value, const int32_t* slot, const int32_t* ramp_slot) const {
+	parameterVerifyRampTicks = parameterVerifyRampTicks + 1;
+	const ParamNodeVector* held = nodes.peek();
+	if (held == nullptr || held->heldStep_ != ramp_slot || held->heldValue_ != slot) {
+		parameterVerifyMismatches = parameterVerifyMismatches + 1;
+		parameterVerifyLastMismatch = 0xA1000000U;
+	}
+	// Anything which changes the curve's step stores the ramp first, so the two agree for as long as it's held.
+	else if (int64_t{*ramp_slot} != held->valueIncrementPerHalfTick) {
+		parameterVerifyMismatches = parameterVerifyMismatches + 1;
+		parameterVerifyLastMismatch = 0xA2000000U;
+	}
+	else if (old_value
+	         != ClipParamValue::resolve(int64_t{clipValue()->getValue()}
+	                                    + (int64_t{old_value} - held->value.currentBase()))) {
+		parameterVerifyMismatches = parameterVerifyMismatches + 1;
+		parameterVerifyLastMismatch = 0xA0000000U;
+	}
+}
+#endif
+
+bool AutoParam::tickSamples(int32_t numSamples, uint32_t inverse, bool use_float_interpolation,
+                            bool baselines_unchanged, AutomationStep& step, int32_t* slot, int32_t* ramp_slot) {
+	// Called for every interpolating parameter on every render. A ramp held by the collection
+	// advances without touching the curve, whose memory is otherwise rarely in cache.
+	int32_t ramp_step = (ramp_slot != nullptr) ? *ramp_slot : 0;
+	if (ramp_step != 0 && baselines_unchanged && !use_float_interpolation && inverse <= INT32_MAX
+	    && advanceHeldRamp(ramp_step, numSamples, inverse, step, slot)) [[likely]] {
+#ifdef PARAMETER_RESOLVED_VERIFY
+		verifyHeldRamp(step.oldValue, slot, ramp_slot);
+#endif
+		return step.newValue != step.oldValue;
+	}
+	// The usual case without a held ramp, a current curve over a clip value advancing by a
+	// 32-bit step, is kept to 32-bit work, and starts holding the ramp.
+	ParamNodeVector* curve = nodes.get();
+	if (curve != nullptr && !use_float_interpolation && hasClipValueBinding() && curve->value.isCurrent()) [[likely]] {
+		int64_t per_half_tick = curve->valueIncrementPerHalfTick;
+		if (per_half_tick == static_cast<int32_t>(per_half_tick) && inverse <= INT32_MAX) [[likely]] {
+			int32_t rate =
+			    multiply_32x32_rshift32_rounded(static_cast<int32_t>(per_half_tick), static_cast<int32_t>(inverse));
+			int32_t scaled_samples = 6 * numSamples;
+			int64_t increment = int64_t{rate} * scaled_samples;
+			if (increment == static_cast<int32_t>(increment)) [[likely]] {
+				step.oldValue = curve->value.currentValue();
+				if (increment == 0) {
+					return false;
+				}
+				// A current curve has nodes, so its value is also its render value.
+				step.newValue = curve->value.advanceCurrent(static_cast<int32_t>(increment));
+				if (slot != nullptr) {
+					*slot = step.newValue;
+				}
+				if (slot != nullptr && ramp_slot != nullptr && per_half_tick != 0 && step.newValue != INT32_MIN
+				    && step.newValue != INT32_MAX) {
+					nodes.holdRamp(slot, ramp_slot, static_cast<int32_t>(per_half_tick));
+				}
+				return step.newValue != step.oldValue;
+			}
+		}
+	}
+	return tickSamplesGeneral(numSamples, inverse, use_float_interpolation, step, slot);
+}
+
+bool AutoParam::tickTicks(int32_t numTicks, bool use_float_interpolation, AutomationStep& step, int32_t* slot) {
 	// if we don't have any interpolation to apply, return false
 	if (!hasInterpolationIncrement(use_float_interpolation)) {
 		return false;
 	}
 
-	int32_t value_increment = 0;
+	int64_t value_increment = 0;
 	int64_t half_ticks = (int64_t)numTicks * 2;
 
 	// non-float interpolation
 	if (!use_float_interpolation) [[likely]] {
-		value_increment = saturatingIncrement(valueIncrementPerHalfTick, half_ticks);
+		value_increment = saturatingAutomationIncrement(nodes.get()->valueIncrementPerHalfTick, half_ticks);
 	}
 	// float interpolation
 	else {
-		value_increment = consumeFloatInterpolationIncrement(value_increment_per_half_tick_float * (float)half_ticks);
+		value_increment = consumeFloatInterpolationIncrement(nodes.get()->value_increment_per_half_tick_float
+		                                                     * static_cast<float>(half_ticks));
 	}
 
 	// potentially update current value
 	// return if we've changed the current value
-	return applyValueIncrement(value_increment);
+	return applyValueIncrement(value_increment, step, slot);
 }
 
-void AutoParam::setValuePossiblyForRegion(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos,
-                                          int32_t length, bool mayDeleteNodesInLinearRun,
-                                          RegionInterpolation interpolation) {
-	if (length && modelStack->timelineCounterIsSet()) {
-		setValueForRegion(pos, length, value, modelStack, ActionType::NOTE_EDIT, interpolation);
+// NOLINTEND(cppcoreguidelines-pro-type-union-access)
+
+void AutoParam::setLiveValuePossiblyForRegion(int32_t value, ModelStackWithAutoParam const* modelStack, int32_t pos,
+                                              int32_t length, bool mayDeleteNodesInLinearRun) {
+	if (length != 0 && modelStack->timelineCounterIsSet()) {
+		setValueForRegion(pos, length, value, modelStack);
 	}
 	else {
-		setCurrentValueInResponseToUserInput(value, modelStack, true, -1, mayDeleteNodesInLinearRun);
+		setValueForLiveInput(value, modelStack, -1, mayDeleteNodesInLinearRun);
 	}
 }
 
@@ -1020,7 +1132,7 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 		return;
 	}
 
-	int32_t oldValue = currentValue;
+	int32_t old_value = getCurrentValue();
 
 	int32_t effectiveLength = modelStack->getLoopLength();
 
@@ -1071,45 +1183,34 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 		}
 
 		if (!isAutomated()) {
-			currentValue = 0; // For safety, with MPE. Actually very necessary.
+			setCurrentValueBasicForSetup(0); // For safety, with MPE. Actually very necessary.
 		}
 	}
 
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, true, true, isAutomated());
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, true, true, isAutomated());
 }
 
-int32_t AutoParam::setNodeAtPos(int32_t pos, int32_t value, bool shouldInterpolate) {
-	int32_t i = nodes.search(pos, GREATER_OR_EQUAL);
-	ParamNode* ourNode;
-
-	// Check there's not already a node there
-	if (i < nodes.getNumElements()) {
-		ourNode = nodes.getElement(i);
-		if (ourNode->pos == pos) {
-			goto setupNode;
-		}
+void AutoParam::holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
+                                   RegionInterpolation interpolation) {
+	int64_t offset = getOffsetAtPos(pos, modelStack);
+	// The live value, if the write sets it, gets the whole offset too, so playback and the stored step agree when the
+	// clip value changes.
+	setValueForRegion(pos, length, resolveOffset(offset), modelStack, ActionType::NOTE_EDIT, &offset, interpolation);
+	// A write over the whole loop leaves no nodes, and can delete a route.
+	if (length >= static_cast<uint32_t>(modelStack->getLoopLength())) {
+		return;
 	}
-
-	{
-		Error error = nodes.insertAtIndex(i);
-		if (error != Error::NONE) {
-			return -1;
-		}
+	int32_t i = nodes.search(static_cast<int32_t>(pos), GREATER_OR_EQUAL);
+	if (i < nodes.getNumElements() && nodes.getElement(i)->pos == static_cast<int32_t>(pos)) {
+		nodes.getElement(i)->offset = offset;
 	}
-	ourNode = nodes.getElement(i);
-	ourNode->pos = pos;
-setupNode:
-	ourNode->value = value;
-	ourNode->interpolated = shouldInterpolate;
-
-	return i;
 }
 
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
                                   ModelStackWithAutoParam const* modelStack, ActionType actionType,
-                                  RegionInterpolation interpolation) {
+                                  int64_t const* liveOffset, RegionInterpolation interpolation) {
 
-	int32_t oldValue = currentValue;
+	int32_t old_value = getCurrentValue();
 	bool automatedBefore = isAutomated();
 	bool automationChanged = false;
 
@@ -1133,14 +1234,17 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 	// First, special case if our region covers the whole NoteRow / Clip / TimelineCounter
 	if (length == effectiveLength) {
 		if (isAutomated()) {
-			deleteAutomation(action, modelStack);
+			// Notified once the value is in place, below: notifying now could delete a patch cable left with no
+			// effect, moving another cable into this one's place.
+			deleteAutomation(action, modelStack, false);
+			automationChanged = true;
 		}
 		else {
 			if (action) {
 				action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
 			}
 		}
-		currentValue = value;
+		setCurrentValueBasicForSetup(value);
 	}
 
 	// Or, normal case
@@ -1173,14 +1277,19 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 		if (mostRecentI == firstI) {
 			resetInterpolationIncrement();
 yesChangeCurrentValue:
-			currentValue = value;
+			if (liveOffset != nullptr) {
+				setCurveValue(*liveOffset);
+			}
+			else {
+				setCurrentValueBasicForSetup(value);
+			}
 		}
 		else {
 			view.notifyParamAutomationOccurred(modelStack->paramManager);
 		}
 	}
 
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore,
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, automationChanged, automatedBefore,
 	                                                          isAutomated());
 }
 
@@ -1336,18 +1445,19 @@ int32_t AutoParam::homogenizeRegion(ModelStackWithAutoParam const* modelStack, i
 		}
 	}
 
-	int32_t valueAtLateEdge;
+	// Keep the far edge's whole offset, which a clamped value could lose.
+	int64_t late_edge_offset = 0;
 	if (edgeNodes[!reversed]) {
 		if (reversed && !edgeNodes[!reversed]->interpolated) {
 			goto getValueNormalWay; // If reversed, and the node isn't interpolated, we'd actually need the value of the
 			                        // further-left node.
 		}
 
-		valueAtLateEdge = edgeNodes[!reversed]->value;
+		late_edge_offset = edgeNodes[!reversed]->offset;
 	}
 	else {
 getValueNormalWay:
-		valueAtLateEdge = getValueAtPos(edgePositions[!reversed], modelStack, reversed);
+		late_edge_offset = getOffsetAtPos(edgePositions[!reversed], modelStack, reversed);
 	}
 
 	// Sort out rightmost node
@@ -1374,7 +1484,12 @@ getValueNormalWay:
 		edgeNodes[REGION_EDGE_RIGHT] = nodes.getElement(edgeIndexes[REGION_EDGE_RIGHT]);
 		edgeNodes[REGION_EDGE_RIGHT]->pos = edgePositions[REGION_EDGE_RIGHT];
 	}
-	edgeNodes[REGION_EDGE_RIGHT]->value = reversed ? startValue : valueAtLateEdge;
+	if (reversed) {
+		setNodeValue(edgeNodes[REGION_EDGE_RIGHT], startValue);
+	}
+	else {
+		edgeNodes[REGION_EDGE_RIGHT]->offset = late_edge_offset;
+	}
 	edgeNodes[REGION_EDGE_RIGHT]->interpolated = interpolateRightNode;
 
 	// And sort out leftmost node
@@ -1404,7 +1519,12 @@ getValueNormalWay:
 	// insertAtIndex may have relocated the backing store - which would dangle the pointer captured earlier.
 	// edgeIndexes[REGION_EDGE_LEFT] is kept correct through both blocks, so it's safe to re-derive from it.
 	edgeNodes[REGION_EDGE_LEFT] = nodes.getElement(edgeIndexes[REGION_EDGE_LEFT]);
-	edgeNodes[REGION_EDGE_LEFT]->value = reversed ? valueAtLateEdge : startValue;
+	if (reversed) {
+		edgeNodes[REGION_EDGE_LEFT]->offset = late_edge_offset;
+	}
+	else {
+		setNodeValue(edgeNodes[REGION_EDGE_LEFT], startValue);
+	}
 	edgeNodes[REGION_EDGE_LEFT]->interpolated = interpolateLeftNode;
 
 	// Now delete extra nodes. This first bit will delete all of them if no wrap, or the before-wrap bit if there is a
@@ -1460,9 +1580,10 @@ void AutoParam::homogenizeRegionTestSuccess(int32_t pos, int32_t regionEnd, int3
 
 	if (!startNode || !endNode) {
 		FREEZE_WITH_ERROR("E118");
+		return;
 	}
 
-	if (startNode->value != startValue) {
+	if (getNodeValue(startNode) != startValue) {
 		FREEZE_WITH_ERROR("E120");
 	}
 	if (startNode->interpolated != interpolateStart) {
@@ -1486,73 +1607,31 @@ int32_t AutoParam::getValuePossiblyAtPos(int32_t pos, ModelStackWithAutoParam* m
 // value abruptly changes, well whether we want the value to the left or the right depends on which direction we're
 // going.
 int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
-
-	if (!nodes.getNumElements()) {
-		return currentValue;
-	}
-
-	int32_t rightI = nodes.search(pos + (int32_t)!reversed, GREATER_OR_EQUAL);
-	if (rightI >= nodes.getNumElements()) {
-		rightI = 0;
-	}
-	ParamNode* rightNode = nodes.getElement(rightI);
-
-	int32_t leftI = rightI - 1;
-	if (leftI < 0) {
-		leftI += nodes.getNumElements();
-	}
-	ParamNode* leftNode = nodes.getElement(leftI);
-	if (!rightNode->interpolated) {
-returnLeftNodeValue:
-		return leftNode->value;
-	}
-
-	int32_t ticksSinceLeftNode = pos - leftNode->pos;
-	if (!ticksSinceLeftNode) {
-		goto returnLeftNodeValue;
-	}
-
-	if (ticksSinceLeftNode < 0) { // If pos we're looking at is left of leftmost...
-		int32_t lengthBeforeLoop = modelStack->getLoopLength();
-		if (lengthBeforeLoop == 2147483647) { // If infinite length - and we know we're interpolating - well we'd have
-			                                  // arrived at the next node value
-			return rightNode->value;
-		}
-		ticksSinceLeftNode += lengthBeforeLoop;
-	}
-
-	int32_t ticksBetweenNodes = rightNode->pos - leftNode->pos;
-	if (ticksBetweenNodes <= 0) { // If pos we're looking at is right of rightmost...
-		int32_t lengthBeforeLoop = modelStack->getLoopLength();
-		if (lengthBeforeLoop
-		    == 2147483647) { // If infinite length, we'll still be on prev node's value, despite us interpolating
-			goto returnLeftNodeValue;
-		}
-		ticksBetweenNodes += lengthBeforeLoop;
-	}
-
-	int64_t valueDistance = (int64_t)rightNode->value - (int64_t)leftNode->value;
-	return leftNode->value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes);
+	return resolveOffset(getOffsetAtPos(pos, modelStack, reversed));
 }
 
-// Returns whether a change was made to currentValue
+int64_t AutoParam::getOffsetAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
+	if (!isAutomated()) {
+		return getCurveValue();
+	}
+	return getOffsetAtPos(pos, modelStack->getLoopLength(), reversed);
+}
+
+// Returns whether a change was made to the current value
 bool AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack) {
-	if (!nodes.getNumElements()) {
+	if (!isAutomated()) {
 		return false;
 	}
-
-	int32_t oldValue = currentValue;
-	currentValue = getValueAtPos(pos, modelStack);
-	return (currentValue != oldValue);
+	return grabValueFromPos(pos, modelStack->getLoopLength());
 }
 
 void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
 
 	resetInterpolationIncrement(); // We may calculate this, below
-	renewedOverridingAtTime = 0;
+	setOverridingTime(0);
 	if (nodes.getNumElements()) {
-		int32_t oldValue = currentValue;
-		currentValue = getValueAtPos(pos, modelStack, reversed);
+		int32_t old_value = getCurrentValue();
+		setCurveValueForPlayback(getOffsetAtPos(pos, modelStack, reversed));
 
 		// Get next node
 		int32_t rightI = nodes.search(pos + (int32_t)!reversed, GREATER_OR_EQUAL);
@@ -1577,11 +1656,15 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 			setupInterpolation(modelStack, nextNodeOurDirection, modelStack->getLoopLength(), pos, reversed);
 		}
 
-		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValue, false, true, true);
+		modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, false, true, true);
 	}
 }
 
-Error AutoParam::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+PLACE_SDRAM_TEXT Error AutoParam::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+	// A clone which loses its automation keeps the value it had. An unautomated one already has its whole clip
+	// value, including any part hidden by saturation, which writing back the clamped value would lose.
+	bool was_automated = isAutomated();
+	int32_t value_before_clone = getCurrentValue();
 
 	Error error = Error::NONE;
 
@@ -1595,10 +1678,13 @@ Error AutoParam::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLen
 			nodes.init();
 
 			error = nodes.insertAtIndex(0, numNodes);
+			if (error == Error::NONE) {
+				nodes.get()->copyPlaybackStateFrom(oldNodes);
+			}
 
 			if (error == Error::NONE) {
 				ParamNode* rightmostNode = (ParamNode*)oldNodes.getElementAddress(numNodes - 1);
-				int32_t oldNodeToLeftValue = rightmostNode->value;
+				int64_t old_node_to_left_value = rightmostNode->offset;
 
 				ParamNode* leftmostNode = (ParamNode*)oldNodes.getElementAddress(0);
 				bool anythingAtZero = !leftmostNode->pos;
@@ -1623,13 +1709,13 @@ Error AutoParam::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLen
 						newPos += reverseDirectionWithLength;
 					}
 
-					int32_t newValue = oldNode->interpolated ? oldNode->value : oldNodeToLeftValue;
+					int64_t new_value = oldNode->interpolated ? oldNode->offset : old_node_to_left_value;
 
 					newNode->pos = newPos;
-					newNode->value = newValue;
+					newNode->offset = new_value;
 					newNode->interpolated = oldNodeToRight->interpolated;
 
-					oldNodeToLeftValue = oldNode->value;
+					old_node_to_left_value = oldNode->offset;
 				}
 			}
 		}
@@ -1642,7 +1728,10 @@ Error AutoParam::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLen
 		nodes.init();
 	}
 
-	renewedOverridingAtTime = 0;
+	if (was_automated && !isAutomated()) {
+		setCurrentValueBasicForSetup(value_before_clone);
+	}
+	setOverridingTime(0);
 	return error;
 }
 
@@ -1677,16 +1766,16 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 			    nodeAfterWrap->interpolated; // Make copy, cos we need this even after our pointer is no longer valid,
 			                                 // cos we insert below.
 
-			int32_t valueAtZero;
+			int64_t value_at_zero = 0;
 
 			if (nodeAfterWrapIsInterpolated) {
-				int64_t valueDistance = (int64_t)nodeAfterWrap->value - (int64_t)nodeBeforeWrap->value;
 				int32_t ticksSinceLeftNode = oldLength - nodeBeforeWrap->pos;
 				int32_t ticksBetweenNodes = ticksSinceLeftNode + nodeAfterWrap->pos;
-				valueAtZero = nodeBeforeWrap->value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes);
+				value_at_zero = interpolateAutomationOffset(nodeBeforeWrap->offset, nodeAfterWrap->offset,
+				                                            ticksSinceLeftNode, ticksBetweenNodes);
 			}
 			else {
-				valueAtZero = nodeBeforeWrap->value;
+				value_at_zero = nodeBeforeWrap->offset;
 			}
 
 			Error error = nodes.insertAtIndex(0);
@@ -1696,7 +1785,7 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 
 			ParamNode* zeroNode = (ParamNode*)nodes.getElementAddress(0);
 			zeroNode->pos = 0;
-			zeroNode->value = valueAtZero;
+			zeroNode->offset = value_at_zero;
 			zeroNode->interpolated = nodeAfterWrapIsInterpolated;
 
 			nothingAtZero = false;
@@ -1744,7 +1833,7 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 					break; // Crude way of stopping part-way through the final repeat if it was only a partial one.
 				}
 
-				int32_t newValue = oldNode->value;
+				int64_t new_value = oldNode->offset;
 				bool newInterpolated = oldNode->interpolated;
 
 				// If reversing, we have to change the characteristics given to this node.
@@ -1756,7 +1845,7 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 							iOldToLeft += numNodesBefore;
 						}
 						ParamNode* oldNodeToLeft = (ParamNode*)nodes.getElementAddress(iOldToLeft);
-						newValue = oldNodeToLeft->value;
+						new_value = oldNodeToLeft->offset;
 					}
 
 					int32_t iOldToRight = iOld + 1;
@@ -1771,7 +1860,7 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 				ParamNode* newNode = (ParamNode*)nodes.getElementAddress(iNew);
 
 				newNode->pos = newPos;
-				newNode->value = newValue;
+				newNode->offset = new_value;
 				newNode->interpolated = newInterpolated;
 
 				highestNodeIndex = iNew;
@@ -1794,6 +1883,7 @@ void AutoParam::generateRepeats(uint32_t oldLength, uint32_t newLength, bool sho
 void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t reverseThisRepeatWithLength,
                             bool pingpongingGenerally) {
 
+	const int64_t base_difference = int64_t{otherParam->getNodeBase()} - getNodeBase();
 	int32_t numToInsert = otherParam->nodes.getNumElements();
 	if (!numToInsert) {
 		return;
@@ -1815,10 +1905,10 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 		// This block is a quick simple alternative to calling getValueAtPos(), which would also require a modelStack
 		// and check for a bunch of unnecessary stuff.
 		ParamNode* nodeBeforeWrap = (ParamNode*)otherParam->nodes.getElementAddress(numToInsert - 1);
-		int64_t valueDistance = (int64_t)nodeAfterWrap->value - (int64_t)nodeBeforeWrap->value;
 		int32_t ticksSinceLeftNode = oldLength - nodeBeforeWrap->pos;
 		int32_t ticksBetweenNodes = ticksSinceLeftNode + nodeAfterWrap->pos;
-		int32_t valueAtZero = nodeBeforeWrap->value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes);
+		int64_t value_at_zero = interpolateAutomationOffset(nodeBeforeWrap->offset, nodeAfterWrap->offset,
+		                                                    ticksSinceLeftNode, ticksBetweenNodes);
 
 		int32_t newZeroNodeI = nodes.getNumElements();
 
@@ -1829,7 +1919,7 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 
 		ParamNode* zeroNode = (ParamNode*)nodes.getElementAddress(newZeroNodeI);
 		zeroNode->pos = oldLength;
-		zeroNode->value = valueAtZero;
+		zeroNode->offset = value_at_zero + base_difference;
 		zeroNode->interpolated = true;
 
 		// nothingAtZero = false; // Unlike in generateRepeats(), above, the node we've added is not a part of the same
@@ -1860,7 +1950,7 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 
 			newPos += oldLength;
 
-			int32_t newValue = oldNode->value;
+			int64_t new_value = oldNode->offset;
 			bool newInterpolated = oldNode->interpolated;
 
 			if (!oldNode->interpolated) {
@@ -1869,7 +1959,7 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 					iOldToLeft += numToInsert;
 				}
 				ParamNode* oldNodeToLeft = (ParamNode*)otherParam->nodes.getElementAddress(iOldToLeft);
-				newValue = oldNodeToLeft->value;
+				new_value = oldNodeToLeft->offset;
 			}
 
 			int32_t iOldToRight = iOld + 1;
@@ -1883,7 +1973,7 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 			ParamNode* newNode = (ParamNode*)nodes.getElementAddress(iNew);
 
 			newNode->pos = newPos;
-			newNode->value = newValue;
+			newNode->offset = new_value + base_difference;
 			newNode->interpolated = newInterpolated;
 		}
 	}
@@ -1895,7 +1985,7 @@ void AutoParam::appendParam(AutoParam* otherParam, int32_t oldLength, int32_t re
 			ParamNode* newNode = nodes.getElement(oldNumNodes + i);
 			newNode->pos = oldNode->pos + oldLength;
 			newNode->interpolated = oldNode->interpolated;
-			newNode->value = oldNode->value;
+			newNode->offset = oldNode->offset + base_difference;
 		}
 	}
 }
@@ -1927,9 +2017,9 @@ void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithA
 	// add a new, non-interpolating node there.
 	bool needNewNodeAt0 = nodes.getFirst()->pos; // Deactivated for now, but I'm going to enable in the ModelStacks
 	                                             // branch, where we have a TimelineCounter here.
-	int32_t oldValueAt0;
+	int64_t old_value_at0 = 0;
 	if (needNewNodeAt0) {
-		oldValueAt0 = getValueAtPos(0, modelStack);
+		old_value_at0 = getOffsetAtPos(0, modelStack);
 	}
 
 	int32_t newNumNodes = nodes.search(newLength, GREATER_OR_EQUAL);
@@ -1955,7 +2045,7 @@ addNewNodeAt0IfNecessary:
 				if (error == Error::NONE) { // Should be fine cos we just deleted some, so some free RAM
 					ParamNode* newNode = nodes.getElement(0);
 					newNode->pos = 0;
-					newNode->value = oldValueAt0;
+					newNode->offset = old_value_at0;
 					newNode->interpolated = false;
 				}
 			}
@@ -1972,16 +2062,9 @@ addNewNodeAt0IfNecessary:
 			}
 			else {
 				LazyParamNodeVector newNodes;
-				Error error = newNodes.insertAtIndex(0, newNumNodes);
+				Error error = copyNodesForTrim(newNumNodes, newNodes);
 				if (error != Error::NONE) {
 					goto basicTrim;
-				}
-
-				for (int32_t i = 0; i < newNumNodes; i++) {
-					ParamNode* __restrict__ sourceNode = nodes.getElement(i);
-					ParamNode* __restrict__ destNode = newNodes.getElement(i);
-
-					*destNode = *sourceNode;
 				}
 
 				// We've kept the original Nodes separate in memory, so can steal them into an undo-accessible snapshot
@@ -1997,167 +2080,26 @@ addNewNodeAt0IfNecessary:
 
 	// Or if no nodes afterwards
 	else {
+		// The current value lives with the nodes, so deleting or stealing them would drop it to the clip value. Keep
+		// what's playing, as the clip value.
+		int32_t held = getCurrentValue();
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true); // Steal
 		}
-		nodes.empty();                 // Delete them - either if no action, or if the above chose not to steal them.
+		nodes.empty(); // Delete them - either if no action, or if the above chose not to steal them.
+		clearAutomationOffset();
 		resetInterpolationIncrement(); // In case we were interpolating.
-	}
-}
-
-void AutoParam::writeToFile(Serializer& writer, bool writeAutomation, int32_t* valueForOverride) {
-	char buffer[9];
-
-	writer.write("0x");
-
-	int32_t valueNow = (valueForOverride && isAutomated()) ? *valueForOverride : currentValue;
-
-	intToHex(valueNow, buffer);
-	writer.write(buffer);
-
-	if (writeAutomation) {
-
-		for (int32_t i = 0; i < nodes.getNumElements(); i++) {
-			ParamNode* thisNode = nodes.getElement(i);
-			intToHex(thisNode->value, buffer);
-			writer.write(buffer);
-
-			uint32_t pos = thisNode->pos;
-			if (thisNode->interpolated) {
-				pos |= ((uint32_t)1 << 31);
-			}
-			intToHex(pos, buffer);
-			writer.write(buffer);
+		if (getCurrentValue() != held) {
+			setCurrentValueBasicForSetup(held);
 		}
 	}
-}
-
-// Returns error code.
-// If you're gonna call this, you probably need to tell the ParamSet that this Param has automation now, if it does.
-// Or, to make things easier, you should just call the ParamSet instead, if possible.
-Error AutoParam::readFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
-
-	// Must first delete any automation because sometimes, due to that annoying support I have to do for late-2016
-	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
-	deleteAutomationBasicForSetup();
-
-	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
-		return Error::NONE;
-	}
-
-	// char buffer[12];
-	char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-	if (!firstChars) {
-		return Error::NONE;
-	}
-
-	// If a decimal, then read the rest of the digits
-	if (!startsHex(firstChars)) {
-		char buffer[12];
-		buffer[0] = firstChars[0];
-		buffer[1] = firstChars[1];
-
-		for (int32_t i = 2; i < 12 && (buffer[i] = reader.readNextCharOfTagOrAttributeValue()); i++) {}
-		buffer[11] = 0;
-		currentValue = stringToInt(buffer);
-		return Error::NONE;
-	}
-
-	// Or, normal case - hex and automation...
-
-	// First, read currentValue
-	char const* hexChars = reader.readNextCharsOfTagOrAttributeValue(8);
-	if (!hexChars) {
-		return Error::NONE;
-	}
-	currentValue = hexToIntFixedLength(hexChars, 8);
-
-	// And now read in the automation
-	int32_t numElementsToAllocateFor = 0;
-
-	if (readAutomationUpToPos) {
-
-		int32_t prevPos = -1;
-
-		while (true) {
-
-			// Every time we've reached the end of a cluster...
-			if (numElementsToAllocateFor <= 0) {
-
-				// See how many more chars before the end of the cluster. If there are any...
-				uint32_t charsRemaining = reader.getNumCharsRemainingInValueBeforeEndOfCluster();
-				if (charsRemaining) {
-
-					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
-					// this check again
-					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 16 + 1;
-					nodes.ensureEnoughSpaceAllocated(
-					    numElementsToAllocateFor); // If it returns false... oh well. We'll fail later
-				}
-			}
-
-			hexChars = reader.readNextCharsOfTagOrAttributeValue(16);
-			if (!hexChars) {
-				return Error::NONE;
-			}
-			int32_t value = hexToIntFixedLength(hexChars, 8);
-			int32_t pos = hexToIntFixedLength(&hexChars[8], 8);
-
-			bool interpolated = (pos & ((uint32_t)1 << 31));
-			if (interpolated) {
-				pos &= ~((uint32_t)1 << 31);
-			}
-
-			// Ensure there isn't some problem where nodes are out of order...
-			if (pos <= prevPos) {
-				D_PRINTLN("Automation nodes out of order");
-				continue;
-			}
-
-			// If we've reached the end of our allowed timeline length for automation...
-			if (pos >= readAutomationUpToPos) {
-
-				// If there's a node actually right on the end-point - well, firmware <= 3.1.5 sometimes put one there
-				// when it should have been at pos 0. So, reinterpret that data to make it right.
-				if (pos == readAutomationUpToPos) {
-					ParamNode* firstNode = nodes.getElement(0);
-					if (!firstNode || firstNode->pos) {
-						Error error = nodes.insertAtIndex(0);
-						if (error != Error::NONE) {
-							return error;
-						}
-						firstNode = nodes.getElement(0);
-						firstNode->pos = 0;
-						firstNode->value = value;
-						firstNode->interpolated = interpolated;
-					}
-				}
-				break;
-			}
-
-			prevPos = pos;
-
-			int32_t nodeI = nodes.insertAtKey(pos, true);
-			if (nodeI == -1) {
-				return Error::INSUFFICIENT_RAM;
-			}
-			ParamNode* node = nodes.getElement(nodeI);
-			node->value = value;
-			node->interpolated = interpolated;
-
-			numElementsToAllocateFor--;
-		}
-	}
-
-	return Error::NONE;
 }
 
 bool AutoParam::containsSomething(uint32_t neutralValue) {
 	if (isAutomated()) {
 		return true;
 	}
-	uint32_t* a = (uint32_t*)&currentValue;
-	return (*a != (uint32_t)neutralValue);
+	return static_cast<uint32_t>(getCurrentValue()) != neutralValue;
 }
 
 bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue) {
@@ -2165,61 +2107,86 @@ bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t value
 }
 
 void AutoParam::shiftValues(int32_t offset) {
-	int64_t newValue = (int64_t)currentValue + offset;
-	if (newValue >= (int64_t)2147483648u) {
-		currentValue = 2147483647;
+	int64_t new_value = (int64_t)getCurrentValue() + offset;
+	if (new_value >= (int64_t)2147483648u) {
+		setCurrentValueBasicForSetup(2147483647);
 	}
-	else if (newValue < (int64_t)2147483648u * -1) {
-		currentValue = -2147483648;
+	else if (new_value < (int64_t)2147483648u * -1) {
+		setCurrentValueBasicForSetup(-2147483648);
 	}
 	else {
-		currentValue = newValue;
+		setCurrentValueBasicForSetup(static_cast<int32_t>(new_value));
 	}
 
 	for (int32_t i = 0; i < nodes.getNumElements(); i++) {
-		ParamNode* thisNode = nodes.getElement(i);
-		int64_t newValue = (int64_t)thisNode->value + offset;
-		if (newValue >= (int64_t)2147483648u) {
-			thisNode->value = 2147483647;
-		}
-		else if (newValue < (int64_t)2147483648u * -1) {
-			thisNode->value = -2147483648;
-		}
-		else {
-			thisNode->value = newValue;
-		}
+		ParamNode* node = nodes.getElement(i);
+		setNodeValue(node, ClipParamValue::resolve(int64_t{getNodeValue(node)} + offset));
+	}
+	// Removing the automation leaves the clip value, so it converts too, the nodes keeping their values.
+	if (isAutomated() && hasClipValueBinding()) {
+		setClipValueKeepingCurve(ClipParamValue::resolve(int64_t{getClipValue()} + offset));
 	}
 }
 
-void AutoParam::shiftParamVolumeByDB(float offset) {
-	currentValue = shiftVolumeByDB(currentValue, offset);
+PLACE_SDRAM_TEXT void AutoParam::shiftParamVolumeByDB(float offset) {
+	setCurrentValueBasicForSetup(shiftVolumeByDB(getCurrentValue(), offset));
 
 	for (int32_t i = 0; i < nodes.getNumElements(); i++) {
 		ParamNode* thisNode = nodes.getElement(i);
-		thisNode->value = shiftVolumeByDB(thisNode->value, offset);
+		setNodeValue(thisNode, shiftVolumeByDB(getNodeValue(thisNode), offset));
+	}
+	if (isAutomated() && hasClipValueBinding()) {
+		setClipValueKeepingCurve(shiftVolumeByDB(getClipValue(), offset));
 	}
 }
 
 void AutoParam::shiftHorizontally(int32_t amount, int32_t effectiveLength) {
-	nodes.shiftHorizontal(amount, effectiveLength);
+	int32_t num_within = nodes.search(effectiveLength, GREATER_OR_EQUAL);
+	if (num_within == nodes.getNumElements()) {
+		nodes.shiftHorizontal(amount, effectiveLength);
+		return;
+	}
+
+	// The song's automation runs on past the arrangement, so it can have nodes at or past the length shifted over,
+	// e.g. where a region entered on the arrangement's last step ends. Those stay put, and only the nodes within the
+	// length shift round it, as a clip's do (OrderedResizeableArrayWith32bitKey::shiftHorizontal()).
+	amount %= effectiveLength;
+	if (amount < 0) {
+		amount += effectiveLength;
+	}
+	if (amount == 0 || num_within == 0) {
+		return;
+	}
+	int32_t first_wrapping = nodes.search(effectiveLength - amount, GREATER_OR_EQUAL, 0, num_within);
+	for (int32_t i = 0; i < num_within; i++) {
+		nodes.getElement(i)->pos += (i < first_wrapping) ? amount : amount - effectiveLength;
+	}
+	// The nodes that wrapped round now go first: rotate them to the front, reversing each run and then both.
+	auto reverse = [&](int32_t from, int32_t to) {
+		for (; from < to; from++, to--) {
+			std::swap(*nodes.getElement(from), *nodes.getElement(to));
+		}
+	};
+	reverse(0, first_wrapping - 1);
+	reverse(first_wrapping, num_within - 1);
+	reverse(0, num_within - 1);
 }
 
-void AutoParam::swapState(AutoParamState* state, ModelStackWithAutoParam const* modelStack) {
+PLACE_SDRAM_TEXT void AutoParam::swapState(AutoParamState* state, ModelStackWithAutoParam const* modelStack) {
 	bool automatedBefore = isAutomated();
 
-	int32_t oldValueHere = currentValue;
-	currentValue = state->value;
-	state->value = oldValueHere;
-	nodes.swapStateWith(&state->nodes);
+	int32_t old_value_here = getCurrentValue();
+	swapStateBasicForSetup(state);
 
 	bool automatedNow = isAutomated();
 
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, oldValueHere, true, automatedBefore,
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value_here, true, automatedBefore,
 	                                                          automatedNow);
 }
 
-void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, ModelStackWithAutoParam const* modelStack,
-                      CopiedParamAutomation* copiedParamAutomation, bool isPatchCable) {
+PLACE_SDRAM_TEXT void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor,
+                                       ModelStackWithAutoParam const* modelStack,
+                                       CopiedParamAutomation* copiedParamAutomation, bool isPatchCable) {
 
 	bool automatedBefore = isAutomated();
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -2234,9 +2201,15 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 		return;
 	}
 
+	// The current automation value lives with the nodes, so deleting them all frees it. Kept, as the value held
+	// between evaluations of the curve.
+	bool held_with_nodes = automatedBefore && hasClipValueBinding();
+	int64_t held_curve_value = held_with_nodes ? getCurveValue() : 0;
+
 	// Save the current value at the start and end of the region w'ere pasting in to, before we start messing with it.
-	int32_t startValue = getValueAtPos(startPos, modelStack);
-	int32_t endValue = getValueAtPos(wrappedEndPos, modelStack);
+	// Nodes which keep them hold their whole offsets, which clamped values could lose.
+	int64_t start_offset = getOffsetAtPos(startPos, modelStack);
+	int64_t end_offset = getOffsetAtPos(wrappedEndPos, modelStack);
 
 	// Clear out any nodes that already exiset in the region we're pasting in to
 	int32_t iDeleteBegin = nodes.search(startPos, GREATER_OR_EQUAL);
@@ -2248,10 +2221,16 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 
 	// Make sure that automation data before the paste region starts and after it ends aligns with what we're about to
 	// put there
+	// The offset a pasted node gets, to compare with the whole offset at each edge. The clipboard holds whole values,
+	// so a curve past the parameter's range keeps its shape.
+	auto pasted_offset = [&](const ParamNode& node) {
+		int64_t value = node.offset;
+		return (isPatchCable ? value >> 1 : value) - getNodeBase();
+	};
 	if (!overwrittingEntireRegion) {
 		// The copied parameter automation always has a node at t=0, if that doesn't match the existing content we need
 		// to insert a node right before it to preserve the automation before the paste.
-		if (startValue != copiedParamAutomation->nodes[0].value) {
+		if (start_offset != pasted_offset(copiedParamAutomation->nodes[0])) {
 			int32_t ticksBeforeStart = 1;
 			int32_t resetPos = (ticksBeforeStart > startPos) ? (effectiveLength + startPos) - ticksBeforeStart
 			                                                 : (startPos - ticksBeforeStart);
@@ -2268,14 +2247,14 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 				resetNode = nodes.getElement(resetI);
 				resetNode->pos = resetPos;
 				resetNode->interpolated = previousNodeInterpolated;
+				resetNode->offset = start_offset;
 			}
-
-			resetNode->value = startValue;
+			// A node already there is outside the paste, so it keeps its own value.
 		}
 
 		// If the final node does not match the value at the end position, we need to insert a node.
 		ParamNode const& finalNode = copiedParamAutomation->nodes[copiedParamAutomation->numNodes - 1];
-		if (endValue != finalNode.value) {
+		if (end_offset != pasted_offset(finalNode)) {
 			int32_t resetPos = 0;
 			// The copied automation has a node that will overlap, need to insert 1-past-the-end
 			if (finalNode.pos == endPos - startPos) {
@@ -2299,9 +2278,9 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 				resetNode = nodes.getElement(resetI);
 				resetNode->pos = resetPos;
 				resetNode->interpolated = finalNode.interpolated;
+				resetNode->offset = end_offset;
 			}
-
-			resetNode->value = endValue;
+			// A node already there is outside the paste, so it keeps its own value.
 		}
 	}
 
@@ -2328,26 +2307,25 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 			return;
 		}
 
-		nodeDest->value = nodeSource->value;
+		nodeDest->offset = pasted_offset(*nodeSource);
 		nodeDest->interpolated = nodeSource->interpolated;
-
-		if (isPatchCable) {
-			nodeDest->value >>= 1;
-		}
 
 		minPos = newPos + 1;
 	}
 
-	// TODO: should currentValue instantly change if we're playing?
+	// TODO: should the current value instantly change if we're playing?
+	if (held_with_nodes && isAutomated()) {
+		setCurveValue(held_curve_value);
+	}
 
 	nodes.testSequentiality("E440");
 
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, currentValue, true, automatedBefore,
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, getCurrentValue(), true, automatedBefore,
 	                                                          isAutomated());
 }
 
-void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* copiedParamAutomation, bool isPatchCable,
-                     ModelStackWithAutoParam const* modelStack) {
+PLACE_SDRAM_TEXT void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* copiedParamAutomation,
+                                      bool isPatchCable, ModelStackWithAutoParam const* modelStack) {
 
 	// And if any of them are in the right zone...
 	int32_t startI = nodes.search(startPos, GREATER_OR_EQUAL);
@@ -2387,11 +2365,11 @@ void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* co
 		if (insertingExtraNodeAtStart) {
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 			newNode->pos = 0;
-			newNode->value = getValueAtPos(startPos, modelStack);
+			newNode->offset = int64_t{getNodeBase()} + getOffsetAtPos(startPos, modelStack);
 			newNode->interpolated = false;
 
 			if (isPatchCable) {
-				newNode->value = lshiftAndSaturate<1>(newNode->value);
+				newNode->offset = int64_t{newNode->offset} * 2;
 			}
 
 			n++;
@@ -2405,10 +2383,12 @@ void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* co
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 
 			*newNode = *nodeToCopy;
+			// The whole value, unclamped, so pasting keeps the curve's shape past the parameter's range.
+			newNode->offset = int64_t{getNodeBase()} + nodeToCopy->offset;
 			newNode->pos -= startPos;
 
 			if (isPatchCable) {
-				newNode->value = lshiftAndSaturate<1>(newNode->value);
+				newNode->offset = int64_t{newNode->offset} * 2;
 			}
 
 			readingNodeI++;
@@ -2442,18 +2422,18 @@ Error AutoParam::makeInterpolationGoodAgain(int32_t clipLength, int32_t quantiza
 			// This function deals with "small" values, which for CCs will be between -64 and 64. Yup, they're
 			// bidirectional.
 
-			int32_t thisSmallValue = rshift_round_signed(thisNode->value >> 1, quantizationRShift - 1);
-			int32_t lastSmallValue = rshift_round_signed(prevNode->value >> 1, quantizationRShift - 1);
+			int32_t this_small_value = rshift_round_signed(getNodeValue(thisNode) >> 1, quantizationRShift - 1);
+			int32_t last_small_value = rshift_round_signed(getNodeValue(prevNode) >> 1, quantizationRShift - 1);
 
-			int32_t smallValueChange = thisSmallValue - lastSmallValue;
+			int32_t small_value_change = this_small_value - last_small_value;
 
-			int32_t absoluteSmallValueChange = smallValueChange;
+			int32_t absolute_small_value_change = small_value_change;
 			int32_t gradientDirection = 1;
-			if (absoluteSmallValueChange < 0) {
-				absoluteSmallValueChange = -absoluteSmallValueChange;
+			if (absolute_small_value_change < 0) {
+				absolute_small_value_change = -absolute_small_value_change;
 				gradientDirection = -1;
 			}
-			if (absoluteSmallValueChange < 2) {
+			if (absolute_small_value_change < 2) {
 				continue;
 			}
 
@@ -2467,20 +2447,21 @@ Error AutoParam::makeInterpolationGoodAgain(int32_t clipLength, int32_t quantiza
 				continue;
 			}
 
-			bool isSteep = (distance < absoluteSmallValueChange);
-			int32_t maxJ = isSteep ? distance : absoluteSmallValueChange;
-			for (int32_t j = 1; j < maxJ; j++) {
+			bool is_steep = (distance < absolute_small_value_change);
+			int32_t max_j = is_steep ? distance : absolute_small_value_change;
+			for (int32_t j = 1; j < max_j; j++) {
 
 				int32_t thisPos;
 				int32_t newSmallValue;
 
-				if (isSteep) {
+				if (is_steep) {
 					thisPos = prevNodePos + j;
-					newSmallValue = lastSmallValue + smallValueChange * j / distance;
+					newSmallValue = last_small_value + small_value_change * j / distance;
 				}
 				else {
-					thisPos = prevNodePos + (uint64_t)distance * j / absoluteSmallValueChange;
-					newSmallValue = lastSmallValue + j * gradientDirection;
+					thisPos = static_cast<int32_t>(
+					    prevNodePos + ((static_cast<uint64_t>(distance) * j) / absolute_small_value_change));
+					newSmallValue = last_small_value + j * gradientDirection;
 				}
 
 				if (thisPos >= clipLength) {
@@ -2506,7 +2487,7 @@ Error AutoParam::makeInterpolationGoodAgain(int32_t clipLength, int32_t quantiza
 				else {
 					newBigValue = newSmallValue << quantizationRShift;
 				}
-				newNode->value = newBigValue;
+				setNodeValue(newNode, newBigValue);
 			}
 		}
 	}
@@ -2519,82 +2500,122 @@ Error AutoParam::makeInterpolationGoodAgain(int32_t clipLength, int32_t quantiza
 void AutoParam::transposeCCValuesToChannelPressureValues() {
 	for (int32_t i = 0; i < nodes.getNumElements(); i++) {
 		ParamNode* thisNode = nodes.getElement(i);
-		thisNode->value = (thisNode->value >> 1) + (1 << 30);
+		setNodeValue(thisNode, (getNodeValue(thisNode) >> 1) + (1 << 30));
 	}
 
-	currentValue = (currentValue >> 1) + (1 << 30);
+	setCurrentValueBasicForSetup((getCurrentValue() >> 1) + (1 << 30));
+	// Removing the automation leaves the clip value, so it converts too, the nodes keeping their values.
+	if (isAutomated() && hasClipValueBinding()) {
+		setClipValueKeepingCurve((getClipValue() >> 1) + (1 << 30));
+	}
 }
 
 /// this is used in arranger view to delete time between automation nodes (shift + <>)
-void AutoParam::deleteTime(int32_t startPos, int32_t lengthToDelete, ModelStackWithAutoParam* modelStack) {
+// The song's curve plays, over its infinite loop length (AutoParamData::getOffsetAtPos()): before its first node, the
+// first node's value if that's a ramp, else the last node's; between two nodes, the left one's value, or a ramp into
+// the right one if that's a ramp; after its last node, the last node's value. The cut keeps both passages it leaves as
+// they played: each tick before it plays what it did, and each tick after it what played the cut's length later. The
+// nodes that needs follow from the curve's shape at the cut's two edges:
+// - one tick before the cut, the end of a ramp running into it, at the value it reached there;
+// - at 0, the first node's value, where every node from the first is cut and that node was a ramp: the passage before
+//   the cut then no longer starts from it, so it would play the last node's value;
+// - at the cut point, a step holding the value at the cut's far edge, unless a node is there, which becomes a step.
+// A cut with no node in it needs none of them where the curve holds across it, or within the passage before the
+// first node.
+PLACE_SDRAM_TEXT void AutoParam::deleteTime(int32_t startPos, int32_t lengthToDelete,
+                                            ModelStackWithAutoParam* modelStack) {
 
 	// No need to do any revertability with an Action here - ParamCollection::backUpAllAutomatedParamsToAction() should
 	// have already been called.
 
 	int32_t endPos = startPos + lengthToDelete;
-
+	int32_t numNodes = nodes.getNumElements();
 	int32_t start = nodes.search(startPos, GREATER_OR_EQUAL);
 	int32_t end = nodes.search(endPos, GREATER_OR_EQUAL);
-
-	int32_t numToDelete = end - start;
-	if (numToDelete > 0) {
-
-		// We might want to put a new node right at the cut-point if not already one there
-
-		bool shouldAddNodeAtPos0 = false;
-		int32_t oldValue;
-
-		// If we're chopping off the final node, we'll want to put one at pos 0 if none there
-		if (end >= nodes.getNumElements()) {
-			shouldAddNodeAtPos0 = nodes.getFirst()->pos;
-			if (shouldAddNodeAtPos0) {
-				oldValue = getValueAtPos(0, modelStack);
-			}
-		}
-
-		// Or, if we're not chopping off the final node, we'll want to put one at end of deleted region (which becomes
-		// the same as the start), if none there
-		else if (nodes.getElement(end)->pos > endPos) {
-
-			// We'll use the first node we were going to delete as the new one
-			ParamNode* cutNode = nodes.getElement(start);
-			cutNode->value = getValueAtPos(endPos, modelStack);
-			cutNode->pos = startPos;
-			cutNode->interpolated = false;
-
-			// Ok, that's one node we're not doing to delete after all
-			numToDelete--;
-			start++;
-			if (!numToDelete) {
-				goto allDeleted;
-			}
-		}
-
-		nodes.deleteAtIndex(start, numToDelete, !shouldAddNodeAtPos0);
-
-		if (shouldAddNodeAtPos0) {
-			Error error =
-			    nodes.insertAtIndex(0); // Shouldn't ever fail as we told it not to shorten its memory previously
-			if (error == Error::NONE) {
-				ParamNode* newNode = nodes.getElement(0);
-				newNode->value = oldValue;
-				newNode->pos = 0;
-				newNode->interpolated = false;
-				start++; // Cos we've shifted everything along in the list by inserting at index 0
-			}
-		}
+	if (start >= numNodes) {
+		return; // Nothing at or after the cut, so the curve holds the same value either side of it
 	}
+	bool cuts = end > start;
+	// A ramp into the first node at or after the cut, from one before it. One between two equal values holds still, as
+	// a step does.
+	bool next_ramps = start > 0 && nodes.getElement(start)->interpolated
+	                  && nodes.getElement(start)->offset != nodes.getElement(start - 1)->offset;
+	if (cuts || next_ramps) {
+		// The curve offsets the nodes need, read before anything changes. The curve has nodes, so through the copy of
+		// this the render path keeps out of line.
+		int32_t loop_length = modelStack->getLoopLength();
+		bool node_at_end = end < numNodes && nodes.getElement(end)->pos == endPos;
+		bool ramp_in = next_ramps && nodes.getElement(start - 1)->pos < startPos - 1;
+		bool intro = start == 0 && startPos > 0 && nodes.getElement(0)->interpolated
+		             && nodes.getElement(0)->offset != nodes.getElement(numNodes - 1)->offset;
+		bool hold = !node_at_end;
+		int64_t ramp_offset = ramp_in ? AutoParamData::getOffsetAtPos(startPos - 1, loop_length, false) : 0;
+		int64_t intro_offset = nodes.getElement(0)->offset;
+		int64_t hold_offset = hold ? AutoParamData::getOffsetAtPos(endPos, loop_length, false) : 0;
 
-allDeleted:
+		// The nodes cut become those needed, and any more are reserved before anything changes. Without memory for
+		// them, what plays at nodes the cut keeps, before the first node and after the last stays, and a passage at the
+		// cut gives way: the one after it, which then runs on from the node before it. Where no node follows the cut,
+		// the step there is the curve's last node, whose value the curve plays before its first: that stays, as the end
+		// of the ramp into the cut, which then ends at the cut point instead.
+		int32_t have = end - start;
+		bool hold_ramps = false;
+		auto needed = [&] { return static_cast<int32_t>(ramp_in || intro) + static_cast<int32_t>(hold); };
+		while (needed() > have && nodes.insertAtIndex(start, needed() - have) != Error::NONE) {
+			if (hold && ramp_in && end >= numNodes) {
+				ramp_in = false;
+				hold_ramps = true;
+			}
+			else if (hold) {
+				hold = false;
+			}
+			else {
+				ramp_in = intro = false;
+			}
+		}
+		if (have > needed()) {
+			nodes.deleteAtIndex(start + needed(), have - needed());
+		}
+
+		int32_t i = start;
+		if (intro) {
+			ParamNode* node = nodes.getElement(i++);
+			node->pos = 0;
+			node->offset = intro_offset;
+			node->interpolated = false;
+		}
+		else if (ramp_in) {
+			ParamNode* node = nodes.getElement(i++);
+			node->pos = startPos - 1;
+			node->offset = ramp_offset;
+			node->interpolated = true;
+		}
+		if (hold) {
+			ParamNode* node = nodes.getElement(i++);
+			node->pos = startPos;
+			node->offset = hold_offset;
+			node->interpolated = hold_ramps;
+		}
+		else if (node_at_end) {
+			nodes.getElement(i)->interpolated = false;
+		}
+		start = i;
+	}
 	for (int32_t i = start; i < nodes.getNumElements(); i++) {
-		ParamNode* node = nodes.getElement(i);
-		node->pos -= lengthToDelete;
+		nodes.getElement(i)->pos -= lengthToDelete;
 	}
+}
 
-	// If only one node left, that's not allowed, so delete that too. Actually it is allowed now, but let's keep this
-	// safe
-	if (nodes.getNumElements() == 1) {
-		nodes.deleteAtIndex(0);
+/// Undoes insertTime(): the nodes after the time inserted move back, so the curve is as it was.
+PLACE_SDRAM_TEXT void AutoParam::removeInsertedTime(int32_t pos, int32_t lengthInserted) {
+	int32_t start = nodes.search(pos, GREATER_OR_EQUAL);
+	int32_t end = nodes.search(pos + lengthInserted, GREATER_OR_EQUAL);
+	// Nothing is in the time inserted while undoing it, as later edits are undone first.
+	if (end > start) {
+		nodes.deleteAtIndex(start, end - start);
+	}
+	for (int32_t i = start; i < nodes.getNumElements(); i++) {
+		nodes.getElement(i)->pos -= lengthInserted;
 	}
 }
 
@@ -2844,7 +2865,7 @@ doWrap:
 				if (ALPHA_OR_BETA_VERSION && nodes.getNumElements() == 1) {
 					FREEZE_WITH_ERROR("E335");
 				}
-				int32_t ourValue = node->value; // Grab this before deleting stuff
+				int64_t our_value = node->offset; // Grab this before deleting stuff
 
 				// Delete the old node
 				nodes.deleteAtIndex(nodeI);
@@ -2852,19 +2873,10 @@ doWrap:
 				ParamNode* nextNode = (ParamNode*)nodes.getElementAddress(nextNodeI);
 
 				// If that next node is at the pos we're wanting to nudge to, and would hence get deleted, we can just
-				// copy to it
+				// copy to it. That can leave a single node, which holds the nudged value everywhere: emptying the curve
+				// would expose the clip value under it.
 				if (nextNode->pos == newNodePos) {
-
-					// But if that would all mean that we'd actually end up with only 1 node, well that's not allowed.
-					// (Actually it is now, but let's be safe.)
-					if (nodes.getNumElements() == 1) {
-						nodes.empty();
-					}
-
-					// But yeah normally that'll be fine - just go copy to that node we've collided with
-					else {
-						goto setNodeValue;
-					}
+					goto setNodeValue; // NOLINT(cppcoreguidelines-avoid-goto)
 				}
 
 				// Otherwise, create a new node - at its sorted position. Wrapping left lands it at the end, but
@@ -2884,7 +2896,7 @@ doWrap:
 					nextNode->pos = newNodePos;
 
 setNodeValue:
-					nextNode->value = ourValue;
+					nextNode->offset = our_value;
 					nextNode->interpolated = false;
 				}
 			}
@@ -2919,6 +2931,7 @@ setNodeValue:
 
 finishedNudging:
 	if (!nodes.getNumElements()) {
+		clearAutomationOffset();
 		resetInterpolationIncrement(); // In case we were interpolating.
 	}
 
@@ -2964,6 +2977,7 @@ void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t po
 				ParamNode* stolenNodes = (ParamNode*)memory;
 				stolenNodeRecord->nodes = stolenNodes;
 				stolenNodeRecord->num = numNodesToStealTotal;
+				stolenNodeRecord->base = getNodeBase();
 
 				int32_t sourceI = resultingIndexes[0];
 				int32_t stopAtI = resultingIndexes[1];
@@ -3040,11 +3054,12 @@ void AutoParam::insertStolenNodes(ModelStackWithAutoParam const* modelStack, int
 		ParamNode* destNode = (ParamNode*)nodes.getElementAddress(destI);
 
 		memcpy(destNode, stolenNode, sizeof(ParamNode));
+		destNode->offset += int64_t{stolenNodeRecord->base} - getNodeBase();
 		//*destNode = *stolenNode;
 		destNode->pos = destPos;
 	}
 
-	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, currentValue, true, wasAutomatedBefore,
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, getCurrentValue(), true, wasAutomatedBefore,
 	                                                          isAutomated());
 
 	nodes.testSequentiality("E423");

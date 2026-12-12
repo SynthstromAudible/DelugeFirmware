@@ -44,8 +44,8 @@ void enqueueOLEDFrame(const uint8_t* /*image*/) {
 void enqueueCVMessage(int /*channel*/, uint32_t /*message*/) {
 	unbuiltFirmware();
 }
+// Sends the display's image down its link, which with no panel on it has nothing to send to.
 void oledRoutine() {
-	unbuiltFirmware();
 }
 // The CV outputs' DAC is on the same link. The host has none, and what's sent to it goes nowhere, as a device's
 // settings reset sends each output's voltage (FlashStorage::resetSettings()).
@@ -72,8 +72,9 @@ int32_t uartGetTxBufferSpace(int32_t item) {
 	// The two buffers are the same size, for now.
 	return item == UART_ITEM_MIDI ? MIDI_TX_BUFFER_SIZE : PIC_TX_BUFFER_SIZE; // NOLINT(bugprone-branch-clone)
 }
-void uartFlushIfNotSending(int32_t /*item*/) {
-	unbuiltFirmware();
+// Sends what's buffered down the port, which leaves it whether or not anything is on the other end.
+void uartFlushIfNotSending(int32_t item) {
+	uartItems[item].txBufferReadPos = uartItems[item].txBufferWritePos;
 }
 void uartPrint(char const* /*output*/) {
 	unbuiltFirmware();

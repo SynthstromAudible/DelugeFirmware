@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
+#include "modulation/params/param_render_values.h"
 #include <cstdint>
 
 class Song;
@@ -55,6 +56,19 @@ public:
 	Error setupWithPatching();
 	Error setupUnpatched();
 	Error setupMIDI();
+	// Restore clip scalars to their baselines, keeping automation nodes, the current automation offset
+	// and interpolation state. Unautomated zero-strength routes absent from the preset are removed, and
+	// missing preset routes recreated where possible.
+	// Each changed parameter's clip value is recorded into action first, so the reset can be undone.
+	// With apply false, only records into action the values a reset would change, so a failure changes
+	// nothing. Then call it with apply true to reset them. changed, if given, says whether it changed anything,
+	// even if it then failed.
+	Error resetValuesToPreset(ModelStackWithThreeMainThings* modelStack, Action& action, bool apply,
+	                          bool* changed = nullptr);
+	// Both steps of a reset into action, a new one. changed says whether it changed anything: one which didn't,
+	// as nothing differed from its baseline or it failed first, keeps the redo history, and the caller discards
+	// the action. One which did replaces the redo history, and keeps the action even if it then failed.
+	Error resetValuesAsAction(ModelStackWithThreeMainThings* modelStack, Action& action, bool& changed);
 
 	void stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams = false);
 	Error cloneParamCollectionsFrom(ParamManager const* other, bool copyAutomation, bool cloneExpressionParams = false,
@@ -113,6 +127,15 @@ public:
 		return (PatchedParamSet*)summaries[1].paramCollection;
 	}
 
+	// Reuse a reader for multiple reads in a render operation; each read is then one load.
+	// The single-value accessors below make a reader for each read.
+	[[nodiscard]] ParamRenderValues patchedRenderValues() { return ParamRenderValues(*getPatchedParamSetSummary()); }
+	[[nodiscard]] ParamRenderValues unpatchedRenderValues() {
+		return ParamRenderValues(*getUnpatchedParamSetSummary());
+	}
+	int32_t getPatchedValueForRender(int32_t p) { return patchedRenderValues().get(p); }
+	int32_t getUnpatchedValueForRender(int32_t p) { return unpatchedRenderValues().get(p); }
+
 	inline ParamCollectionSummary* getPatchedParamSetSummary() {
 		if (!summaries[1].paramCollection) {
 			FREEZE_WITH_ERROR("E411");
@@ -144,6 +167,9 @@ public:
 	                                  bool automationChanged, bool paramAutomatedNow);
 
 	virtual ParamManagerForTimeline* toForTimeline();
+	// Automation which playback wasn't following may now be played: a timeline's manager has playback evaluate it at
+	// the next tick. A manager without a timeline, e.g. a backup, has none to play.
+	virtual void expectAutomationEvent(ModelStackWithThreeMainThings const* /*modelStack*/) {}
 
 	bool resonanceBackwardsCompatibilityProcessed;
 	uint8_t expressionParamSetOffset;
@@ -182,6 +208,7 @@ public:
 	bool mightContainAutomation();
 
 	ParamManagerForTimeline* toForTimeline() override;
+	void expectAutomationEvent(ModelStackWithThreeMainThings const* modelStack) override { expectEvent(modelStack); }
 
 	int32_t ticksTilNextEvent;
 	int32_t ticksSkipped;

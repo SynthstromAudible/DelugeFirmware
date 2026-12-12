@@ -25,7 +25,9 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/auto_param_snapshot.h"
 #include "modulation/midi/midi_param.h"
+#include "modulation/params/param_control.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/storage_manager.h"
 
@@ -42,12 +44,21 @@ MIDIParamCollection::~MIDIParamCollection() {
 	deleteAllParams(NULL, false);
 }
 
+PLACE_SDRAM_TEXT void MIDIParamCollection::deleteParam(int32_t cc) {
+	MIDIParam* entry = params.getParamFromCC(cc);
+	if (entry == nullptr) {
+		return;
+	}
+	entry->param.deleteAutomationBasicForSetup();
+	params.deleteAtKey(cc);
+}
+
 void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo) {
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);
 
 		if (action) {
-			midiParam->param.deleteAutomationBasicForSetup();
+			midiParam->clearAutomation();
 		}
 		midiParam->~MIDIParam();
 	}
@@ -62,13 +73,15 @@ void MIDIParamCollection::tickTicks(int32_t numTicks, ModelStackWithParamCollect
 		MIDIParam* midiParam = params.getElement(i);
 		AutoParam* param = &midiParam->param;
 
-		bool use_float_interpolation = shouldInterpolateWithFloat(modelStack->addParamId(midiParam->cc));
+		bool use_float_interpolation =
+		    shouldInterpolateWithFloat(modelStack->addParamId(static_cast<int32_t>(midiParam->cc)));
 		if (param->hasInterpolationIncrement(use_float_interpolation)) {
-			int32_t oldValue = param->getCurrentValue();
-			bool shouldNotify = param->tickTicks(numTicks, use_float_interpolation);
-			if (shouldNotify) { // Should always actually be true...
+			AutomationStep step;
+			// MIDI values have no resolved render values to refresh.
+			bool should_notify = param->tickTicks(numTicks, use_float_interpolation, step, nullptr);
+			if (should_notify) { // Should always actually be true...
 				ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
-				notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
+				notifyParamValueModified(modelStackWithAutoParam, step.oldValue, step.newValue, false, true, true);
 			}
 		}
 	}
@@ -85,6 +98,10 @@ void MIDIParamCollection::beenCloned(bool copyAutomation, int32_t reverseDirecti
 
 void MIDIParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 
+	// Each automated CC notifies its value here, changed or not. The first start after a load which can send them,
+	// e.g. not muted, sends them all.
+	sending_every_value_ = unsent_since_load_;
+	sent_every_value_ = false;
 	// Bend param is the only one which is actually gonna maybe want to set up some interpolation -
 	// but for the other ones we still need to initialize them and crucially make sure automation overriding is
 	// switched off
@@ -93,8 +110,11 @@ void MIDIParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection
 		AutoParam* param = &midiParam->param;
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
 
+		ParameterPlaybackScope scope(param->data(), nullptr);
 		param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 	}
+	unsent_since_load_ = unsent_since_load_ && !sent_every_value_;
+	sending_every_value_ = false;
 
 	ParamCollection::setPlayPos(pos, modelStack, reversed);
 }
@@ -135,7 +155,12 @@ void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCo
 		AutoParam* param = &midiParam->param;
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
 
+		bool was_automated = param->isAutomated();
+		int32_t old_value = param->getCurrentValue();
 		param->trimToLength(newLength, action, modelStackWithAutoParam);
+		if (was_automated && !param->isAutomated()) {
+			notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
+		}
 	}
 	ticksTilNextEvent = 0;
 }
@@ -163,6 +188,7 @@ void MIDIParamCollection::processCurrentPos(ModelStackWithParamCollection* model
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
 
 			// Interpolation is set up here but applied by tickTicks(), since MIDI can't interpolate per sample
+			ParameterPlaybackScope scope(param->data(), nullptr);
 			int32_t ticksTilNextEventThisParam =
 			    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, true, true);
 			ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
@@ -195,7 +221,7 @@ void MIDIParamCollection::deleteAllAutomation(Action* action, ModelStackWithPara
 
 		if (midiParam->param.isAutomated()) {
 			ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(midiParam->cc, &midiParam->param);
-			midiParam->param.deleteAutomation(action, modelStackWithParam, false);
+			midiParam->param.deleteAutomation(action, modelStackWithParam);
 		}
 	}
 }
@@ -260,9 +286,13 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 
 			int32_t oldValue = param->getCurrentValue();
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
-			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
+			bool should_send = false;
+			{
+				ParameterPlaybackScope scope(param->data(), nullptr);
+				should_send = midiParam->grabValueFromPos(pos, modelStackWithAutoParam->getLoopLength());
+			}
 
-			if (shouldSend) {
+			if (should_send) {
 				notifyParamModifiedInSomeWay(modelStackWithAutoParam, oldValue, false, true, true);
 			}
 		}
@@ -277,21 +307,32 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 		AutoParam* param = &midiParam->param;
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam->cc, param);
 
+		bool was_automated = param->isAutomated();
+		int32_t old_value = param->getCurrentValue();
 		param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
+		if (was_automated && !param->isAutomated()) {
+			notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
+		}
 	}
 }
 
-void MIDIParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
-                                                       bool automationChanged, bool automatedBefore,
-                                                       bool automatedNow) {
+void MIDIParamCollection::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+                                                   int32_t newValue, bool automationChanged, bool automatedBefore,
+                                                   bool automatedNow) {
+	ParamCollection::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
+	                                          automatedNow);
 
-	ParamCollection::notifyParamModifiedInSomeWay(modelStack, oldValue, automationChanged, automatedBefore,
-	                                              automatedNow);
-
-	if (modelStack->song->isOutputActiveInArrangement((MIDIInstrument*)modelStack->modControllable)) {
-		auto new_v = modelStack->autoParam->getCurrentValue();
-		bool current_value_changed = modelStack->modControllable->valueChangedEnoughToMatter(
-		    oldValue, new_v, getParamKind(), modelStack->paramId);
+	bool clip_active =
+	    !modelStack->timelineCounterIsSet() || static_cast<Clip*>(modelStack->getTimelineCounter())->isActiveOnOutput();
+	if ((clip_active || !InactiveClipsSilent::silent)
+	    && deluge::modulation::params::AutomationTransition{.before = automatedBefore, .after = automatedNow}.sendMidi(
+	        modelStack->song->isOutputActiveInArrangement(static_cast<MIDIInstrument*>(modelStack->modControllable)),
+	        clip_active)) {
+		auto new_v = newValue;
+		sent_every_value_ = sent_every_value_ || sending_every_value_;
+		bool current_value_changed = sending_every_value_
+		                             || modelStack->modControllable->valueChangedEnoughToMatter(
+		                                 oldValue, new_v, getParamKind(), modelStack->paramId);
 		if (current_value_changed) {
 			MIDIInstrument* instrument = (MIDIInstrument*)modelStack->modControllable;
 			int32_t midiOutputFilter = instrument->getChannel();
@@ -300,6 +341,25 @@ void MIDIParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam c
 			         midiOutputFilter);
 		}
 	}
+}
+
+Error MIDIParamCollection::readLayeredParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos) {
+	Error error = param.readLayeredFromFile(reader, readAutomationUpToPos);
+	// A string this firmware doesn't read leaves the parameter as it was, so nothing new needs sending.
+	if (error == Error::FILE_UNSUPPORTED) {
+		return error;
+	}
+	param.clearAutomationOffset();
+	unsent_since_load_ = true;
+	return error;
+}
+
+Error MIDIParamCollection::readLegacyParam(AutoParam& param, Deserializer& reader, int32_t readAutomationUpToPos) {
+	Error error = param.readFromFile(reader, readAutomationUpToPos);
+	if (error == Error::NONE) {
+		unsent_since_load_ = true;
+	}
+	return error;
 }
 
 bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {
@@ -315,7 +375,8 @@ void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* 
 
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);
-		midiParam->param.notifyPingpongOccurred(shouldInterpolateWithFloat(modelStack->addParamId(midiParam->cc)));
+		midiParam->param.notifyPingpongOccurred(
+		    shouldInterpolateWithFloat(modelStack->addParamId(static_cast<int32_t>(midiParam->cc))));
 	}
 }
 
@@ -324,23 +385,38 @@ void MIDIParamCollection::writeToFile(Serializer& writer) {
 
 		writer.writeOpeningTag("midiParams");
 
+		// Writing can run playback and MIDI input, which may edit a CC's curve or add a CC, moving the entries.
+		// Write each entry from a copy made before any of its writes, and go on to the next CC number up, which
+		// an entry added meanwhile doesn't change.
+		int32_t last_cc = -1;
 		for (int32_t i = 0; i < params.getNumElements(); i++) {
 			MIDIParam* midiParam = params.getElement(i);
 			int32_t cc = midiParam->cc;
+			if (cc <= last_cc) {
+				continue;
+			}
+			last_cc = cc;
+			AutoParamSnapshot copy;
+			if (!copy.take(midiParam->param, &midiParam->clipValue)) {
+				writer.reportError(Error::INSUFFICIENT_RAM);
+			}
 
-			writer.writeOpeningTag("param");
+			// Attributes, so the string is quoted in JSON as in XML.
+			writer.writeOpeningTagBeginning("param");
 			if (cc == CC_NUMBER_NONE) { // Why would I have put this in here?
-				writer.writeTag("cc", "none");
+				writer.writeAttribute("cc", "none");
 			}
 			else {
-				writer.writeTag("cc", cc);
+				writer.writeAttribute("cc", cc);
 			}
-
-			writer.writeOpeningTag("value", false);
-			midiParam->param.writeToFile(writer, true);
-			writer.writeClosingTag("value", false);
-
-			writer.writeClosingTag("param");
+			writer.insertCommaIfNeeded();
+			writer.write("\n");
+			writer.printIndents();
+			writer.writeTagNameAndSeperator("valueLayered");
+			writer.write("\"");
+			copy.param().writeLayeredToFile(writer);
+			writer.write("\"");
+			writer.closeTag();
 		}
 
 		writer.writeClosingTag("midiParams");
@@ -353,3 +429,18 @@ void MIDIParamCollection::writeToFile(Serializer& writer) {
 
     }
 */
+
+void MIDIParamCollection::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
+	modelStack->autoParam->clipValueChangedLocally(nullptr);
+}
+
+ClipParamValue* MIDIParamCollection::getClipValueStorage(int32_t cc) {
+	auto* entry = params.getParamFromCC(cc);
+	return (entry != nullptr) ? &entry->clipValue : nullptr;
+}
+
+int32_t MIDIParamCollection::getValueForControl(int32_t cc, ModelStackWithThreeMainThings const* modelStack) {
+	using namespace deluge::modulation::params;
+	return params.getValueForControl(
+	    cc, controlLayer(Kind::MIDI, true, controlsEditClipValue(modelStack), getLinkedOutput(modelStack) != nullptr));
+}
