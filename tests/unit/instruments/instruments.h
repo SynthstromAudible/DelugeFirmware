@@ -244,12 +244,22 @@ public:
 		return audio_clip->paramManager.getUnpatchedParamSet()->params[unpatched].getCurrentValue();
 	}
 	// The synth's mod wheel: the expression its own use of CC 1 sets (MelodicInstrument::receivedCC()), which isn't
-	// an edit of a parameter.
+	// an edit of a parameter and so doesn't wait for a song's write.
 	[[nodiscard]] int32_t modWheel() const {
 		ExpressionParamSet* expression = synth_clip->paramManager.getExpressionParamSet();
 		return expression != nullptr ? expression->params[1].getCurrentValue() : 0;
 	}
 	static int32_t wheelAt(uint8_t value) { return static_cast<int32_t>(value) << 24; }
+	// A clip of the synth only in the arrangement, added as arrangement recording adds its clones
+	// (Output::SongWrite::addArrangementOnlyClip()). Its parameters are cloned from the synth's other clip
+	// (Clip::solicitParamManager()).
+	InstrumentClip* addArrangementClip() {
+		auto* clip = create<InstrumentClip>(song);
+		clip->loopLength = 96;
+		CHECK(clip->setInstrument(synth, song, nullptr) == Error::NONE);
+		Output::SongWrite::addArrangementOnlyClip(song, clip);
+		return clip;
+	}
 	// The four pans one CC is learned to in several tests: the synth's, the drum's, the kit's and the audio output's.
 	[[nodiscard]] std::array<int32_t, 4> pans() const {
 		return {ofSynth(params::LOCAL_PAN), ofDrum(params::LOCAL_PAN), ofKit(params::UNPATCHED_PAN),

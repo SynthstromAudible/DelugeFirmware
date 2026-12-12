@@ -924,15 +924,7 @@ Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint
 		// midi/cv clip cc parameters are handled below in the offerReceivedCCToMelodicInstrument function
 		if (clip && !isMIDIClip && !isCVClip
 		    && (match == MIDIMatchType::MPE_MASTER || match == MIDIMatchType::CHANNEL)) {
-			// if midi follow feedback and feedback filter is enabled,
-			// check time elapsed since last midi cc was sent with midi feedback for this same ccNumber
-			// if it was greater or equal than 1 second ago, allow received midi cc to go through
-			// this helps avoid additional processing of midi cc's received
-			if (!isFeedbackEnabled()
-			    || (isFeedbackEnabled()
-			        && (!midiEngine.midiFollowFeedbackFilter
-			            || (midiEngine.midiFollowFeedbackFilter
-			                && ((AudioEngine::audioSampleTimer - timeLastCCSent[ccNumber]) >= kSampleRate))))) {
+			if (!isFeedbackEcho(ccNumber)) {
 				// setup model stack for the active context
 				if (modelStack) {
 					auto modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
@@ -946,8 +938,9 @@ Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint
 		}
 		// for these cc's, always use the active clip for the output selected
 		clip = getActiveClip(modelStack);
-		// these cc's are only relevant for instrument clips
-		if (clip && clip->type == ClipType::INSTRUMENT) {
+		// these cc's are only relevant for instrument clips. Input which waited for a song's write
+		// (Output::SongWrite) was offered to them as it arrived.
+		if (clip && clip->type == ClipType::INSTRUMENT && !Output::SongWrite::replaying()) {
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 			if (modelStackWithTimelineCounter) {
 				if (clip->output->type == OutputType::KIT) {
@@ -980,14 +973,16 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 		bool isCVClip = false;
 
 		if (clip != nullptr) {
+			// Commands, and instruments' use of a CC, were handled as it arrived, so input which waited for a song's
+			// write (Output::SongWrite) only edits parameters.
 			if (ccNumber == MIDI_CC_MUTE) {
-				if (ccValue > 0) {
+				if (ccValue > 0 && !Output::SongWrite::replaying()) {
 					session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
 				}
 				return;
 			}
 			else if (ccNumber == MIDI_CC_SOLO) {
-				if (ccValue > 0) {
+				if (ccValue > 0 && !Output::SongWrite::replaying()) {
 					session.soloClipAction(clip, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
 				}
 				return;
@@ -1003,15 +998,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 			// this is because this function is used to control internal deluge parameters only (patched, unpatched)
 			// midi/cv clip cc parameters are handled below in the offerReceivedCCToMelodicInstrument function
 			if (!isMIDIClip && !isCVClip && (match == MIDIMatchType::MPE_MASTER || match == MIDIMatchType::CHANNEL)) {
-				// if midi follow feedback and feedback filter is enabled,
-				// check time elapsed since last midi cc was sent with midi feedback for this same ccNumber
-				// if it was greater or equal than 1 second ago, allow received midi cc to go through
-				// this helps avoid additional processing of midi cc's received
-				if (!isFeedbackEnabled()
-				    || (isFeedbackEnabled()
-				        && (!midiEngine.midiFollowFeedbackFilter
-				            || (midiEngine.midiFollowFeedbackFilter
-				                && ((AudioEngine::audioSampleTimer - timeLastCCSent[ccNumber]) >= kSampleRate))))) {
+				if (!isFeedbackEcho(ccNumber)) {
 					// setup model stack for the active context
 					if (modelStack) {
 						auto modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
@@ -1023,7 +1010,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 					}
 				}
 			}
-			if (clip->type == ClipType::INSTRUMENT) {
+			if (clip->type == ClipType::INSTRUMENT && !Output::SongWrite::replaying()) {
 				ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
 				if (modelStackWithTimelineCounter) {
 					if (specific_track->type == OutputType::KIT) {
@@ -1048,6 +1035,11 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 /// to determine if the cc intends to control a song level or clip level parameter
 void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounter& modelStackWithTimelineCounter,
                                   Clip* clip, int32_t ccNumber, int32_t ccValue) {
+	// A CC which edits a parameter waits while a song is written (Output::SongWrite).
+	if ((ccToSoundParam[ccNumber] != PARAM_ID_NONE || ccToGlobalParam[ccNumber] != PARAM_ID_NONE)
+	    && Output::SongWrite::waitForParameterInput(modelStackWithTimelineCounter.getTimelineCounterAllowNull())) {
+		return;
+	}
 
 	int32_t modPos = 0;
 	int32_t modLength = 0;
@@ -1637,6 +1629,15 @@ MIDIMatchType MidiFollow::checkMidiFollowMatchForSpecificTrack(MIDICable& cable,
 bool MidiFollow::isFeedbackEnabled() {
 	FeedbackChannelTypes feedbackChannelTypes;
 	return getChannelTypesForFeedback(feedbackChannelTypes) != 0;
+}
+
+/// if midi follow feedback and feedback filter is enabled, a cc received less than 1 second after midi feedback
+/// sent this same ccNumber is taken for its echo and not used. this helps avoid additional processing of midi cc's
+/// received. one which waited for a song's write keeps the verdict it got as it arrived (Output::SongWrite).
+bool MidiFollow::isFeedbackEcho(int32_t ccNumber) {
+	bool echo = isFeedbackEnabled() && midiEngine.midiFollowFeedbackFilter
+	            && (AudioEngine::audioSampleTimer - timeLastCCSent[ccNumber]) < kSampleRate;
+	return Output::SongWrite::feedbackEchoAsReceived(echo);
 }
 
 /// create default XML file and write defaults

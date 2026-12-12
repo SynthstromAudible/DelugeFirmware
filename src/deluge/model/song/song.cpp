@@ -1192,6 +1192,9 @@ void Song::writeTemplateSong(const char* templatePath) {
 }
 
 void Song::writeToFile() {
+	// Parameter edits from MIDI made while the song is written wait until it's written, so it holds the state it began
+	// with.
+	Output::SongWrite writing(this);
 
 	setupClipIndexesForSaving();
 	Serializer& writer = GetSerializer();

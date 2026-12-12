@@ -21,7 +21,9 @@
 enum class ActionOrigin { DEFAULT, RESET_PARAM_VALUES };
 
 constexpr bool actionAllowedFromUI(bool root, bool soundEditor, bool gridEditor, bool patternLoader,
-                                   ActionOrigin origin) {
-	// Reset Param Values creates its action from its confirmation menu.
-	return root || patternLoader || (soundEditor && gridEditor) || origin == ActionOrigin::RESET_PARAM_VALUES;
+                                   ActionOrigin origin, bool replayingInput) {
+	// Reset Param Values creates its action from its confirmation menu. MIDI input which waited for a song's write is
+	// handled under the save screen.
+	return root || patternLoader || (soundEditor && gridEditor) || origin == ActionOrigin::RESET_PARAM_VALUES
+	       || replayingInput;
 }

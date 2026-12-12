@@ -122,8 +122,7 @@ void AutoParam::setValueForLiveInput(int32_t value, ModelStackWithAutoParam cons
 	if (isPlaying) {
 
 		// If recording...
-		if (playbackHandler.recording != RecordingMode::OFF && modelStack->timelineCounterIsSet()
-		    && modelStack->getTimelineCounter()->armedForRecording) {
+		if (ParamCollection::recordsAutomation(modelStack->getTimelineCounterAllowNull())) {
 
 			// If in record mode and shift button held down, delete automation
 			if (Buttons::isShiftButtonPressed()) {

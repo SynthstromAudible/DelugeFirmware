@@ -1145,7 +1145,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 			}
 
 			// Add to Song
-			modelStack->song->arrangementOnlyClips.insertClipAtIndex(newClip, 0); // Can't fail
+			Output::SongWrite::addArrangementOnlyClip(modelStack->song, newClip); // Can't fail
 
 			expectNoFurtherTicks(modelStack->song, false); // Don't sound
 

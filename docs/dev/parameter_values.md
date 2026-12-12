@@ -253,8 +253,10 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
   input run by the write can't pair one cable's polarity with another's strength.
 - A song writes its route baselines' strengths and polarities from one copy of the baseline table, so MIDI input run
   by the write can't pair a route's old strength with its new polarity.
-- MIDI input run by the write applies at once, as each parameter is written from a copy taken before its first
-  write.
+- MIDI input which would edit a parameter waits while a song is written, and is handled once it's written as if it
+  had just arrived. See [MIDI input during a song save](#midi-input-during-a-song-save).
+- Live input played into a clip, e.g. a CC a MIDI clip records, still applies at once, as each parameter is written
+  from a copy taken before its first write.
 - A route gone by the time it's written, e.g. cleared, is written as a route the clip lost, so the routes
   controlling its depth keep their curves. A depth route gone by then isn't written.
 - A song keeps a route controlling the depth of a route a clip lost, e.g. one turned down to zero, under that
@@ -492,6 +494,80 @@ from comparing values after the change:
 - Tested by `DeletingArrangerTimeKeepsBothPassagesAsTheyPlayed`, which checks every tick of 20 curves under 7 cuts,
   and the values after the last node, with memory and with the curves' node storage full, the full storage taking
   nothing from what the cut leaves after it, and `DeletingArrangerTimeAddsNoNodeItDoesntNeed`.
+
+### MIDI input during a song save
+
+`Output::SongWrite`. The write services MIDI input, so an edit applied partway would be saved or not by whether what
+it edits was written yet, and the song wouldn't hold the state of any one moment. Gold knobs, encoders and buttons
+already wait for the card routine to end.
+
+- The write is `Song::writeToFile()`, after the save screen has collected any audio files: input before then applies
+  as it arrives, before anything is written.
+- While a song is written, a handler about to edit a parameter from MIDI input asks
+  `Output::SongWrite::waitForParameterInput()` first, and stops there as if it had used the message: MIDI Follow's
+  CC handler and learned knobs' CC and pitch bend handlers. The dispatch (`PlaybackHandler::midiCCReceived()`,
+  `pitchBendReceived()`) brackets each message and keeps the raw message if a handler wanted it.
+- An edit recording automation into a clip (`ParamCollection::recordsAutomation()`) doesn't wait: it records at the
+  position it's made, and handled after the write a recorded sweep would lose its timing. It stays in that clip,
+  which writes each parameter from a copy taken before its first write.
+- Under arrangement recording that edit first clones the clip into the arrangement. A clip added to the
+  arrangement while the song is written goes after the ones already there, and takes the next index
+  (`Output::SongWrite::addArrangementOnlyClip()`): the clip instances already written name clips by index, and one
+  added in front would leave an earlier passage naming the wrong clip. Arrangement recording's clones and the
+  arranger's new and unique clips are added through it. Deleting a session clip with instances in the arrangement
+  puts it in front of the arrangement's clips (`Song::removeSessionClip()`), as the song view does that and the save
+  screen covers it while a song is written.
+- Once the song is written, each message kept goes through the same parameter handlers, in the order received
+  (`replayParameterInput()`): there's no imitation of the edit path to diverge from it. Live expression, MIDI thru,
+  notes, MIDI Follow's mute and solo, MIDI learn and learned commands are handled as the message arrives and not
+  again.
+- The message is handled as it would have been as it arrived: what was decided then is kept with it, as playback
+  moves on during the write. The clips which recorded it then are passed over; nothing it edits now records
+  automation (`ParamCollection::recordsAutomation()`), as an edit which recorded didn't wait, so a count-in ending
+  during the write doesn't turn a knob's edit into automation or lose it; and MIDI Follow's feedback filter keeps its
+  verdict (`MidiFollow::isFeedbackEcho()`), so an echo it ignored isn't taken for an edit once its second has passed.
+  Otherwise the message meets every check an edit makes against the state it then finds, e.g. MIDI takeover's
+  pickup. Tested by `AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce`,
+  `ATempoKnobTurnedAsACountInEndsDuringASongWriteRecordsNothing`, `AClipDisarmedDuringASongWriteIsntEditedAgain` and
+  `AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater`.
+- A learned knob edits its output's active clip, and a message which waited finds that clip when it comes back.
+  If another of the output's clips was launched while the song was written, the edit is made in that one, as it
+  would be for a message arriving then.
+- A message learned to several parameters is kept if any of them waited, and goes to all of their handlers again.
+  One which recorded made its edit as the message arrived, so it's passed over then
+  (`Output::SongWrite::waitForParameterInput()`), rather than moved another step by a relative controller, whether
+  or not its clip still records.
+- Before a clip records an edit during the write, the edits earlier messages waited to make in it are made, in the
+  order received, and passed over when those messages come back (`Output::SongWrite::makeHeldEditsFor()`). An edit
+  made during a count-in comes before the automation recorded once it ends, as without a save: recorded after it, the
+  automation is stored from the clip value it set, so setting that later would move the curve. Tested by
+  `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite`.
+- A clip which recorded a message stands for the take arrangement recording made of it in recording it: when the
+  message comes back, a learned knob finds the take as its output's active clip, and passes over it. Tested by
+  `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited`.
+- The messages kept take 12 bytes each and the clips their handlers reached 4 bytes each, with a bit each for whether
+  the message's edit in it has been made, 1,024 of each at most: about 16 KB, in one block allocated for the first
+  message kept and freed once they're handled. Past that, or past 16 clips reached by one message, later messages
+  are dropped and reported.
+- Undo records are taken under the save screen for both: the input which waited (`Output::SongWrite::replaying()`)
+  and the edits recorded as their input arrived (`recordingInput()`), which `ActionLogger` otherwise refuses there.
+- `midiCCReceived()`, `pitchBendReceived()` and the dispatch to the parameter handlers are in
+  `playback/parameter_input.cpp`, the lookup of learned commands in `playback/learned_commands.cpp`, and the learned
+  knobs' handlers in `mod_controllable_audio_midi.cpp`, apart from the playback handler and the sound's audio
+  processing. `tests/unit/instruments` sends through the firmware's synth, kit and audio output, built 32-bit.
+- What a message does as it arrives, apart from editing a parameter, isn't done again when it's handled for an edit
+  which waited: an instrument's own use of a CC, MIDI Follow's pass of it to an instrument, and a Track channel's
+  mute and solo each check `Output::SongWrite::replaying()`. `tests/unit/instruments` has a test for each of the
+  five checks.
+- A kit passes learned pitch bend to each row's drum with the row, as it does a CC, so the drum's parameter is found
+  in the row. Without the row it was looked up among the kit's own parameters, which have no patched set (E411).
+- Up to 1,024 messages are kept, in SDRAM allocated by the first. Past that, later ones are dropped and an error
+  shown once the song is written.
+- Tested in `tests/unit/instruments`, through the firmware's instruments, by
+  `EveryInstrumentsLearnedEditWaitsForASongWriteAndIsMadeOnce`, `EveryInstrumentPassesLearnedPitchBendOn`,
+  `AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan`,
+  `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` and
+  `AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers`, and a test for each of the five checks above.
 
 ## Validation and costs
 
