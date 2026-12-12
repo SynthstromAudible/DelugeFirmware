@@ -120,6 +120,7 @@ public:
 	/// @brief @p entry the entry an `open` without one takes while @p switch_root runs, as the host's
 	///        `RootViews::to_automation` switches the root to the view: an entry no open took ends with the switch, so
 	///        a later open (an undo coming back) resumes.
+	// TODO(c++26): take std::function_ref<void()>
 	template <typename SwitchRoot>
 	void open_on(const bind::AutomationEntry& entry, SwitchRoot&& switch_root) {
 		pending_entry_ = entry;
