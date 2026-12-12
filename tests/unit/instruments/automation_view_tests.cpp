@@ -1399,3 +1399,106 @@ TEST(AutomationViewTests, PlaybackPlaysALongPresssRampSmoothly) {
 	}
 	STRCMP_EQUAL("", shown.c_str());
 }
+
+// Recording ----------------------------------------------------------------------------------------------------------
+
+// Record pressed, a gold knob turned during playback records its value from where it's turned, held until the next
+// turn and, after the last, until record is pressed again. The value recorded last plays on past the next node, the
+// clip value recorded where recording stopped, until the node after it, as a knob turned without recording overrides
+// automation (AutoParam::processCurrentPos()); then playback follows what was recorded. The grid draws what was
+// recorded throughout, and the gold knobs' indicators and the display show the value playing. Back undoes the
+// recording, and shift and back redo it.
+TEST(AutomationViewTests, AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.at(0);
+	press(button::RECORD);
+	release(button::RECORD);
+	const bool recording = playbackHandler.recording == RecordingMode::NORMAL;
+	int32_t turned_up = 0;
+	int32_t turned_down = 0;
+	std::array<std::string, 3> shown_recording{};
+	bool stopped_recording = false;
+	int32_t past_next_node = 0;
+	std::array<int32_t, kDisplayWidth> played{};
+	std::array<std::string, kDisplayWidth> shown_played{};
+	{
+		Playback playback(world);
+		// Halfway through step 4, at tick 54, the knob turned up; halfway through step 10, at tick 126, down.
+		playback.play(1 + (4 * kSamplesPerStep) + (kSamplesPerStep / 2));
+		for (int32_t i = 0; i < 16; ++i) {
+			automationView.modEncoderAction(0, 1);
+		}
+		turned_up = editor.now();
+		Playback::showAutomation();
+		shown_recording[0] = misrendered({}, {});
+		playback.play(6 * kSamplesPerStep);
+		for (int32_t i = 0; i < 32; ++i) {
+			automationView.modEncoderAction(0, -1);
+		}
+		turned_down = editor.now();
+		Playback::showAutomation();
+		shown_recording[1] = misrendered({}, {});
+		// Three steps on, at tick 162, record pressed again.
+		playback.play(3 * kSamplesPerStep);
+		press(button::RECORD);
+		release(button::RECORD);
+		stopped_recording = playbackHandler.recording == RecordingMode::OFF;
+		Playback::showAutomation();
+		shown_recording[2] = misrendered({}, {});
+		// At tick 174, past the node recording stopped at.
+		playback.play(kSamplesPerStep);
+		past_next_node = editor.now();
+		// Then the next loop, a step at a time from tick 6.
+		playback.play(kSamplesPerStep);
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			playback.play(kSamplesPerStep);
+			played.at(x) = editor.now();
+			Playback::showAutomation();
+			shown_played.at(x) = misrendered({}, {});
+		}
+	}
+	const std::array<int32_t, kDisplayWidth> recorded = editor.steps();
+	const std::array<int32_t, 2> around_turns{editor.at(53), editor.at(125)};
+	automationView.displayAutomation(true);
+	const std::string shown_stopped = misrendered({}, {});
+	undo();
+	const bool undone = !editor.automated() && editor.at(60) == clip_value;
+	const std::string shown_undone = misrendered({}, {});
+	redo();
+
+	CHECK(recording);
+	LONGS_EQUAL(clip_value + 16, turned_up);
+	LONGS_EQUAL(turned_up - 32, turned_down);
+	for (const std::string& shown : shown_recording) {
+		STRCMP_EQUAL("", shown.c_str());
+	}
+	CHECK(stopped_recording);
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		int32_t expected = clip_value;
+		if (x >= 5 && x <= 10) {
+			expected = turned_up;
+		}
+		else if (x >= 11 && x <= 13) {
+			expected = turned_down;
+		}
+		LONGS_EQUAL(expected, recorded.at(x));
+	}
+	LONGS_EQUAL(clip_value, around_turns[0]);
+	LONGS_EQUAL(turned_up, editor.at(54));
+	LONGS_EQUAL(turned_up, around_turns[1]);
+	LONGS_EQUAL(turned_down, editor.at(126));
+	LONGS_EQUAL(turned_down, editor.at(161));
+	LONGS_EQUAL(clip_value, editor.at(174));
+	LONGS_EQUAL(turned_down, past_next_node);
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		const int32_t pos = 6 + (x * 12);
+		LONGS_EQUAL(pos < 54 ? turned_down : editor.at(pos), played.at(x));
+		STRCMP_EQUAL("", shown_played.at(x).c_str());
+	}
+	STRCMP_EQUAL("", shown_stopped.c_str());
+	CHECK(undone);
+	STRCMP_EQUAL("", shown_undone.c_str());
+	CHECK(editor.steps() == recorded);
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
