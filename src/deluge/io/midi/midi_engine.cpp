@@ -212,8 +212,8 @@ bool sendsEverything(const deluge::midi::Device& device) {
 } // namespace
 
 void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
-	// Every USB device that wants it, on each of its routes it may send on: the computer's two ports (its SysEx port
-	// carries no channel data), then each hosted port, which a connected unit of it routes to its own cable
+	// Every USB device the Deluge sends music to that wants it, on each of its routes that can carry it: the computer's
+	// ports (not its SysEx port, which is for tools), then each hosted port, which a connected unit routes to its cable
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
 	const auto send_to = [&](const deluge::midi::Device& device) {
 		if (!sendsEverything(device) || !wants_output(device, message, zone)) {
@@ -225,8 +225,7 @@ void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 			}
 		}
 	};
-	send_to(MIDIDeviceManager::upstreamUSBMIDICable1);
-	send_to(MIDIDeviceManager::upstreamUSBMIDICable2);
+	MIDIDeviceManager::forEachComputerPort(send_to);
 	MIDIDeviceManager::forEachHostedDevice(send_to);
 }
 
@@ -439,6 +438,9 @@ deluge::midi::Route replyRouteOf(const ConnectedUSBMIDIDevice& connection, uint8
 
 void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet) {
 	const deluge::midi::Ump ump{.words = {packet.words[0], packet.words[1], packet.words[2], packet.words[3]}};
+	if (ump.type() != deluge::midi::UmpType::Data64 && from.device().policy().hears == deluge::midi::Hears::SysexOnly) {
+		return; // a port for tools: its SysEx alone is taken
+	}
 	if (ump.type() == deluge::midi::UmpType::Data64) {
 		if (const auto sysex = from.group().receive_sysex(ump)) {
 			midiSysexReceived(from, *sysex);

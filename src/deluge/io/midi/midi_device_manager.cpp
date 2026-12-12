@@ -96,9 +96,26 @@ bool differentiatingInputsByDevice = true;
 
 // This class represents a thing you can send midi too,
 // the virtual cable is an implementation detail
-PLACE_SDRAM_BSS Device upstreamUSBMIDICable1 = Device::upstream(UpstreamPort::Midi, midiEngine.midiThru);
-PLACE_SDRAM_BSS Device upstreamUSBMIDICable2 = Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru);
-PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 = Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru);
+namespace {
+/// The computer's endpoint: its three ports, the SysEx one for tools only.
+Endpoint makeComputerEndpoint() {
+	Endpoint computer{deluge::midi::EndpointKind::Computer, "Computer", 0, 0};
+	computer.set_port(0, &upstreamUSBMIDICable1);
+	computer.set_port(1, &upstreamUSBMIDICable2);
+	computer.set_port(2, &upstreamUSBMIDICable3);
+	computer.set_policy(static_cast<uint8_t>(UpstreamPort::Sysex),
+	                    {.sends = deluge::midi::Sends::RepliesOnly, .hears = deluge::midi::Hears::SysexOnly});
+	return computer;
+}
+} // namespace
+
+PLACE_SDRAM_BSS Endpoint computerEndpoint = makeComputerEndpoint();
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable1 =
+    Device::upstream(computerEndpoint, UpstreamPort::Midi, midiEngine.midiThru);
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable2 =
+    Device::upstream(computerEndpoint, UpstreamPort::Mpe, midiEngine.midiThru);
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 =
+    Device::upstream(computerEndpoint, UpstreamPort::Sysex, midiEngine.midiThru);
 // The computer sees DELUGE_USB_MIDI_DEVICE_PORTS ports: cable 0 (MIDI) and cable 1 (MPE). Cable 2, upstream's SysEx
 // port, has no port behind it: nothing arrives on it and what is sent on it goes nowhere, until the device model
 // (MIDI phase 5) drops it.
@@ -152,9 +169,7 @@ void slowRoutine() {
 		}
 	}
 
-	sendMCMsNowIfNeeded(upstreamUSBMIDICable1);
-	sendMCMsNowIfNeeded(upstreamUSBMIDICable2);
-	// port3 is not used for channel data
+	forEachComputerPort(sendMCMsNowIfNeeded); // the SysEx port's policy sends it none
 
 	forEachHostedDevice([](Device& device) {
 		sendMCMsNowIfNeeded(device);
@@ -259,11 +274,15 @@ void recountSmallestMPEZones() {
 	lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 	highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
 
-	recountSmallestMPEZonesForCable(upstreamUSBMIDICable1);
-	recountSmallestMPEZonesForCable(upstreamUSBMIDICable2);
-	recountSmallestMPEZonesForCable(dinMIDIPorts);
-
-	forEachHostedDevice(recountSmallestMPEZonesForCable);
+	// Only the outputs the Deluge sends music to: a port for tools, or one it sends nothing, narrows no other's zones
+	const auto count = [](Device& device) {
+		if (device.policy().sends == deluge::midi::Sends::Everything) {
+			recountSmallestMPEZonesForCable(device);
+		}
+	};
+	forEachComputerPort(count);
+	count(dinMIDIPorts);
+	forEachHostedDevice(count);
 }
 
 void connectedNow(Device& device, int32_t midiDeviceNum) {
@@ -282,9 +301,8 @@ void sendMCMsNowIfNeeded(Device& device) {
 }
 
 void forgetHeldNotes() {
-	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3, &dinMIDIPorts}) {
-		cable->group().forget_held();
-	}
+	forEachComputerPort([](Device& port) { port.group().forget_held(); });
+	dinMIDIPorts.group().forget_held();
 	forEachHostedDevice([](Device& device) {
 		forEachConnectedGroup(device, [](deluge::midi::GroupProtocol& group) { group.forget_held(); });
 	});
@@ -297,20 +315,15 @@ void configuredAsPeripheral(int32_t ip) {
 	// The computer's connection carries all the upstream cables
 	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
 
-	// add second port here
 	connectedDevice->setup();
-	connectedDevice->cable[0] = &upstreamUSBMIDICable1;
-	connectedDevice->cable[1] = &upstreamUSBMIDICable2;
-	connectedDevice->cable[2] = &upstreamUSBMIDICable3;
-	connectedDevice->maxPortConnected = 2;
-	for (uint8_t cable = 0; cable <= connectedDevice->maxPortConnected; cable++) {
-		(void)connectedDevice->cable[cable]->routes().add(
-		    {.port = connectedDevice->port, .group = cable, .may_send = true});
-	}
-
-	connectedNow(upstreamUSBMIDICable1, 0);
-	connectedNow(upstreamUSBMIDICable2, 0);
-	connectedNow(upstreamUSBMIDICable3, 0);
+	uint8_t cable = 0;
+	forEachComputerPort([&](Device& port) {
+		connectedDevice->cable[cable] = &port;
+		(void)port.routes().add({.port = connectedDevice->port, .group = cable, .may_send = true});
+		connectedNow(port, 0);
+		cable++;
+	});
+	connectedDevice->maxPortConnected = cable - 1;
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
@@ -321,12 +334,12 @@ void detachedAsPeripheral(int32_t ip) {
 	for (int32_t i = 0; i <= ports; i++) {
 		peripheralConnections[ip].cable[i] = nullptr;
 	}
-	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
-		cable->connection().slots = 0;
-		cable->routes().remove_on(peripheralConnections[ip].port);
-		cable->group().forget_sysex(); // a SysEx begun before the detach never ends
-		cable->group().forget_held();  // no note-off comes for a note held when it went
-	}
+	forEachComputerPort([&](Device& port) {
+		port.connection().slots = 0;
+		port.routes().remove_on(peripheralConnections[ip].port);
+		port.group().forget_sysex(); // a SysEx begun before the detach never ends
+		port.group().forget_held();  // no note-off comes for a note held when it went
+	});
 
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
@@ -583,9 +596,9 @@ void factoryReset(bool showPopup) {
 		factory.connection() = device.connection();
 		device = std::move(factory);
 	};
-	reset(upstreamUSBMIDICable1, Device::upstream(UpstreamPort::Midi, midiEngine.midiThru));
-	reset(upstreamUSBMIDICable2, Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru));
-	reset(upstreamUSBMIDICable3, Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable1, Device::upstream(computerEndpoint, UpstreamPort::Midi, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable2, Device::upstream(computerEndpoint, UpstreamPort::Mpe, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable3, Device::upstream(computerEndpoint, UpstreamPort::Sysex, midiEngine.midiThru));
 	dinMIDIPorts = dinDevice();
 
 	recountSmallestMPEZones();

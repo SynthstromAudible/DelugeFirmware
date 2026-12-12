@@ -952,6 +952,49 @@ void leg_reset_keeps_connection() {
 	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
 }
 
+// The computer's third port, "Deluge SysEx", is for tools: nothing is broadcast to it, though it is set to take
+// everything (clock on, every zone open).
+void leg_sysex_port_broadcast() {
+	fresh();
+	connect_routines();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const bool saved = port.settings().send_clock;
+	port.settings().send_clock = true;
+	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
+	midiEngine.sendUsbMidi(Message::control_change(0, 0x07, 0x40), kMIDIOutputFilterNoMPE);
+	midiEngine.sendUsbMidi(Message::clock(), kMIDIOutputFilterNoMPE);
+	port.settings().send_clock = saved;
+	check("SYSEX-PORT-BROADCAST", flatten(on_cable(take_usb(), 2)), {});
+}
+
+// Nor are its output zones announced to it.
+void leg_sysex_port_announce() {
+	fresh();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	midiEngine.announce_output_zones(port);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	check("SYSEX-PORT-ANNOUNCE", flatten(on_cable(take_usb(), 2)), {});
+}
+
+// Its output zones narrow no other port's: the zones the Deluge keeps to on its outputs are those without it.
+void leg_sysex_port_recount() {
+	fresh();
+	connect_routines();
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 0, 15);
+	MIDIDeviceManager::recountSmallestMPEZones();
+	const uint8_t without = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
+	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	MIDIDeviceManager::recountSmallestMPEZones();
+	const uint8_t with = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
+	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	MIDIDeviceManager::recountSmallestMPEZones();
+	check("SYSEX-PORT-RECOUNT", {with}, {without});
+}
+
 constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_usb_kinds,
                                leg_din_sysex,
@@ -991,7 +1034,10 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_no_send_ports,
                                leg_lumi_once,
                                leg_ports_broadcast,
-                               leg_port_clock_off};
+                               leg_port_clock_off,
+                               leg_sysex_port_broadcast,
+                               leg_sysex_port_announce,
+                               leg_sysex_port_recount};
 
 void run_tick() {
 	switch (g_stage) {

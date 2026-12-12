@@ -104,9 +104,12 @@ public:
 		Device device{DeviceKind::Din, thru};
 		return device;
 	}
-	[[nodiscard]] static Device upstream(UpstreamPort port, bool thru) {
+	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
+	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
 		Device device{DeviceKind::Upstream, thru};
 		device.upstream_port_ = port;
+		device.endpoint_ = &computer;
+		device.port_ = static_cast<uint8_t>(port);
 		if (port == UpstreamPort::Mpe) {
 			for (const Direction direction : {Direction::In, Direction::Out}) {
 				(void)device.group_.set_zones(direction, 7, 8);

@@ -812,6 +812,90 @@ void leg_flash_any_port() {
 	playbackHandler.midiRoutine();
 }
 
+// The computer's third port, "Deluge SysEx", is for tools: nothing but SysEx is taken from it. A note on it is not
+// played nor passed on, even with MIDI thru on for it.
+void leg_sysex_port_note() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable3);
+	usb_in({{0x29, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	Bytes got = take_din();
+	const Bytes usb = flatten(take_usb());
+	got.insert(got.end(), usb.begin(), usb.end());
+	check("SYSEX-PORT-NOTE", got, {});
+}
+
+// Clock on the SysEx port moves nothing, even with the port set to receive clock.
+void leg_sysex_port_clock() {
+	fresh(nullptr);
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const bool saved = port.settings().receive_clock;
+	port.settings().receive_clock = true;
+	usb_in({{0x2F, 0xFA, 0x00, 0x00}, {0x2F, 0xF8, 0x00, 0x00}, {0x2F, 0xF8, 0x00, 0x00}});
+	playbackHandler.midiRoutine();
+	const bool following = playbackHandler.isExternalClockActive();
+	port.settings().receive_clock = saved;
+	if (playbackHandler.playbackState != 0) {
+		playbackHandler.endPlayback();
+	}
+	check("SYSEX-PORT-CLOCK", {static_cast<uint8_t>(following)}, {0});
+}
+
+// An MPE configuration message on the SysEx port configures nothing.
+void leg_sysex_port_mcm() {
+	fresh(nullptr);
+	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
+	const uint8_t before = port.group().zones(deluge::midi::Direction::In).lower_last_member();
+	usb_in({{0x2B, 0xB0, 0x65, 0x00}, {0x2B, 0xB0, 0x64, 0x06}, {0x2B, 0xB0, 0x06, 0x07}});
+	playbackHandler.midiRoutine();
+	check("SYSEX-PORT-MCM", {port.group().zones(deluge::midi::Direction::In).lower_last_member()}, {before});
+}
+
+// A tool's identity request on the SysEx port is answered there, and only there.
+void leg_sysex_port_identity() {
+	fresh(nullptr);
+	const Bytes padded{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF7};
+	usb_in(sysex_packets(padded, 2));
+	playbackHandler.midiRoutine();
+	const std::vector<Packet> sent = take_usb();
+	Bytes got = sysex_bytes(on_cable(sent, 2));
+	const Bytes elsewhere = flatten(on_cable(sent, 0));
+	got.insert(got.end(), elsewhere.begin(), elsewhere.end());
+	check("SYSEX-PORT-IDENTITY", got, identity_reply());
+}
+
+// A JSON request on the SysEx port, answered in several packets after the card is free: every packet on the port.
+void leg_sysex_port_json() {
+	fresh(nullptr);
+	const std::string_view json = R"({"ping":{}})";
+	Bytes request{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x04, 0x01};
+	request.insert(request.end(), json.begin(), json.end());
+	request.push_back(0xF7);
+	usb_in(sysex_packets(request, 2));
+	playbackHandler.midiRoutine();
+	smSysex::handleNextSysEx();
+	for (int32_t i = 0; i < kUsbRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	const std::vector<Packet> sent = take_usb();
+	const size_t on_port = on_cable(sent, 2).size();
+	check("SYSEX-PORT-JSON", {static_cast<uint8_t>(on_port > 1), static_cast<uint8_t>(sent.size() - on_port)}, {1, 0});
+}
+
+// Unplugged and plugged in again, the SysEx port still takes nothing but SysEx.
+void leg_sysex_port_replug() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable3);
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	usb_in({{0x29, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	Bytes got = take_din();
+	const Bytes usb = flatten(take_usb());
+	got.insert(got.end(), usb.begin(), usb.end());
+	check("SYSEX-PORT-REPLUG", got, {});
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -841,7 +925,13 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_mcm_snapshot,
                                leg_flash_any_port,
                                leg_bend_snapshot,
-                               leg_sysex_after_unplug};
+                               leg_sysex_after_unplug,
+                               leg_sysex_port_note,
+                               leg_sysex_port_clock,
+                               leg_sysex_port_mcm,
+                               leg_sysex_port_identity,
+                               leg_sysex_port_json,
+                               leg_sysex_port_replug};
 
 void run_tick() {
 	switch (g_stage) {
