@@ -926,7 +926,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// the two presses must not have ascended; the Back at the end is what leaves, and it leaves to
 		// the root with its own cursor still on the row the descent came from.
 		expect(menu_scene().focused()).to_equal(&nodes::root_song);
-		expect(cursor_now()).to_equal(4);
+		expect(cursor_now()).to_equal(5); // ACTIVE SCALES, after #5425's ACTIONS
 	});
 
 	it("ContextMenuItem: a reset item pushes the context menu, and the menu goes up a level when it closes", _ {

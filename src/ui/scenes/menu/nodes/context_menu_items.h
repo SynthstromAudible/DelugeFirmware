@@ -7,6 +7,7 @@
 // clang-format off
 /// | node | legacy item | legacy context menu | `DescriptorId` |
 /// |---|---|---|---|
+/// | `kResetParamValues` | #5425's `menu_item::ResetParamValues` (upstream PR 5425 at 9bdd98940) | `context_menu::reset_param_values` | `ResetParamValues` |
 /// | `reset_flash` .. `reset_all` | `reset_settings::Reset` (`origin/main:src/deluge/gui/menu_item/reset_settings/reset.h`) | `context_menu::resetSettings` | `ResetFlash` .. `ResetAll` |
 /// | `audio_source_selector` | `audio_clip::AudioSourceSelector` (`origin/main:src/deluge/gui/menu_item/audio_clip/audio_source_selector.h`) | `context_menu::audioInputSelector` | `AudioSource` |
 // clang-format on
@@ -41,7 +42,7 @@ class ContextMenuItem final : public CustomItem {
 public:
 	/// @param descriptor_id The `context_menu::DescriptorId` this item opens, as the plain
 	///                      `uint16_t` a `SceneId` carries.
-	explicit ContextMenuItem(uint16_t descriptor_id) : descriptor_id_{descriptor_id} {}
+	constexpr explicit ContextMenuItem(uint16_t descriptor_id) noexcept : descriptor_id_{descriptor_id} {}
 
 	/// @brief The page's title, the node's: the whole of what its page shows.
 	std::string_view present(const MenuState& state, deluge::ui::shell::TextScratch& scratch) const {
@@ -67,12 +68,13 @@ private:
 /// `inline const`, not `constexpr` (they have a vtable); only their addresses need to be constant
 /// expressions, which is all `custom()` needs.
 /// @{
-inline const ContextMenuItem kResetFlashItem{0};             ///< `DescriptorId::ResetFlash`
-inline const ContextMenuItem kResetCommunityFeaturesItem{1}; ///< `DescriptorId::ResetCommunityFeatures`
-inline const ContextMenuItem kResetMidiFollowItem{2};        ///< `DescriptorId::ResetMidiFollow`
-inline const ContextMenuItem kResetMidiDevicesItem{3};       ///< `DescriptorId::ResetMidiDevices`
-inline const ContextMenuItem kResetAllItem{4};               ///< `DescriptorId::ResetAll`
-inline const ContextMenuItem kAudioSourceItem{5};            ///< `DescriptorId::AudioSource`
+inline const ContextMenuItem kResetFlashItem{0};                  ///< `DescriptorId::ResetFlash`
+inline const ContextMenuItem kResetCommunityFeaturesItem{1};      ///< `DescriptorId::ResetCommunityFeatures`
+inline const ContextMenuItem kResetMidiFollowItem{2};             ///< `DescriptorId::ResetMidiFollow`
+inline const ContextMenuItem kResetMidiDevicesItem{3};            ///< `DescriptorId::ResetMidiDevices`
+inline const ContextMenuItem kResetAllItem{4};                    ///< `DescriptorId::ResetAll`
+inline const ContextMenuItem kAudioSourceItem{5};                 ///< `DescriptorId::AudioSource`
+inline constinit const ContextMenuItem kResetParamValuesItem{20}; ///< `DescriptorId::ResetParamValues`
 
 /// `AudioInputSelector::getOptions` (`gui/context_menu/audio_input_selector.cpp`), in its own order: the audio
 /// source page's nine options, which `context_menu_scene.cpp`'s descriptor lists and the menu dump names.

@@ -1,11 +1,13 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
@@ -17,6 +19,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -43,6 +46,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
 #include "project/setting_group.h"
@@ -344,6 +348,26 @@ bool HostEditSink::delete_automation(const project::ParamAddress& address) {
 	}
 	edits::DeleteParamAutomation edit{address};
 	return counted_apply(edit);
+}
+
+bool HostEditSink::reset_param_values(const project::OwnerKey& set) {
+	if (currentSong == nullptr) {
+		return false;
+	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	const Error error = edits::reset_param_values(ctx, set);
+	if (error == Error::NONE) {
+		return true;
+	}
+	refusals_++;
+	// #5425's refusal: a reset that could not be undone (the arrangement records) says why
+	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS));
+	}
+	else {
+		display->displayError(error);
+	}
+	return false;
 }
 
 bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, const Addresses& where,

@@ -3,6 +3,7 @@
 // reset that changes nothing opens no step, keeping what there is to redo. It resets that set alone: a kit's selected
 // row, not its other rows.
 
+#include "gui/ui/menu_view_of.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -22,13 +23,19 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
+#include "support/menu_context.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <span>
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -116,10 +123,41 @@ Error reset(Song& song, const OwnerKey& key) {
 	return deluge::edits::reset_param_values(ctx, key);
 }
 
+/// Where @p node sits among @p children, or nullopt.
+std::optional<std::size_t> position(std::span<const deluge::ui::scenes::menu::Node* const> children,
+                                    const deluge::ui::scenes::menu::Node& node) {
+	const auto at = std::ranges::find(children, &node);
+	return at == children.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - children.begin())};
+}
+
 } // namespace
 
 // clang-format off
 describe reset_param_values("Reset Param Values", ${
+	it("is listed in each Actions menu at #5425's place, the song's in an Actions menu of its own first", _ {
+		namespace nodes = deluge::ui::scenes::menu::nodes;
+		const deluge::ui::scenes::menu::Node& item = nodes::kResetParamValues;
+		expect(position(nodes::kActionsChildren, item)).to_equal(std::optional<std::size_t>{3});
+		expect(position(nodes::kDrumActionsChildren, item)).to_equal(std::optional<std::size_t>{3});
+		expect(position(nodes::kMidiOrCvActionsChildren, item)).to_equal(std::optional<std::size_t>{1});
+		expect(position(nodes::kAudioClipActionsChildren, item)).to_equal(std::optional<std::size_t>{1});
+		expect(position(nodes::kKitFxActionsChildren, item)).to_equal(std::optional<std::size_t>{1});
+		expect(position(nodes::kSongRootChildren, nodes::kSongActions)).to_equal(std::optional<std::size_t>{0});
+		expect(position(nodes::kSongActionsChildren, item)).to_equal(std::optional<std::size_t>{0});
+	});
+	it("is listed where the menu edits a set with params, and not on a CV track", _ {
+		spec::SongFixture synth = spec::make_synth_song();
+		spec::make_current(synth.song);
+		const deluge::ui::scenes::menu::MenuContext on_synth =
+		    spec::ctx_of(*synth.song, deluge::gui::menuViewOf(synth.clip), 0, false, false, false, false);
+		expect(deluge::ui::scenes::menu::nodes::reset_param_values_relevant(on_synth)).to_equal(true);
+		spec::SongFixture cv = spec::make_cv_song();
+		spec::make_current(cv.song);
+		const deluge::ui::scenes::menu::MenuContext on_cv =
+		    spec::ctx_of(*cv.song, deluge::gui::menuViewOf(cv.clip), 0, false, false, false, false);
+		expect(deluge::ui::scenes::menu::nodes::reset_param_values_relevant(on_cv)).to_equal(false);
+	});
+
 	it("returns the clip's values to its owner's baselines as one undo step", _ {
 		spec::SongFixture f = edited_synth();
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});

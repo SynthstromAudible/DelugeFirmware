@@ -25,6 +25,11 @@ describe short_label_group("short label", ${
 		expect(shortForm(STRING_FOR_MODULATOR_1).value_or(kNoShortForm)).to_equal(std::string_view{"Mod1"});
 	});
 
+	// #5425's Actions item reads RSET on the 7-segment display
+	it("Reset Param Values has #5425's short form", _ {
+		expect(shortForm(STRING_FOR_RESET_PARAM_VALUES).value_or(kNoShortForm)).to_equal(std::string_view{"RSET"});
+	});
+
 	// A string with no short form of its own has none here: the label is the string itself.
 	it("other strings have none", _ {
 		expect(shortForm(STRING_FOR_SPREAD_VELOCITY).has_value()).to_be_false();

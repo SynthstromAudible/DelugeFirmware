@@ -21,7 +21,10 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "hid/display/screensaver.h"
+#include "instruments/classic/params.h"
+#include "model/baselines.h"
 #include "music/preset_scales.h"
+#include "project/owner_key.h"
 #include "project/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -307,10 +310,11 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("covers exactly the context menus something opens, and no others", _ {
 		// The five `reset_settings::Reset` menu items (`origin/main:src/deluge/gui/ui/menus.cpp`),
 		// `audio_clip::AudioSourceSelector`, the sample browser's three, the song menus the app opens through
-		// `gui::ui::openSongMenu`, the save browser's OVERWRITE and OPTIONS, the preset load browser's LOAD PRESET, and the
-		// session's CLIP SETTINGS (`gui::ui::openClipSettings`) with its CLIP MODE -- and nothing else. See the note on
+		// `gui::ui::openSongMenu`, the save browser's OVERWRITE and OPTIONS, the preset load browser's LOAD PRESET, the
+		// session's CLIP SETTINGS (`gui::ui::openClipSettings`) with its CLIP MODE, and #5425's Reset Param Values (the
+		// Actions menus' `menu_item::ResetParamValues`) -- and nothing else. See the note on
 		// `DescriptorId`.
-		expect(static_cast<int>(DescriptorId::Count)).to_equal(20);
+		expect(static_cast<int>(DescriptorId::Count)).to_equal(21);
 	});
 
 	it("lists the song's active scales under SCALE, opening on the current one, as main's SelectScale does", _ {
@@ -1129,7 +1133,68 @@ describe cm_reference_rows("scenes::context_menu: the reference rows", $ {
 		expect(t.unasked()).to_equal(std::string{});
 	});
 });
+describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
+	it("gives Reset Param Values Reset Settings' heading and single OK option", _ {
+		const Descriptor& d = context_menu::descriptor(DescriptorId::ResetParamValues);
+		expect(d.title).to_equal(String::STRING_FOR_ARE_YOU_SURE_QMARK);
+		expect(d.options.size()).to_equal(std::size_t{1});
+		if (d.options.size() == 1) {
+			expect(d.options[0]).to_equal(String::STRING_FOR_OK);
+		}
+	});
+
+	it("resets the set the menu edits through the write port, and closes", _ {
+		deluge::ui::scenes::bind::test::RecordingWrites writes;
+		spec::SongFixture f = spec::make_synth_song();
+		MenuContext ctx = context_of(f);
+		ctx.ports.writes = &writes;
+		expect(context_menu::descriptor(DescriptorId::ResetParamValues).accept(ctx, 0))
+		    .to_equal(context_menu::AfterAccept::Close);
+		expect(writes.resets.size()).to_equal(std::size_t{1});
+		if (writes.resets.size() == 1) {
+			const deluge::project::OwnerKey& key = writes.resets.front();
+			expect(std::tuple{static_cast<int>(key.owner.kind), key.owner.id, key.clip_id})
+			    .to_equal(std::tuple{static_cast<int>(deluge::project::OwnerId::Kind::INSTRUMENT), *f.instrument->id(),
+			                         std::optional<uint32_t>{f.clip->id()}});
+		}
+	});
+
+	it("returns the clip's values to its track's on OK, and closes", _ {
+		reset_globals();
+		spec::SongFixture f = spec::make_synth_song();
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
+		deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
+		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
+		expect(lane->clip_offset).not_().to_equal(int64_t{0});
+		Rig r;
+		r.open(context_of(f), DescriptorId::ResetParamValues);
+		r.tick(0);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, true, 100);
+		r.button(kSelectEncButtonX, kSelectEncButtonY, false, 100);
+		r.tick(100);
+		expect(lane->clip_offset).to_equal(int64_t{0});
+		expect(r.shell.stack().depth()).to_equal(size_t(0));
+	});
+
+	it("cancels on BACK with nothing changed", _ {
+		reset_globals();
+		spec::SongFixture f = spec::make_synth_song();
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
+		deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
+		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
+		const int64_t before = lane->clip_offset;
+		Rig r;
+		r.open(context_of(f), DescriptorId::ResetParamValues);
+		r.tick(0);
+		r.button(kBackX, kBackY, true, 100);
+		r.tick(100);
+		expect(r.shell.stack().depth()).to_equal(size_t(0));
+		expect(lane->clip_offset).to_equal(before);
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(context_menu_scene_spec, cm_descriptors, cm_window, cm_composition, cm_open, cm_sidebar, cm_input,
-            cm_actions, cm_pixels, cm_live_settings, cm_reference_rows)
+            cm_actions, cm_pixels, cm_live_settings, cm_reference_rows, cm_reset_param_values)

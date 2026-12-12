@@ -10,6 +10,7 @@
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/note_address.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
@@ -149,5 +150,11 @@ struct Addresses {
 /// @param where  Where the menu edits.
 /// @return The address, or nullopt for another kind of target or where @p where names no such owner.
 [[nodiscard]] std::optional<project::ParamAddress> param_address(const Target& target, const Addresses& where);
+
+/// @brief The param set the menu at @p where edits, as Reset Param Values resets it: the sound's at the slot (with the
+/// clip), else the chain owner's (a kit's with the clip, an audio clip's own, the song's), else the track's in the clip
+/// (a MIDI or CV track).
+/// @return The set, or nullopt where @p where names none.
+[[nodiscard]] std::optional<project::OwnerKey> param_set(const Addresses& where);
 
 } // namespace deluge::ui::scenes::bind

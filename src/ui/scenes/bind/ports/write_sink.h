@@ -5,6 +5,7 @@
 
 #include "instruments/classic/cables.h"
 #include "plugin/types/sync.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/target.h"
@@ -42,6 +43,11 @@ public:
 	/// @brief Delete the automation of the param at @p address.
 	/// @return Whether it was taken.
 	virtual bool delete_automation(const project::ParamAddress& address) = 0;
+	/// @brief Return the values of @p set to its owner's baselines (#5425's Reset Param Values): one undo step, or
+	/// nothing where they are there already.
+	/// @return Whether it was taken: false where the app refused it (the arrangement records, no room), which it shows,
+	/// leaving the song as it was.
+	virtual bool reset_param_values(const project::OwnerKey& set) = 0;
 	/// @brief Write @p text to the TEXT row @p target names (a MODEL target: a clip's, track's or lane's name, a MIDI
 	/// track's device definition file) on the owner @p where names.
 	/// @return Whether it was taken.

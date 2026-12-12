@@ -23,6 +23,7 @@
 
 #include "gui/l10n/setting_names.h"
 #include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -57,6 +58,14 @@ size_t sequence_direction_names(const MenuContext& ctx, std::span<std::string_vi
 		out[n++] = deluge::ui::scenes::text_lookup(sid(names->choices[kClipChoices]));
 	}
 	return n;
+}
+
+bool reset_param_values_relevant(const MenuContext& ctx) {
+	if (ctx.root == MenuContext::Root::MidiDrum || ctx.root == MenuContext::Root::GateDrum
+	    || ctx.addresses.instrument == deluge::plugin::SettingContext::Instrument::Cv) {
+		return false;
+	}
+	return deluge::ui::scenes::bind::param_set(ctx.addresses).has_value();
 }
 
 int32_t get_sequence_direction(const MenuContext& ctx) {

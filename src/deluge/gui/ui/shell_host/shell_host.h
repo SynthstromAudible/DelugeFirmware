@@ -554,6 +554,7 @@ class HostEditSink final : public deluge::ui::scenes::bind::WriteSink, public de
 public:
 	bool write(const deluge::ui::scenes::bind::WriteRequest& request) override;
 	bool delete_automation(const project::ParamAddress& address) override;
+	bool reset_param_values(const project::OwnerKey& set) override;
 	bool write_text(const deluge::ui::scenes::bind::Target& target, const deluge::ui::scenes::bind::Addresses& where,
 	                std::string_view text) override;
 	void set_default_audio_input_channel(int32_t channel) override;

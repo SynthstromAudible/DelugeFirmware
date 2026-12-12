@@ -127,11 +127,12 @@
 5520   button SelectEnc up
 5800   snapshot audio-actions
 
-# One detent onto SET CLIP LENGTH EQUAL TO SAMPLE LENGTH (RENAME is first), then the press that
+# Two detents onto SET CLIP LENGTH EQUAL TO SAMPLE LENGTH (RENAME is first, then #5425's RESET PARAM VALUES), then the
+# press that
 # performs the verb: `MenuScene`'s `ActionItem` files `MenuAction::SetClipLengthToSampleLength`
 # (`ui/scenes/menu/nodes/actions.h`) and `dispatchShellActions` makes the audio clip scene's edit, the one `main`'s
 # `selectButtonPress` makes through `audioClipView.setClipLengthEqualToSampleLength()`.
-6000   encoder Select +1
+6000   encoder Select +2
 6100   snapshot set-clip-length
 6150   button SelectEnc down
 6170   button SelectEnc up

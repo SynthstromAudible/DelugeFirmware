@@ -111,6 +111,9 @@ enum class DescriptorId : uint16_t {
 	/// `context_menu::clip_settings::launchStyle` (`.../clip_settings/launch_style.cpp`), reached from CLIP SETTINGS:
 	/// "CLIP MODE", {DEFAULT, FILL, ONCE}, opened on the clip's style; the style follows the cursor.
 	LaunchStyle,
+	/// #5425's `context_menu::ResetParamValues` (upstream PR 5425 at 9bdd98940), opened by the Actions
+	/// menus' RESET PARAM VALUES: "ARE YOU SURE?", {OK}; OK returns the set the menu edits to its owner's baselines.
+	ResetParamValues,
 	Count,
 };
 

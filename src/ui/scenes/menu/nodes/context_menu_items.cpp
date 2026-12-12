@@ -60,7 +60,8 @@ static_assert(static_cast<uint16_t>(cm::DescriptorId::LoadPreset) == 16);
 static_assert(static_cast<uint16_t>(cm::DescriptorId::SelectScale) == 17);
 // The session's CLIP SETTINGS is opened by `gui::ui::openClipMenu`; its CLIP MODE inside its window.
 static_assert(static_cast<uint16_t>(cm::DescriptorId::LaunchStyle) == 19);
-static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 20,
+static_assert(static_cast<uint16_t>(cm::DescriptorId::ResetParamValues) == 20);
+static_assert(static_cast<uint16_t>(cm::DescriptorId::Count) == 21,
               "every DescriptorId must have an item here or a scene that opens it, or a descriptor exists that "
               "nothing opens");
 } // namespace
