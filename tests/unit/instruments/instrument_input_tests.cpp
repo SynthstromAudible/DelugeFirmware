@@ -884,6 +884,8 @@ TEST(InstrumentInputTests, PerformanceViewsSelectEncoderStepsAnAutomatedEffectOn
 TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites) {
 	Instruments world;
 	world.song->setCurrentClip(world.synth_clip);
+	// The clip's knobs are the ones the editor turns, as when it regains focus (AutomationView::focusRegained()).
+	view.setActiveModControllableTimelineCounter(world.synth_clip);
 	// Two pads of the grid's sixteen span the clip.
 	world.synth_clip->loopLength = 24;
 	world.song->xZoom[NAVIGATION_CLIP] = 12;
@@ -921,9 +923,12 @@ TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWr
 	automationView.padAction(1, 4, 127);
 	automationView.padAction(1, 4, 0);
 	const int32_t selected = cables->numPatchCables;
+	const std::string selected_misrendered = misrendered({1}, {1});
 	automationView.modEncoderAction(0, 1);
 	const int32_t turned = cables->numPatchCables;
+	const std::string turned_misrendered = misrendered({1}, {1});
 	automationView.padSelectionOn = false;
+	view.setActiveModControllableTimelineCounter(nullptr);
 	world.song->setCurrentClip(nullptr);
 	showNoUI();
 
@@ -931,6 +936,8 @@ TEST(InstrumentInputTests, TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWr
 	LONGS_EQUAL(before, right_past_the_end);
 	LONGS_EQUAL(before, selected);
 	LONGS_EQUAL(before + 1, turned);
+	STRCMP_EQUAL("", selected_misrendered.c_str());
+	STRCMP_EQUAL("", turned_misrendered.c_str());
 }
 
 // MIDI takeover's pickup leaves a parameter where it is until the controller reaches its value. A learned knob for a
@@ -990,6 +997,7 @@ TEST(InstrumentInputTests, SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOth
 	automationView.padAction(1, 4, 0);
 	const int32_t auditioned = pan.getCurrentValue();
 	const bool route_created = world.synth_clip->paramManager.getPatchCableSet()->getParam(route.data) != nullptr;
+	const std::string selected_misrendered = misrendered({1}, {1});
 	automationView.initPadSelection();
 	automationView.padSelectionOn = false;
 	view.setActiveModControllableTimelineCounter(nullptr);
@@ -998,6 +1006,7 @@ TEST(InstrumentInputTests, SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOth
 
 	LONGS_EQUAL(33554432, auditioned);
 	CHECK_FALSE(route_created);
+	STRCMP_EQUAL("", selected_misrendered.c_str());
 }
 
 // A learned knob's edit creates a route the synth lacks (ParamCollection::setValueFromControl()), and records its
