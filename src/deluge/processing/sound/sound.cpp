@@ -3277,8 +3277,14 @@ void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		ModelStackWithAutoParam* modelStackWithParam =
 		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
 		if (modelStackWithParam->autoParam != nullptr) {
-			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(
-			    getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
+			// The template amounts are in the old maths: convert them if the new cable came out unipolar
+			int32_t amount = getParamFromUserValue(params::PATCH_CABLE, userAmount);
+			uint8_t c = cableIndex(s, p);
+			if (c != 255 && patchCableSet->patchCables[c].isAdditiveUnipolar()) {
+				amount = PatchCableSet::convertLegacyUnipolarAmount(
+				    p, amount, modelStack->paramManager->getPatchedParamSet()->getValue(p));
+			}
+			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(amount, modelStackWithParam);
 		}
 	};
 	auto addExpressionCables = [&] {

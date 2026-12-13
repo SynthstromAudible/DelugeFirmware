@@ -81,6 +81,8 @@ public:
 	/// destination params' values and automation. Only touches UNIPOLAR_LEGACY cables, so it's safe to call again.
 	/// @param effectiveLength the loop length the automation wraps at
 	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
+	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
+	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
 	void markUnipolarAsLegacy(int32_t firstCable);
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;

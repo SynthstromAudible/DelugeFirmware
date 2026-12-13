@@ -548,6 +548,20 @@ void copyNodes(AutoParam& param, deluge::vector<unipolar::Node>& out) {
 }
 } // namespace
 
+namespace {
+double legacyExpFactorForParam(int32_t p) {
+	bool doubled = p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX;
+	return unipolar::legacyExpFactor(paramRanges[p], doubled, hasSquaredCableAmount(p));
+}
+} // namespace
+
+int32_t PatchCableSet::convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue) {
+	if (isLinearParam(p)) {
+		return unipolar::legacyLinearAmount(amount, knobValue, paramRanges[p]);
+	}
+	return static_cast<int32_t>(std::lround(amount * legacyExpFactorForParam(p)));
+}
+
 void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {
 	for (int32_t c = firstCable; c < numPatchCables; c++) {
 		if (patchCables[c].polarity == Polarity::UNIPOLAR) {
@@ -575,22 +589,15 @@ void PatchCableSet::convertLegacyUnipolarCables(ParamManager& paramManager, int3
 		int32_t range = paramRanges[p];
 		AutoParam& amount = cable.param;
 
-		if (!isLinearParam(p)) {
-			bool doubled = p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX;
-			double factor = unipolar::legacyExpFactor(range, doubled, hasSquaredCableAmount(p));
-			auto scale = [&](int32_t value) { return static_cast<int32_t>(std::lround(value * factor)); };
-			amount.setCurrentValueBasicForSetup(scale(amount.getCurrentValue()));
+		AutoParam& knob = paramManager.getPatchedParamSet()->params[p];
+		if (!isLinearParam(p) || !knob.isAutomated()) {
+			// A fixed factor, so the automation scales node by node
+			int32_t knobValue = knob.getCurrentValue();
+			amount.setCurrentValueBasicForSetup(convertLegacyUnipolarAmount(p, amount.getCurrentValue(), knobValue));
 			for (int32_t i = 0; i < amount.nodes.getNumElements(); i++) {
 				ParamNode* node = amount.nodes.getElement(i);
-				node->value = scale(node->value);
+				node->value = convertLegacyUnipolarAmount(p, node->value, knobValue);
 			}
-			continue;
-		}
-
-		AutoParam& knob = paramManager.getPatchedParamSet()->params[p];
-		if (!knob.isAutomated() && !amount.isAutomated()) {
-			amount.setCurrentValueBasicForSetup(
-			    unipolar::legacyLinearAmount(amount.getCurrentValue(), knob.getCurrentValue(), range));
 			continue;
 		}
 
