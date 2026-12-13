@@ -25,6 +25,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <fstream>
@@ -667,6 +668,30 @@ void turnVertical(int32_t offset) {
 	finishAnimations();
 }
 
+// A gesture's presses and turns, made in order as the device gets them: if the firmware waits for input during one
+// (yield()), those after it are given while it waits, as the scheduler goes on handling input meanwhile, and the
+// gesture goes on after the last one given. A wait the gesture's own presses don't end, e.g. the grid's for a new
+// clip's type, the user ends with back, which cancels it.
+void inOrder(const std::vector<std::function<void()>>& steps) {
+	size_t next = 0;
+	while (next < steps.size()) {
+		const size_t current = next++;
+		firmware_host::clearInputWhileWaiting();
+		for (size_t later = next; later < steps.size(); ++later) {
+			firmware_host::giveWhileWaiting([&steps, &next, later] {
+				steps.at(later)();
+				next = later + 1;
+			});
+		}
+		firmware_host::giveWhileWaiting([] {
+			press(button::BACK);
+			release(button::BACK);
+		});
+		steps.at(current)();
+	}
+	firmware_host::clearInputWhileWaiting();
+}
+
 // The arranger's gestures: its pads make, lengthen, move, clone and delete clip instances, enter their clips, and mute
 // and audition its rows; its encoders scroll, zoom and insert or delete time.
 ViewGestures arranger() {
@@ -838,6 +863,142 @@ ViewGestures arranger() {
 // button between the arranger, the session and the clip view, playback and undo edit the arrangement. It checks each
 // output's instances run in order up the arrangement without overlapping, each at least a tick long and of a clip of
 // the song's on that output: else they freeze (E233, E232, E209, E049, E048, E045), and play wrongly.
+// The session view's gestures, in either layout (rows or grid): its pads launch, arm and select clips, make clips on
+// empty pads, and press its section and audition columns, alone or with another pad held; its buttons delete a held
+// clip and choose an output for a new one; its encoders scroll, change the layout (with the song button held) and,
+// with a pad held, change what the pad holds.
+ViewGestures session() {
+	auto anyPad = [](Pick& pick, Args& a) {
+		a = {pick.below(kDisplayWidth + kSideBarWidth), pick.below(kDisplayHeight)};
+		return true;
+	};
+	auto direction = [](Pick& pick, Args& a) {
+		a[0] = pick.direction();
+		return true;
+	};
+	return {
+	    .name = "session",
+	    .showing = [] { return showing(sessionView); },
+	    .gestures =
+	        {
+	            {.name = "svTap",
+	             .arity = 2,
+	             .weight = 4,
+	             .choose = anyPad,
+	             .make =
+	                 [](const Args& a) {
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { pad(a[0], a[1], false); }});
+		                 finishAnimations();
+	                 }},
+	            // One pad held while another is tapped: a clip copied to an empty pad, or both selected.
+	            {.name = "svHoldTap",
+	             .arity = 4,
+	             .weight = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth + kSideBarWidth), pick.below(kDisplayHeight),
+		                      pick.below(kDisplayWidth + kSideBarWidth), pick.below(kDisplayHeight)};
+		                 return a[0] != a[2] || a[1] != a[3];
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { pad(a[2], a[3], true); },
+		                          [&] { pad(a[2], a[3], false); }, [&] { pad(a[0], a[1], false); }});
+		                 finishAnimations();
+	                 }},
+	            // A pad held while an encoder turns: 0 the select encoder, 1 horizontal, 2 vertical.
+	            {.name = "svHoldTurn",
+	             .arity = 4,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth + kSideBarWidth), pick.below(kDisplayHeight), pick.below(3),
+		                      pick.direction()};
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 inOrder({[&] { pad(a[0], a[1], true); },
+		                          [&] {
+			                          if (a[2] == 0) {
+				                          getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[3]));
+			                          }
+			                          else if (a[2] == 1) {
+				                          turnHorizontal(a[3]);
+			                          }
+			                          else {
+				                          turnVertical(a[3]);
+			                          }
+		                          },
+		                          [&] { pad(a[0], a[1], false); }});
+		                 finishAnimations();
+	                 }},
+	            // A clip's pad held and the save button pressed, which deletes the clip.
+	            {.name = "svDelete",
+	             .arity = 2,
+	             .choose = anyPad,
+	             .make =
+	                 [](const Args& a) {
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [] { press(button::SAVE); },
+		                          [] { release(button::SAVE); }, [&] { pad(a[0], a[1], false); }});
+		                 finishAnimations();
+	                 }},
+	            // An empty pad held and an output's button pressed: a new clip of that output's kind. 0 synth, 1 kit,
+	            // 2 MIDI, 3 CV.
+	            {.name = "svCreate",
+	             .arity = 3,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight), pick.below(4)};
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 const std::array<deluge::hid::Button, 4> kinds{button::SYNTH, button::KIT, button::MIDI,
+		                                                                button::CV};
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { press(kinds.at(a[2])); },
+		                          [&] { release(kinds.at(a[2])); }, [&] { pad(a[0], a[1], false); }});
+		                 finishAnimations();
+	                 }},
+	            // The song button held while the select encoder turns: the other layout.
+	            {.name = "svLayout",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 press(button::SESSION_VIEW);
+		                 getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[0]));
+		                 release(button::SESSION_VIEW);
+		                 finishAnimations();
+	                 }},
+	            {.name = "svScroll",
+	             .arity = 1,
+	             .weight = 2,
+	             .choose = direction,
+	             .make = [](const Args& a) { turnVertical(a[0]); }},
+	            {.name = "svHorizontal",
+	             .arity = 1,
+	             .choose = direction,
+	             .make = [](const Args& a) { turnHorizontal(a[0]); }},
+	            {.name = "svSelect",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[0]));
+		                 finishAnimations();
+	                 }},
+	            {.name = "svKnob",
+	             .arity = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(2), pick.direction()};
+		                 return true;
+	                 },
+	             .make = [](const Args& a) { getCurrentUI()->modEncoderAction(a[0], a[1]); }},
+	        },
+	};
+}
+
 class ArrangerScenario : public Scenario {
 public:
 	static std::string randomSetup(Pick& pick) {
@@ -875,6 +1036,7 @@ public:
 
 		sequence.addView(menus());
 		sequence.addView(arranger());
+		sequence.addView(session());
 		sequence.addView(clipView(stage_));
 		for (Gesture& gesture : anywhere(stage_)) {
 			sequence.addAnywhere(std::move(gesture));
@@ -893,6 +1055,7 @@ public:
 			}
 		});
 		sequence.addCheck({.name = "clip instances misplaced", .wrong = [this] { return instancesMisplaced(); }});
+		sequence.addCheck({.name = "clips misplaced", .wrong = [this] { return clipsMisplaced(); }});
 		sequence.setState([this] { return state(); });
 	}
 	~ArrangerScenario() override {
@@ -949,6 +1112,37 @@ private:
 				}
 				end = instance->pos + instance->length;
 			}
+		}
+		return "";
+	}
+
+	// What's wrong with the song's clips, or empty: each is in one of its lists once and plays on one of its outputs,
+	// and the current clip is one of them.
+	[[nodiscard]] std::string clipsMisplaced() const {
+		Song* song = stage_.world.song;
+		std::vector<const Clip*> seen;
+		for (ClipArray* list : {&song->sessionClips, &song->arrangementOnlyClips}) {
+			for (int32_t i = 0; i < list->getNumElements(); ++i) {
+				const Clip* clip = list->getClipAtIndex(i);
+				if (clip == nullptr) {
+					return "a null clip in the song's lists";
+				}
+				if (std::ranges::find(seen, clip) != seen.end()) {
+					return "a clip twice in the song's lists";
+				}
+				seen.push_back(clip);
+				bool on_an_output = false;
+				for (Output* output = song->firstOutput; output != nullptr; output = output->next) {
+					on_an_output = on_an_output || clip->output == output;
+				}
+				if (!on_an_output) {
+					return "a clip of an output not in the song";
+				}
+			}
+		}
+		Clip* current = song->getCurrentClip();
+		if (current != nullptr && std::ranges::find(seen, current) == seen.end()) {
+			return "the current clip isn't one of the song's";
 		}
 		return "";
 	}

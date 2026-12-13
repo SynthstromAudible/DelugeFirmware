@@ -10,6 +10,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include <cstdint>
+#include <functional>
 #include <string>
 
 // The firmware's count of UIs open and the one it keeps for getCurrentUI() while none is, during a song's load
@@ -55,6 +56,14 @@ std::string& popupTextShown();
 // Whether a USB host has started a multitrack session (usb_audio::multitrackActive()). None has, as no host is
 // connected, unless a test says so.
 bool& usbMultitrackSession();
+
+// Input given while the firmware waits for it (yield()). On the device the scheduler goes on handling the pads and
+// buttons while the firmware waits, e.g. for a type button or the pad's release as the grid makes a clip
+// (SessionView::gridCreateClip()); here a test queues that input before the gesture which makes the firmware wait,
+// and yield() gives it, one at a time, until the firmware stops waiting. A wait with nothing left to give fails the
+// test. What's left once the gesture is made is the test's to clear.
+void giveWhileWaiting(std::function<void()> input);
+void clearInputWhileWaiting();
 
 // Playback running on the internal clock in session, as pressing play starts it, for as long as this lives. The audio
 // routine which would move it on isn't built (unbuilt_audio.cpp): a test says how many swung ticks the clock is past
