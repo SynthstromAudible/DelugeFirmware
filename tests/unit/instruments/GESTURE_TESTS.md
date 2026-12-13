@@ -6,7 +6,8 @@ firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way t
 failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
 device.
 
-The tests cover the automation editor, the clip view and the arranger now. The engine knows no view, so other views
+The tests cover the automation editor, the clip view, the arranger and the menus opened over them (the sound editor
+and what it opens, e.g. renaming a drum) now. The engine knows no view, so other views
 (the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
 creating and deleting clips) are added as gestures, views and scenarios without changing it ("Extending").
 
@@ -148,8 +149,10 @@ file of gestures alongside it).
   `make`. Make it as the user does, through `Buttons::buttonAction` and the view's `padAction`,
   `horizontalEncoderAction` and so on, and let animations end (`finishAnimations()`). Return false from `choose` when a
   user couldn't make it now.
-- **A view**: a function returning its `ViewGestures`, whose `showing()` reads the root UI (`deluge::gui::getRootUI()`),
-  and gestures in `anywhere()` for the buttons which reach it and leave it. Then a scenario offers it.
+- **A view**: a function returning its `ViewGestures`, whose `showing()` says the view is the root UI and nothing is
+  opened over it (`showing()` in `gesture_tests.cpp`), and gestures in `anywhere()` for the buttons which reach it and
+  leave it. Then a scenario offers it. What's opened over a view (`getCurrentUI()` isn't the root) is the `menus()`
+  view's: its gestures go to whatever is in front, as the pads, buttons and encoders do on the device.
 - **A scenario**: a class deriving from `Scenario` which builds the world from its setup arguments, adds views, gestures
   of any view and checks, and puts everything back in its destructor; and its line in `kScenarios` with a random setup.
   A new scenario changes which setup every seed after it makes, so check the default seeds still pass.
@@ -172,7 +175,8 @@ action with the state after undo then redo would catch much across all of the ab
 
 ## Findings
 
-Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp`.
+Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp`, or their
+shrunk sequence until one is written.
 
 | # | What | Builds which stop | Status |
 | --- | --- | --- | --- |
@@ -183,6 +187,8 @@ Found by these tests and the earlier freeze search. Open ones have an ignored te
 | 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
 | 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's depth route shown in the automation editor | None seen on the device | Open: `AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters`. The `affectEntire` gesture is replay-only until it's fixed |
 | 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip in the clip view, after an audition pad pressed while recording during playback | Not known | Lead, not yet investigated: synth, MIDI and CV clips. Shrunk (old line format): `setup 9 36 1 0 0`, `record`, `length -1`, `undo`, `redo`, `double`, `playOrStop`, `double`, `knobOnHeld 5 4 0 11`, `knob 0 0`, `advance 67091`, `toggleClipView`, `cvAudition 4`, `double` |
+| 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT opens the drum's menu on the kit's parameters and no sound; its synth mode then calls a null sound (segfault) | Not known; a crash or wrong edits on the device | Open, also on main; no test yet. Shrunk: `setup automation 3 384 0 0 1`, `toggleClipView`, `cvNote 11 1`, `cvAffectEntire`, `cvMenu`, `mTurn 1`, `mSelect`, `mTurn -1` |
+| 9 | E411: undo or redo of an arranger edit from the arranger's automation editor goes to the current clip's view (`ActionLogger::revertAction()` takes it as leaving a clip's automation view) with the automation view still set for the arranger; the clip button then opens it on the song's parameters under a sound's menu | Every build | Open, also on main; no test yet. Shrunk: `setup arranger 12 13 6 3`, `arTime -1`, `toggleClipView`, `undo`, `cvShortcut 9 7`, `toggleClipView`, `mTurn -3` |
 
 CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
 
@@ -192,6 +198,10 @@ CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
   clip view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
   leak check at each test's end counts memory left allocated.
 - **Undo changes the view.** Read the root UI, never remember it.
+- **What's opened over a view** (a menu, the rename screen) takes the pads and buttons: a view's gestures are made
+  only while nothing is over it, and the scenarios back out of anything open before taking their world down.
+- **Kept, not leaked.** What the firmware makes once and keeps (the DX7 engine) is made at start-up, and what it keeps
+  but clears (the patch cable menu's list) is released by the leak check, so neither counts as a test's leak.
 - **`printf`** binds to the firmware's own, which doesn't link (`putchar_`): use `snprintf` and `std::fputs`.
 - **Names.** `ClipView` and other firmware class names are taken: a helper of that name is ambiguous.
 - **Gold knob modes.** The synth's default mode is LPF, a per-voice parameter: with a note held, a turn locks it on the
