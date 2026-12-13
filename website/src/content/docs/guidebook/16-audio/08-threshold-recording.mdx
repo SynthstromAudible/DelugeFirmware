@@ -1,5 +1,6 @@
 ---
 title: "16.8 Threshold Recording"
+description: "Start recording automatically when the input signal crosses a threshold."
 sidebar:
   order: 7
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,12 +22,44 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.33; CHANGELOG.mdx: L223, L225, L226, L231, L233, L234 */}
+Threshold recording waits for sound before it starts recording. The Deluge starts recording when the input gets loud enough, so there is no silence at the start of the sample and you don't have to rush back to your instrument.
 
-<Unwritten>
-  See [Threshold
-  Recording](/features/community_features#333---threshold-recording).
-</Unwritten>
+It works on external audio coming in through the line input, a microphone or USB audio, in two cases:
+
+- Recording a sample into a kit row or synth (see [Sampling & Recording Audio within Kits](/guidebook/09-kits/05-sampling-recording-audio-within-kits)).
+- Recording the first audio clip in a song when nothing else sets the tempo, as in [Recording audio clips ‘pedal style’](/guidebook/17-looping/03-basic-looping). The tempo is worked out from the moment the input first crosses the threshold to the moment you end the recording, so the loop starts on your first note.
+
+It has no effect on other audio clip recordings (which stay locked in time with the song) or on recordings of the Deluge's own sound (MIX, OUTPUT, a specific track or resampling).
+
+## Turning threshold recording on
+
+<Steps>
+
+1. Press :key[Shift + Select] to open the settings menu.
+2. Go to `RECORDING > THRESHOLD RECORDING > MODE` (`THRE` on 7SEG).
+3. :key[Turn Select] to choose a mode and press :key[Select] to confirm.
+
+</Steps>
+
+The modes are:
+
+- `DISABLED`: recording starts straight away. This is the default.
+- `LOW`: a low threshold, for quiet sources.
+- `MEDIUM`: good for most sources, including the built-in microphone with the gain off.
+- `HIGH`: a high threshold, for noisy sources or a microphone with gain.
+
+If recording starts on background noise, choose a higher mode. If it doesn't start when you play softly, choose a lower one.
+
+## Changing the threshold for the current song
+
+The setting in the settings menu is the default for new songs, and changing it also changes the current song. To change it for the current song only:
+
+- Hold :key[Record] and turn :key[Select]. The first click shows the current mode; keep turning to change it.
+- Or, in song or arranger view, press :key[Select] to open the song menu and go to `THRESHOLD RECORDING > MODE`.
+
+The song setting isn't saved with the song. When you load a song or start a new one, it goes back to the default.
+
+See [Threshold Recording](/features/community_features#333---threshold-recording) for the details.
 
 ## The threshold recording screen <Badge text="C1.4" variant="tip" />
 

@@ -16,11 +16,10 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_4_10_1 from "../../../../assets/guidebook/figs/04-sequencing__10-navigating-the-grid--1.svg?raw"
 import fig_fig_4_10_2 from "../../../../assets/guidebook/figs/04-sequencing__10-navigating-the-grid--2.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -100,12 +99,15 @@ Bar Beat Tick
 
 1.3.1
 
-{/* TODO(kate): community_features: 3.21; CHANGELOG.mdx: L471, L528 */}
+<span id="zoom-range"></span>
 
-<VersionNote version="C1.2" label="Zoom range">
-  See [Eased Timeline Zoom Level
-  Restrictions](/features/community_features#321---eased-timeline-zoom-level-restrictions).
-</VersionNote>
+<Badge text="C1.2" variant="tip" /> You can zoom out beyond the point where the
+clip fills the grid, until the whole clip fits in a single pad. This is handy
+for entering long notes and chord progressions. The encoder pauses briefly as
+you pass the zoom level that shows the whole clip across the grid, so it's easy
+to stop there. See [Eased Timeline Zoom Level
+Restrictions](/features/community_features#321---eased-timeline-zoom-level-restrictions)
+for the details.
 
 ## Checking zoom level resolution
 

@@ -1,5 +1,6 @@
 ---
 title: "4.14 Randomizer"
+description: "Random variation of velocity, note probability and sample direction for sequenced notes, with a lock to make the result repeat."
 sidebar:
   order: 13
 guidebook:
@@ -13,17 +14,47 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-<StepFocus />
-
 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.3.9; CHANGELOG.mdx: L158, L291, L293, L404 */}
+The randomizer adds controlled random variation to a clip's notes as they play so a pattern doesn't sound exactly the same every time round. Some of its settings work on any sequenced notes, and the rest only apply when the arpeggiator is on.
 
-<Unwritten>
-  See [Randomizer](/features/community_features#439---randomizer).
-</Unwritten>
+<StepFocus />
+
+## Randomizer settings
+
+The randomizer is in the `RANDOMIZER` menu, at the top level of the sound menu. With the arpeggiator off, it has these settings:
+
+- `LOCK RANDOMIZER`: freezes the random choices so the pattern repeats (see [Locking the randomizer](#locking-the-randomizer)).
+- `VELOCITY SPREAD`: gives each note a random amount more or less velocity than it was programmed with. The higher the value, the bigger the change can be.
+- `NOTE PROBABILITY`: the chance of each note playing. This works on top of each note's own probability and the row probability so you can thin out a whole clip with one setting.
+- `REVERSE PROBABILITY`: the chance of a note playing its sample backwards (or forwards, if the sample is already set to reverse). It only affects oscillators set to `SAMPLE`, so it isn't offered in MIDI and CV clips.
+
+When the arpeggiator is on, the menu also shows the arpeggiator's own random settings, such as octave and gate spread, ratchets and chords. See [Probabilities, spread and lock](/guidebook/08-arpeggiator/01-arpeggiator#probabilities-spread-and-lock).
+
+## Using the randomizer
+
+<Steps>
+
+1. In clip view, press :key[Select] to open the sound menu.
+2. :key[Turn Select] to `RANDOMIZER` and press :key[Select].
+3. Choose a setting and turn :key[Select] to set it.
+
+</Steps>
+
+Three of the settings also have shortcut pads in the patch source column on the right of the grid: hold :key[Shift] and press :key[Velocity Pad] for `VELOCITY SPREAD`, :key[Random Pad] for `LOCK RANDOMIZER` or :key[Note Pad] for `NOTE PROBABILITY`.
+
+In a kit, each row has its own randomizer settings. Hold :key[AffectEntire] while changing `LOCK RANDOMIZER` to set it for every row.
+
+The randomizer settings can be automated and learned to the gold knobs or MIDI CC, except in MIDI clips.
+
+## Locking the randomizer
+
+With `LOCK RANDOMIZER` off, every note gets new random values each time it plays. With it on, the dice are rolled once for each note in the clip, and the same results repeat every loop.
+
+To roll the dice again for one setting while keeping the others, nudge its value up or down by one step. Automating a setting has the same effect, so you can keep some settings locked while others keep changing.
+
+See [Randomizer](/features/community_features#439---randomizer) and the [Arpeggiator](/features/arpeggiator) feature page for the details.

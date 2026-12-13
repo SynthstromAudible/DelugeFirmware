@@ -1,6 +1,6 @@
 ---
 title: "18.9 MIDI Out Controls"
-description: ""
+description: "MIDI clips send notes and CCs to external devices, with the gold knobs mapped to CCs and CC names shown on the display."
 sidebar:
   order: 8
 banner:
@@ -16,10 +16,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -54,9 +51,9 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 </Steps>
 
-{/* TODO(kate): PRs: #4787; Not confirmed in the changelog: confirm before writing. */}
+<span id="hide-unlabelled-ccs"></span>
 
-<VersionNote version="C1.3" label="Hide unlabelled CCs" />
+If you have named the CCs your synth uses (see [CC labels and device definition files](#cc-labels-and-device-definition-files) below), you can skip the rest while choosing a CC. Press :key[Select] in the MIDI clip and turn on `DEVICE DEFINITION > HIDE UNLABELED CC` <Badge text="C1.3" variant="tip" />. Turning :key[Select] while holding a gold knob, or in automation view, then only steps through labelled CCs, plus `NONE`, Y (mod wheel), pitch bend and aftertouch. The setting is saved with the MIDI preset, the song and the device definition file.
 
 ## Recording automation for external parameters
 
@@ -86,11 +83,20 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 ## CC labels and device definition files <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/midi_device_definition_files; community_features: 4.7.2; CHANGELOG.mdx: L329, L464, L465 */}
+You can give the CCs of a MIDI clip names, such as `CUTOFF` or `RESONANCE` for the synth it plays. The names show when you press or turn a gold knob assigned to that CC, and in automation view. Names belong to the MIDI instrument (the MIDI channel) and can be saved with the song, with a MIDI preset, or in a MIDI device definition file that you can load into any song.
 
-<Unwritten>
-  See [MIDI Device Definition Files](/features/midi_device_definition_files).
-</Unwritten>
+<Steps>
+
+1. In the MIDI clip, enter automation view and select the CC to name, with :key[Turn Select] or a shortcut pad.
+2. Press :key[Shift + Name Pad], type the name and press :key[Select].
+3. To save all the clip's CC names to a device definition file, press :key[Save + Gold], enter a file name and press :key[Select].
+4. To load names from a device definition file, press :key[Load + Gold], choose the file and press :key[Select].
+
+</Steps>
+
+Device definition files are kept in `MIDI_DEVICES/DEFINITION/` on the SD card. Saving or loading one links it to the MIDI instrument, and the song or MIDI preset then stores the link.
+
+The clip menu's `DEVICE DEFINITION > FILE LINKED` shows whether a file is linked. Press :key[Select] on it to unlink the file, or to choose a file to link when none is linked. To change the names in a linked file, edit them and save them back to the file. To change them for this song only, unlink the file first, then edit them and save the song. See [MIDI Device Definition Files](/features/midi_device_definition_files) for the details.
 
 :::note[See also]
 

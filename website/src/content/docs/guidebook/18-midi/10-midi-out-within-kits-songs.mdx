@@ -19,7 +19,7 @@ import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_18_10_1 from "../../../../assets/guidebook/figs/18-midi__10-midi-out-within-kits-songs--1.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -64,6 +64,6 @@ As well as samples, sounds, synths, MIDI can also be combined within a kit as a 
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L331 */}
+<span id="program-numbers-0-to-127"></span>
 
-<VersionNote version="C1.3" label="Program numbers 0 to 127" />
+A MIDI clip can also send a bank select and program change when it becomes active, set in the clip's `MIDI PROGRAM` menu (press :key[Select] in the MIDI clip). The `BANK`, `SUB` (sub-bank) and `PGM` values are shown as 0 to 127, the numbers actually sent <Badge text="C1.3" variant="tip" />. Turn below 0 to choose `NONE`, so that nothing is sent.

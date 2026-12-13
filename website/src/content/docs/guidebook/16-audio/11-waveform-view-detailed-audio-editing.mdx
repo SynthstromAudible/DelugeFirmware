@@ -120,3 +120,19 @@ Loop markers can be set for samples but not audio clips.
 5. To delete LOOP END, press & hold :key[Pad] for the red end column + press :key[Pad] for LOOP END column.
 
 </Steps>
+
+## Waveform loop lock
+
+Loop lock ties the loop start and loop end markers together, so you can move the loop through the sample while it keeps its length. It works on samples in synths and kits but not on audio clips.
+
+<Steps>
+
+1. Open the sample in the waveform editor with :key[Shift + Waveform Pad], with both a LOOP START (blue) and a LOOP END (magenta) marker set.
+2. Hold the :key[Pad] of the LOOP START column and press the :key[Pad] of the LOOP END column.
+3. Move either loop marker as usual. The other one moves with it, keeping the loop the same length. Both columns blink while the loop is locked.
+4. With the loop locked, hold :key[Shift] and :key[Turn Horizontal] clockwise to double the loop length, or anti-clockwise to halve it. The loop start stays put and the loop end moves.
+5. To unlock, hold LOOP START and press LOOP END again.
+
+</Steps>
+
+A locked loop can't be moved or doubled past the sample's START or END marker. Removing either loop marker unlocks the loop. On OLED a padlock icon shows while the loop is locked; on 7SEG a dot lights at the right of the display.

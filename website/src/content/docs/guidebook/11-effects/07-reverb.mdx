@@ -22,7 +22,6 @@ import { Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_11_7_1 from "../../../../assets/guidebook/figs/11-effects__07-reverb--1.svg?raw"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -62,7 +61,7 @@ Sets the amount of signal sent to the reverb. This is specific to each sound, sy
 
 ### Pan
 
-Pans the reverb signal left and right within the stereo-field. Range is 32L-0-32R.
+Pans the reverb signal left and right within the stereo-field. Range is 25L-0-25R. <Badge text="C1.2" variant="tip" /> At 25L or 25R the reverb is panned fully to one side.
 
 ### Width
 
@@ -173,18 +172,27 @@ or
 
 ## Mutable reverb <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.2.9; CHANGELOG.mdx: L713, L714 */}
+The Deluge has more than one reverb model, chosen with `MODEL` in the reverb menu (`FX > REVERB > MODEL`). Like the
+other reverb settings, the model belongs to the song, so changing it from any clip changes it for the whole song.
 
-<Unwritten>
-  See [Reverb
-  Improvements](/features/community_features#429---reverb-improvements).
-</Unwritten>
+- `FREEVERB`: the original Deluge reverb.
+- `MUTABLE`: an adaptation of the reverb in Émilie Gillet's Mutable Instruments Rings module.
+
+New songs use `MUTABLE`.
+
+<Badge text="C1.2" variant="tip" /> The Mutable model also has `HPF`, a
+high-pass filter on the reverb output (and an `LPF`, described below). Turn it
+up to take low end out of the reverb so it doesn't muddy the mix. See [Reverb
+Improvements](/features/community_features#429---reverb-improvements) for the
+details.
 
 ## Digital reverb model and low-pass filter <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.2.9; CHANGELOG.mdx: L106, L108, L109, L190, L191 */}
+`DIGITAL` is a third reverb model, based on the design Jon Dattorro describes in his "Effect Design" paper. Its `ROOM SIZE` sets the decay time. It has the same `HPF` and
+`LPF` settings as the Mutable model.
 
-<Unwritten>
-  See [Reverb
-  Improvements](/features/community_features#429---reverb-improvements).
-</Unwritten>
+`LPF` is a low-pass filter on the reverb output, for the `MUTABLE` and `DIGITAL` models. At 50 (the default) it is
+fully open, and turning it down makes the whole reverb darker, closing completely at 0. It works alongside `DAMPING`,
+which filters inside the reverb so that the tail gets darker as it decays.
+
+See [Reverb Improvements](/features/community_features#429---reverb-improvements) for the details.

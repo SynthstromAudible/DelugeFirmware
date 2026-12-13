@@ -1,5 +1,6 @@
 ---
 title: "4.15 Save & Load Patterns"
+description: "Saving the notes on screen to the SD card as a pattern, and loading patterns into synth, MIDI, CV and kit clips."
 sidebar:
   order: 14
 guidebook:
@@ -13,15 +14,56 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-<StepFocus />
-
 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/save_load_patterns; community_features: 4.3.14 */}
+A pattern is a set of notes saved to the SD card, so you can build up a library of drum beats, basslines, melodies and chord progressions and reuse them in any song. It works like [copy and paste](/guidebook/04-sequencing/05-note-characteristics#copying--pasting-note-range), except that what you copy is kept on the card instead of the clipboard. A pattern holds the notes on the current screen, with their velocity, probability, lift, iterance and fill.
 
-<Unwritten>See [Save/Load Patterns](/features/save_load_patterns).</Unwritten>
+There are two kinds of pattern, kept in their own folders on the SD card:
+
+- **Melodic** patterns, for synth, MIDI and CV clips, in `PATTERNS/MELODIC`.
+- **Rhythmic** patterns, for kits. A whole-kit pattern goes in `PATTERNS/RHYTHMIC/KIT` and a single-row pattern goes in `PATTERNS/RHYTHMIC/DRUM`.
+
+<StepFocus />
+
+## Saving a pattern
+
+<Steps>
+
+1. In clip view, scroll and zoom so that the notes you want to save are on screen.
+2. In a kit, choose what to save: switch :key[AffectEntire] on to save the whole kit, or switch it off and press a row's :key[Audition Pad] to save just that row.
+3. Hold :key[Save] and press :key[Horizontal].
+4. Name the pattern and press :key[Save] (or :key[Select]) to save it.
+
+</Steps>
+
+## Loading a pattern
+
+Loading a pattern stops playback.
+
+<Steps>
+
+1. In clip view, scroll to where you want the pattern to go. In a kit, switch :key[AffectEntire] on to load a whole-kit pattern, or off to load a row pattern into the selected row.
+2. Hold :key[Load] and press :key[Horizontal]. The pattern browser opens on the folder for this kind of clip.
+3. :key[Turn Select] to choose a pattern. Hold :key[Play] to hear it, and release to stop.
+4. Press :key[Select] or :key[Load] to load it, or :key[Back] to leave without changing the clip.
+
+</Steps>
+
+The pattern is pasted into the current screen, replacing the notes that were there. If the pattern was saved at a different zoom level, it's stretched or squeezed to fit.
+
+There are two other ways to load:
+
+- **Without replacing notes**: hold :key[Load + CrossScreen] and press :key[Horizontal] (`NO OVERWRITE` on the display). The pattern is added on top of the existing notes, like [paste gently](/guidebook/04-sequencing/12-copy-paste-notes-and-rows#paste-gently).
+- **At its original size**: hold :key[Load + Scale] and press :key[Horizontal] (`NO SCALING`). The clip is cleared and the pattern is loaded from the start of the clip at its original length, instead of being fitted to the screen.
+
+A loaded pattern is also put on the clipboard, so you can paste it again with :key[Shift + LearnInput + Horizontal], or paste it gently with :key[Shift + CrossScreen + Horizontal].
+
+## Patterns from MIDI files
+
+You can turn simple MIDI files into Deluge patterns on a computer and copy them to the pattern folders on the SD card. Two tools for this, a web app and a Python script, are in the firmware repository under [contrib/midi2deluge](https://github.com/SynthstromAudible/DelugeFirmware/tree/main/contrib/midi2deluge).
+
+See [Save and Load Patterns](/features/save_load_patterns) for the details.
