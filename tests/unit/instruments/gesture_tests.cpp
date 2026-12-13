@@ -10,13 +10,18 @@
 #include "controls.h"
 #include "firmware_host.h"
 #include "gestures.h"
+#include "gui/ui/browser/browser.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "instruments.h"
+#include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include <array>
@@ -42,6 +47,9 @@ struct Stage {
 	Instruments& world;
 	Clip* clip = nullptr;
 	std::optional<Playback> playback;
+	// Playback plays the arrangement, its song's parameters, rather than the clip: a scenario which makes and deletes
+	// clips, so that playback doesn't outlive the clip it plays.
+	bool arrangement = false;
 };
 
 [[nodiscard]] bool showing(const deluge::gui::UI& ui) {
@@ -60,7 +68,7 @@ std::vector<Gesture> anywhere(Stage& stage) {
 			         stage.playback.reset();
 		         }
 		         else {
-			         stage.playback.emplace(stage.world, stage.clip);
+			         stage.playback.emplace(stage.world, stage.arrangement ? nullptr : stage.clip);
 		         }
 	         }},
 	    // Playback going on for a while, which only a sequence playing does.
@@ -527,16 +535,339 @@ private:
 	std::optional<ParamEditor> editor_;
 };
 
+// The pads and encoders of whichever view is in front, as the firmware sends them there (MatrixDriver::padAction()).
+void pad(int32_t x, int32_t y, bool on) {
+	getCurrentUI()->padAction(x, y, on ? 127 : 0);
+}
+void turnHorizontal(int32_t offset) {
+	getCurrentUI()->horizontalEncoderAction(offset);
+	finishAnimations();
+}
+void turnVertical(int32_t offset) {
+	getCurrentUI()->verticalEncoderAction(offset, false);
+	finishAnimations();
+}
+
+// The arranger's gestures: its pads make, lengthen, move, clone and delete clip instances, enter their clips, and mute
+// and audition its rows; its encoders scroll, zoom and insert or delete time.
+ViewGestures arranger() {
+	auto cell = [](Pick& pick, Args& a) {
+		a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight)};
+		return true;
+	};
+	auto direction = [](Pick& pick, Args& a) {
+		a[0] = pick.direction();
+		return true;
+	};
+	return {
+	    .name = "arranger",
+	    .showing = [] { return showing(arrangerView); },
+	    .gestures =
+	        {
+	            // A tap: on an empty pad, a clip instance made; on an instance's head, deleted; elsewhere on it, its
+	            // clip entered.
+	            {.name = "arTap",
+	             .arity = 2,
+	             .weight = 4,
+	             .choose = cell,
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 pad(a[0], a[1], false);
+		                 finishAnimations();
+	                 }},
+	            // Held past a short press and let go, which does nothing more than the press did.
+	            {.name = "arHold",
+	             .arity = 2,
+	             .choose = cell,
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 AudioEngine::audioSampleTimer += kShortPressTime + 1;
+		                 pad(a[0], a[1], false);
+	                 }},
+	            // An instance held and a pad to its right pressed: the instance lengthened or shortened to it.
+	            {.name = "arResize",
+	             .arity = 3,
+	             .weight = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth - 1), pick.below(kDisplayHeight), 0};
+		                 a[2] = pick.between(a[0] + 1, kDisplayWidth - 1);
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 pad(a[2], a[1], true);
+		                 pad(a[2], a[1], false);
+		                 pad(a[0], a[1], false);
+	                 }},
+	            // An instance held and the horizontal encoder turned: the instance dragged along its row.
+	            {.name = "arDrag",
+	             .arity = 3,
+	             .weight = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight), pick.between(-3, 3)};
+		                 return a[2] != 0;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 for (int32_t i = 0; i < std::abs(a[2]); ++i) {
+			                 turnHorizontal(a[2] > 0 ? 1 : -1);
+		                 }
+		                 pad(a[0], a[1], false);
+	                 }},
+	            // An instance held and the vertical encoder turned: the instance dragged to another row.
+	            {.name = "arDragRow",
+	             .arity = 3,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight), pick.direction()};
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 turnVertical(a[2]);
+		                 pad(a[0], a[1], false);
+	                 }},
+	            // Shift and an instance pressed: its clip cloned for it alone, a white instance.
+	            {.name = "arClone",
+	             .arity = 2,
+	             .choose = cell,
+	             .make =
+	                 [](const Args& a) {
+		                 press(button::SHIFT);
+		                 pad(a[0], a[1], true);
+		                 pad(a[0], a[1], false);
+		                 release(button::SHIFT);
+	                 }},
+	            // An instance held and the song button pressed: its clip moved to the session.
+	            {.name = "arToSession",
+	             .arity = 2,
+	             .choose = cell,
+	             .make =
+	                 [](const Args& a) {
+		                 pad(a[0], a[1], true);
+		                 press(button::SESSION_VIEW);
+		                 release(button::SESSION_VIEW);
+		                 pad(a[0], a[1], false);
+		                 finishAnimations();
+	                 }},
+	            // Shift and the horizontal encoder: time inserted or deleted at the screen's left, while stopped.
+	            {.name = "arTime",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 press(button::SHIFT);
+		                 turnHorizontal(a[0]);
+		                 release(button::SHIFT);
+	                 }},
+	            {.name = "arScroll",
+	             .arity = 1,
+	             .weight = 2,
+	             .choose = direction,
+	             .make = [](const Args& a) { turnHorizontal(a[0]); }},
+	            {.name = "arZoom",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 press(button::X_ENC);
+		                 turnHorizontal(a[0]);
+		                 release(button::X_ENC);
+	                 }},
+	            {.name = "arScrollRows",
+	             .arity = 1,
+	             .choose = direction,
+	             .make = [](const Args& a) { turnVertical(a[0]); }},
+	            // The sidebar: a row's mute pad, and its audition pad.
+	            {.name = "arMute",
+	             .arity = 1,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a[0] = pick.below(kDisplayHeight);
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 pad(kDisplayWidth, a[0], true);
+		                 pad(kDisplayWidth, a[0], false);
+	                 }},
+	            {.name = "arAudition",
+	             .arity = 1,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a[0] = pick.below(kDisplayHeight);
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 pad(kDisplayWidth + 1, a[0], true);
+		                 pad(kDisplayWidth + 1, a[0], false);
+	                 }},
+	        },
+	};
+}
+
+// "setup arranger ZOOM SYNTH KIT AUDIO": the arranger, its zoom ZOOM ticks a column, with an instance of each output's
+// clip starting at the column SYNTH, KIT or AUDIO, or none for -1. Its gestures and the clip view's, the song
+// button between the arranger, the session and the clip view, playback and undo edit the arrangement. It checks each
+// output's instances run in order up the arrangement without overlapping, each at least a tick long and of a clip of
+// the song's on that output: else they freeze (E233, E232, E209, E049, E048, E045), and play wrongly.
+class ArrangerScenario : public Scenario {
+public:
+	static std::string randomSetup(Pick& pick) {
+		const std::array<int32_t, 4> zooms{12, 24, 48, 96};
+		std::array<char, 64> b{};
+		snprintf(b.data(), b.size(), "%d %d %d %d", zooms.at(pick.below(zooms.size())), pick.between(-1, 15),
+		         pick.between(-1, 15), pick.between(-1, 15));
+		return b.data();
+	}
+
+	ArrangerScenario(Instruments& world, Sequence& sequence, std::istringstream& args)
+	    : stage_{.world = world, .arrangement = true} {
+		int32_t zoom = 12;
+		std::array<int32_t, 3> starts{-1, -1, -1};
+		args >> zoom >> starts[0] >> starts[1] >> starts[2];
+		const std::array<std::pair<Output*, Clip*>, 3> outputs{
+		    {{world.synth, world.synth_clip}, {world.kit, world.kit_clip}, {world.audio, world.audio_clip}}};
+		for (size_t i = 0; i < outputs.size(); ++i) {
+			if (starts.at(i) >= 0) {
+				const int32_t at = outputs.at(i).first->clipInstances.insertAtKey(starts.at(i) * zoom);
+				ClipInstance* instance = outputs.at(i).first->clipInstances.getElement(at);
+				instance->length = outputs.at(i).second->loopLength;
+				instance->clip = outputs.at(i).second;
+			}
+		}
+		world.song->xZoom[NAVIGATION_ARRANGEMENT] = zoom;
+		world.song->xScroll[NAVIGATION_ARRANGEMENT] = 0;
+		world.song->lastClipInstanceEnteredStartPos = 0;
+		// The clip last entered, which a song has once one has been, as the tests' world's synth clip is.
+		world.song->setCurrentClip(world.synth_clip);
+		// An audio clip armed records audio when a session plays, which the tests don't build.
+		world.audio_clip->armedForRecording = false;
+		deluge::gui::setRootUILowLevel(&arrangerView);
+		arrangerView.opened();
+
+		sequence.addView(arranger());
+		sequence.addView(clipView(stage_));
+		for (Gesture& gesture : anywhere(stage_)) {
+			sequence.addAnywhere(std::move(gesture));
+		}
+		// The song button: from the arranger to the session, and back; from a clip, back where it was entered from.
+		sequence.addAnywhere({.name = "song", .make = [](const Args&) {
+			                      press(button::SESSION_VIEW);
+			                      release(button::SESSION_VIEW);
+			                      finishAnimations();
+		                      }});
+		sequence.addAfterEach([this](const std::string& gesture) {
+			// The clip a clip view shows, which the clip view's gestures act on.
+			stage_.clip = currentSong->getCurrentClip();
+			if (gestures::options().gap_ticks > 0 && stage_.playback && gesture != "advance") {
+				stage_.playback->play(gestures::options().gap_ticks * kSamplesPerTick);
+			}
+		});
+		sequence.addCheck({.name = "clip instances misplaced", .wrong = [this] { return instancesMisplaced(); }});
+		sequence.setState([this] { return state(); });
+	}
+	~ArrangerScenario() override {
+		stage_.playback.reset();
+		if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
+			delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);
+			instrumentClipView.copiedParamAutomation = {};
+		}
+		currentUIMode = UI_MODE_NONE;
+		view.setActiveModControllableTimelineCounter(nullptr);
+		firmware_host::showNoUI();
+		// An audition pad on an empty row looks for a preset to make a new instrument from, in the browser's folder,
+		// which a global keeps; there's no card, so none is found (ArrangerView::createNewInstrument()).
+		Browser::currentDir.clear();
+	}
+	ArrangerScenario(const ArrangerScenario&) = delete;
+	ArrangerScenario& operator=(const ArrangerScenario&) = delete;
+	ArrangerScenario(ArrangerScenario&&) = delete;
+	ArrangerScenario& operator=(ArrangerScenario&&) = delete;
+
+private:
+	// What's wrong with any output's instances, or empty.
+	[[nodiscard]] std::string instancesMisplaced() const {
+		Song* song = stage_.world.song;
+		for (Output* output = song->firstOutput; output != nullptr; output = output->next) {
+			int32_t end = 0;
+			for (int32_t i = 0; i < output->clipInstances.getNumElements(); ++i) {
+				const ClipInstance* instance = output->clipInstances.getElement(i);
+				std::array<char, 160> b{};
+				const char* wrong = nullptr;
+				if (instance->pos < 0) {
+					wrong = "starts before the arrangement";
+				}
+				else if (instance->pos < end) {
+					wrong = "starts before the one before it ends";
+				}
+				else if (instance->length < 1) {
+					wrong = "is shorter than a tick";
+				}
+				else if (instance->pos + instance->length > kMaxSequenceLength) {
+					wrong = "ends past the longest arrangement";
+				}
+				else if (instance->clip != nullptr
+				         && (instance->clip->output != output
+				             || (song->sessionClips.getIndexForClip(instance->clip) < 0
+				                 && song->arrangementOnlyClips.getIndexForClip(instance->clip) < 0))) {
+					wrong = "plays a clip not the song's on its output";
+				}
+				if (wrong != nullptr) {
+					snprintf(b.data(), b.size(), "%s instance %d at %d, %d long, %s", output->name.get(), i,
+					         instance->pos, instance->length, wrong);
+					return b.data();
+				}
+				end = instance->pos + instance->length;
+			}
+		}
+		return "";
+	}
+
+	// The state a gesture is made in, for a trace: the view, playback, and each output's instances.
+	[[nodiscard]] std::string state() const {
+		const char* shown = showing(arrangerView)         ? "arranger"
+		                    : showing(instrumentClipView) ? "clip view"
+		                    : showing(sessionView)        ? "session"
+		                    : showing(automationView)     ? "automation view"
+		                                                  : "another view";
+		std::string s = std::string("  [") + shown + ", " + (stage_.playback ? "playing" : "stopped")
+		                + (playbackHandler.recording != RecordingMode::OFF ? " recording" : "") + "]";
+		for (Output* output = stage_.world.song->firstOutput; output != nullptr; output = output->next) {
+			s += " |";
+			for (int32_t i = 0; i < output->clipInstances.getNumElements(); ++i) {
+				const ClipInstance* instance = output->clipInstances.getElement(i);
+				s += " " + std::to_string(instance->pos) + "+" + std::to_string(instance->length);
+			}
+		}
+		return s + "\n";
+	}
+
+	Stage stage_;
+};
+
 // The scenarios a setup line names, and a random setup of each for a generated sequence.
 struct ScenarioKind {
 	const char* name;
 	std::string (*randomSetup)(Pick&);
 	std::unique_ptr<Scenario> (*build)(Instruments&, Sequence&, std::istringstream&);
 };
-const std::array<ScenarioKind, 1> kScenarios{{
+const std::array<ScenarioKind, 2> kScenarios{{
     {"automation", AutomationScenario::randomSetup,
      [](Instruments& world, Sequence& sequence, std::istringstream& args) -> std::unique_ptr<Scenario> {
 	     return std::make_unique<AutomationScenario>(world, sequence, args);
+     }},
+    {"arranger", ArrangerScenario::randomSetup,
+     [](Instruments& world, Sequence& sequence, std::istringstream& args) -> std::unique_ptr<Scenario> {
+	     return std::make_unique<ArrangerScenario>(world, sequence, args);
      }},
 }};
 

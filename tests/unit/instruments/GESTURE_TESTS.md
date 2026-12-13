@@ -6,8 +6,8 @@ firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way t
 failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
 device.
 
-The tests cover the automation editor and the clip view now. The engine knows no view, so other views (the arranger,
-the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
+The tests cover the automation editor, the clip view and the arranger now. The engine knows no view, so other views
+(the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
 creating and deleting clips) are added as gestures, views and scenarios without changing it ("Extending").
 
 ## Files
@@ -79,7 +79,7 @@ still passes.
 ### Scenarios (`gesture_tests.cpp`)
 
 A scenario builds the world a sequence starts from and adds the gestures and checks it needs. The setup line names it;
-`kScenarios` lists them, each with a random setup for generated sequences. There's one now:
+`kScenarios` lists them, each with a random setup for generated sequences. There are two now:
 
 - **`automation LANE LENGTH SHIFT NUDGE CLEAR`**: one parameter's automation, edited in the automation editor and the
   clip view, during playback and recording. Lanes: 0 synth LPF, 1 synth route (LFO1 to pan), 2 kit row LPF, 3 kit LPF
@@ -87,6 +87,11 @@ A scenario builds the world a sequence starts from and adds the gestures and che
   (velocity to volume), 9 synth expression X, 10 CV clip expression Y, 11 kit row depth route. `LENGTH` is the clip's
   length in ticks; `SHIFT`, `NUDGE` and `CLEAR` are the clip view's automation settings. It checks that the parameter's
   automation nodes run strictly up its loop from 0 to before its length.
+- **`arranger ZOOM SYNTH KIT AUDIO`**: the arranger, `ZOOM` ticks a column, with an instance of each output's clip
+  starting at the column `SYNTH`, `KIT` or `AUDIO`, or none for -1. Its pads make, delete, resize, drag and clone
+  instances, insert and delete time, scroll, zoom, mute and audition; the song button moves between the arranger, the
+  session and the clip view; playback plays the arrangement. It checks each output's instances run in order up the
+  arrangement without overlapping, each at least a tick long and of a clip of the song's on that output.
 
 ### Time between gestures
 
@@ -158,7 +163,7 @@ Gestures and checks change what every seed does: after changing them, run a sear
 | To cover | Views and gestures | Checks | The harness needs |
 | --- | --- | --- | --- |
 | Sequencing notes, note parameter locks | The clip view's note pads, held notes with gold knobs (locks), the note editor, row nudge and length; the keyboard view | A row's notes in order, within its length, not overlapping; a lock's value where it's set; undo then redo restores the notes | Nothing new: the clip view already shows. A scenario on a synth or kit clip with notes |
-| Arranger sequencing | The arranger's pads (clip instances made, moved, resized, deleted), its scroll and zoom, entering a clip | Each output's clip instances in order and not overlapping; each instance's clip exists | `Playback` plays the arrangement already (`clip` nullptr) |
+| Arranger sequencing, further | The arranger scenario's gestures, with notes in the clips and recording into the arrangement | As the arranger scenario checks, and the notes played where the instances are | Notes in the scenario's clips |
 | Session grid and rows | Launching and stopping clips, making, copying and deleting clips and sections | Each clip in the song's lists once; the active clips and the playing ones agree | `Playback` plays one clip alone now: it needs to play the session's active clips |
 | Performance view | Its pads, held and latched, and its gold knobs | Values back where they were when a held pad is released | The view's layout set up in the scenario |
 
