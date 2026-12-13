@@ -1,0 +1,198 @@
+# Gesture tests: finding freezes, crashes and broken state by random user gestures
+
+The gesture tests drive the firmware, built on the host (`../firmware`), through its pads, buttons and encoders as a
+user does: seeded random sequences of gestures, with checks after every gesture. They find gestures which freeze the
+firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way that would freeze or misbehave later. A
+failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
+device.
+
+The tests cover the automation editor and the clip view now. The engine knows no view, so other views (the arranger,
+the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
+creating and deleting clips) are added as gestures, views and scenarios without changing it ("Extending").
+
+## Files
+
+All under `tests/unit/instruments/`:
+
+| File | What |
+| --- | --- |
+| `gestures.h` | The engine: `Gesture`, `ViewGestures`, `Check`, `Sequence`, and the options |
+| `gesture_tests.cpp` | Each view's gestures, the gestures of any view, the scenarios, and `GestureTests.RandomGesturesKeepEveryCheck` |
+| `freeze_tests.cpp` | `FreezeTests`: one test per open finding, of what should happen instead, ignored until fixed |
+| `controls.h` | Gestures the two share: the automation editor's long press, length, shift and copy, the clip view's pads |
+| `automation_view.h` | The buttons, pads and encoders, `ParamEditor` (the editor on one parameter) and `Playback` |
+| `gestures.py` | Searches seeds, summarizes failures, replays and shrinks a sequence |
+
+## Quick start
+
+The tests build `-m32` on Linux, as CI does (`.github/workflows/tests.yml`):
+
+```sh
+sudo apt-get install -y gcc-14 g++-14 gcc-14-multilib g++-14-multilib ninja-build
+CC=gcc-14 CXX=g++-14 cmake -B build -S tests -G Ninja
+cmake --build build --target InstrumentTests
+
+build/unit/instruments/InstrumentTests -g GestureTests        # the default seeds, as CI runs them (~4 s)
+tests/unit/instruments/gestures.py search 1 50000 -j 8        # a search: failures to gestures-search/
+tests/unit/instruments/gestures.py summary gestures-search     # the failures again, grouped
+tests/unit/instruments/gestures.py shrink gestures-search/gestures-240.txt > repro.txt
+tests/unit/instruments/gestures.py replay repro.txt            # each gesture, the state before it, and the failure
+```
+
+On a machine which can't run i386 Linux binaries (e.g. an Apple Silicon Mac), build and run in an i386 or amd64 Linux
+VM. If the binary has to run under an emulator, give it to `gestures.py --runner "qemu-i386 -L /usr/i686-linux-gnu"`.
+
+To see where it fails: `gdb --args build/unit/instruments/InstrumentTests -t GestureTests.RandomGesturesKeepEveryCheck`
+with `DELUGE_GESTURES_REPLAY=repro.txt` set, `break freezeWithError` for a freeze, or just `run` for a crash.
+
+## How it works
+
+### A sequence
+
+A sequence is text, a gesture a line, so it can be saved, replayed, shrunk and attached to an issue:
+
+```text
+setup automation 0 192 0 1 0
+toggleClipView
+cvRowLength 3 1
+double
+cvTurnOnNote 1 3 -3
+```
+
+The first line is the setup: a scenario's name and arguments. Each line after it is a gesture's name and up to four
+arguments. `noop` is a gesture which couldn't be made when it was generated; it's kept, as the time between gestures
+still passes.
+
+### The engine (`gestures.h`)
+
+- **`Gesture`**: a name, how many arguments, a weight (how often it's chosen; 0 makes it only when replayed), `choose`
+  (picks its arguments, or says it can't be made now), and `make` (the presses and turns).
+- **`ViewGestures`**: a view's gestures, and `showing()`, whether the view shows. A gesture of a view is generated, and
+  made, only while that view shows, so a sequence, shrunk or not, keeps to what a user could do. The view is read
+  before every gesture, as gestures can change it: an undo goes back to the view its edit was made in.
+- **Gestures of any view** (`Sequence::addAnywhere`): undo and redo, play, record, doubling, and the buttons which
+  change view.
+- **`Check`**: after every gesture, says what's wrong, if anything, which fails the test with the gesture's line.
+- **`Sequence`**: holds the above, generates a line from the gestures available now, and makes a line.
+
+### Scenarios (`gesture_tests.cpp`)
+
+A scenario builds the world a sequence starts from and adds the gestures and checks it needs. The setup line names it;
+`kScenarios` lists them, each with a random setup for generated sequences. There's one now:
+
+- **`automation LANE LENGTH SHIFT NUDGE CLEAR`**: one parameter's automation, edited in the automation editor and the
+  clip view, during playback and recording. Lanes: 0 synth LPF, 1 synth route (LFO1 to pan), 2 kit row LPF, 3 kit LPF
+  (affect entire), 4 MIDI CC 74, 5 the arrangement's LPF, 6 audio clip LPF, 7 synth depth route, 8 kit row route
+  (velocity to volume), 9 synth expression X, 10 CV clip expression Y, 11 kit row depth route. `LENGTH` is the clip's
+  length in ticks; `SHIFT`, `NUDGE` and `CLEAR` are the clip view's automation settings. It checks that the parameter's
+  automation nodes run strictly up its loop from 0 to before its length.
+
+### Time between gestures
+
+During playback, `DELUGE_GESTURES_GAP_TICKS` of playback (default 2) pass after every gesture, as a person's gestures
+come tens of milliseconds apart: what a search finds is then within a person's reach. With 0, gestures come back to
+back, which finds races within a tick that no person could hit (e.g. finding 2 below). `advance N` plays N samples more.
+
+## Options
+
+The test reads these from the environment; `gestures.py` sets them from its flags.
+
+| Variable | `gestures.py` | Default | What |
+| --- | --- | --- | --- |
+| `DELUGE_GESTURES_SEED`, `_COUNT` | `search FIRST LAST` | 1, 200 | The seeds. The default seeds all pass, as CI runs them |
+| `DELUGE_GESTURES_STEPS` | `--steps` | 150 (`gestures.py`: 300) | Gestures a sequence has |
+| `DELUGE_GESTURES_GAP_TICKS` | `--gap-ticks` | 2 | Playback between gestures, in ticks; 0 for back to back |
+| `DELUGE_GESTURES_CHECK` | `--no-checks` | 1 | 0 skips the checks: only freezes and crashes fail |
+| `DELUGE_GESTURES_TRACE` | `replay --trace` | 0 | 1 prints each gesture; 2 also the state before it |
+| `DELUGE_GESTURES_DUMP` | (search) | | A file each sequence is written to as it's made |
+| `DELUGE_GESTURES_REPLAY` | `replay`, `shrink` | | A file to replay instead of generating sequences |
+
+Replay and shrink a sequence with the options it was found with: the gap changes what it does.
+
+## From a failure to a fix
+
+1. **Search.** `gestures.py search FIRST LAST -j JOBS`. Each process runs 200 seeds, so what one sequence leaves behind
+   reaches few others. A freeze or crash ends its process; the search goes on from the next seed. Each failure's seed
+   is run again on its own, and its gestures written to `gestures-SEED.txt`.
+2. **Read the summary.** Failures on their own come first: replay and shrink those. Failures only after other seeds in
+   the same process point at the harness (state left by an earlier sequence) until shown otherwise.
+3. **Shrink.** `gestures.py shrink FILE` keeps removing gestures while the sequence fails the same way (the same freeze
+   code, check or signal), usually to a handful.
+4. **Replay with a trace.** `gestures.py replay FILE` prints the state before each gesture: the view, playback, the
+   clip's length, the parameter shown and its nodes.
+5. **Decide whether a device can reach it.**
+   - **Harness or device?** A gesture must be one a user can make in the view showing. Read `make` for the gestures
+     in the shrunk sequence, and the trace's view.
+   - **Timing.** If it needs `--gap-ticks 0`, no person can hit it. Say so in the issue.
+   - **Which builds stop.** `iiii` and other `ALPHA_OR_BETA_VERSION` checks stop development builds. Sequentiality
+     checks (E378, E433 and others) stop builds without `NDEBUG` only, so not release builds, where the broken state
+     goes on silently. `FREEZE_WITH_ERROR()` outside both stops every build.
+   - **Crashes.** A segfault on the host is often a bad read or write which on the device shows wrong values,
+     corrupts memory, or hangs. A division by zero (signal 8) gives a wrong value on the device.
+6. **Write a test** of what should happen instead, named for it, in the view's tests if the fix comes with it, or in
+   `freeze_tests.cpp` as an `IGNORE_TEST` until it's fixed, with the cause in its comment. Add it to "Findings".
+7. **Fix**, then make the test a `TEST`. Raise the default seed count if the failure was what limited it.
+
+## Extending
+
+The engine stays as it is; new coverage is new gestures, views, scenarios and checks in `gesture_tests.cpp` (or a new
+file of gestures alongside it).
+
+- **A gesture** of a view already covered: add it to the view's list with a unique name, arity, weight, `choose` and
+  `make`. Make it as the user does, through `Buttons::buttonAction` and the view's `padAction`,
+  `horizontalEncoderAction` and so on, and let animations end (`finishAnimations()`). Return false from `choose` when a
+  user couldn't make it now.
+- **A view**: a function returning its `ViewGestures`, whose `showing()` reads the root UI (`deluge::gui::getRootUI()`),
+  and gestures in `anywhere()` for the buttons which reach it and leave it. Then a scenario offers it.
+- **A scenario**: a class deriving from `Scenario` which builds the world from its setup arguments, adds views, gestures
+  of any view and checks, and puts everything back in its destructor; and its line in `kScenarios` with a random setup.
+  A new scenario changes which setup every seed after it makes, so check the default seeds still pass.
+- **A check**: a function returning what's wrong, empty if nothing. Make it cheap: it runs after every gesture.
+
+Gestures and checks change what every seed does: after changing them, run a search over the default seeds' range
+(`search 1 200`) and keep CI's default to seeds which pass.
+
+### What other views and edits need
+
+| To cover | Views and gestures | Checks | The harness needs |
+| --- | --- | --- | --- |
+| Sequencing notes, note parameter locks | The clip view's note pads, held notes with gold knobs (locks), the note editor, row nudge and length; the keyboard view | A row's notes in order, within its length, not overlapping; a lock's value where it's set; undo then redo restores the notes | Nothing new: the clip view already shows. A scenario on a synth or kit clip with notes |
+| Arranger sequencing | The arranger's pads (clip instances made, moved, resized, deleted), its scroll and zoom, entering a clip | Each output's clip instances in order and not overlapping; each instance's clip exists | `Playback` plays the arrangement already (`clip` nullptr) |
+| Session grid and rows | Launching and stopping clips, making, copying and deleting clips and sections | Each clip in the song's lists once; the active clips and the playing ones agree | `Playback` plays one clip alone now: it needs to play the session's active clips |
+| Performance view | Its pads, held and latched, and its gold knobs | Values back where they were when a held pad is released | The view's layout set up in the scenario |
+
+Undo and redo are gestures of any view, so every scenario exercises them. A check comparing the state before an
+action with the state after undo then redo would catch much across all of the above.
+
+## Findings
+
+Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp`.
+
+| # | What | Builds which stop | Status |
+| --- | --- | --- | --- |
+| 1 | E433: a gold knob turned on a held note of a row longer than its clip writes a region longer than the clip's automation loop (`AutoParam::setValueForRegion()` limits where a region starts, not its length) | Without `NDEBUG` only; release builds keep out-of-order nodes | Open: `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsItsValueInOrder`. Shrunk: `toggleClipView`, `cvRowLength 3 1`, `double`, `cvTurnOnNote 1 3 -3` |
+| 2 | `iiii`: a gold knob recorded within a tick of shortening a playing clip past its playhead (`Clip::getLivePos()` is past the new end until the next tick) | Development builds | Open: `AKnobRecordedJustAfterAPlayingClipIsShortenedPastThePlayheadRecordsWithinTheClip`. Needs `--gap-ticks 0`: out of a person's reach |
+| 3 | `iiii`: automation pasted on a page past the clip's end | Development builds | Fixed: the paste is refused with "Can't paste automation" (`AutomationViewTests.PastingOnAPagePastTheClipsEndPastesNothing`) |
+| 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Open: `ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart` |
+| 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
+| 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's depth route shown in the automation editor | None seen on the device | Open: `AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters`. The `affectEntire` gesture is replay-only until it's fixed |
+| 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip in the clip view, after an audition pad pressed while recording during playback | Not known | Lead, not yet investigated: synth, MIDI and CV clips. Shrunk (old line format): `setup 9 36 1 0 0`, `record`, `length -1`, `undo`, `redo`, `double`, `playOrStop`, `double`, `knobOnHeld 5 4 0 11`, `knob 0 0`, `advance 67091`, `toggleClipView`, `cvAudition 4`, `double` |
+
+CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
+
+## Harness pitfalls
+
+- **One process, many seeds.** Sequences share the process, so anything a sequence leaves set (a device setting, the
+  clip view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
+  leak check at each test's end counts memory left allocated.
+- **Undo changes the view.** Read the root UI, never remember it.
+- **`printf`** binds to the firmware's own, which doesn't link (`putchar_`): use `snprintf` and `std::fputs`.
+- **Names.** `ClipView` and other firmware class names are taken: a helper of that name is ambiguous.
+- **Gold knob modes.** The synth's default mode is LPF, a per-voice parameter: with a note held, a turn locks it on the
+  note rather than automating the note's region. Mode 3 (delay) automates the region.
+- **Animations.** `finishAnimations()` moves the sample clock on without actioning ticks; during playback it inflates
+  the live position.
+- **Audio recording** reaches the sample recorder, which isn't built: the tests don't record on audio clips.
+- **The clip button** from an editor opened directly (`ParamEditor`) goes to the clip view and back to the automation
+  overview, not the editor; the automation scenario taps the parameter's pad to open it again.
+- **Song-wide undo history.** Deleting a clip in the session view or a kit row clears the undo history.

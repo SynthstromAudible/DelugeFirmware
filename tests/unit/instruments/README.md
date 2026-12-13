@@ -148,7 +148,17 @@ at each step:
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
 synth's automation interpolated through each render window between them. The UI timer which shows the value playing
-runs as on the device, only once it's due, and playback stops as the play button stops it.
+runs as on the device, only once it's due, and playback stops as the play button stops it. The view's controls, the
+editor on a parameter (`ParamEditor`) and playback (`Playback`) are in `automation_view.h`, which the freeze tests
+share.
+
+## Gestures and freezes
+
+`GestureTests.RandomGesturesKeepEveryCheck` drives the views with seeded random sequences of a user's gestures, checking
+after each gesture that nothing is broken, and `FreezeTests` has a test for each scenario found to freeze or crash the
+firmware, ignored until it's fixed. `gestures.py` searches seeds, shrinks a failing sequence to the fewest gestures
+failing the same way, and replays one with a trace. How they work, how to search, read and reproduce a failure, how to
+cover other views and edits, and what's been found: `GESTURE_TESTS.md`.
 
 ## The arranger
 
