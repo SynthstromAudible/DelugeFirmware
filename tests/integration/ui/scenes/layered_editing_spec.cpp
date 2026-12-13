@@ -1095,6 +1095,29 @@ describe layered_editing("Layered editing", ${
 			spec::make_current(nullptr);
 		});
 
+		// A clip-value edit is an edit outside the record queue: the take open on the lane ends first, so committing it
+		// later carries nothing of the clip value it held back over the edit
+		it("a clip-value edit after recording stops outlives the take's commit", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			const Transport saved;
+			Transport::record(clip);
+			expect(turn(lpf, 0x30000000)).to_equal(true);
+			playbackHandler.recording = RecordingMode::OFF;
+			expect(turn(lpf, 0x10000000)).to_equal(true);
+			const std::optional<int64_t> edited = clip_value_of(song, lpf);
+			deluge::modulation::commitRecording(song);
+			expect(clip_value_of(song, lpf)).to_equal(edited);
+			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
 		it("a run of turns across the count-in's end is a clip-value step, then a take", _ {
 			Loaded loaded = open({lpf(0x20000000)});
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
