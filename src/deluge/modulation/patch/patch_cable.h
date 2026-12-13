@@ -61,6 +61,11 @@ public:
 		}
 		return (value / 2) + (std::numeric_limits<int32_t>::max() / 2); // Convert from bipolar to unipolar
 	}
+	/// Whether this cable adds a fraction of its destination's whole range (see modulation/patch/unipolar_cable.h)
+	/// rather than combining like a bipolar cable. X and Y ignore polarity.
+	[[gnu::always_inline]] [[nodiscard]] bool isAdditiveUnipolar() const {
+		return polarity == Polarity::UNIPOLAR && from != PatchSource::X && from != PatchSource::Y;
+	}
 	[[gnu::always_inline]] [[nodiscard]] int32_t applyRangeAdjustment(int32_t value) const {
 		int32_t small = multiply_32x32_rshift32(value, *this->rangeAdjustmentPointer);
 		return signed_saturate<32 - 5>(small) << 3; // Not sure if these limits are as wide as they could be...
