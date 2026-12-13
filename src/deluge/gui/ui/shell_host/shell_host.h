@@ -397,6 +397,22 @@ enum class SquarePress : uint8_t {
 /// @return Whether a note moved; the error that stopped the nudge, which the caller shows.
 [[nodiscard]] std::expected<bool, Error> nudge_held_notes(int32_t offset);
 /// @}
+/// @name The squares under the held edit pads, as the clip screen last read them (`shell_host/note_edits.cpp`)
+/// @{
+/// @brief The square under a held press.
+struct PressSquare {
+	std::optional<uint8_t> velocity{}; ///< its notes' mean velocity; none for a square not read or with no notes
+	bool has_note = false;             ///< a note starts in it
+	bool operator==(const PressSquare&) const = default;
+};
+/// @brief Each press on pad row @p y reads the square it holds on @p row, @p length ticks long.
+void read_press_squares(::NoteRow& row, int32_t length, uint8_t y);
+/// @return The square the press in @p slot holds, as last read.
+[[nodiscard]] PressSquare press_square(uint8_t slot);
+/// @brief The press in @p slot begins or ends: its square is unread.
+void forget_press_square(uint8_t slot);
+/// @}
+
 /// @name The held notes riding the clip view's scroll, through `note_writes.cpp`'s one body
 /// @{
 /// @brief The ride's start, before the scroll: a press on a blurred square, or whose row is gone, let go; the others

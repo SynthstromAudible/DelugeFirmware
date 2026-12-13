@@ -280,12 +280,6 @@ public:
 	ActionResult handleNoteEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteEditorButtonAction(deluge::hid::Button b, bool on);
 
-	/// @return The square under the press in @p slot, as read when the press or an edit last read its row; not valid
-	///         for an empty slot.
-	[[nodiscard]] const SquareInfo& press_square(uint8_t slot) const { return press_squares_[slot]; }
-	/// @brief The square under the press in @p slot shows @p velocity, its notes' mean after a turn changed them.
-	void set_press_square_velocity(uint8_t slot, uint8_t velocity) { press_squares_[slot].averageVelocity = velocity; }
-
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
 	Note* getLeftMostNotePressed();
 
@@ -323,12 +317,8 @@ public:
 	void resetSelectedNoteRowBlinking();
 
 private:
-	/// Per press slot, the square under the press; invalid while the slot is empty.
-	std::array<SquareInfo, kEditPadPressBufferSize> press_squares_{};
-	/// @brief Empty @p slot's square and drop the MPE its press's ride kept.
+	/// @brief Forget @p slot's square and drop the MPE its press's ride kept.
 	void clear_press_caches(uint8_t slot);
-	/// @brief Read @p noteRow's squares into the square of every press held on pad row @p yDisplay.
-	void read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay);
 
 	bool doneAnyNudgingSinceFirstEditPadPress{};
 	bool offsettingNudgeNumberDisplay{};

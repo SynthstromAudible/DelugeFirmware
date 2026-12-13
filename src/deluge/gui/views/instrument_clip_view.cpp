@@ -1442,7 +1442,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						setSelectedDrum(noteRow->drum);
 					}
 
-					read_press_squares(*noteRow, effectiveLength, yDisplay);
+					deluge::gui::shell_host::read_press_squares(*noteRow, effectiveLength, yDisplay);
 				}
 			}
 		}
@@ -1606,7 +1606,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 
 					reassessAuditionStatus(yDisplay);
 
-					read_press_squares(*noteRow, effectiveLength, yDisplay);
+					deluge::gui::shell_host::read_press_squares(*noteRow, effectiveLength, yDisplay);
 				}
 
 				// Might need to re-render row, if it was changed
@@ -1722,19 +1722,8 @@ std::optional<note_edit::Press> InstrumentClipView::end_edit_pad_press(uint8_t s
 }
 
 void InstrumentClipView::clear_press_caches(uint8_t slot) {
-	press_squares_[slot] = {};
+	deluge::gui::shell_host::forget_press_square(slot);
 	deluge::gui::shell_host::forget_held_note_expression(slot);
-}
-
-void InstrumentClipView::read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay) {
-	std::array<SquareInfo, kDisplayWidth> row{};
-	noteRow.getRowSquareInfo(effectiveLength, deluge::gui::shell_host::song_clip_timeline().square_edges(), row);
-	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
-		if (const std::optional<note_edit::Press> press = note_edit::at(slot);
-		    press && press->y == yDisplay && press->x < kDisplayWidth) {
-			press_squares_[slot] = row[press->x];
-		}
-	}
 }
 
 void InstrumentClipView::endAllEditPadPresses() {
@@ -3637,13 +3626,13 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 		if (before[i] != press->pos && inNoteRowEditor && noteRow != nullptr) {
 			ModelStackWithNoteRow* modelStackWithNoteRow =
 			    modelStackWithTimelineCounter->addNoteRow(noteRowId, noteRow);
-			read_press_squares(*noteRow, modelStackWithNoteRow->getLoopLength(), press->y);
+			deluge::gui::shell_host::read_press_squares(*noteRow, modelStackWithNoteRow->getLoopLength(), press->y);
 			if (deluge::gui::ui::activeNoteMode() != deluge::gui::ui::NoteModeKind::None) {
 				// See `gui/ui/shell_note_mode.h`
 				if (!deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)) {
 					// if the note is no longer in the square we're pressing,
 					// go back up a level to row editor
-					if (!press_squares_[i].firstNote) {
+					if (!deluge::gui::shell_host::press_square(i).has_note) {
 						deluge::gui::ui::noteModeGoUpOneLevel();
 					}
 				}
@@ -4270,15 +4259,6 @@ bool clip_enter_note_editor() {
 
 bool clip_enter_note_row_editor() {
 	return instrumentClipView.enterNoteRowEditor();
-}
-
-std::optional<uint8_t> clip_press_square_velocity(uint8_t slot) {
-	const SquareInfo& square = instrumentClipView.press_square(slot);
-	return square.isValid ? std::optional{static_cast<uint8_t>(square.averageVelocity)} : std::nullopt;
-}
-
-void clip_set_press_square_velocity(uint8_t slot, uint8_t velocity) {
-	instrumentClipView.set_press_square_velocity(slot, velocity);
 }
 
 } // namespace deluge::gui::views

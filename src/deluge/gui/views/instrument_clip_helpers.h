@@ -2,8 +2,7 @@
 
 /// @file
 /// @brief What the shell host's note, row and clip edits still ask of the instrument clip view's code: the clip
-///        screen's row scroll and timeline animations, the menu note editors' entries and the note editor's press
-///        squares.
+///        screen's row scroll and timeline animations, the menu note editors' entries.
 ///
 /// Each is a free function forwarding to the instrument clip view's member of the same job, with that member's
 /// parameters, so the edits name no view.
@@ -41,11 +40,6 @@ bool clip_enter_note_editor();
 /// @brief SELECT with one row auditioned: the note-row editor on it, or legacy's refusal popup.
 /// @return Whether the editor opened.
 bool clip_enter_note_row_editor();
-/// @return The mean velocity of the square under the press in @p slot, as the clip screen last read it; none when it
-///         has not read one.
-[[nodiscard]] std::optional<uint8_t> clip_press_square_velocity(uint8_t slot);
-/// @brief The square under the press in @p slot shows @p velocity: a turn on the press changed its notes to it.
-void clip_set_press_square_velocity(uint8_t slot, uint8_t velocity);
 /// @}
 
 } // namespace deluge::gui::views
