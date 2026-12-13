@@ -21,6 +21,7 @@
 ///
 /// See mapping_printer.h for why the operators live in the types' own namespace.
 
+#include "project/midi_resolver.h"
 #include "project/midi_settings.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
@@ -62,6 +63,37 @@ inline std::ostream& operator<<(std::ostream& os, const MidiMappings& m) {
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const MidiFollowSettings& f) {
 	return os << serialization::write_json(serialization::schema::encode(schema::kMidiFollowSchema, f));
+}
+
+/// @brief Prints a control as the binding a mappings file would hold for it alone, its target the PLAY command.
+/// @param os The stream to print to.
+/// @param c The control.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const MidiControl& c) {
+	return os << MidiBinding{.control = c, .target = CommandBindingTarget{}, .extras = {}};
+}
+
+/// @brief Prints a control, or "(none)".
+/// @param os The stream to print to.
+/// @param c The control, if any.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const std::optional<MidiControl>& c) {
+	if (!c) {
+		return os << "(none)";
+	}
+	return os << *c;
+}
+
+/// @brief Prints a resolved target: its binding by each device that binds it, then its fallback.
+/// @param os The stream to print to.
+/// @param r The resolved target.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const ResolvedTarget& r) {
+	os << "target " << MidiBinding{.control = std::nullopt, .target = r.target, .extras = {}};
+	for (const DeviceControl& d : r.devices) {
+		os << "\ndevice " << d.device << ": " << d.control;
+	}
+	return os << "\nfallback: " << r.fallback;
 }
 
 } // namespace deluge::project
