@@ -49,6 +49,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "project/device_settings.h"
+#include "project/param_edit.h"
 #include "ui/controls/knob_math.h"
 
 #include "gui/views/knob_focus_from_owner.h"
@@ -1456,11 +1457,19 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (record != nullptr) {
 			expect(record->nodes.empty()).to_be_false();
 		}
-		// The turn moved the drum's rate, the value the record's node holds
-		expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
-		                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE))
-		    .not_()
-		    .to_equal(before);
+		// The record's first node holds the turned rate, away from the drum's rate before the turn; the clip value
+		// stays under it (#5425's setLiveValue)
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, stutter);
+		expect(lane.has_value()).to_be_true();
+		if (record != nullptr && !record->nodes.empty() && lane) {
+			const int32_t recorded = deluge::project::getValueAtPos(
+			    deluge::bridge::frame_of(*lane), *record, static_cast<uint32_t>(record->nodes[0].pos),
+			    f.clip->loopLength());
+			expect(recorded).not_().to_equal(before);
+			expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
+			                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE))
+			    .to_equal(before);
+		}
 		f.song->setCurrentClip(nullptr);
 		nullifyUIs();
 		currentSong = nullptr;

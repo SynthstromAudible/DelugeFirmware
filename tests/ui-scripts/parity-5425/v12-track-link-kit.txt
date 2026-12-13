@@ -2,8 +2,9 @@
 # row's upper gold knob turned (the row auditioned first): under the flag the turn moves that drum's baseline, so the
 # same row of kit clip 2, opened after, has moved with it; both then play. Run against #5425's own image, every
 # snapshot, its audio and its DIN MIDI must match.
-# Where the image under test does not open KIT_LAYERED from the browser (it stays on its boot song, as v02 shows),
-# every step from `loaded` on DIFFs for that alone.
+# Our image does not open KIT_LAYERED (v02's header says why: a position-named kit goes through tools/deluge-upgrade by
+# design), so against it every step from `loaded` on DIFFs for that alone; kit Track Link is covered by
+# track_link_params_spec's kit legs.
 # Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
 # card: tests/fixtures/card-upstream-5425-layered.card
 100    snapshot boot

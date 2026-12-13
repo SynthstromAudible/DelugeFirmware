@@ -279,8 +279,8 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 					           : deluge::modulation::recordWritesWithoutAddress);
 #endif
 				}
-				// Played now, latched until the next node (MPE: for now), before the render can move it on. Its base
-				// is the kernel's to write, after it has read the old one for where the cleared stretch returns to.
+				// Played now, latched until the next node (MPE: for now), before the render can move it on. The clip
+				// value under the take's nodes stays (#5425's setLiveValue).
 				deluge::players::postPlayed(*lane.collection, lane.param_id,
 				                            doMPEMode ? deluge::players::PlayerCommand::Kind::TEMPORARY
 				                                      : deluge::players::PlayerCommand::Kind::LATCH,

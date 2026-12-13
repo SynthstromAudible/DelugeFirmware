@@ -392,7 +392,8 @@ bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLe
 /// branch (the setNodeAtPos/homogenizeRegion "clear ~0.2s ahead" call, plus the reversed further-right-node
 /// interpolated fixup).
 ///
-/// Sets the lane's clip value to @p value unconditionally.
+/// Sets the lane's clip value to @p value only when the write leaves it with no nodes (#5425's setLiveValue): a take's
+/// value plays as its curve's, the clip value staying under it.
 ///
 /// Not done here (the caller's): whether to record at all, the "clip too short" early-out
 /// (ticksToClear >= effectiveLength — a trivial nodes.clear() the caller does directly), the interpolation cursor,

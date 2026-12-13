@@ -1526,7 +1526,11 @@ int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32
 		}
 	}
 
-	set_base(p, frame.baseline, value);
+	// #5425's setLiveValue: the clip value takes the value only while the lane holds no automation; once the write has
+	// made nodes the value plays as the curve's (the caller posts it to the player) and the clip value stays under it
+	if (p.nodes.empty()) {
+		set_base(p, frame.baseline, value);
+	}
 	return leftI;
 }
 

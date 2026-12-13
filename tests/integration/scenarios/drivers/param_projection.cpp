@@ -2640,7 +2640,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					(&apDoc)->nodes[iFurtherRight].set_interpolated(true);
 				}
 			}
-			set_base(apDoc, 0, value);
+			// #5425's setLiveValue: the clip value takes the value only while the lane holds no automation
+			if (apDoc.nodes.empty()) {
+				set_base(apDoc, 0, value);
+			}
 			return leftI;
 		};
 
