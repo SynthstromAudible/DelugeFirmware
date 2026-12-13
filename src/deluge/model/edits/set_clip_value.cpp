@@ -124,10 +124,20 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		project::set_clip_value(*doc, baseline, amount_);
 	}
 	modulation::markLanesChanged(*lane->collection);
-	// The curve moved by what the clip value did: what plays now moves with it, its ramp carrying on
-	const int64_t moved = project::add_saturating(doc->clip_offset, -old_offset);
-	const int32_t after = automated ? project::clamp_to(range, project::add_saturating(before, moved))
-	                                : project::base_value(baseline, *doc, range);
+	// The curve moved by what the clip value did: what plays now is the curve's value at the playhead over the new clip
+	// value, its ramp carrying on (#5425's clipValueChanged); with no playhead known, what played moved with it
+	const int32_t after = [&] {
+		if (!automated) {
+			return project::base_value(baseline, *doc, range);
+		}
+		if (lane->collection->positioned()) {
+			return project::getValueAtPos(project::LaneView::of(*doc, baseline, range),
+			                              static_cast<uint32_t>(lane->collection->lastPlayedPos()),
+			                              lane->collection->lastPlayedLength(), lane->collection->lastPlayedReversed());
+		}
+		const int64_t moved = project::add_saturating(doc->clip_offset, -old_offset);
+		return project::clamp_to(range, project::add_saturating(before, moved));
+	}();
 	players::postPlayed(*lane, players::PlayerCommand::Kind::TEMPORARY, after, 0, automated);
 	lane->collection->notifyParamModifiedInSomeWay(
 	    *lane, {.before = before, .after = after, .automated_before = automated, .automated_now = automated});

@@ -20,6 +20,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -28,6 +29,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
@@ -676,11 +678,43 @@ describe layered_editing("Layered editing", ${
 			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, k)).to_be_true();
 			constexpr int64_t kNearTop = (int64_t{1} << 30) - 16;
 			seed(song, route, kNearTop, {{0, 64}});
+			grab(song, route, 0);
+			// Both times the node plays past the top of a route's range: it plays the range's top, not the full range's
 			expect(set(song, route, (int64_t{1} << 30) + 1000)).to_equal(Error::NONE);
+			const int32_t past = deluge::players::shownValue(song, route);
 			expect(set(song, route, kNearTop)).to_equal(Error::NONE);
+			expect(std::pair{past, deluge::players::shownValue(song, route)})
+			    .to_equal(std::pair{project::kCableDepthRange.max, project::kCableDepthRange.max});
 			expect(std::pair{clip_value_of(song, route), offsets_of(song, route)})
 			    .to_equal(std::pair{std::optional<int64_t>{kNearTop}, std::vector<int64_t>{64}});
 			end_step();
+			spec::make_current(nullptr);
+		});
+
+		// A curve already past the top of the range still plays the top after a smaller turn down: what plays is the
+		// curve's value at the playhead over the new clip value, not the clamped value moved (#5425's clipValueChanged)
+		it("a turn under a curve past the range's top plays the curve, not the clamped value moved", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			constexpr int64_t kClip = int64_t{INT32_MAX} - (int64_t{1} << 28);
+			seed(song, lpf, kClip, {{0, int64_t{1} << 29}});
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			(void)loaded.synth->setActiveClip(setupModelStackWithTimelineCounter(memory, &song, &clip),
+			                                  PgmChangeSend::NEVER);
+			loaded.synth->bindPlayer();
+			grab(song, lpf, 0);
+			const int32_t played = loaded.synth->player().patched(params::LOCAL_LPF_FREQ);
+			expect(set(song, lpf, kClip - (int64_t{1} << 27))).to_equal(Error::NONE);
+			expect(std::pair{played, loaded.synth->player().patched(params::LOCAL_LPF_FREQ)})
+			    .to_equal(std::pair{INT32_MAX, INT32_MAX});
+			end_step();
+			loaded.synth->player().unbind();
 			spec::make_current(nullptr);
 		});
 
