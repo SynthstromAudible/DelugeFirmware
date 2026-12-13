@@ -5,16 +5,23 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
+#include "gui/colour/pad_colour.h"
+#include "gui/views/instrument_clip_view.h"
+#include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
+#include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "music/spelling.h"
+#include "music/utils.h"
 #include "playback/playback_handler.h"
+#include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 
 #include <algorithm>
@@ -280,7 +287,57 @@ public:
 		    .live_pos = playing ? static_cast<int32_t>(clip->getLivePos()) : 0,
 		    .fill_mode = currentSong->isFillModeActive(),
 		    .max_length = static_cast<uint32_t>(clip->getMaxLength()),
+		    .transpose_control =
+		        clip->output->type == OutputType::MIDI_OUT
+		        && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
+		        && static_cast<NonAudioInstrument*>(clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE,
 		};
+	}
+
+	[[nodiscard]] bind::OffScreenRows off_screen_rows(project::ClipAddress address) const override {
+		bind::OffScreenRows out;
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr) {
+			return out;
+		}
+		const bool kit = clip->output->type == OutputType::KIT;
+		const auto& view = currentSong->persistentView;
+		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
+		const int32_t scroll = view.xScroll[NAVIGATION_CLIP];
+		const int32_t below_end =
+		    kit ? clip->yScroll : clip->noteRows.firstAtOrAfter(clip->getYNoteFromYDisplay(0, currentSong));
+		const int32_t above_start =
+		    kit ? clip->yScroll + kDisplayHeight
+		        : clip->noteRows.firstAtOrAfter(clip->getYNoteFromYDisplay(kDisplayHeight, currentSong));
+		// The rows beyond each edge as one row, drawn as the clip screen draws (triplets included), then the pad row
+		// just past the edge's mute and audition pads
+		const auto row = [&](int32_t from, int32_t to, int32_t y_display, auto& into) {
+			RGB image[kDisplayWidth + kSideBarWidth]{};
+			uint8_t occupancy[kDisplayWidth + kSideBarWidth]{};
+			bridge::with_clip_stack(*currentSong, *clip, [&](auto* stack) {
+				(void)clip->renderAsSingleRow(stack, &instrumentClipView, scroll, zoom, image, occupancy, false, from,
+				                              to, 0, kDisplayWidth, true, false);
+			});
+			::NoteRow* const edge = clip->getNoteRowOnScreen(y_display, currentSong);
+			if (edge != nullptr && edge->muted()) {
+				image[kDisplayWidth] = gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+			}
+			else if (edge != nullptr || !kit) {
+				image[kDisplayWidth] = gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE);
+			}
+			if (!kit) {
+				const int32_t note = clip->getYNoteFromYDisplay(y_display, currentSong);
+				if (music::isSameNote(static_cast<int16_t>(note),
+				                      static_cast<int16_t>(currentSong->project.scale.key.rootNote))) {
+					image[kDisplayWidth + 1] =
+					    clip->getMainColourFromY(note, edge != nullptr ? edge->getColourOffset(clip) : 0);
+				}
+			}
+			std::ranges::transform(image, into.begin(), pad_colour);
+		};
+		row(0, below_end, -1, out.below);
+		row(above_start, 2147483647, kDisplayHeight, out.above);
+		return out;
 	}
 
 	[[nodiscard]] std::optional<std::string> drum_name(project::NoteRowAddress address) const override {

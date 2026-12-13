@@ -51,6 +51,94 @@ void add(std::vector<LedgerCase>& out, std::string name, ic::SongKind song, int 
 	out.push_back({.c = {.name = std::move(name), .steps = steps.s}, .song = song, .ledger_row = row});
 }
 
+/// @brief A seeded walk over the scene's gestures that keep the view: edit, audition and mute pads, every encoder with
+///        and without X, Y, SHIFT, LEARN, AFFECT ENTIRE or the tempo encoder held, SELECT, BACK, PLAY, TRIPLETS and
+///        waits past the hold time. The buttons that leave the view (KEYBOARD, CLIP, SESSION) have their own cases, and
+///        SHIFT + SELECT is never pressed: the settings menu it opens takes the input through the host's guest, which
+///        the parity scripts cover.
+///        Every pad and button pressed is let go later in the walk or at its end.
+std::vector<diff::Step> walk(uint32_t seed, size_t length, const cn::Rows& rows) {
+	uint32_t state = (seed * 2654435761U) + 1;
+	auto next = [&](uint32_t n) {
+		state = (state * 1664525U) + 1013904223U;
+		return (state >> 8) % n;
+	};
+	constexpr std::array kButtons{ButtonId::Shift,        ButtonId::YEnc,    ButtonId::XEnc,     ButtonId::SelectEnc,
+	                              ButtonId::Back,         ButtonId::Play,    ButtonId::TempoEnc, ButtonId::Learn,
+	                              ButtonId::AffectEntire, ButtonId::Triplets};
+	constexpr std::array kEncoders{EncoderRole::Select, EncoderRole::Horizontal, EncoderRole::Vertical,
+	                               EncoderRole::GoldUpper, EncoderRole::Tempo};
+	const std::array<uint8_t, 4> pad_rows{rows.r0, rows.r1, rows.r2, rows.empty};
+	std::vector<diff::Step> out;
+	std::vector<std::pair<uint8_t, uint8_t>> pads_down;
+	std::vector<ButtonId> buttons_down;
+	for (size_t i = 0; i < length; ++i) {
+		switch (next(6)) {
+		case 0:
+		case 1:
+		case 2: {
+			if (!pads_down.empty() && next(2) == 0) {
+				const size_t k = next(static_cast<uint32_t>(pads_down.size()));
+				out.push_back(diff::Step::pad(pads_down[k].first, pads_down[k].second, false));
+				pads_down.erase(pads_down.begin() + static_cast<std::ptrdiff_t>(k));
+				break;
+			}
+			const uint32_t column = next(10);
+			const auto x = static_cast<uint8_t>(column < 7 ? 2 + column : column == 7 ? kMute : kAudition);
+			const uint8_t y = pad_rows[next(pad_rows.size())];
+			if (std::ranges::find(pads_down, std::pair{x, y}) != pads_down.end()) {
+				break;
+			}
+			diff::Step step = diff::Step::pad(x, y, true);
+			if (next(4) == 0) {
+				step = step.then_wait(static_cast<uint16_t>(100 + next(600)));
+			}
+			out.push_back(step);
+			pads_down.emplace_back(x, y);
+			break;
+		}
+		case 3: {
+			const ButtonId b = kButtons[next(kButtons.size())];
+			if (auto down = std::ranges::find(buttons_down, b); down != buttons_down.end()) {
+				out.push_back(diff::Step::press(b, false));
+				buttons_down.erase(down);
+				break;
+			}
+			if (b == ButtonId::SelectEnc && std::ranges::find(buttons_down, ButtonId::Shift) != buttons_down.end()) {
+				break;
+			}
+			out.push_back(diff::Step::press(b, true));
+			buttons_down.push_back(b);
+			break;
+		}
+		case 4:
+			if (!buttons_down.empty()) {
+				out.push_back(diff::Step::press(buttons_down.back(), false));
+				buttons_down.pop_back();
+				break;
+			}
+			[[fallthrough]];
+		default: {
+			const EncoderRole role = kEncoders[next(kEncoders.size())];
+			const auto size = static_cast<int8_t>(role == EncoderRole::Select ? 1 : 1 + next(2));
+			const bool left = role != EncoderRole::Tempo && next(2) == 0;
+			out.push_back(diff::Step::turn(role, static_cast<int8_t>(left ? -size : size)));
+			break;
+		}
+		}
+	}
+	for (const auto& [x, y] : pads_down) {
+		out.push_back(diff::Step::pad(x, y, false));
+	}
+	for (const ButtonId b : buttons_down) {
+		out.push_back(diff::Step::press(b, false));
+	}
+	return out;
+}
+
+/// @brief How many gestures a seeded walk draws.
+constexpr size_t kWalkLength = 200;
+
 /// @brief One or more cases per ledger row (`$S/progress.md`), stopped and playing each.
 std::vector<LedgerCase> cases() {
 	using K = ic::SongKind;
@@ -312,7 +400,26 @@ std::vector<LedgerCase> cases() {
 	    Steps{}.down(kAudition, s.r1).tap(ButtonId::SelectEnc).up(kAudition, s.r1).back());
 	add(out, "select_opens_song_menu", K::SYNTH, 12, Steps{}.tap(ButtonId::SelectEnc).back());
 	add(out, "shortcut_overview", K::SYNTH, 12, Steps{}.hold(ButtonId::Shift).idle(300).release(ButtonId::Shift));
-	out.back().open = false;
+	add(out, "keyboard_and_back_kit", K::KIT, 12, Steps{}.tap(ButtonId::Keyboard).tap(ButtonId::Keyboard));
+	add(out, "session_grid_and_back", K::SESSION_GRID, 12, Steps{}.tap(ButtonId::Session).tap(ButtonId::Clip));
+	add(out, "arranger_and_back", K::ARRANGED, 12, Steps{}.tap(ButtonId::Session).tap(ButtonId::Clip));
+	add(out, "session_long_hold_stays", K::SYNTH, 12,
+	    Steps{}.hold(ButtonId::Session).wait(600).release(ButtonId::Session));
+	for (const auto& [name, song, row] :
+	     {std::tuple{"velocity_shortcut_synth", K::SYNTH, s.r1}, std::tuple{"velocity_shortcut_kit", K::KIT, k.r1},
+	      std::tuple{"velocity_shortcut_kit_affect_entire", K::KIT_AFFECT_ENTIRE, k.r1}}) {
+		add(out, name, song, 12, Steps{}.down(kAudition, row).pad(15, 1).up(kAudition, row).tap(ButtonId::Clip));
+	}
+	for (const auto& [name, b] : {std::pair{"keyboard", ButtonId::Keyboard}, std::pair{"clip", ButtonId::Clip},
+	                              std::pair{"session", ButtonId::Session}}) {
+		add(out, std::format("edit_pad_held_through_{}", name), K::SYNTH, 12,
+		    Steps{}.down(4, s.r1).tap(b).up(4, s.r1).tap(b));
+		add(out, std::format("audition_held_through_{}", name), K::KIT, 12,
+		    Steps{}.down(kAudition, k.r1).tap(b).up(kAudition, k.r1).tap(b));
+	}
+	for (LedgerCase& lc : out) {
+		lc.open = lc.open && lc.ledger_row != 12;
+	}
 
 	// Row 13: lifecycle and drawing (every case's first frame); playback begun and ended over the view.
 	for (const auto& [name, song] :
@@ -324,6 +431,22 @@ std::vector<LedgerCase> cases() {
 		out.back().open = false;
 	}
 	add(out, "playback_over_view", K::SYNTH, 13, Steps{}.tap(ButtonId::Play).idle(400).tap(ButtonId::Play));
+
+	// The seeded walks, over every song the rig plays
+	constexpr std::array kWalkSongs{
+	    K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::SCALE_ACCIDENTALS, K::KIT_SIXTEEN_ROWS, K::SYNTH};
+	for (uint32_t seed = 1; seed <= kWalkSongs.size(); ++seed) {
+		const K song = kWalkSongs[seed - 1];
+		out.push_back({.c = {.name = std::format("walk {}", seed), .steps = walk(seed, kWalkLength, rows(song))},
+		               .song = song,
+		               .ledger_row = 12,
+		               .open = false});
+		if (seed == 8) {
+			// D290: a menu a shortcut opened over a held audition closes with it still held, which `main` then forgets
+			out.back().c.mask.stop_d_row = 290;
+			out.back().c.mask.stop_at_step = 8;
+		}
+	}
 	return out;
 }
 

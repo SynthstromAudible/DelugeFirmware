@@ -5178,6 +5178,14 @@ void clip_display_zoom_level() {
 	instrumentClipView.displayZoomLevel();
 }
 
+bool clip_enter_note_editor() {
+	return instrumentClipView.enterNoteEditor();
+}
+
+bool clip_enter_note_row_editor() {
+	return instrumentClipView.enterNoteRowEditor();
+}
+
 bool clip_automation_current() {
 	return automation_current();
 }

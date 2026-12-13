@@ -226,9 +226,15 @@ PLACE_SDRAM_BSS bool g_learn_was_active = false;
 } // namespace
 
 void mirrorShellLearnUiMode() {
-	const bool active = guestServices().learn.active();
-	if (active == std::exchange(g_learn_was_active, active)) {
+	mirrorLearnUiMode(guestServices().learn.active(), g_learn_was_active);
+}
+
+void mirrorLearnUiMode(bool active, bool& was_active) {
+	if (active == std::exchange(was_active, active)) {
 		return;
+	}
+	if (active) {
+		view.thingPressedForMidiLearn = MidiLearn::NONE;
 	}
 	if (active && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_MIDI_LEARN;

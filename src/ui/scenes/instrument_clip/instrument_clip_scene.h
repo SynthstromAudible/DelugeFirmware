@@ -91,6 +91,14 @@ public:
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
+	/// @brief A transition's image of the clip, as the pads slide it: row 0 the clip's rows below the screen, rows 1
+	///        to 8 the screen, row 9 those above; in each the main columns, then the mute and audition columns.
+	using TransitionImage = std::array<std::array<RGB, kMainColumns + 2>, kRows + 2>;
+	/// @brief @p clip's image for a transition: the screen at the clip's stored scroll and zoom with no grey, no tick
+	///        square and none of the scene's holds or overlays. A draw: the scene's state is as it was after it.
+	/// @param sidebar Draw the mute and audition columns; else they are black.
+	/// @param off_screen Draw the rows just off the screen; else they are black.
+	[[nodiscard]] TransitionImage transition_image(project::ClipAddress clip, bool sidebar, bool off_screen);
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
@@ -173,6 +181,13 @@ private:
 	/// @return Whether the turn was the held notes'.
 	bool held_horizontal(int8_t offset, const shell::UiContext& ctx);
 	bool held_vertical(int8_t offset, const shell::UiContext& ctx);
+	/// @brief Y's button over held notes alone: the press shows the held row's note repeat, the release cancels it.
+	bool held_y_button(bool on);
+	/// @brief The held auditions re-addressed to the rows a vertical scroll put under their pads.
+	void follow_scroll_auditions(project::ClipAddress clip);
+	/// @brief SELECT's turn no hold takes: the clip's presets or MIDI channel (the clip screen's minder), then scale
+	///        mode left where the clip now plays the transpose channel under chromatic control.
+	bool preset_select(int8_t offset, const shell::UiContext& ctx);
 	bool held_select(int8_t offset, const shell::UiContext& ctx);
 	void nudge(int32_t offset);
 	/// @brief A single press's note's offset from its square, as the nudge popup shows it.
@@ -254,6 +269,25 @@ private:
 	bool x_press(const shell::UiContext& ctx);
 	/// @brief SHIFT + X with nothing else going on: the paste with CROSS SCREEN, else the zoom-out or the double.
 	void shift_x_press(project::ClipAddress clip, const shell::UiContext& ctx);
+	/// @brief The event taken by the scene's arms, before its mode is published.
+	shell::Result handle_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief A button or encoder button, by the scene's arms.
+	shell::Result button_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief A pad, by the scene's arms.
+	shell::Result pad_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief An encoder turn, by the scene's arms.
+	shell::Result encoder_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief The scene's mode as the services after it read it: learn refused and the view's mode held while a pad
+	///        or one of the scene's holds is down.
+	void publish_mode(const shell::UiContext& ctx) const;
+	/// @brief SESSION, CLIP, KEYBOARD and SELECT's menu editors, then the clip screens' own arms.
+	/// @return Whether one took the button.
+	bool mode_button(shell::ButtonId b, bool on, const shell::UiContext& ctx);
+	/// @brief SESSION: the song-button hold, and a short press's release to the session or the arranger.
+	void session_button(bool on, const shell::UiContext& ctx);
+	/// @brief SELECT with notes held or rows auditioned: the note editor or the note-row editor.
+	/// @return Whether an editor opened.
+	bool select_opens_editor(project::ClipAddress clip);
 	/// @return SAVE's or LOAD's hold: the host's under a legacy root, else the global controls'.
 	[[nodiscard]] bind::SaveLoadHold save_load_hold() const;
 	/// @brief SAVE's or LOAD's hold ended, whichever holds it.

@@ -95,6 +95,11 @@ void forgetShellServicesSong();
 ///        own changes move it, so a learn a legacy view began is left alone.
 void mirrorShellLearnUiMode();
 
+/// @brief `mirrorShellLearnUiMode` for a learn service @p active now, @p was_active at the last mirror (updated): a
+///        learn begun puts `currentUIMode` in learn from none and clears the legacy views' held learn target, as
+///        `View::startMIDILearn` does, which their learn pads and sidebar read; a learn ended leaves the mode.
+void mirrorLearnUiMode(bool active, bool& was_active);
+
 /// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song and the root view now, before a root view's gesture
 ///        reads them: `currentSong` and `currentUIMode` move between events, with no menu open to re-read them.
 void refreshKnobsForRoot();

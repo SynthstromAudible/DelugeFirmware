@@ -194,6 +194,55 @@ void InstrumentClipScene::store_moved_rows(widgets::grid::GridFrame& frame, size
 	}
 }
 
+InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(project::ClipAddress clip, bool sidebar,
+                                                                           bool off_screen) {
+	TransitionImage out{};
+	const std::optional<project::ClipAddress> was_clip = clip_;
+	const InstrumentClipState was_state = state_;
+	const timeline::TimelineState was_timeline = timeline_;
+	const uint8_t was_tick = tick_square_;
+	clip_ = clip;
+	state_ = {};
+	adopt_navigation();
+	tick_square_ = grid::kNoTickSquare;
+	gfx::grid::PadGrid pads{gfx::grid::kDelugeGrid};
+	widgets::core::InputSnapshot input{};
+	widgets::core::RepaintGate gate{};
+	widgets::core::FrameContext ctx{.input = input, .gate = gate};
+	// A frame of its own, taking no input
+	grid::GridFrame frame = grid::root_grid_frame(pads, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
+	GridCells cells;
+	views::grid::NoteGrid d = present_grid(cells);
+	d.show_ticks = false;
+	for (views::grid::NoteGridRow& row : d.rows) {
+		row.undefined.reset();
+	}
+	frame.region({.x = 0, .y = 0, .w = kMainColumns, .h = kRows},
+	             [&](grid::GridFrame& main) { views::grid::note_grid(main, d); });
+	if (sidebar) {
+		views::grid::clip_sidebar(frame, kMainColumns, present_sidebar(frame));
+	}
+	clip_ = was_clip;
+	state_ = was_state;
+	timeline_ = was_timeline;
+	tick_square_ = was_tick;
+	for (uint8_t y = 0; y < kRows; ++y) {
+		for (uint8_t x = 0; x < kMainColumns + 2; ++x) {
+			if (x < kMainColumns || sidebar) {
+				const auto c = pads.at(x, y);
+				out[y + 1][x] = RGB{.r = c.r, .g = c.g, .b = c.b};
+			}
+		}
+	}
+	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
+	if (off_screen && facts != nullptr) {
+		const bind::OffScreenRows rows = facts->off_screen_rows(clip);
+		std::ranges::transform(rows.below, out[0].begin(), rgb);
+		std::ranges::transform(rows.above, out[kRows + 1].begin(), rgb);
+	}
+	return out;
+}
+
 views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::grid::GridFrame& frame) const {
 	const services::NoteEditSession* s = session();
 	const std::optional<bind::ClipSidebarFact> fact =
@@ -214,8 +263,11 @@ views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::gri
 			                                    frame.held_pads().test(kMainColumns, y));
 		}
 	}
-	// The drum creator's pad row lights as an audition does
-	if (state_.new_kit_row.has_value() && out.rows.has_value()) {
+	// The drum creator's pad row lights as an audition does, but only in the creator's mode alone, as legacy tests
+	// `currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW`: X's press and an audition add their own modes
+	const services::NoteEditSession* session_now = session();
+	if (state_.new_kit_row.has_value() && !state_.x_mode && (session_now == nullptr || !session_now->auditioning())
+	    && out.rows.has_value()) {
 		const int32_t y = state_.new_kit_row->y;
 		if (y >= 0 && std::cmp_less(y, out.rows->size())) {
 			(*out.rows)[static_cast<size_t>(y)].audition.pressed = true;

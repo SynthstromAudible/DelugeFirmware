@@ -460,9 +460,8 @@ private:
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
 /// @brief The legacy UI timers the arranger and the views it opens arm, beyond the note-editing views' own
-///        (`note_edit::kRigTimers`): learn's flash and the LED blinks.
-inline constexpr std::array kArrangerTimers{TimerName::MIDI_LEARN_FLASH, TimerName::LED_BLINK,
-                                            TimerName::LED_BLINK_TYPE_1};
+///        (`note_edit::kRigTimers`): the LED blinks.
+inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED_BLINK_TYPE_1};
 
 /// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
 ///        timer routine would have run them across the wait.
@@ -488,9 +487,6 @@ inline void run_timers_until(uint32_t now) {
 		timer.active = false;
 		Rig::run_ticks_until(timer.triggerTime + 1);
 		switch (*earliest) {
-		case TimerName::MIDI_LEARN_FLASH:
-			view.midiLearnFlash();
-			break;
 		case TimerName::LED_BLINK:
 		case TimerName::LED_BLINK_TYPE_1:
 			indicator_leds::ledBlinkTimeout(std::to_underlying(*earliest) - std::to_underlying(TimerName::LED_BLINK));

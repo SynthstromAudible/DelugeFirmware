@@ -21,6 +21,8 @@
 #include "base/notify/notice_queue.h"
 #include "music/accidental_display.h"
 #include "ui/scenes/instrument_clip/words.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
@@ -52,9 +54,13 @@ void popup(const NotePopup& p) {
 } // namespace
 
 bool InstrumentClipScene::edit_pads_allowed() const {
-	// Legacy's edit-pad modes: none, notes pressed, X held. An audition or SESSION held refuses the press.
+	// Legacy's edit-pad modes: none, notes pressed, X held. Every other hold refuses the press: an audition, SESSION,
+	// a drum row being added or dragged, SCALE, learn, SAVE or LOAD, a quantize.
 	const services::NoteEditSession* s = session();
-	return s != nullptr && !s->auditioning() && !state_.session_held;
+	return s != nullptr && !s->auditioning() && !state_.session_held && !state_.new_kit_row.has_value()
+	       && !state_.dragging_kit_row && !state_.scale_pressed_ms.has_value() && !quantize_.running()
+	       && (learn_ == nullptr || !learn_->active())
+	       && (controls_ == nullptr || (!controls_->holding_load() && !controls_->holding_save()));
 }
 
 std::optional<InstrumentClipScene::PressRow> InstrumentClipScene::press_row(uint8_t x, uint8_t y,
@@ -176,8 +182,8 @@ void InstrumentClipScene::edit_pad_press(uint8_t x, uint8_t y, const UiContext& 
 		(void)s->press({.x = x, .y = y, .pressed_ms = ctx.now_ms});
 		return;
 	}
-	const std::optional<bind::SquareHold> hold =
-	    ports_->note_writes->press_square(*row, start, end, ctx.held.has(ButtonId::XEnc));
+	// The X mode, not the button: an X pressed under a menu never held the mode
+	const std::optional<bind::SquareHold> hold = ports_->note_writes->press_square(*row, start, end, state_.x_mode);
 	if (hold) {
 		hold_square(x, y, {.row = *row, .accidental = at->accidental}, *hold, ctx.now_ms);
 	}
@@ -277,9 +283,16 @@ Result InstrumentClipScene::edit_pad(const UiEvent& event, const UiContext& ctx)
 	if (on && randomize_pad(event.x, event.y, ctx)) {
 		return repainted();
 	}
-	if (on && s != nullptr && (!s->auditioning() || !s->row_edited()) && ports_->root_views != nullptr
-	    && ports_->root_views->menu_shortcut_pad(event.x, event.y, true)) {
-		return repainted();
+	if (on && s != nullptr && (!s->auditioning() || !s->row_edited()) && ports_->root_views != nullptr) {
+		const bind::ShortcutPad pad{.x = event.x, .y = event.y};
+		if (s->auditioning() && pad == bind::kVelocityShortcut) {
+			ports_->root_views->to_automation(
+			    {.mode = bind::AutomationEntry::Mode::NOTE_VELOCITY, .velocity_shortcut = pad});
+			return repainted();
+		}
+		if (ports_->root_views->menu_shortcut_pad(event.x, event.y, true)) {
+			return repainted();
+		}
 	}
 	if (!edit_pads_allowed()) {
 		return repainted();
@@ -305,7 +318,8 @@ bool InstrumentClipScene::held_horizontal(int8_t offset, const UiContext& ctx) {
 	if (ctx.shift || s->auditioning() || state_.session_held) {
 		return true;
 	}
-	if (!ctx.held.has(ButtonId::XEnc)) {
+	// Legacy's UI modes, not the buttons: an X pressed under a menu never held the X mode
+	if (!state_.x_mode) {
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
 			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
@@ -394,6 +408,27 @@ int32_t InstrumentClipScene::single_nudge_offset() {
 	return offset;
 }
 
+bool InstrumentClipScene::held_y_button(bool on) {
+	const services::NoteEditSession* s = session();
+	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode
+	    || quantize_.running()) {
+		return false;
+	}
+	if (!on) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	}
+	else if (ports_->note_row_edits != nullptr) {
+		for (const std::optional<services::EditPress>& p : s->presses()) {
+			if (p) {
+				// The repeat shown; nothing changes.
+				ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, 0);
+				break;
+			}
+		}
+	}
+	return true;
+}
+
 bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 	services::NoteEditSession* s = session();
 	if (s == nullptr || s->count() == 0 || ctx.held.has(ButtonId::XEnc)) {
@@ -427,9 +462,9 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 }
 
 bool InstrumentClipScene::held_select(int8_t offset, const UiContext& ctx) {
-	// Only notes held, nothing else: X held turns the select encoder to the presets.
+	// Only notes held, nothing else: the X mode turns the select encoder to the presets.
 	services::NoteEditSession* s = session();
-	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || ctx.held.has(ButtonId::XEnc)) {
+	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {
 		return false;
 	}
 	bind::AutomationEdits* edits = ports_->automation_edits;

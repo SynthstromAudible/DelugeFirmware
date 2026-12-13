@@ -39,9 +39,7 @@ namespace deluge::gui::shell_host {
 namespace {
 
 using deluge::ui::scenes::bind::AutomationEntry;
-
-/// The pad that, with an audition held, opens the automation view's note editor on velocity.
-constexpr deluge::ui::scenes::bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
+using deluge::ui::scenes::bind::kVelocityShortcut;
 
 /// Open the instrument clip view on the current clip, now, its colours worked out again.
 void open_instrument_clip_now() {

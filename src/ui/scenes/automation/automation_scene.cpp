@@ -192,7 +192,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 			}
 			ports_->automation_selection->select_note_velocity(
-			    context_.owner, entry.velocity_shortcut.value_or(bind::ShortcutPad{.x = 15, .y = 1}));
+			    context_.owner, entry.velocity_shortcut.value_or(bind::kVelocityShortcut));
 			editor_ = NoteEditor{};
 			row_blink_.reset();
 		}
@@ -459,8 +459,8 @@ Result AutomationScene::leave(Leave to) {
 		}
 		break;
 	case Leave::Keyboard:
-		if (leaves != nullptr) {
-			leaves->to_keyboard();
+		if (views != nullptr) {
+			views->to_keyboard();
 		}
 		break;
 	case Leave::Refused:

@@ -719,6 +719,7 @@ struct RecordingRootViews final : RootViews {
 		calls.push_back(std::move(call));
 	}
 	void to_instrument_clip() override { calls.emplace_back("instrument clip"); }
+	void to_keyboard() override { calls.emplace_back("keyboard"); }
 	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
 		calls.push_back(std::format("shortcut {} {} {}", x, y, on ? "on" : "off"));
 		return takes_shortcuts;

@@ -18,6 +18,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <optional>
@@ -60,7 +61,8 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 	}
 	const project::ClipAddress clip = *clip_;
 	const project::RowAddress row = ports_->velocity_facts->row_at(clip, event.y);
-	const bool learning = ctx.held.has(ButtonId::Learn);
+	// Learning only while the learn mode is on: LEARN pressed over a held pad starts none (`View::startMIDILearn`)
+	const bool learning = ctx.held.has(ButtonId::Learn) && (learn_ == nullptr || learn_->active());
 	// Held notes or SESSION take no new mute or audition press.
 	const bool refused = on && (s->count() != 0 || state_.session_held);
 	if (event.x == kMuteColumn) {
@@ -81,8 +83,10 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 		if (kit_row_drag_pad(event.y, on, ctx)) {
 			return repainted();
 		}
+		// Legacy's mute-pad modes: none, an audition, stutter; every other hold refuses the press
 		if (on && !refused && !ctx.held.has(ButtonId::XEnc) && !ctx.held.has(ButtonId::Load)
-		    && !ctx.held.has(ButtonId::Save) && ports_->note_row_edits != nullptr) {
+		    && !ctx.held.has(ButtonId::Save) && !state_.new_kit_row.has_value() && !state_.dragging_kit_row
+		    && !state_.scale_pressed_ms.has_value() && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
 		}
 		return repainted();
@@ -146,7 +150,12 @@ bool InstrumentClipScene::audition_horizontal(int8_t offset, const UiContext& ct
 		ports_->note_row_edits->rotate(*row, offset);
 	}
 	else {
+		// The host scrolls the song's view to the row's end, or back from past it: the screen follows
+		const int32_t before_scroll = timeline_.x_scroll;
+		const uint32_t before_zoom = timeline_.x_zoom;
 		ports_->note_row_edits->change_length(*row, offset);
+		adopt_navigation();
+		(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
 	}
 	return true;
 }

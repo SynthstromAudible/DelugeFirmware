@@ -8,6 +8,7 @@
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
@@ -91,100 +92,146 @@ void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) 
 }
 
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
-	shell::Result r;
+	const shell::Result r = handle_input(event, ctx);
+	// What the services after the scene read of its mode, the event having been taken
+	publish_mode(ctx);
+	return r;
+}
+
+void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
+	// `main`'s view holds a mode while a note or audition pad is held or one of its own holds runs: LEARN starts no
+	// learn then (`View::startMIDILearn`), and SAVE and LOAD open nothing
+	const services::NoteEditSession* s = session();
+	const bool auditioning = s != nullptr && s->auditioning();
+	const bool other = (s != nullptr && s->count() != 0) || state_.x_mode || state_.session_held
+	                   || state_.new_kit_row.has_value() || state_.dragging_kit_row
+	                   || state_.scale_pressed_ms.has_value() || quantize_.running() || collapsing(ctx.now_ms);
+	if (learn_ != nullptr) {
+		learn_->set_other_mode_active((other || auditioning) && !learn_->active());
+	}
+	if (controls_ == nullptr) {
+		return;
+	}
+	services::GlobalControls::ViewState state = controls_->view_state();
+	using UiMode = services::GlobalControls::UiMode;
+	state.ui_mode = UiMode::None;
+	if (other) {
+		state.ui_mode = UiMode::Other;
+	}
+	else if (auditioning) {
+		state.ui_mode = UiMode::Auditioning;
+	}
+	controls_->set_view_state(state);
+}
+
+shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
 	switch (event.kind) {
 	case shell::UiEvent::Kind::Button:
 	case shell::UiEvent::Kind::EncoderButton:
-		// No undo while the rows slide: legacy's collapse mode is not one a reversion runs in
-		if (event.button == ButtonId::Back && collapsing(ctx.now_ms)) {
-			r.handled = true;
-			return r;
-		}
-		if ((event.button == ButtonId::Scale && scale_button(event.on, ctx))
-		    || kit_row_button(event.button, event.on, ctx)) {
-			r.handled = true;
-			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
-			return r;
-		}
-		if (event.button == ButtonId::TempoEnc && tempo_button()) {
-			r.handled = true;
-			return r;
-		}
-		if (event.button == ButtonId::Triplets) {
-			if (event.on) {
-				triplets_button();
-			}
-			r.handled = true;
-			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
-			return r;
-		}
-		if (event.button == ButtonId::Session) {
-			// Held only when pressed from rest, as legacy enters its song-button mode only from none
-			if (event.on && navigation_idle(ctx)) {
-				state_.session_held = true;
-				state_.session_pressed_ms = ctx.now_ms;
-			}
-			else if (!event.on) {
-				state_.session_held = false;
-			}
-			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
-		}
-		else if (event.button == ButtonId::XEnc) {
-			x_button(event.on, ctx);
-		}
-		else if (event.button == ButtonId::YEnc) {
-			(void)audition_button(event.button, event.on, ctx);
-		}
-		return r;
+		return button_input(event, ctx);
 	case shell::UiEvent::Kind::Pad:
-		// The rows sliding to their scale-mode places take no edit pad and no sidebar press, as legacy's pad modes
-		// exclude it; an audition's release still ends it
-		if ((event.x < kMainColumns || (event.x <= kAuditionColumn && event.velocity != 0)) && collapsing(ctx.now_ms)) {
-			r.handled = true;
-			return r;
-		}
-		// Quantize takes no edit pad and no mute pad, as legacy's pad modes exclude it
-		if (quantize_.running() && event.x <= kMuteColumn) {
-			r.handled = true;
-			return r;
-		}
-		if (event.x < kMainColumns) {
-			return edit_pad(event, ctx);
-		}
-		if (event.x == kMuteColumn || event.x == kAuditionColumn) {
-			return sidebar_pad(event, ctx);
-		}
-		return r;
-	case shell::UiEvent::Kind::Encoder: {
-		bool held = false;
-		switch (event.encoder) {
-		case widgets::core::EncoderRole::Horizontal:
-			held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx)
-			       || nav_horizontal(event.delta, ctx);
-			break;
-		case widgets::core::EncoderRole::Vertical:
-			held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx)
-			       || nav_vertical(event.delta, ctx) || scroll_vertical(event.delta, ctx);
-			break;
-		case widgets::core::EncoderRole::Tempo:
-			held = tempo_turn(event.delta, ctx);
-			break;
-		case widgets::core::EncoderRole::Select:
-			held =
-			    held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx);
-			break;
-		default:
-			break;
-		}
-		if (held) {
-			r.handled = true;
-			(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
-		}
-		return r;
-	}
+		return pad_input(event, ctx);
+	case shell::UiEvent::Kind::Encoder:
+		return encoder_input(event, ctx);
 	default:
+		return {};
+	}
+}
+
+shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	shell::Result r;
+	// No undo while the rows slide: legacy's collapse mode is not one a reversion runs in
+	if (event.button == ButtonId::Back && collapsing(ctx.now_ms)) {
+		r.handled = true;
 		return r;
 	}
+	if ((event.button == ButtonId::Scale && scale_button(event.on, ctx))
+	    || kit_row_button(event.button, event.on, ctx)) {
+		r.handled = true;
+		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		return r;
+	}
+	if (event.button == ButtonId::TempoEnc && tempo_button()) {
+		r.handled = true;
+		return r;
+	}
+	if (event.button == ButtonId::Triplets) {
+		if (event.on) {
+			triplets_button();
+		}
+		r.handled = true;
+		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		return r;
+	}
+	if (event.button == ButtonId::XEnc) {
+		x_button(event.on, ctx);
+	}
+	else if (event.button == ButtonId::YEnc) {
+		(void)(held_y_button(event.on) || audition_button(event.button, event.on, ctx));
+	}
+	else if (mode_button(event.button, event.on, ctx)) {
+		r.handled = true;
+		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	}
+	return r;
+}
+
+shell::Result InstrumentClipScene::pad_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	shell::Result r;
+	// The rows sliding to their scale-mode places take no edit pad and no sidebar press, as legacy's pad modes
+	// exclude it; an audition's release still ends it
+	if ((event.x < kMainColumns || (event.x <= kAuditionColumn && event.velocity != 0)) && collapsing(ctx.now_ms)) {
+		r.handled = true;
+		return r;
+	}
+	// Quantize takes no edit pad and no mute pad, as legacy's pad modes exclude it
+	if (quantize_.running() && event.x <= kMuteColumn) {
+		r.handled = true;
+		return r;
+	}
+	if (event.x < kMainColumns) {
+		return edit_pad(event, ctx);
+	}
+	if (event.x == kMuteColumn || event.x == kAuditionColumn) {
+		return sidebar_pad(event, ctx);
+	}
+	return r;
+}
+
+shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	shell::Result r;
+	bool held = false;
+	switch (event.encoder) {
+	case widgets::core::EncoderRole::Horizontal:
+		held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx)
+		       || nav_horizontal(event.delta, ctx);
+		break;
+	case widgets::core::EncoderRole::Vertical:
+		held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx) || nav_vertical(event.delta, ctx)
+		       || scroll_vertical(event.delta, ctx);
+		break;
+	case widgets::core::EncoderRole::Tempo:
+		held = tempo_turn(event.delta, ctx);
+		break;
+	case widgets::core::EncoderRole::GoldUpper:
+	case widgets::core::EncoderRole::GoldLower:
+		// A gold knob's turn keeps the held notes, as legacy's `modEncoderAction` begins; the knobs take the turn
+		if (services::NoteEditSession* s = session(); s != nullptr) {
+			s->mark_turned();
+		}
+		break;
+	case widgets::core::EncoderRole::Select:
+		held = held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
+		       || preset_select(event.delta, ctx);
+		break;
+	default:
+		break;
+	}
+	if (held) {
+		r.handled = true;
+		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	}
+	return r;
 }
 
 void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
@@ -207,6 +254,11 @@ void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
 		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
 			ports_->automation_edits->x_hold(false);
 		}
+	}
+	else if (const services::NoteEditSession* s = session();
+	         s != nullptr && s->count() != 0 && !s->auditioning() && !state_.session_held) {
+		// Notes held alone (the X pressed under a menu): the release still takes the nudge's popup down
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 	}
 }
 

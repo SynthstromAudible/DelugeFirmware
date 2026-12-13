@@ -11,6 +11,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/views/instrument_clip_view.h"
+#include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
@@ -18,6 +19,7 @@
 #include "model/song/song.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/rows.h"
 
@@ -26,6 +28,7 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -302,6 +305,54 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 		expect(facts().drum_name(row).value_or("")).to_equal(kit.noteRows[0].drum->getDrumName());
 		expect(facts().screen(address_of(kit))->kit).to_equal(true);
 		expect(facts().row_live_pos(row).has_value()).to_equal(false, "stopped");
+	});
+
+	it("draws the transition image as the legacy view draws its pads, sidebar and off-screen rows", _ {
+		for (const auto& [kind, y_scroll] : {std::pair{ic::SongKind::SYNTH, -1}, std::pair{ic::SongKind::KIT, -1},
+		                                     std::pair{ic::SongKind::KIT_SIXTEEN_ROWS, 4},
+		                                     std::pair{ic::SongKind::SCALE_ACCIDENTALS, -1}}) {
+			ne::Rig rig{ne::SongKind::SYNTH};
+			ic::configure(rig, kind, false);
+			ic::LegacySide legacy{rig};
+			legacy.enter();
+			InstrumentClip& clip = current_clip();
+			add_varied_notes(clip);
+			if (y_scroll >= 0) {
+				clip.yScroll = y_scroll;
+			}
+			auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+			bind::Ports ports = deluge::gui::shell_host::host_ports();
+			scene.set_ports(&ports);
+			scene.reset();
+			scene.open(address_of(clip), &currentSong->project);
+			const auto image = scene.transition_image(address_of(clip), true, true);
+			scene.reset();
+			scene.set_ports(nullptr);
+			for (auto& row : PadLEDs::imageStore) {
+				std::ranges::fill(row, RGB{});
+			}
+			instrumentClipView.recalculateColours();
+			(void)instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
+			                                        false);
+			(void)instrumentClipView.renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1],
+			                                       &PadLEDs::occupancyMaskStore[1]);
+			instrumentClipView.fillOffScreenImageStores();
+			int32_t mismatches = 0;
+			std::string first;
+			for (size_t y = 0; y < image.size(); ++y) {
+				for (size_t x = 0; x < image[y].size(); ++x) {
+					const RGB want = PadLEDs::imageStore[y][x];
+					const RGB got = image[y][x];
+					if (want.r != got.r || want.g != got.g || want.b != got.b) {
+						if (mismatches++ == 0) {
+							first = std::format("row {} col {}: legacy {},{},{} scene {},{},{}", y, x, want.r, want.g,
+							                    want.b, got.r, got.g, got.b);
+						}
+					}
+				}
+			}
+			expect(mismatches).to_equal(0, std::format("song {}: first at {}", static_cast<int32_t>(kind), first));
+		}
 	});
 
 	it("answers nothing for a clip the song does not hold", _ {

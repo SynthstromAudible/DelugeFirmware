@@ -43,8 +43,7 @@ constexpr uint8_t kMuteX = 16;
 constexpr uint8_t kAuditionX = 17;
 /// @brief The pad event's velocity for a strike at the instrument's default.
 constexpr uint8_t kDefaultStrike = 255;
-/// @brief The velocity shortcut, which a press with a row auditioned opens the note editor from.
-constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
+using bind::kVelocityShortcut;
 /// @brief How long a select turn's probability or iterance popup stays up after the last turn.
 constexpr uint32_t kProbabilityPopupMs = 500;
 

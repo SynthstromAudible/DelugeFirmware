@@ -76,6 +76,12 @@ bool clip_scroll_left_if_past_end(int32_t length);
 bool clip_zoom_to_max(bool in_only = false);
 /// @brief The clip screen's zoom level on the display.
 void clip_display_zoom_level();
+/// @brief SELECT with notes held: the note editor on the left-most held note, or legacy's "Select Note".
+/// @return Whether the editor opened.
+bool clip_enter_note_editor();
+/// @brief SELECT with one row auditioned: the note-row editor on it, or legacy's refusal popup.
+/// @return Whether the editor opened.
+bool clip_enter_note_row_editor();
 /// @return Whether the automation view is the current UI and takes the note edits (its note editor or its params).
 [[nodiscard]] bool clip_automation_current();
 /// @return Whether the automation view's note editor is the root, whatever lies over it.

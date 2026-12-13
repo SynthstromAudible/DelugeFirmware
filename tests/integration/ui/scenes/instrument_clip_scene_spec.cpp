@@ -55,6 +55,7 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 		return {};
 	}
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
+	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
 		return bind::ClipScreenFacts{.loop_length = 16 * kZoom, .max_length = 16 * kZoom};
 	}
@@ -138,6 +139,7 @@ struct OneRowClip final : bind::ClipRowFacts {
 		return out;
 	}
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
+	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
 		return bind::ClipScreenFacts{
 		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? kit_rows : 0, .max_length = 16 * kZoom};
@@ -362,6 +364,7 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 
 	it("extends the note before an empty square with X held", _ {
 		EditFixture f;
+		(void)f.button(ButtonId::XEnc, true, 990);
 		f.pad(4, true, 1000, holding(ButtonId::XEnc));
 		expect(f.writes.calls).to_equal(std::vector<std::string>{"press_square 0.3 192..240 extend"});
 	});
@@ -373,6 +376,7 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 		f.pad(2, true, 1000);
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 2, 1050)).to_be_true();
 		expect(f.edits.calls.back()).to_equal(std::string{"change_notes VELOCITY 0.3@96 +2"});
+		(void)f.button(ButtonId::XEnc, true, 1090, holding(ButtonId::XEnc));
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Horizontal, 3, 1100, holding(ButtonId::XEnc)))
 		    .to_be_true();
 		expect(f.writes.calls.back()).to_equal(std::string{"nudge_held +1"});
@@ -760,7 +764,65 @@ describe instrument_clip_screens("scenes/instrument_clip InstrumentClipScene scr
 		expect(f.scene.session_held()).to_be_false();
 	});
 });
+
+describe instrument_clip_modes("scenes/instrument_clip InstrumentClipScene mode switches and menu editors", ${
+	using Calls = std::vector<std::string>;
+	struct ModeFixture : EditFixture {
+		deluge::ui::scenes::spec::RecordingClipCommands commands;
+		deluge::ui::scenes::bind::test::RecordingRootViews views;
+		ModeFixture() {
+			ports.clip_commands = &commands;
+			ports.root_views = &views;
+		}
+	};
+
+	it("leaves for the keyboard and the automation view from rest, and for neither over a held note", _ {
+		ModeFixture f;
+		(void)f.button(ButtonId::Keyboard, true, 1000);
+		(void)f.button(ButtonId::Keyboard, false, 1010);
+		(void)f.button(ButtonId::Clip, true, 1020);
+		(void)f.button(ButtonId::Clip, false, 1030);
+		expect(f.views.calls).to_equal(Calls{"keyboard", "automation"});
+		f.hold_note(2, 1040);
+		(void)f.button(ButtonId::Keyboard, true, 1050);
+		(void)f.button(ButtonId::Clip, true, 1060);
+		// The note's press asks the menu for a shortcut first, as legacy's edit pad does
+		expect(f.views.calls).to_equal(Calls{"keyboard", "automation", "shortcut 2 0 on"});
+	});
+
+	it("leaves for the session or the arranger on SESSION's short press alone", _ {
+		ModeFixture f;
+		(void)f.button(ButtonId::Session, true, 1000);
+		(void)f.button(ButtonId::Session, false, 1000 + 100);
+		expect(f.views.calls).to_equal(Calls{"session"});
+		(void)f.button(ButtonId::Session, true, 2000);
+		(void)f.button(ButtonId::Session, false, 2000 + 600);
+		expect(f.views.calls).to_equal(Calls{"session"});
+	});
+
+	it("opens the note editor over a held note and the note-row editor over an audition", _ {
+		ModeFixture f;
+		f.hold_note(2, 1000);
+		(void)f.button(ButtonId::SelectEnc, true, 1010);
+		expect(f.commands.calls).to_equal(Calls{"open_note_editor 0"});
+		ModeFixture g;
+		g.audition_row0(1000);
+		(void)g.button(ButtonId::SelectEnc, true, 1010);
+		expect(g.commands.calls).to_equal(Calls{"open_note_row_editor 0"});
+	});
+
+	it("opens the automation view's velocity editor from the shortcut pad over an audition", _ {
+		ModeFixture f;
+		f.audition_row0(1000);
+		f.pad(15, true, 1010, {}, 1);
+		expect(f.views.calls).to_equal(Calls{"automation velocity 15 1"});
+		ModeFixture g;
+		g.pad(15, true, 1010, {}, 1);
+		expect(g.views.calls).to_equal(Calls{"shortcut 15 1 on"});
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(instrument_clip_scene_spec, instrument_clip_open, instrument_clip_edit_pads, instrument_clip_rows,
-            instrument_clip_kit, instrument_clip_scale, instrument_clip_navigation, instrument_clip_screens)
+            instrument_clip_kit, instrument_clip_scale, instrument_clip_navigation, instrument_clip_screens,
+            instrument_clip_modes)

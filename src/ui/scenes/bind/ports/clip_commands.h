@@ -41,6 +41,12 @@ public:
 	/// @brief @p clip's length doubled, its notes repeated (SHIFT + the length's shortcut).
 	/// @return Whether it doubled; false at the longest a clip may be, which shows the limit instead.
 	virtual bool double_length(project::ClipAddress clip) = 0;
+	/// @brief SELECT with notes held: the note editor on the left-most held note, or legacy's refusal popup.
+	/// @return Whether the editor opened.
+	virtual bool open_note_editor(project::ClipAddress clip) = 0;
+	/// @brief SELECT with one row auditioned: the note-row editor on it, or legacy's refusal popup.
+	/// @return Whether the editor opened.
+	virtual bool open_note_row_editor(project::ClipAddress clip) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

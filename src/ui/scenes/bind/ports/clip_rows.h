@@ -99,6 +99,8 @@ struct ClipScreenFacts {
 	int32_t live_pos = 0;                 ///< ticks: the clip's play position, where `playing`
 	bool fill_mode = false;               ///< the song's FILL is held: fill notes play, not-fill notes do not
 	uint32_t max_length = 0;              ///< ticks: the longest of the clip's loop and its rows' own loops
+	/// A MIDI clip on the transpose channel under chromatic control, which scale mode leaves.
+	bool transpose_control = false;
 	bool operator==(const ClipScreenFacts&) const = default;
 };
 
@@ -112,6 +114,15 @@ struct RowMoveFact {
 	int16_t from = 0;
 	int16_t to = 0;
 	bool operator==(const RowMoveFact&) const = default;
+};
+
+/// @brief The rows just off the clip screen, below and above it, for a transition's slide: the clip's rows beyond
+///        each edge drawn as one row (`Clip::renderAsSingleRow`), then the mute pad and the audition pad of the pad
+///        row just past the edge.
+struct OffScreenRows {
+	std::array<PadColour, kClipRowColumns + 2> below{};
+	std::array<PadColour, kClipRowColumns + 2> above{};
+	bool operator==(const OffScreenRows&) const = default;
 };
 
 /// @brief What an instrument clip's rows show, answered by the host; every read is by address and changes nothing.
@@ -130,6 +141,8 @@ public:
 	/// @brief @p row's own play position, in ticks, while it plays at a position of its own (its own loop or
 	///        direction); none otherwise, when the clip's position stands for it, or stopped.
 	[[nodiscard]] virtual std::optional<int32_t> row_live_pos(project::NoteRowAddress row) const = 0;
+	/// @brief The rows just off @p clip's screen at its stored scroll and zoom; all black for no such clip.
+	[[nodiscard]] virtual OffScreenRows off_screen_rows(project::ClipAddress clip) const = 0;
 	/// @brief What the clip screen shows of @p clip; none where the song holds no such instrument clip.
 	[[nodiscard]] virtual std::optional<ClipScreenFacts> screen(project::ClipAddress clip) const = 0;
 	/// @brief The name of the drum on kit row @p row; none for a melodic row, a row with no drum, or no such row.

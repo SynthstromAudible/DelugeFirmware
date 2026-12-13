@@ -696,16 +696,19 @@ inline void run_timer(TimerName name) {
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
+	case TimerName::MIDI_LEARN_FLASH:
+		view.midiLearnFlash();
+		break;
 	default:
 		break;
 	}
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,         TimerName::NOTE_ROW_BLINK,
-                                       TimerName::SELECTED_NOTE_PULSE, TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::SHORTCUT_BLINK,      TimerName::MOD_ENCODER_POPUP_FLUSH,
-                                       TimerName::DISPLAY_AUTOMATION,  TimerName::MATRIX_DRIVER};
+inline constexpr std::array kRigTimers{
+    TimerName::UI_SPECIFIC,        TimerName::NOTE_ROW_BLINK, TimerName::SELECTED_NOTE_PULSE,
+    TimerName::DEFAULT_ROOT_NOTE,  TimerName::SHORTCUT_BLINK, TimerName::MOD_ENCODER_POPUP_FLUSH,
+    TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,  TimerName::MIDI_LEARN_FLASH};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
@@ -786,7 +789,10 @@ public:
 		for (const TimerName t : kRigTimers) {
 			uiTimerManager.unsetTimer(t);
 		}
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
+		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
+		view.thingPressedForMidiLearn = MidiLearn::NONE;
+		view.shouldSaveSettingsAfterMidiLearn = false;
+		view.endMIDILearn();
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -852,11 +858,13 @@ public:
 				break;
 			}
 			session::legacy_hold(s.button, s.down);
-			if (s.button == ButtonId::Play) {
+			// Under MIDI learn PLAY is a learn target, the view's learn arm's
+			if (s.button == ButtonId::Play && currentUIMode != UI_MODE_MIDI_LEARN) {
 				// The transport's own button, as the session rig's sides run it.
 				if (s.down) {
 					if (playbackHandler.playbackState != 0) {
-						playbackHandler.endPlayback();
+						// The handler's own press: X held restarts the playhead rather than stopping
+						playbackHandler.playButtonPressed(0);
 					}
 					else {
 						Rig::play();

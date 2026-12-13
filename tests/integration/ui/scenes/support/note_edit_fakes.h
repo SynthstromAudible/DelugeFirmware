@@ -305,6 +305,14 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	void stop_quantize(project::ClipAddress clip) override {
 		calls.push_back(std::format("stop_quantize {}", clip.clip_id));
 	}
+	bool open_note_editor(project::ClipAddress clip) override {
+		calls.push_back(std::format("open_note_editor {}", clip.clip_id));
+		return done;
+	}
+	bool open_note_row_editor(project::ClipAddress clip) override {
+		calls.push_back(std::format("open_note_row_editor {}", clip.clip_id));
+		return done;
+	}
 	bool double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
 		return done;

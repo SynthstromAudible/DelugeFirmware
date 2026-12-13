@@ -25,6 +25,7 @@
 #include "project/drum_type.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
@@ -135,7 +136,8 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 		}
 		return true;
 	}
-	if (state_.new_kit_row.has_value()) {
+	// Legacy ends the creator on a release only in its mode alone: under X's mode it stays open
+	if (state_.new_kit_row.has_value() && !state_.x_mode) {
 		const NewKitRow made = *state_.new_kit_row;
 		set_creator(std::nullopt);
 		if (ports_->drum_creator != nullptr) {
@@ -320,9 +322,9 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 		return false;
 	}
 	const project::ClipAddress clip = *clip_;
-	// Legacy scrolls with nothing, notes, auditions or a count-in going on, or the drag
+	// Legacy scrolls with nothing, notes, auditions or a count-in going on, or the drag: not under MIDI learn
 	if (state_.new_kit_row || state_.x_mode || state_.session_held || ctx.held.has(ButtonId::Load)
-	    || ctx.held.has(ButtonId::Save) || quantize_.running()) {
+	    || ctx.held.has(ButtonId::Save) || quantize_.running() || (learn_ != nullptr && learn_->active())) {
 		return true;
 	}
 	if (s->turns_blocked(services::TurnAxis::VERTICAL) && (s->count() != 0 || s->auditioning())) {
@@ -338,8 +340,28 @@ bool InstrumentClipScene::scroll_vertical(int8_t offset, const UiContext& ctx) {
 	}
 	if (ports_->note_row_edits != nullptr) {
 		ports_->note_row_edits->scroll_rows(clip, offset);
+		follow_scroll_auditions(clip);
 	}
 	return true;
+}
+
+void InstrumentClipScene::follow_scroll_auditions(project::ClipAddress clip) {
+	services::NoteEditSession* s = session();
+	if (s == nullptr || !s->auditioning() || ports_->velocity_facts == nullptr) {
+		return;
+	}
+	// Each held pad auditions the row now under it, as legacy sounds the scrolled-to notes; the selected one last, so
+	// it stays selected
+	const std::optional<services::SelectedRow> selected = s->selected_row();
+	const std::bitset<services::kNoteRowsOnScreen> held = s->auditioned_rows();
+	for (uint8_t y = 0; y < services::kNoteRowsOnScreen; ++y) {
+		if (held[y] && (!selected.has_value() || selected->y != y)) {
+			s->audition_press(y, ports_->velocity_facts->row_at(clip, y));
+		}
+	}
+	if (selected.has_value() && selected->y < held.size() && held[selected->y]) {
+		s->audition_press(selected->y, ports_->velocity_facts->row_at(clip, selected->y));
+	}
 }
 
 } // namespace deluge::ui::scenes::instrument_clip

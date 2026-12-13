@@ -149,6 +149,14 @@ public:
 		exitUIMode(UI_MODE_QUANTIZE);
 	}
 
+	bool open_note_editor(project::ClipAddress clip) override {
+		return current_clip_at(clip) != nullptr && views::clip_enter_note_editor();
+	}
+
+	bool open_note_row_editor(project::ClipAddress clip) override {
+		return current_clip_at(clip) != nullptr && views::clip_enter_note_row_editor();
+	}
+
 	bool double_length(project::ClipAddress clip) override {
 		::Clip* current = current_clip_at(clip);
 		if (current == nullptr) {
