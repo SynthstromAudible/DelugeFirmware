@@ -20,10 +20,13 @@
 #include "definitions_cxx.hpp" // Error
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
+#include "project/main_keys.h"
+#include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 class ArpeggiatorSettings;
 class Deserializer;
@@ -38,6 +41,22 @@ class Song;
 /// them (the kit's, the audio track's, the song's and the sound's).
 
 namespace deluge::model {
+
+/// @brief Writes main's keys of @p home kept in @p kept (under @p at, unless empty) as attributes of the element
+/// being opened (project/main_keys.h).
+/// @param writer The writer, inside an opening tag.
+/// @param kept   The owner's kept keys.
+/// @param home   Whose keys.
+/// @param at     The name a nested set's keys are kept under, or empty for the top level.
+void writeMainKeys(Serializer& writer, const serialization::schema::Extras& kept, project::MainKeyHome home,
+                   std::string_view at = {});
+
+/// @brief Keeps main's keys of the param set element @p reader is at in @p into under @p at, forgetting those kept
+/// there before.
+/// @param reader The reader, at the param set's tag.
+/// @param into   The owner's kept keys.
+/// @param at     The name the set's keys are kept under.
+void keepParamSetKeys(Deserializer& reader, serialization::schema::Extras& into, std::string_view at);
 
 /// @brief A host chain's attributes: its view words (which mod FX value and filter the knobs edit), then the effects'.
 /// @param writer Destination.

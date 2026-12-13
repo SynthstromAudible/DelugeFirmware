@@ -53,6 +53,13 @@ using deluge::scenarios::driver::Io;
 /// Where this driver's prints go: what its process wrote to stdout and stderr.
 Io io{};
 
+// A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
+void keepMainSaturationLane(Clip& clip) {
+	auto params = deluge::serialization::Value::makeMap();
+	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
+}
+
 int failures = 0;
 static void check(bool ok, const char* what) {
 	if (!ok) {
@@ -250,10 +257,13 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "audio clips: seen=%d, cloning one\n", audioClipsSeen);
 			char acMem[256];
 			ModelStackWithTimelineCounter* acStack = setupModelStackWithTimelineCounter(acMem, song, srcAudio);
+			keepMainSaturationLane(*srcAudio);
 			Error ace = srcAudio->clone(acStack, /*shouldFlattenReversing=*/false);
 			check(ace == Error::NONE, "audio clone: returned NONE");
 			auto* acClone = static_cast<AudioClip*>(acStack->getTimelineCounter());
 			check(acClone != nullptr && acClone != srcAudio, "audio clone: distinct clip object");
+			check(acClone != nullptr && acClone->docClip_->extras.holds(Clip::kClipParamsKey),
+			      "audio clone: takes main's kept saturation lane");
 			if (acClone != nullptr && acClone != srcAudio) {
 				UnpatchedParamSet* cloneUnp = acClone->paramManager.getUnpatchedParamSet();
 				check(cloneUnp != srcAudio->paramManager.getUnpatchedParamSet(),
@@ -399,10 +409,13 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 	// --- 1. Plain clone (no flatten) ------------------------------------------------------------------
 	char modelStackMemory[256];
 	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, song, src);
+	keepMainSaturationLane(*src);
 	Error e = src->clone(modelStack, /*shouldFlattenReversing=*/false);
 	check(e == Error::NONE, "plain clone: returned NONE");
 	auto* clone = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
 	check(clone != nullptr && clone != src, "plain clone: distinct clip object");
+	check(clone != nullptr && clone->docClip_->extras.holds(Clip::kClipParamsKey),
+	      "plain clone: takes main's kept saturation lane");
 
 	if (clone != nullptr && clone != src) {
 		check(std::ssize(clone->noteRows) == srcRowCount, "plain clone: note-row count matches");

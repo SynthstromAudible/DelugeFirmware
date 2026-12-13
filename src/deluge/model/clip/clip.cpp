@@ -45,6 +45,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/main_keys.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "util/notify.h"
@@ -199,6 +200,29 @@ void Clip::cloneFrom(Clip const* otherClip) {
 	repeatCount = otherClip->repeatCount;
 	armedForRecording = otherClip->armedForRecording;
 	setLaunchStyle(otherClip->launchStyle());
+}
+
+static_assert(Clip::kClipParamsKey == deluge::project::kClipParamsKey);
+
+void Clip::forgetTimedMainKeys() {
+	deluge::project::drop_positional_at(docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
+	timedMainKeysStale_ = false;
+}
+
+void Clip::forgetStaleTimedMainKeys() {
+	if (timedMainKeysStale_) {
+		forgetTimedMainKeys();
+	}
+}
+
+void Clip::copyMainKeysFrom(const Clip& other) {
+	docClip_->extras.erase(kClipParamsKey);
+	for (const auto& [key, value] : other.docClip_->extras.entries()) {
+		if (key == kClipParamsKey) {
+			docClip_->extras.keep(key, value);
+		}
+	}
+	timedMainKeysStale_ = other.timedMainKeysStale_;
 }
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {

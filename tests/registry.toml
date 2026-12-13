@@ -2102,6 +2102,17 @@ baseline = ["tests/golden/presets/fixtures.json"]
 runtime_s = 10
 
 [[harness]]
+name = "main-keys"
+template = "corpus"
+kind = "regression"
+gates = "a song or preset upstream main saved keeps every key next does not read yet through next's load and save, at its element, as main wrote it"
+areas = ["platform", "host-app", "storage", "model", "synth", "effects", "corpus-driver"]
+corpus_runner = "main_keys"
+tier = "pr"
+override = ["tier"]
+runtime_s = 2
+
+[[harness]]
 name = "serializer-check"
 template = "corpus"
 kind = "property"
@@ -2946,7 +2957,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**",
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",

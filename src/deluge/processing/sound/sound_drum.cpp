@@ -33,7 +33,9 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "processing/engines/audio_engine.h"
+#include "project/main_keys.h"
 #include "storage/storage_manager.h"
+#include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
 #include <new>
 
@@ -153,6 +155,12 @@ void SoundDrum::writeToFileAsInstrument(bool savingSong, ParamManager* paramMana
 void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* song) {
 	writer.writeOpeningTagBeginning("sound", true);
 	writeDrumTagsToFile(writer, savingSong);
+	// Main's keys of a drum (its choke group) belong to it in a kit, never to the row saved on its own as a synth
+	if (docDrum_ != nullptr) {
+		auto attributes = deluge::serialization::Value::makeMap();
+		deluge::project::write_main_keys(docDrum_->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
+		writer.writeValue(attributes);
+	}
 
 	Sound::writeToFile(writer, savingSong, paramManager, song, &arpSettings,
 	                   docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, path().c_str());
@@ -171,7 +179,11 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 	ModelStackWithModControllable* modelStack =
 	    setupModelStackWithSong(modelStackMemory, song)->addTimelineCounter(clip)->addModControllableButNoNoteRow(this);
 
+	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	const Error error = Sound::readFromFile(reader, modelStack, readAutomationUpToPos, &arpSettings);
+	if (error == Error::NONE && docDrum_ != nullptr && element != nullptr) {
+		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, docDrum_->extras);
+	}
 	if (error == Error::NONE && docDrum_ != nullptr) {
 		// Adopted before it was read, so its record takes what the read settled now.
 		deluge::bridge::adoptSoundState(*this, docDrum_->instrument, *song);

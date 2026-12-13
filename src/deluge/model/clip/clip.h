@@ -252,8 +252,24 @@ public:
 	[[nodiscard]] int32_t loopLength() const { return docClip_->loop_length; }
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
+		if (newLength != docClip_->loop_length) {
+			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+		}
 		docClip_->loop_length = newLength;
 	}
+	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
+	static constexpr std::string_view kClipParamsKey = "params";
+	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
+	///        longer line up once its automation shifts. Not on the audio thread (it frees).
+	void forgetTimedMainKeys();
+	/// @brief Forgets them if the clip's length changed since they were read: a save does this before it writes the
+	///        param set.
+	void forgetStaleTimedMainKeys();
+	/// @brief The kept main keys of the clip's own param set are the ones just read: no length change has outdated
+	/// them.
+	void mainKeysRead() { timedMainKeysStale_ = false; }
+	/// @brief A clone takes @p other's kept main keys of its param set, and whether they are outdated.
+	void copyMainKeysFrom(const Clip& other);
 	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
 	void bindDomClip(deluge::project::DocClip* d) { docClip_ = d; }
 	/// Whether this clip's structure is bound to a tree record. Always true after construction.
@@ -263,6 +279,8 @@ public:
 	/// points into a std::map (clip_structure), so it is address-stable across other clips' inserts; `~Clip` removes
 	/// the entry.
 	deluge::project::DocClip* docClip_{nullptr};
+	/// Whether the clip's length changed since its param set's main keys were read (forgetStaleTimedMainKeys).
+	bool timedMainKeysStale_{false};
 	/// The song's topology: where this clip's rows get their ids.
 	deluge::project::Topology* topology_{nullptr};
 

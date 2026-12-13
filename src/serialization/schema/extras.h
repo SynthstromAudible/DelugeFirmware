@@ -65,6 +65,24 @@ public:
 		entries_->emplace_back(std::move(key), std::move(value));
 	}
 
+	/// @brief Forget the entry kept at @p key; the store is freed when it empties.
+	/// @param key The key.
+	/// @return Whether one was kept.
+	bool erase(std::string_view key) {
+		if (entries_ == nullptr) {
+			return false;
+		}
+		const auto held = std::ranges::find(*entries_, key, &Entry::first);
+		if (held == entries_->end()) {
+			return false;
+		}
+		entries_->erase(held);
+		if (entries_->empty()) {
+			entries_.reset();
+		}
+		return true;
+	}
+
 	/// @brief Equal when the same entries are kept in the same order.
 	friend bool operator==(const Extras& a, const Extras& b) { return std::ranges::equal(a.entries(), b.entries()); }
 

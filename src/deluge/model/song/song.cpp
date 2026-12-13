@@ -107,6 +107,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/main_keys.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
 #include "serialization/release_version.h"
@@ -1255,6 +1256,8 @@ weAreInArrangementEditorOrInClipInstance:
 	// file. valuesForOverride still applies (writeDocAutoParam checks the store's nodes for automated-ness). A
 	// never-loaded song whose store is still empty falls back to projecting the engine (first save).
 	writer.writeOpeningTagBeginning("songParams");
+	deluge::model::writeMainKeys(writer, live.master_channel.effectsOwner()->binding->main_keys,
+	                             deluge::project::MainKeyHome::Params, "songParams");
 	if (const std::optional<deluge::project::DocParamSet>& songStore =
 	        deluge::bridge::globalEffectableStoreOf(project.master_params)) {
 		// The song's baselines are not saved (a load takes them again): each lane is written as its value
@@ -2056,6 +2059,10 @@ loadOutput:
 	}
 	selectedParam = deluge::bridge::songSelectionOfFile(fileSelectedKind, fileSelectedId);
 	deluge::model::readEffectsFromElement(*live.master_channel.effectsOwner(), *element, getInputTickMagnitude());
+	if (const deluge::serialization::Value* params = element->find("songParams")) {
+		deluge::project::keep_main_keys_at(*params, deluge::project::MainKeyHome::Params, "songParams",
+		                                   live.master_channel.effectsOwner()->binding->main_keys);
+	}
 
 	setTimePerTimerTick(timePerTimerTick);
 

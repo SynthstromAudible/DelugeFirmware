@@ -187,7 +187,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 		(void)decode(*reverb, song.project.reverb, context);
 	}
 	for (Section& section : song.project.arrangement.sections) {
-		section.num_repetitions = 0;
+		section = Section{};
 	}
 	for (SessionMacro& macro : song.project.arrangement.session_macros) {
 		macro.kind = SessionMacroKind::NO_MACRO;

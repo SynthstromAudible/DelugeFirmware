@@ -111,6 +111,33 @@ describe arrangement_codec("the arrangement", ${
 			expect(a.session_macros[2].kind).to_equal(SessionMacroKind::NO_MACRO);
 		});
 	});
+	it("keeps main's section colour and writes it back", _ {
+		both_shapes(
+		    R"(<song><sections><section id="2" numRepeats="1" colour="5"/></sections></song>)",
+		    R"({"song": {"sections": [{"section": {"id": 2, "numRepeats": 1, "colour": 5}}]}})",
+		    [&](const Value& song) {
+			Arrangement a;
+			MappingTable m;
+			expect(decode(song, a, m)).to_have_value();
+			expect(a.sections[2].extras.holds("colour")).to_equal(true);
+			const Value sections = encode_sections(a, m);
+			const Value& third = *sections.items()[2].find("section");
+			expect(third.find("colour") != nullptr ? third.find("colour")->str() : std::string{"(none)"})
+			    .to_equal(std::string{"5"});
+			expect(sections.items()[1].find("section")->find("colour")).to_be_null();
+		});
+	});
+
+	it("writes a section without main's keys as before", _ {
+		Arrangement a;
+		const Value sections = encode_sections(a, MappingTable{});
+		std::vector<std::string> keys;
+		for (const auto& entry : sections.items()[0].find("section")->entries()) {
+			keys.push_back(entry.first);
+		}
+		expect(keys).to_equal(std::vector<std::string>{"id", "numRepeats"});
+	});
 });
+
 
 CPPSPEC_SPEC(arrangement_codec)

@@ -58,6 +58,7 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/main_values.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -84,6 +85,7 @@
 #include "processing/sound/param_dump.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/main_keys.h"
 #include "project/param_automation.h"
 #include "project/sound_routing_codec.h"
 #include "storage/multi_range/multi_wave_table_range.h"
@@ -2417,7 +2419,11 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		return read.error() == deluge::plugin::StateError::LegacyForm ? Error::FILE_UNSUPPORTED : Error::FILE_CORRUPTED;
 	}
 	effectsBinding_.delay_type_pending = !deluge::effects::saves_delay_type(*element);
-	const deluge::project::SoundRouting routing = deluge::project::decode_routing(*element, *routing_);
+	deluge::project::SoundRouting routing = deluge::project::decode_routing(*element, *routing_);
+	// Main's keys next does not read yet ride on the routing record, which follows the sound into its slot and back
+	routing.extras = {};
+	deluge::project::keep_sound_keys(*element, routing.extras);
+	deluge::bridge::keepSoundMainValues(*element, routing.extras);
 
 	char const* tagName;
 
@@ -2664,11 +2670,15 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	// The instrument writes its own settings; the effects', the params, the arpeggiator and the mod knobs sit between
 	// its pieces in the file.
 	const deluge::serialization::Value routing = deluge::project::encode_routing(*routing_);
-	const deluge::instruments::classic::SoundPieces pieces = deluge::instruments::classic::encode_pieces(
+	deluge::instruments::classic::SoundPieces pieces = deluge::instruments::classic::encode_pieces(
 	    *state_, {.input_tick_magnitude = currentSong->getInputTickMagnitude()},
 	    // the threshold the render last applied, its param's
 	    core().compressor().dsp().threshold().raw(), &routing);
 
+	deluge::project::write_sound_keys(routing_->extras, pieces.body);
+	deluge::project::write_main_keys(routing_->extras, deluge::project::MainKeyHome::Effects, pieces.effect_attributes,
+	                                 pieces.effect_attributes);
+	deluge::bridge::writeSoundMainValues(routing_->extras, pieces);
 	writer.writeValue(pieces.head);
 	writer.writeValue(pieces.effect_attributes);
 	// Community Firmware parameters (always write them after the official ones)
@@ -2682,6 +2692,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 
 	if (paramManager) {
 		writer.writeOpeningTagBeginning("defaultParams");
+		deluge::model::writeMainKeys(writer, routing_->extras, deluge::project::MainKeyHome::Params, "defaultParams");
 		Sound::writeParamsToFile(writer, paramManager, false, getSynthMode());
 		writer.writeClosingTag("defaultParams");
 	}

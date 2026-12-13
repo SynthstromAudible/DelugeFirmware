@@ -160,4 +160,12 @@ std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersio
 	return notes;
 }
 
+uint32_t notes_fingerprint(std::span<const DocNote> notes) noexcept {
+	NotesFingerprint fingerprint{notes.size()};
+	for (const DocNote& note : notes) {
+		fingerprint.add(note);
+	}
+	return fingerprint.value();
+}
+
 } // namespace deluge::project

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A synth preset as upstream main 2516a216c saves it, holding every sound key next keeps without reading
+     (src/project/main_keys.h). tests/integration/corpus/main_keys_run.py checks each survives next's load and save. -->
+<sound firmwareVersion="c1.4.0" earliestCompatibleFirmware="4.1.0-alpha" polyphonic="poly" voicePriority="1" mode="va" lpfMode="LPG" modFXType="trio" distortionMode="1">
+	<osc1 type="sample" transpose="0" cents="0" loopMode="4" reversed="0" timeStretchEnable="0" timeStretchAmount="0" loopCrossfadeMs="200">
+		<sampleRanges>
+			<sampleRange rangeTopNote="60" fileName="SAMPLES/MK/low.wav" transpose="0" velocityRangeMin="2" velocityRangeMax="64" variantVolume="40">
+				<zone startSamplePos="0" endSamplePos="1000" />
+				<rrMode>2</rrMode>
+				<roundRobinAlternates>
+					<alternate fileName="SAMPLES/MK/low2.wav" transpose="-1" velocityRangeMin="65">
+						<zone startSamplePos="0" endSamplePos="900" />
+					</alternate>
+				</roundRobinAlternates>
+			</sampleRange>
+			<sampleRange fileName="SAMPLES/MK/high.wav" transpose="0" variantVolume="30">
+				<zone startSamplePos="0" endSamplePos="1000" />
+			</sampleRange>
+		</sampleRanges>
+	</osc1>
+	<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
+	<defaultParams saturation="0x20000000" />
+</sound>

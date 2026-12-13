@@ -6,6 +6,7 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/main_values.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -68,6 +69,9 @@ Error commitEngineSetting(::Sound& sound, const deluge::project::InstrumentSlot*
 	        deluge::instruments::classic::setting_value(sound.state(), path);
 	    landed && landed->str() == value.str()) {
 		error = Error::NONE;
+	}
+	if (error == Error::NONE) {
+		deluge::bridge::forgetMainValue(sound.routingRecord().extras, path); // the user's value, not main's, from now
 	}
 	if (path == "mode") {
 		// The knobs' own SetControls nests inside this Edit on purpose: the record and the engine take the remap
