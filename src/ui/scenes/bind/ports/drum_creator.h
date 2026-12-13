@@ -27,6 +27,9 @@ enum class KitRowMode : uint8_t {
 class DrumCreator {
 public:
 	virtual ~DrumCreator() = default;
+	/// @return Whether a press may open the creator now: the view takes the input, with no screen over it (`main`'s
+	///         "not if we're actually not on this screen").
+	[[nodiscard]] virtual bool may_open() const = 0;
 	/// @return The kit's next (@p offset >= 0) or previous drum after @p from that no row of @p clip plays, no drum
 	///         taking its turn in the cycle; none for no drum.
 	[[nodiscard]] virtual std::optional<project::KitRowId>

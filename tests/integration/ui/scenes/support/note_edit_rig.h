@@ -34,6 +34,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -195,7 +196,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (ui == &arrangerView) {
 		return 'a';
 	}
-	if (ui == &instrumentClipView) {
+	if (ui == &instrumentClipView || ui == &instrumentClipRootForTest()) {
 		return 'i';
 	}
 	if (automation_is(ui)) {
@@ -740,7 +741,7 @@ inline void run_timers_until(uint32_t now) {
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
 	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
-	       || ui == &arrangerView || automation_is(ui);
+	       || ui == &arrangerView || automation_is(ui) || ui == &instrumentClipRootForTest();
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -965,7 +966,7 @@ private:
 		auto& song = *currentSong;
 		switch (rig_.start) {
 		case Start::CLIP:
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 			break;
 		case Start::AUTOMATION:
 			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
@@ -1045,7 +1046,12 @@ private:
 		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
 		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes
 		// down the popup the display holds, as the device's pass does: a later swing turn reads whether one is up.
-		if (getCurrentUI() != &shellHostUI) {
+		// The instrument clip scene hosted as the root leaves its notices to legacy's display, whose popup the next
+		// gesture reads (a velocity turn's first detent changes the notes only with one up): they are shown.
+		if (getCurrentUI() == &instrumentClipRootForTest()) {
+			showQueuedNotices();
+		}
+		else if (getCurrentUI() != &shellHostUI) {
 			deluge::base::notify::Notice n;
 			while (deluge::base::notify::notices().pop(n)) {
 				if (n.kind == deluge::base::notify::Notice::Kind::CancelPopup) {

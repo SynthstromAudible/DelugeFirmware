@@ -17,6 +17,7 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/song_menus.h"
+#include "gui/views/instrument_clip_root.h"
 #include "processing/stem_export/stem_export.h"
 
 #include "board_config.h"
@@ -60,6 +61,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -523,7 +525,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 		}
 		return ActionResult::DEALT_WITH;
 	}
-	const ActionResult result = instrumentClipView.InstrumentClipMinder::buttonAction(b, on);
+	const ActionResult result = instrumentClipMinder().InstrumentClipMinder::buttonAction(b, on);
 	menu.set_clip_affect_entire(static_cast<const InstrumentClip*>(clip)->affectEntire);
 	shellHostUI.refreshRootFacts();
 	return result;
@@ -595,6 +597,9 @@ void wireShellGuestServices() {
 	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
 	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
 	deluge::ui::scenes::automation::automation_scene().set_controls(&services.controls);
+	// The instrument clip view offers its pads and the shortcuts to learn, and reads the SAVE and LOAD holds.
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_learn(&services.learn);
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

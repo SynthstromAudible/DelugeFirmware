@@ -20,6 +20,7 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -321,6 +322,12 @@ bool openUI(UI* newUI) {
 	}
 	renderUIsForOled();
 	return success;
+}
+
+void refreshTripletsLed(UI& ui) {
+	if (TimelineView* timeline = ui.toTimelineView(); timeline != nullptr) {
+		timeline->setTripletsLEDState();
+	}
 }
 
 bool isUIOpen(UI* ui) {

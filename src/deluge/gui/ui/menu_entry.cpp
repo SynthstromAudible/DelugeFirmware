@@ -490,7 +490,10 @@ bool openShellDxColumn(int32_t op) {
 	                /*sessionViewRoot=*/false, /*kitGlobalFx=*/false, MenuNode::DxParam);
 }
 
-bool openShellNoteRowEditor(Clip* clip, bool onPlayDirection) {
+namespace {
+
+/// @brief Open the note-row editor on @p clip (`openShellNoteRowEditor`), its live presses left as they are.
+bool openNoteRowEditorMenu(Clip* clip, bool onPlayDirection) {
 	const bool guestOpen = isUIOpen(&shellHostUI);
 	if (!guestOpen && !onPlayDirection) {
 		return openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false, /*sessionOrArrangerRoot=*/false,
@@ -512,6 +515,17 @@ bool openShellNoteRowEditor(Clip* clip, bool onPlayDirection) {
 	clearKitAffectEntireForNoteMode(ctx, clip);
 	// `noteRowEditorRootMenu.focusChild(&sequenceDirectionMenu)`, then `setup()`: on the open editor, or opening it.
 	return openGuest(*root, ctx, 0, nullptr, &menu::nodes::sequence_direction);
+}
+
+} // namespace
+
+bool openShellNoteRowEditor(Clip* clip, bool onPlayDirection) {
+	if (!openNoteRowEditorMenu(clip, onPlayDirection)) {
+		return false;
+	}
+	// The editor takes the audition pads' releases, as `main`'s current UI does: its held audition is its row.
+	shellRuntime().shell().forget_live_pads();
+	return true;
 }
 
 void landMenuOnFileSelectorIfRecorderRefuses() {

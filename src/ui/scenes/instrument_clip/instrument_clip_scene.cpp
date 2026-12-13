@@ -64,6 +64,12 @@ bool InstrumentClipScene::claims_live_pad(uint8_t x, uint8_t y) const {
 	return x < kMainColumns || x == kAuditionColumn;
 }
 
+void InstrumentClipScene::gold_knob_turned() {
+	if (services::NoteEditSession* s = session(); s != nullptr) {
+		s->mark_turned();
+	}
+}
+
 bool InstrumentClipScene::on_enter(const shell::SceneId& id) {
 	(void)id;
 	// Every way into the view leaves no button latch of the view's own behind.
@@ -215,10 +221,8 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		break;
 	case widgets::core::EncoderRole::GoldUpper:
 	case widgets::core::EncoderRole::GoldLower:
-		// A gold knob's turn keeps the held notes, as legacy's `modEncoderAction` begins; the knobs take the turn
-		if (services::NoteEditSession* s = session(); s != nullptr) {
-			s->mark_turned();
-		}
+		// The knobs take the turn
+		gold_knob_turned();
 		break;
 	case widgets::core::EncoderRole::Select:
 		held = held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
@@ -326,8 +330,7 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 		}
 		if (widgets::grid::row_collapse(frame, state_.collapse)) {
 			// The tick squares stay over the sliding rows, as legacy's graphics routine keeps drawing them
-			GridCells cells;
-			const views::grid::NoteGrid d = present_grid(cells);
+			const views::grid::NoteGrid d = present_grid(cells_);
 			if (d.show_ticks) {
 				frame.region({.x = 0, .y = 0, .w = kMainColumns, .h = kRows}, [&](widgets::grid::GridFrame& main) {
 					widgets::grid::tick_squares(main, d.ticks, d.muted_tick);
@@ -336,8 +339,7 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 			return;
 		}
 	}
-	GridCells cells;
-	const views::grid::NoteGrid grid = present_grid(cells);
+	const views::grid::NoteGrid grid = present_grid(cells_);
 	// A scroll or zoom slides from the pads as they last settled to the new view, as `PadLEDs` slides them
 	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = kMainColumns, .h = kRows};
 	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::note_grid(main, grid); };

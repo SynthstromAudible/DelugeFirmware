@@ -651,6 +651,8 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 	std::vector<std::string> calls;
 	bool done = true;
 
+	[[nodiscard]] bool may_open() const override { return true; }
+
 	[[nodiscard]] std::optional<project::KitRowId>
 	next_unused_drum(project::ClipAddress, std::optional<project::KitRowId> from, int8_t offset) const override {
 		const int32_t at = from ? static_cast<int32_t>(std::to_underlying(*from)) : 0;

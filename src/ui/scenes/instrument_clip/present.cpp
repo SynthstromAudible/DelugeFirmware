@@ -153,7 +153,6 @@ void InstrumentClipScene::draw_moved_rows(widgets::grid::GridFrame& frame) {
 	widgets::grid::RowCollapse& c = state_.collapse;
 	// A screen's worth of rows at a time, drawn as the view draws them (no grey, no tick square) and read back
 	for (size_t first = 0; first < c.moves.size(); first += kRows) {
-		GridCells cells;
 		views::grid::NoteGrid d{};
 		for (uint8_t y = 0; y < kRows; ++y) {
 			d.ticks[y] = {.col = grid::kNoTickSquare, .colour = grid::TickColour::Normal};
@@ -167,7 +166,7 @@ void InstrumentClipScene::draw_moved_rows(widgets::grid::GridFrame& frame) {
 			out.row.tail_colour = rgb(m.tail);
 			out.row.blur_colour = rgb(m.blur);
 			out.row.fill_mode_active = screen->fill_mode;
-			out.row.notes = cells_of(facts->row_cells(m.row, edges), m.tails, cells.rows[y].own);
+			out.row.notes = cells_of(facts->row_cells(m.row, edges), m.tails, cells_.rows[y].own);
 		}
 		views::grid::note_grid(frame, d);
 		store_moved_rows(frame, first, sidebar);
@@ -211,8 +210,7 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 	widgets::core::FrameContext ctx{.input = input, .gate = gate};
 	// A frame of its own, taking no input
 	grid::GridFrame frame = grid::root_grid_frame(pads, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
-	GridCells cells;
-	views::grid::NoteGrid d = present_grid(cells);
+	views::grid::NoteGrid d = present_grid(cells_);
 	d.show_ticks = false;
 	for (views::grid::NoteGridRow& row : d.rows) {
 		row.undefined.reset();

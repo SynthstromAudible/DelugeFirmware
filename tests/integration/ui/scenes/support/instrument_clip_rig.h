@@ -18,6 +18,8 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/edits/clip_address_for.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/profile.h"
@@ -214,6 +216,35 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	return ne::ui_digest() + " | " + view_digest() + "\n" + note_log(start, clip_notes());
 }
 
+/// @brief `compared_digest` with the global controls' SAVE and LOAD holds, @p learn's learn, the scene's SESSION
+///        hold and its row collapse at @p now_ms read as the UI modes legacy enters for them: the scene leaves the
+///        holds and the learn to the services and draws the collapse itself, setting no legacy mode.
+[[nodiscard]] inline std::string scene_compared_digest(const std::vector<NoteKey>& start,
+                                                       const deluge::ui::scenes::services::GlobalControls& controls,
+                                                       const deluge::ui::scenes::services::MidiLearn& learn,
+                                                       uint32_t now_ms) {
+	const auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+	const uint32_t mode = currentUIMode;
+	if (mode == UI_MODE_NONE && controls.holding_save()) {
+		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+	}
+	else if (mode == UI_MODE_NONE && controls.holding_load()) {
+		currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
+	}
+	else if (mode == UI_MODE_NONE && learn.active()) {
+		currentUIMode = UI_MODE_MIDI_LEARN;
+	}
+	else if (mode == UI_MODE_NONE && scene.session_held()) {
+		currentUIMode = UI_MODE_HOLDING_SONG_BUTTON;
+	}
+	else if (mode == UI_MODE_NONE && scene.collapsing(now_ms)) {
+		currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
+	}
+	std::string out = compared_digest(start);
+	currentUIMode = mode;
+	return out;
+}
+
 /// @brief The popups of a compared case's run, one capture both sides read: each side's `enter` makes it afresh, so
 ///        it is the capture in force (the newest) for that side's whole run, whatever captures the sides hold inside.
 struct RunPopups {
@@ -240,7 +271,7 @@ struct RunPopups {
 ///        automation view): its screen is that UI's on both sides, which its own specs compare, as the session
 ///        rig's are.
 inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
-	if (scene_over || getCurrentUI() != getRootUI() || getRootUI() != &instrumentClipView
+	if (scene_over || getCurrentUI() != getRootUI() || !instrumentClipIs(getRootUI())
 	    || deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 		out.oled = session::kUiOverView;
 		out.pads = {};
@@ -256,6 +287,8 @@ public:
 	explicit LegacySide(ne::Rig& rig, RunPopups* compared = nullptr) : inner_(rig), compared_(compared) {}
 
 	void enter() override {
+		// Legacy's view hosts the clip, whichever side ran before.
+		instrumentClipHostOn(nullptr);
 		inner_.enter();
 		start_ = clip_notes();
 		if (compared_ != nullptr) {
@@ -440,29 +473,9 @@ public:
 		return out;
 	}
 
-	/// @brief `compared_digest` with the global controls' SAVE and LOAD holds read as the UI modes legacy's `View`
-	///        enters for them, and the scene's row collapse as legacy's: the scene leaves those holds to the controls
-	///        and draws the collapse itself, setting no legacy mode.
+	/// @brief `scene_compared_digest` over this side's services, at the case's time @p at_ms.
 	[[nodiscard]] std::string scene_digest(uint32_t at_ms) {
-		const uint32_t mode = currentUIMode;
-		if (mode == UI_MODE_NONE && services_->controls->holding_save()) {
-			currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-		}
-		else if (mode == UI_MODE_NONE && services_->controls->holding_load()) {
-			currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
-		}
-		else if (mode == UI_MODE_NONE && services_->learn->active()) {
-			currentUIMode = UI_MODE_MIDI_LEARN;
-		}
-		else if (mode == UI_MODE_NONE && scene().session_held()) {
-			currentUIMode = UI_MODE_HOLDING_SONG_BUTTON;
-		}
-		else if (mode == UI_MODE_NONE && scene().collapsing(epoch_ms_ + at_ms)) {
-			currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
-		}
-		std::string out = compared_digest(start_);
-		currentUIMode = mode;
-		return out;
+		return scene_compared_digest(start_, *services_->controls, *services_->learn, epoch_ms_ + at_ms);
 	}
 
 private:
@@ -495,6 +508,10 @@ private:
 		const deluge::ui::shell::UiContext ctx{
 		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
 		    lowering_->profile(), lowering_.get()};
+		// The firmware's wiring (`wireShellGuestServices`, which a UI's close runs) seats the firmware's services on
+		// the scene; on this side's shell it reads this side's.
+		scene().set_learn(&*services_->learn);
+		scene().set_controls(&*services_->controls);
 		const deluge::ui::shell::Result r = scene().handle(e, ctx);
 		popups_.capture->take(r);
 		push_shared(r);
@@ -538,6 +555,74 @@ private:
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
 	std::optional<spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;
+};
+
+/// @brief `instrumentClipRootForTest()`, the scene as the firmware hosts a root: the live views
+///        (`clip_note::LiveSide`) with the clip opened on the scene's root view on the firmware's shell, each step
+///        through legacy's hooks to the current UI, each frame the shell's, the model `compared_digest`.
+class ShimSide final : public diff::Side {
+public:
+	ShimSide(ne::Rig& rig, RunPopups& popups) : inner_(rig), popups_(popups) {}
+	~ShimSide() override {
+		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
+		popups_.capture.reset();
+		instrumentClipHostOn(nullptr);
+		nullifyUIs();
+		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
+		// The scene as the firmware leaves it.
+		deluge::gui::ui::wireShellGuestServices();
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
+	}
+	ShimSide(const ShimSide&) = delete;
+	ShimSide& operator=(const ShimSide&) = delete;
+
+	void enter() override {
+		// The case opens the clip on the scene's root view; the side run before it opened legacy's.
+		instrumentClipHostOn(&instrumentClipRootForTest());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
+		inner_.enter();
+		start_ = clip_notes();
+		popups_.begin();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		if (getRootUI() != nullptr) {
+			// The main loop runs the root's graphics routine before it renders, the clock brought to the frame first.
+			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
+			getRootUI()->graphicsRoutine();
+		}
+		// A row collapse draws a step on the shell's refresh; legacy's side draws one at every frame read, so the step
+		// due at this read is drawn
+		if (deluge::ui::scenes::instrument_clip::instrument_clip_scene().collapsing(
+		        deluge::gui::ui::shellRuntime().nowMs())) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		}
+		diff::Frame out = inner_.frame(at_ms);
+		// The shell took the steps on the frame's tick; a scroll or zoom slide they started (an undo's navigation among
+		// them) ends at once, the frame read again settled, as the legacy side's frames are drawn
+		if (auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene(); scene.sliding()) {
+			scene.finish_slides();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			out = inner_.frame(at_ms);
+		}
+		blank_ui_over_view(out, false);
+		// The firmware's services, as the shell installed them (`wireShellGuestServices`).
+		const deluge::ui::shell::Services& services = deluge::gui::ui::shellRuntime().shell().services();
+		out.model = scene_compared_digest(
+		    start_, *static_cast<const deluge::ui::scenes::services::GlobalControls*>(services.global_controls),
+		    *static_cast<const deluge::ui::scenes::services::MidiLearn*>(services.midi_learn),
+		    deluge::gui::ui::shellRuntime().nowMs());
+		out.popups = popups_.take();
+		return out;
+	}
+
+private:
+	cn::LiveSide inner_;
+	RunPopups& popups_;
+	std::vector<NoteKey> start_;
 };
 
 /// @brief Play @p c into @p side alone, as `differential::run` plays its legacy side, and answer whether every

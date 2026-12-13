@@ -268,6 +268,8 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
+/// @brief The TRIPLETS LED as @p ui shows it, where @p ui is a timeline view; nothing otherwise.
+void refreshTripletsLed(UI& ui);
 void setRootUILowLevel(UI* newUI);
 void swapOutRootUILowLevel(UI* newUI);
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.

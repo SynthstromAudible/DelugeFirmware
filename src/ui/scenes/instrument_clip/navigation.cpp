@@ -333,14 +333,24 @@ bool InstrumentClipScene::quantize_feature() const {
 	       && bind::read_device_flag(ports_->device, project::device_path::feature(project::Feature::QUANTIZE));
 }
 
+bool InstrumentClipScene::takes_tempo_turn() const {
+	if (!quantize_feature() || !clip_.has_value() || ports_ == nullptr || ports_->clip_edits == nullptr) {
+		return false;
+	}
+	const services::NoteEditSession* s = session();
+	return s != nullptr && (quantize_.running() || s->auditioning());
+}
+
+bool InstrumentClipScene::takes_tempo_press() const {
+	const services::NoteEditSession* s = session();
+	return s != nullptr && s->auditioning() && quantize_feature();
+}
+
 bool InstrumentClipScene::tempo_turn(int8_t offset, const UiContext& ctx) {
-	if (!quantize_feature() || !clip_.has_value() || ports_->clip_edits == nullptr) {
+	if (!takes_tempo_turn()) {
 		return false;
 	}
 	services::NoteEditSession* s = session();
-	if (s == nullptr) {
-		return false;
-	}
 	const project::ClipAddress clip = *clip_;
 	const QuantizeReach reach = ctx.held.has(ButtonId::TempoEnc) ? QuantizeReach::All : QuantizeReach::Held;
 	if (quantize_.running()) {
@@ -364,9 +374,6 @@ bool InstrumentClipScene::tempo_turn(int8_t offset, const UiContext& ctx) {
 		}
 		return true;
 	}
-	if (!s->auditioning()) {
-		return false;
-	}
 	if (ports_->clip_commands != nullptr) {
 		ports_->clip_commands->start_quantize(clip);
 	}
@@ -378,8 +385,7 @@ bool InstrumentClipScene::tempo_turn(int8_t offset, const UiContext& ctx) {
 
 bool InstrumentClipScene::tempo_button() {
 	// Over an audition the press is how quantize-all starts: its hint, not the tempo, shown again on the release
-	const services::NoteEditSession* s = session();
-	if (s == nullptr || !s->auditioning() || !quantize_feature()) {
+	if (!takes_tempo_press()) {
 		return false;
 	}
 	base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_HUMANIZE_OR_QUANTIZE_ALL));

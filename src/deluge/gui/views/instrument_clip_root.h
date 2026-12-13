@@ -1,0 +1,118 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+/// @file
+/// @brief The instrument clip view as `InstrumentClipScene` hosted on the shared shell, and what the code outside the
+///        view asks of it. Each question is a free function answering from whichever view hosts the clip: legacy's
+///        `instrumentClipView` until the flip, the scene's root view once a spec (or the flip) hosts it.
+
+#include "definitions_cxx.hpp"
+#include "gui/colour/rgb.h"
+#include "gui/ui/shell_root_view.h"
+#include "hid/button.h"
+
+#include <cstdint>
+
+namespace deluge::ui::scenes::instrument_clip {
+class InstrumentClipScene;
+}
+namespace deluge::storage {
+struct AcquireResult;
+}
+class InstrumentClip;
+class InstrumentClipMinder;
+class ClipMinder;
+class RootUI;
+class UI;
+
+/// @brief The instrument clip view's hooks (`deluge::gui::ui::RootHooks`' set).
+struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
+	using hooks =
+	    deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::FocusRegained,
+	                                  deluge::gui::ui::root_hook::GraphicsRoutine,
+	                                  deluge::gui::ui::root_hook::TempoEncoder, deluge::gui::ui::root_hook::ButtonTaken,
+	                                  deluge::gui::ui::root_hook::ModEncoderTurned>;
+	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
+	///        automation view.
+	static void opening();
+	/// @brief `main`'s `focusRegained` statements on the shared legacy state: a randomize left from another visit
+	///        ends, auditions sound again, the shared `View` takes its focus with the knobs on the clip, and a MIDI
+	///        transpose clip leaves scale mode.
+	static void focus_regained();
+	/// @brief The view's own graphics routine outside the scene: a drum randomize walks on it.
+	static void graphics_routine();
+	/// @brief A tempo turn over an audition quantizes (the scene's), as `main`'s view takes it from the tempo.
+	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
+	/// @brief The tempo press over an audition is the scene's quantize-all hint: the tempo's own popup does not show.
+	static bool button_taken(deluge::hid::Button b, bool on);
+	/// @brief A gold knob's turn, after the knobs': the held notes stay held past their release.
+	static void mod_encoder_turned();
+};
+
+/// @brief The instrument clip scene as a legacy root view.
+using InstrumentClipRootView =
+    deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene,
+                                   deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
+
+/// @name The view itself
+/// @{
+/// @brief The scene's root view, the instance the specs drive before the flip makes it `instrumentClipView`.
+[[nodiscard]] InstrumentClipRootView& instrumentClipRootForTest();
+/// @brief The view @p view hosts the instrument clip from now on; null gives it back to legacy's view.
+void instrumentClipHostOn(InstrumentClipRootView* view);
+/// @brief The instrument clip view as the root UI it opens as.
+[[nodiscard]] RootUI& instrumentClipRootView();
+/// @brief Whether @p ui is the instrument clip view.
+[[nodiscard]] bool instrumentClipIs(const UI* ui);
+/// @brief Open the instrument clip view on the current clip, now (`changeRootUI`), its rows' colours read afresh.
+void instrumentClipOpenNow();
+/// @brief The clip's scroll and zoom changed under the hosted view (an undo): the scene slides to them. Legacy's view,
+///        a `TimelineView`, animates them itself.
+void instrumentClipNavigationRestored();
+/// @}
+
+/// @name What the code outside the view asks of it (`main`'s view members of the same names)
+/// @{
+/// @brief A new instrument made for @p clip (`completeNewInstrument`): a kit's first row opens the drum creator.
+/// @return Whether the instrument was made.
+bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
+                                         const deluge::storage::AcquireResult& acquired);
+/// @brief @p clip's output changed to @p newOutputType (`completeChangeOutputType`), the clip LEDs and rows after it.
+/// @return Whether the change was made.
+bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
+                                            const deluge::storage::AcquireResult* acquired);
+/// @brief Every held audition ends, its notes stopped (`cancelAllAuditioning`).
+void instrumentClipCancelAllAuditioning();
+/// @brief The song's scale or root changed under the view (`onScaleChanged`): its rows drawn again.
+void instrumentClipOnScaleChanged();
+/// @brief Whether the drum creator's browser previews nothing (SHIFT held as its pad was pressed).
+[[nodiscard]] bool instrumentClipFileBrowserShouldNotPreview();
+/// @brief The drum creator's browser previews nothing while @p quiet.
+void instrumentClipSetFileBrowserShouldNotPreview(bool quiet);
+/// @brief The pattern browser's preview: the transport started from the start, or stopped (`patternPreview`).
+void instrumentClipPatternPreview();
+/// @brief The view's mute and audition columns into rows @p whichRows of @p image (with their occupancy
+///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`).
+/// @return Whether they were drawn.
+bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
+                                 uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
+/// @brief The clip screen's minder, whose `InstrumentClipMinder::` members the shared code calls on the view.
+[[nodiscard]] InstrumentClipMinder& instrumentClipMinder();
+/// @brief The LEDs of @p minder, the current UI's clip screen on an instrument clip, as its minder lights them.
+void instrumentClipMinderSetLedStates(ClipMinder& minder);
+/// @}

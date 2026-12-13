@@ -10,6 +10,7 @@
 #include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/display/display.h"
@@ -155,7 +156,7 @@ public:
 		// The clip view's render takes its own array shapes, and writes the occupancy as it draws.
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
+		(void)instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy);
 		deluge::ui::scenes::bind::ClipSidebar pads{};
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {

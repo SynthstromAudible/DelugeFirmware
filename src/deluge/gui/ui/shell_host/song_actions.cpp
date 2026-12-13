@@ -19,6 +19,7 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 
@@ -96,14 +97,14 @@ public:
 		// The instrument clip minder shows the new scale's name (or that it can't be used), the keyboard's or the clip
 		// view's alike; the view beneath then redraws with the new colours
 		const bool inKeyboard = getRootUI() == &keyboardScreen;
-		if (!static_cast<InstrumentClipMinder&>(instrumentClipView).setScale(chosen)) {
+		if (!instrumentClipMinder().setScale(chosen)) {
 			return;
 		}
 		if (inKeyboard) {
 			keyboardScaleChanged();
 		}
 		else {
-			instrumentClipView.onScaleChanged();
+			instrumentClipOnScaleChanged();
 		}
 	}
 

@@ -19,6 +19,7 @@
 /// @brief The audio clip view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -76,6 +77,10 @@ void undoClipScroll(int32_t scroll) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
+	else if (instrumentClipIs(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		instrumentClipNavigationRestored();
+	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }
 
@@ -90,6 +95,10 @@ void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 	else if (automation_is(getCurrentUI())) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
+	}
+	else if (instrumentClipIs(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		instrumentClipNavigationRestored();
 	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }

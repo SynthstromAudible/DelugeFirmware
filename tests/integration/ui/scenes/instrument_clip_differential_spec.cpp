@@ -489,6 +489,24 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 		}
 	});
 
+	it("matches the legacy view on every ported case through the root view on the firmware's shell", _ {
+		const QuantizeSettingGuard quantize;
+		ic::RunPopups popups;
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ic::LegacySide legacy{rig, &popups};
+		ic::ShimSide shim{rig, popups};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : cases()) {
+				if (lc.open) {
+					continue;
+				}
+				ic::configure(rig, lc.song, playing);
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = lc.c.mask};
+				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+			}
+		}
+	});
+
 	it("plays every open case into the legacy view, stopped and playing, reading a frame after each step", _ {
 		const QuantizeSettingGuard quantize;
 		ne::Rig rig{ne::SongKind::SYNTH};

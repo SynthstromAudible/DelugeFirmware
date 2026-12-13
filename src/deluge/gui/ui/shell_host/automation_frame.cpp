@@ -9,6 +9,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_sidebar.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -39,7 +40,7 @@ void off_screen_rows(const ::Clip& clip) {
 void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
                   uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
 	if (clip.type == ClipType::INSTRUMENT) {
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
+		(void)instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy);
 	}
 	else {
 		(void)renderAudioClipSidebar(0xFFFFFFFF, image, occupancy);

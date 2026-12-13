@@ -119,9 +119,10 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 		if (ports_->note_holds != nullptr) {
 			ports_->note_holds->press_without_row(clip);
 		}
-		// Only with nothing else going on: no audition, no notes, no button mode
+		// Only with nothing else going on: no audition, no notes, no button mode, no screen over the view
 		const bool idle = s != nullptr && !s->auditioning() && s->count() == 0 && !state_.new_kit_row && !state_.x_mode
-		                  && !state_.session_held && !ctx.held.has(ButtonId::Load) && !ctx.held.has(ButtonId::Save);
+		                  && !state_.session_held && !ctx.held.has(ButtonId::Load) && !ctx.held.has(ButtonId::Save)
+		                  && ports_->drum_creator != nullptr && ports_->drum_creator->may_open();
 		const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(clip);
 		if (idle && screen.has_value()) {
 			// No further than one row past either end of the rows

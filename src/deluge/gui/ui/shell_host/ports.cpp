@@ -13,6 +13,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
@@ -117,6 +118,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::session::session_scene().set_ports(&ports);
 	deluge::ui::scenes::arranger::arranger_scene().set_ports(&ports);
 	deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

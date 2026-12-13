@@ -1,6 +1,7 @@
 #include "gui/ui/browser/sample_preview.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
@@ -189,7 +190,7 @@ SamplePreviewer::finish(deluge::storage::LatestSampleLoad<Target>::Outcome outco
 	bool shouldActuallySound = false;
 
 	// Decide if we're actually going to sound it.
-	if (!instrumentClipView.fileBrowserShouldNotPreview) {
+	if (!instrumentClipFileBrowserShouldNotPreview()) {
 		switch (FlashStorage::sampleBrowserPreviewMode) {
 		case PREVIEW_ONLY_WHILE_NOT_PLAYING:
 			if (playbackHandler.playbackState) {

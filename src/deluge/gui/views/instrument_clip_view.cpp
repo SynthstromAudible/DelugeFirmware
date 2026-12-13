@@ -37,6 +37,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/randomize_drums.h"
 #include "gui/views/timeline_view.h"
@@ -3196,7 +3197,7 @@ Drum* InstrumentClipView::getAuditionedDrum(int32_t velocity, int32_t yDisplay, 
 
 			if (currentUIMode == UI_MODE_NONE) {
 				currentUIMode = UI_MODE_ADDING_DRUM_NOTEROW;
-				fileBrowserShouldNotPreview = shiftButtonDown;
+				instrumentClipSetFileBrowserShouldNotPreview(shiftButtonDown);
 
 				drumForNewNoteRow = nullptr; //(Drum*)0xFFFFFFFF;
 				// newDrumOptionSelected = true;
@@ -3375,13 +3376,13 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	if (!doSilentAudition) {
 		// If won't be actually sounding Instrument...
 		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
-			fileBrowserShouldNotPreview = true;
+			instrumentClipSetFileBrowserShouldNotPreview(true);
 
 			doSilentAudition = true;
 		}
 		else {
 			if (!note_edit::silent()) {
-				fileBrowserShouldNotPreview = false;
+				instrumentClipSetFileBrowserShouldNotPreview(false);
 
 				sendAuditionNote(true, yDisplay, velocityToSound, 0);
 

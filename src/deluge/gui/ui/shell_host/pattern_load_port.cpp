@@ -7,6 +7,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "storage/byte_channel.h"
@@ -79,7 +80,7 @@ public:
 	void scrolled() override { patternLoader.scrolled(); }
 	void undo_all() override { patternLoader.undoAll(); }
 	void cancel_preview() override { patternLoader.dropPreview(); }
-	void audition() override { instrumentClipView.patternPreview(); }
+	void audition() override { instrumentClipPatternPreview(); }
 	[[nodiscard]] bool in_flight() const override { return patternLoader.inFlight(); }
 	[[nodiscard]] std::optional<PatternOutcome> take_outcome() override {
 		return std::exchange(outcome_, std::nullopt);

@@ -397,6 +397,10 @@ public:
 	/// @param now_ms The wall clock.
 	/// @return True when the release went to the root; false, doing nothing, when the press did not go live.
 	bool release_live_pad(uint8_t x, uint8_t y, uint32_t now_ms);
+	/// @brief The presses that went live to the root stay held there, and their releases go to whatever takes the input
+	///        then: a screen opened over the root that reads the root's held presses itself (the note-row editor, whose
+	///        audition pads select its row) takes their releases as `main`'s current UI does.
+	void forget_live_pads() { live_pads_ = widgets::core::PadMask{}; }
 	/// @}
 
 	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.

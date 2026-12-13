@@ -20,7 +20,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -699,7 +699,7 @@ currentClipSwitchedOver:
 			changeRootUI(&automation_root_view());
 		}
 		else {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 	}
 
@@ -710,7 +710,7 @@ currentClipSwitchedOver:
 	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
 		automation_reset_shortcut_blinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 		else {
 			changeRootUI(&audioClipView);
@@ -745,7 +745,7 @@ currentClipSwitchedOver:
 			changeRootUI(&automation_root_view());
 		}
 		else {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 	}
 
@@ -760,7 +760,7 @@ currentClipSwitchedOver:
 	if (updateVisually) {
 		UI* currentUI = getCurrentUI();
 
-		if (currentUI == &instrumentClipView) {
+		if (instrumentClipIs(currentUI)) {
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
@@ -829,15 +829,13 @@ currentClipSwitchedOver:
 			ClipMinder* clipMinder = getCurrentUI()->toClipMinder();
 			if (clipMinder) {
 				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					((InstrumentClipMinder*)clipMinder)->setLedStates();
+					instrumentClipMinderSetLedStates(*clipMinder);
 				}
 			}
 			else if (getCurrentUI() == &sessionView) {
 				sessionSetLedStates();
 			}
-			if (auto* timelineView = getCurrentUI()->toTimelineView()) {
-				timelineView->setTripletsLEDState();
-			}
+			refreshTripletsLed(*getCurrentUI());
 		}
 	}
 

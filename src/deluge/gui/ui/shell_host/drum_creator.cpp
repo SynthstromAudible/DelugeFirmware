@@ -22,6 +22,7 @@
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -83,6 +84,8 @@ namespace bind = deluge::ui::scenes::bind;
 
 class HostDrumCreator final : public bind::DrumCreator {
 public:
+	[[nodiscard]] bool may_open() const override { return instrumentClipIs(getCurrentUI()); }
+
 	[[nodiscard]] std::optional<project::KitRowId>
 	next_unused_drum(project::ClipAddress clip, std::optional<project::KitRowId> from, int8_t offset) const override {
 		::InstrumentClip* ic = current_kit_clip(clip);
@@ -188,7 +191,7 @@ public:
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return false;
 		}
-		instrumentClipView.fileBrowserShouldNotPreview = quiet;
+		instrumentClipSetFileBrowserShouldNotPreview(quiet);
 		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
 		views::clip_enter_drum_creator(*row, record);
 		return true;

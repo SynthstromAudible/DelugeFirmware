@@ -49,10 +49,11 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h" // fileBrowserShouldNotPreview
-#include "io/file.hpp"                      // the card swap's unlink + rename
-#include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
-#include "memory/heaps.h"                   // failNextAllocationOfSize
+#include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
+#include "gui/views/instrument_clip_view.h"
+#include "io/file.hpp"            // the card swap's unlink + rename
+#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
+#include "memory/heaps.h"         // failNextAllocationOfSize
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -1691,7 +1692,7 @@ void deluge_scenario_audio_load_ab_begin(void) {
 	// The preview stage must not start a voice: this harness has no audio path driving it, and the
 	// property under test is that a DEFERRED preview is asked for again, which is upstream of
 	// sounding. This is the same flag the UI itself sets to suppress preview audio.
-	instrumentClipView.fileBrowserShouldNotPreview = true;
+	instrumentClipSetFileBrowserShouldNotPreview(true);
 
 	// The state a song load starts from, which is the only state in which the alternate-dir ordering
 	// this compares means anything: the directory MIGHT exist, and nothing has probed it yet.

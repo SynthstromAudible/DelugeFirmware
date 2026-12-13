@@ -303,9 +303,6 @@ public:
 		InstrumentClipMinder::renderOLED(canvas);
 	}
 
-	// Archaic leftover feature that users wouldn't let me get rid of
-	bool fileBrowserShouldNotPreview{};
-
 	/// @brief The selected row's pad row: row 0 before any row is selected.
 	[[nodiscard]] static uint8_t selected_row_y();
 	/// @brief Select pad row @p y of the current clip without auditioning it.

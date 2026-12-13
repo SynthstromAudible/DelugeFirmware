@@ -79,6 +79,13 @@ public:
 	void reset();
 	/// @brief A scroll or zoom slide running, or asked for.
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
+	/// @brief A gold knob turned over the view: the held notes stay held past their release, as legacy's
+	///        `modEncoderAction` begins.
+	void gold_knob_turned();
+	/// @return Whether a tempo encoder turn now is the scene's: a quantize running, or one an audition starts.
+	[[nodiscard]] bool takes_tempo_turn() const;
+	/// @return Whether a tempo encoder press now is the scene's: over an audition it shows quantize-all's hint.
+	[[nodiscard]] bool takes_tempo_press() const;
 	/// @return Whether SESSION is held from rest, the song-button mode legacy reads.
 	[[nodiscard]] bool session_held() const { return state_.session_held; }
 	/// @brief The slide asked for or running ends at once.
@@ -317,6 +324,8 @@ private:
 	InstrumentClipState state_{};
 	timeline::TimelineState timeline_{};
 	widgets::grid::Slides slides_;
+	/// The note cells a presented grid's rows point into, one draw's at a time: 6 KB, too big for a frame's stack.
+	mutable GridCells cells_{};
 	services::QuantizeGesture quantize_;
 	services::ClipControls clip_controls_;
 	services::MidiLearn* learn_ = nullptr;
