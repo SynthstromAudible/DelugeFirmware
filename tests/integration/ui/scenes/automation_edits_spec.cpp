@@ -691,6 +691,22 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			expect(stopped).to_equal(rings_at(row_knob(0)));
 		});
 
+		// #5425's ab545eb43: started where the sound already has the value the lane plays (as the last stop left it),
+		// the editor shows the value playing, not the clip value shown while stopped
+		it("StartingPlaybackShowsTheValuePlaying", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			draw_flat(lpf(), 0, 0);
+			play_for(run, 200);
+			playbackHandler.endPlayback();
+			run.settle();
+			const std::pair<int, int> stopped = rings();
+			play_for(run, 1);
+			run.settle(30); // the automation timer's 25 ms, once due
+			expect(std::pair{stopped, rings()}).to_equal(std::pair{rings_at(0), rings_at(row_knob(0))});
+		});
+
 		it("ReturningFromTheClipViewShowsTheClipValue", _ {
 			RootRun run{K::SYNTH};
 			run.feed(editor());
