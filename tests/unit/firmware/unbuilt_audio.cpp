@@ -45,7 +45,8 @@ int32_t* getInputReadPos(AudioInputChannel /*channel*/) {
 SampleRecorder* getNewRecorder(int32_t /*numChannels*/, AudioRecordingFolder /*folderID*/, AudioInputChannel /*mode*/,
                                bool /*keepFirstReasons*/, bool /*writeLoopPoints*/, int32_t /*buttonPressLatency*/,
                                bool /*shouldNormalize*/, Output* /*outputRecordingFrom*/, RecorderConfig /*config*/) {
-	unbuiltFirmware();
+	// Audio isn't recorded: there's no codec. The firmware takes this as having no memory for a recorder.
+	return nullptr;
 }
 int32_t getNumAudio() {
 	unbuiltFirmware();

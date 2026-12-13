@@ -11,6 +11,7 @@
 #include "firmware_host.h"
 #include "gestures.h"
 #include "gui/ui/browser/browser.h"
+#include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
@@ -52,8 +53,9 @@ struct Stage {
 	bool arrangement = false;
 };
 
+// Whether a view is in front: the root, with nothing opened over it, as the pads and buttons go to what's in front.
 [[nodiscard]] bool showing(const deluge::gui::UI& ui) {
-	return deluge::gui::getRootUI() == &ui;
+	return deluge::gui::getRootUI() == &ui && getCurrentUI() == &ui;
 }
 
 // Gestures of no view: undo and redo, transport, doubling, and the buttons which change view.
@@ -115,6 +117,97 @@ std::vector<Gesture> anywhere(Stage& stage) {
 		         release(button::AFFECT_ENTIRE);
 	         }},
 	};
+}
+
+// Whatever is opened over a view: the menus its select button or a shortcut opens (the sound editor), and what they
+// open in turn, e.g. renaming a drum. Walked as a user walks them: the select encoder turned and pressed, back, the
+// pads (shortcuts to other items), the gold knobs and the other encoders, each going to what's in front.
+ViewGestures menus() {
+	auto turn = [](Pick& pick, Args& a) {
+		a[0] = pick.between(-3, 3);
+		return a[0] != 0;
+	};
+	return {
+	    .name = "menus",
+	    .showing = [] { return getCurrentUI() != deluge::gui::getRootUI(); },
+	    .gestures =
+	        {
+	            {.name = "mTurn",
+	             .arity = 1,
+	             .weight = 6,
+	             .choose = turn,
+	             .make =
+	                 [](const Args& a) {
+		                 getCurrentUI()->selectEncoderAction(a[0]);
+		                 finishAnimations();
+	                 }},
+	            {.name = "mSelect",
+	             .weight = 3,
+	             .make =
+	                 [](const Args&) {
+		                 press(button::SELECT_ENC);
+		                 release(button::SELECT_ENC);
+		                 finishAnimations();
+	                 }},
+	            {.name = "mBack",
+	             .weight = 2,
+	             .make =
+	                 [](const Args&) {
+		                 press(button::BACK);
+		                 release(button::BACK);
+		                 finishAnimations();
+	                 }},
+	            {.name = "mPad",
+	             .arity = 2,
+	             .weight = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight)};
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 getCurrentUI()->padAction(a[0], a[1], 127);
+		                 if (getCurrentUI() != nullptr) {
+			                 getCurrentUI()->padAction(a[0], a[1], 0);
+		                 }
+		                 finishAnimations();
+	                 }},
+	            {.name = "mKnob",
+	             .arity = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(2), pick.direction()};
+		                 return true;
+	                 },
+	             .make = [](const Args& a) { getCurrentUI()->modEncoderAction(a[0], a[1]); }},
+	            {.name = "mHorizontal",
+	             .arity = 1,
+	             .choose = turn,
+	             .make =
+	                 [](const Args& a) {
+		                 getCurrentUI()->horizontalEncoderAction(a[0]);
+		                 finishAnimations();
+	                 }},
+	            {.name = "mVertical",
+	             .arity = 1,
+	             .choose = turn,
+	             .make =
+	                 [](const Args& a) {
+		                 getCurrentUI()->verticalEncoderAction(a[0], false);
+		                 finishAnimations();
+	                 }},
+	        },
+	};
+}
+
+// Back out of any menus left open, as a user would, before a scenario takes its world down.
+void closeMenus() {
+	for (int32_t i = 0; i < 16 && getCurrentUI() != deluge::gui::getRootUI(); ++i) {
+		press(button::BACK);
+		release(button::BACK);
+		finishAnimations();
+	}
 }
 
 // The automation editor's gestures.
@@ -204,6 +297,30 @@ ViewGestures clipView(Stage& stage) {
 	    .showing = [] { return showing(instrumentClipView); },
 	    .gestures =
 	        {
+	            // Into the menus: the select button opens the clip's sound's (or drum's) menu, and shift and a pad its
+	            // item under the pad.
+	            {.name = "cvMenu",
+	             .make =
+	                 [](const Args&) {
+		                 press(button::SELECT_ENC);
+		                 release(button::SELECT_ENC);
+		                 finishAnimations();
+	                 }},
+	            {.name = "cvShortcut",
+	             .arity = 2,
+	             .choose =
+	                 [](Pick& pick, Args& a) {
+		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight)};
+		                 return true;
+	                 },
+	             .make =
+	                 [](const Args& a) {
+		                 press(button::SHIFT);
+		                 instrumentClipView.padAction(a[0], a[1], 127);
+		                 instrumentClipView.padAction(a[0], a[1], 0);
+		                 release(button::SHIFT);
+		                 finishAnimations();
+	                 }},
 	            {.name = "cvNote",
 	             .arity = 2,
 	             .weight = 2,
@@ -403,6 +520,7 @@ public:
 		clear_.emplace(FlashStorage::automationClear, clear != 0);
 		open(length);
 
+		sequence.addView(menus());
 		sequence.addView(automationEditor());
 		sequence.addView(clipView(stage_));
 		for (Gesture& gesture : anywhere(stage_)) {
@@ -424,6 +542,7 @@ public:
 		sequence.setState([this] { return state(); });
 	}
 	~AutomationScenario() override {
+		closeMenus();
 		if (showing(instrumentClipView)) {
 			press(button::CLIP_VIEW);
 			release(button::CLIP_VIEW);
@@ -754,6 +873,7 @@ public:
 		deluge::gui::setRootUILowLevel(&arrangerView);
 		arrangerView.opened();
 
+		sequence.addView(menus());
 		sequence.addView(arranger());
 		sequence.addView(clipView(stage_));
 		for (Gesture& gesture : anywhere(stage_)) {
@@ -776,6 +896,7 @@ public:
 		sequence.setState([this] { return state(); });
 	}
 	~ArrangerScenario() override {
+		closeMenus();
 		stage_.playback.reset();
 		if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
 			delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);

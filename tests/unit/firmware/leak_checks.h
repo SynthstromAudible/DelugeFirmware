@@ -3,6 +3,7 @@
 #include "CppUTest/TestFailure.h"
 #include "CppUTest/TestPlugin.h"
 #include "CppUTest/TestResult.h"
+#include "gui/ui/menus.h"
 #include "mocks/memory.h"
 #include "processing/engines/audio_engine.h"
 #include <cstdio>
@@ -29,6 +30,9 @@ public:
 			                                  + StringFrom(static_cast<long>(AudioEngine::sounds.size()))));
 		}
 		decltype(AudioEngine::sounds)().swap(AudioEngine::sounds);
+		// The patch cable menu keeps its list of cables' names once it has shown them, cleared but not freed as the
+		// sound editor exits (SoundEditor::exitCompletely()): release it too.
+		decltype(deluge::gui::patchCablesMenu.options)().swap(deluge::gui::patchCablesMenu.options);
 		parameter_test::resetAllocator();
 		size_t after = parameter_test::liveAllocations();
 		result.countCheck();
@@ -45,7 +49,8 @@ private:
 
 // Sets what the firmware's start-up sets before anything runs (deluge.cpp, which isn't built), for a runner to call
 // first: each parameter's range and neutral value, which the patcher renders from, a device's settings as blank flash
-// leaves them (FlashStorage::readSettings()), and the community features' defaults.
+// leaves them (FlashStorage::readSettings()), and the community features' defaults. It also makes what the firmware
+// makes once, on first use, and keeps: the DX7 engine.
 void startAsTheFirmwareDoes();
 
 // The firmware never exits, so its global objects are never destroyed on the device, and some of their destructors

@@ -2,6 +2,7 @@
 // the test to read and fails on anything else, the C entry to the parameter tests' allocator, and the failure a
 // stand-in for unbuilt firmware reports (unbuilt.h).
 #include "CppUTest/TestHarness.h"
+#include "dsp/dx/engine.h"
 #include "firmware_host.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
@@ -49,7 +50,8 @@ public:
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		display = this;
 	}
-	size_t getNumBrowserAndMenuLines() override { unexpectedDisplay("getNumBrowserAndMenuLines"); }
+	// As the OLED (hid/display/oled.h), for the menus.
+	size_t getNumBrowserAndMenuLines() override { return 3; }
 	void displayPopup(char const* newText, int8_t /*numFlashes*/, bool /*alignRight*/, uint8_t /*drawDot*/,
 	                  int32_t /*blinkSpeed*/, PopupType type) override {
 		show(newText, type);
@@ -58,9 +60,10 @@ public:
 	void popupTextTemporary(char const* text, PopupType type) override { show(text, type); }
 	void cancelPopup() override { popup.reset(); }
 	void freezeWithError(char const* text) override { unexpectedDisplay(text); }
-	bool isLayerCurrentlyOnTop(NumericLayer* /*layer*/) override { unexpectedDisplay("isLayerCurrentlyOnTop"); }
+	bool isLayerCurrentlyOnTop(NumericLayer* /*layer*/) override { return !popup.has_value(); }
 	void displayError(Error error) override { shown = error; }
-	void removeWorkingAnimation() override { unexpectedDisplay("removeWorkingAnimation"); }
+	// The card isn't built, so nothing waits on it, but a menu may take down an animation that isn't showing.
+	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {
 		unexpectedDisplay("displayLoadingAnimationText");
 	}
@@ -93,6 +96,9 @@ void firmware_host::startAsTheFirmwareDoes() {
 	functionsInit();
 	FlashStorage::resetSettings();
 	runtimeFeatureSettings.init();
+	// The DX7 engine, which the firmware makes the first time a sound uses it and keeps (getDxEngine()): made here,
+	// so the test which first turns an oscillator into a DX7 doesn't count it as a leak.
+	getDxEngine();
 }
 
 Error& firmware_host::shownError() {

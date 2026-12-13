@@ -31,6 +31,7 @@ set_tests_properties(InstrumentTests PROPERTIES LABELS "instruments" TIMEOUT 60)
 if (DELUGE_FUZZ)
   add_executable(GestureFuzzer
     gesture_fuzzer.cpp
+    fuzz_symbolizer.cpp
     automation_editor.cpp
     gesture_tests.cpp
     song_files.cpp)
@@ -46,7 +47,7 @@ if (DELUGE_FUZZ)
   set_target_properties(GestureFuzzer PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 
   # A parameter's automation edited straight through its model stack (FUZZING.md).
-  add_executable(ModelStackFuzzer model_stack_fuzzer.cpp automation_editor.cpp song_files.cpp)
+  add_executable(ModelStackFuzzer model_stack_fuzzer.cpp fuzz_symbolizer.cpp automation_editor.cpp song_files.cpp)
   target_compile_options(ModelStackFuzzer PRIVATE -ffunction-sections -fdata-sections)
   target_compile_definitions(ModelStackFuzzer PRIVATE RECORDED_DIR="${CMAKE_CURRENT_LIST_DIR}/recorded")
   if (DELUGE_FUZZ_RUNTIME)

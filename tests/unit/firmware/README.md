@@ -29,11 +29,15 @@ such as macOS. CTest runs both binaries with the other tests.
   nothing to render, no gate is scheduled and no voice starts, a note waiting for a render to start it in. What's
   sent to hardware with nothing on the other end goes nowhere: what the display and the serial ports send, and what
   the CV outputs' DAC and the output pins are given. The timers don't run, so the scheduler's clock and the timers'
-  registers read 0. Anything else fails the test which calls it, naming the function (`unbuilt.h`).
+  registers read 0. With no codec, no audio recorder is made, which the firmware takes as no memory for one; with no
+  USB host, nothing records its tracks. The allocator's entries the firmware calls directly (`allocMaxSpeed()`,
+  `allocLowSpeed()`) go to the stand-in allocator. Anything else fails the test which calls it, naming the function
+  (`unbuilt.h`).
 - **Start-up.** Each runner first sets what the firmware's start-up sets before anything runs
   (`firmware_host::startAsTheFirmwareDoes()`): each parameter's range and neutral value, which the patcher renders
   from (`functionsInit()`), a device's settings as blank flash leaves them (`FlashStorage::resetSettings()`), and the
-  community features' defaults.
+  community features' defaults. It also makes the DX7 engine, which the firmware makes on first use and keeps, so a
+  test which first uses it doesn't count it as a leak.
 - **The display.** `host_services.cpp` points the firmware's `display` at the tests' own, as start-up points it at
   the OLED or seven-segment display: it keeps an error, or a popup and its text, for the test to read and fails on
   anything else shown. Like the OLED, it chooses English, so the firmware's strings can be read.

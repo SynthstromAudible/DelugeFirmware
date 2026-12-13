@@ -47,6 +47,13 @@ set(DELUGE_FUZZ_RUNTIME "" CACHE FILEPATH "libFuzzer built for the tests' 32-bit
 if (DELUGE_FUZZ AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "DELUGE_FUZZ needs clang")
 endif ()
+# The fuzzers look for what a test build for the device stops on: a release build's (NDEBUG), with the development
+# checks (ALPHA_OR_BETA_VERSION) but not the debug build's node order checks (ENABLE_SEQUENTIALITY_TESTS), which would
+# stop a run on what the device doesn't check. DELUGE_FUZZ_DEBUG_CHECKS keeps them.
+option(DELUGE_FUZZ_DEBUG_CHECKS "Fuzz with the firmware's debug build checks" OFF)
+if (DELUGE_FUZZ AND NOT DELUGE_FUZZ_DEBUG_CHECKS)
+    add_compile_definitions(NDEBUG)
+endif ()
 #needs to support -m32 since the memory tests assume a 32 bit architecture
 if (UNIX AND NOT APPLE)
     add_compile_options(-m32 -Og -ggdb3)

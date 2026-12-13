@@ -85,6 +85,10 @@ The firmware is built with gcc, so a few things are set for clang:
 - `-ftrivial-auto-var-init=zero` in the fuzz build, so that locals start at zero (see "Clang isn't the firmware's
   compiler").
 
+The fuzz build is a release build (`NDEBUG`) with the development checks on, as a test build for the device is. So it
+stops where such a build freezes, but not on the debug build's node order checks (E117, E378, E433), which the device
+doesn't make. Configure with `-DDELUGE_FUZZ_DEBUG_CHECKS=ON` to fuzz with them.
+
 ## Running
 
 ```sh
@@ -126,3 +130,25 @@ with E380. The gcc build passes the same sequence.
 
 The fuzz build sets `-ftrivial-auto-var-init=zero` so that the fuzzers find what the device can do, not what clang
 makes of undefined behaviour. So before reporting a finding, replay its gesture file with the gcc build.
+
+## Coverage
+
+`fuzz_coverage.py` says how much of the firmware a corpus reaches, and where it doesn't, which is where a new gesture,
+scenario or fuzzer would find most:
+
+```sh
+tests/unit/instruments/fuzz_coverage.py build-fuzz/unit/instruments/GestureFuzzer corpus \
+    --symbolizer llvm-symbolizer-19 --depth 3
+tests/unit/instruments/fuzz_coverage.py build-fuzz/unit/instruments/GestureFuzzer corpus \
+    --symbolizer llvm-symbolizer-19 --uncovered src/deluge/gui/menu_item
+```
+
+It runs the fuzzer once over the corpus with `-print_coverage=1` and prints, for each directory of `src/deluge`, the
+functions reached of those built and the edges reached in them; `--uncovered DIR` lists that directory's functions no
+input reached, most edges first, and `--json OUT` writes every function's counts, to compare two runs. Under
+qemu-user, pass the emulator with `--runner`. libFuzzer describes an address only through a sanitizer's runtime,
+which the fuzzers don't have: `fuzz_symbolizer.cpp` describes each address as itself, less where the fuzzer is
+loaded, and the script looks it up in the fuzzer's debug information.
+
+Edges in code the host doesn't run (the audio engine and the voices, which render nothing without a codec; the SD
+card's files) stay at zero whatever the corpus.
