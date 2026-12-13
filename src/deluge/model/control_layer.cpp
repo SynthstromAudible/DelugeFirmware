@@ -52,12 +52,12 @@ using project::ParamSpace;
 	return nullptr;
 }
 
-/// @brief Whether a control's edit of @p clip records automation now, as legacy's `recordsAutomation` asks: the clock
-/// runs past its count-in, recording, and @p clip is armed and playing.
-bool records_automation(const ::Clip& clip) {
+/// @brief Whether a control's edit on @p timeline records automation now, as #5425's `recordsAutomation` asks: the
+/// clock runs past its count-in, recording, and @p timeline (a clip, or the song for its own set) is armed and playing.
+bool records_automation(const ::TimelineCounter& timeline) {
 	return playbackHandler.isEitherClockActive() && playbackHandler.ticksLeftInCountIn == 0
-	       && playbackHandler.recording != RecordingMode::OFF && clip.armedForRecording
-	       && clip.isPlayingAutomationNow();
+	       && playbackHandler.recording != RecordingMode::OFF && timeline.armedForRecording
+	       && timeline.isPlayingAutomationNow();
 }
 
 /// @brief Whether @p address is the stutter rate of an owner whose quantized stutter runs now: its rate is a clip's
@@ -79,8 +79,11 @@ ControlLayer control_layer(::Song& song, const ParamAddress& address, const Cont
 		return ControlLayer::Region;
 	}
 	::Clip* const clip = clip_of(song, address);
+	const ::TimelineCounter* const timeline =
+	    clip != nullptr ? static_cast<const ::TimelineCounter*>(clip)
+	                    : (address.owner.kind == project::OwnerId::Kind::SONG ? &song : nullptr);
 	if (address.space == ParamSpace::EXPRESSION || address.space == ParamSpace::ARP || context.note_lock
-	    || context.performance || (clip != nullptr && records_automation(*clip))) {
+	    || context.performance || (timeline != nullptr && records_automation(*timeline))) {
 		return ControlLayer::Live;
 	}
 	if (clip != nullptr && project::track_link(song.project, address.owner) && !quantized_stutter_rate(song, address)) {

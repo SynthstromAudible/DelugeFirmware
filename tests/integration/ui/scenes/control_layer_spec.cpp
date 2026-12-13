@@ -159,6 +159,28 @@ describe control_layer("the layer a control edits", ${
 		spec::make_current(nullptr);
 	});
 
+	// #5425 asks the song's timeline too (ParamCollection::recordsAutomation): an arrangement recording records a song
+	// param's turn into the arranger's automation, not into its clip value.
+	it("the song's set is Live while the arrangement records", _ {
+		Loaded loaded = load({lpf(0x20000000)});
+		if (loaded.clips.empty()) {
+			return;
+		}
+		const project::ParamAddress volume{.owner = project::OwnerId::song(),
+		                                   .space = project::ParamSpace::ENGINE,
+		                                   .id = deluge::host::chains::param::kVolume};
+		const Transport saved;
+		const bool armed = loaded.song->armedForRecording;
+		loaded.song->armedForRecording = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		expect(layer(*loaded.song, volume)).to_equal(ControlLayer::Live);
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(layer(*loaded.song, volume)).to_equal(ControlLayer::ClipValue);
+		loaded.song->armedForRecording = armed;
+		spec::make_current(nullptr);
+	});
+
 	it("an owner's set of no clip is ClipValue even linked", _ {
 		Loaded loaded = load({lpf(0x20000000)});
 		if (loaded.clips.empty()) {

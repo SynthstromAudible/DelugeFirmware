@@ -7,6 +7,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -993,6 +994,27 @@ describe layered_editing("Layered editing", ${
 			deluge::modulation::commitRecording(song);
 			expect(offsets_of(song, lpf).empty()).to_equal(false);
 			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
+		// #5425's recordsAutomation asks the song's timeline for its own set: an arrangement recording records a song
+		// param's turn, which leaves its clip value where it was
+		it("a song param turned while the arrangement records leaves its clip value", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			const project::ParamAddress volume{.owner = project::OwnerId::song(),
+			                                   .space = project::ParamSpace::ENGINE,
+			                                   .id = deluge::host::chains::param::kVolume};
+			const std::optional<int64_t> before = clip_value_of(song, volume);
+			const Transport saved;
+			Transport::play();
+			playbackHandler.recording = RecordingMode::ARRANGEMENT;
+			expect(turn(volume, 0x30000000)).to_equal(true);
+			expect(clip_value_of(song, volume)).to_equal(before);
 			spec::make_current(nullptr);
 		});
 
