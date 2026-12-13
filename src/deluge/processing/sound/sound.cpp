@@ -291,6 +291,9 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 	paramManager->getPatchCableSet()->patchCables[0].setup(
 	    PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	    getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue));
+	// Its amount is in the old maths, so it sounds the same if the default polarity is unipolar
+	paramManager->getPatchCableSet()->markUnipolarAsLegacy(0);
+	paramManager->getPatchCableSet()->convertLegacyUnipolarCables(*paramManager, kMaxSequenceLength);
 
 	doneReadingFromFile();
 }
@@ -314,6 +317,7 @@ void Sound::setupAsNewSynth(ParamManager* paramManager) {
 	patchCableSet->numPatchCables = 1;
 	patchCableSet->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	                                    getParamFromUserValue(params::PATCH_CABLE, kNewSynthVelocityCable));
+	patchCableSet->markUnipolarAsLegacy(0); // converted along with the expression cables
 	setupDefaultExpressionPatching(paramManager);
 
 	doneReadingFromFile();
@@ -334,14 +338,18 @@ void Sound::possiblySetupDefaultExpressionPatching(ParamManager* paramManager) {
 
 void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
+	int32_t firstNewCable = patchCableSet->numPatchCables;
 	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
 			display->displayError(Error::TOO_MANY_PATCH_CABLES);
-			return;
+			break;
 		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
 		    source, p, getParamFromUserValue(params::PATCH_CABLE, userAmount));
 	}
+	// The amounts are in the old maths: pressure to volume at 33 sounds the same as it always has at the default level
+	patchCableSet->markUnipolarAsLegacy(firstNewCable);
+	patchCableSet->convertLegacyUnipolarCables(*paramManager, kMaxSequenceLength);
 }
 
 void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
@@ -3664,6 +3672,8 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 			compensateVolumeForResonance(modelStack->addParamManager(&paramManager));
 		}
 
+		// Before the default cables: their amounts are converted as they're added
+		paramManager.getPatchCableSet()->convertLegacyUnipolarCables(paramManager, readAutomationUpToPos);
 		possiblySetupDefaultExpressionPatching(&paramManager);
 
 		// And, we file it with the Song

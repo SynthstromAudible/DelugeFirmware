@@ -25,15 +25,19 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/patch/unipolar_cable.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "storage/storage_manager.h"
 #include "util/algorithm/quick_sorter.h"
+#include "util/containers.h"
 #include "util/misc.h"
+#include <cmath>
 #include <string.h>
 
 namespace params = deluge::modulation::params;
+namespace unipolar = deluge::modulation::unipolar;
 
 void flagCable(uint32_t* flags, int32_t c) {
 	int32_t idx;
@@ -514,6 +518,97 @@ bool PatchCableSet::patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings 
 	}
 	return (((Sound*)modelStack->modControllable)->maySourcePatchToParam(s, p, modelStack->paramManager)
 	        == PatchCableAcceptance::ALLOWED);
+}
+
+namespace {
+bool isLinearParam(int32_t p) {
+	return p < params::FIRST_LOCAL__HYBRID || (p >= params::FIRST_GLOBAL && p < params::FIRST_GLOBAL_HYBRID);
+}
+
+bool hasSquaredCableAmount(int32_t p) {
+	switch (p) {
+	case params::LOCAL_PITCH_ADJUST:
+	case params::LOCAL_OSC_A_PITCH_ADJUST:
+	case params::LOCAL_OSC_B_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
+	case params::GLOBAL_DELAY_RATE:
+		return true; // see getModifiedPatchCableAmount()
+	default:
+		return false;
+	}
+}
+
+void copyNodes(AutoParam& param, deluge::vector<unipolar::Node>& out) {
+	out.clear();
+	for (int32_t i = 0; i < param.nodes.getNumElements(); i++) {
+		ParamNode* node = param.nodes.getElement(i);
+		out.push_back({node->pos, node->value, node->interpolated});
+	}
+}
+} // namespace
+
+void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {
+	for (int32_t c = firstCable; c < numPatchCables; c++) {
+		if (patchCables[c].polarity == Polarity::UNIPOLAR) {
+			patchCables[c].polarity = Polarity::UNIPOLAR_LEGACY;
+		}
+	}
+}
+
+void PatchCableSet::convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength) {
+	if (effectiveLength <= 0) {
+		effectiveLength = kMaxSequenceLength;
+	}
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable& cable = patchCables[c];
+		if (cable.polarity != Polarity::UNIPOLAR_LEGACY) {
+			continue;
+		}
+		cable.polarity = Polarity::UNIPOLAR;
+
+		// Cables controlling another cable's depth keep their maths, and X and Y ignore polarity
+		if (!cable.destinationParamDescriptor.isJustAParam() || !cable.isAdditiveUnipolar()) {
+			continue;
+		}
+		int32_t p = cable.destinationParamDescriptor.getJustTheParam();
+		int32_t range = paramRanges[p];
+		AutoParam& amount = cable.param;
+
+		if (!isLinearParam(p)) {
+			bool doubled = p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX;
+			double factor = unipolar::legacyExpFactor(range, doubled, hasSquaredCableAmount(p));
+			auto scale = [&](int32_t value) { return static_cast<int32_t>(std::lround(value * factor)); };
+			amount.setCurrentValueBasicForSetup(scale(amount.getCurrentValue()));
+			for (int32_t i = 0; i < amount.nodes.getNumElements(); i++) {
+				ParamNode* node = amount.nodes.getElement(i);
+				node->value = scale(node->value);
+			}
+			continue;
+		}
+
+		AutoParam& knob = paramManager.getPatchedParamSet()->params[p];
+		if (!knob.isAutomated() && !amount.isAutomated()) {
+			amount.setCurrentValueBasicForSetup(
+			    unipolar::legacyLinearAmount(amount.getCurrentValue(), knob.getCurrentValue(), range));
+			continue;
+		}
+
+		// The new amount follows the knob, so it gets automation wherever either has nodes
+		deluge::vector<unipolar::Node> knobNodes;
+		deluge::vector<unipolar::Node> amountNodes;
+		copyNodes(knob, knobNodes);
+		copyNodes(amount, amountNodes);
+		int32_t knobConst = knob.getCurrentValue();
+		int32_t amountConst = amount.getCurrentValue();
+		amount.deleteAutomationBasicForSetup();
+		unipolar::remapLegacyLinearAutomation(
+		    knobNodes, knobConst, amountNodes, amountConst, range, effectiveLength,
+		    [&](int32_t pos, int32_t value, bool interpolated) { amount.setNodeAtPos(pos, value, interpolated); });
+		amount.setCurrentValueBasicForSetup(
+		    unipolar::legacyLinearAmount(unipolar::valueAt(amountNodes, amountConst, 0, effectiveLength),
+		                                 unipolar::valueAt(knobNodes, knobConst, 0, effectiveLength), range));
+	}
 }
 
 int32_t PatchCableSet::getModifiedPatchCableAmount(int32_t c, int32_t p) {

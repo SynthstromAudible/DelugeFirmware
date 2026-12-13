@@ -2771,6 +2771,7 @@ createNewParamManager:
 				}
 			}
 			Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos);
+			paramManager.getPatchCableSet()->convertLegacyUnipolarCables(paramManager, readAutomationUpToPos);
 		}
 
 		else if (!strcmp(tagName, "kitParams")) {
