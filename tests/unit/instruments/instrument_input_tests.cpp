@@ -1860,3 +1860,68 @@ TEST(InstrumentInputTests, TheSaveButtonLeavesAClipTheGridIsEntering) {
 	      || view.activeModControllableModelStack.getTimelineCounterAllowNull() == currentSong);
 	sessionView.modEncoderAction(0, -1);
 }
+
+namespace {
+// A drum's menu, opened with select after AFFECT ENTIRE is turned off, edits the drum. A pad pressed in the clip view
+// while AFFECT ENTIRE was on left the sound editor set up for the kit (SoundEditor::potentialShortcutPadAction()), and
+// select, in the clip view or the automation editor, then opened the drum's menu on the kit's parameters with no
+// sound: entering its master menu froze (E411).
+void checkTheDrumsMenuOpenedAfterAffectEntireIsTurnedOff(RootUI& select_in) {
+	Instruments world;
+	world.song->setCurrentClip(world.kit_clip);
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = true;
+	int32_t drum_row = 0;
+	world.kit_clip->getNoteRowForDrum(world.drum, &drum_row);
+	world.kit_clip->yScroll = drum_row; // the drum's row at the bottom
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.kit_clip);
+	const uint32_t horizontal_menus = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
+	struct Leave {
+		Instruments& world;
+		uint32_t horizontal_menus;
+		~Leave() {
+			for (int32_t i = 0; i < 8 && getCurrentUI() == &soundEditor; ++i) {
+				Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+				Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+			}
+			runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, horizontal_menus);
+			view.setActiveModControllableTimelineCounter(nullptr);
+			world.song->setCurrentClip(nullptr);
+			firmware_host::showNoUI();
+		}
+	} leave{world, horizontal_menus};
+	auto press = [](deluge::hid::Button b) {
+		Buttons::buttonAction(b, true, false);
+		Buttons::buttonAction(b, false, false);
+	};
+
+	// A note's pad tapped with AFFECT ENTIRE on, then AFFECT ENTIRE turned off and the menu opened, in the clip view or
+	// after going on to the automation editor.
+	instrumentClipView.padAction(3, 0, 127);
+	instrumentClipView.padAction(3, 0, 0);
+	POINTERS_EQUAL(static_cast<Drum*>(world.drum), world.kit->selectedDrum);
+	deluge::gui::setRootUILowLevel(&select_in);
+	press(deluge::hid::button::AFFECT_ENTIRE);
+	CHECK_FALSE(world.kit_clip->affectEntire);
+	press(deluge::hid::button::SELECT_ENC);
+	CHECK(getCurrentUI() == &soundEditor);
+	POINTERS_EQUAL(world.drum, soundEditor.currentSound);
+	POINTERS_EQUAL(world.drum, soundEditor.currentModControllable);
+	POINTERS_EQUAL(&world.kit_clip->getNoteRowForDrum(world.drum)->paramManager, soundEditor.currentParamManager);
+
+	// Its master menu, the second item, entered.
+	soundEditor.selectEncoderAction(1);
+	press(deluge::hid::button::SELECT_ENC);
+	CHECK(getCurrentUI() == &soundEditor);
+}
+} // namespace
+
+TEST(InstrumentInputTests, ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum) {
+	checkTheDrumsMenuOpenedAfterAffectEntireIsTurnedOff(instrumentClipView);
+}
+
+TEST(InstrumentInputTests, ADrumsMenuOpenedInTheAutomationEditorAfterAffectEntireIsTurnedOffEditsTheDrum) {
+	checkTheDrumsMenuOpenedAfterAffectEntireIsTurnedOff(automationView);
+}
