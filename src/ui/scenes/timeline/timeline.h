@@ -78,6 +78,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 
 namespace deluge::ui::widgets::grid {
@@ -273,6 +274,16 @@ struct TimelineState {
 	/// @brief The same, from this state's own scroll and zoom.
 	/// @param square Pad column.
 	[[nodiscard]] bool square_defined(int32_t square) const;
+
+	/// @brief The main columns that show past a length of @p length ticks: from the one after the column holding its
+	///        last tick (`Clip::drawUndefinedArea`'s grey, from this state's own scroll and zoom).
+	[[nodiscard]] std::bitset<gfx::grid::kDelugeGrid.main_cols> columns_past(uint32_t length) const;
+	/// @brief The scroll a clip of @p length ticks shows at in the session's rows: this state's scroll, held within the
+	///        clip's last screenful (`sessionClipLocalScroll`).
+	[[nodiscard]] int32_t clip_local_scroll(uint32_t length) const;
+	/// @brief `columns_past(length)`, and in the triplets view every column that holds no time: the columns a clip of
+	///        @p length ticks draws grey.
+	[[nodiscard]] std::bitset<gfx::grid::kDelugeGrid.main_cols> undefined_columns(uint32_t length) const;
 
 	/// @brief `ClipView::getLengthChopAmount` (`clip_view.cpp`).
 	/// @param square The column whose *preceding* square's width is wanted.

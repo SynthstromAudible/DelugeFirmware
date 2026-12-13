@@ -17,10 +17,13 @@
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/views/grid/row_composite.h"
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/rows.h"
 
@@ -167,6 +170,51 @@ constexpr std::array kWindows{
 constexpr std::array kSongs{ic::SongKind::SYNTH, ic::SongKind::KIT, ic::SongKind::MIDI, ic::SongKind::SCALE_ACCIDENTALS,
                             ic::SongKind::KIT_SIXTEEN_ROWS};
 
+/// @brief @p pads and @p occupancy as the frozen row drawing writes a row: the sixteen main columns, then two empty
+///        sidebar columns.
+std::string composite_text(std::string_view label, const deluge::ui::views::grid::RowComposite& c) {
+	std::string colours;
+	std::string occupied;
+	for (int32_t x = 0; x < kMainCols + 2; ++x) {
+		const RGB pad = x < kMainCols ? c.pads()[x] : RGB{};
+		const uint8_t occupancy = x < kMainCols ? c.occupancy()[x] : uint8_t{0};
+		colours += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", pad.r, pad.g, pad.b);
+		occupied += std::format("{}{:02x}", x == 0 ? "" : " ", occupancy);
+	}
+	return std::format("{}: {}\n{} occupancy: {}\n", label, colours, label, occupied);
+}
+
+/// @brief The frozen row drawing's text (`render_rows_*`), from the port: a row with notes at ticks 0, 24 and 30,
+///        twelve long, its cells at @p zoom (triplets at @p triplets_level when not 0) composited, then the clip's
+///        undefined columns greyed into a clear row.
+std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
+	ne::Rig rig{ne::SongKind::SYNTH};
+	auto& clip = current_clip();
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
+	ModelStackWithNoteRow* with_row = clip.getNoteRowOnScreen(ne::kNoteRows[0], stack);
+	NoteRow& row = *with_row->getNoteRow();
+	row.notes.clear();
+	for (const int32_t pos : {0, 24, 30}) {
+		(void)row.attemptNoteAdd(pos, 12, 100, project::kProbabilityValueCount, project::Iterance{},
+		                         std::to_underlying(project::FillMode::OFF), with_row);
+	}
+	constexpr RGB kColour{200, 40, 120};
+	const uint32_t length = static_cast<uint32_t>(clip.loopLength());
+	deluge::ui::scenes::timeline::TimelineState at{};
+	at.x_zoom = zoom;
+	at.triplets_on = triplets_level != 0;
+	at.triplets_level = triplets_level;
+	const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(clip, row);
+	std::vector<widgets::NoteCell> cells = note_cells(*address, at.square_edges(), true);
+	deluge::ui::views::grid::RowComposite drawn;
+	drawn.add({.colour = kColour, .tail_colour = kColour.forTail(), .blur_colour = kColour.forBlur(), .notes = cells});
+	deluge::ui::views::grid::RowComposite grey;
+	grey.grey(at.undefined_columns(length));
+	return std::format("length={} zoom={} triplets={}\n", length, zoom, triplets_level) + composite_text("row", drawn)
+	       + composite_text("undefined area", grey);
+}
+
 } // namespace
 
 // clang-format off
@@ -295,6 +343,18 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 			icl::with_transition_case(tc, [&](InstrumentClip& clip) {
 				expect(icl::scene_transition_text(clip)).to_equal(want->front().model, tc.name);
 			});
+		}
+	});
+
+	it("composites a row's cells and greys the clip's undefined columns as legacy's frozen row drawing", _ {
+		for (const auto& [zoom, level] : {std::pair{24U, 0U}, std::pair{8U, 16U}}) {
+			const std::string file =
+			    level == 0 ? std::format("render_rows_zoom_{}", zoom) : std::format("render_rows_zoom_{}_triplets_{}", zoom, level);
+			const std::optional<std::vector<diff::Frame>> want = icl::frozen(file + ".txt");
+			expect(want.has_value()).to_be_true(file + " is frozen");
+			if (want) {
+				expect(composite_render_text(zoom, level)).to_equal(want->front().model, file);
+			}
 		}
 	});
 

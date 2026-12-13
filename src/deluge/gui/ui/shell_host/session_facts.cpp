@@ -9,12 +9,15 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "gui/waveform/waveform_renderer.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/sample/sample.h"
+#include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
@@ -78,6 +81,7 @@ SessionClipFact fact_of(::Clip& clip) {
 	    .recording = clip.getCurrentlyRecordingLinearly(),
 	    .overdub_clone = audio && static_cast<AudioClip&>(clip).overdubsShouldCloneOutput,
 	    .pending_overdub = clip.isPendingOverdub,
+	    .loop_length = static_cast<uint32_t>(clip.loopLength()),
 	    .has_mute_command = clip.muteMIDICommand.containsSomething(),
 	    .input_learned = learnable && static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
 	    .output_hue = clip.output->colour,
@@ -153,17 +157,29 @@ public:
 			out.pads.fill({.r = 30, .g = 0, .b = 0});
 			return out;
 		}
-		RGB image[kDisplayWidth + kSideBarWidth]{};
-		uint8_t occupancy[kDisplayWidth + kSideBarWidth]{};
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(clip);
+		if (clip->type != ClipType::AUDIO) {
+			return out; // an instrument clip's row is drawn from its notes (`ClipRowFacts::clip_row_cells`)
+		}
+		auto* const audio = static_cast<::AudioClip*>(clip);
+		RGB image[kDisplayWidth]{};
 		const auto& view = currentSong->persistentView;
 		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
-		// Any view taking triplets draws the row as the session did: the scroll and zoom are passed in.
-		out.complete = clip->renderAsSingleRow(stack, &instrumentClipView,
-		                                       sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom), zoom,
-		                                       image, occupancy, true);
-		std::ranges::transform(std::span{image}.first(kDisplayWidth), out.pads.begin(), pad_colour);
+		const int32_t scroll = sessionClipLocalScroll(clip, view.xScroll[NAVIGATION_CLIP], zoom);
+		// The sample being recorded while a recording runs (none once it is aborted or full), else the clip's
+		::Sample* const sample = audio->recorder != nullptr ? (audio->recorder->status == RecorderStatus::ABORTED
+		                                                               || audio->recorder->reachedMaxFileSize
+		                                                           ? nullptr
+		                                                           : audio->recorder->sample)
+		                                                    : static_cast<::Sample*>(audio->sampleHolder.audioFile);
+		if (sample != nullptr) {
+			int64_t scroll_samples = 0;
+			int64_t zoom_samples = 0;
+			audio->getScrollAndZoomInSamples(scroll, static_cast<int32_t>(zoom), &scroll_samples, &zoom_samples);
+			out.complete = waveformRenderer.renderAsSingleRow(
+			    sample, scroll_samples, zoom_samples, image, audio->recorder, audio->getColour(),
+			    audio->sampleControls.isCurrentlyReversed(), 0, kDisplayWidth);
+		}
+		std::ranges::transform(image, out.pads.begin(), pad_colour);
 		return out;
 	}
 

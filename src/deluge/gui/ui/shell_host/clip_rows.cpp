@@ -127,6 +127,63 @@ bool non_default_params(Note& note) {
 	       || note.getFill() != std::to_underlying(project::FillMode::OFF);
 }
 
+/// @brief The notes that decide @p row's columns between @p edges, within a loop of @p loop ticks.
+bind::RowCells cells_over(::NoteRow& row, const bind::SquareEdges& edges, int32_t loop) {
+	bind::RowCells out;
+	if (row.notes.empty()) {
+		return out;
+	}
+	constexpr int32_t kCols = static_cast<int32_t>(bind::kClipRowColumns);
+	// The note each column is decided by: the last one starting before the column's end.
+	std::array<int32_t, kCols> search{};
+	std::copy(edges.begin() + 1, edges.end(), search.begin());
+	row.notes.searchMultiple(search.data(), kCols);
+	const Note* current = nullptr;
+	for (int32_t x = 0; x < kCols; ++x) {
+		const auto [decided, note] = decide(row, search[x], edges[x], loop);
+		if (decided == Decided::HEAD || decided == Decided::WITHIN) {
+			out.push_back({.start_col = static_cast<int16_t>(x),
+			               .len_cols = 1,
+			               .velocity = static_cast<uint8_t>(note->getVelocity()),
+			               .starts_within = decided == Decided::WITHIN,
+			               .fill = static_cast<project::FillMode>(note->getFill()),
+			               .non_default = non_default_params(*note)});
+			current = note;
+		}
+		else if (decided == Decided::TAIL) {
+			if (current == nullptr || out.empty()) {
+				// Continuing in from the left of the window: a start before it, which draws nothing.
+				out.push_back({.start_col = -1, .len_cols = 1});
+				current = note;
+			}
+			out[out.size() - 1].len_cols++;
+		}
+		else {
+			current = nullptr;
+		}
+	}
+	return out;
+}
+
+/// @brief The range of @p clip's note rows @p span covers, by index: below the screen, the rows before the bottom pad
+///        row's; above it, the rows from the one past the top pad row.
+std::pair<int32_t, int32_t> rows_of(::InstrumentClip& clip, bind::RowSpan span) {
+	const bool kit = clip.output->type == OutputType::KIT;
+	const int32_t count = clip.getNumNoteRows();
+	const auto first_at = [&](int32_t y_display) {
+		return kit ? clip.yScroll + y_display
+		           : clip.noteRows.firstAtOrAfter(clip.getYNoteFromYDisplay(y_display, currentSong));
+	};
+	switch (span) {
+	case bind::RowSpan::BelowScreen:
+		return {0, std::clamp(first_at(0), 0_i32, count)};
+	case bind::RowSpan::AboveScreen:
+		return {std::clamp(first_at(kDisplayHeight), 0_i32, count), count};
+	default:
+		return {0, count};
+	}
+}
+
 class HostClipRowFacts final : public bind::ClipRowFacts {
 public:
 	[[nodiscard]] std::array<std::optional<bind::RowFact>, 8> rows_on_screen(project::ClipAddress address,
@@ -190,43 +247,12 @@ public:
 
 	[[nodiscard]] bind::RowCells row_cells(project::NoteRowAddress address,
 	                                       const bind::SquareEdges& edges) const override {
-		bind::RowCells out;
 		::NoteRow* row = currentSong != nullptr ? bridge::row_at(*currentSong, address) : nullptr;
 		::InstrumentClip* clip = instrument_clip(address.clip);
-		if (row == nullptr || clip == nullptr || row->notes.empty()) {
-			return out;
+		if (row == nullptr || clip == nullptr) {
+			return {};
 		}
-		const int32_t loop = bridge::loop_length_of(*clip, *row);
-		constexpr int32_t kCols = static_cast<int32_t>(bind::kClipRowColumns);
-		// The note each column is decided by: the last one starting before the column's end.
-		std::array<int32_t, kCols> search{};
-		std::copy(edges.begin() + 1, edges.end(), search.begin());
-		row->notes.searchMultiple(search.data(), kCols);
-		const Note* current = nullptr;
-		for (int32_t x = 0; x < kCols; ++x) {
-			const auto [decided, note] = decide(*row, search[x], edges[x], loop);
-			if (decided == Decided::HEAD || decided == Decided::WITHIN) {
-				out.push_back({.start_col = static_cast<int16_t>(x),
-				               .len_cols = 1,
-				               .velocity = static_cast<uint8_t>(note->getVelocity()),
-				               .starts_within = decided == Decided::WITHIN,
-				               .fill = static_cast<project::FillMode>(note->getFill()),
-				               .non_default = non_default_params(*note)});
-				current = note;
-			}
-			else if (decided == Decided::TAIL) {
-				if (current == nullptr || out.empty()) {
-					// Continuing in from the left of the window: a start before it, which draws nothing.
-					out.push_back({.start_col = -1, .len_cols = 1});
-					current = note;
-				}
-				out[out.size() - 1].len_cols++;
-			}
-			else {
-				current = nullptr;
-			}
-		}
-		return out;
+		return cells_over(*row, edges, bridge::loop_length_of(*clip, *row));
 	}
 
 	[[nodiscard]] std::array<bind::SquareFact, bind::kClipRowColumns>
@@ -301,42 +327,69 @@ public:
 			return out;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
-		const auto& view = currentSong->persistentView;
-		const uint32_t zoom = view.xZoom[NAVIGATION_CLIP];
-		const int32_t scroll = view.xScroll[NAVIGATION_CLIP];
-		const int32_t below_end =
-		    kit ? clip->yScroll : clip->noteRows.firstAtOrAfter(clip->getYNoteFromYDisplay(0, currentSong));
-		const int32_t above_start =
-		    kit ? clip->yScroll + kDisplayHeight
-		        : clip->noteRows.firstAtOrAfter(clip->getYNoteFromYDisplay(kDisplayHeight, currentSong));
-		// The rows beyond each edge as one row, drawn as the clip screen draws (triplets included), then the pad row
-		// just past the edge's mute and audition pads
-		const auto row = [&](int32_t from, int32_t to, int32_t y_display, auto& into) {
-			RGB image[kDisplayWidth + kSideBarWidth]{};
-			uint8_t occupancy[kDisplayWidth + kSideBarWidth]{};
-			bridge::with_clip_stack(*currentSong, *clip, [&](auto* stack) {
-				(void)clip->renderAsSingleRow(stack, &instrumentClipView, scroll, zoom, image, occupancy, false, from,
-				                              to, 0, kDisplayWidth, true, false);
-			});
+		// The pad row just past the edge: its mute pad, and a melodic clip's audition pad where it is the root
+		const auto sidebar = [&](int32_t y_display, std::array<bind::PadColour, 2>& into) {
 			::NoteRow* const edge = clip->getNoteRowOnScreen(y_display, currentSong);
 			if (edge != nullptr && edge->muted()) {
-				image[kDisplayWidth] = gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
+				into[0] = pad_colour(gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED));
 			}
 			else if (edge != nullptr || !kit) {
-				image[kDisplayWidth] = gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE);
+				into[0] = pad_colour(gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE));
 			}
 			if (!kit) {
 				const int32_t note = clip->getYNoteFromYDisplay(y_display, currentSong);
 				if (music::isSameNote(static_cast<int16_t>(note),
 				                      static_cast<int16_t>(currentSong->project.scale.key.rootNote))) {
-					image[kDisplayWidth + 1] =
-					    clip->getMainColourFromY(note, edge != nullptr ? edge->getColourOffset(clip) : 0);
+					into[1] =
+					    pad_colour(clip->getMainColourFromY(note, edge != nullptr ? edge->getColourOffset(clip) : 0));
 				}
 			}
-			std::ranges::transform(image, into.begin(), pad_colour);
 		};
-		row(0, below_end, -1, out.below);
-		row(above_start, 2147483647, kDisplayHeight, out.above);
+		sidebar(-1, out.below);
+		sidebar(kDisplayHeight, out.above);
+		return out;
+	}
+
+	[[nodiscard]] bind::RowIndices clip_rows(project::ClipAddress address, bind::RowSpan span) const override {
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr) {
+			return {};
+		}
+		const auto [first, end] = rows_of(*clip, span);
+		return {.first = first, .end = end};
+	}
+
+	[[nodiscard]] std::optional<bind::RowCellsFact> clip_row_cells(project::ClipAddress address, int32_t index,
+	                                                               const bind::SquareEdges& edges) const override {
+		::InstrumentClip* clip = instrument_clip(address);
+		// Bounded by address, not by the row count: a vector's size divides by the row's size, which the A9 calls out
+		// for
+		if (clip == nullptr || index < 0 || clip->noteRows.begin() + index >= clip->noteRows.end()) {
+			return std::nullopt;
+		}
+		::NoteRow& row = clip->noteRows[index];
+		const int32_t note = clip->output->type == OutputType::KIT ? index : row.y();
+		// Every row within the clip's own loop, as the clip drawn as one row reads it
+		return bind::RowCellsFact{
+		    .colour = pad_colour(clip->getMainColourFromY(note, row.getColourOffset(clip))),
+		    .tails = bridge::row_draws_tails(*currentSong, *clip, &row),
+		    .cells = cells_over(row, edges, clip->loopLength()),
+		};
+	}
+
+	[[nodiscard]] std::optional<std::array<bind::PadColour, bind::kClipRowColumns>>
+	keyboard_gradient(project::ClipAddress address) const override {
+		::InstrumentClip* clip = instrument_clip(address);
+		if (clip == nullptr || !clip->onKeyboardScreen || clip->containsAnyNotes()) {
+			return std::nullopt;
+		}
+		// A step through the pitches the keyboard's rows span, one a column
+		const auto& keys = clip->keyboardState.isomorphic;
+		const int32_t increment = (kDisplayWidth + (kDisplayHeight * keys.row_interval)) / kDisplayWidth;
+		std::array<bind::PadColour, bind::kClipRowColumns> out{};
+		for (int32_t x = 0; x < std::ssize(out); ++x) {
+			out[x] = pad_colour(clip->getMainColourFromY(keys.scroll_offset + x * increment, 0));
+		}
 		return out;
 	}
 

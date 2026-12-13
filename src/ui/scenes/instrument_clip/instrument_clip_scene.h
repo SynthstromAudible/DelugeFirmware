@@ -142,8 +142,6 @@ private:
 	/// @brief `graphicsRoutine`'s tick square: the clip's play position's column, the follow of a linear recording
 	///        moved along; none with no clock, the clip inactive or a count-in running.
 	void compute_tick_square();
-	/// @brief The main-pad columns with no time behind them, for a row @p length ticks long.
-	[[nodiscard]] std::bitset<kMainColumns> undefined_columns(uint32_t length) const;
 	/// @brief @p pos's column, or none off the screen.
 	[[nodiscard]] uint8_t tick_column(int32_t pos) const;
 	/// @brief A row's tick square colour: muted, else red while recording linearly, else normal.

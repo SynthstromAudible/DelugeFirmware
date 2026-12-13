@@ -121,6 +121,9 @@ add_library(deluge_ui_scenes STATIC
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
+    # A clip drawn as one row from its notes, for the session's rows and the clip screen's slides. See
+    # `services/clip_composite.h`.
+    services/clip_composite.cpp
     # RECORD's record-arming view; the arranger and the automation view's arranger context share one. See
     # `services/record_arming.h`.
     services/record_arming.cpp

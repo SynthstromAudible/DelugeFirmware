@@ -110,6 +110,38 @@ int32_t TimelineState::pos_from_square(int32_t square) const {
 	return pos_from_square(square, x_scroll, x_zoom);
 }
 
+std::bitset<gfx::grid::kDelugeGrid.main_cols> TimelineState::columns_past(uint32_t length) const {
+	constexpr int32_t kColumns = gfx::grid::kDelugeGrid.main_cols;
+	std::bitset<kColumns> out;
+	// A negative column is a corrupt length's; the grey then covers every column
+	for (int32_t x = std::max(square_from_pos(static_cast<int32_t>(length) - 1) + 1, 0); x < kColumns; ++x) {
+		out.set(static_cast<size_t>(x));
+	}
+	return out;
+}
+
+int32_t TimelineState::clip_local_scroll(uint32_t length) const {
+	const int64_t screen = static_cast<int64_t>(x_zoom) * gfx::grid::kDelugeGrid.main_cols;
+	if (screen == 0 || length == 0) {
+		return x_scroll;
+	}
+	const int64_t last_screen = base::trunc_div(static_cast<int64_t>(length) - 1, screen) * screen;
+	return static_cast<int32_t>(
+	    std::min<uint32_t>(static_cast<uint32_t>(last_screen), static_cast<uint32_t>(x_scroll)));
+}
+
+std::bitset<gfx::grid::kDelugeGrid.main_cols> TimelineState::undefined_columns(uint32_t length) const {
+	std::bitset<gfx::grid::kDelugeGrid.main_cols> out = columns_past(length);
+	if (in_triplets_view()) {
+		for (int32_t x = 0; x < gfx::grid::kDelugeGrid.main_cols; ++x) {
+			if (!square_defined(x)) {
+				out.set(static_cast<size_t>(x));
+			}
+		}
+	}
+	return out;
+}
+
 SquareEdges TimelineState::square_edges() const {
 	SquareEdges edges{};
 	for (int32_t x = 0; x < std::ssize(edges); ++x) {

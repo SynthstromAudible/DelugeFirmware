@@ -3,6 +3,7 @@
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
+#include "ui/scenes/services/clip_composite.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/macro_cell.h"
@@ -27,52 +28,7 @@ RGB rgb(bind::PadColour c) {
 	return RGB{.r = c.r, .g = c.g, .b = c.b};
 }
 
-grid::NoteFill fill_of(project::FillMode fill) {
-	switch (fill) {
-	case project::FillMode::FILL:
-		return grid::NoteFill::Fill;
-	case project::FillMode::NOT_FILL:
-		return grid::NoteFill::NotFill;
-	default:
-		return grid::NoteFill::Off;
-	}
-}
-
-/// @brief @p from as the row widgets take it, into @p out; the span of those written.
-std::span<const grid::NoteCell> cells_of(const bind::RowCells& from, bool tails, RowCellBuffers::Cells& out) {
-	size_t n = 0;
-	for (size_t i = 0; i < from.size() && n < out.size(); ++i) {
-		const bind::RowCell& c = from[i];
-		out[n++] = {.start_col = c.start_col,
-		            .len_cols = c.len_cols,
-		            .velocity = c.velocity,
-		            .starts_within = c.starts_within,
-		            .tail = tails,
-		            .fill = fill_of(c.fill),
-		            .non_default_params = c.non_default};
-	}
-	return {out.data(), n};
-}
-
 } // namespace
-
-std::bitset<kMainColumns> InstrumentClipScene::undefined_columns(uint32_t length) const {
-	// `Clip::drawUndefinedArea`: grey from the square after the one holding the length's last tick, and with triplets
-	// on every square that holds no time.
-	std::bitset<kMainColumns> out;
-	const int32_t grey_from = std::max(timeline_.square_from_pos(static_cast<int32_t>(length) - 1) + 1, 0);
-	for (int32_t x = grey_from; x < kMainColumns; ++x) {
-		out.set(static_cast<size_t>(x));
-	}
-	if (timeline_.triplets_on && timeline_.supports_triplets) {
-		for (int32_t x = 0; x < kMainColumns; ++x) {
-			if (!timeline_.square_defined(x)) {
-				out.set(static_cast<size_t>(x));
-			}
-		}
-	}
-	return out;
-}
 
 uint8_t InstrumentClipScene::tick_column(int32_t pos) const {
 	const int32_t square = timeline_.square_from_pos(pos);
@@ -96,7 +52,7 @@ void InstrumentClipScene::present_row(const bind::ClipRowFacts& facts, const bin
 	out.row.fill_mode_active = screen.fill_mode;
 	out.hidden_tails = fact.tails;
 	if (const auto* named = std::get_if<project::NoteRowAddress>(&fact.row); named != nullptr) {
-		out.row.notes = cells_of(facts.row_cells(*named, edges), fact.tails, cells.own);
+		out.row.notes = services::note_cells(facts.row_cells(*named, edges), fact.tails, cells.own);
 		// A row playing at its own position shows its own tick square.
 		const std::optional<int32_t> pos =
 		    tick_square_ != grid::kNoTickSquare ? facts.row_live_pos(*named) : std::nullopt;
@@ -107,7 +63,7 @@ void InstrumentClipScene::present_row(const bind::ClipRowFacts& facts, const bin
 	if (fact.hidden) {
 		size_t n = 0;
 		for (const project::NoteRowAddress& hidden : fact.hidden_rows) {
-			cells.hidden_spans[n] = cells_of(facts.row_cells(hidden, edges), fact.tails, cells.hidden[n]);
+			cells.hidden_spans[n] = services::note_cells(facts.row_cells(hidden, edges), fact.tails, cells.hidden[n]);
 			++n;
 		}
 		out.hidden = {cells.hidden_spans.data(), n};
@@ -130,7 +86,7 @@ views::grid::NoteGrid InstrumentClipScene::present_grid(GridCells& cells) const 
 	d.show_ticks = flash_cursor() == project::FlashCursor::SLOW;
 	for (uint8_t y = 0; y < kRows; ++y) {
 		const std::optional<bind::RowFact>& fact = rows[y];
-		d.rows[y].undefined = undefined_columns(fact ? fact->loop_length : screen->loop_length);
+		d.rows[y].undefined = timeline_.undefined_columns(fact ? fact->loop_length : screen->loop_length);
 		d.ticks[y] = {.col = tick_square_, .colour = tick_colour(fact && fact->muted, screen->recording)};
 		if (fact) {
 			present_row(*facts, *fact, *screen, edges, cells.rows[y], d.rows[y], d.ticks[y]);
@@ -166,7 +122,7 @@ void InstrumentClipScene::draw_moved_rows(widgets::grid::GridFrame& frame) {
 			out.row.tail_colour = rgb(m.tail);
 			out.row.blur_colour = rgb(m.blur);
 			out.row.fill_mode_active = screen->fill_mode;
-			out.row.notes = cells_of(facts->row_cells(m.row, edges), m.tails, cells_.rows[y].own);
+			out.row.notes = services::note_cells(facts->row_cells(m.row, edges), m.tails, cells_.rows[y].own);
 		}
 		views::grid::note_grid(frame, d);
 		store_moved_rows(frame, first, sidebar);
@@ -220,6 +176,28 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 	if (sidebar) {
 		views::grid::clip_sidebar(frame, kMainColumns, present_sidebar(frame));
 	}
+	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
+	if (off_screen && facts != nullptr) {
+		// The clip's rows beyond each edge drawn as one row, at the clip's own scroll and zoom; then the sidebar pads
+		// of the pad row just past the edge
+		const std::optional<bind::ClipScreenFacts> screen = facts->screen(clip);
+		const bool fill_mode = screen && screen->fill_mode;
+		const std::optional<std::array<bind::PadColour, kMainColumns>> gradient = facts->keyboard_gradient(clip);
+		const bind::OffScreenRows sidebars = facts->off_screen_rows(clip);
+		const auto edge_row = [&](bind::RowSpan span, const std::array<bind::PadColour, 2>& pads_past,
+		                          std::array<RGB, kMainColumns + 2>& into) {
+			if (gradient) {
+				std::ranges::transform(*gradient, into.begin(), rgb);
+			}
+			else {
+				std::ranges::copy(services::clip_composite(*facts, clip, span, timeline_, fill_mode).pads(),
+				                  into.begin());
+			}
+			std::ranges::transform(pads_past, into.begin() + kMainColumns, rgb);
+		};
+		edge_row(bind::RowSpan::BelowScreen, sidebars.below, out[0]);
+		edge_row(bind::RowSpan::AboveScreen, sidebars.above, out[kRows + 1]);
+	}
 	clip_ = was_clip;
 	state_ = was_state;
 	timeline_ = was_timeline;
@@ -231,12 +209,6 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 				out[y + 1][x] = RGB{.r = c.r, .g = c.g, .b = c.b};
 			}
 		}
-	}
-	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
-	if (off_screen && facts != nullptr) {
-		const bind::OffScreenRows rows = facts->off_screen_rows(clip);
-		std::ranges::transform(rows.below, out[0].begin(), rgb);
-		std::ranges::transform(rows.above, out[kRows + 1].begin(), rgb);
 	}
 	return out;
 }

@@ -5,6 +5,8 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
+#include <array>
+#include <bitset>
 #include <cstdint>
 #include <span>
 
@@ -126,9 +128,10 @@ struct ClipRowData {
 	/// exactly as they were -- which is how legacy composites many note rows into one grid row:
 	/// `InstrumentClip::renderAsSingleRow` loops over the clip's note rows and calls `renderRow`
 	/// once each with `overwriteExisting = false` and a **different** colour triple per row, which
-	/// is the body of `SessionView::renderRow`. A scene reproduces that by calling `clip_row` once
-	/// per note row, first call `overwrite_existing = true` (or a `row()` of black) and the rest
-	/// `false`.
+	/// is the body of `SessionView::renderRow`. A scene reproduces that on the frame by calling
+	/// `clip_row` once per note row, first call `overwrite_existing = true` (or a `row()` of black)
+	/// and the rest `false`; off the frame, `views::grid::RowComposite` lays the rows' cells
+	/// together the same way.
 	///
 	/// @note With `false`, the returned `Response` covers only the columns this call painted: an
 	///       untouched column is not written *and not hit-tested*, because painting and
@@ -202,5 +205,17 @@ constexpr RGB kPlayheadColour = RGB{130, 120, 130};
 /// @param data The row's colours, notes and flags; see ClipRowData.
 /// @return The row's hit-test result; see the @note above.
 core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data);
+
+/// @brief One note row's columns as `clip_row` decides them, before any are painted.
+struct ClipRowCells {
+	std::array<RGB, kMaxRowCells> colours{}; ///< each column's colour; black where `painted` is clear
+	std::bitset<kMaxRowCells> painted;       ///< the columns the row's notes or playhead decide
+};
+
+/// @brief `clip_row`'s colour rules over @p width columns (at most `kMaxRowCells`), as values: what `clip_row` paints,
+///        and what a composite of many note rows lays one over another (`views::grid::RowComposite`).
+/// @param data  The row; `overwrite_existing` plays no part (it decides only which columns `clip_row` writes).
+/// @param width Columns to decide.
+[[nodiscard]] ClipRowCells clip_row_cells(const ClipRowData& data, int32_t width);
 
 } // namespace deluge::ui::widgets::grid

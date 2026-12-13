@@ -56,6 +56,15 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 	}
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
+	[[nodiscard]] bind::RowIndices clip_rows(ClipAddress, bind::RowSpan) const override { return {}; }
+	[[nodiscard]] std::optional<bind::RowCellsFact> clip_row_cells(ClipAddress, int32_t,
+	                                                               const bind::SquareEdges&) const override {
+		return std::nullopt;
+	}
+	[[nodiscard]] std::optional<std::array<bind::PadColour, bind::kClipRowColumns>>
+	keyboard_gradient(ClipAddress) const override {
+		return std::nullopt;
+	}
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
 		return bind::ClipScreenFacts{.loop_length = 16 * kZoom, .max_length = 16 * kZoom};
 	}
@@ -140,6 +149,15 @@ struct OneRowClip final : bind::ClipRowFacts {
 	}
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
+	[[nodiscard]] bind::RowIndices clip_rows(ClipAddress, bind::RowSpan) const override { return {}; }
+	[[nodiscard]] std::optional<bind::RowCellsFact> clip_row_cells(ClipAddress, int32_t,
+	                                                               const bind::SquareEdges&) const override {
+		return std::nullopt;
+	}
+	[[nodiscard]] std::optional<std::array<bind::PadColour, bind::kClipRowColumns>>
+	keyboard_gradient(ClipAddress) const override {
+		return std::nullopt;
+	}
 	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
 		return bind::ClipScreenFacts{
 		    .loop_length = 16 * kZoom, .kit = kit, .kit_rows = kit ? kit_rows : 0, .max_length = 16 * kZoom};

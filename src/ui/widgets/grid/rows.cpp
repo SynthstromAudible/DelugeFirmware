@@ -60,15 +60,12 @@ core::Response row(GridFrame& f, int32_t y, std::span<const RGB> cells) {
 	return out;
 }
 
-core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data) {
-	const int32_t w = std::min(f.bounds().w, static_cast<int32_t>(kMaxRowCells));
+ClipRowCells clip_row_cells(const ClipRowData& data, int32_t width) {
+	const int32_t w = std::clamp<int32_t>(width, 0, kMaxRowCells);
 
-	// `overwrite_existing`'s clear: every column starts black, and a row with no notes stays that
-	// way (legacy's early empty-notes return). When `overwrite_existing` is false these cells are
-	// never written to the grid -- `touched` records which columns this call actually has
-	// something to say about.
-	RGB cells[kMaxRowCells] = {};
-	bool touched[kMaxRowCells] = {};
+	// Every column starts black and unpainted, and a row with no notes stays that way (legacy's early empty-notes
+	// return).
+	ClipRowCells out;
 
 	// Pass 1 -- continuing notes. A note contributes tail columns only when `allowNoteTails` is
 	// set for it, which is legacy's `noteEnd > squareStartPos && allowNoteTails`. A note that began
@@ -82,8 +79,8 @@ core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data) {
 		const int32_t first = static_cast<int32_t>(note.start_col) + 1; // the start column is a start, not a tail
 		const int32_t last = static_cast<int32_t>(note.start_col) + static_cast<int32_t>(note.len_cols); // exclusive
 		for (int32_t x = std::max<int32_t>(first, 0); x < std::min(last, w); x++) {
-			cells[x] = data.tail_colour;
-			touched[x] = true;
+			out.colours[x] = data.tail_colour;
+			out.painted.set(x);
 		}
 	}
 
@@ -99,7 +96,7 @@ core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data) {
 			continue; // began before the window (or past it): only its tail is visible
 		}
 		if (note.starts_within) {
-			cells[x] = data.blur_colour;
+			out.colours[x] = data.blur_colour;
 		}
 		else {
 			// "colour * (0.25 + 0.75 * velocity) but in fixed point, i.e. it'll go linearly from
@@ -108,24 +105,30 @@ core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data) {
 			// 0..127 velocities a Deluge produces, (65 + v + v/2) << 8 tops out at 255 << 8 and
 			// fits.
 			const auto numerator = static_cast<uint16_t>((65 + note.velocity + (note.velocity / 2)) << 8);
-			cells[x] = recoloured(data.colour.adjustFractional(numerator, static_cast<uint16_t>(255 << 8)), note, data);
+			out.colours[x] =
+			    recoloured(data.colour.adjustFractional(numerator, static_cast<uint16_t>(255 << 8)), note, data);
 		}
-		touched[x] = true;
+		out.painted.set(x);
 	}
 
 	// The playhead last, over whatever the notes left: legacy substitutes the flash colour for the
 	// square's own colour in the driver, after the view has rendered.
 	if (data.playhead_col >= 0 && data.playhead_col < w) {
-		cells[data.playhead_col] = kPlayheadColour;
-		touched[data.playhead_col] = true;
+		out.colours[data.playhead_col] = kPlayheadColour;
+		out.painted.set(data.playhead_col);
 	}
+	return out;
+}
 
+core::Response clip_row(GridFrame& f, int32_t y, const ClipRowData& data) {
+	const int32_t w = std::min(f.bounds().w, static_cast<int32_t>(kMaxRowCells));
+	const ClipRowCells cells = clip_row_cells(data, w);
 	core::Response out;
 	for (int32_t x = 0; x < w; x++) {
-		if (!data.overwrite_existing && !touched[x]) {
+		if (!data.overwrite_existing && !cells.painted.test(x)) {
 			continue; // composited row: this column belongs to some other note row
 		}
-		accumulate(out, f.pad(x, y, cells[x]), x);
+		accumulate(out, f.pad(x, y, cells.colours[x]), x);
 	}
 	return out;
 }

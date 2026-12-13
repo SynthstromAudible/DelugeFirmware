@@ -212,7 +212,7 @@ void InstrumentClipScene::begin_collapse(project::ClipAddress clip, int32_t scro
 	widgets::grid::RowCollapse& c = state_.collapse;
 	c.moves = {};
 	c.rows = {};
-	c.grey = undefined_columns(screen->loop_length);
+	c.grey = timeline_.undefined_columns(screen->loop_length);
 	const auto moves = facts.scale_moves(clip, scroll_before);
 	size_t n = 0;
 	for (const bind::RowMoveFact& move : moves) {

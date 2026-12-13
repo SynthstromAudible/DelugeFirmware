@@ -1,7 +1,8 @@
 #pragma once
 /// @file
 /// @brief What an instrument clip's rows show on the main pads, read by address: each pad row's row and colours, the
-///        notes that decide its columns, its squares as a press reads them, and its own play position.
+///        notes that decide its columns, its squares as a press reads them, its own play position, and the clip's
+///        rows drawn as a single row.
 
 #include "base/fixed_vector.h"
 #include "music/accidental_display.h"
@@ -116,12 +117,33 @@ struct RowMoveFact {
 	bool operator==(const RowMoveFact&) const = default;
 };
 
-/// @brief The rows just off the clip screen, below and above it, for a transition's slide: the clip's rows beyond
-///        each edge drawn as one row (`Clip::renderAsSingleRow`), then the mute pad and the audition pad of the pad
-///        row just past the edge.
+/// @brief One note row of a clip drawn as part of the clip's single row: its colour and its cells over a window.
+struct RowCellsFact {
+	PadColour colour{}; ///< the row's colour, as a note starting on a square shows it before the velocity
+	bool tails = true;  ///< the row's notes draw their tails (the sound sustains)
+	RowCells cells;     ///< the notes that decide the row's columns, within the clip's loop
+	bool operator==(const RowCellsFact&) const = default;
+};
+
+/// @brief Which of a clip's note rows a single-row read covers.
+enum class RowSpan : uint8_t {
+	All,         ///< every row: the session's row of the clip
+	BelowScreen, ///< the rows below the clip screen's bottom pad row at the clip's row scroll
+	AboveScreen, ///< the rows above its top pad row
+};
+
+/// @brief A run of a clip's note rows by index in its row order, `first` to before `end`.
+struct RowIndices {
+	int32_t first = 0;
+	int32_t end = 0;
+	bool operator==(const RowIndices&) const = default;
+};
+
+/// @brief The sidebar pads of the pad rows just off the clip screen, below and above it, for a transition's slide:
+///        the mute pad and the audition pad of each.
 struct OffScreenRows {
-	std::array<PadColour, kClipRowColumns + 2> below{};
-	std::array<PadColour, kClipRowColumns + 2> above{};
+	std::array<PadColour, 2> below{};
+	std::array<PadColour, 2> above{};
 	bool operator==(const OffScreenRows&) const = default;
 };
 
@@ -141,8 +163,20 @@ public:
 	/// @brief @p row's own play position, in ticks, while it plays at a position of its own (its own loop or
 	///        direction); none otherwise, when the clip's position stands for it, or stopped.
 	[[nodiscard]] virtual std::optional<int32_t> row_live_pos(project::NoteRowAddress row) const = 0;
-	/// @brief The rows just off @p clip's screen at its stored scroll and zoom; all black for no such clip.
+	/// @brief The sidebar pads of the pad rows just off @p clip's screen at its row scroll; all black for no such clip.
 	[[nodiscard]] virtual OffScreenRows off_screen_rows(project::ClipAddress clip) const = 0;
+	/// @brief The indices, in the clip's row order, of the note rows of @p clip that @p span covers: what the clip
+	/// drawn
+	///        as a single row composites. Empty for no such clip.
+	[[nodiscard]] virtual RowIndices clip_rows(project::ClipAddress clip, RowSpan span) const = 0;
+	/// @brief The @p index th note row of @p clip, in its row order, its cells between @p edges within the clip's loop;
+	///        none for no such row.
+	[[nodiscard]] virtual std::optional<RowCellsFact> clip_row_cells(project::ClipAddress clip, int32_t index,
+	                                                                 const SquareEdges& edges) const = 0;
+	/// @brief The colours a clip shown in the keyboard with no notes draws as its single row, a gradient through its
+	///        keyboard's pitches; none for any other clip.
+	[[nodiscard]] virtual std::optional<std::array<PadColour, kClipRowColumns>>
+	keyboard_gradient(project::ClipAddress clip) const = 0;
 	/// @brief What the clip screen shows of @p clip; none where the song holds no such instrument clip.
 	[[nodiscard]] virtual std::optional<ClipScreenFacts> screen(project::ClipAddress clip) const = 0;
 	/// @brief The name of the drum on kit row @p row; none for a melodic row, a row with no drum, or no such row.
