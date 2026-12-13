@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A song as upstream main 2516a216c saves it, holding every key next keeps without reading (src/project/main_keys.h).
+     tests/integration/corpus/main_keys_run.py checks each survives next's load and save. -->
+<song firmwareVersion="c1.4.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2" yScrollArrangementView="-7" modFXType="trio" distortionMode="1">
+	<songParams saturation="0x30000000" />
+	<instruments>
+		<sound id="1" presetName="MK SAMPLE" presetFolder="SYNTHS" polyphonic="poly" voicePriority="1" mode="va" lpfMode="LPG" modFXType="trio" distortionMode="1">
+			<osc1 type="sample" transpose="0" cents="0" loopMode="4" reversed="0" timeStretchEnable="0" timeStretchAmount="0" loopCrossfadeMs="200">
+				<sampleRanges>
+					<sampleRange rangeTopNote="60" fileName="SAMPLES/MK/low.wav" transpose="0" velocityRangeMin="2" velocityRangeMax="64" variantVolume="40">
+						<zone startSamplePos="0" endSamplePos="1000" />
+						<rrMode>2</rrMode>
+						<roundRobinAlternates>
+							<alternate fileName="SAMPLES/MK/low2.wav" transpose="-1" velocityRangeMin="65">
+								<zone startSamplePos="0" endSamplePos="900" />
+							</alternate>
+						</roundRobinAlternates>
+					</sampleRange>
+					<sampleRange fileName="SAMPLES/MK/high.wav" transpose="0" variantVolume="30">
+						<zone startSamplePos="0" endSamplePos="1000" />
+					</sampleRange>
+				</sampleRanges>
+			</osc1>
+			<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
+			<defaultParams saturation="0x20000000" />
+		</sound>
+		<sound id="2" presetName="MK FM" presetFolder="SYNTHS" polyphonic="poly" voicePriority="1" mode="fm" lpfMode="24dB" modFXType="none">
+			<osc1 type="sine" transpose="0" cents="0" retrigPhase="-1" />
+			<osc2 type="sine" transpose="0" cents="0" retrigPhase="-1" />
+			<modulator1 transpose="0" cents="0" retrigPhase="0" warp="3" ratio="0x40000000" />
+			<modulator2 transpose="0" cents="0" retrigPhase="0" toModulator1="0" />
+		</sound>
+		<kit id="3" presetName="MK KIT" presetFolder="KITS" defaultVelocity="100" distortionMode="1">
+			<soundSources>
+				<sound name="D1" id="4" chokeGroup="3" polyphonic="choke" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+					<osc1 type="square" transpose="0" cents="0" retrigPhase="-1" />
+					<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
+				</sound>
+			</soundSources>
+		</kit>
+		<audioTrack id="5" name="MK AUDIO" distortionMode="1">
+		</audioTrack>
+	</instruments>
+	<sections>
+		<section id="0" numRepeats="0" colour="5" />
+		<section id="1" numRepeats="0" />
+	</sections>
+	<sessionClips>
+		<instrumentClip instrumentPresetName="MK SAMPLE" instrumentPresetFolder="SYNTHS" isPlaying="1" length="384" section="0">
+			<soundParams saturation="0x10000000" />
+			<noteRows>
+				<noteRow y="60" lockParams="volume,pan" noteLocks="0x00000000000000010000000000000002" />
+			</noteRows>
+		</instrumentClip>
+		<instrumentClip instrumentPresetName="MK FM" instrumentPresetFolder="SYNTHS" isPlaying="1" length="384" section="0">
+			<soundParams />
+		</instrumentClip>
+		<instrumentClip instrumentPresetName="MK KIT" instrumentPresetFolder="KITS" isPlaying="1" length="384" section="0">
+			<kitParams />
+			<noteRows>
+				<noteRow drumId="4">
+					<soundParams />
+				</noteRow>
+			</noteRows>
+		</instrumentClip>
+		<audioClip trackName="MK AUDIO" isPlaying="1" length="384" section="0">
+			<params />
+		</audioClip>
+	</sessionClips>
+</song>
