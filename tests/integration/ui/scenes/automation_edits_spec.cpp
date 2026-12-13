@@ -64,6 +64,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -870,6 +871,41 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const auto knob_at_column = [](uint8_t x) {
 			return deluge::gui::shell_host::automation_facts().knob_at(lpf(), ClipColumns{}.pos(x));
 		};
+
+		// #5425's 43d06b1e4: turning one end of two pads selected, however far, leaves the other end's value
+		it("TurningOneEndOfTwoSelectedPadsLeavesTheOther", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()));
+			run.settle();
+			const ClipColumns columns;
+			const int32_t left = columns.pos(0);
+			const int32_t right = columns.pos(5) + columns.zoom - 3; // the right pad's last node
+			const auto value_at = [](int32_t pos) {
+				const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, lpf());
+				return lane ? project::getValueAtPos(deluge::bridge::frame_of(*lane), *deluge::bridge::doc_of(*lane),
+				                                     static_cast<uint32_t>(pos), getCurrentClip()->loopLength())
+				            : 0;
+			};
+			run.feed(Steps{}.down(0, 4).down(5, 4).up(0, 4).up(5, 4));
+			run.settle();
+			const bool two = is_range();
+			const int32_t left_value = value_at(left);
+			Steps up;
+			Steps down;
+			for (int32_t turn = 0; turn < 80; ++turn) {
+				up.turn(EncoderRole::GoldUpper, 1);
+				down.turn(EncoderRole::GoldLower, -1);
+			}
+			run.feed(up);
+			run.settle();
+			const std::array<int32_t, 2> after_right{value_at(left), value_at(right)};
+			run.feed(down);
+			run.settle();
+			expect(two).to_be_true();
+			expect(after_right).to_equal(std::array{left_value, std::numeric_limits<int32_t>::max()});
+			expect(std::array{value_at(left), value_at(right)})
+			    .to_equal(std::array{std::numeric_limits<int32_t>::min(), after_right[1]});
+		});
 
 		// #5459: a pad past the clip's end has no step, so a press there is ignored
 		it("APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored", _ {

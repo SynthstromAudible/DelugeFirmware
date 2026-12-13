@@ -121,6 +121,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1369,6 +1370,90 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (record != nullptr) {
 			expect(record->nodes.empty()).to_be_false();
 		}
+	});
+
+	// #5425's b4d639e4a: a drum's stutter rate turned in the clip view is undone and redone, as in the automation
+	// editor; #5425's clip view edited it without the drum's clip, so its undo could not find the row (E369)
+	it("ADrumsStutterRateTurnIsUndoneAndRedone", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		AudioEngine::audioSampleTimer = 0;
+		spec::SongFixture f = spec::make_kit_song();
+		currentSong = f.song;
+		auto* kit = static_cast<Kit*>(f.instrument);
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		NoteRow* row = f.clip->getNoteRowForDrum(drum);
+		expect(row).not_().to_be_null("the drum's note row");
+		if (row == nullptr) {
+			currentSong = nullptr;
+			return;
+		}
+		f.clip->affectEntire = false;
+		kit->select_drum(drum);
+		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*kit->id()}, 6); // the stutter mode
+		const auto rate = [&] {
+			return deluge::players::shownValue(*row->paramManager.getUnpatchedParamSet(),
+			                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE);
+		};
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		changeRootUI(&instrumentClipView); // an undo step opens only with a view as the current UI
+		actionLogger.deleteAllLogs();
+		const int32_t before = rate();
+		DirectCtx c{1000};
+		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
+		const int32_t turned = rate();
+		const bool undid = actionLogger.revert(BEFORE, false, false);
+		const int32_t undone = rate();
+		const bool redid = actionLogger.revert(AFTER, false, false);
+		expect(turned).not_().to_equal(before);
+		expect(std::tuple{undid, undone, redid, rate()}).to_equal(std::tuple{true, before, true, turned});
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+		currentSong = nullptr;
+	});
+
+	it("records a drum's stutter-rate turn while recording", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		AudioEngine::audioSampleTimer = 0;
+		spec::SongFixture f = spec::make_kit_song();
+		currentSong = f.song;
+		auto* kit = static_cast<Kit*>(f.instrument);
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		f.clip->affectEntire = false;
+		kit->select_drum(drum);
+		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*kit->id()}, 6); // the stutter mode
+		const deluge::project::ParamAddress stutter{
+		    .owner = deluge::project::OwnerId::drum(*drum->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(Kind::UnpatchedSound, deluge::modulation::params::UNPATCHED_STUTTER_RATE),
+		    .clip_id = f.clip->id()};
+
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		rig.knobs.set_mod_region();
+		const auto recording = playbackHandler.recording;
+		const auto state = playbackHandler.playbackState;
+		const bool armed = f.clip->armedForRecording;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		f.clip->armedForRecording = true;
+		f.song->setCurrentClip(f.clip);
+		DirectCtx c{1000};
+		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
+		deluge::modulation::applyRecordEvents(*f.song);
+		deluge::modulation::commitBeforeJob(*f.song);
+		playbackHandler.recording = recording;
+		playbackHandler.playbackState = state;
+		f.clip->armedForRecording = armed;
+
+		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(stutter);
+		expect(record).not_().to_be_null();
+		if (record != nullptr) {
+			expect(record->nodes.empty()).to_be_false();
+		}
+		currentSong = nullptr;
 	});
 
 	it("writes a region turn as a region in the record", _ {

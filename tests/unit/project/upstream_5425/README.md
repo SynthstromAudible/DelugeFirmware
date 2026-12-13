@@ -6,7 +6,7 @@ model's specs are, by the behaviour it pins; the tables below pair each upstream
 mechanism differs (#5425 binds `ClipParamValue` objects to baselines; the model keeps a lane's clip offset and its
 owner's baseline apart and adds them when read), each leg asserts upstream's behaviour through the model's functions.
 
-Source: `upstream-pr/5425` at `9bdd98940`. #5425 is not merged; when it is, a2 re-checks this list against the merge
+Source: `upstream-pr/5425` at `9bdd98940`, caught up to its rebased head `fc11877e8` (2026-12-12). #5425 is not merged; when it is, a2 re-checks this list against the merge
 commit.
 
 Each upstream test is in one of these places:
@@ -16,6 +16,9 @@ Each upstream test is in one of these places:
 - **(b)**: layered editing, plan (b). Each of these is now ported (the spec and leg) or not ported (why); none is left here.
 - **c-i**: preset saves moving the baselines, Reset Param Values and the song's baselines, plan (c)'s first half: the spec and leg that port it.
 - **c-ii**: Track Link, its linked edits, clears and undo, and what a control shows, plan (c)'s second half. Each of these is now ported (the spec and leg) or not ported (why); none is left here.
+- **#5459**: upstream main's automation view tests and fixes (`f5d832929`), which #5425's head is rebased on. Its rows
+  for pads past a clip's end are ported with #5425's; the rest land with next's sync to upstream main, which carries
+  #5459 itself.
 - **not ported**: the model has no such mechanism, and why.
 
 ## parameter_value_tests.cpp (23)
@@ -427,14 +430,14 @@ hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a cl
 | PitchBendLearnedToAParameterWaitsForASongWrite | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 | APitchBendARecordingClipTookIsntMadeAgainOnceTheSongIsWritten | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
 
-## instrument_input_tests.cpp (39)
+## instrument_input_tests.cpp (52)
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
 | ASynthPassesALearnedCCToItsSound | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" |
 | APatchCableRecreatedFromItsMenuHasThePolarityItShows | ported (`menu_source_press_spec`): "APatchCableRecreatedFromItsMenuHasThePolarityItShows" (our strength page keeps a zero-depth cable where #5425 removes and remakes it) |
 | AKitPassesALearnedCCToItsOwnKnobsAndItsDrums | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" (the kit, rowB and rowA) |
-| TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd | ported (`automation_edits_spec`): "TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd" |
+| TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd | ported (`automation_edits_spec`): "TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd" (was ...OnTwoPadsPastItsEnd) |
 | AnAudioOutputPassesALearnedCCToItsKnobs | ported (`learned_dispatch_characterisation_spec`): "moves the song, then each playing output with an active clip, its own knob before its rows, rows in note-row order" (the audio track) |
 | ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown | ported (`layered_editing_spec`): "ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown" |
 | EveryInstrumentsLearnedEditWaitsForASongWriteAndIsMadeOnce | not ported: MIDI input held while #5425's song write runs; we never write #5425's format |
@@ -448,7 +451,7 @@ hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a cl
 | AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned | ported (`knob_writes_spec`): "makes a cable the sound lacks, with its source's default polarity" (its read before the turn makes none) |
 | TheAutomationEditorCreatesARouteOnlyForAnEdit | ported (`automation_edits_spec`): "TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites" (the lane shows the route at depth 0 and makes none until a write) |
 | PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent | ported (`layered_editing_spec`): "PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent" |
-| TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites | ported (`automation_edits_spec`): "TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites" |
+| TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites | ported (`automation_edits_spec`): "TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites" (b4927298f's form: a press past the end, then the right of two pads once the clip is shortened under it) |
 | ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp | ported (`learned_dispatch_characterisation_spec`): "ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp" |
 | SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation | ported (`automation_edits_spec`): "SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation" |
 | RedoingALearnedKnobsNewRouteRestoresItsPolarity | ported (`layered_editing_spec`): "RedoingALearnedKnobsNewRouteRestoresItsPolarity" |
@@ -470,9 +473,110 @@ hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a cl
 | ARowInAnotherClipIsBoundToTheSameDrum | the linked half ported (`track_link_params_spec`): "a kit row turn moves that drum in every kit clip"; the unlinked half not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read |
 | AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft | not ported: #5425 binds a clip's `ClipParamValue`s to its owner's baselines; the model keeps no binding, a lane reading its owner's baseline when read; the nearest leg (`param_layers_model_spec`): "keeps a deleted last clip's values in the clipless set" |
 | AnInstrumentIsReplacedInASongWhichGoesOn | ported (`mapping_writers_spec`): "keeps a track's input and knobs through a preset change"; (`track_link_spec`): "carries the flag over an instrument replace" |
+| APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored | ported (`automation_edits_spec`): "APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored" (#5459) |
+| APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone | ported (`automation_edits_spec`): "APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone" (#5459) |
+| APadPastAClipsEndPressedInPadSelectionModeIsIgnored | ported (`automation_edits_spec`): "APadPastAClipsEndPressedInPadSelectionModeIsIgnored" (#5459); and "a kit row longer than its clip takes pads to the row's end" |
+| ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone | #5459: with the main sync |
+| AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected | #5459: with the main sync |
+| ATurnThatScrollsNothingKeepsTwoSelectedPads | #5459: with the main sync |
+| ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues | #5459: with the main sync |
+| ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad | #5459: with the main sync |
+| ScrollingShowsTheStepUnderTheSelectedPad | #5459: with the main sync |
+| APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone | #5459: with the main sync |
+| TurningOneEndOfTwoSelectedPadsLeavesTheOther | ported (`automation_edits_spec`): "TurningOneEndOfTwoSelectedPadsLeavesTheOther" |
+| ADrumsStutterRateTurnIsUndoneAndRedone | ported (`mod_knobs_spec`): "ADrumsStutterRateTurnIsUndoneAndRedone" |
+| StutterRateTurnedWhileRecordingIsAutomated | ported (`mod_knobs_spec`): "records a stutter-rate turn while recording, as it does any param's"; the drum's: "records a drum's stutter-rate turn while recording" |
 
 ## automation_region_tests.cpp (1)
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
 | OneWriteSetsARegionWhoseEndNodeMovesTheNodes | ported (`upstream_layered_edits_spec`): "OneWriteSetsARegionWhoseEndNodeMovesTheNodes" (the storage-moved check is `AutoParam`'s mechanism, not ported) |
+
+## automation_view_tests.cpp (80)
+
+New at `fc11877e8`: #5459's automation view tests, with #5425's rows for the editor's value on stop and start and
+for paste past a clip's end.
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| AParameterWithoutAutomationShowsDimly | #5459: with the main sync |
+| APadSetsItsStepToItsRowsValue | #5459: with the main sync |
+| TwoPadsInAColumnSetItsStepBetweenThem | #5459: with the main sync |
+| ARoutesPadsRunFromMinusFiftyToFifty | #5459: with the main sync |
+| ALongPressRampsSmoothlyWithInterpolation | #5459: with the main sync |
+| ALongPressStepsWithoutInterpolation | #5459: with the main sync |
+| AGoldKnobTurnsAHeldPadsStep | #5459: with the main sync |
+| ALongPressesGoldKnobsTurnItsEnds | #5459: with the main sync |
+| AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation | #5459: with the main sync |
+| PadSelectionModesShortcutEntersAndLeavesIt | #5459: with the main sync |
+| APadInPadSelectionModeSelectsItsStep | #5459: with the main sync |
+| ALongPressInPadSelectionModeSelectsTwoPads | #5459: with the main sync |
+| ShiftingMovesOnlyTheShownParametersAutomation | #5459: with the main sync |
+| ShiftingTheSongsAutomationWrapsRoundTheArrangement | #5459: with the main sync |
+| LearnAndAGoldKnobsPressCopyAndPasteAutomation | #5459: with the main sync |
+| LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation | #5459: with the main sync |
+| ShiftAndAGoldKnobsPressDeleteAutomation | #5459: with the main sync |
+| TheHorizontalEncoderAndBackDeleteAutomation | #5459: with the main sync |
+| ShiftAndTheHorizontalEncoderChangeTheClipsLength | #5459: with the main sync |
+| ShiftAndTheHorizontalEncodersPressDoubleTheClip | #5459: with the main sync |
+| SelectAndShortcutPadsChooseTheParameter | #5459: with the main sync |
+| AnOverviewPadOpensItsParameter | #5459: with the main sync |
+| AGoldKnobTurnsAHeldRoutesStep | #5459: with the main sync |
+| AKitsEditorEditsItsRowOrTheKit | #5459: with the main sync |
+| AMidiClipsCCRunsToOneHundredAndTwentySeven | #5459: with the main sync |
+| TheArrangementsEditorEditsTheSongsParameters | #5459: with the main sync |
+| ShiftingInTheClipViewLeavesAutomation | #5459: with the main sync |
+| ClearingInTheClipViewLeavesAutomation | #5459: with the main sync |
+| NudgingANoteLeavesAutomation | #5459: with the main sync |
+| AutomationDrawnInTheViewSurvivesTheClipViewAndASave | #5459: with the main sync |
+| ATwoPageClipsPagesAreDrawnAndShownApart | #5459: with the main sync |
+| ZoomingOutShowsBothPagesOnOne | #5459: with the main sync |
+| PadSelectionsCursorStaysOnItsColumnThroughAScroll | #5459: with the main sync |
+| APageCopiedPastesOntoAnother | #5459: with the main sync |
+| PastingOnAPagePastTheClipsEndPastesNothing | ported (`automation_edits_spec`): "PastingOnAPagePastTheClipsEndPastesNothing"; the engine's guard: "the engine pastes nothing at or past the lane's end" |
+| PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing | ported (`note_clipboard_spec`): "PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing" |
+| EachEditIsUndoneAndRedone | #5459: with the main sync |
+| LengthChangesAreUndoneAndRedone | #5459: with the main sync |
+| PlaybackPlaysEachDrawnStep | #5459: with the main sync |
+| StoppingPlaybackShowsTheClipValueAgain | ported (`automation_edits_spec`): "StoppingPlaybackShowsTheClipValueAgain", with the arrangement's, a held pad's and the clip view return's legs beside it |
+| StartingPlaybackShowsTheValuePlaying | ported (`automation_edits_spec`): "StartingPlaybackShowsTheValuePlaying" |
+| PlaybackPlaysALongPresssRampSmoothly | #5459: with the main sync |
+| AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack | #5459: with the main sync |
+| ASynthsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AMidiClipsCCEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ASynthsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ASynthsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ASynthsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AMidiClipsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AMidiClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AMidiClipsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AMidiClipsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AMidiClipsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AMidiClipsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ACvClipsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ACvClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ACvClipsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ACvClipsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ACvClipsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ACvClipsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ASynthsRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AKitRowsRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AKitRowsRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| ASynthsDepthRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| ASynthsDepthRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AKitRowsDepthRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AKitRowsDepthRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| TheSongsFilterEnteredAsTheArrangementPlaysWithInterpolation | #5459: with the main sync |
+| TheSongsFilterEnteredAsTheArrangementPlaysWithoutInterpolation | #5459: with the main sync |
+| AnAudioClipsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AnAudioClipsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| AKitsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
+| AKitsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
+| UndoInPadSelectionModeShowsTheSelectedPadsValue | #5459: with the main sync |
