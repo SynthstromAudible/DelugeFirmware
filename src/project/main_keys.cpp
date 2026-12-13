@@ -162,6 +162,12 @@ void keep_main_value(std::string_view key, const Value& element, std::string_vie
 	into.keep(std::string{key}, std::move(map));
 }
 
+bool is_main_value(MainKeyHome home, std::string_view key, std::string_view text) {
+	return std::ranges::any_of(kMainKeys, [&](const MainKey& row) {
+		return row.home == home && row.key == key && row.form == MainKeyForm::ValueOf && row.main_value == text;
+	});
+}
+
 std::string_view main_value_or(const Extras& kept, std::string_view key, std::string_view written_text) {
 	const auto value = kept_value(kept, key);
 	return value && value->second == written_text ? value->first : written_text;

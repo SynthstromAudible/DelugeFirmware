@@ -252,7 +252,18 @@ describe main_keys("main's keys next does not read", ${
 		expect(kept.holds("params")).to_equal(false);
 		expect(kept.holds("other")).to_equal(true);
 	});
+	it("names main's own new values of the keys next reads with a fallback, and nothing else", _ {
+		expect(is_main_value(MainKeyHome::Sound, "mode", "va")).to_equal(true);
+		expect(is_main_value(MainKeyHome::Sound, "lpfMode", "LPG")).to_equal(true);
+		expect(is_main_value(MainKeyHome::Effects, "modFXType", "trio")).to_equal(true);
+		expect(is_main_value(MainKeyHome::Oscillator, "loopMode", "4")).to_equal(true);
+		expect(is_main_value(MainKeyHome::Sound, "lpfMode", "an")).to_equal(false);
+		expect(is_main_value(MainKeyHome::Sound, "lpfMode", "\t\t")).to_equal(false);
+		expect(is_main_value(MainKeyHome::Sound, "mode", "trio")).to_equal(false);
+		expect(is_main_value(MainKeyHome::Effects, "distortionMode", "1")).to_equal(false);
+	});
 });
+
 
 
 

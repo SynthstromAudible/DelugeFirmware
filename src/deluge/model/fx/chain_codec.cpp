@@ -16,6 +16,7 @@
  */
 
 #include "model/fx/chain_codec.h"
+#include "model/project_bridge/main_values.h"
 
 #include "arp/params.h"
 #include "effects/codec.h"
@@ -156,7 +157,9 @@ void writeChainAttributes(Serializer& writer, EffectsOwner owner) {
 	// Its record's, while it plays one.
 	writer.writeAttribute("modFXCurrentParam", modFXParamToString(owner.view->modFXParam()));
 	writer.writeAttribute("currentFilterType", filterTypeToString(owner.view->filterType()));
-	writer.writeValue(effects::encode_pieces(owner.effects(), effectsCodecContext()).attributes);
+	serialization::Value attributes = effects::encode_pieces(owner.effects(), effectsCodecContext()).attributes;
+	bridge::writeChainMainValues(owner.binding->main_keys, attributes);
+	writer.writeValue(attributes);
 	writeMainKeys(writer, owner.binding->main_keys, project::MainKeyHome::Effects);
 }
 
@@ -269,6 +272,7 @@ void readEffectsFromElement(EffectsOwner owner, const serialization::Value& elem
 	if (owner.sound == nullptr) { // a sound keeps its main keys on its routing record (Sound::readFromFile)
 		owner.binding->main_keys = {};
 		project::keep_main_keys(element, project::MainKeyHome::Effects, owner.binding->main_keys);
+		bridge::keepChainMainValues(element, owner.binding->main_keys);
 		if (const serialization::Value* params = element.find("defaultParams")) {
 			project::keep_main_keys_at(*params, project::MainKeyHome::Params, "defaultParams",
 			                           owner.binding->main_keys);

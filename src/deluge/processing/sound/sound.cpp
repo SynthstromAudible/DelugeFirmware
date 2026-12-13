@@ -58,6 +58,7 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/main_values.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -2422,6 +2423,7 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 	// Main's keys next does not read yet ride on the routing record, which follows the sound into its slot and back
 	routing.extras = {};
 	deluge::project::keep_sound_keys(*element, routing.extras);
+	deluge::bridge::keepSoundMainValues(*element, routing.extras);
 
 	char const* tagName;
 
@@ -2676,6 +2678,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	deluge::project::write_sound_keys(routing_->extras, pieces.body);
 	deluge::project::write_main_keys(routing_->extras, deluge::project::MainKeyHome::Effects, pieces.effect_attributes,
 	                                 pieces.effect_attributes);
+	deluge::bridge::writeSoundMainValues(routing_->extras, pieces);
 	writer.writeValue(pieces.head);
 	writer.writeValue(pieces.effect_attributes);
 	// Community Firmware parameters (always write them after the official ones)

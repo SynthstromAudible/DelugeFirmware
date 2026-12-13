@@ -59,8 +59,9 @@ struct MainKey {
 	MainKeyHome home;
 	std::string_view key;
 	MainKeyForm form;
-	uint16_t main_pr; ///< the upstream pull request that added it
-	bool positional;  ///< points at positions (notes, time, a range): dropped by the edit that moves them
+	uint16_t main_pr;            ///< the upstream pull request that added it
+	bool positional;             ///< points at positions (notes, time, a range): dropped by the edit that moves them
+	std::string_view main_value; ///< ValueOf only: the value main added, the one kept (any other is read as before)
 };
 
 /// @brief Every main key next keeps. A port deletes its rows.
@@ -114,7 +115,8 @@ inline constexpr std::array kMainKeys{
             .key = "loopMode",
             .form = MainKeyForm::ValueOf,
             .main_pr = 5309,
-            .positional = false},
+            .positional = false,
+            .main_value = "4"},
     MainKey{.home = MainKeyHome::SampleRange,
             .key = "velocityRangeMin",
             .form = MainKeyForm::Attribute,
@@ -150,13 +152,18 @@ inline constexpr std::array kMainKeys{
             .form = MainKeyForm::Attribute,
             .main_pr = 5396,
             .positional = false},
-    MainKey{
-        .home = MainKeyHome::Sound, .key = "mode", .form = MainKeyForm::ValueOf, .main_pr = 5396, .positional = false},
+    MainKey{.home = MainKeyHome::Sound,
+            .key = "mode",
+            .form = MainKeyForm::ValueOf,
+            .main_pr = 5396,
+            .positional = false,
+            .main_value = "va"},
     MainKey{.home = MainKeyHome::Sound,
             .key = "lpfMode",
             .form = MainKeyForm::ValueOf,
             .main_pr = 5405,
-            .positional = false},
+            .positional = false,
+            .main_value = "LPG"},
     MainKey{.home = MainKeyHome::Effects,
             .key = "distortionMode",
             .form = MainKeyForm::Attribute,
@@ -166,7 +173,8 @@ inline constexpr std::array kMainKeys{
             .key = "modFXType",
             .form = MainKeyForm::ValueOf,
             .main_pr = 5449,
-            .positional = false},
+            .positional = false,
+            .main_value = "trio"},
     MainKey{.home = MainKeyHome::Drum,
             .key = "chokeGroup",
             .form = MainKeyForm::Attribute,
@@ -220,6 +228,15 @@ void write_main_keys_at(const serialization::schema::Extras& kept, MainKeyHome h
 /// @param into          The owning record's kept keys.
 void keep_main_value(std::string_view key, const serialization::Value& element, std::string_view fallback_text,
                      serialization::schema::Extras& into);
+
+/// @brief Whether @p text is the value main added to @p home's @p key (a ValueOf row): the one value of it next keeps.
+/// Any other value next does not recognise (an older firmware's garbage) is read as next's fallback and written as it,
+/// as before.
+/// @param home Whose key.
+/// @param key  The key.
+/// @param text The value as the file holds it.
+/// @return true for main's value.
+[[nodiscard]] bool is_main_value(MainKeyHome home, std::string_view key, std::string_view text);
 
 /// @brief The text to show or compare for @p key: main's kept text while @p written_text is still the fallback it was
 /// read as, else @p written_text.
