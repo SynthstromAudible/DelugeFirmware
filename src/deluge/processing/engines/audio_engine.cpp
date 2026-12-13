@@ -1697,6 +1697,9 @@ void routine() {
 			}
 		}
 	}
+	// The USB audio streams' work, once per routine rather than per render or window
+	usb_audio::afterRender();
+
 	audioRoutineLocked = false;
 	routineBeenCalled = true;
 }
@@ -1870,7 +1873,7 @@ bool doSomeOutputting() {
 		}
 
 		if (doSendToUSB) {
-			usb_audio::sendToHost(std::span{toUSB}.first(numSamplesOutputted), i2sTXBufferPosNow, renderOffset);
+			usb_audio::sendToHost(std::span{toUSB}.first(numSamplesOutputted), renderOffset);
 		}
 
 		i2sRXBufferPos += (numSamplesOutputted << (NUM_MONO_INPUT_CHANNELS_MAGNITUDE + 2));
