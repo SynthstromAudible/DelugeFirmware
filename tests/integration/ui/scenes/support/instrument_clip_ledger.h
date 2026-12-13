@@ -493,6 +493,77 @@ inline std::vector<LedgerCase> cases() {
 	    Steps{}.chord({ButtonId::Shift}, ButtonId::Synth).idle(200).undo_walk());
 	add(out, "new_fm_synth", K::SYNTH, 14, Steps{}.chord({ButtonId::Mod7}, ButtonId::Synth).idle(200).undo_walk());
 
+	// Row 15: inside the note editors, and the audition and kit gestures the rows above leave out.
+	// The note editor on a held note: its value turned both ways, other notes chosen by their pads, the grid scrolled
+	// and zoomed, X's press, then BACK.
+	add(out, "note_editor_walk", K::SYNTH, 15,
+	    Steps{}
+	        .down(4, s.r1)
+	        .tap(ButtonId::SelectEnc)
+	        .up(4, s.r1)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, -1)
+	        .pad(4, s.r0)
+	        .pad(6, s.r2)
+	        .turn(EncoderRole::Horizontal, 1)
+	        .turn(EncoderRole::Vertical, 1)
+	        .tap(ButtonId::XEnc)
+	        .back()
+	        .undo_walk());
+	// The note-row editor from an audition: its value turned, another row's audition pad (the row changes), a mute
+	// pad, a main pad, then BACK.
+	add(out, "note_row_editor_walk", K::SYNTH, 15,
+	    Steps{}
+	        .down(kAudition, s.r1)
+	        .tap(ButtonId::SelectEnc)
+	        .up(kAudition, s.r1)
+	        .turn(EncoderRole::Select, 1)
+	        .pad(kAudition, s.r2)
+	        .pad(kMute, s.r2)
+	        .pad(4, s.r2)
+	        .back()
+	        .undo_walk());
+	// The row editor's row nudged by X held, and its length by the row's audition pad with the horizontal turn.
+	add(out, "note_row_editor_nudge_and_length", K::SYNTH, 15,
+	    Steps{}
+	        .down(kAudition, s.r1)
+	        .tap(ButtonId::SelectEnc)
+	        .up(kAudition, s.r1)
+	        .turn_holding(ButtonId::XEnc, EncoderRole::Horizontal, 1)
+	        .down(kAudition, s.r1)
+	        .turn(EncoderRole::Horizontal, -1)
+	        .up(kAudition, s.r1)
+	        .back()
+	        .undo_walk());
+	add(out, "note_row_editor_kit_affect_entire", K::KIT_AFFECT_ENTIRE, 15,
+	    Steps{}
+	        .down(kAudition, k.r1)
+	        .tap(ButtonId::SelectEnc)
+	        .up(kAudition, k.r1)
+	        .turn(EncoderRole::Select, 1)
+	        .pad(kAudition, k.r2)
+	        .back()
+	        .undo_walk());
+	// Auditions: under SHIFT (silent), over a held edit pad, two rows held and the later let go first, and the view
+	// scrolled under a held one.
+	add(out, "audition_under_shift", K::SYNTH, 15,
+	    Steps{}.hold(ButtonId::Shift).pad(kAudition, s.r1).release(ButtonId::Shift));
+	add(out, "audition_over_held_edit_pad", K::SYNTH, 15,
+	    Steps{}.down(4, s.r0).wait(100).pad(kAudition, s.r0).up(4, s.r0));
+	add(out, "two_auditions_later_released_first", K::SYNTH, 15,
+	    Steps{}.down(kAudition, s.r1).down(kAudition, s.r2).up(kAudition, s.r2).wait(100).up(kAudition, s.r1));
+	add(out, "two_kit_auditions_later_released_first", K::KIT, 15,
+	    Steps{}.down(kAudition, k.r1).down(kAudition, k.r2).up(kAudition, k.r2).wait(100).up(kAudition, k.r1));
+	add(out, "audition_scroll_ride", K::SYNTH, 15,
+	    Steps{}
+	        .down(kAudition, s.r1)
+	        .turn(EncoderRole::Vertical, 1)
+	        .turn(EncoderRole::Vertical, -1)
+	        .up(kAudition, s.r1));
+	// A kit's randomize with the whole kit affected.
+	add(out, "randomize_affect_entire", K::KIT_AFFECT_ENTIRE, 15,
+	    Steps{}.pad(kAudition, k.r0).hold(ButtonId::Load).pad(15, 2).release(ButtonId::Load).idle(400));
+
 	// The seeded walks, over every song the rig plays
 	constexpr std::array kWalkSongs{
 	    K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::SCALE_ACCIDENTALS, K::KIT_SIXTEEN_ROWS, K::SYNTH};
