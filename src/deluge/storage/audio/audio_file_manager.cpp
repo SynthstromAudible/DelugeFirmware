@@ -440,13 +440,41 @@ bool AudioFileManager::tryToDeleteAudioFileFromMemoryIfItExists(char const* file
 
 void AudioFileManager::deleteUnusedAudioFileFromMemoryIndexUnknown(AudioFile& audioFile) {
 	int32_t i = audioFiles.searchForExactObject(&audioFile);
-	if (i < 0) {
+	if (i >= 0) {
+		deleteUnusedAudioFileFromMemory(audioFile, i);
+	}
+	else if (forgetPreviewWaveTable(&audioFile)) {
+		audioFile.~AudioFile();
+		delugeDealloc(&audioFile);
+	}
+	else {
 #if ALPHA_OR_BETA_VERSION
 		FREEZE_WITH_ERROR("E401"); // Leo got. And me! But now I've solved.
 #endif
 	}
-	else {
-		deleteUnusedAudioFileFromMemory(audioFile, i);
+}
+
+bool AudioFileManager::forgetPreviewWaveTable(AudioFile const* audioFile) {
+	auto it = std::ranges::find(previewWaveTables_, audioFile);
+	if (it == previewWaveTables_.end()) {
+		return false;
+	}
+	std::move(it + 1, previewWaveTables_.end(), it);
+	previewWaveTables_.back() = nullptr;
+	return true;
+}
+
+void AudioFileManager::rememberPreviewWaveTable(WaveTable* waveTable) {
+	WaveTable* evicted = previewWaveTables_.back();
+	std::move_backward(previewWaveTables_.begin(), previewWaveTables_.end() - 1, previewWaveTables_.end());
+	previewWaveTables_[0] = waveTable;
+	// Only the newest one is ever previewed, and the previous preview is stopped before a new one loads.
+	if (evicted != nullptr) {
+		if (evicted->numReasonsToBeLoaded) {
+			FREEZE_WITH_ERROR("E_PV2");
+		}
+		evicted->~WaveTable();
+		delugeDealloc(evicted);
 	}
 }
 
@@ -532,9 +560,18 @@ bool findInSampleFolderIndex(char const* filePath, FilePointer& filePointer) {
 
 AudioFile* AudioFileManager::getAudioFileFromFilename(String& filePath, bool mayReadCard, Error* error,
                                                       FilePointer* suppliedFilePointer, AudioFileType type,
-                                                      bool makeWaveTableWorkAtAllCosts) {
+                                                      bool makeWaveTableWorkAtAllCosts, bool fastPreview) {
 
 	*error = Error::NONE;
+
+	if (fastPreview && type == AudioFileType::WAVETABLE) {
+		for (auto it = previewWaveTables_.begin(); it != previewWaveTables_.end() && *it != nullptr; ++it) {
+			if (!strcasecmp((*it)->filePath.get(), filePath.get())) {
+				std::rotate(previewWaveTables_.begin(), it, it + 1);
+				return previewWaveTables_[0];
+			}
+		}
+	}
 
 	String backedUpFilePath;
 
@@ -606,6 +643,7 @@ notLoadableAsWaveTable:
 			}
 
 			WaveTable* newWaveTable = new (waveTableMemory) WaveTable;
+			newWaveTable->fastPreview = fastPreview;
 
 			newWaveTable->addReason(); // So it's protected while setting up.
 			foundAudioFile->addReason();
@@ -618,7 +656,12 @@ waveTableCloneError:
 				return NULL;
 			}
 
-			*error = audioFiles.insertElement(newWaveTable);
+			if (fastPreview) {
+				rememberPreviewWaveTable(newWaveTable);
+			}
+			else {
+				*error = audioFiles.insertElement(newWaveTable);
+			}
 
 			newWaveTable->removeReason("E397");
 			foundAudioFile->removeReason("E398");
@@ -864,6 +907,7 @@ ramError:
 	}
 	else {
 		audioFile = new (audioFileMemory) WaveTable;
+		((WaveTable*)audioFile)->fastPreview = fastPreview;
 		audioFile->addReason(); // So it's protected while setting up.
 		reader = new (readerMemory) WaveTableReader;
 	}
@@ -949,9 +993,14 @@ audioFileError:
 		return NULL;
 	}
 
-	*error = audioFiles.insertElement(audioFile);
-	if (*error != Error::NONE) {
-		goto audioFileError;
+	if (type == AudioFileType::WAVETABLE && fastPreview) {
+		rememberPreviewWaveTable((WaveTable*)audioFile);
+	}
+	else {
+		*error = audioFiles.insertElement(audioFile);
+		if (*error != Error::NONE) {
+			goto audioFileError;
+		}
 	}
 
 	audioFile->finalizeAfterLoad(effectiveFilePointer.objsize);

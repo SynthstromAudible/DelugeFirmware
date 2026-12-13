@@ -2140,39 +2140,25 @@ PreviewVolume PreviewVolume::neutral() {
 	};
 }
 
-// Configure paramManagerForSamplePreview's envelope and oscillator state for either sample or wavetable preview.
-// Switching adjusts oscType, envelope sustain/release, and resets the wave-index parameter so the
+// Switch the preview drum's oscillator between sample and wavetable preview. Resets the wave-index param so the
 // ping-pong driver in renderSamplePreview() starts at slice 0.
 static void configurePreviewSoundForMode(bool asWavetable) {
-	PatchedParamSet* patchedParams = paramManagerForSamplePreview->getPatchedParamSet();
-	// Source::setOscType() repoints soundEditor.currentMultiRange at whichever Source it's called on, which would
-	// make the browser load the selected file into the preview drum instead of the edited instrument.
-	MultiRange* savedMultiRange = soundEditor.currentMultiRange;
-	int32_t savedMultiRangeIndex = soundEditor.currentMultiRangeIndex;
-
+	OscType wanted = asWavetable ? OscType::WAVETABLE : OscType::SAMPLE;
+	if (sampleForPreview->sources[0].oscType != wanted) {
+		// Source::setOscType() repoints soundEditor.currentMultiRange at whichever Source it's called on, which would
+		// make the browser load the selected file into the preview drum instead of the edited instrument.
+		MultiRange* savedMultiRange = soundEditor.currentMultiRange;
+		int32_t savedMultiRangeIndex = soundEditor.currentMultiRangeIndex;
+		sampleForPreview->sources[0].setOscType(wanted);
+		soundEditor.currentMultiRange = savedMultiRange;
+		soundEditor.currentMultiRangeIndex = savedMultiRangeIndex;
+	}
 	if (asWavetable) {
-		if (sampleForPreview->sources[0].oscType != OscType::WAVETABLE) {
-			sampleForPreview->sources[0].setOscType(OscType::WAVETABLE);
-		}
-		// Long sustain so the voice keeps playing across the ping-pong sweep.
-		patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(2147483647);
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 30));
-		// Centre the wave-index param; renderSamplePreview() will overwrite this each block while ping-pong is active.
-		patchedParams->params[params::LOCAL_OSC_A_WAVE_INDEX].setCurrentValueBasicForSetup(0);
+		// renderSamplePreview() overwrites this each block while the preview runs.
+		paramManagerForSamplePreview->getPatchedParamSet()
+		    ->params[params::LOCAL_OSC_A_WAVE_INDEX]
+		    .setCurrentValueBasicForSetup(0);
 	}
-	else {
-		if (sampleForPreview->sources[0].oscType != OscType::SAMPLE) {
-			sampleForPreview->sources[0].setOscType(OscType::SAMPLE);
-		}
-		// Restore the sample-preview envelope defaults from setupAsSample().
-		patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50));
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(
-		    getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0));
-	}
-	soundEditor.currentMultiRange = savedMultiRange;
-	soundEditor.currentMultiRangeIndex = savedMultiRangeIndex;
 }
 
 // Pitch the wavetable preview so one stored cycle plays in exactly cycleSize output samples (i.e. the file would
@@ -2199,44 +2185,14 @@ static void applyWavetablePitchForNativeRate(WaveTable* waveTable) {
 	sampleForPreview->sources[0].setCents(cents);
 }
 
-// Build a preview-only WaveTable: single-band, no FFT mipmap, NOT inserted into audioFiles. Reuses any cached
-// Sample (so re-previewing the same file is cheap). Returned holding one reason, which the caller must drop once
-// something else holds the WaveTable. stopAnyPreviewing destroys it.
-static WaveTable* loadPreviewWavetable(String* path, FilePointer* filePointer, Error* errorOut) {
-	*errorOut = Error::NONE;
-	auto* sample = (Sample*)audioFileManager.getAudioFileFromFilename(*path, true, errorOut, filePointer,
-	                                                                  AudioFileType::SAMPLE, false);
-	if (*errorOut != Error::NONE) {
-		return nullptr;
-	}
-	if (sample == nullptr) {
-		*errorOut = Error::FILE_UNREADABLE;
-		return nullptr;
-	}
-	if (sample->numChannels != 1) {
-		*errorOut = Error::FILE_NOT_LOADABLE_AS_WAVETABLE_BECAUSE_STEREO;
-		return nullptr;
-	}
-	void* mem = GeneralMemoryAllocator::get().allocStealable<WaveTable>();
-	if (!mem) {
-		*errorOut = Error::INSUFFICIENT_RAM;
-		return nullptr;
-	}
-	auto* wt = new (mem) WaveTable;
-	wt->addReason();     // Keep alive while setup() runs and against mid-setup steal.
-	sample->addReason(); // setup() allocates, which could otherwise steal the Sample it's reading.
-	Error err = wt->setup(sample, 0, 0, 0, 0, RawDataFormat::NATIVE, nullptr, /*fastPreview=*/true);
-	sample->removeReason("E_PV2");
-	if (err != Error::NONE) {
-		wt->~WaveTable();
-		delugeDealloc(mem);
-		*errorOut = err;
-		return nullptr;
-	}
-	wt->filePath.set(path);
-	// Deliberately NOT inserted into audioFileManager.audioFiles — preview-only wavetables don't pollute
-	// the song-wide cache, and stopAnyPreviewing eagerly destroys them when the holder releases its reason.
-	return wt;
+// Gets the WaveTable to preview: one the song already has, or a single-band fastPreview one. Like Select, rejects
+// the files it would load as samples instead.
+static WaveTable* getPreviewWavetable(String* path, FilePointer* filePointer, Error* error) {
+	bool makeWaveTableWorkAtAllCosts = soundEditor.currentSound != nullptr
+	                                   && synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
+	return (WaveTable*)audioFileManager.getAudioFileFromFilename(*path, true, error, filePointer,
+	                                                             AudioFileType::WAVETABLE, makeWaveTableWorkAtAllCosts,
+	                                                             /*fastPreview=*/true);
 }
 
 void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySound, PreviewVolume const& volume,
@@ -2253,10 +2209,9 @@ void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySo
 		}
 		AudioFileHolder* holder = &range->waveTableHolder;
 		holder->filePath.set(path);
-		WaveTable* wt = loadPreviewWavetable(path, filePointer, &error);
+		WaveTable* wt = getPreviewWavetable(path, filePointer, &error);
 		if (wt != nullptr) {
 			holder->setAudioFile(wt);
-			wt->removeReason("E_PV1");
 		}
 		else if (error == Error::FILE_NOT_LOADABLE_AS_WAVETABLE
 		         || error == Error::FILE_NOT_LOADABLE_AS_WAVETABLE_BECAUSE_STEREO) {
@@ -2322,20 +2277,9 @@ void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySo
 
 void stopAnyPreviewing() {
 	sampleForPreview->killAllVoices();
-	AudioFile* prevFile = nullptr;
 	if (sampleForPreview->sources[0].ranges.getNumElements()) {
 		MultiRange* range = (MultiRange*)sampleForPreview->sources[0].ranges.getElement(0);
-		prevFile = range->getAudioFileHolder()->audioFile;
 		range->getAudioFileHolder()->setAudioFile(nullptr);
-	}
-	// Preview WaveTables are allocated outside the audioFileManager.audioFiles cache; once the holder
-	// drops its reason no other reference exists, so they'd otherwise linger in stealable memory and fragment
-	// it after dozens of files browsed. Destroy + free now. Samples stay in the sample cache (snappy
-	// back-scroll, sample data is small and cluster-reclaimable under pressure).
-	if (prevFile != nullptr && prevFile->type == AudioFileType::WAVETABLE && prevFile->numReasonsToBeLoaded <= 0
-	    && audioFileManager.audioFiles.searchForExactObject(prevFile) < 0) {
-		prevFile->~AudioFile();
-		delugeDealloc(prevFile);
 	}
 	previewWavetablePhaseSamples = 0;
 	previewWavetableHandle = nullptr;

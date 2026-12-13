@@ -736,11 +736,36 @@ void WaveformRenderer::drawColBar(int32_t xDisplay, int32_t min24, int32_t max24
 	}
 }
 
-bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos,
+// Band 0 is the full-resolution one. Each of its cycles is followed by a few wrap-padding samples for the
+// interpolating audio renderer, which we skip.
+static int32_t cycleStride(WaveTableBand const& band) {
+	return band.cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE;
+}
+
+WaveformRenderer::WaveTableRange WaveformRenderer::getWaveTableRange(WaveTable& waveTable) {
+	int32_t minValue = 0;
+	int32_t maxValue = 1;
+	if (waveTable.bands.getNumElements() != 0) {
+		auto const& band = *(WaveTableBand const*)waveTable.bands.getElementAddress(0);
+		int16_t const* data = band.dataAccessAddress;
+		for (int32_t c = band.fromCycleNumber; c < band.toCycleNumber; c++, data += cycleStride(band)) {
+			auto [min, max] = std::minmax_element(data, data + band.cycleSizeNoDuplicates);
+			minValue = std::min<int32_t>(minValue, *min);
+			maxValue = std::max<int32_t>(maxValue, *max);
+		}
+	}
+	// Same as Sample::getFoundValueCentrePoint() and Sample::getValueSpan(), with the 16-bit data scaled up to 32
+	int32_t min32 = minValue << 16;
+	int32_t max32 = maxValue << 16;
+	return {
+	    .valueCentrePoint = (max32 >> 1) + (min32 >> 1),
+	    .valueSpan = std::max<int32_t>((max32 >> kDisplayHeightMagnitude) - (min32 >> kDisplayHeightMagnitude), 1),
+	};
+}
+
+bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos, WaveTableRange range,
                                             RGB thisImage[][kDisplayWidth + kSideBarWidth]) {
-	// Only fastPreview WaveTables have global bounds, and they're a single band covering every cycle.
-	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0 || waveTable->numCycles < 1
-	    || waveTable->globalValueSpan == 0) {
+	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0 || waveTable->numCycles < 1) {
 		return false;
 	}
 
@@ -749,8 +774,10 @@ bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos
 	float frac = std::clamp(slicePos - (float)cycleA, 0.0f, 1.0f);
 
 	auto* band = (WaveTableBand*)waveTable->bands.getElementAddress(0);
-	// Each cycle is followed by a few wrap-padding samples for the interpolating audio renderer; we skip them.
-	int32_t stride = band->cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE;
+	if (cycleA < band->fromCycleNumber || cycleB >= band->toCycleNumber) {
+		return false;
+	}
+	int32_t stride = cycleStride(*band);
 	int32_t cycleSize = band->cycleSizeNoDuplicates;
 	const int16_t* dataA = &band->dataAccessAddress[(cycleA - band->fromCycleNumber) * stride];
 	const int16_t* dataB = &band->dataAccessAddress[(cycleB - band->fromCycleNumber) * stride];
@@ -792,9 +819,7 @@ bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos
 	}
 
 	for (int32_t col = 0; col < kDisplayWidth; col++) {
-		// Normalise to the whole wavetable's bounds, so quiet cycles look quiet rather than stretched to full height.
-		renderOneCol(col, thisImage, &data, waveTable->globalValueCentrePoint, waveTable->globalValueSpan, false,
-		             std::nullopt);
+		renderOneCol(col, thisImage, &data, range.valueCentrePoint, range.valueSpan, false, std::nullopt);
 	}
 
 	return true;

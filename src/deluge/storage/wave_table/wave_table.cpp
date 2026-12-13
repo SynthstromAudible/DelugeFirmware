@@ -138,7 +138,7 @@ void dft_r2c(ne10_fft_cpx_int32_t* __restrict__ out, int32_t const* __restrict__
 
 PLACE_SDRAM_TEXT Error WaveTable::setup(Sample* sample, int32_t rawFileCycleSize, uint32_t audioDataStartPosBytes,
                                         uint32_t audioDataLengthBytes, int32_t byteDepth, RawDataFormat rawDataFormat,
-                                        WaveTableReader* reader, bool fastPreview) {
+                                        WaveTableReader* reader) {
 	AudioEngine::logAction("WaveTable::setup");
 
 	uint32_t originalSampleLengthInSamples;
@@ -775,37 +775,6 @@ transformBandToTimeDomain:
 		numCycleTransitionsNextPowerOf2 = 1 << numCycleTransitionsNextPowerOf2Magnitude;
 
 		waveIndexMultiplier = numCycleTransitions << (31 - numCycleTransitionsNextPowerOf2Magnitude);
-	}
-
-	// Compute global amplitude bounds so the preview LED renderer can normalise across the whole wavetable
-	// instead of per-cycle. Only done for fastPreview — the regular path produces multi-band data where global
-	// bounds aren't directly useful.
-	if (fastPreview && bands.getNumElements() >= 1) {
-		auto* band0 = (WaveTableBand*)bands.getElementAddress(0);
-		int32_t stride = band0->cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE;
-		int16_t const* data = band0->dataAccessAddress;
-		int32_t overallMin = INT32_MAX;
-		int32_t overallMax = INT32_MIN;
-		for (int32_t c = 0; c < numCycles; c++) {
-			int16_t const* cyc = data + (int32_t)c * stride;
-			for (int32_t i = 0; i < band0->cycleSizeNoDuplicates; i++) {
-				int32_t v = (int32_t)cyc[i] << 16; // match the <<16 scaling used downstream in renderWaveTableSlice
-				if (v < overallMin) {
-					overallMin = v;
-				}
-				if (v > overallMax) {
-					overallMax = v;
-				}
-			}
-		}
-		if (overallMin >= overallMax) {
-			overallMax = overallMin + 1;
-		}
-		globalValueCentrePoint = (overallMax >> 1) + (overallMin >> 1);
-		globalValueSpan = (overallMax >> kDisplayHeightMagnitude) - (overallMin >> kDisplayHeightMagnitude);
-		if (globalValueSpan <= 0) {
-			globalValueSpan = 1;
-		}
 	}
 
 	// Dispose of temp memory

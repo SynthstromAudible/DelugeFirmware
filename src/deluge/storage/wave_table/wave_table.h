@@ -52,8 +52,7 @@ public:
 	                int32_t waveIndexIncrement);
 	Error setup(Sample* sample, int32_t nativeNumSamplesPerCycle = 0, uint32_t audioDataStartPosBytes = 0,
 	            uint32_t audioDataLengthBytes = 0, int32_t byteDepth = 0,
-	            RawDataFormat rawDataFormat = RawDataFormat::NATIVE, WaveTableReader* reader = nullptr,
-	            bool fastPreview = false);
+	            RawDataFormat rawDataFormat = RawDataFormat::NATIVE, WaveTableReader* reader = nullptr);
 	void deleteAllBandsAndData();
 	void bandDataBeingStolen(WaveTableBandData* bandData);
 
@@ -65,11 +64,9 @@ public:
 	int32_t waveIndexMultiplier;
 	OrderedResizeableArrayWith32bitKey bands;
 
-	// Global amplitude bounds across all cycles, populated by fastPreview setup. Lets renderWaveTableSlice draw
-	// silent cycles as silent instead of auto-normalising tiny wiggle into full-screen peaks. Zero span means
-	// not computed (non-preview wavetables), which the LED renderer refuses to draw.
-	int32_t globalValueCentrePoint = 0;
-	int32_t globalValueSpan = 0;
+	/// Browse-preview table: setup() builds one raw band with no FFT mipmap, and AudioFileManager leaves it out of
+	/// audioFiles, so whoever asked for it owns it. Must be set before setup().
+	bool fastPreview = false;
 
 protected:
 	void numReasonsIncreasedFromZero() override;

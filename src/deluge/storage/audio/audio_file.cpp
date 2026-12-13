@@ -545,9 +545,11 @@ void AudioFile::steal(char const* errorCode) {
 
 	int32_t i = audioFileManager.audioFiles.searchForExactObject(this);
 	if (i < 0) {
+		if (!audioFileManager.forgetPreviewWaveTable(this)) {
 #if ALPHA_OR_BETA_VERSION
-		display->displayPopup(errorCode); // Jensg still getting.
+			display->displayPopup(errorCode); // Jensg still getting.
 #endif
+		}
 	}
 	else {
 		audioFileManager.audioFiles.removeElement(i);

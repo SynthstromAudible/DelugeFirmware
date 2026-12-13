@@ -19,8 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/browser.h"
+#include "gui/waveform/waveform_renderer.h"
 #include "hid/button.h"
-#include <optional>
 
 extern "C" {
 
@@ -120,7 +120,8 @@ private:
 
 	bool qwertyCurrentlyDrawnOnscreen; // This will linger as true even when qwertyVisible has been set to false
 
-	std::optional<float> lastRenderedWavetableSlicePos;
+	// For the wavetable being previewed, worked out when its preview starts
+	WaveformRenderer::WaveTableRange wavetableRange{};
 };
 
 extern SampleBrowser sampleBrowser;

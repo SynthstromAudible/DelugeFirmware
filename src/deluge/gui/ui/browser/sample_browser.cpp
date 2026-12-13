@@ -321,26 +321,28 @@ void SampleBrowser::graphicsRoutine() {
 		Browser::graphicsRoutine();
 		return;
 	}
-	// While ping-pong wavetable preview is running, redraw the LED grid each graphics tick (~15 ms) showing the
-	// current swept slice. The audio engine publishes the position; we only re-render when it has moved noticeably,
-	// to keep PIC bandwidth low.
+	// While a wavetable preview is running, draw the slice it's at each graphics tick (~15 ms), from the position the
+	// audio engine publishes. Only send the pads to the PIC when the picture has actually changed.
 	float pos = 0.0f;
 	WaveTable* wt = AudioEngine::getPreviewWavetableState(&pos);
 	if (wt == nullptr) {
 		Browser::graphicsRoutine();
 		return;
 	}
-	if (lastRenderedWavetableSlicePos.has_value()) {
-		float delta = pos - *lastRenderedWavetableSlicePos;
-		if (delta < 0.02f && delta > -0.02f) {
-			return;
-		}
-	}
-	if (!waveformRenderer.renderWaveTableSlice(wt, pos, PadLEDs::image)) {
+	RGB frame[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+	if (!waveformRenderer.renderWaveTableSlice(wt, pos, wavetableRange, frame)) {
 		return;
 	}
-	lastRenderedWavetableSlicePos = pos;
-	PadLEDs::sendOutMainPadColours();
+	bool changed = false;
+	for (int32_t y = 0; y < kDisplayHeight; y++) {
+		if (memcmp(frame[y], PadLEDs::image[y], kDisplayWidth * sizeof(RGB)) != 0) {
+			memcpy(PadLEDs::image[y], frame[y], kDisplayWidth * sizeof(RGB));
+			changed = true;
+		}
+	}
+	if (changed) {
+		PadLEDs::sendOutMainPadColours();
+	}
 }
 
 ActionResult SampleBrowser::timerCallback() {
@@ -774,7 +776,7 @@ void SampleBrowser::previewIfPossible(int32_t movementDirection) {
 		// position, so the still-frame Sample waveform render below is skipped entirely.
 		if (previewingAsWavetable) {
 			uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
-			lastRenderedWavetableSlicePos.reset();
+			wavetableRange = WaveformRenderer::getWaveTableRange(*AudioEngine::getPreviewWavetableState(nullptr));
 			currentlyShowingSamplePreview = true; // for cleanup-on-leave logic
 			// Mirror the sample-preview path's greyout reassessment; without it the underlying view's pads can be left
 			// in a stale greyout state when the preview ends.
@@ -785,7 +787,8 @@ void SampleBrowser::previewIfPossible(int32_t movementDirection) {
 			// per-tick wavetable repaint while UI_MODE_HORIZONTAL_SCROLL is active so it doesn't fight the scroll.
 			if (movementDirection && !qwertyAlwaysVisible) {
 				WaveTable* wt = AudioEngine::getPreviewWavetableState(nullptr);
-				if (wt != nullptr && waveformRenderer.renderWaveTableSlice(wt, 0.0f, PadLEDs::imageStore)) {
+				if (wt != nullptr
+				    && waveformRenderer.renderWaveTableSlice(wt, 0.0f, wavetableRange, PadLEDs::imageStore)) {
 					memset(PadLEDs::transitionTakingPlaceOnRow, 1, sizeof(PadLEDs::transitionTakingPlaceOnRow));
 					PadLEDs::horizontal::setupScroll(movementDirection, kDisplayWidth);
 					currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
