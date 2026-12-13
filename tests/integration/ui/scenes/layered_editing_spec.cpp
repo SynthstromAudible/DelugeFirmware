@@ -22,8 +22,10 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
@@ -343,7 +345,22 @@ describe layered_editing("Layered editing", ${
 			})).to_equal(kRevealed);
 		});
 
-		it("AStoppedRegionWriteLeavesTheClipValueADeleteReveals", _ {
+		// The engine's own region write (for a lane the model's tree does not resolve) follows the kernel's rule: a stopped
+	// write leaves the clip value under the curve it makes
+	it("the engine's stopped region write leaves the clip value", _ {
+		expect(revealed([&](Loaded& loaded, const project::ParamAddress& lpf) {
+			const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*loaded.song, lpf);
+			expect(lane.has_value()).to_be_true();
+			if (!lane) {
+				return;
+			}
+			deluge::automation::set_value_for_region(*lane, 8, 4, 140, project::Interpolation::step());
+			expect(clip_value_of(*loaded.song, lpf)).to_equal(std::optional<int64_t>{125});
+			(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+		})).to_equal(kRevealed);
+	});
+
+	it("AStoppedRegionWriteLeavesTheClipValueADeleteReveals", _ {
 			// #5425's setValueForRegion: stopped, the written value plays as the curve's (setCurrentValueBasicForSetup
 			// on an automated lane), the clip value under it kept
 			expect(revealed([&](Loaded& loaded, const project::ParamAddress& lpf) {

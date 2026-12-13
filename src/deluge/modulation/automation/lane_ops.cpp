@@ -594,9 +594,18 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 		automationChanged = true;
 
 		if (!clockActive || inRegionNow) {
-			project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 			after = value;
 			keeps = !clockActive;
+			if (reveals_clip_value(lane)) {
+				// The lane is automated now: the value written plays as the curve's, the clip value under it kept, as
+				// the region kernel does (#5425's setCurrentValueBasicForSetup); the player is told
+				deluge::players::postPlayed(*lane.collection, lane.param_id,
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY, value, 0, keeps);
+			}
+			else {
+				// A lane whose value is its base (tempo's absolute nodes, an expression or arp lane): it takes it
+				project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
+			}
 		}
 		else if (lane.address) {
 			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
