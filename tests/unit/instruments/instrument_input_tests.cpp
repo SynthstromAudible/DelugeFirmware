@@ -1122,6 +1122,111 @@ TEST(InstrumentInputTests, RedoingALearnedKnobsNewRouteRestoresItsPolarity) {
 	CHECK(cables->patchCables[index()].polarity == chosen);
 }
 
+// A drum's gold knob turned on stutter rate in the clip view is undone and redone, as it is in the automation
+// editor. An undo needs the drum's clip to find its row again: the clip view edited stutter rate without the clip,
+// and undoing froze (E369, a model stack without its clip).
+TEST(InstrumentInputTests, ADrumsStutterRateTurnIsUndoneAndRedone) {
+	Instruments world;
+	world.song->setCurrentClip(world.kit_clip);
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.kit_clip);
+	struct Leave {
+		Instruments& world;
+		~Leave() {
+			view.setActiveModControllableTimelineCounter(nullptr);
+			world.song->setCurrentClip(nullptr);
+			firmware_host::showNoUI();
+		}
+	} leave{world};
+	// The seventh mod button: stutter rate on the top gold knob, portamento on the bottom.
+	*world.drum->getModKnobMode() = 6;
+	ParamManager& drum_params = world.kit_clip->getNoteRowForDrum(world.drum)->paramManager;
+	auto rate = [&] {
+		return drum_params.getUnpatchedParamSet()->params[params::UNPATCHED_STUTTER_RATE].getCurrentValue();
+	};
+	const int32_t before = rate();
+	instrumentClipView.modEncoderAction(1, 5);
+	const int32_t turned = rate();
+	// Back undoes the turn, and shift and back redo it.
+	Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+	Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+	const int32_t undone = rate();
+	Buttons::buttonAction(deluge::hid::button::SHIFT, true, false);
+	Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+	Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+	Buttons::buttonAction(deluge::hid::button::SHIFT, false, false);
+
+	CHECK(turned != before);
+	LONGS_EQUAL(before, undone);
+	LONGS_EQUAL(turned, rate());
+}
+
+namespace {
+// The synth's clip records, during playback: a control's edit records automation, rather than editing the clip
+// value (ParamCollection::controlsEditClipValue()).
+class SynthRecording {
+public:
+	explicit SynthRecording(Instruments& world) {
+		currentPlaybackMode = &session;
+		playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		// Playback sets each clip's position as it starts (Clip::setPos()); a clip's constructor leaves it unset.
+		world.synth_clip->lastProcessedPos = 0;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.ticksLeftInCountIn = 0;
+		world.synth_clip->activeIfNoSolo = true;
+		world.synth_clip->armedForRecording = true;
+	}
+	~SynthRecording() {
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+	}
+	SynthRecording(const SynthRecording&) = delete;
+	SynthRecording& operator=(const SynthRecording&) = delete;
+	SynthRecording(SynthRecording&&) = delete;
+	SynthRecording& operator=(SynthRecording&&) = delete;
+};
+
+bool stutterRateIsAutomated(Instruments const& world) {
+	return world.synth_clip->paramManager.getUnpatchedParamSet()->params[params::UNPATCHED_STUTTER_RATE].isAutomated();
+}
+} // namespace
+
+// Stutter rate's gold knob turned in the clip view while the clip records records automation, as any parameter's
+// does.
+TEST(InstrumentInputTests, StutterRateTurnedWhileRecordingIsAutomated) {
+	Instruments world;
+	world.song->setCurrentClip(world.synth_clip);
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.synth_clip);
+	struct Leave {
+		Instruments& world;
+		~Leave() {
+			view.setActiveModControllableTimelineCounter(nullptr);
+			world.song->setCurrentClip(nullptr);
+			firmware_host::showNoUI();
+		}
+	} leave{world};
+	// The seventh mod button: stutter rate on the top gold knob, portamento on the bottom.
+	*world.synth->getModKnobMode() = 6;
+	auto rate = [&] {
+		return world.synth_clip->paramManager.getUnpatchedParamSet()
+		    ->params[params::UNPATCHED_STUTTER_RATE]
+		    .getCurrentValue();
+	};
+	const int32_t before = rate();
+	bool automated = false;
+	{
+		SynthRecording recording(world);
+		instrumentClipView.modEncoderAction(1, 5);
+		automated = stutterRateIsAutomated(world);
+	}
+
+	CHECK(rate() != before);
+	CHECK(automated);
+}
+
 // One relative CC is learned to the synth and to the kit's drum. The synth's clip records, so its edit is made as
 // the CC arrives during a song's write; the drum's waits. Each is made once: handling the message again for the
 // drum, once the song is written, passes over the synth.

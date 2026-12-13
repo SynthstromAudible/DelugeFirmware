@@ -55,6 +55,8 @@ unnoticed.
 | `ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp` | A learned knob creates no route until MIDI takeover's pickup lets it move the value |
 | `SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation` | Selecting a pad auditions the clip's other automation though the selected route doesn't exist |
 | `RedoingALearnedKnobsNewRouteRestoresItsPolarity` | Redoing a learned knob's edit which created a route recreates it with its polarity |
+| `ADrumsStutterRateTurnIsUndoneAndRedone` | A drum's stutter rate turned on its gold knob in the clip view is undone and redone, as in the automation editor, without freezing (E369) |
+| `StutterRateTurnedWhileRecordingIsAutomated` | Stutter rate turned on its gold knob in the clip view while the clip records is recorded as automation, as any parameter is |
 | `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` | An edit a recording clip took isn't repeated when the message is handled again for a kit |
 | `AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce` | A knob turned as a count-in ends during a song's write is edited once, as it would have been as it arrived |
 | `ATempoKnobTurnedAsACountInEndsDuringASongWriteRecordsNothing` | The song's tempo, edited as live input, records nothing when a knob which waited is handled after a count-in ends |
