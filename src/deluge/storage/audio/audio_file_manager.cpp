@@ -116,6 +116,16 @@ void AudioFileManager::cardReinserted() {
 	cardDisabled = false;
 	sampleFolderIndex.clear(); // Its folders were on the old card, in blocks sized for its Clusters
 
+	// They were read from the old card. Ones still being previewed go once they're stolen or evicted.
+	for (int32_t i = previewWaveTables_.size() - 1; i >= 0; i--) {
+		WaveTable* waveTable = previewWaveTables_[i];
+		if (waveTable != nullptr && !waveTable->numReasonsToBeLoaded) {
+			forgetPreviewWaveTable(waveTable);
+			waveTable->~WaveTable();
+			delugeDealloc(waveTable);
+		}
+	}
+
 	for (int32_t i = 0; i < kNumAudioRecordingFolders; i++) {
 		highestUsedAudioRecordingNumberNeedsReChecking[i] = true;
 	}
@@ -471,7 +481,7 @@ void AudioFileManager::rememberPreviewWaveTable(WaveTable* waveTable) {
 	// Only the newest one is ever previewed, and the previous preview is stopped before a new one loads.
 	if (evicted != nullptr) {
 		if (evicted->numReasonsToBeLoaded) {
-			FREEZE_WITH_ERROR("E_PV2");
+			FREEZE_WITH_ERROR("E447");
 		}
 		evicted->~WaveTable();
 		delugeDealloc(evicted);
