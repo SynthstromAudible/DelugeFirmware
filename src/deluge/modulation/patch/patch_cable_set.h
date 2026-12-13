@@ -81,6 +81,9 @@ public:
 	/// destination params' values and automation. Only touches UNIPOLAR_LEGACY cables, so it's safe to call again.
 	/// @param effectiveLength the loop length the automation wraps at
 	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
+	/// Whether a unipolar cable adds to param p, so it can rise above its knob: a param whose knob is at its minimum
+	/// can still be heard. Counts every cable, usable or not and whatever its amount, so it can decide usability.
+	bool hasAdditiveUnipolarCableTo(int32_t p) const;
 	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
 	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.

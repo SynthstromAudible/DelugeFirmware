@@ -562,6 +562,16 @@ int32_t PatchCableSet::convertLegacyUnipolarAmount(int32_t p, int32_t amount, in
 	return static_cast<int32_t>(std::lround(amount * legacyExpFactorForParam(p)));
 }
 
+bool PatchCableSet::hasAdditiveUnipolarCableTo(int32_t p) const {
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable const& cable = patchCables[c];
+		if (cable.isAdditiveUnipolar() && cable.destinationParamDescriptor.isSetToParamWithNoSource(p)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {
 	for (int32_t c = firstCable; c < numPatchCables; c++) {
 		if (patchCables[c].polarity == Polarity::UNIPOLAR) {

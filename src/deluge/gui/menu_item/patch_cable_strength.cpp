@@ -400,8 +400,10 @@ void PatchCableStrength::setPatchCablePolarity(Polarity newPolarity) {
 
 	auto* patchCableSet = soundEditor.currentParamManager->getPatchCableSet();
 	if (const int32_t index = patchCableSet->getPatchCableIndex(getS(), getDestinationDescriptor());
-	    index != kNoSelection) {
+	    index != kNoSelection && patchCableSet->patchCables[index].polarity != newPolarity) {
 		patchCableSet->patchCables[index].polarity = newPolarity;
+		// A unipolar cable can make a level or feedback at 0 audible, which decides which cables are usable
+		soundEditor.currentSound->setupPatchingForAllParamManagers(currentSong);
 	}
 }
 

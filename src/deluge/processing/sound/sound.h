@@ -243,6 +243,11 @@ public:
 	                 const char* pathAttribute = NULL);
 
 	void voiceUnassigned(ModelStackWithSoundFlags* modelStack);
+	/// Whether param p (a level, feedback or sustain) is ever above its minimum: its knob or automation, or a unipolar
+	/// cable adding to it (which lifts it even with the knob at its minimum)
+	static bool paramEverAboveMinimum(int32_t p, ParamManager* paramManager);
+	/// As paramEverAboveMinimum(), but for the knob's current value
+	bool paramCurrentlyAboveMinimum(int32_t p, ParamManagerForTimeline* paramManager);
 	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager);
 	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager);
 	bool isSourceActiveEver(int32_t s, ParamManager* paramManager);
