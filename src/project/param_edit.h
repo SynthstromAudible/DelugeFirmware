@@ -230,20 +230,23 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 /// @brief Which value-branch the post-mutation tail of setValueForRegion takes.
 ///
 /// Named so the engine wiring seam can reproduce the interpolation-cursor / UI-notify step the kernel itself does not
-/// do. `currentValue = doc->the clip value` is uniform across all three (value-taking branches wrote it; `NotifyOnly`
-/// left it unchanged).
+/// do. The value-taking branches play RegionWriteResult::played; `NotifyOnly` leaves what plays alone.
 enum class RegionCurrentValueEffect : uint8_t {
-	Set,               ///< the clip value written; NO interpolation reset (whole-region, or normal + transport stopped)
-	SetAndResetInterp, ///< the clip value written AND the interpolation cursor should reset (clock-active, playhead in
+	Set, ///< the written value plays; NO interpolation reset (whole-region, or normal + transport stopped)
+	SetAndResetInterp, ///< the written value plays AND the interpolation cursor should reset (clock-active, playhead in
 	                   ///< region)
-	NotifyOnly, ///< the clip value UNCHANGED; the engine notifies the UI of automation (clock-active, playhead outside)
+	NotifyOnly, ///< what plays is UNCHANGED; the engine notifies the UI of automation (clock-active, playhead outside)
 };
 
 /// @brief Result of setValueForRegion: the `automationChanged` the wiring seam feeds notifyParamModifiedInSomeWay,
-/// plus the value-branch the tail must reproduce.
+/// plus the value-branch the tail must reproduce and the value it plays.
 struct RegionWriteResult {
 	bool automationChanged;
 	RegionCurrentValueEffect currentValueEffect;
+	/// What the lane plays once the value-taking branches ran: the value written, clamped to the param's range. The
+	/// whole-region write made it the clip value; a write leaving the lane automated plays it as the curve's value
+	/// there and keeps the clip value under the curve (#5425's setCurrentValueBasicForSetup).
+	int32_t played{};
 };
 
 /// @brief Write @p value across the region [pos, pos+length).
@@ -254,9 +257,9 @@ struct RegionWriteResult {
 /// Action snapshotting, the notify call itself, and interpolation-cursor state are the caller's.
 ///
 /// The region itself is always homogenized forward; @p currentlyPlayingReversed is the unrelated live transport
-/// direction, used solely for the live-pos check that decides whether the new value takes effect on
-/// the lane's clip value immediately (the playhead is inside the edited region right now) versus being left for the
-/// next node lookup to pick up during playback.
+/// direction, used solely for the live-pos check that decides whether the new value plays immediately (the playhead
+/// is inside the edited region right now) versus being left for the next node lookup to pick up during playback. Only
+/// the whole-region write changes the clip value: a write leaving the lane automated keeps it (#5425).
 /// @param p                      The automation.
 /// @param pos                    Region start, in ticks.
 /// @param length                 Region length, in ticks.

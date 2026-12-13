@@ -167,7 +167,7 @@ model 248
 lanes: [c0 p1 k24 n=3: 93/369098752 96/-369098752 120/369098752] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=53,53 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
 @ 15
 model 248
-lanes: [c0 p1 k24 n=3: 93/335544320 96/-402653184 120/335544320] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=52,52 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
+lanes: [c0 p1 k24 n=3: 93/335544320 96/-402653184 120/335544320] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=74,74 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
 @ 16
 oled 1597
 P1hex 128 48

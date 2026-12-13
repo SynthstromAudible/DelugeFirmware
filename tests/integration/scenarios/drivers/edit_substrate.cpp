@@ -455,8 +455,10 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/region: apply succeeds");
 	}
 	deluge::project::DocAutoParam* doc = ms->doc();
-	check(deluge::players::shownValue(*ms) == 0x20000000, "characterize/region: shows the value");
-	check(base_value(0, *doc) == 0x20000000, "characterize/region: model current_value synced");
+	// The lane is automated now: the clip value under the curve stays (#5425's setValueForRegion), and a lane no player
+	// plays shows it, unpositioned
+	check(deluge::players::shownValue(*ms) == 0x40000000, "characterize/region: an unplayed lane shows its clip value");
+	check(base_value(0, *doc) == 0x40000000, "characterize/region: the clip value kept under the curve");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
 	check(doc->nodes.size() == 2, "characterize/region: node count");
@@ -513,7 +515,7 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	      "applyPatch region: node0 == pinned");
 	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "applyPatch region: node1 == pinned");
-	check(base_value(0, *store) == 0x20000000, "applyPatch region: model current_value == pinned");
+	check(base_value(0, *store) == 0x40000000, "applyPatch region: the clip value kept under the curve");
 }
 
 // SetParamValue::apply writes the STOPPED-TRANSPORT region store model-first: it
@@ -550,8 +552,8 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	      "region-flip: node0 == value");
 	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "region-flip: node1 == pre-region value");
-	check(base_value(0, *store) == 0x20000000, "region-flip: model current_value synced");
-	check(deluge::players::shownValue(*ms) == 0x20000000, "region-flip: shows the value");
+	check(base_value(0, *store) == 0x40000000, "region-flip: the clip value kept under the curve");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: an unplayed lane shows its clip value");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);

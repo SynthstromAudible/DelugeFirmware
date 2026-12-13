@@ -142,7 +142,8 @@ bool finds_again(Song& song, const deluge::bridge::LaneTarget& lane) {
 }
 
 constexpr int32_t kEarly = 0x30000000; // what a lane's automation plays over its first region (a cable's depth too)
-constexpr int32_t kLate = 0x20000000;  // and over its second, the value its base takes from the last write
+constexpr int32_t kLate = 0x20000000;  // and over its second
+constexpr int32_t kClip = 0x10000000;  // the clip value under the two, which the writes keep (#5425)
 
 /// The model's lane at @p address, as the resolver finds it; nullptr where it finds none.
 const deluge::project::DocAutoParam* model_lane(Song& song, const ParamAddress& address) {
@@ -150,10 +151,12 @@ const deluge::project::DocAutoParam* model_lane(Song& song, const ParamAddress& 
 	return lane && lane->auto_param != nullptr ? deluge::bridge::doc_of(*lane) : nullptr;
 }
 
-/// Automates the lane at @p address with two regions, kEarly over ticks 0-24 and kLate over 48-72, then puts its set
-/// at tick 4 as a seek or grab does. Whether it then shows kEarly over a base that is not kEarly.
+/// Gives the lane at @p address the clip value kClip, automates it with two regions, kEarly over ticks 0-24 and kLate
+/// over 48-72, then puts its set at tick 4 as a seek or grab does. Whether it then shows kEarly over the clip value
+/// kClip.
 bool automate_and_position(Song& song, const ParamAddress& address) {
-	if (set(song, address, kEarly, 0, 24) != Error::NONE || set(song, address, kLate, 48, 24) != Error::NONE) {
+	if (set(song, address, kClip) != Error::NONE || set(song, address, kEarly, 0, 24) != Error::NONE
+	    || set(song, address, kLate, 48, 24) != Error::NONE) {
 		return false;
 	}
 	const std::optional<deluge::bridge::LaneTarget> found = deluge::bridge::lane_at(song, address);
@@ -163,7 +166,7 @@ bool automate_and_position(Song& song, const ParamAddress& address) {
 	deluge::automation::set_play_pos(*found, 4, deluge::automation::loop_length_of(*found), false);
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
 	return lane != nullptr && !lane->nodes.empty()
-	       && base_value(deluge::project::baseline_for(song.project, address), *lane) != kEarly
+	       && base_value(deluge::project::baseline_for(song.project, address), *lane) == kClip
 	       && engine_value(song, address) == kEarly;
 }
 
@@ -307,8 +310,8 @@ describe param_by_address("a param set by its address", ${
 		expect(f.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
 	});
 
-	// #5425's layered editing: a clear reveals the clip value under the curve (here kLate, the base the last region
-	// write left), where legacy kept the value the lane showed
+	// #5425's layered editing: a clear reveals the clip value under the curve (here kClip, which the region writes over
+	// it kept), where legacy kept the value the lane showed
 	it("reveals the clip value under a lane's automation when it is cleared, on every owner", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		spec::SongFixture kit = spec::make_kit_song();
@@ -342,7 +345,7 @@ describe param_by_address("a param set by its address", ${
 		for (const Lane& lane : lanes) {
 			expect(automate_and_position(lane.song, lane.address)).to_be_true();
 			expect(clear(lane.song, lane.address)).to_equal(Error::NONE);
-			expect(shows_as_base(lane.song, lane.address, kLate)).to_be_true();
+			expect(shows_as_base(lane.song, lane.address, kClip)).to_be_true();
 		}
 	});
 
@@ -371,11 +374,11 @@ describe param_by_address("a param set by its address", ${
 		    &synth.clip->paramManager);
 		synth.clip->paramManager.deleteAllAutomation(nullptr, clip_stack);
 		for (const ParamAddress& address : clip_lanes) {
-			expect(shows_as_base(*synth.song, address, kLate)).to_be_true();
+			expect(shows_as_base(*synth.song, address, kClip)).to_be_true();
 		}
 		ModelStackWithThreeMainThings* song_stack = synth.song->setupModelStackWithSongAsTimelineCounter(memory);
 		synth.song->paramManager.deleteAllAutomation(nullptr, song_stack);
-		expect(shows_as_base(*synth.song, song_lpf, kLate)).to_be_true();
+		expect(shows_as_base(*synth.song, song_lpf, kClip)).to_be_true();
 	});
 
 	it("undoes a clear back to the automation and redoes it to the clip value", _ {
@@ -386,17 +389,17 @@ describe param_by_address("a param set by its address", ${
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
-		expect(shows_as_base(*synth.song, lpf, kLate)).to_be_true();
+		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		const deluge::project::DocAutoParam* record = model_lane(*synth.song, lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes.empty()).to_be_false();
-			expect(base_value(0, *record)).to_equal(kLate);
+			expect(base_value(0, *record)).to_equal(kClip);
 		}
 		expect(engine_value(*synth.song, lpf)).to_equal(std::optional{kEarly});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
-		expect(shows_as_base(*synth.song, lpf, kLate)).to_be_true();
+		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});

@@ -364,8 +364,8 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
                                project::RegionWriteResult result) {
 	// The store (nodes + base) was already written model-first (ParamSnapshot::applyPatch's region
 	// kernel). Reproduce setValueForRegion's post-mutation tail from the branch
-	// the kernel took (result.currentValueEffect). Playing the base is uniform: the value-taking
-	// branches wrote the new value into the store; NotifyOnly left it unchanged.
+	// the kernel took (result.currentValueEffect): the value-taking branches play result.played, the
+	// value written (the clip value only where the write covered the whole loop); NotifyOnly plays on.
 	using deluge::project::RegionCurrentValueEffect;
 	if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
 		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
@@ -381,10 +381,10 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 		                                                     .automated_now = automatedNow});
 		return;
 	}
-	// the base the region kernel wrote
-	const int32_t written = project::base_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane));
+	// the value the region kernel wrote
+	const int32_t written = result.played;
 	const bool keeps = result.currentValueEffect == RegionCurrentValueEffect::Set;
-	// The base moved here, not by the snapshot: the player is told
+	// What plays moved here, not by the snapshot: the player is told
 	deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY,
 	                            written, 0, keeps);
 	bool automatedNow = is_automated(*bridge::doc_of(lane));

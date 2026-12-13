@@ -340,6 +340,26 @@ describe layered_editing("Layered editing", ${
 			})).to_equal(kRevealed);
 		});
 
+		it("AStoppedRegionWriteLeavesTheClipValueADeleteReveals", _ {
+			// #5425's setValueForRegion: stopped, the written value plays as the curve's (setCurrentValueBasicForSetup
+			// on an automated lane), the clip value under it kept
+			expect(revealed([&](Loaded& loaded, const project::ParamAddress& lpf) {
+				deluge::edits::Context ctx{*loaded.song, loaded.song->project};
+				deluge::edits::SetParamValue edit{lpf,
+				                                  140,
+				                                  8,
+				                                  4,
+				                                  deluge::edits::SetParamValue::Resolve::EXACT,
+				                                  true,
+				                                  deluge::edits::SetParamValue::Write::USER,
+				                                  project::Interpolation::step()};
+				expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+				expect(std::pair{clip_value_of(*loaded.song, lpf), deluge::model::control_value(*loaded.song, lpf, {})})
+				    .to_equal(std::pair{std::optional<int64_t>{125}, std::optional<int32_t>{125}});
+				(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+			})).to_equal(kRevealed);
+		});
+
 		it("undoing a delete brings the curve back over the same clip value", _ {
 			Loaded loaded = fixture();
 			expect(loaded.clips.size()).to_equal(std::size_t{1});

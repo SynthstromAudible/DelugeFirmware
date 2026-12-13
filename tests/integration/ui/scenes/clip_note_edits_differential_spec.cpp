@@ -984,6 +984,11 @@ std::vector<MainFix> main_fixes() {
 	    layered_fix("walk 2 kit (playing)", 34, 4, 1),
 	    layered_fix("walk 5 scale_synth (playing)", 26, 4, 0),
 	    layered_fix("walk 7 synth (playing)", 148, 9, 1),
+	    // #5425's region write (upstream-pr/5425 9bdd98940, AutoParam::setValueForRegion) keeps the clip value under
+	    // the
+	    // curve it automates: at step 161 the title's frequency reads the clip value (27) the walk's stopped region
+	    // writes left under their curve, where legacy's writes had moved it (29)
+	    MainFix{.name = "walk 6 wrap_edit (playing)", .step = 161, .field = "oled"},
 	    // The filter's graph draws its cutoff at the clip value; the turn's popup shows the clip value it set
 	    MainFix{.name = "walk 5 scale_synth (stopped)", .step = 83, .field = "oled"},
 	    MainFix{.name = "walk 1 synth (playing)", .step = 113, .field = "oled"},

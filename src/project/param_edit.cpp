@@ -1119,7 +1119,9 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
 		const bool automated = !nodes.empty();
 		nodes.clear();
 		set_base(p, frame.baseline, value);
-		return RegionWriteResult{.automationChanged = automated, .currentValueEffect = RegionCurrentValueEffect::Set};
+		return RegionWriteResult{.automationChanged = automated,
+		                         .currentValueEffect = RegionCurrentValueEffect::Set,
+		                         .played = clamp_to(frame.range, value)};
 	}
 
 	// Normal case: homogenize the region to a single flat/ramped segment.
@@ -1130,23 +1132,26 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
 		return std::nullopt;
 	}
 
-	// If the transport isn't running right now, the edit takes effect on base immediately.
+	// The lane is automated now: the value written plays as the curve's there, the clip value under the curve kept
+	// (#5425's setCurrentValueBasicForSetup on an automated lane), so deleting the automation reveals it.
+	// If the transport isn't running right now, the value plays immediately.
 	if (!clockActive) {
-		set_base(p, frame.baseline, value);
-		return RegionWriteResult{.automationChanged = true, .currentValueEffect = RegionCurrentValueEffect::Set};
+		return RegionWriteResult{.automationChanged = true,
+		                         .currentValueEffect = RegionCurrentValueEffect::Set,
+		                         .played = clamp_to(frame.range, value)};
 	}
 
-	// Otherwise, it only takes effect immediately if the playhead is inside the edited region right now — and on that
-	// branch the engine also resets the interpolation cursor; otherwise it leaves base alone and notifies
-	// the UI (both engine wiring, reported here so the seam can reproduce them).
+	// Otherwise, it only plays immediately if the playhead is inside the edited region right now — and on that branch
+	// the engine also resets the interpolation cursor; otherwise what plays is left alone and the UI notified (both
+	// engine wiring, reported here so the seam can reproduce them).
 	int32_t mostRecentI = firstAtOrAfter(nodes, livePos + static_cast<int32_t>(!currentlyPlayingReversed)) - 1;
 	if (mostRecentI == -1) {
 		mostRecentI = static_cast<int32_t>(nodes.size()) - 1;
 	}
 	if (mostRecentI == firstI) {
-		set_base(p, frame.baseline, value);
 		return RegionWriteResult{.automationChanged = true,
-		                         .currentValueEffect = RegionCurrentValueEffect::SetAndResetInterp};
+		                         .currentValueEffect = RegionCurrentValueEffect::SetAndResetInterp,
+		                         .played = clamp_to(frame.range, value)};
 	}
 	return RegionWriteResult{true, RegionCurrentValueEffect::NotifyOnly};
 }
@@ -1155,7 +1160,6 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
                                                        uint32_t length, int32_t effective_length, bool ramp_in,
                                                        bool ramp_out, bool recording_linearly, bool clock_active,
                                                        int32_t live_pos, bool reversed) {
-	const int64_t clip = clip_value(frame.baseline, lane);
 	const int64_t held = wide_value_at_pos(LaneView::of(lane, frame.baseline, frame.range), pos, effective_length);
 	const std::optional<RegionWriteResult> result =
 	    setValueForRegion(frame, lane, pos, length, clamp_to(frame.range, held), effective_length, ramp_in, ramp_out,
@@ -1163,8 +1167,8 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
 	if (!result || lane.nodes.empty()) {
 		return result; // nothing touched, or a whole-loop hold, which leaves the value as the clip value
 	}
+	// The write kept the clip value: the node at @p pos takes the whole of the value held, past the range
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	set_base(lane, frame.baseline, clip); // the curve where it is, over the clip value it had
 	const auto at = std::ranges::lower_bound(lane.nodes, static_cast<int32_t>(pos), {}, &RelativeParamNode::pos);
 	if (at != lane.nodes.end() && at->pos == static_cast<int32_t>(pos)) {
 		at->set_offset(add_saturating(held, -node_reference(frame.baseline, lane)));

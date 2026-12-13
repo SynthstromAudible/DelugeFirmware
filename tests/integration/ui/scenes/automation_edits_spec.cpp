@@ -802,6 +802,34 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(am::lane_digest(am::editor_type())).to_contain(std::string{" n=3: 69/"});
 	});
 
+	it("UndoingTheEditorsThirdPadLeavesTheLaneAsTwoPadsLeftIt", _ {
+		const Steps two = editor().pad(2, 5).pad(6, 2);
+		const auto layers_after = [](const Steps& steps) {
+			RootRun run{K::SYNTH};
+			run.feed(steps);
+			run.settle();
+			return layers_of(lpf());
+		};
+		Steps three_undone = two;
+		three_undone.pad(10, 6).tap(ButtonId::Back);
+		expect(layers_after(three_undone)).to_equal(layers_after(two));
+	});
+
+	it("TheEditorsPadsLeaveTheClipValueUnderTheirCurveAndUndoingOneKeepsIt", _ {
+		// #5425's setValueForRegion, stopped: each pad's value plays as the curve's, the clip value under it kept, so
+		// the knob reads it back once a pad is undone (ce01-clip-clipboard's undo after painting the filter)
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		const std::optional<int64_t> clip = layers_of(lpf()).first;
+		run.feed(Steps{}.pad(2, 5).pad(6, 2).pad(10, 6));
+		run.settle();
+		const std::optional<int64_t> painted = layers_of(lpf()).first;
+		run.feed(Steps{}.tap(ButtonId::Back));
+		run.settle();
+		expect(std::pair{painted, layers_of(lpf()).first}).to_equal(std::pair{clip, clip});
+	});
+
 	it("makes a cable its sound does not hold yet with a write to its depth, one undo taking back both", _ {
 		RootRun run{K::SYNTH};
 		run.feed(editor());
