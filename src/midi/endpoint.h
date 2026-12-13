@@ -45,9 +45,8 @@ struct PortSeed {
 	MpeZones out;
 };
 
-/// @brief Which connection an endpoint is: upstream, what the Deluge is plugged into over USB (a computer, a tablet);
-/// or
-///        downstream, a USB device plugged into the Deluge.
+/// @brief Which connection an endpoint is: upstream, what the Deluge is plugged into over USB (a computer, a
+///        tablet); or downstream, a USB device plugged into the Deluge.
 enum class EndpointKind : uint8_t { UsbUpstream, UsbDownstream };
 
 /// @brief What the Deluge sends to a port: nothing (no music and no replies; only the SysEx the device's own driver

@@ -57,12 +57,12 @@ std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable, bool any_
 
 namespace {
 
-/// The Deluge's own USB port @p port (1 to 3; anything else, port 1).
-deluge::midi::Device& upstream_cable(uint8_t port) {
-	switch (port) {
-	case 2:
+/// The Deluge's own USB port @p upstream names, numbered as upstream_index numbers it.
+deluge::midi::Device& upstream_cable(const MidiUsbUpstream& upstream) {
+	switch (deluge::project::upstream_index(upstream)) {
+	case 1:
 		return MIDIDeviceManager::upstreamUSBMIDICable2;
-	case 3:
+	case 2:
 		return MIDIDeviceManager::upstreamUSBMIDICable3;
 	default:
 		return MIDIDeviceManager::upstreamUSBMIDICable1;
@@ -76,7 +76,7 @@ deluge::midi::Device* find_cable(const MidiDeviceRef& reference) {
 		return &MIDIDeviceManager::dinMIDIPorts;
 	}
 	if (const auto* host = std::get_if<MidiUsbUpstream>(&reference)) {
-		return &upstream_cable(host->port);
+		return &upstream_cable(*host);
 	}
 	const auto& device = std::get<MidiUsbDownstream>(reference);
 	// The order the device manager resolves a reference in: the endpoint by name first, then by USB ids; then its port
@@ -155,11 +155,8 @@ void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRe
 		writer.writeAttribute("port", "din", false);
 	}
 	else if (const auto* host = std::get_if<MidiUsbUpstream>(&reference)) {
-		writer.writeAttribute("port",
-		                      host->port == 3   ? "upstreamUSB3"
-		                      : host->port == 2 ? "upstreamUSB2"
-		                                        : "upstreamUSB",
-		                      false);
+		writer.writeAttribute(
+		    "port", deluge::project::kUpstreamPortWords[deluge::project::upstream_index(*host)].data(), false);
 	}
 	else {
 		const auto& device = std::get<MidiUsbDownstream>(reference);

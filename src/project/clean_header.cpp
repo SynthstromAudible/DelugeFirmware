@@ -51,7 +51,7 @@ std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::s
 	if (serialization::int_of(head->find("schema")) != std::optional<int32_t>{static_cast<int32_t>(kSchemaRevision)}) {
 		walk.enter(kCleanHeaderKey);
 		walk.enter("schema");
-		walk.note(sch::LoadNote::Kind::SCHEMA_REVISION_DIFFERS);
+		walk.note(sch::LoadNote::Kind::SchemaRevisionDiffers);
 		walk.leave();
 		walk.leave();
 	}

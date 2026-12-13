@@ -43,7 +43,7 @@ describe arrangement_schema("the arrangement's schema", ${
 		}
 		sections += "]}";
 		const auto back = sch::decode(kArrangementSchema, *parseJson(sections));
-		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::TOO_MANY_ITEMS, "sections/24"}});
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::TooManyItems, "sections/24"}});
 		const auto few = sch::decode(kArrangementSchema, *parseJson(R"({"sections": [{"numRepetitions": 4}]})"));
 		expect(few->value.sections[0].num_repetitions).to_equal(int16_t{4});
 		expect(few->value.sections[1].num_repetitions).to_equal(int16_t{0});

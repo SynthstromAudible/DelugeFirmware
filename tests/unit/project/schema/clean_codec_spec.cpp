@@ -103,7 +103,7 @@ describe clean_codec("the clean format's envelope", ${
 		written.find_mut("deluge")->replace_or_append("schema", Value::makeNumber(kSchemaRevision + 1));
 		const auto back = decode_clean(written, plugins());
 		expect(back).to_have_value();
-		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::SCHEMA_REVISION_DIFFERS, "deluge/schema"}});
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::SchemaRevisionDiffers, "deluge/schema"}});
 	});
 
 	it("takes a kit out of its song as a preset, its drums and its own mappings with it", _ {
@@ -131,7 +131,7 @@ describe clean_codec("the clean format's envelope", ${
 		expect(back).to_have_value();
 		expect(back->value.output_order.size()).to_equal(std::size_t{1});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
-		    {sch::LoadNote::Kind::TOO_MANY_ITEMS, "preset/outputs/1"}});
+		    {sch::LoadNote::Kind::TooManyItems, "preset/outputs/1"}});
 	});
 
 	it("round-trips generated songs", _ {

@@ -1,5 +1,5 @@
 {
- "revision": 9,
+ "revision": 10,
  "records": [
   {
    "name": "transport",
@@ -1976,16 +1976,12 @@
     {
      "key": "vendorId",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 65535
+     "form": "usbId"
     },
     {
      "key": "productId",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 65535
+     "form": "usbId"
     },
     {
      "key": "port",
@@ -2280,6 +2276,7 @@
     {
      "key": "mappings",
      "kind": "list",
+     "skipsUnknownKinds": true,
      "element": {
       "kind": "record",
       "record": "mapping"
@@ -2333,6 +2330,7 @@
     {
      "key": "mappings",
      "kind": "list",
+     "skipsUnknownKinds": true,
      "element": {
       "kind": "record",
       "record": "mapping"
@@ -2342,7 +2340,7 @@
   },
   {
    "name": "midiConnection",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "sendClock",
@@ -2375,7 +2373,7 @@
   },
   {
    "name": "midiZoneCounts",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "lowerMembers",
@@ -2395,7 +2393,7 @@
   },
   {
    "name": "midiZones",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "in",
@@ -2453,7 +2451,7 @@
   },
   {
    "name": "midiControl",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "type",
@@ -2529,7 +2527,7 @@
   },
   {
    "name": "midiBinding",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "control",
@@ -2562,6 +2560,7 @@
     {
      "key": "bindings",
      "kind": "list",
+     "skipsUnknownKinds": true,
      "element": {
       "kind": "record",
       "record": "midiBinding"
@@ -2571,7 +2570,7 @@
   },
   {
    "name": "midiFollowChannel",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "channel",
@@ -2608,6 +2607,7 @@
     {
      "key": "a",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2616,6 +2616,7 @@
     {
      "key": "b",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2624,6 +2625,7 @@
     {
      "key": "c",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2632,6 +2634,7 @@
     {
      "key": "track1",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2640,6 +2643,7 @@
     {
      "key": "track2",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2648,6 +2652,7 @@
     {
      "key": "track3",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2656,6 +2661,7 @@
     {
      "key": "track4",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2664,6 +2670,7 @@
     {
      "key": "track5",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2672,6 +2679,7 @@
     {
      "key": "track6",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2680,6 +2688,7 @@
     {
      "key": "track7",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2688,6 +2697,7 @@
     {
      "key": "track8",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2696,6 +2706,7 @@
     {
      "key": "track9",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2704,6 +2715,7 @@
     {
      "key": "track10",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2712,6 +2724,7 @@
     {
      "key": "track11",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2720,6 +2733,7 @@
     {
      "key": "track12",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2728,6 +2742,7 @@
     {
      "key": "track13",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2736,6 +2751,7 @@
     {
      "key": "track14",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2744,6 +2760,7 @@
     {
      "key": "track15",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2752,6 +2769,7 @@
     {
      "key": "track16",
      "kind": "optional",
+     "skipsUnknownKinds": true,
      "value": {
       "kind": "record",
       "record": "midiFollowChannel"
@@ -2761,7 +2779,7 @@
   },
   {
    "name": "midiFollowFeedback",
-   "open": false,
+   "open": true,
    "fields": [
     {
      "key": "channel",

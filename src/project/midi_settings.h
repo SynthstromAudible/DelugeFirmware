@@ -37,8 +37,9 @@ namespace deluge::project {
 
 /// @brief How many member channels each MPE zone has, as MIDIDevices.XML saves them (no bend ranges).
 struct MidiZoneCounts {
-	uint8_t lower_members{0}; ///< 0 to 15
-	uint8_t upper_members{0}; ///< 0 to 15
+	uint8_t lower_members{0};             ///< 0 to 15
+	uint8_t upper_members{0};             ///< 0 to 15
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const MidiZoneCounts&) const = default;
 };
 
@@ -46,6 +47,7 @@ struct MidiZoneCounts {
 struct MidiZones {
 	MidiZoneCounts in;
 	MidiZoneCounts out;
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const MidiZones&) const = default;
 };
 
@@ -57,6 +59,7 @@ struct MidiConnection {
 	bool thru{false};
 	bool relative{false};
 	int32_t velocity_to_level{0};
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const MidiConnection&) const = default;
 };
 
@@ -85,6 +88,7 @@ struct MidiControl {
 	MidiControlType type{MidiControlType::Cc};
 	uint8_t channel{0};            ///< 0 to 15, or kLowerZoneChannel, kUpperZoneChannel, kFollowChannel
 	std::optional<uint8_t> number; ///< the note or CC; none for any (a program change, a whole-channel transpose)
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const MidiControl&) const = default;
 };
 
@@ -112,6 +116,7 @@ using BindingTarget = std::variant<ParamBindingTarget, CommandBindingTarget>;
 struct MidiBinding {
 	std::optional<MidiControl> control;
 	BindingTarget target;
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const MidiBinding&) const = default;
 };
 
@@ -124,8 +129,9 @@ struct MidiMappings {
 
 /// @brief One MIDI follow channel: a channel or zone, heard from one device or from any.
 struct FollowChannel {
-	uint8_t channel_or_zone{0};          ///< 0 to 15, or kLowerZoneChannel, kUpperZoneChannel
-	std::optional<MidiDeviceRef> device; ///< none for any device
+	uint8_t channel_or_zone{0};           ///< 0 to 15, or kLowerZoneChannel, kUpperZoneChannel
+	std::optional<MidiDeviceRef> device;  ///< none for any device
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const FollowChannel&) const = default;
 };
 
@@ -143,6 +149,7 @@ struct FollowFeedback {
 	FollowFeedbackChannel channel{FollowFeedbackChannel::None};
 	FollowFeedbackAutomation automation{FollowFeedbackAutomation::Disabled};
 	bool filter{false};
+	serialization::schema::Extras extras; ///< keys a newer firmware wrote, kept and written back
 	bool operator==(const FollowFeedback&) const = default;
 };
 

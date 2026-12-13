@@ -11,9 +11,15 @@
 #include "project/schema/row_fields.h"
 
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <format>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace deluge::project::schema {
@@ -22,6 +28,32 @@ inline constexpr std::array<std::string_view, 3> kControlsOwnerWords{"output", "
 static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::Kind::SONG) + 1);
 
 namespace mapping_detail {
+
+/// Writes a USB id as hex text, as lsusb shows it: "0x1c75".
+inline void write_usb_id(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.text(std::format("0x{:04x}", *static_cast<const uint16_t*>(member)));
+}
+
+/// Reads a USB id from hex text, "0x" then one to four hex digits in either case.
+inline std::expected<void, sch::LoadError::Kind> read_usb_id(void* member, const sch::ScalarRule& /*rule*/,
+                                                             sch::Reader& in, sch::WalkContext& /*context*/) {
+	const std::optional<std::string> text = in.text();
+	if (!text || text->size() < 3 || text->size() > 6 || (*text)[0] != '0'
+	    || ((*text)[1] != 'x' && (*text)[1] != 'X')) {
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	}
+	uint16_t id = 0;
+	const char* const end = text->data() + text->size();
+	const auto [stop, error] = std::from_chars(text->data() + 2, end, id, 16);
+	if (error != std::errc{} || stop != end) {
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	}
+	*static_cast<uint16_t*>(member) = id;
+	return {};
+}
+
+/// A USB vendor or product id.
+inline constexpr sch::ScalarCodec kUsbIdCodec{.form = "usbId", .write = &write_usb_id, .read = &read_usb_id};
 
 /// A downstream USB device's port, numbered from 1.
 inline constexpr sch::FieldDesc kDownstreamPort =
@@ -33,8 +65,8 @@ inline constexpr std::array kUsbUpstreamFields{
 };
 inline constexpr std::array kUsbDownstreamFields{
     sch::scalar<&MidiUsbDownstream::name>("name"),
-    sch::scalar<&MidiUsbDownstream::vendor_id>("vendorId"),
-    sch::scalar<&MidiUsbDownstream::product_id>("productId"),
+    sch::scalar_with<&MidiUsbDownstream::vendor_id>("vendorId", kUsbIdCodec, {}),
+    sch::scalar_with<&MidiUsbDownstream::product_id>("productId", kUsbIdCodec, {}),
     sch::optional<&MidiUsbDownstream::port>("port", kDownstreamPort),
 };
 
@@ -143,5 +175,15 @@ inline constexpr sch::ListOps kMappingListOps{&mapping_detail::for_each_mapping,
                                               &mapping_detail::append_mapping};
 /// @brief A mapping table's item.
 inline constexpr sch::FieldDesc kMappingItem = sch::value_record(kMappingDesc);
+
+/// @brief A document's mapping table, under "mappings": a mapping naming a kind this firmware lacks (a newer
+///        firmware's device or target) is dropped with a note, and the rest loads.
+/// @tparam Member A pointer to the document's MappingTable.
+/// @return The field.
+template <auto Member>
+[[nodiscard]] consteval sch::FieldDesc mapping_list() {
+	return sch::skipping_unknown_kinds(
+	    sch::list_with("mappings", sch::kMemberAccess<Member>, kMappingListOps, kMappingItem));
+}
 
 } // namespace deluge::project::schema

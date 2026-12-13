@@ -193,6 +193,29 @@ template <auto Member>
 	return {.key = key, .access = access, .shape = ListShape{.ops = &ops, .element = &element, .id_key = id_key}};
 }
 
+namespace detail {
+/// Never defined: calling it while compiling a descriptor is the error.
+void skipping_unknown_kinds_takes_a_list_or_an_optional();
+} // namespace detail
+
+/// @brief @p field, a list or an optional, made to drop an item (or read a value as none) that names a kind no
+///        alternative has anywhere in it, with a note, where the document would otherwise be refused: what an older
+///        firmware does with an entry a newer one wrote of a kind it added.
+/// @param field A list or optional field.
+/// @return The field.
+[[nodiscard]] consteval FieldDesc skipping_unknown_kinds(FieldDesc field) {
+	if (auto* list = std::get_if<ListShape>(&field.shape)) {
+		list->skips_unknown_kinds = true;
+	}
+	else if (auto* optional = std::get_if<OptionalShape>(&field.shape)) {
+		optional->skips_unknown_kinds = true;
+	}
+	else {
+		detail::skipping_unknown_kinds_takes_a_list_or_an_optional(); // not constexpr: a compile error
+	}
+	return field;
+}
+
 /// @brief A field of several kinds.
 /// @tparam Member A pointer to the record's member.
 /// @param key The field's key.

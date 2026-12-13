@@ -42,9 +42,6 @@ Value hex_text(uint32_t value, int digits) {
 	return Value::makeScalar(text);
 }
 
-/// The legacy `port` word of each of the Deluge's USB ports, from port 1.
-constexpr std::array<std::string_view, kNumUpstreamPorts> kUpstreamWords{"upstreamUSB", "upstreamUSB2", "upstreamUSB3"};
-
 } // namespace
 
 Value encode_device(const MidiDeviceRef& device) {
@@ -56,8 +53,7 @@ Value encode_device(const MidiDeviceRef& device) {
 			    map.set("port", Value::makeScalar("din"));
 		    }
 		    else if constexpr (std::is_same_v<Kind, MidiUsbUpstream>) {
-			    const size_t index = std::clamp<size_t>(kind.port, 1, kNumUpstreamPorts) - 1;
-			    map.set("port", Value::makeScalar(std::string{kUpstreamWords[index]}));
+			    map.set("port", Value::makeScalar(std::string{kUpstreamPortWords[upstream_index(kind)]}));
 		    }
 		    else {
 			    map.set("name", Value::makeScalar(kind.name));
@@ -77,8 +73,8 @@ std::optional<MidiDeviceRef> decode_device(const Value& node) {
 		return std::nullopt;
 	}
 	if (const std::string* port = text_of(node.find("port"))) {
-		for (size_t i = 0; i < kUpstreamWords.size(); ++i) {
-			if (*port == kUpstreamWords[i]) {
+		for (size_t i = 0; i < kUpstreamPortWords.size(); ++i) {
+			if (*port == kUpstreamPortWords[i]) {
 				return MidiUsbUpstream{.port = static_cast<uint8_t>(i + 1)};
 			}
 		}

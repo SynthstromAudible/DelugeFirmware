@@ -38,6 +38,16 @@ inline std::ostream& operator<<(std::ostream& os, const MidiDeviceSettings& s) {
 	return os << serialization::write_json(serialization::schema::encode(schema::kMidiDeviceSettingsSchema, s));
 }
 
+/// @brief Prints a binding as a mappings file holding it alone, as JSON.
+/// @param os The stream to print to.
+/// @param b The binding.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const MidiBinding& b) {
+	MidiMappings alone;
+	alone.bindings.push_back(b);
+	return os << serialization::write_json(serialization::schema::encode(schema::kMidiMappingsSchema, alone));
+}
+
 /// @brief Prints a mappings file as its JSON.
 /// @param os The stream to print to.
 /// @param m The mappings.

@@ -137,6 +137,18 @@ MidiDeviceRef hosted_ref(const char* name, uint16_t product, std::optional<uint8
 	    .name = name, .vendor_id = 0x1209, .product_id = product, .port = host_port}};
 }
 
+/// Which port of a downstream device @p command names: "port N", "any port", or what else it names.
+std::string port_of(const Command& command) {
+	if (!command.device) {
+		return "no device";
+	}
+	const auto* downstream = std::get_if<deluge::project::MidiUsbDownstream>(&*command.device);
+	if (downstream == nullptr) {
+		return "not a downstream device";
+	}
+	return downstream->port ? "port " + std::to_string(*downstream->port) : std::string{"any port"};
+}
+
 } // namespace
 
 // clang-format off
@@ -252,13 +264,12 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		learned.cable = two[1];
 		learned.channelOrZone = 2;
 		const Command from_second = deluge::bridge::command_of(learned);
-		expect(from_second.device.has_value()).to_be_true();
-		expect(std::get<deluge::project::MidiUsbDownstream>(*from_second.device).port).to_equal(std::optional<uint8_t>{2});
+		expect(port_of(from_second)).to_equal(std::string{"port 2"});
 		learned.cable = one[0];
-		expect(std::get<deluge::project::MidiUsbDownstream>(*deluge::bridge::command_of(learned).device).port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(learned))).to_equal(std::string{"any port"});
 		learned.cable = two[1];
 		learned.any_port = true; // an old binding: it stays port-less
-		expect(std::get<deluge::project::MidiUsbDownstream>(*deluge::bridge::command_of(learned).device).port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(learned))).to_equal(std::string{"any port"});
 	});
 
 	it("plays a saved port's binding from that port only, and a port-less one from any", _ {
@@ -273,7 +284,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		const LearnedMIDI any = deluge::bridge::field_of(bound);
 		expect(any.cable).to_equal(two[0]);
 		expect(any.any_port).to_be_true();
-		expect(std::get<deluge::project::MidiUsbDownstream>(*deluge::bridge::command_of(any).device).port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(any))).to_equal(std::string{"any port"});
 	});
 
 	it("keeps a saved port past the device's connected cables (PORT-PAST-CABLES)", _ {
@@ -288,7 +299,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 			expect(static_cast<int32_t>(third.cable->port())).to_equal(2);
 			expect(static_cast<int32_t>(third.cable->connection().slots)).to_equal(0); // no input reaches it
 		}
-		expect(std::get<deluge::project::MidiUsbDownstream>(*deluge::bridge::command_of(third).device).port).to_equal(std::optional<uint8_t>{3});
+		expect(port_of(deluge::bridge::command_of(third))).to_equal(std::string{"port 3"});
 	});
 
 	it("saves no clip mute the table does not hold", _ {

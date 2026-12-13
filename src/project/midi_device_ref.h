@@ -20,10 +20,15 @@
 /// @brief Which MIDI device something names: a song's learned command, a settings file's device. One form wherever a
 ///        device is named, on disk and in the model.
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace deluge::project {
@@ -59,11 +64,29 @@ using MidiDeviceRef = std::variant<MidiDin, MidiUsbUpstream, MidiUsbDownstream>;
 
 /// @brief The kinds of MidiDeviceRef, in its order.
 enum class MidiDeviceKind : uint8_t { Din, UsbUpstream, UsbDownstream };
+static_assert(std::variant_size_v<MidiDeviceRef> == std::to_underlying(MidiDeviceKind::UsbDownstream) + 1);
+static_assert(
+    std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiDeviceKind::Din), MidiDeviceRef>, MidiDin>);
+static_assert(std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiDeviceKind::UsbUpstream), MidiDeviceRef>,
+                             MidiUsbUpstream>);
+static_assert(
+    std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiDeviceKind::UsbDownstream), MidiDeviceRef>,
+                   MidiUsbDownstream>);
 
 /// @brief The kind of @p device.
 [[nodiscard]] constexpr MidiDeviceKind kind_of(const MidiDeviceRef& device) {
 	return static_cast<MidiDeviceKind>(device.index());
 }
+
+/// @brief Which of the Deluge's own USB ports @p upstream is, from 0; a number outside 1 to kNumUpstreamPorts at the
+///        nearer end, so every reader and writer of it agrees.
+[[nodiscard]] constexpr std::size_t upstream_index(const MidiUsbUpstream& upstream) {
+	return std::clamp<std::size_t>(upstream.port, 1, kNumUpstreamPorts) - 1;
+}
+
+/// The legacy files' words for the Deluge's own USB ports, by upstream_index.
+inline constexpr std::array<std::string_view, kNumUpstreamPorts> kUpstreamPortWords{"upstreamUSB", "upstreamUSB2",
+                                                                                    "upstreamUSB3"};
 
 /// @brief Whether @p device means any port of a downstream USB device.
 [[nodiscard]] constexpr bool any_port_of(const MidiDeviceRef& device) {

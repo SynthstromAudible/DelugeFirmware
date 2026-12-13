@@ -33,7 +33,7 @@ read_bits(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& contex
 	}
 	const int64_t held = std::clamp(*bits, rule.min, rule.max);
 	if (held != *bits) {
-		context.note(sch::LoadNote::Kind::CLAMPED);
+		context.note(sch::LoadNote::Kind::Clamped);
 	}
 	return held;
 }

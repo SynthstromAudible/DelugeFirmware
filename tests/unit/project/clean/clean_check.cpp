@@ -66,7 +66,7 @@ void differences(const Value& a, const Value& b, const std::string& path, std::v
 std::expected<std::vector<std::string>, std::string> clamped_in(const sch::LoadReport& report) {
 	std::vector<std::string> clamped;
 	for (const sch::LoadNote& note : report.notes) {
-		if (note.kind != sch::LoadNote::Kind::CLAMPED) {
+		if (note.kind != sch::LoadNote::Kind::Clamped) {
 			return std::unexpected("its clean load noted something other than a clamp at " + note.path);
 		}
 		clamped.push_back(note.path);

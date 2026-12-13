@@ -33,6 +33,14 @@ describe midi_command("a section's MIDI launch command", ${
 		expect(same).not_().to_equal(command);
 	});
 
+	it("numbers an upstream port 1 to 3 wherever it is written, a number outside them at the nearer end", _ {
+		expect(upstream_index(MidiUsbUpstream{.port = 0})).to_equal(std::size_t{0});
+		expect(upstream_index(MidiUsbUpstream{.port = 2})).to_equal(std::size_t{1});
+		expect(upstream_index(MidiUsbUpstream{.port = 9})).to_equal(std::size_t{2});
+		expect(std::string{deluge::project::kUpstreamPortWords[upstream_index(MidiUsbUpstream{.port = 9})]})
+		    .to_equal(std::string{"upstreamUSB3"});
+	});
+
 	it("reads and writes every legacy device attribute form", _ {
 		struct Case {
 			const char* attributes;

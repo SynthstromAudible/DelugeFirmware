@@ -79,7 +79,7 @@ describe arp_schema("the arp's schema", ${
 		expect(back->value.num_octaves).to_equal(uint8_t{1});
 		expect(back->value.note_mode).to_equal(uint8_t{0});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
-		    {sch::LoadNote::Kind::CLAMPED, "numOctaves"}, {sch::LoadNote::Kind::UNKNOWN_WORD, "noteMode"}});
+		    {sch::LoadNote::Kind::Clamped, "numOctaves"}, {sch::LoadNote::Kind::UnknownWord, "noteMode"}});
 	});
 
 	it("finds a setting's member by its key", _ {

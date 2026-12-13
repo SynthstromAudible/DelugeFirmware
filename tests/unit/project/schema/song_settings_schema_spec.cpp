@@ -44,7 +44,7 @@ describe song_settings_schema("the song's settings", ${
 		const auto back = sch::decode(kGrooveSchema, *parseJson(R"({"swingAmount": 60, "swingInterval": 4})"));
 		expect(back->value.swing_amount).to_equal(int8_t{49});
 		expect(back->value.swing_interval).to_equal(deluge::plugin::SyncLevel::Eighth);
-		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::CLAMPED, "swingAmount"}});
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::Clamped, "swingAmount"}});
 	});
 
 	it("round-trip a scale's key, notes and disabled scales", _ {

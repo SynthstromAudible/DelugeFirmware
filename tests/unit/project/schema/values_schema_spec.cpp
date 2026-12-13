@@ -54,7 +54,7 @@ describe values_schema("clip values and sound routing", ${
 		const auto back = sch::decode(kSoundRoutingSchema, *parseJson(R"({"sideChainSend": 5, "midiChannel": 16, "midiNote": null})"));
 		expect(back->value.midi_channel).to_equal(std::optional<uint8_t>{15});
 		expect(back->value.midi_note).to_equal(std::optional<uint8_t>{});
-		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::CLAMPED, "midiChannel"}});
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::Clamped, "midiChannel"}});
 	});
 
 	it("round-trip generated records", _ {
