@@ -105,8 +105,15 @@ def _run_spec(
     return r.returncode == 0 and "SCENES-SPEC-RESULT failures=0" in r.stdout
 
 
+def load_x86_parity():
+    """tools/x86_parity.py as a module; it imports its siblings in tools/ (ui_script_cards) by bare name."""
+    if str(ROOT / "tools") not in sys.path:
+        sys.path.insert(0, str(ROOT / "tools"))
+    return _load("tools/x86_parity.py", "x86_parity")
+
+
 def _run_x86(binary: Path, out: Path) -> bool:
-    x86 = _load("tools/x86_parity.py", "x86_parity")
+    x86 = load_x86_parity()
     scripts = [ROOT / "tests/ui-scripts/parity" / f"{name}.txt" for name in X86_SCRIPTS]
     # The card cache tools/x86_parity.py keeps by default, so an image is extracted once for both.
     cache = ROOT / ".superpowers" / "x86-cards"

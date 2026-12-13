@@ -134,6 +134,13 @@ class ProfilesTest(unittest.TestCase):
                     (root / "tests/ui-scripts/parity" / f"{script}.txt").is_file()
                 )
 
+    def test_the_instrument_clip_profile_loads_the_parity_player_it_calls(self):
+        from coverage_profiles import instrument_clip as ic
+
+        x86 = ic.load_x86_parity()
+        self.assertTrue(callable(x86.prepare))
+        self.assertTrue(callable(x86.run_side))
+
 
 class SeamsTest(unittest.TestCase):
     def test_the_harness_as_it_is_passes(self):
