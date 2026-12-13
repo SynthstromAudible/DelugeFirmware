@@ -160,6 +160,9 @@ public:
 		}
 	}
 	[[nodiscard]] bool isBoundTo(const int32_t* preset) const { return presetPointer() == preset; }
+	// The baseline this value is bound to, or null. Only for comparing with an address, e.g. to check nothing stays
+	// bound to baselines about to be freed.
+	[[nodiscard]] const int32_t* getPresetBinding() const { return presetPointer(); }
 	void bindPreset(const int32_t* preset) {
 		if (presetPointer() == preset) {
 			return;

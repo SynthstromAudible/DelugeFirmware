@@ -6017,6 +6017,7 @@ void InstrumentClipView::deleteDrum(SoundDrum* drum) {
 
 	// Delete the Drum we came here to delete
 	currentSong->deleteBackedUpParamManagersForModControllable(drum);
+	currentSong->checkNothingBoundToBaselinesOf(drum, kit);
 	void* toDealloc = dynamic_cast<void*>(drum);
 	drum->~SoundDrum();
 	delugeDealloc(toDealloc);

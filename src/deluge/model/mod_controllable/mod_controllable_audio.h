@@ -67,6 +67,8 @@ public:
 	bool bindPresetValues(ParamManager* manager) override;
 	bool isBoundToPresetValues(ParamManager* manager) override;
 	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
+	// Whether a baseline address is one of this owner's, which it frees as it's deleted.
+	[[nodiscard]] bool holdsPreset(const int32_t* preset) const;
 	void presetValuesEstablished() override { presets_late_ = false; }
 	[[nodiscard]] bool isQuantizedStuttering() const override { return stutterer.isQuantizedStutter(this); }
 	int32_t* reuseZeroPresetPatchCable(Song* song, uint32_t id);

@@ -96,6 +96,11 @@ ModControllableAudio::~ModControllableAudio() {
 	// delay.discardBuffers(); // No! The DelayBuffers will themselves destruct and do this
 	delete grainFX;
 	delete trioFX;
+	// Clip values point into these baselines, but nothing here points back to them, so this can't find or detach
+	// them. The song removes everything it keeps bound to an owner before deleting it: Song::deleteOutput(),
+	// Song::deleteSoundsWhichWontSound() and InstrumentClipView::deleteDrum() delete its backed-up parameters, and
+	// builds with extra error-checking freeze with E470 if anything is still bound
+	// (Song::checkNothingBoundToBaselinesOf()).
 	freePresets();
 }
 

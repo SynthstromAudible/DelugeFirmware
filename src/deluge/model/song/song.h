@@ -340,6 +340,11 @@ public:
 	bool doesOutputHaveAnyClips(Output* output);
 	void deleteBackedUpParamManagersForClip(Clip* clip);
 	void deleteBackedUpParamManagersForModControllable(ModControllableAudio* modControllable);
+	// In builds with extra error-checking, freezes if parameters the song keeps, in a backup or in a clip of the
+	// output, are still bound to the baselines of an owner about to be deleted, which they would read freed. The owner
+	// is the output's, or one of its drums.
+	void checkNothingBoundToBaselinesOf(ModControllableAudio* owner, Output* output);
+	void checkNothingBoundToBaselinesOf(Output* output);
 	void deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name);
 	void loadCrucialSamplesOnly();
 	Clip* getSessionClipWithOutput(Output* output, int32_t requireSection = -1, Clip* excludeClip = nullptr,

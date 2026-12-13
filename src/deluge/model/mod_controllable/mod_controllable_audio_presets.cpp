@@ -81,6 +81,18 @@ void ModControllableAudio::freePresets() {
 	}
 }
 
+bool ModControllableAudio::holdsPreset(const int32_t* preset) const {
+	if (presets_ == nullptr || preset == nullptr) {
+		return false;
+	}
+	// Only addresses are compared.
+	// NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+	auto address = reinterpret_cast<uintptr_t>(preset);
+	auto begin = reinterpret_cast<uintptr_t>(presets_);
+	// NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+	return address >= begin && address < begin + sizeof(PresetValues);
+}
+
 const PatchCablePresetValues& ModControllableAudio::getPresetPatchCableValues() const {
 	static const PatchCablePresetValues none{};
 	return presets_ != nullptr ? presets_->patchCables : none;

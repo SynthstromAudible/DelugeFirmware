@@ -63,6 +63,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h"
@@ -2549,6 +2550,12 @@ void Song::deleteSoundsWhichWontSound() {
 		thisOutput->clipInstances.empty();
 	}
 
+	// As deleting any output does (deleteOutput()): a backup left, bound to an instrument's baselines, would read them
+	// freed.
+	for (Output* output = firstHibernatingInstrument; output != nullptr; output = output->next) {
+		output->deleteBackedUpParamManagers(this);
+		checkNothingBoundToBaselinesOf(output);
+	}
 	deleteAllOutputs((Output**)&firstHibernatingInstrument);
 	deleteHibernatingMIDIInstrument();
 
@@ -3736,6 +3743,7 @@ void Song::deleteOutput(Output* output) {
 	}
 
 	output->deleteBackedUpParamManagers(this);
+	checkNothingBoundToBaselinesOf(output);
 	Browser::forgetOutput(output);
 	void* toDealloc = dynamic_cast<void*>(output);
 	output->~Output();
@@ -4255,6 +4263,81 @@ void Song::deleteBackedUpParamManagersForModControllable(ModControllableAudio* m
 		// Delete from Vector
 		backedUpParamManagers.deleteAtIndex(iAnyClip);
 	}
+}
+
+#if ALPHA_OR_BETA_VERSION
+namespace {
+// Whether any of a manager's parameters is bound to one of an owner's baselines.
+bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner) {
+	for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+		auto* collection = summary->paramCollection;
+		auto kind = collection->getParamKind();
+		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
+		    || kind == params::Kind::UNPATCHED_GLOBAL) {
+			auto* set = static_cast<ParamSet*>(collection);
+			for (int32_t p = 0; p < set->getNumParams(); ++p) {
+				ClipParamValue* value = set->getClipValueStorage(p);
+				if (value != nullptr && owner.holdsPreset(value->getPresetBinding())) {
+					return true;
+				}
+			}
+		}
+		else if (kind == params::Kind::PATCH_CABLE) {
+			auto* cables = static_cast<PatchCableSet*>(collection);
+			for (int32_t c = 0; c < cables->numPatchCables; ++c) {
+				if (owner.holdsPreset(cables->patchCables[c].clipValue.getPresetBinding())) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+} // namespace
+#endif
+
+void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] ModControllableAudio* owner,
+                                          [[maybe_unused]] Output* output) {
+#if ALPHA_OR_BETA_VERSION
+	auto check = [&](ParamManager& manager) {
+		if (boundToBaselinesOf(manager, *owner)) {
+			FREEZE_WITH_ERROR("E470");
+		}
+	};
+	for (int32_t i = 0; i < backedUpParamManagers.getNumElements(); ++i) {
+		check(static_cast<BackedUpParamManager*>(backedUpParamManagers.getElementAddress(i))->paramManager);
+	}
+	for (Clip* clip : AllClips::everywhere(this)) {
+		if (clip->output != output) {
+			continue;
+		}
+		check(clip->paramManager);
+		if (clip->type == ClipType::INSTRUMENT) {
+			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+			check(instrument_clip->backedUpParamManagerMIDI);
+			for (int32_t r = 0; r < instrument_clip->noteRows.getNumElements(); ++r) {
+				check(instrument_clip->noteRows.getElement(r)->paramManager);
+			}
+		}
+	}
+#endif
+}
+
+void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] Output* output) {
+#if ALPHA_OR_BETA_VERSION
+	// Only these outputs' owners, and a kit's sound drums, hold baselines (ModControllableAudio).
+	if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::AUDIO) {
+		return;
+	}
+	checkNothingBoundToBaselinesOf(static_cast<ModControllableAudio*>(output->toModControllable()), output);
+	if (output->type == OutputType::KIT) {
+		for (Drum* drum = static_cast<Kit*>(output)->firstDrum; drum != nullptr; drum = drum->next) {
+			if (drum->type == DrumType::SOUND) {
+				checkNothingBoundToBaselinesOf(static_cast<SoundDrum*>(drum), output);
+			}
+		}
+	}
+#endif
 }
 
 // TODO: should we also check whether any arranger clips active and playing in session mode? For next function
