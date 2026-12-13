@@ -300,19 +300,27 @@ Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, con
 	if (linked_baseline(song, write, context)) {
 		return noticed(write_kit_baselines(song, kit_output, clip_id, write.address.target(), write.value));
 	}
-	// Each drum's clip value, its automation moving with it, one step for them all
+	// Each drum's clip value, its automation moving with it, one step for them all: only where the model holds every
+	// drum's lane, so no drum is written twice (its clip value, then the kit's lane edit)
 	if (control_layer(song, write.address, context) == ControlLayer::ClipValue) {
-		bool kept = true;
-		const Error error = for_each_kit_drum(song, kit_output, clip_id, [&](uint32_t drum) {
+		const auto drum_address = [&](uint32_t drum) {
 			project::ParamAddress address = write.address;
 			address.owner = project::OwnerId::drum(drum);
 			address.clip_id = clip_id;
-			const std::optional<Error> written = write_clip_value(song, address, write.value, std::nullopt);
-			kept = kept && written.has_value();
-			return written.value_or(Error::NONE);
+			return address;
+		};
+		// A route a drum lacks is made by its write
+		const bool route = write.address.space == project::ParamSpace::ENGINE
+		                   && instruments::classic::is_cable_depth(write.address.id);
+		bool held = true;
+		(void)for_each_kit_drum(song, kit_output, clip_id, [&](uint32_t drum) {
+			held = held && (route || song.project.resolveParam(drum_address(drum)) != nullptr);
+			return Error::NONE;
 		});
-		if (kept) {
-			return error;
+		if (held) {
+			return for_each_kit_drum(song, kit_output, clip_id, [&](uint32_t drum) {
+				return write_clip_value(song, drum_address(drum), write.value, std::nullopt).value_or(Error::NONE);
+			});
 		}
 	}
 	edits::Context ctx{song, song.project};
