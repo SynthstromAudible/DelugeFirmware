@@ -27,6 +27,9 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
     "src/deluge/gui/views/timeline_view.cpp": None,
     "src/deluge/gui/views/accidental_rows.cpp": None,
     "src/deluge/model/clip/instrument_clip_minder.cpp": None,
+    # The port's own code, which the legacy view's members reach as they move off it.
+    "src/ui/scenes/services/auditions.cpp": None,
+    "src/deluge/gui/ui/shell_host/audition_voices.cpp": None,
 }
 POOLS = ("oracle", "specs", "x86")
 # The scene specs each spec pool runs, by id (their path under tests/integration/ui/scenes without the extension).
@@ -45,6 +48,11 @@ SPECS: dict[str, tuple[str, ...]] = {
         "note_writes_spec",
         "velocity_edits_spec",
         "clip_rows_spec",
+        "instrument_clip_scene_spec",
+        "automation_differential_spec",
+        "audition_hold_spec",
+        "keyboard_differential_spec",
+        "slicer_scene_spec",
     ),
 }
 # The freezer records only with this set; the profile points it at a scratch directory, never at the goldens.
