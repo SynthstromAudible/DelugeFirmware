@@ -33,6 +33,8 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
 #include "playback/playback_handler.h"
@@ -515,6 +517,23 @@ void put_clip_value(const project::ParamAddress& address, int64_t value) {
 	if (project::DocAutoParam* const doc = currentSong->project.resolveParam(address)) {
 		project::set_clip_value(*doc, project::baseline_for(currentSong->project, address), value);
 	}
+}
+
+/// @brief @p address's nodes as position and offset pairs.
+std::vector<std::pair<int32_t, int64_t>> nodes_of(const project::ParamAddress& address) {
+	std::vector<std::pair<int32_t, int64_t>> out;
+	if (const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, address)) {
+		for (const project::RelativeParamNode& node : doc->nodes) {
+			out.emplace_back(node.pos, node.offset());
+		}
+	}
+	return out;
+}
+
+/// @brief The furthest node of @p address, or -1 for none.
+int32_t last_node_pos(const project::ParamAddress& address) {
+	const std::vector<std::pair<int32_t, int64_t>> nodes = nodes_of(address);
+	return nodes.empty() ? -1 : nodes.back().first;
 }
 
 /// @brief Both gold knobs' rings, lower then upper.
@@ -1137,6 +1156,67 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		    copied_and_pasted(K::SYNTH, Steps{}.pad(kCableX, kCableY).pad(4, 5).then(two_windows()));
 		expect(source.has_value()).to_be_true();
 		expect(pasted).to_equal(source);
+	});
+
+	// #5425's f751ab258: a page past the clip's end (a longer row lets the editor scroll there, the clip's length no
+	// whole number of pages) has no step to paste onto, as a pad there has none to write: nothing is pasted, no node
+	// lands past the end, and the paste says so; a pad pressed after still edits its step
+	it("PastingOnAPagePastTheClipsEndPastesNothing", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		getCurrentClip()->setLoopLength(15 * columns.zoom);
+		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
+		run.settle();
+		run.forget_popups();
+		expect(edits.paste(lpf(), columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
+		run.settle();
+		expect(nodes_of(lpf())).to_equal(before);
+		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Can't paste automation\n"});
+		run.feed(Steps{}.pad(1, 6));
+		run.settle();
+		expect(deluge::gui::shell_host::automation_facts().knob_at(lpf(), columns.pos(1))).to_equal(row_knob(6));
+	});
+
+	it("paste on the last partial page in the clip still pastes", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		getCurrentClip()->setLoopLength(15 * columns.zoom);
+		expect(edits.paste(lpf(), columns.window(8))).to_be_true();
+		expect(last_node_pos(lpf())).to_be_less_than(15 * columns.zoom);
+	});
+
+	// The engine's paste does nothing for a region starting at or past the end, for any caller (#5425's
+	// AutoParam::paste)
+	it("the engine pastes nothing at or past the lane's end", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, lpf());
+		expect(lane.has_value()).to_be_true();
+		if (!lane) {
+			return;
+		}
+		CopiedParamAutomation copied;
+		deluge::automation::copy(*lane, 0, columns.length, &copied, false, columns.length);
+		const int32_t length = 15 * columns.zoom;
+		getCurrentClip()->setLoopLength(length);
+		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
+		for (const int32_t start : {length, length + columns.zoom}) {
+			deluge::automation::paste(*lane, start, start + columns.length, 1.0F, &copied, false, length);
+			expect(nodes_of(lpf())).to_equal(before);
+		}
 	});
 
 	it("refuses a copy of an empty lane and then a paste, as main's popups say", _ {

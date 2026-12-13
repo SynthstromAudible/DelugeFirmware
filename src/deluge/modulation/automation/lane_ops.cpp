@@ -841,6 +841,11 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	bool automatedBefore = is_automated(*bridge::doc_of(lane));
 	const int32_t shownBefore = shown(lane); // what showed, before the nodes land
 	int32_t effectiveLength = loop_length;
+	// Nothing of a region starting at or past the end lands within it, and the values kept at its edges would go past
+	// the end, at startPos - 1, or wrap round into automation the paste does not cover (#5425's f751ab258)
+	if (startPos >= effectiveLength) {
+		return;
+	}
 	int32_t wrappedEndPos = endPos % effectiveLength;
 	bool overwrittingEntireRegion = startPos == 0 && endPos >= effectiveLength;
 

@@ -479,6 +479,12 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
+		// A page past the lane's end, which a longer row lets the grid scroll to, has no step to paste onto, as a pad
+		// there has none to write (#5425's f751ab258): nothing is made or pasted
+		if (start >= effective_length(at, lane_shown(at))) {
+			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
+			return false;
+		}
 		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable or a CC the paste makes
 		const std::optional<EditLane> lane =
 		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});
