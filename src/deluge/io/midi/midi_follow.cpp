@@ -227,135 +227,162 @@ void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
 	ccToGlobalTarget[cc] = target;
 }
 
+const deluge::project::MidiMappings& factoryFollowMappings() {
+	static const deluge::project::MidiMappings kFactory = [] {
+		namespace ip = deluge::instruments::classic::param;
+		namespace gp = deluge::host::chains::param;
+		namespace ap = deluge::arp::param;
+		using deluge::project::ParamScope;
+		deluge::project::MidiMappings factory;
+		auto bind = [&factory](int32_t cc, ParamTarget target, ParamScope scope) {
+			factory.bindings.push_back(deluge::project::MidiBinding{
+			    .control = deluge::project::MidiControl{.type = deluge::project::MidiControlType::Cc,
+			                                            .channel = deluge::project::kFollowChannel,
+			                                            .number = static_cast<uint8_t>(cc),
+			                                            .extras = {}},
+			    .target = deluge::project::ParamBindingTarget{.param = target, .scope = scope},
+			    .extras = {}});
+		};
+		auto mapSound = [&bind](int32_t cc, deluge::plugin::ParamId id) {
+			bind(cc, deluge::project::engine_target(id.value), ParamScope::Sound);
+		};
+		auto mapGlobal = [&bind](int32_t cc, deluge::plugin::ParamId id) {
+			bind(cc, deluge::project::engine_target(id.value), ParamScope::Global);
+		};
+		// An arp param follows by its arp id: on a sound, and on a global effectable (a kit's own arp).
+		auto mapSoundArp = [&bind](int32_t cc, deluge::plugin::ParamId id) {
+			bind(cc, {deluge::project::ParamSpace::ARP, id}, ParamScope::Sound);
+		};
+		auto mapGlobalArp = [&bind](int32_t cc, deluge::plugin::ParamId id) {
+			bind(cc, {deluge::project::ParamSpace::ARP, id}, ParamScope::Global);
+		};
+
+		// A sound's params
+		mapSound(3, ip::kPitch);
+		mapSound(5, ip::kPortamento);
+		mapSound(7, ip::kVolumePostFX);
+		mapSound(10, ip::kPan);
+		mapSound(12, ip::kOscAPitch);
+		mapSound(13, ip::kOscBPitch);
+		mapSound(14, ip::kModulator1Pitch);
+		mapSound(15, ip::kModulator2Pitch);
+		mapSound(16, ip::kModFXRate);
+		mapSound(17, ip::kModFXFeedback);
+		mapSound(18, ip::kModFXOffset);
+		mapSound(19, ip::kWaveFold);
+		mapSound(20, ip::kStutterRate);
+		mapSound(21, ip::kOscAVolume);
+		mapSound(23, ip::kOscAPhaseWidth);
+		mapSound(24, ip::kCarrier1Feedback);
+		mapSound(25, ip::kOscAWavetablePosition);
+		mapSound(26, ip::kOscBVolume);
+		mapSound(27, ip::kCompressorThreshold);
+		mapSound(28, ip::kOscBPhaseWidth);
+		mapSound(29, ip::kCarrier2Feedback);
+		mapSound(30, ip::kOscBWavetablePosition);
+		mapSoundArp(36, ap::kReverseProbability);
+		mapSoundArp(37, ap::kSpreadVelocity);
+		mapSoundArp(39, ap::kSpreadOctave);
+		mapSoundArp(40, ap::kSpreadGate);
+		mapSound(41, ip::kNoiseVolume);
+		mapSoundArp(42, ap::kRhythm);
+		mapSoundArp(43, ap::kSequenceLength);
+		mapSoundArp(44, ap::kChordPolyphony);
+		mapSoundArp(45, ap::kRatchetAmount);
+		mapSoundArp(46, ap::kNoteProbability);
+		mapSoundArp(47, ap::kBassProbability);
+		mapSoundArp(48, ap::kChordProbability);
+		mapSoundArp(49, ap::kRatchetProbability);
+		mapSoundArp(50, ap::kGate);
+		mapSoundArp(51, ap::kRate);
+		mapSound(52, ip::kDelayFeedback);
+		mapSound(53, ip::kDelayRate);
+		mapSound(54, ip::kModulator1Volume);
+		mapSound(55, ip::kModulator1Feedback);
+		mapSound(56, ip::kModulator2Volume);
+		mapSound(57, ip::kModulator2Feedback);
+		mapSound(58, ip::kLfo1Rate);
+		mapSound(59, ip::kLfo2Rate);
+		mapSound(60, ip::kCompressorShape);
+		mapSound(62, ip::kBitcrushAmount);
+		mapSound(63, ip::kSampleRateReduction);
+		mapSound(70, ip::kLpfMorph);
+		mapSound(71, ip::kLpfResonance);
+		mapSound(72, ip::kEnv1Release);
+		mapSound(73, ip::kEnv1Attack);
+		mapSound(74, ip::kLpfFrequency);
+		mapSound(75, ip::kEnv1Decay);
+		mapSound(76, ip::kEnv1Sustain);
+		mapSound(77, ip::kEnv2Attack);
+		mapSound(78, ip::kEnv2Decay);
+		mapSound(79, ip::kEnv2Sustain);
+		mapSound(80, ip::kEnv2Release);
+		mapSound(81, ip::kHpfFrequency);
+		mapSound(82, ip::kHpfResonance);
+		mapSound(83, ip::kHpfMorph);
+		mapSound(84, ip::kBassFreq);
+		mapSound(85, ip::kTrebleFreq);
+		mapSound(86, ip::kBass);
+		mapSound(87, ip::kTreble);
+		mapSound(91, ip::kReverbAmount);
+		mapSound(93, ip::kModFXDepth);
+		mapSound(102, ip::kEnv3Attack);
+		mapSound(103, ip::kEnv3Decay);
+		mapSound(104, ip::kEnv3Sustain);
+		mapSound(105, ip::kEnv3Release);
+		mapSound(106, ip::kEnv4Attack);
+		mapSound(107, ip::kEnv4Decay);
+		mapSound(108, ip::kEnv4Sustain);
+		mapSound(109, ip::kEnv4Release);
+		mapSound(110, ip::kLfo3Rate);
+		mapSound(111, ip::kLfo4Rate);
+		mapSoundArp(112, ap::kSwapProbability);
+		mapSoundArp(113, ap::kGlideProbability);
+
+		// A global effectable's params, on the CCs of their sound counterparts
+		mapGlobal(3, gp::kPitchAdjust);
+		mapGlobal(7, gp::kVolume);
+		mapGlobal(10, gp::kPan);
+		mapGlobal(16, gp::kModFXRate);
+		mapGlobal(17, gp::kModFXFeedback);
+		mapGlobal(18, gp::kModFXOffset);
+		mapGlobal(20, gp::kStutterRate);
+		mapGlobalArp(51, ap::kRate);
+		mapGlobal(52, gp::kDelayFeedback);
+		mapGlobal(53, gp::kDelayRate);
+		mapGlobal(60, gp::kCompressorShape);
+		mapGlobal(61, gp::kSidechainCompressorVolume);
+		mapGlobal(62, gp::kBitcrushAmount);
+		mapGlobal(63, gp::kSampleRateReduction);
+		mapGlobal(70, gp::kLpfMorph);
+		mapGlobal(71, gp::kLpfResonance);
+		mapGlobal(74, gp::kLpfFrequency);
+		mapGlobal(81, gp::kHpfFrequency);
+		mapGlobal(82, gp::kHpfResonance);
+		mapGlobal(83, gp::kHpfMorph);
+		mapGlobal(84, gp::kBassFreq);
+		mapGlobal(85, gp::kTrebleFreq);
+		mapGlobal(86, gp::kBass);
+		mapGlobal(87, gp::kTreble);
+		mapGlobal(91, gp::kReverbAmount);
+		mapGlobal(93, gp::kModFXDepth);
+		return factory;
+	}();
+	return kFactory;
+}
+
 void MidiFollow::initDefaultMappings() {
-	namespace ip = deluge::instruments::classic::param;
-	namespace gp = deluge::host::chains::param;
-	namespace ap = deluge::arp::param;
-	auto mapSound = [this](int32_t cc, deluge::plugin::ParamId id) {
-		this->mapSound(cc, deluge::project::engine_target(id.value));
-	};
-	auto mapGlobal = [this](int32_t cc, deluge::plugin::ParamId id) {
-		this->mapGlobal(cc, deluge::project::engine_target(id.value));
-	};
-	// An arp param follows by its arp id: on a sound, and on a global effectable (a kit's own arp).
-	auto mapSoundArp = [this](int32_t cc, deluge::plugin::ParamId id) {
-		this->mapSound(cc, {deluge::project::ParamSpace::ARP, id});
-	};
-	auto mapGlobalArp = [this](int32_t cc, deluge::plugin::ParamId id) {
-		this->mapGlobal(cc, {deluge::project::ParamSpace::ARP, id});
-	};
-
 	clearMappings();
-
-	// A sound's params
-	mapSound(3, ip::kPitch);
-	mapSound(5, ip::kPortamento);
-	mapSound(7, ip::kVolumePostFX);
-	mapSound(10, ip::kPan);
-	mapSound(12, ip::kOscAPitch);
-	mapSound(13, ip::kOscBPitch);
-	mapSound(14, ip::kModulator1Pitch);
-	mapSound(15, ip::kModulator2Pitch);
-	mapSound(16, ip::kModFXRate);
-	mapSound(17, ip::kModFXFeedback);
-	mapSound(18, ip::kModFXOffset);
-	mapSound(19, ip::kWaveFold);
-	mapSound(20, ip::kStutterRate);
-	mapSound(21, ip::kOscAVolume);
-	mapSound(23, ip::kOscAPhaseWidth);
-	mapSound(24, ip::kCarrier1Feedback);
-	mapSound(25, ip::kOscAWavetablePosition);
-	mapSound(26, ip::kOscBVolume);
-	mapSound(27, ip::kCompressorThreshold);
-	mapSound(28, ip::kOscBPhaseWidth);
-	mapSound(29, ip::kCarrier2Feedback);
-	mapSound(30, ip::kOscBWavetablePosition);
-	mapSoundArp(36, ap::kReverseProbability);
-	mapSoundArp(37, ap::kSpreadVelocity);
-	mapSoundArp(39, ap::kSpreadOctave);
-	mapSoundArp(40, ap::kSpreadGate);
-	mapSound(41, ip::kNoiseVolume);
-	mapSoundArp(42, ap::kRhythm);
-	mapSoundArp(43, ap::kSequenceLength);
-	mapSoundArp(44, ap::kChordPolyphony);
-	mapSoundArp(45, ap::kRatchetAmount);
-	mapSoundArp(46, ap::kNoteProbability);
-	mapSoundArp(47, ap::kBassProbability);
-	mapSoundArp(48, ap::kChordProbability);
-	mapSoundArp(49, ap::kRatchetProbability);
-	mapSoundArp(50, ap::kGate);
-	mapSoundArp(51, ap::kRate);
-	mapSound(52, ip::kDelayFeedback);
-	mapSound(53, ip::kDelayRate);
-	mapSound(54, ip::kModulator1Volume);
-	mapSound(55, ip::kModulator1Feedback);
-	mapSound(56, ip::kModulator2Volume);
-	mapSound(57, ip::kModulator2Feedback);
-	mapSound(58, ip::kLfo1Rate);
-	mapSound(59, ip::kLfo2Rate);
-	mapSound(60, ip::kCompressorShape);
-	mapSound(62, ip::kBitcrushAmount);
-	mapSound(63, ip::kSampleRateReduction);
-	mapSound(70, ip::kLpfMorph);
-	mapSound(71, ip::kLpfResonance);
-	mapSound(72, ip::kEnv1Release);
-	mapSound(73, ip::kEnv1Attack);
-	mapSound(74, ip::kLpfFrequency);
-	mapSound(75, ip::kEnv1Decay);
-	mapSound(76, ip::kEnv1Sustain);
-	mapSound(77, ip::kEnv2Attack);
-	mapSound(78, ip::kEnv2Decay);
-	mapSound(79, ip::kEnv2Sustain);
-	mapSound(80, ip::kEnv2Release);
-	mapSound(81, ip::kHpfFrequency);
-	mapSound(82, ip::kHpfResonance);
-	mapSound(83, ip::kHpfMorph);
-	mapSound(84, ip::kBassFreq);
-	mapSound(85, ip::kTrebleFreq);
-	mapSound(86, ip::kBass);
-	mapSound(87, ip::kTreble);
-	mapSound(91, ip::kReverbAmount);
-	mapSound(93, ip::kModFXDepth);
-	mapSound(102, ip::kEnv3Attack);
-	mapSound(103, ip::kEnv3Decay);
-	mapSound(104, ip::kEnv3Sustain);
-	mapSound(105, ip::kEnv3Release);
-	mapSound(106, ip::kEnv4Attack);
-	mapSound(107, ip::kEnv4Decay);
-	mapSound(108, ip::kEnv4Sustain);
-	mapSound(109, ip::kEnv4Release);
-	mapSound(110, ip::kLfo3Rate);
-	mapSound(111, ip::kLfo4Rate);
-	mapSoundArp(112, ap::kSwapProbability);
-	mapSoundArp(113, ap::kGlideProbability);
-
-	// A global effectable's params, on the CCs of their sound counterparts
-	mapGlobal(3, gp::kPitchAdjust);
-	mapGlobal(7, gp::kVolume);
-	mapGlobal(10, gp::kPan);
-	mapGlobal(16, gp::kModFXRate);
-	mapGlobal(17, gp::kModFXFeedback);
-	mapGlobal(18, gp::kModFXOffset);
-	mapGlobal(20, gp::kStutterRate);
-	mapGlobalArp(51, ap::kRate);
-	mapGlobal(52, gp::kDelayFeedback);
-	mapGlobal(53, gp::kDelayRate);
-	mapGlobal(60, gp::kCompressorShape);
-	mapGlobal(61, gp::kSidechainCompressorVolume);
-	mapGlobal(62, gp::kBitcrushAmount);
-	mapGlobal(63, gp::kSampleRateReduction);
-	mapGlobal(70, gp::kLpfMorph);
-	mapGlobal(71, gp::kLpfResonance);
-	mapGlobal(74, gp::kLpfFrequency);
-	mapGlobal(81, gp::kHpfFrequency);
-	mapGlobal(82, gp::kHpfResonance);
-	mapGlobal(83, gp::kHpfMorph);
-	mapGlobal(84, gp::kBassFreq);
-	mapGlobal(85, gp::kTrebleFreq);
-	mapGlobal(86, gp::kBass);
-	mapGlobal(87, gp::kTreble);
-	mapGlobal(91, gp::kReverbAmount);
-	mapGlobal(93, gp::kModFXDepth);
+	for (const deluge::project::MidiBinding& binding : factoryFollowMappings().bindings) {
+		const auto& target = std::get<deluge::project::ParamBindingTarget>(binding.target);
+		const int32_t cc = *binding.control->number;
+		if (target.scope == deluge::project::ParamScope::Sound) {
+			mapSound(cc, target.param);
+		}
+		else {
+			mapGlobal(cc, target.param);
+		}
+	}
 }
 
 /// checks to see if there is an active clip for the current context
