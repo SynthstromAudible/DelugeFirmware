@@ -311,7 +311,7 @@ struct FakeMidiDevices final : MidiDevices {
 	std::map<project::GlobalCommand, LearnedBinding> globals;            ///< what `global_command` answers
 	std::map<project::FollowInput, LearnedBinding> follows;              ///< what `follow_input` answers
 	/// What `reference` answers, by handle.
-	std::map<uint32_t, project::MidiDeviceRef> refs{{midi::kDin.value, {.port = project::MidiDeviceRef::Port::DIN}}};
+	std::map<uint32_t, project::MidiDeviceRef> refs{{midi::kDin.value, {deluge::project::MidiDin{}}}};
 	[[nodiscard]] std::span<const midi::DeviceId> connected() const override { return list; }
 	[[nodiscard]] std::string_view name(midi::DeviceId device) const override;
 	[[nodiscard]] std::optional<MidiDeviceSettings> settings(midi::DeviceId device) const override;

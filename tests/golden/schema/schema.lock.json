@@ -1,5 +1,5 @@
 {
- "revision": 7,
+ "revision": 8,
  "records": [
   {
    "name": "transport",
@@ -1947,21 +1947,27 @@
    ]
   },
   {
-   "name": "midiDevice",
+   "name": "midiDin",
+   "open": false,
+   "fields": []
+  },
+  {
+   "name": "midiUsbUpstream",
    "open": false,
    "fields": [
     {
      "key": "port",
      "kind": "scalar",
-     "form": "word",
-     "words": [
-      "din",
-      "upstreamUsb1",
-      "upstreamUsb2",
-      "upstreamUsb3",
-      "hosted"
-     ]
-    },
+     "form": "integer",
+     "min": 1,
+     "max": 3
+    }
+   ]
+  },
+  {
+   "name": "midiUsbDownstream",
+   "open": false,
+   "fields": [
     {
      "key": "name",
      "kind": "scalar",
@@ -1982,7 +1988,7 @@
      "max": 65535
     },
     {
-     "key": "hostPort",
+     "key": "port",
      "kind": "optional",
      "value": {
       "kind": "scalar",
@@ -2015,8 +2021,21 @@
      "key": "device",
      "kind": "optional",
      "value": {
-      "kind": "record",
-      "record": "midiDevice"
+      "kind": "variant",
+      "alternatives": [
+       {
+        "word": "din",
+        "record": "midiDin"
+       },
+       {
+        "word": "usbUpstream",
+        "record": "midiUsbUpstream"
+       },
+       {
+        "word": "usbDownstream",
+        "record": "midiUsbDownstream"
+       }
+      ]
      }
     }
    ]

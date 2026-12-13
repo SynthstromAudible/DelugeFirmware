@@ -152,7 +152,7 @@ describe mapping_codec("an owner's learned knobs as a file holds them", ${
 		expect(knobs[0].relative).to_be_true();
 		expect(knobs[0].source.device).to_have_value("the knob's device");
 		if (knobs[0].source.device) {
-			expect(knobs[0].source.device->port).to_equal(MidiDeviceRef::Port::DIN);
+			expect(*knobs[0].source.device).to_equal(MidiDeviceRef{deluge::project::MidiDin{}});
 		}
 		expect(knobs[0].target).to_equal(MappingTarget{OwnerParamTarget{kSound, engine_target(ip::kVolumePostFX.value)}});
 		MappingTable table;

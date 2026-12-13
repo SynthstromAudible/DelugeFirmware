@@ -47,10 +47,8 @@ namespace deluge::bridge {
 /// @return The cable, or nullptr.
 [[nodiscard]] deluge::midi::Device* find_cable(const deluge::project::MidiDeviceRef& device);
 
-/// @brief Whether a binding to @p device hears any port of its endpoint: a hosted reference that names no port.
-[[nodiscard]] constexpr bool any_port_of(const deluge::project::MidiDeviceRef& device) {
-	return device.port == deluge::project::MidiDeviceRef::Port::HOSTED && !device.host_port;
-}
+/// @brief Whether a binding to @p device hears any port of its endpoint: a peripheral reference that names no port.
+using deluge::project::any_port_of;
 
 /// @brief The cable an engine field plays @p device from: the one find_cable() names, else, for a hosted device the
 /// Deluge does not know, a device entry made for it as reading a song's reference to it makes one. No message arrives

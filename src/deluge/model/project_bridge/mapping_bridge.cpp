@@ -697,7 +697,7 @@ void projectDeviceMappings(::Song& song) {
 	std::vector<deluge::project::MappingTarget> targets;
 	std::vector<deluge::project::MidiDeviceRef> devices;
 	for (const Mapping& entry : song.project.mappings.entries()) {
-		if (!entry.source.device || entry.source.device->port != deluge::project::MidiDeviceRef::Port::HOSTED) {
+		if (!entry.source.device || !std::holds_alternative<deluge::project::MidiUsbDownstream>(*entry.source.device)) {
 			continue;
 		}
 		devices.push_back(*entry.source.device);

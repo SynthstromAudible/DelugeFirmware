@@ -1453,10 +1453,12 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 		const deluge::project::MidiCommand command = deluge::bridge::command_of(learned);
 		expect(command.device.has_value()).to_be_true();
 		if (command.device.has_value()) {
-			expect(command.device->port).to_equal(deluge::project::MidiDeviceRef::Port::HOSTED);
+			expect(deluge::project::kind_of(*command.device)).to_equal(deluge::project::MidiDeviceKind::UsbDownstream);
 		}
-		expect(command.device.has_value() ? command.device->name : std::string{}).to_equal(std::string{"KEYS"});
-		expect(command.device.has_value() ? static_cast<int32_t>(command.device->vendor_id) : 0).to_equal(int32_t{0x1234});
+		const auto* downstream =
+		    command.device ? std::get_if<deluge::project::MidiUsbDownstream>(&*command.device) : nullptr;
+		expect(downstream != nullptr ? downstream->name : std::string{}).to_equal(std::string{"KEYS"});
+		expect(downstream != nullptr ? static_cast<int32_t>(downstream->vendor_id) : 0).to_equal(int32_t{0x1234});
 	});
 });
 

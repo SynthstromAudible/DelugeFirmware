@@ -18,32 +18,47 @@
 
 namespace deluge::project::schema {
 
-inline constexpr std::array<std::string_view, 5> kMidiPortWords{"din", "upstreamUsb1", "upstreamUsb2", "upstreamUsb3",
-                                                                "hosted"};
 inline constexpr std::array<std::string_view, 3> kControlsOwnerWords{"output", "drum", "song"};
-static_assert(kMidiPortWords.size() == std::to_underlying(MidiDeviceRef::Port::HOSTED) + 1);
 static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::Kind::SONG) + 1);
 
 namespace mapping_detail {
 
-/// A hosted device's port, numbered from 1.
-inline constexpr sch::FieldDesc kHostPort = sch::value_scalar<uint8_t>({.min = 1, .max = kMaxHostPort, .words = {}});
+/// A downstream USB device's port, numbered from 1.
+inline constexpr sch::FieldDesc kDownstreamPort =
+    sch::value_scalar<uint8_t>({.min = 1, .max = kMaxHostPort, .words = {}});
 
-inline constexpr std::array kDeviceFields{
-    sch::scalar<&MidiDeviceRef::port>("port", {.words = kMidiPortWords}),
-    sch::scalar<&MidiDeviceRef::name>("name"),
-    sch::scalar<&MidiDeviceRef::vendor_id>("vendorId"),
-    sch::scalar<&MidiDeviceRef::product_id>("productId"),
-    sch::optional<&MidiDeviceRef::host_port>("hostPort", kHostPort),
+inline constexpr std::array<sch::FieldDesc, 0> kDinFields{};
+inline constexpr std::array kUsbUpstreamFields{
+    sch::scalar<&MidiUsbUpstream::port>("port", {.min = 1, .max = kNumUpstreamPorts, .words = {}}),
 };
+inline constexpr std::array kUsbDownstreamFields{
+    sch::scalar<&MidiUsbDownstream::name>("name"),
+    sch::scalar<&MidiUsbDownstream::vendor_id>("vendorId"),
+    sch::scalar<&MidiUsbDownstream::product_id>("productId"),
+    sch::optional<&MidiUsbDownstream::port>("port", kDownstreamPort),
+};
+
+inline constexpr sch::RecordDesc kDinDesc = sch::closed_record("midiDin", kDinFields);
+inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record("midiUsbUpstream", kUsbUpstreamFields);
+inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record("midiUsbDownstream", kUsbDownstreamFields);
+
+/// One per alternative of MidiDeviceRef, in its order.
+inline constexpr std::array kDeviceAlternatives{
+    sch::Alternative{.word = "din", .record = &kDinDesc},
+    sch::Alternative{.word = "usbUpstream", .record = &kUsbUpstreamDesc},
+    sch::Alternative{.word = "usbDownstream", .record = &kUsbDownstreamDesc},
+};
+static_assert(kDeviceAlternatives.size() == std::variant_size_v<MidiDeviceRef>);
 
 } // namespace mapping_detail
 
-inline constexpr sch::RecordDesc kMidiDeviceDesc = sch::closed_record("midiDevice", mapping_detail::kDeviceFields);
+/// @brief A MIDI device reference: its kind first, then that kind's fields.
+inline constexpr sch::VariantDesc kMidiDeviceKinds =
+    sch::variant_of<MidiDeviceRef>(mapping_detail::kDeviceAlternatives);
 
 namespace mapping_detail {
 
-inline constexpr sch::FieldDesc kDevice = sch::value_record(kMidiDeviceDesc);
+inline constexpr sch::FieldDesc kDevice = sch::value_variant(kMidiDeviceKinds);
 
 inline constexpr std::array kCommandFields{
     sch::scalar<&MidiCommand::channel_or_zone>("channelOrZone"),

@@ -82,9 +82,9 @@ deluge::project::ParamTarget unpatched(params::Kind kind, int32_t p) {
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::UNPATCHED_START + p), kind).id.value);
 }
 
-/// @brief @p command, told apart by the device on @p port.
-Command from(Command command, MidiDeviceRef::Port port) {
-	command.device = MidiDeviceRef{.port = port};
+/// @brief @p command, told apart by the device @p port.
+Command from(Command command, MidiDeviceRef port) {
+	command.device = port;
 	return command;
 }
 
@@ -180,23 +180,23 @@ describe mapping_edit("LearnMapping", $ {
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
 		const OwnerParamTarget volume{owner, patched(params::LOCAL_VOLUME)};
 		const OwnerParamTarget pan{owner, patched(params::LOCAL_PAN)};
-		deluge::edits::learnMappingFor(from(cc(0, 10), MidiDeviceRef::Port::DIN), volume);
-		deluge::edits::learnMappingFor(from(cc(0, 11), MidiDeviceRef::Port::UPSTREAM_USB_1), pan);
+		deluge::edits::learnMappingFor(from(cc(0, 10), MidiDeviceRef{deluge::project::MidiDin{}}), volume);
+		deluge::edits::learnMappingFor(from(cc(0, 11), MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}}), pan);
 		const auto cableOf = [&](int32_t number) {
 			const std::vector<deluge::midi::IndexedEntry> hits = indexedKnobs(*f.song, owner, IS_A_CC, number);
 			return hits.size() == 1 ? hits[0].cable : nullptr;
 		};
 		expect(cableOf(10)).to_equal(&MIDIDeviceManager::dinMIDIPorts, "CC 10's cable");
 		expect(cableOf(11)).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1, "CC 11's cable");
-		deluge::midi::takeoverStore().at(volume, from(cc(0, 10), MidiDeviceRef::Port::DIN)).previous = 111;
-		deluge::midi::takeoverStore().at(pan, from(cc(0, 11), MidiDeviceRef::Port::UPSTREAM_USB_1)).previous = 222;
+		deluge::midi::takeoverStore().at(volume, from(cc(0, 10), MidiDeviceRef{deluge::project::MidiDin{}})).previous = 111;
+		deluge::midi::takeoverStore().at(pan, from(cc(0, 11), MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}})).previous = 222;
 		deluge::edits::learnMappingFor(cc(0, 12), OwnerParamTarget{owner, patched(params::LOCAL_OSC_A_VOLUME)});
 		expect(static_cast<int>(f.song->project.mappings.params_of(owner).size())).to_equal(3);
 		expect(cableOf(10)).to_equal(&MIDIDeviceManager::dinMIDIPorts, "CC 10's cable");
 		expect(cableOf(11)).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1, "CC 11's cable");
 		const auto& store = std::as_const(deluge::midi::takeoverStore());
-		const auto* first = store.find(volume, from(cc(0, 10), MidiDeviceRef::Port::DIN));
-		const auto* second = store.find(pan, from(cc(0, 11), MidiDeviceRef::Port::UPSTREAM_USB_1));
+		const auto* first = store.find(volume, from(cc(0, 10), MidiDeviceRef{deluge::project::MidiDin{}}));
+		const auto* second = store.find(pan, from(cc(0, 11), MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}}));
 		expect(first).not_().to_be_null("CC 10's takeover state");
 		if (first != nullptr) {
 			expect(first->previous).to_equal(std::optional<int32_t>{111}, "CC 10's previous position");
@@ -210,8 +210,8 @@ describe mapping_edit("LearnMapping", $ {
 	it("projects a command's device onto its cable", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
-		deluge::edits::learnMappingFor(from(note(3, 40), MidiDeviceRef::Port::DIN), ClipMuteTarget{f.clip->id()});
-		deluge::edits::learnMappingFor(from(note(4, 41), MidiDeviceRef::Port::UPSTREAM_USB_2),
+		deluge::edits::learnMappingFor(from(note(3, 40), MidiDeviceRef{deluge::project::MidiDin{}}), ClipMuteTarget{f.clip->id()});
+		deluge::edits::learnMappingFor(from(note(4, 41), MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}}),
 		                               LaneInputTarget{*drum->id()});
 		expect(f.clip->muteMIDICommand.cable).to_equal(&MIDIDeviceManager::dinMIDIPorts);
 		expect(f.clip->muteMIDICommand.equalsNoteOrCC(&MIDIDeviceManager::dinMIDIPorts, 3, 40)).to_be_true();
@@ -223,8 +223,7 @@ describe mapping_edit("LearnMapping", $ {
 	   _ {
 		   spec::SongFixture f = spec::make_synth_song();
 		   Command command = note(3, 40);
-		   command.device = MidiDeviceRef{
-		       .port = MidiDeviceRef::Port::HOSTED, .name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678};
+		   command.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678}};
 		   const ClipMuteTarget target{f.clip->id()};
 		   deluge::edits::learnMappingFor(command, target);
 		   expect(held(*f.song, target)).to_equal(command);

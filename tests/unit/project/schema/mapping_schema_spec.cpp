@@ -46,7 +46,7 @@ describe mapping_schema("the mapping table's schema", ${
 		m.table.restore(knob({ControlsAddress::Kind::OUTPUT, 3}, 17, 74, false));
 		m.table.restore(knob({ControlsAddress::Kind::SONG, 0}, 2, 74, true));
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 16, .note_or_cc = 60,
-		                     .device = MidiDeviceRef{.port = MidiDeviceRef::Port::HOSTED, .name = "Keys", .vendor_id = 0x1234, .product_id = 7}},
+		                     .device = MidiDeviceRef{MidiUsbDownstream{.name = "Keys", .vendor_id = 0x1234, .product_id = 7}}},
 		                 .target = ClipMuteTarget{9}});
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36}, .target = DrumMuteTarget{5}});
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 40}, .target = SectionLaunchTarget{2}});
@@ -58,34 +58,82 @@ describe mapping_schema("the mapping table's schema", ${
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 	});
 
-	it("reads a hosted device without a port as any port, and writes it back as none", _ {
-		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"port": "hosted",
-		    "name": "SQ-1", "vendorId": 4660, "productId": 7}}, "target": {"kind": "clipMute", "clip": 4},
+	it("reads a downstream device without a port as any port, and writes it back as none", _ {
+		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"kind":
+		    "usbDownstream", "name": "SQ-1", "vendorId": 4660, "productId": 7}}, "target": {"kind": "clipMute", "clip": 4},
 		    "relative": false}]})";
 		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
 		expect(back).to_have_value();
 		const std::optional<MidiDeviceRef>& device = back->value.table.entries()[0].source.device;
 		expect(device.has_value()).to_be_true();
-		expect(device->host_port.has_value()).to_be_false();
+		expect(*device).to_equal(MidiDeviceRef{MidiUsbDownstream{.name = "SQ-1", .vendor_id = 4660, .product_id = 7}});
 		// Written back as the format writes every absent optional, a null; read again, still any port
 		const auto again = sch::encode(kMappingsSchema, back->value);
-		const auto* written = again.find("mappings")->items()[0].find("source")->find("device")->find("hostPort");
+		const auto* written = again.find("mappings")->items()[0].find("source")->find("device")->find("port");
 		expect(written != nullptr && written->isScalar() ? written->str() : std::string{}).to_equal(std::string{"null"});
 		const auto reread = sch::decode(kMappingsSchema, *parseJson(write_json(again)));
 		expect(reread).to_have_value();
 		expect(reread->value).to_equal(back->value);
 	});
 
-	it("reads a hosted device's port as written, numbered from 1, and round-trips it", _ {
-		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"port": "hosted",
-		    "name": "SQ-1", "vendorId": 4660, "productId": 7, "hostPort": 2}}, "target": {"kind": "clipMute",
+	it("reads a downstream device's port as written, numbered from 1, and round-trips it", _ {
+		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"kind":
+		    "usbDownstream", "name": "SQ-1", "vendorId": 4660, "productId": 7, "port": 2}}, "target": {"kind": "clipMute",
 		    "clip": 4}, "relative": false}]})";
 		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
 		expect(back).to_have_value();
 		const std::optional<MidiDeviceRef>& device = back->value.table.entries()[0].source.device;
 		expect(device.has_value()).to_be_true();
-		expect(device->host_port).to_equal(std::optional<uint8_t>{2});
+		expect(*device).to_equal(
+		    MidiDeviceRef{MidiUsbDownstream{.name = "SQ-1", .vendor_id = 4660, .product_id = 7, .port = 2}});
 		expect(write_json(sch::encode(kMappingsSchema, back->value))).to_equal(write_json(*parseJson(json)));
+	});
+
+	it("writes a device reference as its kind, then only that kind's fields", _ {
+		Mappings m;
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36, .device = MidiDeviceRef{MidiDin{}}},
+		                 .target = ClipMuteTarget{1}});
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 37,
+		                     .device = MidiDeviceRef{MidiUsbUpstream{.port = 3}}},
+		                 .target = ClipMuteTarget{2}});
+		const auto written = sch::encode(kMappingsSchema, m);
+		const auto device = [&](std::size_t i) {
+			return write_json(*written.find("mappings")->items()[i].find("source")->find("device"));
+		};
+		expect(device(0)).to_equal(write_json(*parseJson(R"({"kind": "din"})")));
+		expect(device(1)).to_equal(write_json(*parseJson(R"({"kind": "usbUpstream", "port": 3})")));
+	});
+
+	it("keeps a downstream device with no port as any port, apart from port 1", _ {
+		const MidiDeviceRef any = MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1c75, .product_id = 0x0288};
+		const MidiDeviceRef one = MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1c75, .product_id = 0x0288, .port = 1};
+		const auto round = [](const MidiDeviceRef& ref) {
+			Mappings m;
+			m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36, .device = ref},
+			                 .target = ClipMuteTarget{1}});
+			return sch::decode(kMappingsSchema, *parseJson(write_json(sch::encode(kMappingsSchema, m))))
+			    ->value.table.entries()[0].source.device;
+		};
+		expect(round(any)).to_equal(std::optional<MidiDeviceRef>{any});
+		expect(round(one)).to_equal(std::optional<MidiDeviceRef>{one});
+		expect(round(any)).not_().to_equal(round(one));
+	});
+
+	it("notes a usbUpstream port outside 1 to 3 and loads; refuses an unknown kind, never reads it as din", _ {
+		const auto source = [](const char* device) {
+			return std::string{R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": )"} + device
+			       + R"(}, "target": {"kind": "clipMute", "clip": 4}, "relative": false}]})";
+		};
+		const auto high = sch::decode(kMappingsSchema, *parseJson(source(R"({"kind": "usbUpstream", "port": 7})")));
+		expect(high).to_have_value();
+		expect(high->value.table.entries()[0].source.device)
+		    .to_equal(std::optional<MidiDeviceRef>{MidiUsbUpstream{.port = 3}});
+		expect(high->report.notes.size()).to_equal(std::size_t{1});
+		// The schema system's rule for every variant: a kind no alternative has refuses the document
+		const auto unknown = sch::decode(kMappingsSchema, *parseJson(source(R"({"kind": "bluetooth"})")));
+		expect(unknown).not_().to_have_value();
+		expect(unknown.has_value() ? sch::LoadError::Kind::WRONG_TYPE : unknown.error().kind)
+		    .to_equal(sch::LoadError::Kind::UNKNOWN_KIND);
 	});
 
 	it("writes a target as a record of its kind", _ {

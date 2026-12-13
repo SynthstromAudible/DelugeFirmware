@@ -283,7 +283,7 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 			expect(call.target)
 			    .to_equal(std::optional<deluge::project::MappingTarget>{deluge::project::TrackInputTarget{9}});
 			expect(call.command).to_equal(std::optional{MidiCommand{
-			    .channel_or_zone = 5, .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}}});
+			    .channel_or_zone = 5, .device = MidiDeviceRef{deluge::project::MidiDin{}}}});
 		}
 	});
 	it("learns no CC channel for a MIDI track whose input already holds a channel", _ {
@@ -313,7 +313,7 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 		expect(rig.host.learn.calls.size()).to_equal(size_t{1});
 		if (rig.host.learn.calls.size() == 1) {
 			expect(rig.host.learn.calls[0].command).to_equal(std::optional{MidiCommand{
-			    .channel_or_zone = 5, .note_or_cc = 61, .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}}});
+			    .channel_or_zone = 5, .note_or_cc = 61, .device = MidiDeviceRef{deluge::project::MidiDin{}}}});
 		}
 	});
 });

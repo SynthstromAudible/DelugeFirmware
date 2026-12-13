@@ -19,9 +19,14 @@
 
 #include "serialization/tree.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <type_traits>
+#include <variant>
 
 namespace deluge::project {
 
@@ -30,8 +35,6 @@ using serialization::Value;
 
 namespace {
 
-using Port = MidiDeviceRef::Port;
-
 /// The text a hex attribute holds: `0x` and @p digits upper-case digits.
 Value hex_text(uint32_t value, int digits) {
 	char text[11];
@@ -39,32 +42,33 @@ Value hex_text(uint32_t value, int digits) {
 	return Value::makeScalar(text);
 }
 
+/// The legacy `port` word of each of the Deluge's USB ports, from port 1.
+constexpr std::array<std::string_view, kNumUpstreamPorts> kUpstreamWords{"upstreamUSB", "upstreamUSB2", "upstreamUSB3"};
+
 } // namespace
 
 Value encode_device(const MidiDeviceRef& device) {
 	auto map = Value::makeMap();
-	switch (device.port) {
-	case Port::DIN:
-		map.set("port", Value::makeScalar("din"));
-		break;
-	case Port::UPSTREAM_USB_1:
-		map.set("port", Value::makeScalar("upstreamUSB"));
-		break;
-	case Port::UPSTREAM_USB_2:
-		map.set("port", Value::makeScalar("upstreamUSB2"));
-		break;
-	case Port::UPSTREAM_USB_3:
-		map.set("port", Value::makeScalar("upstreamUSB3"));
-		break;
-	case Port::HOSTED:
-		map.set("name", Value::makeScalar(device.name));
-		map.set("vendorId", hex_text(device.vendor_id, 4));
-		map.set("productId", hex_text(device.product_id, 4));
-		if (device.host_port) {
-			map.set("hostPort", Value::makeNumber(*device.host_port));
-		}
-		break;
-	}
+	std::visit(
+	    [&map](const auto& kind) {
+		    using Kind = std::decay_t<decltype(kind)>;
+		    if constexpr (std::is_same_v<Kind, MidiDin>) {
+			    map.set("port", Value::makeScalar("din"));
+		    }
+		    else if constexpr (std::is_same_v<Kind, MidiUsbUpstream>) {
+			    const size_t index = std::clamp<size_t>(kind.port, 1, kNumUpstreamPorts) - 1;
+			    map.set("port", Value::makeScalar(std::string{kUpstreamWords[index]}));
+		    }
+		    else {
+			    map.set("name", Value::makeScalar(kind.name));
+			    map.set("vendorId", hex_text(kind.vendor_id, 4));
+			    map.set("productId", hex_text(kind.product_id, 4));
+			    if (kind.port) {
+				    map.set("hostPort", Value::makeNumber(*kind.port));
+			    }
+		    }
+	    },
+	    device);
 	return map;
 }
 
@@ -73,31 +77,27 @@ std::optional<MidiDeviceRef> decode_device(const Value& node) {
 		return std::nullopt;
 	}
 	if (const std::string* port = text_of(node.find("port"))) {
-		if (*port == "upstreamUSB") {
-			return MidiDeviceRef{.port = Port::UPSTREAM_USB_1};
-		}
-		if (*port == "upstreamUSB2") {
-			return MidiDeviceRef{.port = Port::UPSTREAM_USB_2};
-		}
-		if (*port == "upstreamUSB3") {
-			return MidiDeviceRef{.port = Port::UPSTREAM_USB_3};
+		for (size_t i = 0; i < kUpstreamWords.size(); ++i) {
+			if (*port == kUpstreamWords[i]) {
+				return MidiUsbUpstream{.port = static_cast<uint8_t>(i + 1)};
+			}
 		}
 		if (*port == "din") {
-			return MidiDeviceRef{.port = Port::DIN};
+			return MidiDin{};
 		}
 	}
-	MidiDeviceRef hosted{.port = Port::HOSTED};
+	MidiUsbDownstream downstream;
 	if (const std::string* name = text_of(node.find("name"))) {
-		hosted.name = *name;
+		downstream.name = *name;
 	}
-	hosted.vendor_id = static_cast<uint16_t>(serialization::hex_of(node.find("vendorId")).value_or(0));
-	hosted.product_id = static_cast<uint16_t>(serialization::hex_of(node.find("productId")).value_or(0));
+	downstream.vendor_id = static_cast<uint16_t>(serialization::hex_of(node.find("vendorId")).value_or(0));
+	downstream.product_id = static_cast<uint16_t>(serialization::hex_of(node.find("productId")).value_or(0));
 	if (const std::optional<int32_t> number = serialization::int_of(node.find("hostPort"));
 	    number && *number >= 1 && *number <= kMaxHostPort) {
-		hosted.host_port = static_cast<uint8_t>(*number);
+		downstream.port = static_cast<uint8_t>(*number);
 	}
-	if (!hosted.name.empty() || hosted.vendor_id != 0) {
-		return hosted;
+	if (!downstream.name.empty() || downstream.vendor_id != 0) {
+		return downstream;
 	}
 	return std::nullopt;
 }

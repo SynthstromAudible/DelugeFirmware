@@ -37,14 +37,21 @@
 /// a spec linked with others that print the same type must agree with them.
 namespace deluge::project {
 
-/// @brief Prints a device reference as its port's number, then a hosted device's name and USB ids, e.g.
-///        `{port 4, name "KEYS", vendor 1234, product 5}`.
+/// @brief Prints a device reference as its kind and its fields, e.g. `{din}`, `{usbUpstream 2}`,
+///        `{usbDownstream "KEYS" 1234:5 port any}`.
 /// @param os The stream to print to.
 /// @param d The device reference.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const MidiDeviceRef& d) {
-	return os << std::format("{{port {}, name \"{}\", vendor {}, product {}}}", std::to_underlying(d.port), d.name,
-	                         d.vendor_id, d.product_id);
+	if (std::holds_alternative<MidiDin>(d)) {
+		return os << "{din}";
+	}
+	if (const auto* host = std::get_if<MidiUsbUpstream>(&d)) {
+		return os << std::format("{{usbUpstream {}}}", host->port);
+	}
+	const auto& p = std::get<MidiUsbDownstream>(d);
+	return os << std::format("{{usbDownstream \"{}\" {:04x}:{:04x} port {}}}", p.name, p.vendor_id, p.product_id,
+	                         p.port ? std::to_string(*p.port) : std::string{"any"});
 }
 
 /// @brief Prints a command as its channel or zone, its note or CC (255 for none) and its device, e.g.
