@@ -1,7 +1,8 @@
 /// @file
 /// @brief `timeline::TimelineState` -- the port of legacy's `TimelineView` ->
 ///        `ClipNavigationTimelineView` -> `ClipView` scroll/zoom arithmetic -- against those classes: the
-///        arithmetic live through `instrumentClipView`, and the audio clip view's gestures through legacy
+///        arithmetic as `instrumentClipView` answers it, frozen under `tests/golden/ui/instrument_clip_oracle/`
+///        (`timeline_spec.tsv`, `support/legacy_answers.h`), and the audio clip view's gestures through legacy
 ///        `AudioClipView`'s answers, frozen under `tests/golden/ui/audio_clip_oracle/` (`timeline_spec.tsv` and the
 ///        `pixels/timeline_*` pages, `support/audio_clip_answers.h`) before that view was deleted.
 ///
@@ -69,6 +70,7 @@
 // headers this drags in. See the warning at the top of support/card_access.h.
 #include "support/audio_clip_answers.h"
 #include "support/card_access.h"
+#include "support/legacy_answers.h"
 
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -79,8 +81,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <format>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "support/spec_main.h"
 
@@ -193,6 +197,77 @@ int64_t tnum(std::string_view path, std::string_view column) {
 	return ec == std::errc{} && end == v.data() + v.size() ? n : INT64_MIN;
 }
 
+/// @brief `timeline_spec`'s frozen answers of the legacy instrument clip view (`support/legacy_answers.h`).
+deluge::ui::scenes::spec::LegacyAnswers& legacy() {
+	return deluge::ui::scenes::spec::LegacyAnswers::named("timeline_spec");
+}
+
+/// @brief The row path of the state @p s seeds.
+std::string seeded(const Sentinel& s) {
+	return std::format("scroll={} zoom={} triplets={}/{} length={}", s.x_scroll, s.x_zoom, s.triplets_on ? 1 : 0,
+	                   s.triplets_level, s.loop_length);
+}
+
+/// @brief Legacy's answer to @p question, a number, in the state @p s seeds: @p live asks the view.
+int64_t legacy_number(const Sentinel& s, std::string_view question, const std::function<int64_t()>& live) {
+	using deluge::ui::scenes::spec::LegacyAnswers;
+	return LegacyAnswers::number(legacy().answer(seeded(s), question, [&] { return LegacyAnswers::text(live()); }));
+}
+
+/// @brief `TimelineView::getPosFromSquare(square)`.
+int32_t legacy_pos_from_square(const Sentinel& s, int32_t square) {
+	return static_cast<int32_t>(legacy_number(s, std::format("pos_from_square {}", square),
+	                                          [&] { return instrumentClipView.getPosFromSquare(square); }));
+}
+
+/// @brief `TimelineView::getSquareFromPos(pos, &exact)`: the square, and the exactness in @p exact.
+int32_t legacy_square_from_pos(const Sentinel& s, int32_t pos, bool* exact) {
+	// The two answers in one number: the square times two, plus one when exact
+	const int64_t both = legacy_number(s, std::format("square_from_pos {}", pos), [&] {
+		bool e = false;
+		const int64_t square = instrumentClipView.getSquareFromPos(pos, &e);
+		return square * 2 + (e ? 1 : 0);
+	});
+	*exact = (both & 1) != 0;
+	return static_cast<int32_t>(both >> 1);
+}
+
+/// @brief `TimelineView::getSquareEndFromPos(pos)`.
+int32_t legacy_square_end_from_pos(const Sentinel& s, int32_t pos) {
+	return static_cast<int32_t>(legacy_number(s, std::format("square_end_from_pos {}", pos),
+	                                          [&] { return instrumentClipView.getSquareEndFromPos(pos); }));
+}
+
+/// @brief `ClipView::getLengthChopAmount(square)`.
+int32_t legacy_length_chop_amount(const Sentinel& s, int32_t square) {
+	return static_cast<int32_t>(legacy_number(s, std::format("length_chop_amount {}", square),
+	                                          [&] { return instrumentClipView.getLengthChopAmount(square); }));
+}
+
+/// @brief `ClipView::getLengthExtendAmount(square)`.
+int32_t legacy_length_extend_amount(const Sentinel& s, int32_t square) {
+	return static_cast<int32_t>(legacy_number(s, std::format("length_extend_amount {}", square),
+	                                          [&] { return instrumentClipView.getLengthExtendAmount(square); }));
+}
+
+/// @brief `TimelineView::isSquareDefined(square)`.
+bool legacy_square_defined(const Sentinel& s, int32_t square) {
+	return legacy_number(s, std::format("square_defined {}", square),
+	                     [&] { return instrumentClipView.isSquareDefined(square) ? 1 : 0; })
+	       != 0;
+}
+
+/// @brief The song's triplets setting after `TimelineView::tripletsButtonPressed`, pressed @p presses times from the
+///        state @p s seeds: on or off, and the level, as `on level`.
+std::pair<bool, uint32_t> legacy_triplets_after(const Sentinel& s, int32_t presses, const Song& song) {
+	// The two answers in one number: the level times two, plus one when on
+	const int64_t both = legacy_number(s, std::format("triplets_after_presses {}", presses), [&] {
+		instrumentClipView.tripletsButtonPressed();
+		return static_cast<int64_t>(song.persistentView.tripletsLevel) * 2 + (song.persistentView.tripletsOn ? 1 : 0);
+	});
+	return {(both & 1) != 0, static_cast<uint32_t>(both >> 1)};
+}
+
 /// @brief The 128x48 popup canvas, as a PBM string -- the surface `display->popupTextTemporary`
 ///        draws into (`OLED::popupText`, `hid/display/oled.cpp`).
 std::string popup_pbm() {
@@ -216,7 +291,7 @@ describe timeline_spec_body(
 
 		        r.seed(s);
 		        for (int32_t square = -4; square <= kDisplayWidth + 4; square++) {
-			        expect(port.pos_from_square(square)).to_equal(instrumentClipView.getPosFromSquare(square));
+			        expect(port.pos_from_square(square)).to_equal(legacy_pos_from_square(s, square));
 		        }
 		        // ...and it is really doing arithmetic, not returning the scroll.
 		        expect(port.pos_from_square(1)).to_equal(102);
@@ -238,7 +313,7 @@ describe timeline_spec_body(
 			        bool port_exact = false;
 			        bool legacy_exact = false;
 			        expect(port.square_from_pos(pos, &port_exact))
-			            .to_equal(instrumentClipView.getSquareFromPos(pos, &legacy_exact));
+			            .to_equal(legacy_square_from_pos(s, pos, &legacy_exact));
 			        expect(port_exact).to_equal(legacy_exact);
 		        }
 		        // The negative-side rounding, named: one tick left of the scroll is column -1, not 0.
@@ -256,7 +331,7 @@ describe timeline_spec_body(
 
 		        r.seed(s);
 		        for (int32_t pos = 90; pos <= 96 + kDisplayWidth * 6; pos++) {
-			        expect(port.square_end_from_pos(pos)).to_equal(instrumentClipView.getSquareEndFromPos(pos));
+			        expect(port.square_end_from_pos(pos)).to_equal(legacy_square_end_from_pos(s, pos));
 		        }
 	        });
 
@@ -269,9 +344,8 @@ describe timeline_spec_body(
 
 		        r.seed(s);
 		        for (int32_t square = 0; square <= kDisplayWidth; square++) {
-			        expect(port.length_chop_amount(square)).to_equal(instrumentClipView.getLengthChopAmount(square));
-			        expect(port.length_extend_amount(square))
-			            .to_equal(instrumentClipView.getLengthExtendAmount(square));
+			        expect(port.length_chop_amount(square)).to_equal(legacy_length_chop_amount(s, square));
+			        expect(port.length_extend_amount(square)).to_equal(legacy_length_extend_amount(s, square));
 		        }
 		        expect(port.length_chop_amount(4)).to_equal(12);
 	        });
@@ -285,7 +359,7 @@ describe timeline_spec_body(
 
 		        r.seed(s);
 		        for (int32_t square = 0; square <= kDisplayWidth; square++) {
-			        expect(port.square_defined(square)).to_equal(instrumentClipView.isSquareDefined(square));
+			        expect(port.square_defined(square)).to_equal(legacy_square_defined(s, square));
 		        }
 	        });
 
@@ -304,7 +378,7 @@ describe timeline_spec_body(
 
 			        r.seed(s);
 			        for (int32_t square = -2; square <= kDisplayWidth + 2; square++) {
-				        expect(port.pos_from_square(square)).to_equal(instrumentClipView.getPosFromSquare(square));
+				        expect(port.pos_from_square(square)).to_equal(legacy_pos_from_square(s, square));
 			        }
 		        }
 	        });
@@ -322,7 +396,7 @@ describe timeline_spec_body(
 				        bool port_exact = false;
 				        bool legacy_exact = false;
 				        expect(port.square_from_pos(pos, &port_exact))
-				            .to_equal(instrumentClipView.getSquareFromPos(pos, &legacy_exact));
+				            .to_equal(legacy_square_from_pos(s, pos, &legacy_exact));
 				        expect(port_exact).to_equal(legacy_exact);
 			        }
 		        }
@@ -338,7 +412,7 @@ describe timeline_spec_body(
 		        r.seed(s);
 		        int32_t undefined = 0;
 		        for (int32_t square = 0; square <= kDisplayWidth; square++) {
-			        const bool legacy = instrumentClipView.isSquareDefined(square);
+			        const bool legacy = legacy_square_defined(s, square);
 			        expect(port.square_defined(square)).to_equal(legacy);
 			        if (!legacy) {
 				        undefined++;
@@ -359,10 +433,8 @@ describe timeline_spec_body(
 
 			        r.seed(s);
 			        for (int32_t square = 1; square <= kDisplayWidth; square++) {
-				        expect(port.length_chop_amount(square))
-				            .to_equal(instrumentClipView.getLengthChopAmount(square));
-				        expect(port.length_extend_amount(square))
-				            .to_equal(instrumentClipView.getLengthExtendAmount(square));
+				        expect(port.length_chop_amount(square)).to_equal(legacy_length_chop_amount(s, square));
+				        expect(port.length_extend_amount(square)).to_equal(legacy_length_extend_amount(s, square));
 			        }
 		        }
 	        });
@@ -376,18 +448,18 @@ describe timeline_spec_body(
 		        port.toggle_triplets();
 
 		        r.seed(s);
-		        instrumentClipView.tripletsButtonPressed();
-		        expect(port.triplets_on).to_equal(r.f.song->persistentView.tripletsOn);
-		        expect(port.triplets_level).to_equal(r.f.song->persistentView.tripletsLevel);
+		        const auto [on_once, level_once] = legacy_triplets_after(s, 1, *r.f.song);
+		        expect(port.triplets_on).to_equal(on_once);
+		        expect(port.triplets_level).to_equal(level_once);
 		        expect(port.triplets_level).to_equal(32U);
 
 		        port.toggle_triplets();
-		        instrumentClipView.tripletsButtonPressed();
-		        expect(port.triplets_on).to_equal(r.f.song->persistentView.tripletsOn);
+		        const auto [on_twice, level_twice] = legacy_triplets_after(s, 2, *r.f.song);
+		        expect(port.triplets_on).to_equal(on_twice);
 		        expect(port.triplets_on).to_be_false();
 		        // Legacy leaves the level behind when switching off (`TimelineView::tripletsButtonPressed` in
 		        // `timeline_view.cpp`).
-		        expect(port.triplets_level).to_equal(r.f.song->persistentView.tripletsLevel);
+		        expect(port.triplets_level).to_equal(level_twice);
 	        });
 
 	    // ---- the scroll gesture --------------------------------------------------------------------
@@ -915,6 +987,7 @@ describe timeline_spec_body(
 	        "asked every frozen answer of legacy's, and read every frozen page", _ {
 		        expect(answers().size()).to_be_greater_than(size_t{0});
 		        expect(answers().unasked()).to_equal(std::string{});
+		        expect(legacy().finish()).to_equal(std::string{});
 		        expect(deluge::ui::scenes::spec::AudioClipPages::unread("timeline_")).to_equal(std::string{});
 	        });
     });
