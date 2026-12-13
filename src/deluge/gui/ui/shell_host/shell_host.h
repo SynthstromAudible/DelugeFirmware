@@ -300,6 +300,9 @@ void remove_drum(project::ClipAddress clip, project::KitRowId drum);
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
+/// @brief The instrument clip root's main pad rows @p main_rows and sidebar rows @p side_rows (a bit each) asked to
+///        draw again at once, as `main` asks; nothing while the root is not open (`shell_host/clip_screen.cpp`).
+void redraw_clip_grid(uint32_t main_rows = 0xFFFFFFFF, uint32_t side_rows = 0xFFFFFFFF);
 /// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
 /// @brief A note's and a row's own params (`shell_host/note_edits.cpp`).
@@ -333,6 +336,11 @@ bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits:
 [[nodiscard]] std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset);
 /// @brief The held-audition row edits (`shell_host/note_row_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteRowEdits& note_row_edits();
+/// @brief @p row's colour offset moved by @p offset, wrapping within the 72 colours, as `main` moves it (no undo step);
+///        `Dirty::RowColours` raised (`shell_host/note_row_edits.cpp`).
+/// @return The pad row the moved row shows on, which may lie off screen; none for a row the current clip does not
+///         hold, which is left alone.
+std::optional<int32_t> shift_row_colour(project::RowAddress row, int32_t offset);
 /// @name The automation view's held-audition row edits, through `note_row_edits()`
 /// @{
 void change_note_row_length(project::RowAddress row, int32_t offset);

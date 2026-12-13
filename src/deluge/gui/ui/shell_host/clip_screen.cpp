@@ -13,6 +13,7 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -222,6 +223,11 @@ private:
 deluge::ui::scenes::bind::ClipScreen& clip_screen() {
 	static HostClipScreen host;
 	return host;
+}
+
+void redraw_clip_grid(uint32_t main_rows, uint32_t side_rows) {
+	// Asked of the clip root now, as `main` asks: a UI opened over it next (a browser) covers what it then draws
+	uiNeedsRendering(&instrumentClipRootView(), main_rows, side_rows);
 }
 
 } // namespace deluge::gui::shell_host

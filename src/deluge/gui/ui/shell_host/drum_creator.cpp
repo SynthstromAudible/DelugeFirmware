@@ -153,7 +153,7 @@ public:
 			reselect_shown_row(); // a new lowest row moves every row up
 		}
 		deluge::gui::ui::refresh_legacy_row_colours();
-		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
+		redraw_clip_grid(0, 1u << static_cast<uint32_t>(y));
 		select_shown_row(static_cast<uint8_t>(y));
 		if (y < kDisplayHeight) {
 			resume_shown_row(static_cast<uint8_t>(y));
@@ -200,7 +200,7 @@ public:
 			return false;
 		}
 		instrumentClipSetFileBrowserShouldNotPreview(quiet);
-		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
+		redraw_clip_grid(0, 1u << static_cast<uint32_t>(y));
 		(void)shell_host::enter_drum_creator(*row, record);
 		return true;
 	}
@@ -282,7 +282,7 @@ public:
 		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
 		// The audition taken up again on the drum the row now plays
 		resume_shown_row(*y);
-		views::clip_needs_rendering(1u << *y, 1u << *y);
+		redraw_clip_grid(1u << *y, 1u << *y);
 		return y;
 	}
 };

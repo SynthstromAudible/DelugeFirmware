@@ -12,8 +12,8 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/row_colours.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -86,7 +86,7 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 	it("raises the fact for a row's colour shift, firing the hook only at the drain", _ {
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();
-		expect(deluge::gui::views::clip_shift_row_colour(note_row(), 1).has_value()).to_be_true("the row shifts");
+		expect(deluge::gui::shell_host::shift_row_colour(note_row(), 1).has_value()).to_be_true("the row shifts");
 		expect(row_colour_hook_count()).to_equal(before);
 		expect(drain_row_colours()).to_be_true("the shift raised the fact");
 		expect(row_colour_hook_count()).to_equal(before + 1);
@@ -96,7 +96,7 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();
 		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::ChangeRoot{.root = 5})).to_equal(Error::NONE);
-		(void)deluge::gui::views::clip_shift_row_colour(note_row(), 3);
+		(void)deluge::gui::shell_host::shift_row_colour(note_row(), 3);
 		expect(drain_row_colours()).to_be_true("the changes raised the fact");
 		expect(row_colour_hook_count()).to_equal(before + 1);
 	});

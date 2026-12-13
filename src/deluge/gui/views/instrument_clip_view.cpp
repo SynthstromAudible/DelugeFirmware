@@ -146,6 +146,9 @@ namespace note_edit = deluge::gui::ui::note_edit;
 
 namespace {
 
+/// @brief How long after the last press a release still counts as a tap: `kShortPressTime` on the shell's clock.
+constexpr uint32_t kEditPadTapMs = kShortPressTime / deluge::gui::ui::SampleClockMs::kSamplesPerMs;
+
 /// The clip's id as the Edits name it.
 [[nodiscard]] project::ClipId clip_id(const Clip& clip) {
 	return project::ClipId{clip.id()};
@@ -164,15 +167,6 @@ namespace {
 		}
 	}
 	return std::nullopt;
-}
-
-/// @return The pad row melodic @p clip draws @p pitch on, scrolled: its own, or for an accidental hidden in a
-///         scale-mode clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
-[[nodiscard]] int32_t pitch_display_y(InstrumentClip& clip, int32_t pitch) {
-	const int32_t shown = clip.isScaleModeClip()
-	                          ? deluge::music::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
-	                          : pitch;
-	return clip.getYVisualFromYNote(shown, currentSong) - clip.yScroll;
 }
 
 /// @brief Whether the automation view is the root, in its note editor or on its params, whatever lies over it.
@@ -2265,36 +2259,6 @@ project::RowAddress InstrumentClipView::row_address_at(uint8_t y) {
 	return deluge::gui::shell_host::shown_row_address(y);
 }
 
-std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowAddress& row) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	if (clip == nullptr) {
-		return std::nullopt;
-	}
-	// The selected row shows where the selection does.
-	const bool selected = note_edit::selected_row() == row;
-	const bool kit = clip->output->type == OutputType::KIT;
-	if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
-		int32_t index = 0;
-		const NoteRow* found =
-		    address->clip == clip_id(*clip) ? deluge::bridge::row_at(*currentSong, *address, &index) : nullptr;
-		if (found == nullptr) {
-			return std::nullopt;
-		}
-		if (selected) {
-			return selected_row_y();
-		}
-		return kit ? index - clip->yScroll : pitch_display_y(*clip, found->y());
-	}
-	const auto& pitch = std::get<project::PitchRow>(row);
-	if (kit || pitch.clip != clip_id(*clip)) {
-		return std::nullopt;
-	}
-	if (selected) {
-		return selected_row_y();
-	}
-	return pitch_display_y(*clip, pitch.pitch);
-}
-
 bool InstrumentClipView::editable_row_at(uint8_t y) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	return clip->getNoteRowOnScreen(y, currentSong) != nullptr || clip->output->type != OutputType::KIT;
@@ -3390,34 +3354,12 @@ uint32_t InstrumentClipView::shift_auditioned_row_colours(int32_t offset) {
 	uint32_t rows = 0;
 	for (uint8_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 		// A kit row can only be auditioned while it has a NoteRow, so each one here moves.
-		if (note_edit::row_auditioned(yDisplay) && shift_row_colour(row_address_at(yDisplay), offset).has_value()) {
+		if (note_edit::row_auditioned(yDisplay)
+		    && deluge::gui::shell_host::shift_row_colour(row_address_at(yDisplay), offset).has_value()) {
 			rows |= (1 << yDisplay);
 		}
 	}
 	return rows;
-}
-
-std::optional<int32_t> InstrumentClipView::shift_row_colour(project::RowAddress row, int32_t offset) {
-	const std::optional<deluge::bridge::RowTarget> target =
-	    deluge::gui::shell_host::row_for_edit(row, /*create=*/false);
-	NoteRow* noteRow = target.has_value() ? target->row : nullptr;
-	if (noteRow == nullptr) {
-		return std::nullopt;
-	}
-	int32_t colourOffset = noteRow->colourOffset() + offset;
-	if (colourOffset >= 72) {
-		colourOffset -= 72;
-	}
-	if (colourOffset < 0) {
-		colourOffset += 72;
-	}
-	noteRow->setColourOffset(static_cast<int8_t>(colourOffset));
-	deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-	const std::optional<int32_t> y = row_display_y(row);
-	if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
-		fillRowColour(static_cast<uint8_t>(*y));
-	}
-	return y;
 }
 
 static const uint32_t noteNudgeUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, 0};
@@ -4300,18 +4242,6 @@ void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
 
 namespace deluge::gui::views {
 
-void clip_draw_drum_name(Drum* drum) {
-	instrumentClipView.drawDrumName(drum);
-}
-
-void clip_needs_rendering(uint32_t main_rows, uint32_t side_rows) {
-	uiNeedsRendering(&instrumentClipView, main_rows, side_rows);
-}
-
-std::optional<int32_t> clip_row_display_y(const project::RowAddress& row) {
-	return instrumentClipView.row_display_y(row);
-}
-
 ActionResult clip_scroll_rows(int32_t rows) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	return instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
@@ -4340,10 +4270,6 @@ bool clip_enter_note_editor() {
 
 bool clip_enter_note_row_editor() {
 	return instrumentClipView.enterNoteRowEditor();
-}
-
-std::optional<int32_t> clip_shift_row_colour(project::RowAddress row, int32_t offset) {
-	return instrumentClipView.shift_row_colour(row, offset);
 }
 
 std::optional<uint8_t> clip_press_square_velocity(uint8_t slot) {

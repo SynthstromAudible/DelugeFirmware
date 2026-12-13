@@ -7,6 +7,7 @@
 /// The kit song's three drums are on pad rows 0 to 2.
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
@@ -601,9 +602,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			const std::optional<int32_t> expected = drawn_on(accidental);
 			expect(expected).to_equal(std::optional<int32_t>{flats ? y + 1 : y});
 
-			expect(instrumentClipView.row_display_y(pitch)).to_equal(expected);
+			expect(deluge::gui::shell_host::row_display_y(pitch)).to_equal(expected);
 			const project::NoteRowAddress own = add_row(accidental, {8});
-			expect(instrumentClipView.row_display_y(own)).to_equal(expected);
+			expect(deluge::gui::shell_host::row_display_y(own)).to_equal(expected);
 		}
 		key.rootNote = root;
 	});

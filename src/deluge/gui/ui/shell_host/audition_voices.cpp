@@ -27,6 +27,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
+#include "music/spelling.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
@@ -37,6 +38,7 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 
@@ -219,7 +221,7 @@ public:
 		if (::InstrumentClip* clip = clip_of(address); clip != nullptr) {
 			clip->yDisplayNoLongerAuditioning(y, currentSong);
 		}
-		views::clip_needs_rendering(0, 1U << y);
+		redraw_clip_grid(0, 1U << y);
 	}
 
 	void sound(project::ClipAddress address, uint8_t y, uint8_t velocity, uint32_t sync_length) override {
@@ -280,7 +282,7 @@ public:
 
 	void auditions_cancelled() override {
 		exitUIMode(UI_MODE_AUDITIONING);
-		views::clip_needs_rendering(0, 0xFFFFFFFF);
+		redraw_clip_grid(0, 0xFFFFFFFF);
 	}
 
 	void render_sidebar(uint32_t rows) override { renderingNeededRegardlessOfUI(0, rows); }
@@ -349,7 +351,47 @@ void hold_row(uint8_t y, RowHold how) {
 	}
 }
 
+/// @return The pad row melodic @p clip draws @p pitch on, scrolled: its own, or for an accidental hidden in a
+///         scale-mode clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
+[[nodiscard]] int32_t pitch_display_y(::InstrumentClip& clip, int32_t pitch) {
+	const int32_t shown = clip.isScaleModeClip()
+	                          ? deluge::music::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
+	                          : pitch;
+	return clip.getYVisualFromYNote(shown, currentSong) - clip.yScroll;
+}
+
 } // namespace
+
+std::optional<int32_t> row_display_y(const project::RowAddress& row) {
+	::InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip == nullptr) {
+		return std::nullopt;
+	}
+	// The selected row shows where the selection does
+	const bool selected = note_edit::selected_row() == row;
+	const uint8_t selected_y = note_edit::selected_y().value_or(0);
+	const bool kit = clip->output->type == OutputType::KIT;
+	const project::ClipId id{clip->id()};
+	if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
+		int32_t index = 0;
+		const ::NoteRow* found = address->clip == id ? bridge::row_at(*currentSong, *address, &index) : nullptr;
+		if (found == nullptr) {
+			return std::nullopt;
+		}
+		if (selected) {
+			return selected_y;
+		}
+		return kit ? index - clip->yScroll : pitch_display_y(*clip, found->y());
+	}
+	const auto& pitch = std::get<project::PitchRow>(row);
+	if (kit || pitch.clip != id) {
+		return std::nullopt;
+	}
+	if (selected) {
+		return selected_y;
+	}
+	return pitch_display_y(*clip, pitch.pitch);
+}
 
 project::RowAddress shown_row_address(uint8_t y) {
 	::InstrumentClip& clip = *getCurrentInstrumentClip();

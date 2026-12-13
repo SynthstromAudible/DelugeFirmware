@@ -336,7 +336,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 		if (const std::optional<uint8_t> slot = targets.slots[i]) {
 			views::clip_set_press_square_velocity(*slot, press.velocity);
 		}
-		views::clip_needs_rendering(0xFFFFFFFF, 0);
+		redraw_clip_grid(0xFFFFFFFF, 0);
 	}
 	store(targets);
 
@@ -414,7 +414,7 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 		}
 		// the menu's editor may have edited notes across rows: the whole grid shows them
 		if (deluge::gui::ui::noteEditorOpen()) {
-			views::clip_needs_rendering(0xFFFFFFFF, 0);
+			redraw_clip_grid(0xFFFFFFFF, 0);
 		}
 	}
 	store(targets);
@@ -585,7 +585,7 @@ public:
 		// the row editor's fill: a row's fill changes which of its notes fill mode plays, which the grid shows
 		if (turn_row(row, row_change_here(change)).has_value() && change.param == project::RowParam::FILL
 		    && currentSong->isFillModeActive()) {
-			views::clip_needs_rendering();
+			redraw_clip_grid();
 		}
 	}
 

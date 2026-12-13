@@ -2,15 +2,15 @@
 /// @brief The host's NoteRowEdits: each held-audition row edit resolved from the row's address and written through its
 ///        Edit. Both clip views' encoder arms call these, so each edit has this one body.
 ///
-/// The clip screen's own facts a gesture shows itself through stay the screen's (`instrument_clip_helpers.h`): the pad
-/// row a row is drawn on, where its squares fall and its horizontal scroll (which animates as the encoder's other
-/// scrolls do), whether the automation view takes the edit, the selection redrawn after a row is made, and the rows'
-/// scroll with the held auditions following.
+/// The clip screen's row scroll and its timeline animations stay the screen's (`instrument_clip_helpers.h`): a length
+/// turn keeps the clip's end on screen as the encoder's other scrolls do, and the rows scroll with the held auditions
+/// following.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
 #include "base/fixed_vector.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
@@ -376,13 +376,13 @@ public:
 			note_edit::unblock_turns(note_edit::Axis::HORIZONTAL);
 		}
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true)) {
-			turn_length(*target, offset, views::clip_row_display_y(row).value_or(-1));
+			turn_length(*target, offset, row_display_y(row).value_or(-1));
 		}
 		note_edit::mark_row_edited();
 	}
 
 	void rotate(project::RowAddress row, int32_t offset) override {
-		const std::optional<int32_t> y = views::clip_row_display_y(row);
+		const std::optional<int32_t> y = row_display_y(row);
 		if (!y.has_value()) {
 			return; // a row the current clip does not hold
 		}
@@ -395,13 +395,13 @@ public:
 	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		// a press of the vertical encoder shows the count; a turn changes it
 		if (offset == 0) {
-			if (const std::optional<int32_t> y = views::clip_row_display_y(row)) {
+			if (const std::optional<int32_t> y = row_display_y(row)) {
 				turn_euclidean(euclidean_run_, row_for_edit(row, /*create=*/false), 0, *y);
 			}
 			return;
 		}
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true)) {
-			turn_euclidean(euclidean_run_, target, offset, views::clip_row_display_y(row).value_or(-1));
+			turn_euclidean(euclidean_run_, target, offset, row_display_y(row).value_or(-1));
 		}
 		note_edit::block_turns(note_edit::Axis::VERTICAL);
 		note_edit::mark_row_edited();
@@ -513,7 +513,7 @@ public:
 
 	void mute_pad(project::RowAddress row) override {
 		// the pad row only repaints, so it is read before a pitch's row is made
-		const std::optional<int32_t> y = views::clip_row_display_y(row);
+		const std::optional<int32_t> y = row_display_y(row);
 		::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
 		if (clip == nullptr) {
 			return;
@@ -550,9 +550,7 @@ public:
 	}
 
 	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.
-	void shift_colour(project::RowAddress row, int32_t offset) override {
-		(void)views::clip_shift_row_colour(row, offset);
-	}
+	void shift_colour(project::RowAddress row, int32_t offset) override { (void)shift_row_colour(row, offset); }
 
 private:
 	TurnRun euclidean_run_{};
@@ -560,6 +558,23 @@ private:
 };
 
 } // namespace
+
+std::optional<int32_t> shift_row_colour(project::RowAddress row, int32_t offset) {
+	const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/false);
+	if (!target.has_value()) {
+		return std::nullopt;
+	}
+	int32_t colour = target->row->colourOffset() + offset;
+	if (colour >= 72) {
+		colour -= 72;
+	}
+	if (colour < 0) {
+		colour += 72;
+	}
+	target->row->setColourOffset(static_cast<int8_t>(colour));
+	base::notify::raise(base::notify::Dirty::RowColours);
+	return row_display_y(row);
+}
 
 int32_t square_width(int32_t square, int32_t effective_length) {
 	const deluge::ui::scenes::timeline::TimelineState timeline = song_clip_timeline();

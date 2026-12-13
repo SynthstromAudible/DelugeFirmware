@@ -5,8 +5,12 @@
 ///        legacy views' audition members.
 
 #include "project/clip_address.h"
+#include "project/note_address.h"
+
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/auditions.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::gui::shell_host {
 
@@ -23,6 +27,10 @@ namespace deluge::gui::shell_host {
 /// @return What pad row @p y shows: its row, or a melodic clip's pitch with no row (a kit's pad row with none names
 ///         no row's id).
 [[nodiscard]] project::RowAddress shown_row_address(uint8_t y);
+/// @brief The pad row @p row shows on the current clip, which may be off screen: the selected row's own; a kit row's
+///        place less the clip's scroll; a melodic row or pitch through the clip's pitch-to-row mapping.
+/// @return The pad row; none for a row the current clip does not hold.
+[[nodiscard]] std::optional<int32_t> row_display_y(const project::RowAddress& row);
 /// @brief Pad row @p y selected, without an audition.
 void select_shown_row(uint8_t y);
 /// @brief The selection named again from what its pad row shows now: a pitch's row once it is made.

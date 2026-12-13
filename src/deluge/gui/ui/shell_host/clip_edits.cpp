@@ -614,7 +614,7 @@ public:
 		}
 		select_drum(nullptr, true);
 		deluge::gui::ui::refresh_legacy_row_colours();
-		deluge::gui::views::clip_needs_rendering();
+		redraw_clip_grid();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		return true;
 	}
@@ -647,7 +647,7 @@ public:
 		ic->yScroll = 0;
 		select_drum(nullptr, true);
 		deluge::gui::ui::refresh_legacy_row_colours();
-		deluge::gui::views::clip_needs_rendering();
+		redraw_clip_grid();
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
 		return true;
 	}
@@ -767,7 +767,7 @@ private:
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return false;
 		}
-		deluge::gui::views::clip_draw_drum_name(made);
+		show_drum_name(made);
 		select_drum(made, true);
 		return true;
 	}

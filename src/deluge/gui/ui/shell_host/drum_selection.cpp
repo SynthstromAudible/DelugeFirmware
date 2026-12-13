@@ -8,6 +8,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
@@ -87,6 +88,10 @@ void apply_midi_drum_selections() {
 			select_drum(drum, true, &kit);
 		}
 	}
+}
+
+void show_drum_name(Drum* drum) {
+	instrumentClipView.drawDrumName(drum);
 }
 
 } // namespace deluge::gui::shell_host
