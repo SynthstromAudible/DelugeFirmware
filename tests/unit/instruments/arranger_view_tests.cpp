@@ -138,3 +138,30 @@ TEST(ArrangerViewTests, UndoingInsertedTimeMovesEachInstanceBack) {
 	STRCMP_EQUAL("48+24 72+96", Arranger::instances(world.synth).c_str());
 	STRCMP_EQUAL("144+96", Arranger::instances(world.kit).c_str());
 }
+
+// Shift and an instance pressed clone its clip for that instance alone, a white instance, and the pad's release does
+// nothing more. The release did what the pad's last press had left to do: after a tap which deleted an instance, it
+// deleted the instance now at that one's index, here another on the row, which no undo brings back, as the clone
+// clears the undo history; or, at an index past the row's last instance, it read an instance that isn't there.
+TEST(ArrangerViewTests, ShiftAndAnInstancePressedChangeOnlyThatInstance) {
+	Instruments world;
+	Arranger arranger(world, 48);
+	Arranger::place(world.synth_clip, 96, 96);
+	Arranger::place(world.synth_clip, 288, 96);
+	const int32_t y = Arranger::rowOf(world.synth);
+
+	// A tap on an empty pad makes an instance, and a tap on an instance's first pad deletes it.
+	Arranger::tap(0, y);
+	STRCMP_EQUAL("0+96 96+96 288+96", Arranger::instances(world.synth).c_str());
+	Arranger::tap(0, y);
+	STRCMP_EQUAL("96+96 288+96", Arranger::instances(world.synth).c_str());
+
+	press(button::SHIFT);
+	Arranger::tap(6, y);
+	release(button::SHIFT);
+	STRCMP_EQUAL("96+96 288+96", Arranger::instances(world.synth).c_str());
+	CHECK(world.synth->clipInstances.getElement(0)->clip == world.synth_clip);
+	const Clip* white = world.synth->clipInstances.getElement(1)->clip;
+	CHECK(white != world.synth_clip);
+	CHECK(white->isArrangementOnlyClip());
+}
