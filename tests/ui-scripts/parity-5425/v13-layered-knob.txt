@@ -1,0 +1,52 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): clip 1's filter frequency is automated over its synth's
+# baseline. Its upper gold knob turned stopped, then playing, moves the clip value and the curve with it; CLIP opens the
+# automation overview and the filter's shortcut pad its editor, whose lower gold knob with no pad held edits the clip
+# value too; back in the clip view, SHIFT + the upper knob's push deletes the automation and shows the clip value;
+# BACK undoes the delete. Run against #5425's own image, every snapshot, its audio and its DIN MIDI match but the
+# stopped turn's: a gold knob's step per detent differs between next and #5425 with or without automation (an
+# unautomated knob DIFFs the same way), so a -4 turn shows another value; what the layers do with it matches.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load synth
+14000  snapshot loaded
+22000  pad 0 7 down
+22020  pad 0 7 up
+23000  snapshot clip
+31000  encoder GoldUpper -4
+32000  snapshot turned-stopped
+40000  button Play down
+40020  button Play up
+41000  snapshot playing
+49000  encoder GoldUpper -4
+50000  snapshot turned-playing
+58000  button Play down
+58020  button Play up
+59000  snapshot stopped
+67000  button Clip down
+67020  button Clip up
+68000  snapshot overview
+76000  pad 8 7 down
+76040  pad 8 7 up
+77000  snapshot editor
+85000  encoder GoldLower +3
+86000  snapshot editor-turned
+94000  button Clip down
+94020  button Clip up
+95000  snapshot clip-again
+103000 button Shift down
+103200 button ModEnc1 down
+103400 button ModEnc1 up
+103600 button Shift up
+104500 snapshot deleted
+112500 button Back down
+112520 button Back up
+113500 snapshot undone
+121500 button Play down
+121520 button Play up
+122500 snapshot playing-after
+130500 button Play down
+130520 button Play up
+131500 snapshot stopped-after
