@@ -38,11 +38,6 @@ constexpr bool hasAbsoluteAutomation(Kind kind, int32_t id) {
 	return kind == Kind::UNPATCHED_GLOBAL && id == UNPATCHED_TEMPO;
 }
 
-// Non-automatable controls still need the timeline for ordinary linked edits.
-constexpr bool retainControlTimeline(bool allowsAutomation, bool linked, bool region) {
-	return allowsAutomation || (linked && !region);
-}
-
 struct AutomationTransition {
 	bool before;
 	bool after;
