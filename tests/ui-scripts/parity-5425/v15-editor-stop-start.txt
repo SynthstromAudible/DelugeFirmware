@@ -1,0 +1,29 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): clip 1's filter frequency is automated over its synth's
+# baseline. The automation editor on the filter shows the clip value while the song is stopped with no pad selected
+# (#5425's show_control_value, #5460), the value playing once the song plays, and the clip value again once it stops.
+# Run against #5425's own image (fc11877e8) the editor's snapshots match: next before this branch showed the value last
+# played at editor-stopped-again. The DIFFs left are not the editor's: boot's knob rings (every script, both #5425
+# images), the overview's dim pad (6,7) that #5425's head draws (#5459's overview, with next's sync to upstream main),
+# and a MIDI clock byte (f8) at the stop.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load synth
+14000  snapshot loaded
+22000  pad 0 7 down
+22020  pad 0 7 up
+23000  snapshot clip
+31000  button Clip down
+31020  button Clip up
+32000  snapshot overview
+40000  pad 8 7 down
+40040  pad 8 7 up
+41000  snapshot editor-stopped
+49000  button Play down
+49020  button Play up
+50000  snapshot editor-playing
+58000  button Play down
+58020  button Play up
+59000  snapshot editor-stopped-again
