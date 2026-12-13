@@ -419,6 +419,80 @@ inline std::vector<LedgerCase> cases() {
 	}
 	add(out, "playback_over_view", K::SYNTH, 13, Steps{}.tap(ButtonId::Play).idle(400).tap(ButtonId::Play));
 
+	// Row 14: what the port moves that no case above reaches (the coverage map's oracle pool, `$S/cov-legacy.md`).
+	// Scale mode entered about an auditioned row, from a chromatic clip: SCALE over a held audition pad, and an
+	// audition pad under a held SCALE.
+	add(out, "scale_enter_about_audition", K::SYNTH, 14,
+	    Steps{}
+	        .tap(ButtonId::Scale)
+	        .wait(200)
+	        .down(kAudition, s.r2)
+	        .tap(ButtonId::Scale)
+	        .up(kAudition, s.r2)
+	        .wait(200));
+	add(out, "scale_held_audition_enters", K::SYNTH, 14,
+	    Steps{}
+	        .tap(ButtonId::Scale)
+	        .wait(200)
+	        .hold(ButtonId::Scale)
+	        .pad(kAudition, s.r2)
+	        .release(ButtonId::Scale)
+	        .wait(200));
+	// A scale-mode row's note moved by SELECT under its held audition pad, both ways.
+	add(out, "scale_row_note_offset", K::SYNTH, 14,
+	    Steps{}
+	        .down(kAudition, s.r1)
+	        .hold(ButtonId::SelectEnc)
+	        .turn(EncoderRole::Select, 1)
+	        .turn(EncoderRole::Select, -1)
+	        .release(ButtonId::SelectEnc)
+	        .up(kAudition, s.r1));
+	// A preset scale picked from SHIFT + SCALE's list.
+	add(out, "scale_from_list", K::SYNTH, 14,
+	    Steps{}.chord({ButtonId::Shift}, ButtonId::Scale).turn(EncoderRole::Select, 1).tap(ButtonId::SelectEnc).back());
+	// SAVE held over a kit row's audition pad: the kit row's save browser.
+	add(out, "save_kit_row", K::KIT, 14,
+	    Steps{}.hold(ButtonId::Save).pad(kAudition, k.r1).release(ButtonId::Save).back());
+	// Auditions recorded into the playing clip: a synth row and a kit row, pressed and let go while recording.
+	add(out, "record_audition_synth", K::SYNTH, 14,
+	    Steps{}
+	        .tap(ButtonId::Record)
+	        .tap(ButtonId::Play)
+	        .idle(200)
+	        .down(kAudition, s.r1)
+	        .wait(300)
+	        .up(kAudition, s.r1)
+	        .idle(200)
+	        .tap(ButtonId::Play));
+	add(out, "record_audition_kit", K::KIT, 14,
+	    Steps{}
+	        .tap(ButtonId::Record)
+	        .tap(ButtonId::Play)
+	        .idle(200)
+	        .down(kAudition, k.r1)
+	        .wait(300)
+	        .up(kAudition, k.r1)
+	        .idle(200)
+	        .tap(ButtonId::Play));
+	// A kit's audition pad on a row with no drum: the row made on release.
+	add(out, "kit_audition_empty_row", K::KIT, 14, Steps{}.pad(kAudition, k.empty).idle(200));
+	// The pattern browser's preview: PLAY inside it starts the transport, PLAY again stops it.
+	add(out, "pattern_preview", K::SYNTH, 14,
+	    Steps{}
+	        .hold(ButtonId::Load)
+	        .tap(ButtonId::XEnc)
+	        .release(ButtonId::Load)
+	        .tap(ButtonId::Play)
+	        .idle(300)
+	        .tap(ButtonId::Play)
+	        .back());
+	// The clip's output changed to MIDI and then CV by their buttons (no preset to load).
+	add(out, "output_to_midi_then_cv", K::SYNTH, 14, Steps{}.tap(ButtonId::Midi).idle(200).tap(ButtonId::Cv).idle(200));
+	// A new synth in a fresh preset slot: SHIFT + SYNTH, and MOD7 + SYNTH for an FM one.
+	add(out, "new_synth_by_shift", K::SYNTH, 14,
+	    Steps{}.chord({ButtonId::Shift}, ButtonId::Synth).idle(200).undo_walk());
+	add(out, "new_fm_synth", K::SYNTH, 14, Steps{}.chord({ButtonId::Mod7}, ButtonId::Synth).idle(200).undo_walk());
+
 	// The seeded walks, over every song the rig plays
 	constexpr std::array kWalkSongs{
 	    K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::SCALE_ACCIDENTALS, K::KIT_SIXTEEN_ROWS, K::SYNTH};

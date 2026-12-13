@@ -360,6 +360,8 @@ public:
 		services_.emplace();
 		learn_was_active_ = false;
 		services_->song = currentSong;
+		// The knobs pointed at the clip, as the firmware's guest seeds them: a mod button then shows its page
+		services_->mod_target = currentSong->getCurrentClip();
 		services_->installer()(shell_);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}

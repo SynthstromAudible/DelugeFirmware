@@ -188,7 +188,11 @@ void instrumentClipCancelAllAuditioning() {
 		instrumentClipView.cancelAllAuditioning();
 		return;
 	}
+	if (!isUIModeActive(UI_MODE_AUDITIONING)) {
+		return;
+	}
 	deluge::gui::ui::note_edit::end_auditions();
+	exitUIMode(UI_MODE_AUDITIONING);
 	redraw_scene();
 }
 
