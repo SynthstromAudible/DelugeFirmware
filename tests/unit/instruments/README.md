@@ -62,6 +62,8 @@ unnoticed.
 | `SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation` | Selecting a pad auditions the clip's other automation though the selected route doesn't exist |
 | `RedoingALearnedKnobsNewRouteRestoresItsPolarity` | Redoing a learned knob's edit which created a route recreates it with its polarity |
 | `ADrumsStutterRateTurnIsUndoneAndRedone` | A drum's stutter rate turned on its gold knob in the clip view is undone and redone, as in the automation editor, without freezing (E369) |
+| `ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` | A drum's menu, opened with select after AFFECT ENTIRE is turned off, edits the drum, and its master menu opens without freezing (E411) |
+| `ADrumsMenuOpenedInTheAutomationEditorAfterAffectEntireIsTurnedOffEditsTheDrum` | The same, with select pressed in the automation editor |
 | `StutterRateTurnedWhileRecordingIsAutomated` | Stutter rate turned on its gold knob in the clip view while the clip records is recorded as automation, as any parameter is |
 | `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` | An edit a recording clip took isn't repeated when the message is handled again for a kit |
 | `AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce` | A knob turned as a count-in ends during a song's write is edited once, as it would have been as it arrived |
