@@ -40,7 +40,9 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_view.h"
 #include "project/mapping_table.h"
+#include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
 #include "support/value_records.h"
@@ -434,6 +436,18 @@ struct Rig {
 int32_t expression(Clip& clip, int32_t dimension) {
 	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
 	return set != nullptr ? deluge::players::shownValue(*set, dimension) : 0;
+}
+
+/// @brief The value @p clip's expression lane @p dimension records at its first node, or nullopt with no node: a take's
+/// value lands there, the clip value staying under it (#5425's setLiveValue).
+std::optional<int32_t> recordedExpression(Clip& clip, int32_t dimension) {
+	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
+	const project::DocAutoParam* lane = set != nullptr ? set->findDocParamForKey(dimension) : nullptr;
+	if (lane == nullptr || lane->nodes.empty()) {
+		return std::nullopt;
+	}
+	return project::getValueAtPos(project::LaneView::of(*lane, set->baselineOf(dimension), set->paramRange()),
+	                              static_cast<uint32_t>(lane->nodes[0].pos), clip.loopLength(), false);
 }
 
 /// @brief Hear MIDI on DIN channel 0 as @p output's own input, so it is offered what no knob consumes.
@@ -831,7 +845,7 @@ describe learned_writes("how a learned write lands", $ {
 		// The take holds the learned positions; the session clips stay where they were.
 		expect(moved).to_equal(std::string{"synth:36/0 kit:36/0 rowB:36/0 rowA:36/0 "});
 		// The offer that follows sees the take: the synth's mod wheel lands on it.
-		expect(expression(*synthTake, 1)).to_equal(100 << 24);
+		expect(recordedExpression(*synthTake, 1)).to_equal(std::optional<int32_t>{100 << 24});
 		expect(expression(w.synthClip(), 1)).to_equal(0);
 		// A second move writes the same takes.
 		sendCc(kChannel, kCc, 110);

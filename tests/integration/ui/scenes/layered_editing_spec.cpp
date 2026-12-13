@@ -1168,6 +1168,30 @@ describe layered_editing("Layered editing", ${
 			spec::make_current(nullptr);
 		});
 
+		// #5425's setValueForLiveInput ends in setLiveValue: once the take has written nodes the lane is automated, so
+		// the recorded value plays and the clip value under it stays; a delete then reveals the clip value before the
+		// take, not the last value recorded
+		it("a take leaves the clip value under the automation it records", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			const std::optional<int64_t> before = clip_value_of(song, lpf);
+			const Transport saved;
+			Transport::record(clip);
+			expect(turn(lpf, 0x40000000)).to_equal(true);
+			expect(turn(lpf, 0x48000000)).to_equal(true);
+			deluge::modulation::commitRecording(song);
+			expect(offsets_of(song, lpf).empty()).to_equal(false);
+			expect(clip_value_of(song, lpf)).to_equal(before);
+			clip.armedForRecording = false;
+			spec::make_current(nullptr);
+		});
+
 		it("affect entire moves each drum's clip value in one step", _ {
 			Song* song = spec::load_song(doubled_kit_song());
 			expect(song).not_().to_be_null();
