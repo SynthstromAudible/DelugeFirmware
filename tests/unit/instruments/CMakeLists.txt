@@ -3,6 +3,7 @@
 # tested includes how each passes MIDI input on.
 add_executable(InstrumentTests
   RunAllTests.cpp
+  arranger_view_tests.cpp
   automation_editor.cpp
   automation_region_tests.cpp
   automation_view_tests.cpp

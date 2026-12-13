@@ -146,6 +146,15 @@ A test plays back as the audio engine does, which the tests don't build: each ti
 synth's automation interpolated through each render window between them. The UI timer which shows the value playing
 runs as on the device, only once it's due, and playback stops as the play button stops it.
 
+## The arranger
+
+`arranger_view_tests.cpp` drives the arranger view through its pads, buttons and encoders, as on the device, on the
+song's synth, kit and audio output rows, and undoes and redoes its edits with the back button.
+
+| Test | Shows |
+| --- | --- |
+| `UndoingInsertedTimeMovesEachInstanceBack` | Time inserted at the arranger's start is undone and redone for every instance, also two on a row starting closer together than the time inserted, which stay in order |
+
 ## Values
 
 The value tests read a parameter as the sound engine reads it, not as an edit stores it (`render_values.h`): a
