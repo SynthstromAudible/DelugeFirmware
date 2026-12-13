@@ -213,6 +213,20 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 	return out;
 }
 
+InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image_on(const bind::Ports& ports,
+                                                                              const project::Song& model,
+                                                                              project::ClipAddress clip, bool sidebar,
+                                                                              bool off_screen) {
+	const bind::Ports* const was_ports = ports_;
+	const project::Song* const was_model = model_;
+	ports_ = &ports;
+	model_ = &model;
+	const TransitionImage out = transition_image(clip, sidebar, off_screen);
+	ports_ = was_ports;
+	model_ = was_model;
+	return out;
+}
+
 views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::grid::GridFrame& frame) const {
 	const services::NoteEditSession* s = session();
 	const std::optional<bind::ClipSidebarFact> fact =

@@ -108,6 +108,18 @@ void instrumentClipOnScaleChanged();
 void instrumentClipSetFileBrowserShouldNotPreview(bool quiet);
 /// @brief The pattern browser's preview: the transport started from the start, or stopped (`patternPreview`).
 void instrumentClipPatternPreview();
+/// @brief Which parts of a clip's transition image to draw into the transition stores.
+struct TransitionParts {
+	bool pads = false;       ///< the main pads, store rows 1 to 8
+	bool sidebar = false;    ///< the mute and audition columns of those rows
+	bool off_screen = false; ///< store rows 0 and 9: the clip's rows just off the screen, sidebar included
+};
+
+/// @brief @p clip drawn as the clip screen draws it at its own scroll and zoom (the instrument clip scene's
+///        `transition_image`), into `PadLEDs`' transition stores: the parts @p parts names, each pad occupied (64)
+///        where it is lit; the rest of the stores left as they are.
+void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts parts);
+
 /// @brief The view's mute and audition columns into rows @p whichRows of @p image (with their occupancy
 ///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`).
 /// @return Whether they were drawn.

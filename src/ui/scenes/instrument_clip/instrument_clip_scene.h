@@ -106,6 +106,10 @@ public:
 	/// @param sidebar Draw the mute and audition columns; else they are black.
 	/// @param off_screen Draw the rows just off the screen; else they are black.
 	[[nodiscard]] TransitionImage transition_image(project::ClipAddress clip, bool sidebar, bool off_screen);
+	/// @brief `transition_image`, read through @p ports from @p model whatever the scene was opened on (or none): the
+	///        transition frames of a clip the scene does not host. The scene's ports and model are as they were after.
+	[[nodiscard]] TransitionImage transition_image_on(const bind::Ports& ports, const project::Song& model,
+	                                                  project::ClipAddress clip, bool sidebar, bool off_screen);
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;

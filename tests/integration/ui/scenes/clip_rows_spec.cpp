@@ -9,6 +9,7 @@
 #include "support/note_edit_rig.h"
 #include "unit/ui/widgets/support/frames.h"
 
+#include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/views/instrument_clip_view.h"
@@ -29,6 +30,7 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -215,6 +217,44 @@ std::string composite_render_text(uint32_t zoom, uint32_t triplets_level) {
 	       + composite_text("undefined area", grey);
 }
 
+/// @brief The transition stores, cleared.
+void clear_transition_stores() {
+	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
+		std::ranges::fill(PadLEDs::imageStore[y], RGB{});
+		std::ranges::fill(PadLEDs::occupancyMaskStore[y], uint8_t{0});
+	}
+}
+
+/// @brief The transition stores' occupancy as the frozen occupancy file holds it.
+std::string store_occupancy_text() {
+	std::string out;
+	for (int32_t y = 0; y < kDisplayHeight + 2; ++y) {
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			out += std::format("{}{:02x}", x == 0 ? "" : " ", PadLEDs::occupancyMaskStore[y][x]);
+		}
+		out += '\n';
+	}
+	return out;
+}
+
+/// @brief @p text, a transition image or its occupancy, with the sidebar of the eight screen rows blanked (@p blank).
+std::string without_screen_sidebar(const std::string& text, std::string_view blank) {
+	std::string out;
+	size_t start = 0;
+	for (int32_t y = 0; start < text.size(); ++y) {
+		const size_t end = text.find('\n', start);
+		std::string line = text.substr(start, end - start);
+		if (y >= 1 && y <= kDisplayHeight) {
+			// The row's last two fields are its sidebar
+			const size_t cut = line.rfind(' ', line.rfind(' ') - 1);
+			line = line.substr(0, cut) + std::format(" {} {}", blank, blank);
+		}
+		out += line + "\n";
+		start = end + 1;
+	}
+	return out;
+}
+
 } // namespace
 
 // clang-format off
@@ -355,6 +395,33 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 			if (want) {
 				expect(composite_render_text(zoom, level)).to_equal(want->front().model, file);
 			}
+		}
+	});
+
+	it("draws the transition stores for an open as legacy's frozen image, each lit pad occupied", _ {
+		for (const icl::TransitionCase& tc : icl::kTransitionCases) {
+			const std::optional<std::vector<diff::Frame>> image = icl::frozen(icl::transition_file_name(tc.name));
+			const std::optional<std::vector<diff::Frame>> occupancy =
+			    icl::frozen(std::format("transition_occupancy_{}.txt", tc.name));
+			expect(image.has_value()).to_be_true(std::string{tc.name} + "'s image is frozen");
+			expect(occupancy.has_value()).to_be_true(std::string{tc.name} + "'s occupancy is frozen");
+			if (!image || !occupancy) {
+				continue;
+			}
+			icl::with_transition_case(tc, [&](InstrumentClip& clip) {
+				const project::ClipAddress at = address_of(clip);
+				clear_transition_stores();
+				(void)deluge::gui::shell_host::clip_transition_frame(at, deluge::gui::shell_host::FrameUse::EXPAND);
+				expect(ne::store_digest()).to_equal(image->front().model, std::string{tc.name} + ": the expand");
+				expect(store_occupancy_text()).to_equal(occupancy->front().model, std::string{tc.name} + ": its occupancy");
+				// An explode leaves the screen rows' sidebar as it was
+				clear_transition_stores();
+				(void)deluge::gui::shell_host::clip_transition_frame(at, deluge::gui::shell_host::FrameUse::EXPLODE);
+				expect(ne::store_digest()).to_equal(without_screen_sidebar(image->front().model, "000000"),
+				                                    std::string{tc.name} + ": the explode");
+				expect(store_occupancy_text()).to_equal(without_screen_sidebar(occupancy->front().model, "00"),
+				                                        std::string{tc.name} + ": its occupancy");
+			});
 		}
 	});
 

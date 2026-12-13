@@ -19,7 +19,6 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
-#include "gui/ui/row_colours.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/param_facts.h"
 
@@ -608,12 +607,6 @@ void automation_audio_clip_length_to_sample() {
 
 void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
-	// The clip's row colours, which the clip's sidebar and its off-screen rows beside these pads are drawn in.
-	if (!automation_on_arranger_view()) {
-		if (::Clip* const clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-			deluge::gui::ui::refresh_legacy_row_colours();
-		}
-	}
 	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
 	::Clip* const current = getCurrentClip();
 	const deluge::ui::gfx::grid::PadGrid pads =
