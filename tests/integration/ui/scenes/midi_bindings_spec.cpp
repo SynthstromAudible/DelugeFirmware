@@ -86,6 +86,12 @@ struct Rng {
 	}
 };
 
+/// A channel or zone within a kind's 18: a few channels, and the lower and upper zones (16, 17).
+uint32_t channelOffset(Rng& rng) {
+	constexpr std::array<uint32_t, 5> kOffsets{0, 1, 2, 16, 17};
+	return kOffsets[rng.next(kOffsets.size())];
+}
+
 /// The CCs whose param MidiBindings follows differently from today's tables, empty when they agree.
 std::string followDiffers() {
 	const deluge::ui::controls::FollowTables tables = midiBindings().followTables();
@@ -125,7 +131,7 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 					continue;
 				}
 				// mostly few channels and notes, so messages hit; now and then none, or past every message
-				slot.channelOrZone = rng.next(8) == 0 ? static_cast<uint8_t>(rng.next(256)) : rng.next(4) * 18 + rng.next(3);
+				slot.channelOrZone = rng.next(8) == 0 ? static_cast<uint8_t>(rng.next(256)) : rng.next(4) * 18 + channelOffset(rng);
 				slot.noteOrCC = rng.next(8) == 0 ? 255 : rng.next(3);
 				const uint32_t which = rng.next(from.size() + 1);
 				slot.cable = which == from.size() ? nullptr : from[which];
@@ -135,7 +141,7 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 			for (int32_t m = 0; m < 50; m++) {
 				deluge::midi::Device& device = *from[rng.next(from.size())];
 				// a channel a message can be offered on: a note's or a zone's, a CC's (+18), a program change's (+36)
-				const int32_t channel = static_cast<int32_t>(rng.next(3) * 18 + rng.next(3));
+				const int32_t channel = static_cast<int32_t>(rng.next(3) * 18 + channelOffset(rng));
 				const int32_t note = rng.next(10) == 0 ? -32768 : static_cast<int32_t>(rng.next(3));
 				for (size_t c = 0; c < project::kGlobalCommandCount; c++) {
 					const auto command = static_cast<project::GlobalCommand>(c);
@@ -153,6 +159,17 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 			}
 		}
 		expect(mismatches).to_equal(std::string{});
+	});
+
+	it("answers no command before its first refresh", _ {
+		Saved saved;
+		const auto from = devices();
+		::LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+		play.clear();
+		play.channelOrZone = 3;
+		play.noteOrCC = 60;
+		const MidiBindings bare;
+		expect(bare.commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(false);
 	});
 
 	it("sees a slot written between two lookups", _ {
@@ -196,7 +213,7 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 		Saved saved;
 		midiFollow.resetToDefaults();
 		midiFollow.ccToSoundTarget[74].reset();
-		expect(midiBindings().followTables().sound[74].has_value()).to_equal(false);
+		expect(midiBindings().followTables().sound[74]).to_equal(std::optional<project::ParamTarget>{});
 		expect(followDiffers()).to_equal(std::string{});
 		midiFollow.resetToDefaults();
 	});

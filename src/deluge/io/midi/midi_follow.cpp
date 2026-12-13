@@ -937,6 +937,8 @@ void MidiFollow::handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32
 	}
 
 	const deluge::ui::controls::KnobFocus focus = deluge::midi::followFocus(*clip);
+	// the global midiFollow's tables, resolved: every caller is the global instance (a local MidiFollow would
+	// still follow the global tables)
 	const std::optional<deluge::project::ParamAddress> followed =
 	    deluge::ui::controls::resolve_follow(focus, midiBindings().followTables(), static_cast<uint8_t>(ccNumber));
 	const std::optional<deluge::project::ParamAddress> address =

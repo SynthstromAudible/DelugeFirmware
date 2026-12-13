@@ -32,16 +32,19 @@ constexpr uint8_t kLegacyChannels = 18; ///< 16 channels and the two zones
 /// One stack's binding of each target it binds, in first-seen order walking its maps top first.
 using Layer = std::vector<std::pair<BindingTarget, std::optional<MidiControl>>>;
 
+/// The map @p library names @p name, or nullptr.
 const MidiMappings* find_map(std::span<const NamedMappings> library, const std::string& name) {
 	const auto found = std::ranges::find(library, name, &NamedMappings::name);
 	return found == library.end() ? nullptr : &found->mappings;
 }
 
+/// @p layer's binding of @p target, or nullptr when it binds none.
 const std::optional<MidiControl>* find_in(const Layer& layer, const BindingTarget& target) {
 	const auto found = std::ranges::find(layer, target, &Layer::value_type::first);
 	return found == layer.end() ? nullptr : &found->second;
 }
 
+/// Adds each target of @p map that @p layer does not bind yet, with its first binding in @p map.
 void add_map(Layer& layer, const MidiMappings& map) {
 	for (const MidiBinding& binding : map.bindings) {
 		if (find_in(layer, binding.target) == nullptr) {
@@ -61,6 +64,7 @@ std::vector<const MidiMappings*> maps_of(std::span<const NamedMappings> library,
 	return maps;
 }
 
+/// The layer @p maps make: each target's binding in the topmost map that binds it.
 Layer layer_of(std::span<const MidiMappings* const> maps) {
 	Layer layer;
 	for (const MidiMappings* map : maps | std::views::reverse) {
@@ -69,6 +73,7 @@ Layer layer_of(std::span<const MidiMappings* const> maps) {
 	return layer;
 }
 
+/// Lists each target of @p map that @p out does not list yet, with no controls.
 void note_targets(std::vector<ResolvedTarget>& out, const MidiMappings& map) {
 	for (const MidiBinding& binding : map.bindings) {
 		if (std::ranges::find(out, binding.target, &ResolvedTarget::target) == out.end()) {

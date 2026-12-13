@@ -67,26 +67,48 @@ bool controlAnswers(const project::MidiControl& control, int32_t channel, int32_
 
 } // namespace
 
-MidiBindings::Sources MidiBindings::current() {
-	Sources s;
-	for (size_t c = 0; c < s.slots.size(); c++) {
-		const LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
-		s.slots[c] = {.cable = slot.cable,
-		              .any_port = slot.any_port,
-		              .channel_or_zone = slot.channelOrZone,
-		              .note_or_cc = slot.noteOrCC};
+MidiBindings::MidiBindings() {
+	for (size_t c = 0; c < commands_.size(); c++) {
+		commands_[c].target = project::CommandBindingTarget{.command = static_cast<project::GlobalCommand>(c)};
 	}
-	s.sound = midiFollow.ccToSoundTarget;
-	s.global = midiFollow.ccToGlobalTarget;
-	return s;
+}
+
+bool MidiBindings::upToDate() const {
+	if (!resolved_) {
+		return false;
+	}
+	for (size_t c = 0; c < sources_.slots.size(); c++) {
+		const LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
+		const Sources::Slot& seen = sources_.slots[c];
+		if (seen.cable != slot.cable || seen.any_port != slot.any_port || seen.channel_or_zone != slot.channelOrZone
+		    || seen.note_or_cc != slot.noteOrCC) {
+			return false;
+		}
+	}
+	return sources_.sound == midiFollow.ccToSoundTarget && sources_.global == midiFollow.ccToGlobalTarget;
+}
+
+void MidiBindings::capture() {
+	for (size_t c = 0; c < sources_.slots.size(); c++) {
+		const LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
+		sources_.slots[c] = {.cable = slot.cable,
+		                     .any_port = slot.any_port,
+		                     .channel_or_zone = slot.channelOrZone,
+		                     .note_or_cc = slot.noteOrCC};
+	}
+	sources_.sound = midiFollow.ccToSoundTarget;
+	sources_.global = midiFollow.ccToGlobalTarget;
 }
 
 void MidiBindings::refresh() {
-	Sources now = current();
-	if (sources_ != now) {
-		sources_ = std::move(now);
-		rebuild();
+	if (upToDate()) {
+		return;
 	}
+	// marked resolved only once the rebuild is done: a rebuild that throws (out of memory) is retried next lookup
+	resolved_ = false;
+	rebuild();
+	capture();
+	resolved_ = true;
 }
 
 void MidiBindings::rebuild() {
@@ -100,9 +122,11 @@ void MidiBindings::rebuild() {
 	});
 	devices_ = adapted.devices;
 
-	commands_.assign(project::kGlobalCommandCount, project::ResolvedTarget{});
-	for (size_t c = 0; c < project::kGlobalCommandCount; c++) {
-		commands_[c].target = project::CommandBindingTarget{.command = static_cast<project::GlobalCommand>(c)};
+	for (size_t c = 0; c < commands_.size(); c++) {
+		commands_[c] = project::ResolvedTarget{
+		    .target = project::CommandBindingTarget{.command = static_cast<project::GlobalCommand>(c)},
+		    .devices = {},
+		    .fallback = std::nullopt};
 	}
 	sound_.fill(std::nullopt);
 	global_.fill(std::nullopt);
@@ -136,16 +160,16 @@ bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::
 	// The first device, in device order, that binds the command and applies (every device when not differentiating,
 	// else one whose cable hears `from`) gives the control: control_in_force() over the applying devices, without
 	// listing them on the message path.
-	std::optional<project::MidiControl> control = target.fallback;
+	const std::optional<project::MidiControl>* control = &target.fallback;
 	for (const project::DeviceControl& bound : target.devices) {
 		const AdaptedDevice& device = devices_[bound.device];
 		if (!MIDIDeviceManager::differentiatingInputsByDevice
 		    || deluge::midi::matches_input(device.cable, device.any_port, from)) {
-			control = bound.control;
+			control = &bound.control;
 			break;
 		}
 	}
-	return control && controlAnswers(*control, channel, note);
+	return control->has_value() && controlAnswers(**control, channel, note);
 }
 
 deluge::ui::controls::FollowTables MidiBindings::followTables() const {

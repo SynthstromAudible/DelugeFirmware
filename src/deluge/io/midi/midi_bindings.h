@@ -41,6 +41,9 @@ class Device;
 /// @brief The resolved bindings and the lookups dispatch makes.
 class MidiBindings {
 public:
+	/// @brief Bindings that answer no command and follow no CC until the first refresh().
+	MidiBindings();
+
 	/// @brief Whether a message from @p from fires @p command.
 	/// @param command The command.
 	/// @param from    The device the message came from.
@@ -53,7 +56,8 @@ public:
 	                                  int32_t channel, int32_t note) const;
 
 	/// @brief Which param each CC follows, as MIDI follow's lookup reads it.
-	/// @return Tables into this object, valid until the next refresh.
+	/// @return Tables into this object's own arrays: always valid, their contents rewritten by a refresh() that
+	///         rebuilds.
 	[[nodiscard]] deluge::ui::controls::FollowTables followTables() const;
 
 	/// @brief Rebuilds when the engine fields differ from the copy last resolved.
@@ -72,16 +76,18 @@ private:
 		std::array<Slot, deluge::project::kGlobalCommandCount> slots{};
 		std::array<std::optional<deluge::project::ParamTarget>, 128> sound{};
 		std::array<std::optional<deluge::project::ParamTarget>, 128> global{};
-		bool operator==(const Sources&) const = default;
 	};
 
-	[[nodiscard]] static Sources current();
+	/// Whether the engine fields equal the copy last resolved, compared in place.
+	[[nodiscard]] bool upToDate() const;
+	/// Copies the engine fields as the ones resolved.
+	void capture();
 	void rebuild();
 
-	std::optional<Sources> sources_;
+	bool resolved_{false};
+	Sources sources_;
 	std::vector<AdaptedDevice> devices_;
-	std::array<std::optional<deluge::project::MidiControl>, deluge::project::kGlobalCommandCount> fallback_{};
-	std::vector<deluge::project::ResolvedTarget> commands_; ///< each command's resolved target, by command
+	std::array<deluge::project::ResolvedTarget, deluge::project::kGlobalCommandCount> commands_; ///< by command
 	std::array<std::optional<deluge::project::ParamTarget>, 128> sound_{};
 	std::array<std::optional<deluge::project::ParamTarget>, 128> global_{};
 };
