@@ -1209,6 +1209,31 @@ TEST(TrackLinkTests, AMidiPresetSaveTakesAnAutomatedCcsClipValue) {
 	cc->param.deleteAutomationBasicForSetup();
 }
 
+// Deleting the instruments a song swap won't play (Song::deleteSoundsWhichWontSound()) also deletes their backed-up
+// parameters, as deleting any output does (Song::deleteOutput()). A backup left behind stays bound to the deleted
+// instrument's baselines, which it would read, freed, the next time it was bound.
+TEST(TrackLinkTests, DeletingHibernatingInstrumentsDeletesTheirBackups) {
+	FirmwareSong firmware;
+	Song& song = firmware.song;
+	ParamManagerForTimeline params;
+	auto& synth = *static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
+	synth.setupAsBlankSynth(&params);
+	// An instrument without a clip keeps its parameters in a backup, without a clip.
+	auto* owner = static_cast<ModControllableAudio*>(&synth);
+	song.backUpParamManager(owner, nullptr, &params, true);
+	CHECK(song.getBackedUpParamManagerPreferablyWithClip(owner, nullptr) != nullptr);
+	song.addOutput(&synth);
+	song.moveInstrumentToHibernationList(&synth);
+
+	song.deleteSoundsWhichWontSound();
+	CHECK(song.firstHibernatingInstrument == nullptr);
+	// Only the addresses are compared: the instrument is freed.
+	for (int32_t i = 0; i < song.backedUpParamManagers.getNumElements(); ++i) {
+		auto* backup = static_cast<BackedUpParamManager*>(song.backedUpParamManagers.getElementAddress(i));
+		CHECK(backup->modControllable != owner);
+	}
+}
+
 // Resetting a clip's values recreates a route it lacks at the shared strength; undo deletes it and redo recreates it
 // at that strength again.
 TEST(TrackLinkTests, RedoingAResetRecreatesARouteAtItsBaseline) {
