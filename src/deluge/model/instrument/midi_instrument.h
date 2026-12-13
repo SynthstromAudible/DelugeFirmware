@@ -135,6 +135,8 @@ public:
 	// Bit n set means notes, pitch bend, mod wheel and aftertouch are also sent on channel n (0-15). The main
 	// channel's bit is never set. Saved to songs only, not presets
 	uint16_t additionalChannels{0};
+	// Use this to change additionalChannels while notes might be sounding: it switches them off on removed channels
+	void setAdditionalChannels(uint16_t newChannels);
 	int32_t lastNoteCode{32767};
 	bool collapseAftertouch{false};
 	bool collapseMPE{true};

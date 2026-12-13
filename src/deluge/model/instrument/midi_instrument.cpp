@@ -1282,6 +1282,38 @@ void MIDIInstrument::allNotesOff() {
 	}
 }
 
+void MIDIInstrument::setAdditionalChannels(uint16_t newChannels) {
+	uint16_t removedChannels = additionalChannels & ~newChannels;
+
+	// Notes still sounding were also sent on the removed channels, and their note-offs won't be any more, so switch
+	// them off there now. Sending one for a note that's already off does no harm, so err on the side of including it
+	sendToAdditionalChannels([&](int32_t c) {
+		if (!(removedChannels & (1 << c))) {
+			return;
+		}
+		auto noteOff = [&](int16_t noteCode) {
+			if (noteCode != ARP_NOTE_NONE) {
+				midiEngine.sendNote(this, false, noteCode, kDefaultLiftValue, c, kMIDIOutputFilterNoMPE);
+			}
+		};
+		for (int32_t n = 0; n < arpeggiator.notes.getNumElements(); n++) {
+			ArpNote* arpNote = (ArpNote*)arpeggiator.notes.getElementAddress(n);
+			for (int16_t noteCode : arpNote->noteCodeOnPostArp) {
+				noteOff(noteCode);
+			}
+		}
+		// The arpeggiator's own current notes, if it's on
+		for (int16_t noteCode : arpeggiator.active_note.noteCodeOnPostArp) {
+			noteOff(noteCode);
+		}
+		for (int16_t noteCode : arpeggiator.glideNoteCodeCurrentlyOnPostArp) {
+			noteOff(noteCode);
+		}
+	});
+
+	additionalChannels = newChannels;
+}
+
 uint8_t const shiftAmountsFrom16Bit[] = {2, 9, 8};
 
 // The arpNote actually already contains a stored version of value32 - except it's been reduced to 16-bit, so we may as
