@@ -1,0 +1,163 @@
+#include "project/main_keys.h"
+#include "serialization/parse_xml.h"
+#include "serialization/schema/extras.h"
+
+#include <algorithm>
+#include <cppspec.hpp>
+#include <set>
+#include <string>
+#include <utility>
+
+using namespace deluge::project;
+using deluge::serialization::Value;
+using deluge::serialization::schema::Extras;
+
+namespace {
+/// The element @p name at the root of the XML @p text.
+Value element(std::string_view text, std::string_view name) {
+	return *deluge::serialization::parseXml(text)->find(name);
+}
+std::string text_at(const Extras& kept, std::string_view key) {
+	for (const auto& [k, v] : kept.entries()) {
+		if (k == key) {
+			return v.isScalar() ? v.str() : std::string{"<not a scalar>"};
+		}
+	}
+	return "<none>";
+}
+std::vector<std::string> keys_of(const Extras& kept) {
+	std::vector<std::string> keys;
+	for (const auto& entry : kept.entries()) {
+		keys.push_back(entry.first);
+	}
+	return keys;
+}
+std::vector<std::string> keys_of(const Value& map) {
+	std::vector<std::string> keys;
+	for (const auto& entry : map.entries()) {
+		keys.push_back(entry.first);
+	}
+	return keys;
+}
+} // namespace
+
+// clang-format off
+describe main_keys("main's keys next does not read", ${
+	it("keeps a section's listed key and nothing else", _ {
+		Extras kept;
+		keep_main_keys(element(R"(<section id="2" colour="3" numRepeats="0"/>)", "section"), MainKeyHome::Section, kept);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
+		expect(text_at(kept, "colour")).to_equal(std::string{"3"});
+	});
+
+	it("ignores a key listed for another home", _ {
+		Extras kept;
+		keep_main_keys(element(R"(<section colour="3" chokeGroup="2"/>)", "section"), MainKeyHome::Drum, kept);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"chokeGroup"});
+	});
+
+	it("keeps the last of a key written twice", _ {
+		auto section = Value::makeMap();
+		section.set("colour", Value::makeScalar("1"));
+		section.set("colour", Value::makeScalar("7"));
+		Extras kept;
+		keep_main_keys(section, MainKeyHome::Section, kept);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
+		expect(text_at(kept, "colour")).to_equal(std::string{"7"});
+	});
+
+	it("keeps an empty value as written", _ {
+		Extras kept;
+		keep_main_keys(element(R"(<section colour=""/>)", "section"), MainKeyHome::Section, kept);
+		expect(text_at(kept, "colour")).to_equal(std::string{""});
+	});
+
+	it("keeps an element with its children", _ {
+		Extras kept;
+		keep_main_keys(element(R"(<sampleRange rangeTopNote="60"><roundRobinAlternates><alternate fileName="a.wav"/><alternate fileName="b.wav"/></roundRobinAlternates></sampleRange>)", "sampleRange"),
+		               MainKeyHome::SampleRange, kept);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"roundRobinAlternates"});
+		expect(kept.entries()[0].second.isScalar()).to_equal(false);
+	});
+
+	it("writes scalars as attributes and elements into the body, never over a key the piece holds", _ {
+		Extras kept;
+		kept.keep("colour", Value::makeScalar("5"));
+		kept.keep("roundRobinAlternates", Value::makeMap());
+		auto attributes = Value::makeMap();
+		auto body = Value::makeMap();
+		write_main_keys(kept, MainKeyHome::SampleRange, attributes, body);
+		expect(keys_of(attributes)).to_equal(std::vector<std::string>{});
+		expect(keys_of(body)).to_equal(std::vector<std::string>{"roundRobinAlternates"});
+
+		auto section_attributes = Value::makeMap();
+		section_attributes.set("colour", Value::makeScalar("9"));
+		auto section_body = Value::makeMap();
+		write_main_keys(kept, MainKeyHome::Section, section_attributes, section_body);
+		expect(keys_of(section_attributes)).to_equal(std::vector<std::string>{"colour"});
+		expect(section_attributes.find("colour")->str()).to_equal(std::string{"9"});
+		expect(keys_of(section_body)).to_equal(std::vector<std::string>{});
+	});
+
+	it("keeps and writes one element's keys nested under a name", _ {
+		Extras kept;
+		keep_main_keys_at(element(R"(<osc1 type="sample" loopCrossfadeMs="200"/>)", "osc1"), MainKeyHome::Oscillator, "osc1", kept);
+		keep_main_keys_at(element(R"(<osc2 type="saw"/>)", "osc2"), MainKeyHome::Oscillator, "osc2", kept);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"osc1"});
+		auto attributes = Value::makeMap();
+		auto body = Value::makeMap();
+		write_main_keys_at(kept, MainKeyHome::Oscillator, "osc1", attributes, body);
+		expect(attributes.find("loopCrossfadeMs")->str()).to_equal(std::string{"200"});
+		auto none = Value::makeMap();
+		write_main_keys_at(kept, MainKeyHome::Oscillator, "osc2", none, body);
+		expect(keys_of(none)).to_equal(std::vector<std::string>{});
+	});
+
+	it("keeps main's value only when the read fell back, and gives it back while the state is the fallback", _ {
+		Extras kept;
+		keep_main_value("lpfMode", element(R"(<sound lpfMode="LPG"/>)", "sound"), "off", kept);
+		expect(main_value_or(kept, "lpfMode", "off")).to_equal(std::string_view{"LPG"});
+		expect(main_value_or(kept, "lpfMode", "hpf")).to_equal(std::string_view{"hpf"});
+
+		Extras known;
+		keep_main_value("lpfMode", element(R"(<sound lpfMode="off"/>)", "sound"), "off", known);
+		expect(known.empty()).to_equal(true);
+		Extras absent;
+		keep_main_value("lpfMode", element(R"(<sound/>)", "sound"), "off", absent);
+		expect(absent.empty()).to_equal(true);
+	});
+
+	it("forgets main's value once a write shows the user changed it", _ {
+		Extras kept;
+		keep_main_value("lpfMode", element(R"(<sound lpfMode="LPG"/>)", "sound"), "off", kept);
+		expect(write_main_value(kept, "lpfMode", "hpf")).to_equal(std::string{"hpf"});
+		expect(kept.empty()).to_equal(true);
+		expect(write_main_value(kept, "lpfMode", "off")).to_equal(std::string{"off"});
+	});
+
+	it("drops a home's positional keys and keeps the rest", _ {
+		Extras kept;
+		kept.keep("noteLocks", Value::makeScalar("00000001"));
+		kept.keep("lockParams", Value::makeMap());
+		kept.keep("colour", Value::makeScalar("1"));
+		drop_positional(kept, MainKeyHome::NoteRow);
+		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
+	});
+
+	it("frees its store when the last entry is erased", _ {
+		Extras kept;
+		kept.keep("colour", Value::makeScalar("1"));
+		expect(kept.erase("colour")).to_equal(true);
+		expect(kept.empty()).to_equal(true);
+		expect(kept.erase("colour")).to_equal(false);
+	});
+
+	it("lists no key twice within one home", _ {
+		std::set<std::pair<MainKeyHome, std::string_view>> seen;
+		for (const MainKey& row : kMainKeys) {
+			expect(seen.insert({row.home, row.key}).second).to_equal(true);
+		}
+	});
+});
+
+CPPSPEC_SPEC(main_keys)
