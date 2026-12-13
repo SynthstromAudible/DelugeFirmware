@@ -62,6 +62,7 @@ public:
 	/// stages in its output loop and takes its level for the VCA (Voice::render), through lpg()
 	[[nodiscard]] bool isLPGOn() const { return LPFOn && lpfMode_ == FilterMode::LPG; }
 	LpgFilter& lpg() { return lpfilter.lpg; }
+	[[nodiscard]] const LpgFilter& lpg() const { return lpfilter.lpg; }
 
 	// used to check whether the filter is used at all
 	inline bool isLPFOn() { return LPFOn; }

@@ -30,9 +30,9 @@
 // - the level, which replaces the voice's VCA ramp in its output loop (a substitution: the loop multiplies by a ramp
 //   either way), and
 // - the cutoff of two one-pole lowpass stages (12 dB/octave, no resonance), its coefficient ramped across the block.
-// The knobs: frequency is the brightness with the cell fully lit, resonance the cell's speed, and morph how much the
-// cell drives the level as well as the cutoff. None of the mappings is exact - it's tuned by ear, not to a real gate -
-// so each is the cheapest shape that sounds right.
+// The knobs: frequency is the brightness with the cell fully lit, resonance the cell's speed (and how steeply the
+// cutoff follows it), and morph how much the cell drives the level as well as the cutoff. None of the mappings is exact
+// - it's tuned by ear, not to a real gate - so each is the cheapest shape that sounds right.
 
 #include "dsp/core/fast_exp2.h"
 #include "dsp/core/integer_log2.h"
@@ -54,21 +54,29 @@ constexpr float kFullyLit = 268435456.f; // 2^28
 /// The cell's response, from the speed knob (the LPF resonance param), as the share of the way to the light it moves
 /// in a sample. It goes dark at a rate blended from a fast one (fully lit) and a slow one (dark), weighted by the cell,
 /// so a strike drops quickly and then tails off; it lights ten times faster than its fast rate. Exponential in the
-/// knob: the slow time constant from 4 ms to 512 ms.
+/// knob: the slow time constant from 50 ms to 500 ms.
+///
+/// The knob also sets how steeply the cutoff follows the cell (coefficientForCell): steep when fast, so a pluck's
+/// brightness collapses before its level does, gentle when slow, so a long tail stays clear as it rings out.
 struct Speed {
 	float fastDecay;
 	float slowDecay;
+	float steepness;
 
-	static constexpr float kSlowSeconds = 0.004f;
-	static constexpr float kSlowOctaves = 7.f;
+	static constexpr float kSlowSeconds = 0.05f;
+	static constexpr float kSlowOctaves = 3.321928f; // log2(10): ten times slower at the top
 	static constexpr float kFastOverSlow = 12.f;
 	static constexpr float kAttackOverFast = 10.f;
+	static constexpr float kSteepnessFast = 0.9f;
+	static constexpr float kSteepnessSlow = 0.1f;
 
 	/// knob: q31, 0 (fast) .. 1 (slow)
 	static Speed fromKnob(q31_t knob) {
 		float s = static_cast<float>(std::max<q31_t>(knob, 0)) * (1.f / 2147483648.f);
 		float slow = fast_exp2(-kSlowOctaves * s) * (1.f / (kSlowSeconds * kSampleRate));
-		return {.fastDecay = slow * kFastOverSlow, .slowDecay = slow};
+		return {.fastDecay = slow * kFastOverSlow,
+		        .slowDecay = slow,
+		        .steepness = kSteepnessFast + ((kSteepnessSlow - kSteepnessFast) * s)};
 	}
 };
 
@@ -85,25 +93,24 @@ struct Speed {
 	return (std::abs(next - light) < 1e-6f) ? light : next;
 }
 
-/// Morph controls how the cell maps to level and cutoff. At 0 it's just a filter, at max it's a VCA with some slight
-/// filtering
-/// - levelMix: the cell's share of the level, 1 - (1 - m)^2;
-/// - openness: how far the cutoff is opened towards fully open, m^2.
+/// Morph (combo) sets how much of the level the cell takes over from the plain VCA: none at 0 (a filter only), all of
+/// it at the top (a full lowpass gate). The cutoff follows the cell the same way throughout.
+/// - levelMix: the cell's share of the level, 1 - (1 - m)^2.
 struct Mode {
 	float levelMix;
-	float openness;
 	bool drivesLevel; // levelMix > 0
-
-	/// What the knob's top reaches, of the way to VCA only
-	static constexpr float kMaxMorph = 0.7f;
 
 	/// morph: q31, 0..1
 	static Mode fromKnob(q31_t morph) {
 		morph = std::max<q31_t>(morph, 0);
-		float m = static_cast<float>(morph) * (kMaxMorph / 2147483648.f);
-		return {.levelMix = m * (2.f - m), .openness = m * m, .drivesLevel = morph > 0};
+		float m = static_cast<float>(morph) * (1.f / 2147483648.f);
+		return {.levelMix = m * (2.f - m), .drivesLevel = morph > 0};
 	}
 };
+
+/// A voice whose gate sets its level rings out after envelope 1 has ended, until the gate's level falls below this:
+/// ~-72 dB under fully lit (2^28), in overallOscAmplitude's units
+constexpr q31_t kTailFloor = 1 << 16;
 
 /// The LPF frequency param's middle (its neutral value: ~600 Hz, the knob at 25), in Mitchell's log2
 constexpr int32_t kFrequencyMiddleLog = mitchellLog2(2000000);
@@ -134,12 +141,11 @@ constexpr float kOpen = 2.f / kCoefficientPerUnit;
 	return static_cast<q31_t>((1.f - (t * t)) * 2147483520.f); // the largest float under 2^31
 }
 
-/// The coefficient for a cell: the knob's cutoff scaled by the cell, more steeply as
-/// the cell takes over the level so the lowpass closes further below the note as the level falls
-[[gnu::always_inline]] inline q31_t coefficientForCell(float cell, float knobFrequency, const Mode& mode) {
-	float steepness = 0.5f * mode.levelMix;
+/// The coefficient for a cell: the knob's cutoff scaled by the cell, bent towards the cell squared by the speed's
+/// steepness, so the lowpass closes further below the note as the level falls
+[[gnu::always_inline]] inline q31_t coefficientForCell(float cell, float knobFrequency, float steepness) {
 	float cutoff = knobFrequency * cell * (1.f + (steepness * (cell - 1.f)));
-	return coefficientForFrequency(cutoff + (mode.openness * (kOpen - cutoff)));
+	return coefficientForFrequency(cutoff);
 }
 
 /// The level for a cell is the plain VCA's (vcaLevel, the light) blended with the
