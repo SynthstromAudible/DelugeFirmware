@@ -119,8 +119,10 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 			expect(osc.at(12)).to_equal(0x40000000);
 			expect(osc.at(20)).to_equal(0);
 			if (asked) {
-				expect(std::pair{in > 0, in < 0x40000000}).to_equal(std::pair{true, true});
-				expect(std::pair{out > 0, out < 0x40000000}).to_equal(std::pair{true, true});
+				expect(in).to_be_greater_than(0);
+				expect(in).to_be_less_than(0x40000000);
+				expect(out).to_be_greater_than(0);
+				expect(out).to_be_less_than(0x40000000);
 			}
 			else {
 				expect(std::pair{in, out}).to_equal(std::pair{0, 0x40000000});
