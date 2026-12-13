@@ -7,6 +7,8 @@
 /// press. Each reads `main`'s `InstrumentClipView::handleScaleButtonAction` and `drawAuditionSquare`.
 
 #include "support/automation_ledger.h"
+
+#include "hid/led/indicator_leds.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
@@ -97,7 +99,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		run.step(diff::Step::press(ButtonId::Scale, true));
 		const bind::ClipSidebarFact held = sidebar();
 		expect(held.scale_mode_button).to_equal(true, "SCALE held");
-		// `commandFlashRootNote` takes the song's root (`calculateDefaultRootNote`: C) and turns its flash on at the
+		// `commandFlashRootNote` takes the song's root (`scale_commands::default_root`: C) and turns its flash on at the
 		// press; `drawAuditionSquare` lights the rows whose note `isSameNote` as it: rows 0 to 7 play 60 to 72 in C
 		// major, so C4 (row 0) and C5 (row 7).
 		expect(currentSong->project.scale.key.rootNote % 12).to_equal(0, "the song in C");
@@ -131,6 +133,21 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		expect(sidebar().rows[y].muted).to_equal(false, "under SCALE");
 		run.feed(Steps{}.release(ButtonId::Scale).pad(kMute, y));
 		expect(sidebar().rows[y].muted).to_equal(true, "SCALE let go");
+	});
+
+	it("lights SCALE as the clip's scale mode across a short press each way, as main does", _ {
+		RootRun run{K::SYNTH};
+		const auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const auto lit = [] {
+			return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::SCALE_MODE)]};
+		};
+		const bool before = clip->inScaleMode;
+		run.feed(Steps{}.tap(ButtonId::Scale));
+		expect(clip->inScaleMode).to_equal(!before, "toggled");
+		expect(lit()).to_equal(clip->inScaleMode, "after one press");
+		run.feed(Steps{}.tap(ButtonId::Scale));
+		expect(clip->inScaleMode).to_equal(before, "toggled back");
+		expect(lit()).to_equal(clip->inScaleMode, "after the second");
 	});
 
 	it("learns the user scale for SCALE under LEARN, as main does", _ {

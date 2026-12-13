@@ -909,8 +909,11 @@ note editor is the instrument clip's alone.
 * **Shared shapes** the rest of the tree calls:
   - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
     `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
-    current clip. `ScalePresentation` says who presents a scale-mode change: the keyboard scene (`Scene`) redraws
-    itself, the automation view (`ClipScreen`) takes the clip screen's whole entry or exit.
+    current clip: the model's Edits and the device hook (`shell_host/scale_commands.h`), nothing shown. The entry, the
+    root from a row and the learn answer a `bind::ScaleOutcome`, which the instrument clip and automation scenes show
+    with `services::show_scale_outcome` (the refusal, the key, then "USER"). `ScalePresentation` says whose entry it
+    is: the keyboard scene's (`Scene`) keeps its own pad row and shows the key itself; the clip screens'
+    (`ClipScreen`) refuse a MIDI-transpose clip.
   - `services::RecordArming` (`services/record_arming.h`, on `Ports::record_arming`): one record-arming state for the
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.

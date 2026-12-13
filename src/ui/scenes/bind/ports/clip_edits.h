@@ -30,8 +30,7 @@ enum class KitRowEnd : uint8_t {
 /// @brief Who presents a scale-mode change: what the host does beyond the clip's own rows.
 enum class ScalePresentation : uint8_t {
 	Scene,      ///< the scene redraws and shows the key itself; the host moves only the clip's rows and scroll
-	ClipScreen, ///< the clip screen's whole entry or exit: the MIDI-transpose refusal, the key and colours shown, the
-	            ///< LEDs and the device hook
+	ClipScreen, ///< the clip screen's entry or exit: the MIDI-transpose refusal and the device hook
 };
 
 /// @brief Where a scale-mode entry puts the root note, and who presents it.
@@ -54,15 +53,24 @@ struct ScaleEntry {
 	bool operator==(const ScaleEntry&) const = default;
 };
 
+/// @brief What a clip screen's scale command did, for the scene to show: the refusal, then the key, then "USER".
+struct ScaleOutcome {
+	bool ran = false;     ///< the clip is the current instrument clip, so the host ran the command
+	bool refused = false; ///< a MIDI clip on the transpose channel under chromatic control: CAN'T ENTER SCALE
+	bool key = false;     ///< the clip entered scale mode or the root moved: the key to show
+	bool user = false;    ///< the song's scale learned from the notes: "USER" to show
+	bool operator==(const ScaleOutcome&) const = default;
+};
+
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.
 class ClipEdits {
 public:
 	virtual ~ClipEdits() = default;
-	/// @brief Put @p clip in scale mode as @p entry says, its rows moved onto the scale: one undo step. Under
-	///        ScalePresentation::ClipScreen, a MIDI clip on the transpose channel under chromatic control refuses it
-	///        with CAN'T ENTER SCALE.
-	/// @return Whether @p clip is the current instrument clip, so the host ran the entry.
-	virtual bool enter_scale_mode(project::ClipAddress clip, ScaleEntry entry) = 0;
+	/// @brief Put @p clip in scale mode as @p entry says, its rows moved onto the scale: one undo step, the device
+	///        hook told. Under ScalePresentation::ClipScreen, a MIDI clip on the transpose channel under chromatic
+	///        control refuses it. Nothing is shown: the scene shows the outcome (a ScalePresentation::Scene entry
+	///        answers only `ran`).
+	virtual ScaleOutcome enter_scale_mode(project::ClipAddress clip, ScaleEntry entry) = 0;
 	/// @brief Take @p clip out of scale mode, its scroll kept on the root note when one is on screen (under
 	///        ScalePresentation::Scene, on the same notes).
 	virtual bool exit_scale_mode(project::ClipAddress clip, ScalePresentation presentation) = 0;
@@ -73,11 +81,12 @@ public:
 	/// @brief SCALE let go: the scale-button mode ended. The flash's timer runs on; the sidebar draws it only under the
 	///        mode.
 	virtual void release_scale_button() = 0;
-	/// @brief Pad row @p y's pitch the song's root, that row kept where it is; the key shown. One undo step.
-	virtual bool root_from_row(project::ClipAddress clip, uint8_t y) = 0;
+	/// @brief Pad row @p y's pitch the song's root, that row kept where it is, the auditions ended: one undo step, the
+	///        device hook told.
+	virtual ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) = 0;
 	/// @brief The song's scale learned from the notes of the clips in scale mode, @p clip put in scale mode first when
-	///        it is out of it; "USER" shown. One undo step.
-	virtual bool learn_user_scale(project::ClipAddress clip) = 0;
+	///        it is out of it: one undo step, the device hook told.
+	virtual ScaleOutcome learn_user_scale(project::ClipAddress clip) = 0;
 	/// @brief Move the song's key to @p root, @p clip's scroll kept on the same notes: one undo step.
 	virtual bool change_root_note(project::ClipAddress clip, int8_t root) = 0;
 	/// @brief Cycle the song's scale to the next: one undo step.

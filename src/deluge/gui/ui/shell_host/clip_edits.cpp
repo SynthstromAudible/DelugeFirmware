@@ -15,9 +15,13 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/scale_commands.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -245,22 +249,29 @@ private:
 
 class HostClipEdits final : public bind::ClipEdits {
 public:
-	bool enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
+	bind::ScaleOutcome enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
 		if (entry.presentation == bind::ScalePresentation::ClipScreen) {
 			if (!current_instrument_clip(clip)) {
-				return false;
+				return {};
 			}
-			// 255: the default root note, pinned where it shows.
-			instrumentClipView.enterScaleMode(entry.pad_row.value_or(255), /*animate=*/false);
-			return true;
+			InstrumentClip& ic = *getCurrentInstrumentClip();
+			if (scale_commands::refused(ic)) {
+				return {.ran = true, .refused = true};
+			}
+			ic.yScroll = scale_commands::enter(ic, *currentSong, entry.pad_row);
+			scale_commands::entered();
+			return {.ran = true, .key = true};
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr) {
-			return false;
+			return {};
 		}
-		ic->yScroll = instrumentClipView.setupForEnteringScaleMode(entry.root_note ? *entry.root_note
-		                                                                           : kDefaultCalculateRootNote);
-		return true;
+		// The keyboard keeps its own pad row: a root it names is pinned at the middle row.
+		uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
+		ic->yScroll = entry.root_note
+		                  ? model::enter_scale_mode(*ic, *currentSong, *entry.root_note, kDisplayHeight / 2)
+		                  : model::enter_scale_mode(*ic, *currentSong, scale_commands::default_root(), std::nullopt);
+		return {.ran = true};
 	}
 
 	bool exit_scale_mode(project::ClipAddress clip, bind::ScalePresentation presentation) override {
@@ -268,7 +279,7 @@ public:
 			if (!current_instrument_clip(clip)) {
 				return false;
 			}
-			instrumentClipView.exitScaleMode(/*animate=*/false);
+			(void)scale_commands::exit(*getCurrentInstrumentClip(), *currentSong);
 			return true;
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
@@ -284,33 +295,47 @@ public:
 			return false;
 		}
 		currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
-		(void)instrumentClipView.commandFlashRootNote();
+		scale_commands::flash_root();
 		return true;
 	}
 
 	void release_scale_button() override { exitUIMode(UI_MODE_SCALE_MODE_BUTTON_PRESSED); }
 
-	bool root_from_row(project::ClipAddress clip, uint8_t y) override {
+	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		if (!current_instrument_clip(clip)) {
-			return false;
+			return {};
 		}
-		(void)instrumentClipView.commandChangeRootNote(y);
-		return true;
+		if (isUIModeActive(UI_MODE_AUDITIONING)) {
+			auditions().cancel_all(current_audition_clip());
+		}
+		scale_commands::root_from_row(*getCurrentInstrumentClip(), *currentSong, y);
+		return {.ran = true, .key = true};
 	}
 
-	bool learn_user_scale(project::ClipAddress clip) override {
+	bind::ScaleOutcome learn_user_scale(project::ClipAddress clip) override {
 		if (!current_instrument_clip(clip)) {
-			return false;
+			return {};
 		}
-		(void)instrumentClipView.commandLearnUserScale(/*animate=*/false);
-		return true;
+		InstrumentClip& ic = *getCurrentInstrumentClip();
+		bind::ScaleOutcome out{.ran = true, .user = true};
+		if (!ic.inScaleMode) {
+			out.refused = scale_commands::refused(ic);
+			if (!out.refused) {
+				ic.yScroll = scale_commands::enter(ic, *currentSong, std::nullopt);
+				scale_commands::entered();
+				out.key = true;
+			}
+		}
+		scale_commands::learn(*currentSong);
+		return out;
 	}
 
 	bool change_root_note(project::ClipAddress clip, int8_t root) override {
-		if (instrument_clip_at(clip) == nullptr) {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr) {
 			return false;
 		}
-		instrumentClipView.setupChangingOfRootNote(root);
+		(void)model::change_root_note(*ic, *currentSong, root, kDisplayHeight / 2);
 		return true;
 	}
 
@@ -319,27 +344,33 @@ public:
 		       && deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{}) == Error::NONE;
 	}
 
-	bool set_scale(deluge::music::Scale scale) override {
-		return static_cast<InstrumentClipMinder&>(instrumentClipView).setScale(scale);
-	}
+	bool set_scale(deluge::music::Scale scale) override { return instrumentClipMinder().setScale(scale); }
 
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
 		if (instrument_clip_at(clip) == nullptr) {
 			return false;
 		}
+		InstrumentClipMinder& minder = instrumentClipMinder();
+		const auto change = [&](OutputType type) {
+			// SHIFT makes a new instrument rather than changing the clip's, an FM synth with MOD7 held too. Either
+			// completes when the preset acquirer lands it.
+			const bool fm = type == OutputType::SYNTH && Buttons::isButtonPressed(deluge::hid::button::MOD7);
+			if (fm || Buttons::isShiftButtonPressed()) {
+				(void)minder.beginNewInstrumentAcquisition(type, fm,
+				                                           deluge::storage::PresetConsumer::KeyboardNewInstrument);
+				return false;
+			}
+			return minder.changeOutputType(type, deluge::storage::PresetConsumer::KeyboardChangeType);
+		};
 		switch (kind) {
 		case project::TrackKind::KIT:
-			return instrumentClipView.handleInstrumentChange(OutputType::KIT,
-			                                                 deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                 deluge::storage::PresetConsumer::KeyboardChangeType);
+			return change(OutputType::KIT);
 		case project::TrackKind::SYNTH:
-			return instrumentClipView.handleInstrumentChange(OutputType::SYNTH,
-			                                                 deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                 deluge::storage::PresetConsumer::KeyboardChangeType);
+			return change(OutputType::SYNTH);
 		case project::TrackKind::MIDI_OUT:
-			return static_cast<InstrumentClipMinder&>(instrumentClipView).changeOutputType(OutputType::MIDI_OUT);
+			return minder.changeOutputType(OutputType::MIDI_OUT);
 		case project::TrackKind::CV:
-			return static_cast<InstrumentClipMinder&>(instrumentClipView).changeOutputType(OutputType::CV);
+			return minder.changeOutputType(OutputType::CV);
 		case project::TrackKind::AUDIO:
 			return false;
 		}

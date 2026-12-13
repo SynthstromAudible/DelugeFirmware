@@ -442,8 +442,8 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		    std::format("remove_drum {} k{}", current_clip().clip_id, made.value_or(0))});
 	});
 
-	// The host builds each kit-row edit from the row's address and its Edit, so its object names no instrument clip
-	// view member beyond those its scale, instrument and drum-creator members forward to.
+	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip
+	// view member beyond the drum creator's.
 	it("links against no instrument clip view member for the kit rows", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
@@ -458,12 +458,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			}
 			pclose(nm);
 		}
-		expect(members).to_equal(std::vector<std::string>{
-		    "InstrumentClipView::exitScaleMode", "InstrumentClipView::enterScaleMode",
-		    "InstrumentClipView::enterDrumCreator", "InstrumentClipView::commandFlashRootNote",
-		    "InstrumentClipView::commandChangeRootNote", "InstrumentClipView::commandLearnUserScale",
-		    "InstrumentClipView::handleInstrumentChange", "InstrumentClipView::setupChangingOfRootNote",
-		    "InstrumentClipView::setupForEnteringScaleMode"});
+		expect(members).to_equal(std::vector<std::string>{"InstrumentClipView::enterDrumCreator"});
 	});
 });
 // clang-format on

@@ -427,12 +427,6 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 	return view.changeOutputType(newOutputType, modelStack, /*doBlink=*/false, consumer);
 }
 
-void InstrumentClipMinder::calculateDefaultRootNote() {
-	// Entering scale mode keeps the song's key: the root changes only when the user picks one (audition pad + scale).
-	// Guessing it from the clip's notes would let notes outside the scale (accidentals) change the key.
-	defaultRootNote = currentSong->project.scale.key.rootNote;
-}
-
 void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 	// If we're in Chords mode, don't display the note name because the Chord class will display the chord name
 	InstrumentClip* clip = getCurrentInstrumentClip();

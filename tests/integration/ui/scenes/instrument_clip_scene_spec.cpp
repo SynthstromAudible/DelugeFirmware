@@ -90,8 +90,9 @@ struct NamingScreen final : bind::ClipScreen {
 		return {.type_text = "SYNTH", .name = "LEAD", .info = "Section 1"};
 	}
 	[[nodiscard]] bool wrap_editing(ClipAddress) const override { return false; }
-	void show_key() override {}
+	void show_key() override { ++keys_shown; }
 	bool open_scale_list() override { return false; }
+	int32_t keys_shown = 0; ///< how many times the key was shown
 };
 
 /// @brief A clip screen holding SAVE or LOAD as `held` says, recording the pattern browsers it opens.
@@ -194,6 +195,7 @@ struct EditFixture {
 	deluge::ui::scenes::spec::RecordingNoteRowEdits row_edits;
 	deluge::ui::scenes::spec::RecordingClipEdits clip_edits;
 	deluge::ui::scenes::spec::RecordingDrumCreator creator;
+	NamingScreen screen;
 	RowAt row_at;
 	deluge::ui::scenes::services::NoteEditSession session;
 	const deluge::project::Song song{};
@@ -213,6 +215,7 @@ struct EditFixture {
 		ports.velocity_facts = &row_at;
 		ports.clip_edits = &clip_edits;
 		ports.drum_creator = &creator;
+		ports.clip_screen = &screen;
 		scene.set_ports(&ports);
 		scene.open(ClipAddress{}, &song);
 		scene.timeline().x_zoom = OneRowClip::kZoom;
@@ -584,6 +587,35 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 		EditFixture f;
 		(void)f.button(ButtonId::Scale, true, 1000, holding(ButtonId::Learn));
 		expect(f.clip_edits.calls).to_equal(Calls{"enter_scale_mode 0 -", "learn_user_scale 0"});
+	});
+
+	it("shows what a scale command did: the refusal, the key, then USER over it", _ {
+		using Outcome = deluge::ui::scenes::bind::ScaleOutcome;
+		{
+			deluge::ui::scenes::spec::PopupCapture popups;
+			EditFixture f;
+			f.clip_edits.scale_outcome = Outcome{.ran = true, .refused = true};
+			(void)f.button(ButtonId::Scale, true, 1000);
+			(void)f.button(ButtonId::Scale, false, 1050);
+			expect(popups.last_popup()).to_equal(std::string{"Can't enter scale mode, MIDI transpose is chromatic"});
+			expect(f.screen.keys_shown).to_equal(0);
+		}
+		{
+			deluge::ui::scenes::spec::PopupCapture popups;
+			EditFixture f;
+			f.clip_edits.scale_outcome = Outcome{.ran = true, .key = true};
+			(void)f.button(ButtonId::Scale, true, 1000);
+			(void)f.button(ButtonId::Scale, false, 1050);
+			expect(f.screen.keys_shown).to_equal(1);
+			expect(popups.last_popup()).to_equal(std::string{});
+		}
+		{
+			deluge::ui::scenes::spec::PopupCapture popups;
+			EditFixture f;
+			f.clip_edits.scale_outcome = Outcome{.ran = true, .user = true};
+			(void)f.button(ButtonId::Scale, true, 1000, holding(ButtonId::Learn));
+			expect(popups.last_popup()).to_equal(std::string{"USER"});
+		}
 	});
 
 	it("lets the held notes go before a scale change", _ {

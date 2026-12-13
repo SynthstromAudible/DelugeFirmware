@@ -30,6 +30,7 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
@@ -338,11 +339,9 @@ ActionResult InstrumentClipView::commandLearnUserScale(bool animate) {
 	if (!clip->inScaleMode) {
 		enterScaleMode(255, animate);
 	}
-	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::LearnUserScale{});
+	deluge::gui::shell_host::scale_commands::learn(*currentSong);
 	recalculateColours();
 	uiNeedsRendering(this);
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
 	display->popupTextTemporary("USER");
 	return ActionResult::DEALT_WITH;
 }
@@ -360,12 +359,7 @@ void InstrumentClipView::onScaleChanged() {
 }
 
 ActionResult InstrumentClipView::commandFlashRootNote() {
-	calculateDefaultRootNote(); // Calculate it now so we can show the user even before they've
-	                            // released the button
-	flashDefaultRootNoteOn = false;
-	flashDefaultRootNote();
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
+	deluge::gui::shell_host::scale_commands::flash_root();
 	return ActionResult::DEALT_WITH;
 }
 
@@ -379,17 +373,11 @@ ActionResult InstrumentClipView::commandChangeRootNote(uint8_t yDisplay) {
 	// uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
 	cancelAllAuditioning();
 
-	int32_t oldYVisual = getYVisualFromYDisplay(yDisplay);
-	int32_t newRootNote = getCurrentInstrumentClip()->getYNoteFromYVisual(oldYVisual, currentSong);
-
-	setupChangingOfRootNote(newRootNote, yDisplay);
+	deluge::gui::shell_host::scale_commands::root_from_row(*getCurrentInstrumentClip(), *currentSong, yDisplay);
 	currentSong->displayCurrentRootNoteAndScaleName();
 
 	recalculateColours();
 	uiNeedsRendering(this);
-
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_ROOT_NOTE);
 
 	return ActionResult::DEALT_WITH;
 }
@@ -3239,78 +3227,19 @@ void InstrumentClipView::drawDrumName(Drum* drum, bool justPopUp) {
 	}
 }
 
-int32_t InstrumentClipView::setupForEnteringScaleMode(int32_t newRootNote, int32_t yDisplay) {
-	// Having got to this function, we have recently calculated the default root note
-
-	uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
-	int32_t scrollAdjust = 0;
-	uint8_t pinAnimationToYDisplay;
-	uint8_t pinAnimationToYNote;
-
-	// If user manually selected what root note they want, then we've got it easy!
-	if (newRootNote != 2147483647) {
-		pinAnimationToYDisplay = yDisplay;
-		// This is needed in case we're coming from Keyboard Screen
-		pinAnimationToYNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-	}
-
-	// Otherwise, go with the previously calculated default root note
-	else {
-		newRootNote = defaultRootNote;
-
-		// If there's a root-note (or its octave) currently onscreen, pin animation to that
-		for (int32_t i = 0; i < kDisplayHeight; i++) {
-			int32_t thisNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-			if (deluge::music::isSameNote(newRootNote, thisNote)) {
-				pinAnimationToYDisplay = i;
-				pinAnimationToYNote = thisNote;
-				goto doneLookingForRootNoteOnScreen;
-			}
-		}
-
-		// Or if there wasn't an instance of the root note onscreen..
-		pinAnimationToYDisplay = 2;
-		pinAnimationToYNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(pinAnimationToYDisplay, currentSong);
-	}
-
-doneLookingForRootNoteOnScreen:
-
-	// Into scale mode, keeping the song's scale whenever the clip's notes fit it: one undo step
-	(void)deluge::edits::change_scale(
-	    *currentSong, deluge::edits::scale::EnterScaleMode{.clip = {.clip_id = getCurrentInstrumentClip()->id()},
-	                                                       .root = static_cast<int16_t>(newRootNote)});
-
-	int32_t yVisual = getCurrentInstrumentClip()->getYVisualFromYNote(pinAnimationToYNote, currentSong);
-
-	int32_t newScroll = yVisual - pinAnimationToYDisplay;
-
-	getCurrentInstrumentClip()->deleteOldDrumNames();
-
-	return newScroll;
-}
-
 void InstrumentClipView::enterScaleMode(uint8_t yDisplay, bool animate) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
 
-	if (clip->output->type == OutputType::MIDI_OUT
-	    && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
-	    && ((NonAudioInstrument*)clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
+	if (deluge::gui::shell_host::scale_commands::refused(*clip)) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_ENTER_SCALE));
 		return;
 	}
 
-	int32_t newRootNote;
-	if (yDisplay == 255) {
-		newRootNote = 2147483647;
-	}
-	else {
-		newRootNote = clip->getYNoteFromYDisplay(yDisplay, currentSong);
-	}
-
-	int32_t newScroll = setupForEnteringScaleMode(newRootNote, yDisplay);
+	const int32_t newScroll = deluge::gui::shell_host::scale_commands::enter(
+	    *clip, *currentSong, yDisplay == 255 ? std::nullopt : std::optional<uint8_t>{yDisplay});
 
 	// don't do animation if called from another view (e.g. automation view), or for a scene that draws it
 	const bool animating = animate && getCurrentUI() == this;
@@ -3367,8 +3296,7 @@ void InstrumentClipView::enterScaleMode(uint8_t yDisplay, bool animate) {
 		PadLEDs::renderNoteRowExpandOrCollapse();
 	}
 
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE);
+	deluge::gui::shell_host::scale_commands::entered();
 }
 
 void InstrumentClipView::exitScaleMode(bool animate) {
@@ -3376,7 +3304,7 @@ void InstrumentClipView::exitScaleMode(bool animate) {
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
 
-	const int32_t scrollAdjust = deluge::model::exit_scale_mode(*clip, *currentSong);
+	const int32_t scrollAdjust = deluge::gui::shell_host::scale_commands::exit(*clip, *currentSong);
 	// The rows animate from where they were drawn in scale mode, at the scroll before the exit.
 	const int32_t scrollBefore = clip->yScroll - scrollAdjust;
 
@@ -3428,25 +3356,9 @@ void InstrumentClipView::exitScaleMode(bool animate) {
 		PadLEDs::recordTransitionBegin(kNoteRowCollapseSpeed);
 		PadLEDs::renderNoteRowExpandOrCollapse();
 	}
-
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_EXIT_SCALE_MODE);
 }
 
 // If called from KeyboardScreen, the newRootNote won't correspond to the yDisplay, and that's ok
-void InstrumentClipView::setupChangingOfRootNote(int32_t newRootNote, int32_t yDisplay) {
-	int32_t oldYVisual = getYVisualFromYDisplay(yDisplay);
-	int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYVisual(oldYVisual, currentSong);
-	(void)deluge::edits::change_scale(
-	    *currentSong, deluge::edits::scale::ChangeRoot{.root = static_cast<int16_t>(newRootNote),
-	                                                   .clip_keeping_scroll = deluge::project::ClipAddress{
-	                                                       .clip_id = getCurrentInstrumentClip()->id()}});
-
-	int32_t newYVisual = getCurrentInstrumentClip()->getYVisualFromYNote(yNote, currentSong);
-	int32_t scrollChange = newYVisual - oldYVisual;
-	getCurrentInstrumentClip()->yScroll += scrollChange;
-}
-
 bool InstrumentClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                                        uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
 	if (!image) {

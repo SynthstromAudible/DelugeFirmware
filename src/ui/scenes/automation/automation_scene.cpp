@@ -23,6 +23,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
 
@@ -857,7 +858,7 @@ std::optional<uint8_t> AutomationScene::sole_auditioned_y() const {
 void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	if (ctx.held.has(ButtonId::Learn)) {
-		(void)scale.learn_user_scale(clip);
+		services::show_scale_outcome(scale.learn_user_scale(clip), ports_->clip_screen);
 		return;
 	}
 	if (in_scale && ctx.shift) {
@@ -872,10 +873,11 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 			ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 		}
 		if (in_scale) {
-			(void)scale.root_from_row(clip, *y);
+			services::show_scale_outcome(scale.root_from_row(clip, *y), ports_->clip_screen);
 		}
 		else {
-			(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y));
+			services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y)),
+			                             ports_->clip_screen);
 		}
 		return;
 	}
@@ -900,7 +902,8 @@ void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, co
 		(void)scale.exit_scale_mode(clip, bind::ScalePresentation::ClipScreen);
 	}
 	else {
-		(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt));
+		services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt)),
+		                             ports_->clip_screen);
 	}
 }
 

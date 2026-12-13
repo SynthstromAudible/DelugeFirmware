@@ -20,6 +20,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 
 #include <algorithm>
@@ -125,12 +126,13 @@ void InstrumentClipScene::scale_press(project::ClipAddress clip, bool in_scale, 
 		// The rows slide to the layout of the scale entered, the learned one taking over once they arrive
 		if (!in_scale) {
 			const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(clip);
-			(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt));
+			services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt)),
+			                             ports_->clip_screen);
 			if (screen.has_value()) {
 				begin_collapse(clip, screen->y_scroll, ctx.now_ms);
 			}
 		}
-		(void)scale.learn_user_scale(clip);
+		services::show_scale_outcome(scale.learn_user_scale(clip), ports_->clip_screen);
 		return;
 	}
 	if (in_scale && ctx.shift) {
@@ -142,13 +144,14 @@ void InstrumentClipScene::scale_press(project::ClipAddress clip, bool in_scale, 
 	if (const std::optional<uint8_t> y = sole_auditioned_y(ctx)) {
 		if (in_scale) {
 			// The host ends the auditions itself
-			(void)scale.root_from_row(clip, *y);
+			services::show_scale_outcome(scale.root_from_row(clip, *y), ports_->clip_screen);
 		}
 		else {
 			if (ports_->view_actions != nullptr) {
 				ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 			}
-			(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y));
+			services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y)),
+			                             ports_->clip_screen);
 		}
 		return;
 	}
@@ -174,13 +177,14 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	scale.release_scale_button();
 	if (screen->scale_mode) {
-		(void)scale.root_from_row(clip, y);
+		services::show_scale_outcome(scale.root_from_row(clip, y), ports_->clip_screen);
 		return true;
 	}
 	if (ports_->view_actions != nullptr) {
 		ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 	}
-	(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y));
+	services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y)),
+	                             ports_->clip_screen);
 	begin_collapse(clip, screen->y_scroll, ctx.now_ms);
 	return true;
 }
@@ -199,7 +203,8 @@ void InstrumentClipScene::scale_release(project::ClipAddress clip, bool in_scale
 		(void)scale.exit_scale_mode(clip, bind::ScalePresentation::ClipScreen);
 	}
 	else {
-		(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt));
+		services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt)),
+		                             ports_->clip_screen);
 	}
 }
 
