@@ -303,7 +303,10 @@ void SampleBrowser::openMenuHeadingTo(menu_item::HorizontalMenu* parentMenu, Men
 		}
 
 		parentMenu->focusChild(menuItem);
-		soundEditor.setup(getCurrentClip(), parentMenu);
+		// The browser only opens from a sound's file selector, so this goes back to a drum's menu - or a synth's,
+		// for which this changes nothing. The sound editor was closed just above, so AFFECT ENTIRE would otherwise
+		// decide again, and might pick the kit's.
+		soundEditor.setup(getCurrentClip(), parentMenu, 0, SoundEditor::KitTarget::DRUM);
 		soundEditor.enterOrUpdateSoundEditor(true);
 	}
 }
