@@ -40,8 +40,8 @@ public:
 	/// @brief `<name>.tsv`'s answers, read once per process.
 	static LegacyAnswers& named(std::string_view name) {
 		static std::map<std::string, std::unique_ptr<LegacyAnswers>, std::less<>> loaded;
-		if (const auto it = loaded.find(name); it != loaded.end()) {
-			return *it->second;
+		if (const auto found = loaded.find(name); found != loaded.end()) {
+			return *found->second;
 		}
 		auto answers = std::unique_ptr<LegacyAnswers>(new LegacyAnswers(name));
 		return *loaded.emplace(std::string{name}, std::move(answers)).first->second;
@@ -60,12 +60,12 @@ public:
 			return table_.value(path, column);
 		}
 		std::string value = live();
-		const auto [it, inserted] = recorded_.try_emplace(std::format("{}\t{}", path, column), value);
-		if (!inserted && it->second != value) {
-			problems_ += std::format("{} {} answered {} and then {}\n", path, column, it->second, value);
+		const auto [entry, inserted] = recorded_.try_emplace(std::format("{}\t{}", path, column), value);
+		if (!inserted && entry->second != value) {
+			problems_ += std::format("{} {} answered {} and then {}\n", path, column, entry->second, value);
 		}
 		if (inserted) {
-			order_.push_back(it->first);
+			order_.push_back(entry->first);
 		}
 		return value;
 	}
