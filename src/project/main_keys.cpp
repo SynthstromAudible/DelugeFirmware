@@ -17,6 +17,8 @@
 
 #include "project/main_keys.h"
 
+#include "serialization/tree.h"
+
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -61,6 +63,42 @@ std::optional<std::pair<std::string_view, std::string_view>> kept_value(const Ex
 	return std::pair<std::string_view, std::string_view>{main->str(), as->str()};
 }
 
+/// Set @p key to @p value in @p map before its first child element: an XML writer emits a map's scalars as attributes,
+/// which must come before its children.
+void set_before_children(Value& map, std::string_view key, const Value& value) {
+	const auto& entries = map.entries();
+	const auto first_child = std::ranges::find_if(entries, [](const auto& entry) { return !entry.second.isScalar(); });
+	if (first_child == entries.end()) {
+		map.set(std::string{key}, value);
+		return;
+	}
+	auto rebuilt = Value::makeMap();
+	for (auto it = entries.begin(); it != entries.end(); ++it) {
+		if (it == first_child) {
+			rebuilt.set(std::string{key}, value);
+		}
+		rebuilt.set(it->first, it->second);
+	}
+	map = std::move(rebuilt);
+}
+
+constexpr std::array<std::string_view, 2> kOscillators{"osc1", "osc2"};
+constexpr std::array<std::string_view, 2> kModulators{"modulator1", "modulator2"};
+constexpr std::string_view kRangesSuffix = ".sampleRanges";
+constexpr std::string_view kOpenRange = "none";
+
+/// The name a range's kept keys go under: its top note as written, or kOpenRange for the last range.
+std::string range_name(const Value& range) {
+	const Value* top = range.isMap() ? range.find("rangeTopNote") : nullptr;
+	return top != nullptr && top->isScalar() ? top->str() : std::string{kOpenRange};
+}
+
+/// A copy of the inner element of a list item boxed as {name: element}, or of the item itself.
+Value unboxed(const Value& item, std::string_view name) {
+	const Value* inner = item.isMap() ? item.find(name) : nullptr;
+	return inner != nullptr ? *inner : item;
+}
+
 } // namespace
 
 void keep_main_keys(const Value& element, MainKeyHome home, Extras& into) {
@@ -79,7 +117,12 @@ void write_main_keys(const Extras& kept, MainKeyHome home, Value& attributes, Va
 		if (kept_row(home, key) == nullptr || holds(attributes, key) || holds(body, key)) {
 			continue;
 		}
-		(value.isScalar() ? attributes : body).set(key, value);
+		if (value.isScalar()) {
+			set_before_children(attributes, key, value);
+		}
+		else {
+			body.set(key, value);
+		}
 	}
 }
 
@@ -140,6 +183,77 @@ void drop_positional(Extras& kept, MainKeyHome home) {
 	for (const MainKey& row : kMainKeys) {
 		if (row.home == home && row.positional) {
 			kept.erase(row.key);
+		}
+	}
+}
+
+void keep_sound_keys(const Value& sound, Extras& into) {
+	if (!sound.isMap()) {
+		return;
+	}
+	for (std::string_view name : kOscillators) {
+		const Value* osc = sound.find(name);
+		if (osc == nullptr) {
+			continue;
+		}
+		keep_main_keys_at(*osc, MainKeyHome::Oscillator, name, into);
+		const Value* ranges = osc->isMap() ? osc->find("sampleRanges") : nullptr;
+		if (ranges == nullptr) {
+			continue;
+		}
+		Extras by_range;
+		for (const serialization::NamedChild& child : serialization::children(*ranges)) {
+			if (child.name == "sampleRange") {
+				keep_main_keys_at(*child.node, MainKeyHome::SampleRange, range_name(*child.node), by_range);
+			}
+		}
+		if (!by_range.empty()) {
+			auto map = Value::makeMap();
+			for (const auto& [range, keys] : by_range.entries()) {
+				map.set(range, keys);
+			}
+			into.keep(std::string{name} + std::string{kRangesSuffix}, std::move(map));
+		}
+	}
+	for (std::string_view name : kModulators) {
+		if (const Value* modulator = sound.find(name)) {
+			keep_main_keys_at(*modulator, MainKeyHome::Modulator, name, into);
+		}
+	}
+}
+
+void write_sound_keys(const Extras& kept, Value& body) {
+	if (kept.empty() || !body.isMap()) {
+		return;
+	}
+	for (std::string_view name : kOscillators) {
+		Value* osc = body.find_mut(name);
+		if (osc == nullptr || !osc->isMap()) {
+			continue;
+		}
+		write_main_keys_at(kept, MainKeyHome::Oscillator, name, *osc, *osc);
+		const Value* by_range = kept_at(kept, std::string{name} + std::string{kRangesSuffix});
+		const Value* ranges = osc->find("sampleRanges");
+		if (by_range == nullptr || !by_range->isMap() || ranges == nullptr || !ranges->isArray()) {
+			continue;
+		}
+		Extras range_keys;
+		for (const auto& [range, keys] : by_range->entries()) {
+			range_keys.keep(range, keys);
+		}
+		auto rebuilt = Value::makeArray();
+		for (const Value& item : ranges->items()) {
+			Value range = unboxed(item, "sampleRange");
+			write_main_keys_at(range_keys, MainKeyHome::SampleRange, range_name(range), range, range);
+			auto box = Value::makeMap();
+			box.set("sampleRange", std::move(range));
+			rebuilt.append(std::move(box));
+		}
+		osc->replace_or_append("sampleRanges", std::move(rebuilt));
+	}
+	for (std::string_view name : kModulators) {
+		if (Value* modulator = body.find_mut(name); modulator != nullptr && modulator->isMap()) {
+			write_main_keys_at(kept, MainKeyHome::Modulator, name, *modulator, *modulator);
 		}
 	}
 }

@@ -244,4 +244,16 @@ void keep_main_value(std::string_view key, const serialization::Value& element, 
 /// @param home The element's kind.
 void drop_positional(serialization::schema::Extras& kept, MainKeyHome home);
 
+/// @brief Keep a sound element's main keys on its oscillators, their sample ranges (each under its top note as written,
+/// so a range that moves or goes takes them with it) and its modulators.
+/// @param sound The sound element as read.
+/// @param into  The sound's kept keys.
+void keep_sound_keys(const serialization::Value& sound, serialization::schema::Extras& into);
+
+/// @brief Write a sound's kept keys back into the instrument's body piece (osc1, osc2, modulator1, modulator2): each
+/// oscillator's and modulator's, and each range's on the range written with the same top note.
+/// @param kept The sound's kept keys.
+/// @param body The body piece (project-free: the classic codec's SoundPieces::body).
+void write_sound_keys(const serialization::schema::Extras& kept, serialization::Value& body);
+
 } // namespace deluge::project

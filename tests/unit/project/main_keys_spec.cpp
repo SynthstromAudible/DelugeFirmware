@@ -158,6 +158,80 @@ describe main_keys("main's keys next does not read", ${
 			expect(seen.insert({row.home, row.key}).second).to_equal(true);
 		}
 	});
+	it("keeps a sound's oscillator, range and modulator keys and writes each back where it was", _ {
+		const Value sound = element(R"(<sound mode="fm"><osc1 type="sample" loopCrossfadeMs="200"><sampleRanges><sampleRange rangeTopNote="60" velocityRangeMax="64" variantVolume="40"><zone startSamplePos="0"/><rrMode>2</rrMode><roundRobinAlternates><alternate fileName="b.wav"/></roundRobinAlternates></sampleRange><sampleRange variantVolume="30"><zone startSamplePos="0"/></sampleRange></sampleRanges></osc1><osc2 type="saw"/><modulator1 warp="3" ratio="0x40000000"/></sound>)", "sound");
+		Extras kept;
+		keep_sound_keys(sound, kept);
+
+		const auto range = [](const char* top) {
+			auto map = Value::makeMap();
+			if (top != nullptr) {
+				map.set("rangeTopNote", Value::makeScalar(top));
+			}
+			map.set("fileName", Value::makeScalar("a.wav"));
+			auto zone = Value::makeMap();
+			zone.set("startSamplePos", Value::makeScalar("0"));
+			map.set("zone", std::move(zone));
+			auto box = Value::makeMap();
+			box.set("sampleRange", std::move(map));
+			return box;
+		};
+		auto osc1 = Value::makeMap();
+		osc1.set("type", Value::makeScalar("sample"));
+		auto ranges = Value::makeArray();
+		ranges.append(range("60"));
+		ranges.append(range(nullptr));
+		osc1.set("sampleRanges", std::move(ranges));
+		auto body = Value::makeMap();
+		body.set("osc1", std::move(osc1));
+		body.set("osc2", Value::makeMap());
+		body.set("modulator1", Value::makeMap());
+		write_sound_keys(kept, body);
+
+		const Value& written = *body.find("osc1");
+		expect(keys_of(written)).to_equal(std::vector<std::string>{"type", "loopCrossfadeMs", "sampleRanges"});
+		const Value& low = *written.find("sampleRanges")->items()[0].find("sampleRange");
+		expect(keys_of(low)).to_equal(std::vector<std::string>{"rangeTopNote", "fileName", "velocityRangeMax",
+		                                                       "variantVolume", "rrMode", "zone",
+		                                                       "roundRobinAlternates"});
+		const Value& high = *written.find("sampleRanges")->items()[1].find("sampleRange");
+		expect(high.find("variantVolume")->str()).to_equal(std::string{"30"});
+		expect(keys_of(*body.find("osc2"))).to_equal(std::vector<std::string>{});
+		expect(body.find("modulator1")->find("warp")->str()).to_equal(std::string{"3"});
+		expect(body.find("modulator1")->find("ratio")->str()).to_equal(std::string{"0x40000000"});
+	});
+
+	it("writes no range's keys onto a range whose top note moved", _ {
+		const Value sound = element(R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange><zone/></sampleRange></sampleRanges></osc1></sound>)", "sound");
+		Extras kept;
+		keep_sound_keys(sound, kept);
+		auto moved = Value::makeMap();
+		moved.set("rangeTopNote", Value::makeScalar("62"));
+		auto box = Value::makeMap();
+		box.set("sampleRange", std::move(moved));
+		auto ranges = Value::makeArray();
+		ranges.append(std::move(box));
+		auto osc1 = Value::makeMap();
+		osc1.set("sampleRanges", std::move(ranges));
+		auto body = Value::makeMap();
+		body.set("osc1", std::move(osc1));
+		write_sound_keys(kept, body);
+		expect(body.find("osc1")->find("sampleRanges")->items()[0].find("sampleRange")->find("variantVolume")).to_be_null();
+	});
+
+	it("writes a single range's keys on its oscillator", _ {
+		const Value sound = element(R"(<sound><osc1 type="sample" fileName="a.wav" velocityRangeMin="5" rrMode="1"><zone startSamplePos="0"/></osc1></sound>)", "sound");
+		Extras kept;
+		keep_sound_keys(sound, kept);
+		auto osc1 = Value::makeMap();
+		osc1.set("fileName", Value::makeScalar("a.wav"));
+		osc1.set("zone", Value::makeMap());
+		auto body = Value::makeMap();
+		body.set("osc1", std::move(osc1));
+		write_sound_keys(kept, body);
+		expect(keys_of(*body.find("osc1"))).to_equal(std::vector<std::string>{"fileName", "velocityRangeMin", "rrMode", "zone"});
+	});
 });
+
 
 CPPSPEC_SPEC(main_keys)
