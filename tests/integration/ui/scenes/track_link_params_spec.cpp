@@ -5,7 +5,9 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/session_root.h"
+#include "gui/views/view.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
@@ -145,6 +147,32 @@ describe track_link_params("Track Link (params)", ${
 		expect(held(song, second)).to_equal(std::optional<int64_t>{0x31000000});
 		expect(nodes_of(song, second)).to_equal(curve);
 		expect(nodes_of(song, first)).to_equal(std::vector<int64_t>{});
+		spec::make_current(nullptr);
+	});
+
+	// #5425's linked write notifies the param changed, which redraws the knobs' rings: a baseline move changes what every
+	// clip of the track plays, so the knobs on any of them redraw (v10 'turned')
+	it("a linked turn redraws the knobs on each of the track's clips", _ {
+		Loaded loaded = open({lpf(0x20000000), kAutomated});
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		link(song, *loaded.synth);
+		const project::ParamAddress first = lpf_of(loaded.owner, loaded.clips[0]);
+		const auto armed_by = [&](Clip* knobs_on, int32_t value) {
+			view.setActiveModControllableTimelineCounter(knobs_on, false);
+			uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+			expect(turn(first, value)).to_be_true();
+			view.handleParamAutomationNotice();
+			const bool armed = uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION);
+			uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+			return armed;
+		};
+		expect(armed_by(loaded.clips[0], 0x30000000)).to_equal(true);
+		expect(armed_by(loaded.clips[1], 0x34000000)).to_equal(true);
+		view.releaseActiveModControllable();
 		spec::make_current(nullptr);
 	});
 

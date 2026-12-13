@@ -24,8 +24,11 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/baselines.h"
+#include "project/owner_key.h"
 
 #include <bitset>
+#include <optional>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -33,6 +36,7 @@ namespace deluge::model {
 
 void follow_baselines(::Song& song, const project::OwnerId& owner) {
 	bridge::for_each_tree_manager(song, [&](const bridge::ParamOwnerKey& key, ParamManager& manager) {
+		bool followed = false;
 		for (ParamCollectionSummary& summary : manager.summaries) {
 			ParamCollection* collection = summary.paramCollection;
 			if (collection == nullptr) {
@@ -41,6 +45,7 @@ void follow_baselines(::Song& song, const project::OwnerId& owner) {
 			if (!collection->hasBaselineOwner(&song.project.baselines, owner)) {
 				continue;
 			}
+			followed = true;
 			modulation::markLanesChanged(*collection);
 			PatchCableSet* cables = PatchCableSet::of(collection);
 			// A route the set lacks plays at its owner's baseline: one that became nonzero, or 0, changes its patching
@@ -50,6 +55,21 @@ void follow_baselines(::Song& song, const project::OwnerId& owner) {
 					                           modulation::StructureKind::Cables);
 				}
 			}
+		}
+		// What this clip plays moved with the baseline: the knobs showing it redraw (#5425's linked write notifies
+		// the param changed)
+		if (followed) {
+			const std::optional<uint32_t> clip_id = std::visit(
+			    [](const auto& k) -> std::optional<uint32_t> {
+				    if constexpr (std::is_same_v<std::decay_t<decltype(k)>, project::ClipId>) {
+					    return std::to_underlying(k);
+				    }
+				    else {
+					    return k.clip_id;
+				    }
+			    },
+			    key);
+			modulation::tellViewPlayedValueChanged(project::OwnerKey{.owner = owner, .clip_id = clip_id});
 		}
 	});
 }
