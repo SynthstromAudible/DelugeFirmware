@@ -165,3 +165,31 @@ TEST(ArrangerViewTests, ShiftAndAnInstancePressedChangeOnlyThatInstance) {
 	CHECK(white != world.synth_clip);
 	CHECK(white->isArrangementOnlyClip());
 }
+
+// An instance dragged left past the arrangement's start, by its pad held and the horizontal encoder, scrolls the
+// arranger to before the start while the pad's held, and back to the start once it's released. Undoing and redoing
+// the drag go back to the start too: they went back to where the drag had scrolled, before the start, and an empty
+// pad pressed there made an instance before the arrangement's start.
+TEST(ArrangerViewTests, UndoingADragPastTheStartScrollsToTheStart) {
+	Instruments world;
+	Arranger arranger(world, 12);
+	Arranger::place(world.synth_clip, 72, 96);
+	const int32_t y = Arranger::rowOf(world.kit);
+
+	arrangerView.padAction(3, y, 127);
+	arrangerView.horizontalEncoderAction(-1);
+	arrangerView.horizontalEncoderAction(-1);
+	CHECK(world.song->xScroll[NAVIGATION_ARRANGEMENT] < 0);
+	arrangerView.padAction(3, y, 0);
+	LONGS_EQUAL(0, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	STRCMP_EQUAL("12+96", Arranger::instances(world.kit).c_str());
+
+	undo();
+	LONGS_EQUAL(0, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	redo();
+	LONGS_EQUAL(0, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	STRCMP_EQUAL("12+96", Arranger::instances(world.kit).c_str());
+
+	Arranger::tap(0, Arranger::rowOf(world.synth));
+	STRCMP_EQUAL("0+72 72+96", Arranger::instances(world.synth).c_str());
+}

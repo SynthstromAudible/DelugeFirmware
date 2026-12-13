@@ -155,6 +155,7 @@ song's synth, kit and audio output rows, and undoes and redoes its edits with th
 | --- | --- |
 | `UndoingInsertedTimeMovesEachInstanceBack` | Time inserted at the arranger's start is undone and redone for every instance, also two on a row starting closer together than the time inserted, which stay in order |
 | `ShiftAndAnInstancePressedChangeOnlyThatInstance` | Shift and an instance pressed make it white, and its release deletes nothing, though the last tap deleted an instance |
+| `UndoingADragPastTheStartScrollsToTheStart` | An instance dragged left past the arrangement's start, undone and redone, leaves the arranger at the start, where a pad makes an instance at the start, not before it |
 
 ## Values
 
