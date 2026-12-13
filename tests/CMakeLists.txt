@@ -39,10 +39,23 @@ if (TESTS_UBSAN)
     add_compile_options(-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     add_link_options(-fsanitize=undefined)
 endif ()
+# Builds the fuzzers on the firmware (unit/instruments/FUZZING.md): clang only, with the firmware's code instrumented for
+# libFuzzer's edge coverage. DELUGE_FUZZ_RUNTIME names a libFuzzer built for the tests' 32-bit target, where the
+# toolchain has none for it; otherwise the toolchain's own is linked (-fsanitize=fuzzer).
+option(DELUGE_FUZZ "Build the fuzzers on the firmware, with clang and libFuzzer" OFF)
+set(DELUGE_FUZZ_RUNTIME "" CACHE FILEPATH "libFuzzer built for the tests' 32-bit target, if the toolchain has none")
+if (DELUGE_FUZZ AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "DELUGE_FUZZ needs clang")
+endif ()
 #needs to support -m32 since the memory tests assume a 32 bit architecture
 if (UNIX AND NOT APPLE)
     add_compile_options(-m32 -Og -ggdb3)
     add_link_options(-m32)
+    # SIMDe's half floats need SSE2, which clang assumes on 32-bit x86 only for a target which has it. The firmware
+    # checks its parameters' file names at compile time (validateParams() in param.cpp), past clang's default steps.
+    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        add_compile_options(-msse2 $<$<COMPILE_LANGUAGE:CXX>:-fconstexpr-steps=100000000>)
+    endif ()
     add_subdirectory(32bit_unit_tests)
 endif ()
 add_subdirectory(oled_handshake)

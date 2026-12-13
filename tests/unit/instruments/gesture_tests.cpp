@@ -373,9 +373,8 @@ public:
 	// route (LFO1 to velocity to volume).
 	static constexpr int32_t kLanes = 12;
 
-	static std::string randomSetup(std::mt19937& rng) {
+	static std::string randomSetup(Pick& pick) {
 		const std::array<int32_t, 5> lengths{96, 100, 192, 384, 36};
-		Pick pick(rng);
 		const int32_t lane = pick.below(kLanes);
 		const int32_t length = lengths.at(pick.below(lengths.size()));
 		std::array<char, 64> b{};
@@ -531,7 +530,7 @@ private:
 // The scenarios a setup line names, and a random setup of each for a generated sequence.
 struct ScenarioKind {
 	const char* name;
-	std::string (*randomSetup)(std::mt19937&);
+	std::string (*randomSetup)(Pick&);
 	std::unique_ptr<Scenario> (*build)(Instruments&, Sequence&, std::istringstream&);
 };
 const std::array<ScenarioKind, 1> kScenarios{{
@@ -555,6 +554,25 @@ std::unique_ptr<Scenario> build(const std::string& setup, Instruments& world, Se
 	return nullptr;
 }
 } // namespace
+
+void gestures::runSequence(Pick& pick, uint32_t steps, const std::function<bool()>& keep_going,
+                           const std::function<void(const std::string&)>& record) {
+	const ScenarioKind& kind = kScenarios.at(pick.below(kScenarios.size()));
+	const std::string setup = std::string("setup ") + kind.name + " " + kind.randomSetup(pick);
+	if (record) {
+		record(setup);
+	}
+	Instruments world;
+	Sequence sequence;
+	std::unique_ptr<Scenario> scenario = build(setup, world, sequence);
+	for (uint32_t i = 0; i < steps && keep_going(); ++i) {
+		const std::string gesture = sequence.generate(pick);
+		if (record) {
+			record(gesture);
+		}
+		sequence.perform(gesture);
+	}
+}
 
 TEST_GROUP(GestureTests){};
 
@@ -582,22 +600,17 @@ TEST(GestureTests, RandomGesturesKeepEveryCheck) {
 			std::fputs(("seed " + std::to_string(seed) + "\n").c_str(), stderr);
 		}
 		std::mt19937 rng(seed);
-		const ScenarioKind& kind = kScenarios.at(rng() % kScenarios.size());
-		const std::string setup = std::string("setup ") + kind.name + " " + kind.randomSetup(rng);
+		Pick pick(rng);
 		std::ofstream out;
 		if (o.dump != nullptr) {
 			out.open(o.dump);
-			out << setup << '\n' << std::flush;
 		}
-		Instruments world;
-		Sequence sequence;
-		std::unique_ptr<Scenario> scenario = build(setup, world, sequence);
-		for (uint32_t i = 0; i < o.steps; ++i) {
-			const std::string gesture = sequence.generate(rng);
-			if (o.dump != nullptr) {
-				out << gesture << '\n' << std::flush;
-			}
-			sequence.perform(gesture);
-		}
+		gestures::runSequence(
+		    pick, o.steps, [] { return true; },
+		    [&](const std::string& line) {
+			    if (o.dump != nullptr) {
+				    out << line << '\n' << std::flush;
+			    }
+		    });
 	}
 }

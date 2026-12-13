@@ -22,6 +22,7 @@ All under `tests/unit/instruments/`:
 | `controls.h` | Gestures the two share: the automation editor's long press, length, shift and copy, the clip view's pads |
 | `automation_view.h` | The buttons, pads and encoders, `ParamEditor` (the editor on one parameter) and `Playback` |
 | `gestures.py` | Searches seeds, summarizes failures, replays and shrinks a sequence |
+| `gesture_fuzzer.cpp` | The same sequences, with libFuzzer making the choices: coverage-guided ([FUZZING.md](FUZZING.md)) |
 
 ## Quick start
 
