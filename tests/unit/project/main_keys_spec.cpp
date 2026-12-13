@@ -262,7 +262,70 @@ describe main_keys("main's keys next does not read", ${
 		expect(is_main_value(MainKeyHome::Sound, "mode", "trio")).to_equal(false);
 		expect(is_main_value(MainKeyHome::Effects, "distortionMode", "1")).to_equal(false);
 	});
+	context("a sample range's kept keys follow its span", _ {
+		const char* two_ranges = R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange variantVolume="30"><zone/></sampleRange></sampleRanges></osc1></sound>)";
+		const auto written = [](std::initializer_list<const char*> tops) {
+			auto ranges = Value::makeArray();
+			for (const char* top : tops) {
+				auto map = Value::makeMap();
+				if (top != nullptr) {
+					map.set("rangeTopNote", Value::makeScalar(top));
+				}
+				map.set("zone", Value::makeMap());
+				auto box = Value::makeMap();
+				box.set("sampleRange", std::move(map));
+				ranges.append(std::move(box));
+			}
+			auto osc1 = Value::makeMap();
+			osc1.set("sampleRanges", std::move(ranges));
+			auto body = Value::makeMap();
+			body.set("osc1", std::move(osc1));
+			return body;
+		};
+		const auto volumes = [](const Value& body) {
+			std::vector<std::string> found;
+			for (const Value& item : body.find("osc1")->find("sampleRanges")->items()) {
+				const Value* volume = item.find("sampleRange")->find("variantVolume");
+				found.emplace_back(volume != nullptr ? volume->str() : "-");
+			}
+			return found;
+		};
+
+		it("gives a range inserted above the top range none of the top range's keys", _ {
+			Extras kept;
+			keep_sound_keys(element(two_ranges, "sound"), kept);
+			Value body = written({"60", "72", nullptr});
+			write_sound_keys(kept, body);
+			expect(volumes(body)).to_equal(std::vector<std::string>{"40", "-", "-"});
+		});
+
+		it("gives the range below a deleted top range none of its keys", _ {
+			Extras kept;
+			keep_sound_keys(element(R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="48" variantVolume="20"><zone/></sampleRange><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange variantVolume="30"><zone/></sampleRange></sampleRanges></osc1></sound>)", "sound"), kept);
+			Value body = written({"48", nullptr});
+			write_sound_keys(kept, body);
+			expect(volumes(body)).to_equal(std::vector<std::string>{"20", "-"});
+		});
+
+		it("keeps an inline range's keys off the ranges a split makes", _ {
+			Extras kept;
+			keep_sound_keys(element(R"(<sound><osc1 type="sample" fileName="a.wav" variantVolume="40"><zone/></osc1></sound>)", "sound"), kept);
+			Value body = written({"60", nullptr});
+			write_sound_keys(kept, body);
+			expect(volumes(body)).to_equal(std::vector<std::string>{"-", "-"});
+			expect(body.find("osc1")->find("variantVolume")).to_be_null();
+		});
+
+		it("writes the keys of two ranges sharing a top note on each", _ {
+			Extras kept;
+			keep_sound_keys(element(R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="60" variantVolume="20"><zone/></sampleRange><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange><zone/></sampleRange></sampleRanges></osc1></sound>)", "sound"), kept);
+			Value body = written({"60", "60", nullptr});
+			write_sound_keys(kept, body);
+			expect(volumes(body)).to_equal(std::vector<std::string>{"20", "40", "-"});
+		});
+	});
 });
+
 
 
 

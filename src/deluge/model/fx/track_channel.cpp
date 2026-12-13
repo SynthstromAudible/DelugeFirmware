@@ -243,6 +243,7 @@ void TrackChannel::cloneFrom(const TrackChannel& other) {
 	storeEffects(mine, next);
 	// An owner no song holds keeps its knobs here (empty for one a song holds).
 	knobs_.loaded = other.knobs_.loaded;
+	binding_.main_keys = other.binding_.main_keys; // main's effects keys next does not read yet
 	setChainView(mine, other.view_.modFXParam(), other.view_.filterType());
 }
 

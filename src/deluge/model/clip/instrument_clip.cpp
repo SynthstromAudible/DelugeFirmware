@@ -229,6 +229,9 @@ Error InstrumentClip::clone(ModelStackWithTimelineCounter* modelStack, bool shou
 	if (shouldFlattenReversing && sequenceDirectionMode == SequenceDirection::REVERSE) {
 		reverseWithLength = loopLength();
 	}
+	if (reverseWithLength == 0) { // flattening rewrites the lanes main's were timed against
+		newClip->copyMainKeysFrom(*this);
+	}
 
 	Error error = newClip->paramManager.cloneParamCollectionsFrom(&paramManager, true, true, reverseWithLength);
 	if (error != Error::NONE) {
@@ -2725,6 +2728,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	if (output->type == OutputType::KIT) {
 		writer.writeOpeningTagBeginning("kitParams");
+		forgetStaleTimedMainKeys();
 		deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
 		deluge::model::writeGlobalParamAttributes(writer, &paramManager, true);
 		writer.writeOpeningTagEnd();
@@ -2733,6 +2737,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 	else if (output->type == OutputType::SYNTH) {
 		writer.writeOpeningTagBeginning("soundParams");
+		forgetStaleTimedMainKeys();
 		deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
 		Sound::writeParamsToFile(writer, &paramManager, true, static_cast<SoundInstrument*>(output)->getSynthMode());
 		writer.writeClosingTag("soundParams", true);
@@ -3093,6 +3098,7 @@ loadInstrument:
 		else if (!strcmp(tagName, "soundParams")) {
 			outputTypeWhileLoading = OutputType::SYNTH;
 			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
+			mainKeysRead();
 
 			error = paramManager.setupWithPatching();
 			if (error != Error::NONE) {
@@ -3105,6 +3111,7 @@ loadInstrument:
 		else if (!strcmp(tagName, "kitParams")) {
 			outputTypeWhileLoading = OutputType::KIT;
 			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
+			mainKeysRead();
 			error = paramManager.setupUnpatched(deluge::arp::Owner::KIT);
 			if (error != Error::NONE) {
 				goto someError;

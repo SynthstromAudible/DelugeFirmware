@@ -131,6 +131,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 	auto newClip = new (clipMemory) AudioClip(*modelStack->song, clone_id);
 
 	newClip->copyBasicsFrom(this);
+	newClip->copyMainKeysFrom(*this);
 	Error error = newClip->paramManager.cloneParamCollectionsFrom(&paramManager, true);
 	if (error != Error::NONE) {
 		newClip->~AudioClip();
@@ -1360,6 +1361,7 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 	Clip::writeMidiCommandsToFile(writer, song);
 
 	writer.writeOpeningTagBeginning("params");
+	forgetStaleTimedMainKeys();
 	deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
 	deluge::model::writeGlobalParamAttributes(writer, &paramManager, true);
 	writer.writeOpeningTagEnd();
@@ -1448,6 +1450,7 @@ someError:
 
 		else if (!strcmp(tagName, "params")) {
 			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
+			mainKeysRead();
 			paramManager.setupUnpatched();
 			deluge::model::initGlobalParams(&paramManager);
 			// Read the <params> block DOM-first so the store holds the authoritative base, not just the

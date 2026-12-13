@@ -630,6 +630,16 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	const std::string* held = deluge::serialization::text_of(slotNow.find("voicePriority"));
 	check(held != nullptr && *held == "2", "setting: the slot holds the value");
 
+	// A value main added (project/main_keys.h) is the user's to change: setting the mode, even to the subtractive it
+	// was read as, forgets main's "va" for good
+	auto kept = Value::makeMap();
+	kept.set("main", Value::makeScalar("va"));
+	kept.set("as", Value::makeScalar("subtractive"));
+	sound.routingRecord().extras.keep("mode", std::move(kept));
+	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::makeScalar("subtractive")};
+	check(deluge::edits::apply(ctx, mode) == Error::NONE, "setting: the mode is set");
+	check(!sound.routingRecord().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
+
 	const Value before = (*deluge::harness::encodedSlot(ctx.song, *slot));
 	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::makeNumber(3)};
 	check(deluge::edits::apply(ctx, unknown) != Error::NONE, "setting: a path the schema does not hold is refused");

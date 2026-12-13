@@ -188,6 +188,11 @@ public:
 	/// @brief Write main's keys kept on this row's record (project/main_keys.h) as attributes, first forgetting those
 	///        that point at its notes when the notes changed since the row was read.
 	void writeMainKeys(Serializer& writer);
+	/// @brief Forget the main keys kept on this row's record that point at its notes (its note locks) when its notes
+	///        changed since the row was read. A save does this first.
+	void forgetStaleMainKeys();
+	/// @return @p note as the row's record holds a note.
+	static deluge::project::DocNote docNoteOf(Note& note);
 	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() const { return y(); }

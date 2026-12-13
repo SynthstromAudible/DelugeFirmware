@@ -2982,6 +2982,8 @@ void clipLengthRunTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	keepMainSaturationLane(*clip);
 	turn(length * 7 / 8);
+	check(keepsMainSaturationLane(*clip), "clip length: a length change frees nothing until the save");
+	clip->forgetStaleTimedMainKeys(); // as a save does before it writes the param set
 	check(!keepsMainSaturationLane(*clip), "clip length: a length change forgets main's timed saturation lane");
 	revert_checked(BEFORE, false, false);
 
@@ -3928,6 +3930,34 @@ void noteRunTarget(Song* song) {
 	check(undo_steps() == 0 && notePositions(row) == whole, "length run: whose undo leaves the row as it was");
 	actionLogger.deleteAllLogs();
 	song->setCurrentClip(nullptr);
+}
+
+// Every note row with notes, as the song was read: main's note locks kept on it survive a save while its notes are as
+// read (the fingerprint taken at read equals the one taken from the engine's notes, whatever the read normalised), and
+// are forgotten once a note's value changes.
+void mainNoteLocksTarget(Song* song) {
+	int32_t rows = 0;
+	for (Clip* cl : song->live.clips.session_clips) {
+		if (cl->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		for (NoteRow& row : static_cast<InstrumentClip*>(cl)->noteRows) {
+			if (row.notes.empty() || row.docNoteRow_ == nullptr) {
+				continue;
+			}
+			rows++;
+			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::makeScalar("0x0000000000000001"));
+			row.forgetStaleMainKeys();
+			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
+			Note& first = row.notes[0];
+			const int32_t velocity = first.getVelocity();
+			first.setVelocity(velocity == 64 ? 65 : 64);
+			row.forgetStaleMainKeys();
+			check(!row.docNoteRow_->extras.holds("noteLocks"), "main note locks: forgotten once a note changed");
+			first.setVelocity(velocity);
+		}
+	}
+	std::fprintf(io.out, "# main note locks: %d rows\n", rows);
 }
 
 // Shift a whole clip horizontally via ShiftClip, undo/redo (position restoration is the invariant). The
@@ -11620,6 +11650,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 		}
 	}
 
+	mainNoteLocksTarget(song); // first: the rows as the song was read
 	noteTarget(song);
 	kitNoteTarget(song);
 	scaleChangeTarget(song);

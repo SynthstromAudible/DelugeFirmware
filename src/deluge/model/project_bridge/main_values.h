@@ -52,4 +52,10 @@ void keepChainMainValues(const serialization::Value& element, serialization::sch
 /// @param attributes The effects attributes, as the effects codec encoded them.
 void writeChainMainValues(serialization::schema::Extras& kept, serialization::Value& attributes);
 
+/// @brief Forget main's kept value of the setting at @p path, which the user has just set: an edit made on next wins
+/// for good, whatever it is set to afterwards.
+/// @param kept The owner's kept keys (a sound's routing record, a host chain's effects binding).
+/// @param path The setting's path ("mode", "lpfMode", "modFXType", "osc1/loopMode", …); any other is ignored.
+void forgetMainValue(serialization::schema::Extras& kept, std::string_view path);
+
 } // namespace deluge::bridge

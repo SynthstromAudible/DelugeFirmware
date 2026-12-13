@@ -3058,18 +3058,21 @@ void NoteRow::rebuildDocNotes() {
 	pool.clear();
 	pool.reserve(notes.size());
 	for (int32_t n = 0; n < std::ssize(notes); n++) {
-		Note& note = notes[n];
-		pool.push_back(deluge::project::DocNote{
-		    .pos = note.pos,
-		    .length = note.getLength(),
-		    .velocity = static_cast<uint8_t>(note.getVelocity()),
-		    .probability = static_cast<uint8_t>(note.getProbability()),
-		    .iterance = note.getIterance().packed(),
-		    .fill = static_cast<uint8_t>(note.getFill()),
-		    .lift = static_cast<uint8_t>(note.getLift()),
-		    .anchor = note.anchor,
-		});
+		pool.push_back(docNoteOf(notes[n]));
 	}
+}
+
+deluge::project::DocNote NoteRow::docNoteOf(Note& note) {
+	return deluge::project::DocNote{
+	    .pos = note.pos,
+	    .length = note.getLength(),
+	    .velocity = static_cast<uint8_t>(note.getVelocity()),
+	    .probability = static_cast<uint8_t>(note.getProbability()),
+	    .iterance = note.getIterance().packed(),
+	    .fill = static_cast<uint8_t>(note.getFill()),
+	    .lift = static_cast<uint8_t>(note.getLift()),
+	    .anchor = note.anchor,
+	};
 }
 
 void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, InstrumentClip* clip) {
@@ -3169,16 +3172,25 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	}
 }
 
-void NoteRow::writeMainKeys(Serializer& writer) {
+void NoteRow::forgetStaleMainKeys() {
 	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
 		return;
 	}
 	// Main's note locks point at the notes the row was read with: once its notes changed they are forgotten
-	rebuildDocNotes();
-	if (deluge::project::notes_fingerprint(docNoteRow_->notes) != loaded_notes_fingerprint_) {
+	deluge::project::NotesFingerprint fingerprint{static_cast<size_t>(notes.size())};
+	for (int32_t n = 0; n < std::ssize(notes); n++) {
+		fingerprint.add(docNoteOf(notes[n]));
+	}
+	if (fingerprint.value() != loaded_notes_fingerprint_) {
 		deluge::project::drop_positional(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow);
 	}
-	std::vector<deluge::project::DocNote>().swap(docNoteRow_->notes);
+}
+
+void NoteRow::writeMainKeys(Serializer& writer) {
+	forgetStaleMainKeys();
+	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
+		return;
+	}
 	auto attributes = deluge::serialization::Value::makeMap();
 	auto body = deluge::serialization::Value::makeMap();
 	deluge::project::write_main_keys(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow, attributes, body);

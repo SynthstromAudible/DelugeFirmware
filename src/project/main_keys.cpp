@@ -85,13 +85,33 @@ void set_before_children(Value& map, std::string_view key, const Value& value) {
 constexpr std::array<std::string_view, 2> kOscillators{"osc1", "osc2"};
 constexpr std::array<std::string_view, 2> kModulators{"modulator1", "modulator2"};
 constexpr std::string_view kRangesSuffix = ".sampleRanges";
-constexpr std::string_view kOpenRange = "none";
+constexpr std::string_view kOpenRange = "open";
+constexpr std::string_view kLowestRange = "low";
+/// The span of a sample oscillator's one range, written on the oscillator itself
+constexpr std::string_view kWholeRange = "low-open";
 
-/// The name a range's kept keys go under: its top note as written, or kOpenRange for the last range.
-std::string range_name(const Value& range) {
+/// A range's top note as written, or kOpenRange for the last range.
+std::string top_of(const Value& range) {
 	const Value* top = range.isMap() ? range.find("rangeTopNote") : nullptr;
 	return top != nullptr && top->isScalar() ? top->str() : std::string{kOpenRange};
 }
+
+/// Names each range of a list by its span as written, from the range below's top note (kLowestRange for the first) to
+/// its own (kOpenRange for the last): a range whose span changes, by its own top note or by a range inserted or deleted
+/// beside it, no longer matches the name its keys were kept under.
+class RangeSpans {
+public:
+	/// @return The next range's name.
+	std::string next(const Value& range) {
+		std::string top = top_of(range);
+		std::string name = below_ + "-" + top;
+		below_ = std::move(top);
+		return name;
+	}
+
+private:
+	std::string below_{kLowestRange};
+};
 
 /// A copy of the inner element of a list item boxed as {name: element}, or of the item itself.
 Value unboxed(const Value& item, std::string_view name) {
@@ -227,15 +247,17 @@ void keep_sound_keys(const Value& sound, Extras& into) {
 			continue;
 		}
 		keep_main_keys_at(*osc, MainKeyHome::Oscillator, name, into);
-		const Value* ranges = osc->isMap() ? osc->find("sampleRanges") : nullptr;
-		if (ranges == nullptr) {
-			continue;
-		}
 		Extras by_range;
-		for (const serialization::NamedChild& child : serialization::children(*ranges)) {
-			if (child.name == "sampleRange") {
-				keep_main_keys_at(*child.node, MainKeyHome::SampleRange, range_name(*child.node), by_range);
+		if (const Value* ranges = osc->isMap() ? osc->find("sampleRanges") : nullptr) {
+			RangeSpans spans;
+			for (const serialization::NamedChild& child : serialization::children(*ranges)) {
+				if (child.name == "sampleRange") {
+					keep_main_keys_at(*child.node, MainKeyHome::SampleRange, spans.next(*child.node), by_range);
+				}
 			}
+		}
+		else { // its one range, written on the oscillator
+			keep_main_keys_at(*osc, MainKeyHome::SampleRange, kWholeRange, by_range);
 		}
 		if (!by_range.empty()) {
 			auto map = Value::makeMap();
@@ -263,18 +285,28 @@ void write_sound_keys(const Extras& kept, Value& body) {
 		}
 		write_main_keys_at(kept, MainKeyHome::Oscillator, name, *osc, *osc);
 		const Value* by_range = kept_at(kept, std::string{name} + std::string{kRangesSuffix});
-		const Value* ranges = osc->find("sampleRanges");
-		if (by_range == nullptr || !by_range->isMap() || ranges == nullptr || !ranges->isArray()) {
+		if (by_range == nullptr || !by_range->isMap()) {
 			continue;
 		}
 		Extras range_keys;
 		for (const auto& [range, keys] : by_range->entries()) {
 			range_keys.keep(range, keys);
 		}
+		const Value* ranges = osc->find("sampleRanges");
+		if (ranges == nullptr) {
+			if (osc->find("fileName") != nullptr) { // one range, written on the oscillator
+				write_main_keys_at(range_keys, MainKeyHome::SampleRange, kWholeRange, *osc, *osc);
+			}
+			continue;
+		}
+		if (!ranges->isArray()) {
+			continue;
+		}
 		auto rebuilt = Value::makeArray();
+		RangeSpans spans;
 		for (const Value& item : ranges->items()) {
 			Value range = unboxed(item, "sampleRange");
-			write_main_keys_at(range_keys, MainKeyHome::SampleRange, range_name(range), range, range);
+			write_main_keys_at(range_keys, MainKeyHome::SampleRange, spans.next(range), range, range);
 			auto box = Value::makeMap();
 			box.set("sampleRange", std::move(range));
 			rebuilt.append(std::move(box));

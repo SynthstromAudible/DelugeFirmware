@@ -49,7 +49,7 @@
 		<instrumentClip instrumentPresetName="MK SAMPLE" instrumentPresetFolder="SYNTHS" isPlaying="1" length="384" section="0">
 			<soundParams saturation="0x10000000" />
 			<noteRows>
-				<noteRow y="60" lockParams="volume,pan" noteLocks="0x00000000000000010000000000000002" />
+				<noteRow y="60" lockParams="volume,pan" noteLocks="0x00000000000000010000000000000002" noteDataWithSplitProb="0x000000000000001850300A020101000000300000000C404014000000" />
 			</noteRows>
 		</instrumentClip>
 		<instrumentClip instrumentPresetName="MK FM" instrumentPresetFolder="SYNTHS" isPlaying="1" length="384" section="0">

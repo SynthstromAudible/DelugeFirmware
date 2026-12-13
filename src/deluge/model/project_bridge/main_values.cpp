@@ -122,4 +122,20 @@ void writeChainMainValues(Extras& kept, Value& attributes) {
 	write_value(kept, "modFXType", attributes, "modFXType");
 }
 
+void forgetMainValue(Extras& kept, std::string_view path) {
+	if (kept.empty()) {
+		return;
+	}
+	if (path == "mode" || path == "lpfMode" || path == "modFXType") {
+		kept.erase(path);
+		return;
+	}
+	for (const std::string_view osc : kOscillators) {
+		if (path.size() == osc.size() + 1 + kLoopMode.size() && path.starts_with(osc) && path[osc.size()] == '/'
+		    && path.ends_with(kLoopMode)) {
+			kept.erase(loop_mode_key(osc));
+		}
+	}
+}
+
 } // namespace deluge::bridge
