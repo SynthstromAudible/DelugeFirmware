@@ -1,0 +1,57 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+/// @file
+/// @brief Prints the MIDI settings documents in a failed CppSpec comparison, as the JSON they are written as.
+///
+/// See mapping_printer.h for why the operators live in the types' own namespace.
+
+#include "project/midi_settings.h"
+#include "project/schema/midi_settings_schema.h"
+#include "serialization/schema/codec.h"
+#include "serialization/write_json.h"
+
+#include <ostream>
+
+namespace deluge::project {
+
+/// @brief Prints a device's settings as their JSON.
+/// @param os The stream to print to.
+/// @param s The settings.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const MidiDeviceSettings& s) {
+	return os << serialization::write_json(serialization::schema::encode(schema::kMidiDeviceSettingsSchema, s));
+}
+
+/// @brief Prints a mappings file as its JSON.
+/// @param os The stream to print to.
+/// @param m The mappings.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const MidiMappings& m) {
+	return os << serialization::write_json(serialization::schema::encode(schema::kMidiMappingsSchema, m));
+}
+
+/// @brief Prints MIDI follow's settings as their JSON.
+/// @param os The stream to print to.
+/// @param f The settings.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const MidiFollowSettings& f) {
+	return os << serialization::write_json(serialization::schema::encode(schema::kMidiFollowSchema, f));
+}
+
+} // namespace deluge::project
