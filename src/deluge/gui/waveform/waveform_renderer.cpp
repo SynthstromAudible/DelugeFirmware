@@ -736,51 +736,24 @@ void WaveformRenderer::drawColBar(int32_t xDisplay, int32_t min24, int32_t max24
 	}
 }
 
-// Each WaveTableBand cycle is laid out as cycleSizeNoDuplicates real samples followed by a small wrap-padding
-// region used by the sinc-interpolating audio renderer. We only need the real samples for visualisation.
-constexpr int32_t kWaveTableBandCyclePaddingSamples = 7;
-
 bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos,
                                             RGB thisImage[][kDisplayWidth + kSideBarWidth]) {
-	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0 || waveTable->numCycles < 1) {
+	// Only fastPreview WaveTables have global bounds, and they're a single band covering every cycle.
+	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0 || waveTable->numCycles < 1
+	    || waveTable->globalValueSpan == 0) {
 		return false;
 	}
 
-	// Pick a band that covers the cycle range we want and has the most samples-per-cycle for the best detail.
-	int32_t cycleA = (int32_t)slicePos;
-	if (cycleA < 0) {
-		cycleA = 0;
-	}
-	if (cycleA > waveTable->numCycles - 1) {
-		cycleA = waveTable->numCycles - 1;
-	}
+	int32_t cycleA = std::clamp<int32_t>((int32_t)slicePos, 0, waveTable->numCycles - 1);
 	int32_t cycleB = std::min(cycleA + 1, waveTable->numCycles - 1);
-	float frac = slicePos - (float)cycleA;
-	if (frac < 0.0f) {
-		frac = 0.0f;
-	}
-	if (frac > 1.0f) {
-		frac = 1.0f;
-	}
+	float frac = std::clamp(slicePos - (float)cycleA, 0.0f, 1.0f);
 
-	WaveTableBand* bestBand = nullptr;
-	for (int32_t b = 0; b < waveTable->bands.getNumElements(); b++) {
-		WaveTableBand* band = (WaveTableBand*)waveTable->bands.getElementAddress(b);
-		if (cycleA < band->fromCycleNumber || cycleB >= band->toCycleNumber) {
-			continue;
-		}
-		if (bestBand == nullptr || band->cycleSizeNoDuplicates > bestBand->cycleSizeNoDuplicates) {
-			bestBand = band;
-		}
-	}
-	if (bestBand == nullptr) {
-		return false;
-	}
-
-	int32_t stride = bestBand->cycleSizeNoDuplicates + kWaveTableBandCyclePaddingSamples;
-	int32_t cycleSize = bestBand->cycleSizeNoDuplicates;
-	const int16_t* dataA = &bestBand->dataAccessAddress[(cycleA - bestBand->fromCycleNumber) * stride];
-	const int16_t* dataB = &bestBand->dataAccessAddress[(cycleB - bestBand->fromCycleNumber) * stride];
+	auto* band = (WaveTableBand*)waveTable->bands.getElementAddress(0);
+	// Each cycle is followed by a few wrap-padding samples for the interpolating audio renderer; we skip them.
+	int32_t stride = band->cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE;
+	int32_t cycleSize = band->cycleSizeNoDuplicates;
+	const int16_t* dataA = &band->dataAccessAddress[(cycleA - band->fromCycleNumber) * stride];
+	const int16_t* dataB = &band->dataAccessAddress[(cycleB - band->fromCycleNumber) * stride];
 	int32_t fracQ16 = (int32_t)(frac * 65536.0f);
 
 	// Clear the display area we're about to write.
@@ -791,8 +764,6 @@ bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos
 	// Populate WaveformRenderData with per-column peaks from the blended cycle, then render through the
 	// standard normalization pipeline (getColBarPositions + drawColBar) for auto-scaling and centering.
 	WaveformRenderData data;
-	int32_t overallMin = INT32_MAX;
-	int32_t overallMax = INT32_MIN;
 
 	for (int32_t col = 0; col < kDisplayWidth; col++) {
 		int32_t startSample = (col * cycleSize) / kDisplayWidth;
@@ -818,34 +789,12 @@ bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos
 		data.minPerCol[col] = minVal << 16;
 		data.maxPerCol[col] = maxVal << 16;
 		data.colStatus[col] = ColumnStatus::INVESTIGATED;
-
-		if (data.minPerCol[col] < overallMin) {
-			overallMin = data.minPerCol[col];
-		}
-		if (data.maxPerCol[col] > overallMax) {
-			overallMax = data.maxPerCol[col];
-		}
-	}
-
-	int32_t valueCentrePoint;
-	int32_t valueSpan;
-	if (waveTable->globalValueSpan > 0) {
-		// Use the wavetable's global amplitude bounds — silent cycles render dark, loud cycles render with full
-		// vertical range. Without this, each slice was auto-normalised to its own min/max so a silent tail looked
-		// like full peaks because tiny sub-LSB wiggle got stretched to fill the screen.
-		valueCentrePoint = waveTable->globalValueCentrePoint;
-		valueSpan = waveTable->globalValueSpan;
-	}
-	else {
-		valueCentrePoint = (overallMax >> 1) + (overallMin >> 1);
-		valueSpan = (overallMax >> kDisplayHeightMagnitude) - (overallMin >> kDisplayHeightMagnitude);
-		if (valueSpan == 0) {
-			valueSpan = 1;
-		}
 	}
 
 	for (int32_t col = 0; col < kDisplayWidth; col++) {
-		renderOneCol(col, thisImage, &data, valueCentrePoint, valueSpan, false, std::nullopt);
+		// Normalise to the whole wavetable's bounds, so quiet cycles look quiet rather than stretched to full height.
+		renderOneCol(col, thisImage, &data, waveTable->globalValueCentrePoint, waveTable->globalValueSpan, false,
+		             std::nullopt);
 	}
 
 	return true;

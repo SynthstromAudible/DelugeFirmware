@@ -179,8 +179,6 @@ WaveTable* getPreviewWavetableState(float* slicePos);
 /// sweep. Cleared automatically by stopAnyPreviewing (i.e. on every new file selection), so a single horizontal
 /// scroll resumes auto-animation.
 void setPreviewWavetableManualSlicePos(float pos);
-float getPreviewWavetableManualSlicePos();
-bool getPreviewWavetableManualActive();
 
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);

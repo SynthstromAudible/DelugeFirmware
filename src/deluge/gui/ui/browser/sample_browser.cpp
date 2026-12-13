@@ -132,8 +132,6 @@ bool SampleBrowser::opened() {
 
 	autoLoadEnabled = false;
 
-	lastRenderedWavetableSlicePos.reset();
-
 	if (display->haveOLED()) {
 		fileIndexSelected = 0;
 	}
@@ -308,13 +306,6 @@ void SampleBrowser::exitAction() {
 		}
 	}
 
-	// graphicsRoutine drives the wavetable LED animation off this flag, so stop animating immediately while we
-	// tear down. Critically, keep currentlyShowingSamplePreview = true here: closeUI() reads that via
-	// SampleBrowser::renderMainPads() to decide whether to walk the stack and repaint the underlying view.
-	// Clearing it before close (which is what the previous version of this function did) made closeUI skip the
-	// repaint, leaving the wavetable's last frame on the LEDs.
-	lastRenderedWavetableSlicePos.reset();
-
 	Browser::exitAction();
 
 	if (redrawUI) {
@@ -325,7 +316,8 @@ void SampleBrowser::exitAction() {
 void SampleBrowser::graphicsRoutine() {
 	// During the horizontal slide-in transition, PadLEDs::image is owned by the scroll animation. Don't overwrite it
 	// with the swept wavetable frame — let the scroll complete first, then we resume animating from the next tick.
-	if (currentUIMode == UI_MODE_HORIZONTAL_SCROLL) {
+	// Nor over the qwerty keyboard while it's showing.
+	if (currentUIMode == UI_MODE_HORIZONTAL_SCROLL || qwertyVisible) {
 		Browser::graphicsRoutine();
 		return;
 	}
@@ -757,10 +749,11 @@ void SampleBrowser::previewIfPossible(int32_t movementDirection) {
 			    applyGainToVolumeParam(previewVolume.volumePostFX, local.remainingGainPos).param;
 		}
 
-		bool asWavetable =
-		    soundEditor.currentSource != nullptr && soundEditor.currentSource->oscType == OscType::WAVETABLE;
+		// soundEditor.currentSource is stale when browsing for an audio clip.
+		bool asWavetable = getCurrentClip()->type != ClipType::AUDIO && soundEditor.currentSource != nullptr
+		                   && soundEditor.currentSource->oscType == OscType::WAVETABLE;
 		AudioEngine::previewSample(&filePath, &currentFileItem->filePointer, shouldActuallySound, previewVolume,
-		                          asWavetable);
+		                           asWavetable);
 		// previewSample may silently fall back to sample mode if the file isn't loadable as a wavetable;
 		// re-read the actual mode rather than trusting our asWavetable hint.
 		bool previewingAsWavetable = AudioEngine::getPreviewWavetableState(nullptr) != nullptr;
@@ -2492,18 +2485,10 @@ ActionResult SampleBrowser::verticalEncoderAction(int32_t offset, bool inCardRou
 	// When a wavetable preview is active, "borrow" the vertical encoder to scrub the wave index manually: each
 	// detent moves one cycle forward/back, and the auto ping-pong pauses until the user picks a new file
 	// (horizontal scroll → stopAnyPreviewing → manual flag cleared).
-	float dummy;
-	if (WaveTable* wt = AudioEngine::getPreviewWavetableState(&dummy); wt != nullptr && wt->numCycles > 1) {
-		float current =
-		    AudioEngine::getPreviewWavetableManualActive() ? AudioEngine::getPreviewWavetableManualSlicePos() : dummy;
-		float newPos = current + (float)offset;
-		if (newPos < 0.0f) {
-			newPos = 0.0f;
-		}
-		if (newPos > (float)(wt->numCycles - 1)) {
-			newPos = (float)(wt->numCycles - 1);
-		}
-		AudioEngine::setPreviewWavetableManualSlicePos(newPos);
+	float pos;
+	if (WaveTable* wt = AudioEngine::getPreviewWavetableState(&pos); wt != nullptr && wt->numCycles > 1) {
+		AudioEngine::setPreviewWavetableManualSlicePos(
+		    std::clamp(pos + (float)offset, 0.0f, (float)(wt->numCycles - 1)));
 		return ActionResult::DEALT_WITH;
 	}
 	if (getRootUI() == &instrumentClipView) {

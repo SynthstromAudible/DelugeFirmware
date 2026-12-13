@@ -23,6 +23,8 @@
 #include "storage/wave_table/wave_table_band_data.h"
 #include "util/container/array/ordered_resizeable_array.h"
 
+#define WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE 7 // That's in samples - it'll be twice as many bytes.
+
 class Sample;
 class WaveTableReader;
 
@@ -64,8 +66,8 @@ public:
 	OrderedResizeableArrayWith32bitKey bands;
 
 	// Global amplitude bounds across all cycles, populated by fastPreview setup. Lets renderWaveTableSlice draw
-	// silent cycles as silent instead of auto-normalising tiny wiggle into full-screen peaks. Zero values mean
-	// "not computed; fall back to per-slice normalisation" (preserves behaviour for non-preview wavetables).
+	// silent cycles as silent instead of auto-normalising tiny wiggle into full-screen peaks. Zero span means
+	// not computed (non-preview wavetables), which the LED renderer refuses to draw.
 	int32_t globalValueCentrePoint = 0;
 	int32_t globalValueSpan = 0;
 
