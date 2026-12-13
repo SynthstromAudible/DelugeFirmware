@@ -722,9 +722,12 @@ describe layered_editing("Layered editing", ${
 			spec::make_current(nullptr);
 		});
 
-		// A curve already past the top of the range still plays the top after a smaller turn down: what plays is the
-		// curve's value at the playhead over the new clip value, not the clamped value moved (#5425's clipValueChanged)
+		// A curve already past the top of the range still plays the top after a smaller turn down while the song plays:
+		// what plays is the curve's value at the playhead over the new clip value, not the clamped value moved (#5425's
+		// clipValueChanged)
 		it("a turn under a curve past the range's top plays the curve, not the clamped value moved", _ {
+			const Transport saved;
+			Transport::play();
 			Loaded loaded = open({lpf(0x20000000)});
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			if (loaded.clips.size() != 1) {

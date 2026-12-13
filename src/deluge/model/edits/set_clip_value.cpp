@@ -29,6 +29,7 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
@@ -124,13 +125,16 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		project::set_clip_value(*doc, baseline, amount_);
 	}
 	modulation::markLanesChanged(*lane->collection);
-	// The curve moved by what the clip value did: what plays now is the curve's value at the playhead over the new clip
-	// value, its ramp carrying on (#5425's clipValueChanged); with no playhead known, what played moved with it
+	// The curve moved by what the clip value did: what plays (a ramp, or a pad's value latched) moves with it, its
+	// offset over the clip value kept (#5425's clipValueChangedLocally). Played at a rail of the range while the song
+	// plays, that offset is lost to the clamp: what plays is then the curve's value at the playhead over the new clip
+	// value. Stopped, the playhead is where playing last left it, which #5425 does not read (getValueForFollow)
 	const int32_t after = [&] {
 		if (!automated) {
 			return project::base_value(baseline, *doc, range);
 		}
-		if (lane->collection->positioned()) {
+		const bool at_rail = before == range.max || before == range.min;
+		if (at_rail && playbackHandler.isEitherClockActive() && lane->collection->positioned()) {
 			return project::getValueAtPos(project::LaneView::of(*doc, baseline, range),
 			                              static_cast<uint32_t>(lane->collection->lastPlayedPos()),
 			                              lane->collection->lastPlayedLength(), lane->collection->lastPlayedReversed());
