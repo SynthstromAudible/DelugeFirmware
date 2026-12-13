@@ -45,8 +45,9 @@ struct PortSeed {
 	MpeZones out;
 };
 
-/// @brief Which connection an endpoint is: the computer the Deluge is plugged into, or a USB device it hosts.
-enum class EndpointKind : uint8_t { Computer, Hosted };
+/// @brief Which connection an endpoint is: upstream, what the Deluge is plugged into over USB (a computer, a
+///        tablet); or downstream, a USB device plugged into the Deluge.
+enum class EndpointKind : uint8_t { UsbUpstream, UsbDownstream };
 
 /// @brief What the Deluge sends to a port: nothing (no music and no replies; only the SysEx the device's own driver
 /// addresses to it, as a LUMI's configuration), its SysEx replies only, or everything (broadcasts, sends addressed to

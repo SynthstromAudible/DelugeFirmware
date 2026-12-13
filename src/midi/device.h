@@ -37,8 +37,10 @@
 
 namespace deluge::midi {
 
-/// @brief What a device is attached through.
-enum class DeviceKind : uint8_t { Din, Upstream, Hosted };
+/// @brief What a device is attached through, named by the direction from the Deluge as USB hubs say it: DIN; upstream,
+///        a port of what the Deluge is plugged into over USB (a computer, a tablet); downstream, a USB device plugged
+///        into the Deluge. (The device ABI names the Deluge's own role instead: its usb_peripheral port is upstream.)
+enum class DeviceKind : uint8_t { Din, UsbUpstream, UsbDownstream };
 
 /// @brief Which of the Deluge's own USB ports an upstream device is: port 1 (cable 0), port 2 (cable 1, MPE) or port 3
 /// (cable 2, SysEx).
@@ -106,7 +108,7 @@ public:
 	}
 	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
 	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
-		Device device{DeviceKind::Upstream, thru};
+		Device device{DeviceKind::UsbUpstream, thru};
 		device.upstream_port_ = port;
 		device.endpoint_ = &computer;
 		device.port_ = static_cast<uint8_t>(port);
@@ -120,7 +122,7 @@ public:
 	}
 	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
 	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
-		Device device{DeviceKind::Hosted, thru};
+		Device device{DeviceKind::UsbDownstream, thru};
 		device.endpoint_ = &endpoint;
 		device.port_ = port;
 		// A port made after its device's settings were read (a port-less entry) starts from them
@@ -150,7 +152,7 @@ public:
 	}
 	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
 	void refresh_name() {
-		if (endpoint_ != nullptr && endpoint_->kind() == EndpointKind::Hosted) {
+		if (endpoint_ != nullptr && endpoint_->kind() == EndpointKind::UsbDownstream) {
 			name_ = endpoint_->port_display_name(port_);
 		}
 	}

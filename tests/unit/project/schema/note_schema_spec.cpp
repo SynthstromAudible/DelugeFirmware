@@ -86,7 +86,7 @@ describe note_schema("a note row's notes in the clean format", ${
 		expect(int{back->value.notes[0].velocity}).to_equal(int{kDefaultVelocity});
 		expect(int{back->value.notes[0].lift}).to_equal(int{kDefaultLift});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
-		    {sch::LoadNote::Kind::CLAMPED, "notes/0/probability"}, {sch::LoadNote::Kind::UNKNOWN_WORD, "notes/0/fill"}});
+		    {sch::LoadNote::Kind::Clamped, "notes/0/probability"}, {sch::LoadNote::Kind::UnknownWord, "notes/0/fill"}});
 	});
 
 	it("write a note's anchor as its byte when it is marked, as null when not, and read it back", _ {

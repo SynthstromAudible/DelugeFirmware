@@ -1,0 +1,131 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "project/midi_settings_codec.h"
+#include "serialization/parse_json.h"
+#include "serialization/write_json.h"
+#include "support/printers/mapping_printer.h"
+#include "support/printers/midi_settings_printer.h"
+#include "support/printers/schema_report_printer.h"
+
+#include <cppspec.hpp>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+using namespace deluge::project;
+using deluge::serialization::parseJson;
+using deluge::serialization::Value;
+using deluge::serialization::write_json;
+namespace sch = deluge::serialization::schema;
+
+namespace {
+
+/// The JSON of @p node, as written, without the final newline.
+std::string json_of(const Value* node) {
+	if (node == nullptr) {
+		return "(absent)";
+	}
+	std::string text = write_json(*node);
+	while (!text.empty() && text.back() == '\n') {
+		text.pop_back();
+	}
+	return text;
+}
+
+/// @p text as json_of writes it.
+std::string json(std::string_view text) {
+	const auto parsed = parseJson(text);
+	return parsed ? json_of(&*parsed) : std::string{"(not JSON)"};
+}
+
+/// @p doc through JSON text.
+Value through_text(const Value& doc) {
+	return *parseJson(write_json(doc));
+}
+
+} // namespace
+
+// clang-format off
+describe midi_settings_codec("the MIDI settings as clean documents", ${
+	it("writes each settings document with its kind in the deluge header", _ {
+		const Value follow = encode_midi_follow(MidiFollowSettings{}, "2.0.0-test");
+		expect(json_of(follow.find("deluge")))
+		    .to_equal(json(R"({"kind": "midiFollow", "schema": 10, "firmware": "2.0.0-test"})"));
+		expect(json_of(follow.find("midiFollow"))).not_().to_equal(std::string{"(absent)"});
+		expect(json_of(encode_midi_device(MidiDeviceSettings{}, "x").find("deluge")))
+		    .to_equal(json(R"({"kind": "midiDevice", "schema": 10, "firmware": "x"})"));
+		expect(json_of(encode_midi_mappings(MidiMappings{}, "x").find("deluge")))
+		    .to_equal(json(R"({"kind": "midiMappings", "schema": 10, "firmware": "x"})"));
+	});
+
+	it("refuses a document of another kind, and one with no header", _ {
+		const auto other = decode_midi_device(encode_midi_mappings(MidiMappings{}, "x"));
+		expect(other).not_().to_have_value();
+		expect(other.has_value() ? sch::LoadError::Kind::WRONG_TYPE : other.error().kind)
+		    .to_equal(sch::LoadError::Kind::WRONG_KIND);
+		const auto bare = decode_midi_follow(*parseJson(R"({"midiFollow": {}})"));
+		expect(bare.has_value() ? sch::LoadError::Kind::WRONG_TYPE : bare.error().kind)
+		    .to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+	});
+
+	it("notes a document of another schema revision, and reads it", _ {
+		const auto back = decode_midi_mappings(*parseJson(
+		    R"({"deluge": {"kind": "midiMappings", "schema": 3, "firmware": "x"}, "midiMappings": {"bindings": []}})"));
+		expect(back).to_have_value();
+		expect(back.has_value() ? back->report.notes.size() : std::size_t{99}).to_equal(std::size_t{1});
+	});
+
+	it("keeps keys a newer firmware wrote, through a round trip", _ {
+		const auto back = decode_midi_device(*parseJson(R"({
+		    "deluge": {"kind": "midiDevice", "schema": 10, "firmware": "x"},
+		    "midiDevice": {"device": {"kind": "din"}, "ciProfile": {"x": 1}}})"));
+		expect(back).to_have_value();
+		const Value again = encode_midi_device(back.has_value() ? back->value : MidiDeviceSettings{}, "x");
+		const Value* body = again.find("midiDevice");
+		expect(json_of(body != nullptr ? body->find("ciProfile") : nullptr)).to_equal(json(R"({"x": 1})"));
+	});
+
+	it("round-trips each document through JSON", _ {
+		const MidiDeviceSettings device{.device = MidiUsbUpstream{.port = 3},
+		                                .connection = {.send_clock = false, .velocity_to_level = 100},
+		                                .zones = {.in = {.lower_members = 7}},
+		                                .mappings = {"Learned"}};
+		const auto d = decode_midi_device(through_text(encode_midi_device(device, "x")));
+		expect(d.has_value() ? d->value : MidiDeviceSettings{}).to_equal(device);
+
+		MidiMappings mappings;
+		mappings.bindings = {
+		    {.control = MidiControl{.type = MidiControlType::ProgramChange, .channel = 9, .number = std::nullopt},
+		     .target = CommandBindingTarget{GlobalCommand::NEXT_SONG}},
+		    {.control = MidiControl{.type = MidiControlType::Cc, .channel = kFollowChannel, .number = 71},
+		     .target = ParamBindingTarget{.param = engine_target(4), .scope = ParamScope::Global}}};
+		const auto m = decode_midi_mappings(through_text(encode_midi_mappings(mappings, "x")));
+		expect(m.has_value() ? m->value : MidiMappings{}).to_equal(mappings);
+
+		MidiFollowSettings follow;
+		follow.channels[1] = FollowChannel{.channel_or_zone = kLowerZoneChannel, .device = std::nullopt};
+		follow.kit_root_note = 60;
+		follow.legacy_notice_shown = true;
+		const auto f = decode_midi_follow(through_text(encode_midi_follow(follow, "x")));
+		expect(f.has_value() ? f->value : MidiFollowSettings{}).to_equal(follow);
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(midi_settings_codec)

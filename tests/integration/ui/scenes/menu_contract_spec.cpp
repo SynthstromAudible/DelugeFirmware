@@ -391,7 +391,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 			expect(int(cc->source.note_or_cc)).to_equal(74);
 			expect(cc->source.device.has_value()).to_be_true();
 			if (cc->source.device) {
-				expect(int(cc->source.device->port)).to_equal(int(deluge::project::MidiDeviceRef::Port::DIN));
+				expect(*cc->source.device).to_equal(deluge::project::MidiDeviceRef{deluge::project::MidiDin{}});
 			}
 		}
 		(void)button(ButtonId::Learn, false);
@@ -410,8 +410,8 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 			expect(int(bend->source.note_or_cc)).to_equal(128);
 			expect(bend->source.device.has_value()).to_be_true();
 			if (bend->source.device) {
-				expect(int(bend->source.device->port))
-				    .to_equal(int(deluge::project::MidiDeviceRef::Port::UPSTREAM_USB_1));
+				expect(*bend->source.device)
+				    .to_equal(deluge::project::MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}});
 			}
 		}
 		(void)button(ButtonId::Learn, false);

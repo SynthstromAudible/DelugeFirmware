@@ -33,7 +33,7 @@ char const* displayName(const Device& device) {
 	switch (device.kind()) {
 	case DeviceKind::Din:
 		return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DIN_PORTS);
-	case DeviceKind::Upstream:
+	case DeviceKind::UsbUpstream:
 		switch (device.upstream_port()) {
 		case UpstreamPort::Midi:
 			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_1);
@@ -43,7 +43,7 @@ char const* displayName(const Device& device) {
 			return deluge::l10n::get(deluge::l10n::String::STRING_FOR_UPSTREAM_USB_PORT_3_SYSEX);
 		}
 		return "";
-	case DeviceKind::Hosted:
+	case DeviceKind::UsbDownstream:
 		return device.name().c_str();
 	}
 	return "";
@@ -69,7 +69,7 @@ void writeDeviceToFlash(const Device& device, uint8_t* memory) {
 	case DeviceKind::Din:
 		*(uint16_t*)memory = VENDOR_ID_DIN;
 		break;
-	case DeviceKind::Upstream:
+	case DeviceKind::UsbUpstream:
 		switch (device.upstream_port()) {
 		case UpstreamPort::Midi:
 			*(uint16_t*)memory = VENDOR_ID_UPSTREAM_USB;
@@ -82,7 +82,7 @@ void writeDeviceToFlash(const Device& device, uint8_t* memory) {
 			break;
 		}
 		break;
-	case DeviceKind::Hosted:
+	case DeviceKind::UsbDownstream:
 		*(uint16_t*)memory = device.vendor_id();
 		*(uint16_t*)(memory + 2) = device.product_id();
 		break;
@@ -95,11 +95,11 @@ void writeReferenceAttributes(const Device& device, Serializer& writer, bool any
 		// Same line. Usually the user wouldn't have default velocity sensitivity set
 		writer.writeAttribute("port", "din", false);
 		break;
-	case DeviceKind::Upstream:
+	case DeviceKind::UsbUpstream:
 		// Same line. Usually the user wouldn't have default velocity sensitivity set for their computer.
 		writer.writeAttribute("port", upstreamPortName(device.upstream_port()), false);
 		break;
-	case DeviceKind::Hosted:
+	case DeviceKind::UsbDownstream:
 		// The device's name, not its port's: a reference names the device, then (hostPort) its port
 		writer.writeAttribute("name",
 		                      device.endpoint() != nullptr ? device.endpoint()->name().c_str() : device.name().c_str());

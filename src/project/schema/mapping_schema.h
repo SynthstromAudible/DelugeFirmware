@@ -11,39 +11,86 @@
 #include "project/schema/row_fields.h"
 
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <format>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace deluge::project::schema {
 
-inline constexpr std::array<std::string_view, 5> kMidiPortWords{"din", "upstreamUsb1", "upstreamUsb2", "upstreamUsb3",
-                                                                "hosted"};
 inline constexpr std::array<std::string_view, 3> kControlsOwnerWords{"output", "drum", "song"};
-static_assert(kMidiPortWords.size() == std::to_underlying(MidiDeviceRef::Port::HOSTED) + 1);
 static_assert(kControlsOwnerWords.size() == std::to_underlying(ControlsAddress::Kind::SONG) + 1);
 
 namespace mapping_detail {
 
-/// A hosted device's port, numbered from 1.
-inline constexpr sch::FieldDesc kHostPort = sch::value_scalar<uint8_t>({.min = 1, .max = kMaxHostPort, .words = {}});
+/// Writes a USB id as hex text, as lsusb shows it: "0x1c75".
+inline void write_usb_id(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.text(std::format("0x{:04x}", *static_cast<const uint16_t*>(member)));
+}
 
-inline constexpr std::array kDeviceFields{
-    sch::scalar<&MidiDeviceRef::port>("port", {.words = kMidiPortWords}),
-    sch::scalar<&MidiDeviceRef::name>("name"),
-    sch::scalar<&MidiDeviceRef::vendor_id>("vendorId"),
-    sch::scalar<&MidiDeviceRef::product_id>("productId"),
-    sch::optional<&MidiDeviceRef::host_port>("hostPort", kHostPort),
+/// Reads a USB id from hex text, "0x" then one to four hex digits in either case.
+inline std::expected<void, sch::LoadError::Kind> read_usb_id(void* member, const sch::ScalarRule& /*rule*/,
+                                                             sch::Reader& in, sch::WalkContext& /*context*/) {
+	const std::optional<std::string> text = in.text();
+	if (!text || text->size() < 3 || text->size() > 6 || (*text)[0] != '0'
+	    || ((*text)[1] != 'x' && (*text)[1] != 'X')) {
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	}
+	uint16_t id = 0;
+	const char* const end = text->data() + text->size();
+	const auto [stop, error] = std::from_chars(text->data() + 2, end, id, 16);
+	if (error != std::errc{} || stop != end) {
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	}
+	*static_cast<uint16_t*>(member) = id;
+	return {};
+}
+
+/// A USB vendor or product id.
+inline constexpr sch::ScalarCodec kUsbIdCodec{.form = "usbId", .write = &write_usb_id, .read = &read_usb_id};
+
+/// A downstream USB device's port, numbered from 1.
+inline constexpr sch::FieldDesc kDownstreamPort =
+    sch::value_scalar<uint8_t>({.min = 1, .max = kMaxHostPort, .words = {}});
+
+inline constexpr std::array<sch::FieldDesc, 0> kDinFields{};
+inline constexpr std::array kUsbUpstreamFields{
+    sch::scalar<&MidiUsbUpstream::port>("port", {.min = 1, .max = kNumUpstreamPorts, .words = {}}),
 };
+inline constexpr std::array kUsbDownstreamFields{
+    sch::scalar<&MidiUsbDownstream::name>("name"),
+    sch::scalar_with<&MidiUsbDownstream::vendor_id>("vendorId", kUsbIdCodec, {}),
+    sch::scalar_with<&MidiUsbDownstream::product_id>("productId", kUsbIdCodec, {}),
+    sch::optional<&MidiUsbDownstream::port>("port", kDownstreamPort),
+};
+
+inline constexpr sch::RecordDesc kDinDesc = sch::closed_record("midiDin", kDinFields);
+inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record("midiUsbUpstream", kUsbUpstreamFields);
+inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record("midiUsbDownstream", kUsbDownstreamFields);
+
+/// One per alternative of MidiDeviceRef, in its order.
+inline constexpr std::array kDeviceAlternatives{
+    sch::Alternative{.word = "din", .record = &kDinDesc},
+    sch::Alternative{.word = "usbUpstream", .record = &kUsbUpstreamDesc},
+    sch::Alternative{.word = "usbDownstream", .record = &kUsbDownstreamDesc},
+};
+static_assert(kDeviceAlternatives.size() == std::variant_size_v<MidiDeviceRef>);
 
 } // namespace mapping_detail
 
-inline constexpr sch::RecordDesc kMidiDeviceDesc = sch::closed_record("midiDevice", mapping_detail::kDeviceFields);
+/// @brief A MIDI device reference: its kind first, then that kind's fields.
+inline constexpr sch::VariantDesc kMidiDeviceKinds =
+    sch::variant_of<MidiDeviceRef>(mapping_detail::kDeviceAlternatives);
 
 namespace mapping_detail {
 
-inline constexpr sch::FieldDesc kDevice = sch::value_record(kMidiDeviceDesc);
+inline constexpr sch::FieldDesc kDevice = sch::value_variant(kMidiDeviceKinds);
 
 inline constexpr std::array kCommandFields{
     sch::scalar<&MidiCommand::channel_or_zone>("channelOrZone"),
@@ -128,5 +175,15 @@ inline constexpr sch::ListOps kMappingListOps{&mapping_detail::for_each_mapping,
                                               &mapping_detail::append_mapping};
 /// @brief A mapping table's item.
 inline constexpr sch::FieldDesc kMappingItem = sch::value_record(kMappingDesc);
+
+/// @brief A document's mapping table, under "mappings": a mapping naming a kind this firmware lacks (a newer
+///        firmware's device or target) is dropped with a note, and the rest loads.
+/// @tparam Member A pointer to the document's MappingTable.
+/// @return The field.
+template <auto Member>
+[[nodiscard]] consteval sch::FieldDesc mapping_list() {
+	return sch::skipping_unknown_kinds(
+	    sch::list_with("mappings", sch::kMemberAccess<Member>, kMappingListOps, kMappingItem));
+}
 
 } // namespace deluge::project::schema

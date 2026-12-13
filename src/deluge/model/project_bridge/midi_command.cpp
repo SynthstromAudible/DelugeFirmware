@@ -27,52 +27,62 @@ namespace deluge::bridge {
 
 using deluge::project::MidiCommand;
 using deluge::project::MidiDeviceRef;
+using deluge::project::MidiDin;
+using deluge::project::MidiUsbDownstream;
+using deluge::project::MidiUsbUpstream;
 
 std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable, bool any_port) {
-	using Port = MidiDeviceRef::Port;
 	if (&cable == &MIDIDeviceManager::dinMIDIPorts) {
-		return MidiDeviceRef{.port = Port::DIN};
+		return MidiDin{};
 	}
 	if (&cable == &MIDIDeviceManager::upstreamUSBMIDICable1) {
-		return MidiDeviceRef{.port = Port::UPSTREAM_USB_1};
+		return MidiUsbUpstream{.port = 1};
 	}
 	if (&cable == &MIDIDeviceManager::upstreamUSBMIDICable2) {
-		return MidiDeviceRef{.port = Port::UPSTREAM_USB_2};
+		return MidiUsbUpstream{.port = 2};
 	}
 	if (&cable == &MIDIDeviceManager::upstreamUSBMIDICable3) {
-		return MidiDeviceRef{.port = Port::UPSTREAM_USB_3};
+		return MidiUsbUpstream{.port = 3};
 	}
-	if (cable.kind() != deluge::midi::DeviceKind::Hosted) {
+	if (cable.kind() != deluge::midi::DeviceKind::UsbDownstream) {
 		return std::nullopt;
 	}
 	// The endpoint's name, not the port's display name: a reference names the device, then its port
 	const deluge::midi::Endpoint* endpoint = cable.endpoint();
-	return MidiDeviceRef{.port = Port::HOSTED,
-	                     .name = endpoint != nullptr ? endpoint->name() : cable.name(),
-	                     .vendor_id = cable.vendor_id(),
-	                     .product_id = cable.product_id(),
-	                     .host_port = MIDIDeviceManager::savedHostPort(cable, any_port)};
+	return MidiUsbDownstream{.name = endpoint != nullptr ? endpoint->name() : cable.name(),
+	                         .vendor_id = cable.vendor_id(),
+	                         .product_id = cable.product_id(),
+	                         .port = MIDIDeviceManager::savedHostPort(cable, any_port)};
 }
 
-deluge::midi::Device* find_cable(const MidiDeviceRef& device) {
-	using Port = MidiDeviceRef::Port;
-	switch (device.port) {
-	case Port::DIN:
-		return &MIDIDeviceManager::dinMIDIPorts;
-	case Port::UPSTREAM_USB_1:
-		return &MIDIDeviceManager::upstreamUSBMIDICable1;
-	case Port::UPSTREAM_USB_2:
-		return &MIDIDeviceManager::upstreamUSBMIDICable2;
-	case Port::UPSTREAM_USB_3:
-		return &MIDIDeviceManager::upstreamUSBMIDICable3;
-	case Port::HOSTED:
-		break;
+namespace {
+
+/// The Deluge's own USB port @p upstream names, numbered as upstream_index numbers it.
+deluge::midi::Device& upstream_cable(const MidiUsbUpstream& upstream) {
+	switch (deluge::project::upstream_index(upstream)) {
+	case 1:
+		return MIDIDeviceManager::upstreamUSBMIDICable2;
+	case 2:
+		return MIDIDeviceManager::upstreamUSBMIDICable3;
+	default:
+		return MIDIDeviceManager::upstreamUSBMIDICable1;
 	}
+}
+
+} // namespace
+
+deluge::midi::Device* find_cable(const MidiDeviceRef& reference) {
+	if (std::holds_alternative<MidiDin>(reference)) {
+		return &MIDIDeviceManager::dinMIDIPorts;
+	}
+	if (const auto* host = std::get_if<MidiUsbUpstream>(&reference)) {
+		return &upstream_cable(*host);
+	}
+	const auto& device = std::get<MidiUsbDownstream>(reference);
 	// The order the device manager resolves a reference in: the endpoint by name first, then by USB ids; then its port
 	const auto port_of = [&](const deluge::midi::Endpoint& endpoint) {
-		const bool named =
-		    device.host_port && *device.host_port >= 1 && *device.host_port <= deluge::project::kMaxHostPort;
-		return endpoint.ports()[named ? *device.host_port - 1 : 0];
+		const bool named = device.port && *device.port >= 1 && *device.port <= deluge::project::kMaxHostPort;
+		return endpoint.ports()[named ? *device.port - 1 : 0];
 	};
 	if (!device.name.empty()) {
 		for (const deluge::midi::Endpoint* candidate : MIDIDeviceManager::hostedEndpoints) {
@@ -89,13 +99,17 @@ deluge::midi::Device* find_cable(const MidiDeviceRef& device) {
 	return nullptr;
 }
 
-deluge::midi::Device* cable_for(const MidiDeviceRef& device) {
-	if (deluge::midi::Device* cable = find_cable(device)) {
+deluge::midi::Device* cable_for(const MidiDeviceRef& reference) {
+	if (deluge::midi::Device* cable = find_cable(reference)) {
 		return cable;
 	}
-	std::string name = device.name;
-	return MIDIDeviceManager::getOrCreateHostedPortFromDetails(&name, device.vendor_id, device.product_id,
-	                                                           device.host_port);
+	const auto* device = std::get_if<MidiUsbDownstream>(&reference);
+	if (device == nullptr) {
+		return nullptr; // unreachable: find_cable always finds DIN and the Deluge's own ports
+	}
+	std::string name = device->name;
+	return MIDIDeviceManager::getOrCreateHostedPortFromDetails(&name, device->vendor_id, device->product_id,
+	                                                           device->port);
 }
 
 LearnedMIDI field_of(const MidiCommand& command) {
@@ -135,30 +149,23 @@ bool matches(const MidiCommand& command, deluge::midi::Device& from, int32_t cha
 	return cable != nullptr && deluge::midi::matches_input(cable, any_port_of(*command.device), from);
 }
 
-void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRef& device) {
-	using Port = MidiDeviceRef::Port;
+void write_reference(Serializer& writer, char const* tagName, const MidiDeviceRef& reference) {
 	writer.writeOpeningTagBeginning(tagName);
-	switch (device.port) {
-	case Port::DIN:
+	if (std::holds_alternative<MidiDin>(reference)) {
 		writer.writeAttribute("port", "din", false);
-		break;
-	case Port::UPSTREAM_USB_1:
-		writer.writeAttribute("port", "upstreamUSB", false);
-		break;
-	case Port::UPSTREAM_USB_2:
-		writer.writeAttribute("port", "upstreamUSB2", false);
-		break;
-	case Port::UPSTREAM_USB_3:
-		writer.writeAttribute("port", "upstreamUSB3", false);
-		break;
-	case Port::HOSTED:
+	}
+	else if (const auto* host = std::get_if<MidiUsbUpstream>(&reference)) {
+		writer.writeAttribute(
+		    "port", deluge::project::kUpstreamPortWords[deluge::project::upstream_index(*host)].data(), false);
+	}
+	else {
+		const auto& device = std::get<MidiUsbDownstream>(reference);
 		writer.writeAttribute("name", device.name.c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id, 4);
 		writer.writeAttributeHex("productId", device.product_id, 4);
-		if (device.host_port) {
-			writer.writeAttribute("hostPort", *device.host_port);
+		if (device.port) {
+			writer.writeAttribute("hostPort", *device.port);
 		}
-		break;
 	}
 	writer.closeTag();
 }

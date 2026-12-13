@@ -36,7 +36,7 @@ read_clamped(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& con
 	}
 	const int64_t held = std::clamp(*value, rule.min, rule.max);
 	if (held != *value) {
-		context.note(sch::LoadNote::Kind::CLAMPED);
+		context.note(sch::LoadNote::Kind::Clamped);
 	}
 	return held;
 }

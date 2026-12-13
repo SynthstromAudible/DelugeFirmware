@@ -242,8 +242,9 @@ std::string describe(const ::LearnedMIDI& learned) {
 std::string describe(const deluge::project::MidiCommand& source) {
 	const ::LearnedMIDI learned = deluge::bridge::learned_of(source);
 	if (source.device && learned.cable == nullptr && learned.containsSomething()) {
-		return "unknown(" + source.device->name + ")/" + std::to_string(learned.channelOrZone) + "/"
-		       + std::to_string(learned.noteOrCC);
+		const auto* downstream = std::get_if<deluge::project::MidiUsbDownstream>(&*source.device);
+		return "unknown(" + (downstream != nullptr ? downstream->name : std::string{}) + ")/"
+		       + std::to_string(learned.channelOrZone) + "/" + std::to_string(learned.noteOrCC);
 	}
 	return describe(learned);
 }

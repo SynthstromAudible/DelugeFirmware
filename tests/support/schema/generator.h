@@ -13,6 +13,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <random>
@@ -155,6 +156,9 @@ private:
 		}
 		if (form == "hex") {
 			return Value::makeScalar(hex(shape.rule.max)); // a byte array, its rule's max its byte count
+		}
+		if (form == "usbId") {
+			return Value::makeScalar(std::format("0x{:04x}", pick(0, 0xFFFF)));
 		}
 		return Value::makeNumber(integer(shape.rule));
 	}

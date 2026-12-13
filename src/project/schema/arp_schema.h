@@ -65,7 +65,7 @@ inline std::expected<void, sch::LoadError::Kind> read_sync_type(void* member, co
 		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
 	}
 	if (!std::ranges::contains(rule.words, std::string_view{*word})) {
-		context.note(sch::LoadNote::Kind::UNKNOWN_WORD);
+		context.note(sch::LoadNote::Kind::UnknownWord);
 		return {};
 	}
 	uint8_t type = 0;

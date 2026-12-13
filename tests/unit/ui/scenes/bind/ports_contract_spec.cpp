@@ -554,8 +554,9 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		const std::optional<deluge::project::MidiDeviceRef> hosted = p.midi->reference(deluge::midi::DeviceId{40});
 		expect(hosted.has_value()).to_be_true();
 		if (hosted) {
-			expect(hosted->port).to_equal(deluge::project::MidiDeviceRef::Port::HOSTED);
-			expect(hosted->name).to_equal(std::string{"Hosted"});
+			expect(deluge::project::kind_of(*hosted)).to_equal(deluge::project::MidiDeviceKind::UsbDownstream);
+			const auto* downstream = std::get_if<deluge::project::MidiUsbDownstream>(&*hosted);
+			expect(downstream != nullptr ? downstream->name : std::string{}).to_equal(std::string{"Hosted"});
 		}
 		expect(contract::connected_devices_have_references(*p.midi)).to_be_true();
 		// A listed device with no reference fails the case.

@@ -37,10 +37,10 @@ describe arrangement_codec("the arrangement", ${
 		Arrangement a;
 		MappingTable m;
 		a.sections[0].num_repetitions = 3;
-		m.learn(launch(1, 2, 60, MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}));
-		m.learn(launch(2, 16, 61, MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_3}));
-		m.learn(launch(3, 20, 62, MidiDeviceRef{.port = MidiDeviceRef::Port::HOSTED, .name = "Key \"bed\" \\ 2",
-		                                        .vendor_id = 0x00A1, .product_id = 0x0B02}));
+		m.learn(launch(1, 2, 60, MidiDeviceRef{deluge::project::MidiDin{}}));
+		m.learn(launch(2, 16, 61, MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 3}}));
+		m.learn(launch(3, 20, 62, MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Key \"bed\" \\ 2",
+		                                        .vendor_id = 0x00A1, .product_id = 0x0B02}}));
 		m.learn(launch(4, 5, 7, std::nullopt));
 		a.session_macros[0] = {.kind = SessionMacroKind::CLIP_LAUNCH, .clip_id = 11};
 		a.session_macros[1] = {.kind = SessionMacroKind::OUTPUT_CYCLE, .output_id = 4};
@@ -85,9 +85,10 @@ describe arrangement_codec("the arrangement", ${
 			Arrangement a;
 			MappingTable m;
 			(void)decode(song, a, m);
-			expect(m.find(SectionLaunchTarget{0})->source.device->port).to_equal(MidiDeviceRef::Port::UPSTREAM_USB_2);
-			const MidiDeviceRef& hosted = *m.find(SectionLaunchTarget{1})->source.device;
-			expect(hosted.port).to_equal(MidiDeviceRef::Port::HOSTED);
+			expect(*m.find(SectionLaunchTarget{0})->source.device).to_equal(MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}});
+			const MidiDeviceRef& device = *m.find(SectionLaunchTarget{1})->source.device;
+			expect(deluge::project::kind_of(device)).to_equal(deluge::project::MidiDeviceKind::UsbDownstream);
+			const auto hosted = std::get<deluge::project::MidiUsbDownstream>(device);
 			expect(hosted.name).to_equal(std::string("Pads"));
 			expect(static_cast<int>(hosted.vendor_id)).to_equal(0x09E8);
 			expect(static_cast<int>(hosted.product_id)).to_equal(0x0028);

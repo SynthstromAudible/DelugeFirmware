@@ -126,7 +126,7 @@ describe mapping_table("the song's mapping table", ${
 	it("compares a learned knob's device exactly, leaving how MIDI is heard to relearn's caller", _ {
 		MappingTable table;
 		MidiCommand other = cc(1, 5);
-		other.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_1};
+		other.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}};
 		table.learn(knob(cc(1, 5), out_param(1, 2)));
 		table.learn(knob(other, out_param(1, 2)));
 		expect(table.entries().size()).to_equal(size_t{2});
@@ -135,9 +135,9 @@ describe mapping_table("the song's mapping table", ${
 	it("relearns a knob from another device in its place", _ {
 		MappingTable table;
 		MidiCommand din = cc(1, 5);
-		din.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		din.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		MidiCommand usb = cc(1, 5);
-		usb.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_1};
+		usb.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}};
 		table.learn(knob(din, out_param(1, 2)));
 		table.learn(knob(cc(1, 6), out_param(1, 3)));
 		expect(table.relearn(din, knob(usb, out_param(1, 2))).relative).to_be_true();
@@ -149,7 +149,7 @@ describe mapping_table("the song's mapping table", ${
 	it("drops a later knob a relearn makes equal to the relearned one, keeping the earlier place", _ {
 		MappingTable table;
 		MidiCommand din = cc(1, 5);
-		din.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		din.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		table.learn(knob(cc(1, 5), out_param(1, 2)));
 		table.learn(knob(cc(1, 6), out_param(1, 3)));
 		table.learn(knob(din, out_param(1, 2)));
@@ -162,7 +162,7 @@ describe mapping_table("the song's mapping table", ${
 	it("drops a relearned knob made equal to an earlier one, keeping the earlier place", _ {
 		MappingTable table;
 		MidiCommand din = cc(1, 5);
-		din.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		din.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		Mapping earlier = knob(din, out_param(1, 2));
 		table.learn(earlier);
 		table.set_relative(0, false); // an absolute controller's, as a CC showed it to be
@@ -375,7 +375,7 @@ describe mapping_table("the song's mapping table", ${
 		expect(trip.count).to_equal(size_t{1});
 		expect(trip.same).to_be_true();
 		const Mapping& m = trip.first;
-		expect(m.source.device->port).to_equal(MidiDeviceRef::Port::DIN);
+		expect(*m.source.device).to_equal(MidiDeviceRef{deluge::project::MidiDin{}});
 		expect(m.relative).to_be_false();
 		expect(m.target).to_equal(MappingTarget{
 		    OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, 5},
@@ -416,7 +416,7 @@ describe mapping_table("the song's mapping table", ${
 		expect(trip.count).to_equal(size_t{1});
 		expect(trip.same).to_be_true();
 		const Mapping& m = trip.first;
-		expect(m.source.device->port).to_equal(MidiDeviceRef::Port::UPSTREAM_USB_1);
+		expect(*m.source.device).to_equal(MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}});
 		expect(m.target).to_equal(MappingTarget{LaneInputTarget{9}});
 	});
 
@@ -429,8 +429,8 @@ describe mapping_table("the song's mapping table", ${
 		const Mapping& m = trip.first;
 		expect(static_cast<int>(m.source.channel_or_zone)).to_equal(4);
 		expect(m.source.note_or_cc).to_equal(MidiCommand::kNone);
-		expect(m.source.device->name).to_equal(std::string("Keys"));
-		expect(static_cast<int>(m.source.device->vendor_id)).to_equal(0x1234);
+		expect(*m.source.device)
+		    .to_equal(MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Keys", .vendor_id = 0x1234, .product_id = 1}});
 		expect(m.target).to_equal(MappingTarget{TrackInputTarget{2}});
 	});
 

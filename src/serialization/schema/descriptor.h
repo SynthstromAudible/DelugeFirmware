@@ -129,11 +129,15 @@ struct RecordShape {
 struct OptionalShape {
 	const OptionalOps* ops{nullptr};
 	const FieldDesc* value{nullptr}; ///< the held value's field, keyless, whose access is the value itself
+	/// A value naming, anywhere in it, a kind no alternative has reads as none, noted; else the document is refused.
+	bool skips_unknown_kinds{false};
 };
 struct ListShape {
 	const ListOps* ops{nullptr};
 	const FieldDesc* element{nullptr}; ///< an item's field, keyless, whose access is the item itself
 	std::string_view id_key;           ///< the key of the item field each item's is unique in; empty for none
+	/// An item naming, anywhere in it, a kind no alternative has is dropped, noted; else the document is refused.
+	bool skips_unknown_kinds{false};
 };
 struct VariantShape {
 	const VariantDesc* variant{nullptr};

@@ -26,13 +26,13 @@ inline constexpr std::array kSongFields{
     sch::plugin<&SongDocument::master_effects>("masterEffects", kMasterChainOps),
     kOutputsField,
     kClipsField,
-    sch::list_with("mappings", sch::kMemberAccess<&SongDocument::mappings>, kMappingListOps, kMappingItem),
+    mapping_list<&SongDocument::mappings>(),
 };
 static_assert(sch::keys_unique(kSongFields));
 
 inline constexpr std::array kPresetFields{
     sch::list_with("outputs", sch::kSelf, OutputList<PresetDocument, 1>::kOps, kOutputItem, "id"),
-    sch::list_with("mappings", sch::kMemberAccess<&PresetDocument::mappings>, kMappingListOps, kMappingItem),
+    mapping_list<&PresetDocument::mappings>(),
 };
 
 } // namespace song_detail

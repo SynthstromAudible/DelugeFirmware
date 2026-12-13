@@ -36,10 +36,9 @@ template <typename R>
 	const auto noted = [&](const LoadReport& report, bool first) -> std::expected<void, std::string> {
 		for (const LoadNote& note : report.notes) {
 			using enum LoadNote::Kind;
-			const bool allowed =
-			    (mode.unknown_keys && (note.kind == UNKNOWN_KEY_KEPT || note.kind == UNKNOWN_KEY_DROPPED))
-			    || (mode.plugin_kept && note.kind == PLUGIN_STATE_KEPT)
-			    || (first && mode.out_of_range && (note.kind == CLAMPED || note.kind == UNKNOWN_WORD));
+			const bool allowed = (mode.unknown_keys && (note.kind == UnknownKeyKept || note.kind == UnknownKeyDropped))
+			                     || (mode.plugin_kept && note.kind == PluginStateKept)
+			                     || (first && mode.out_of_range && (note.kind == Clamped || note.kind == UnknownWord));
 			if (!allowed) {
 				return std::unexpected("noted something at " + note.path + " in " + write_json(document));
 			}

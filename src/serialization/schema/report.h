@@ -12,14 +12,15 @@ namespace deluge::serialization::schema {
 /// @brief One thing a decode did that the document did not say, at a path such as `outputs/3/arp/numOctaves`.
 struct LoadNote {
 	enum class Kind : uint8_t {
-		CLAMPED,                 ///< a value outside its field's range, stored at the nearest end of it
-		UNKNOWN_WORD,            ///< a word outside its field's list; the field keeps its value
-		UNKNOWN_KEY_KEPT,        ///< a key the schema does not know, kept and written back
-		UNKNOWN_KEY_DROPPED,     ///< a key a closed record does not know, dropped
-		PLUGIN_STATE_KEPT,       ///< a plugin node no registered plugin reads, kept and written back
-		PLUGIN_VERSION_DIFFERS,  ///< a plugin node of another version than its plugin writes, read as it is
-		SCHEMA_REVISION_DIFFERS, ///< a document of another schema revision, read best-effort
-		TOO_MANY_ITEMS,          ///< an item past the end of a fixed-size list, dropped
+		Clamped,               ///< a value outside its field's range, stored at the nearest end of it
+		UnknownWord,           ///< a word outside its field's list; the field keeps its value
+		UnknownKeyKept,        ///< a key the schema does not know, kept and written back
+		UnknownKeyDropped,     ///< a key a closed record does not know, dropped
+		PluginStateKept,       ///< a plugin node no registered plugin reads, kept and written back
+		PluginVersionDiffers,  ///< a plugin node of another version than its plugin writes, read as it is
+		SchemaRevisionDiffers, ///< a document of another schema revision, read best-effort
+		TooManyItems,          ///< an item past the end of a fixed-size list, dropped
+		UnknownKindDropped,    ///< an item or optional value naming a kind no alternative has, dropped
 	};
 	Kind kind;
 	std::string path;

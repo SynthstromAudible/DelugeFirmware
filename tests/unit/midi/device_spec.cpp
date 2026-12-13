@@ -46,8 +46,8 @@ using namespace deluge::midi;
 namespace {
 
 /// An endpoint for specs whose hosted device's identity does not matter.
-Endpoint g_endpoint{EndpointKind::Hosted, "x", 1, 2};
-Endpoint g_computer{EndpointKind::Computer, "Computer", 0, 0};
+Endpoint g_endpoint{EndpointKind::UsbDownstream, "x", 1, 2};
+Endpoint g_computer{EndpointKind::UsbUpstream, "Computer", 0, 0};
 
 /// @p endpoint with a device made for each of @p count ports, named.
 std::vector<Device> ports_of(Endpoint& endpoint, uint8_t count) {
@@ -89,12 +89,16 @@ describe device("device", $ {
 
 		expect(Device::din(true).settings().thru).to_equal(true);
 		expect(Device::din(true).kind()).to_equal(DeviceKind::Din);
+		// The kinds name the direction from the Deluge, as USB hubs say it
+		expect(Device::upstream(g_computer, UpstreamPort::Sysex, false).kind()).to_equal(DeviceKind::UsbUpstream);
+		expect(Device::hosted(g_endpoint, 0, false).kind()).to_equal(DeviceKind::UsbDownstream);
+		expect(g_computer.kind()).to_equal(EndpointKind::UsbUpstream);
 
-		Endpoint lumi_keys{EndpointKind::Hosted, "Lumi", 0x2af4, 0xe00};
+		Endpoint lumi_keys{EndpointKind::UsbDownstream, "Lumi", 0x2af4, 0xe00};
 		Device lumi = Device::hosted(lumi_keys, 0, false);
 		lumi_keys.set_port(0, &lumi);
 		refresh_port_names(lumi_keys);
-		expect(lumi.kind()).to_equal(DeviceKind::Hosted);
+		expect(lumi.kind()).to_equal(DeviceKind::UsbDownstream);
 		expect(lumi.endpoint()).to_equal(static_cast<const Endpoint*>(&lumi_keys));
 		expect(int{lumi.port()}).to_equal(0);
 		expect(lumi.vendor_id()).to_equal(uint16_t{0x2af4});
@@ -162,20 +166,20 @@ describe device("device", $ {
 	});
 
 	it("names a one-port endpoint's device by the endpoint", _ {
-		Endpoint keys{EndpointKind::Hosted, "Keys", 1, 2};
+		Endpoint keys{EndpointKind::UsbDownstream, "Keys", 1, 2};
 		const std::vector<Device> ports = ports_of(keys, 1);
 		expect(ports[0].name()).to_equal(std::string{"Keys"});
 	});
 
 	it("numbers a many-port endpoint's devices without jack names", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(ports[0].name()).to_equal(std::string{"SQ-1 1"});
 		expect(ports[1].name()).to_equal(std::string{"SQ-1 2"});
 	});
 
 	it("uses distinct jack names, prefixed with the endpoint's unless they start with it", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::array<std::string_view, 2> jacks{"sq-1 MIDI", "Sync"};
 		sq1.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(sq1, 2);
@@ -184,7 +188,7 @@ describe device("device", $ {
 	});
 
 	it("keeps the jack names of the ports a device reports when a saved reference adds a port past them", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
 		sq1.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(sq1, 3); // port 3 named by a song, not on the device
@@ -194,10 +198,10 @@ describe device("device", $ {
 	});
 
 	it("names the ports of an endpoint with no name by their jacks or numbers alone", _ {
-		Endpoint unnamed{EndpointKind::Hosted, "", 1, 2};
+		Endpoint unnamed{EndpointKind::UsbDownstream, "", 1, 2};
 		const std::vector<Device> numbered = ports_of(unnamed, 2);
 		expect(numbered[1].name()).to_equal(std::string{"2"});
-		Endpoint jacked{EndpointKind::Hosted, "", 1, 3};
+		Endpoint jacked{EndpointKind::UsbDownstream, "", 1, 3};
 		const std::array<std::string_view, 2> jacks{"MIDI", "Sync"};
 		jacked.set_jack_names(jacks);
 		const std::vector<Device> named = ports_of(jacked, 2);
@@ -205,7 +209,7 @@ describe device("device", $ {
 	});
 
 	it("numbers ports when jack names repeat or are empty", _ {
-		Endpoint box{EndpointKind::Hosted, "Box", 1, 2};
+		Endpoint box{EndpointKind::UsbDownstream, "Box", 1, 2};
 		const std::array<std::string_view, 3> jacks{"MIDI", "MIDI", ""};
 		box.set_jack_names(jacks);
 		const std::vector<Device> ports = ports_of(box, 3);
@@ -214,8 +218,8 @@ describe device("device", $ {
 	});
 
 	it("knows sibling ports of one endpoint only", _ {
-		Endpoint a{EndpointKind::Hosted, "Twin", 1, 2};
-		Endpoint b{EndpointKind::Hosted, "Twin", 1, 2};
+		Endpoint a{EndpointKind::UsbDownstream, "Twin", 1, 2};
+		Endpoint b{EndpointKind::UsbDownstream, "Twin", 1, 2};
 		const std::vector<Device> as = ports_of(a, 2);
 		const std::vector<Device> bs = ports_of(b, 1);
 		expect(same_endpoint(as[0], as[1])).to_equal(true);
@@ -224,22 +228,22 @@ describe device("device", $ {
 	});
 
 	it("matches_input_port_bound_hears_its_port_only", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(matches_input(&ports[0], false, ports[0])).to_equal(true);
 		expect(matches_input(&ports[0], false, ports[1])).to_equal(false);
 	});
 
 	it("matches_input_any_port_hears_siblings", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 2);
 		expect(matches_input(&ports[0], true, ports[1])).to_equal(true);
 		expect(matches_input(&ports[1], true, ports[0])).to_equal(true);
 	});
 
 	it("matches_input_any_port_not_other_endpoints", _ {
-		Endpoint a{EndpointKind::Hosted, "Twin", 1, 2};
-		Endpoint b{EndpointKind::Hosted, "Other", 1, 3};
+		Endpoint a{EndpointKind::UsbDownstream, "Twin", 1, 2};
+		Endpoint b{EndpointKind::UsbDownstream, "Other", 1, 3};
 		const std::vector<Device> as = ports_of(a, 1);
 		const std::vector<Device> bs = ports_of(b, 1);
 		Device din = Device::din(false);
@@ -248,14 +252,14 @@ describe device("device", $ {
 	});
 
 	it("matches_input_unbound_hears_all", _ {
-		Endpoint sq1{EndpointKind::Hosted, "SQ-1", 1, 2};
+		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 1);
 		expect(matches_input(nullptr, false, ports[0])).to_equal(true);
 		expect(matches_input(nullptr, true, Device::din(false))).to_equal(true);
 	});
 
 	it("gives a port its endpoint's policy for that port", _ {
-		Endpoint e{EndpointKind::Hosted, "X", 1, 2};
+		Endpoint e{EndpointKind::UsbDownstream, "X", 1, 2};
 		e.set_policy(1, {.sends = Sends::RepliesOnly, .hears = Hears::SysexOnly});
 		const Device second = Device::hosted(e, 1, false);
 		const Device first = Device::hosted(e, 0, false);
@@ -264,7 +268,7 @@ describe device("device", $ {
 	});
 
 	it("sets one policy on every port", _ {
-		Endpoint e{EndpointKind::Hosted, "X", 1, 2};
+		Endpoint e{EndpointKind::UsbDownstream, "X", 1, 2};
 		e.set_policies({.sends = Sends::Nothing});
 		expect(e.policy(0)).to_equal(PortPolicy{.sends = Sends::Nothing, .hears = Hears::Everything});
 		expect(e.policy(15)).to_equal(PortPolicy{.sends = Sends::Nothing, .hears = Hears::Everything});
@@ -275,7 +279,7 @@ describe device("device", $ {
 	});
 
 	it("leaves a computer endpoint's ports their own names", _ {
-		Endpoint computer{EndpointKind::Computer, "Computer", 0, 0};
+		Endpoint computer{EndpointKind::UsbUpstream, "Computer", 0, 0};
 		const std::array<std::string_view, 2> jacks{"Deluge MIDI", "Deluge MPE"};
 		computer.set_jack_names(jacks);
 		Device port = Device::hosted(computer, 1, false);

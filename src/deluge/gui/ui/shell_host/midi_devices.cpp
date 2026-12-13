@@ -141,7 +141,7 @@ public:
 				                      settings.zones[dir].upper_last_member);
 			};
 			set(cable->group()); // the saved zones
-			if (cable->kind() == deluge::midi::DeviceKind::Hosted) {
+			if (cable->kind() == deluge::midi::DeviceKind::UsbDownstream) {
 				MIDIDeviceManager::forEachConnectedGroup(*cable, set); // and each connected unit's
 			}
 		}

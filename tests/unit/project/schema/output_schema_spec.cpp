@@ -111,7 +111,7 @@ describe output_schema("the outputs' schema", ${
 		                   "state": {"version": 3, "tickMagnitude": 1, "entries": {"wobble": 9}}}}]})"), &clean);
 		expect(back).to_have_value();
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
-		    {sch::LoadNote::Kind::PLUGIN_STATE_KEPT, "outputs/0/instrument/state"}});
+		    {sch::LoadNote::Kind::PluginStateKept, "outputs/0/instrument/state"}});
 		const Value again = sch::encode(kOutputsOnly, back->value, &clean);
 		const Value& state = *again.find("outputs")->items()[0].find("instrument")->find("state");
 		expect(state.find("entries")->find("wobble")->str()).to_equal(std::string{"9"});
