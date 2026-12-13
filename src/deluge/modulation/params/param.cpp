@@ -255,13 +255,13 @@ char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modCo
 		           == dsp::filter::FilterFamily::HP_LADDER) {
 			return "HPF FM";
 		}
-		// The lowpass gate: resonance is its cell's speed, morph its mode (filter, combo, VCA)
+		// The lowpass gate: resonance is its cell's speed, morph how much of the level it sets (VCA)
 		if (modControllable->lpfMode == FilterMode::LPG) {
 			if (type == LOCAL_LPF_RESONANCE) {
 				return "LPG Speed";
 			}
 			if (type == LOCAL_LPF_MORPH) {
-				return "LPG Combo";
+				return "LPG VCA";
 			}
 		}
 	}
@@ -446,7 +446,7 @@ char const* getParamDisplayName(Kind kind, int32_t p, ModControllableAudio* modC
 				return l10n::get(STRING_FOR_LPG_SPEED);
 			}
 			if (p == LOCAL_LPF_MORPH) {
-				return l10n::get(STRING_FOR_LPG_COMBO);
+				return l10n::get(STRING_FOR_LPG_VCA);
 			}
 		}
 

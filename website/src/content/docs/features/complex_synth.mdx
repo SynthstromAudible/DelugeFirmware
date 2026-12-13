@@ -2,7 +2,7 @@
 title: Complex Synth Mode
 ---
 
-import { Badge } from "@astrojs/starlight/components"
+import {Badge} from "@astrojs/starlight/components"
 
 <Badge text="c1.4 Feature" variant="tip" />
 
@@ -66,12 +66,13 @@ gets quieter, and the cell is quick to light and slow to go dark.
 
 - `LPF > FREQUENCY` is the brightness with the cell fully lit (volume at its default, a velocity of 64): harder notes
   are brighter. In this mode it runs from about 23 Hz to 16 kHz.
-- `LPF > SPEED` (the resonance) is how quickly the cell goes dark: from almost at once at 0 to a couple of seconds at 50.
-- `LPF > COMBO` (the morph) is how much the cell sets the level as well as the cutoff: the cutoff only at 0, nearly all
-  of the level at 50, with some filtering always left.
+- `LPF > SPEED` (the resonance) is how quickly the cell goes dark and how steeply the cutoff closes as it does. It's quick
+  and steep at 0 (a 50 ms time constant), slow and gentle at 50 (500 ms).
+- `LPF > VCA` (the morph) is how much of the level the cell sets as well as the cutoff. At 0 the gate is a
+  filter only, at 50 it works like a real LPG. At high values the lpg can keep ringing after the envelope is closed.
 
-Try envelope 1 with attack, decay and sustain at 0 and some release (a strike), `SPEED` at 40 and `COMBO` at 25. Any
-other low-pass mode can be chosen as usual.
+Try envelope 1 with attack, decay and sustain at 0, `SPEED` at 40 and `VCA` at 50. The note rings out as the cell goes dark,
+longer the higher `SPEED` is. Any other low-pass mode can be chosen as usual.
 
 ## Oscillators
 

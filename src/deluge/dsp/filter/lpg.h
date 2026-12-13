@@ -31,7 +31,7 @@ namespace deluge::dsp::filter {
 ///   darker. In this mode the knob covers ~23 Hz to 16 kHz (lpg::compressFrequency()).
 /// - Resonance ("Speed"): the cell's speed, from fast (0) to slow (the top), and with it how steeply the cutoff
 ///   follows the cell. There is no resonance.
-/// - Morph ("Combo"): how much of the level the cell sets, from none (0, a filter only) to all (a full gate).
+/// - Morph ("VCA"): how much of the level the cell sets, from none (0, a filter only) to all (a full gate).
 ///
 /// Unlike the other filters it never runs as a pass of FilterSet's: a voice's output loop runs it (Voice::render),
 /// stepping the cell once a render (control()), then taking the block's coefficient ramp (begin()) and handing the

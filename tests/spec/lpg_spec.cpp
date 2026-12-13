@@ -9,7 +9,7 @@
 #include <vector>
 
 // The vactrol lowpass gate (dsp/filter/lpg_kernel.h): a lowpass of the right shape, the knob mappings, the cell's
-// dynamics and steepness, the combo knob, the ring-out, and the output loops (the same to the bit as the stages and the
+// dynamics and steepness, the VCA knob, the ring-out, and the output loops (the same to the bit as the stages and the
 // VCA one after the other, stereo as mono per channel, no wraparound at full scale). Its mappings are tuned by ear, so
 // the checks are loose.
 
@@ -142,7 +142,7 @@ describe lpg(
 	        });
 
 	    it(
-	        "hands the level to the cell across the combo knob, smoothly and all of it at the top", _ {
+	        "hands the level to the cell across the VCA knob, smoothly and all of it at the top", _ {
 		        const kernel::Mode bottom = kernel::Mode::fromKnob(0);
 		        const kernel::Mode top = kernel::Mode::fromKnob(kernel::kOne);
 		        for (float cell : {0.f, 0.3f, 1.f, 4.f}) {
@@ -167,10 +167,10 @@ describe lpg(
 
 	    it(
 	        "rings out after envelope 1 only while it sets the level, until it's dark or cut short", _ {
-		        auto gate = [](q31_t speed, q31_t combo) {
+		        auto gate = [](q31_t speed, q31_t vca) {
 			        deluge::dsp::filter::LpgFilter filter;
 			        filter.resetFilter();
-			        filter.setConfig(2000000, speed >> 2, FilterMode::LPG, combo, 1 << 27);
+			        filter.setConfig(2000000, speed >> 2, FilterMode::LPG, vca, 1 << 27);
 			        return filter;
 		        };
 		        // lit, then the light goes out (envelope 1 has ended): count the renders it rings for

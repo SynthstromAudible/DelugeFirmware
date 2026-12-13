@@ -93,7 +93,7 @@ struct Speed {
 	return (std::abs(next - light) < 1e-6f) ? light : next;
 }
 
-/// Morph (combo) sets how much of the level the cell takes over from the plain VCA: none at 0 (a filter only), all of
+/// Morph ("VCA") sets how much of the level the cell takes over from the plain VCA: none at 0 (a filter only), all of
 /// it at the top (a full lowpass gate). The cutoff follows the cell the same way throughout.
 /// - levelMix: the cell's share of the level, 1 - (1 - m)^2.
 struct Mode {
