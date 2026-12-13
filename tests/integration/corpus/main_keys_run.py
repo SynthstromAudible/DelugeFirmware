@@ -7,6 +7,11 @@ again (the two saves must match: the driver's fixed point), and this runner chec
 key at its element with main's text, as many times as the fixture holds it and no more (a port that starts writing a
 key while its row is still listed would write it twice).
 
+Gate main-keys:
+    the keys are the rows of src/project/main_keys.h; a song comes back as next's legacy-form JSON (a sound's
+    defaultParams only in a preset, as next writes no instrument defaultParams in a song), a preset as XML over main's
+    file with each kept scalar an attribute of its element
+
 Usage:
     ./dbt test main-keys
     python3 tests/integration/corpus/main_keys_run.py [--binary PATH] [--dump DIR]
@@ -73,8 +78,35 @@ KEYS_CHECKED_WHOLE = {
     "saturation",
 }
 
+SYNTH = [
+    ("sound", "mode", "va", 1),
+    ("sound", "lpfMode", "LPG", 1),
+    ("sound", "modFXType", "trio", 1),
+    ("sound", "distortionMode", "1", 1),
+    ("osc1", "loopMode", "4", 1),
+    ("osc1", "loopCrossfadeMs", "200", 1),
+    ("sampleRange", "velocityRangeMin", "2", 1),
+    ("sampleRange", "velocityRangeMax", "64", 1),
+    ("sampleRange", "variantVolume", "40", 1),
+    ("sampleRange", "variantVolume", "30", 1),
+    ("sampleRange", "rrMode", "2", 1),
+    ("sampleRange", "roundRobinAlternates", ELEMENT, 1),
+    ("alternate", "velocityRangeMin", "65", 1),
+    ("defaultParams", "saturation", "0x20000000", 1),
+]
+KIT = [
+    ("kit", "modFXType", "trio", 1),
+    ("kit", "distortionMode", "1", 1),
+    ("sound", "chokeGroup", "3", 1),
+    ("defaultParams", "saturation", "0x30000000", 1),
+]
+# Main writes these as child elements; every other kept key of a preset comes back as an attribute of its element.
+ELEMENT_KEYS = {"rrMode", "roundRobinAlternates"}
+
 CASES = [
     ("SONG_MAIN_KEYS.XML", "song", None, SONG),
+    ("SYNTH_MAIN_KEYS.XML", "preset", "SYNTH", SYNTH),
+    ("KIT_MAIN_KEYS.XML", "preset", "KIT", KIT),
 ]
 
 
@@ -97,19 +129,22 @@ def walk_json(name, node, out):
                 out.append((name, key, str(value)))
 
 
-def walk_xml(element, out):
-    """(element, key, text) for every attribute and child of an XML element tree; a text-only child is a scalar."""
+def walk_xml(element, out, attributes=None):
+    """(element, key, text) for every attribute and child of an XML element tree; a text-only child is a scalar. Each
+    attribute's (element, key) also goes in `attributes` when given."""
     for key, value in element.attrib.items():
         out.append((element.tag, key, value))
+        if attributes is not None:
+            attributes.add((element.tag, key))
     for child in element:
         if not child.attrib and len(child) == 0:
             out.append((element.tag, child.tag, (child.text or "").strip()))
         else:
             out.append((element.tag, child.tag, ELEMENT))
-            walk_xml(child, out)
+            walk_xml(child, out, attributes)
 
 
-def members_of(saved: bytes):
+def members_of(saved: bytes, attributes=None):
     out = []
     text = saved.decode("utf-8", errors="replace").lstrip()
     if text.startswith("{"):
@@ -122,13 +157,15 @@ def members_of(saved: bytes):
                 text.split("?>", 1)[-1] if text.startswith("<?xml") else text
             ),
             out,
+            attributes,
         )
     return out
 
 
 def check(case, saved: bytes) -> list[str]:
-    fixture, _, _, expected = case
-    members = members_of(saved)
+    fixture, kind, _, expected = case
+    attributes = set()
+    members = members_of(saved, attributes)
     seen = Counter(members)
     problems = []
     for element, key, text, count in expected:
@@ -147,20 +184,30 @@ def check(case, saved: bytes) -> list[str]:
             problems.append(
                 f"{fixture}: {element}@{key} written {written} time(s), expected {total}"
             )
+    if kind == "preset":
+        for element, key, text, count in expected:
+            if count and key not in ELEMENT_KEYS and (element, key) not in attributes:
+                problems.append(
+                    f"{fixture}: {element}@{key} is not written as an attribute"
+                )
     return problems
 
 
-def run_case(binary, case, timeout, dump):
+def run_case(binary, case, timeout, dump, wrapper=""):
     fixture, kind, preset_kind, _ = case
     path = os.path.join(FIXTURES, fixture)
     with tempfile.NamedTemporaryFile(suffix=".gen1", delete=False) as tf:
         out_path = tf.name
     try:
         if kind == "song":
-            r = driver.run(binary, "song_roundtrip", [path, out_path], timeout)
+            r = driver.run(binary, "song_roundtrip", [path, out_path], timeout, wrapper)
         else:
             r = driver.run(
-                binary, "preset_roundtrip", [path, preset_kind, out_path], timeout
+                binary,
+                "preset_roundtrip",
+                [path, preset_kind, out_path],
+                timeout,
+                wrapper,
             )
         saved = b""
         if os.path.exists(out_path):
@@ -183,10 +230,16 @@ def main() -> int:
     parser.add_argument("--binary", default=str(driver.default_binary()))
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--dump", help="keep each first save in this directory")
+    parser.add_argument(
+        "--wrapper", default="", help="run the driver under this (an emulator, say)"
+    )
+    parser.add_argument(
+        "--corpus", help="unused: the fixtures are committed, no corpus is read"
+    )
     args = parser.parse_args()
     problems = []
     for case in CASES:
-        found = run_case(args.binary, case, args.timeout, args.dump)
+        found = run_case(args.binary, case, args.timeout, args.dump, args.wrapper)
         print(("FAIL " if found else "ok   ") + case[0])
         problems += found
     for problem in problems:

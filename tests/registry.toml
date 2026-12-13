@@ -2102,6 +2102,17 @@ baseline = ["tests/golden/presets/fixtures.json"]
 runtime_s = 10
 
 [[harness]]
+name = "main-keys"
+template = "corpus"
+kind = "regression"
+gates = "a song or preset upstream main saved keeps every key next does not read yet through next's load and save, at its element, as main wrote it"
+areas = ["platform", "host-app", "storage", "model", "synth", "effects", "corpus-driver"]
+corpus_runner = "main_keys"
+tier = "pr"
+override = ["tier"]
+runtime_s = 2
+
+[[harness]]
 name = "serializer-check"
 template = "corpus"
 kind = "property"

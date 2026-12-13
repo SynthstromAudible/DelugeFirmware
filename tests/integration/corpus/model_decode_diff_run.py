@@ -45,7 +45,13 @@ def main(argv=None):
     # Each case: the file, its driver arguments, and what its exit must be.
     cases = [(song, [song], LOAD) for song in driver.find_songs(SYNTHETIC)]
     cases += [(song, [song], REFUSE) for song in driver.find_songs(LEGACY)]
-    cases += [(song, [song], LOAD) for song in driver.find_songs(MAIN_KEYS)]
+    for fixture in driver.find_songs(MAIN_KEYS):
+        name = os.path.basename(fixture)
+        if name.startswith("SONG_"):
+            cases.append((fixture, [fixture], LOAD))
+        else:  # SYNTH_… or KIT_…, a preset
+            kind = name.split("_", 1)[0]
+            cases.append((fixture, ["--preset", fixture, kind, "1"], LOAD))
     if os.path.isdir(args.corpus):
         cases += [(song, [song], EITHER) for song in driver.find_songs(args.corpus)]
         beside = os.path.dirname(os.path.normpath(args.corpus))
