@@ -154,8 +154,17 @@ protected:
 	}
 	[[nodiscard]] int32_t* renderValues() const { return renderValues_; }
 	[[nodiscard]] uint32_t* renderVersionStorage() const { return &renderVersion_; }
-	// The step array, allocated on first use. Null if that failed, which isn't retried, so playback doesn't search
-	// for memory on every tick.
+	// The step array, for rendering, which reads only this and so never allocates. It's allocated, once, through
+	// prepareRampSteps() as the collection first has automation: ParamSet::paramHasAutomationNow() (an edit, recording,
+	// paste, undo or load), PatchCableSet::setupPatching() and PatchCableSet::notifyParamValueModified() for an
+	// automated route, and beenCloned() for a copy with automation, which makes its own.
+	// It's null if the collection has no automation yet, if allocating it failed (not retried), or if some path marked
+	// a parameter automated without those hooks. A null array changes no value: each tick then advances a ramp from
+	// its curve (AutoParam::tickSamples()) instead of adding the step the collection holds, which is only slightly
+	// slower.
+	[[nodiscard]] int32_t* allocatedRampSteps() const { return rampSteps_; }
+	// The step array, allocating it if the collection hasn't one yet: only prepareRampSteps() uses this. Null if that
+	// failed, which isn't retried.
 	int32_t* rampSteps(int32_t count) {
 		return (rampSteps_ != nullptr || rampStepsFailed_) ? rampSteps_ : allocateRampSteps(count);
 	}

@@ -860,14 +860,11 @@ void PatchCableSet::tickSamples(int32_t numSamples, ModelStackWithParamCollectio
 	// Ramps held in parameters were started against the baselines of the last tick.
 	uint32_t baseline_epoch = parameter_baseline_epoch;
 	bool baselines_unchanged = tickedBaselineEpoch_ == baseline_epoch;
-	// Only a collection with an interpolating parameter reads the step array, which gaining automation allocated.
-	int32_t* ramps = nullptr;
+	// Never allocates; may be null, which plays ramps from their curves, slightly slower (see allocatedRampSteps()).
+	int32_t* ramps = allocatedRampSteps();
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
 
-	if (ramps == nullptr) {
-		ramps = rampSteps(kMaxNumPatchCables);
-	}
 	AutoParam* param = &patchCables[c].param;
 	int32_t paramId = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
 
