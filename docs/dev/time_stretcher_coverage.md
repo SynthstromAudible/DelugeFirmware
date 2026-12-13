@@ -4,19 +4,19 @@ How far the goldens reach the rewritten time stretcher, its read head, and their
 branch side they do not reach is not reached; and what pins its behaviour instead. The rewrite is
 [time_stretcher_design.md](time_stretcher_design.md)'s; this is its step 8's measure.
 
-**What was run.** `scripts/tasks/stretcher_coverage.sh` builds `golden_vt_render` with clang source coverage and runs,
+**What was run.** `scripts/tasks/source_coverage.sh stretcher` builds `golden_vt_render` with clang source coverage and runs,
 through the gates' own checks, golden-synth (487 cases) and the 66 render-song gates whose output is compared with
 `tests/golden/render/songs.json`. Only recorded renders count: a song gate's dry-twin and unswitched renders, and gates
 that keep no audio record (streaming-margin, arrangement-take), are left out, as is render-song-corpus, whose record
-predates the design note's decision 6. The functions measured are the script's `SCOPE`
-(`scripts/tasks/stretcher_coverage.py`): every function of the stretcher's own files, of the time-stretch and
+predates the design note's decision 6. The functions measured are the profile's `SCOPE`
+(`scripts/tasks/coverage_profiles/stretcher.py`): every function of the stretcher's own files, of the time-stretch and
 sample-read components (`src/dsp/fixed/timestretch/`, `src/dsp/fixed/sample_read/`), of the stretch port and of the
 read lease; and in their users the functions that call into the stretcher or the read head, branch on whether a voice
 has a stretcher, or keep the hop budget and the culling bypass a hop sets.
 
 **Measured before the read's NEON data plane** (2026-11-24): the scope now also holds `stage.{h,cpp}`, `gather.h`,
 `quad_mix.h` and `native_quads.h`, and the read head's sinc and native kernels moved into them, so the totals and the
-read head's rows below are the scalar kernels' until `scripts/tasks/stretcher_coverage.sh` is run again. The data plane
+read head's rows below are the scalar kernels' until `scripts/tasks/source_coverage.sh stretcher` is run again. The data plane
 is held to the scalar kernels word for word by `read_head_oracle_spec`.
 
 **Result.** 1,295 of the 1,650 branch sides are taken; the 355 untaken are listed below by file and function. A side is
