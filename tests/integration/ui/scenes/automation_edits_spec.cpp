@@ -35,6 +35,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "project/interpolation.h"
@@ -60,10 +61,12 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -199,6 +202,13 @@ project::ParamAddress lpf() {
 	    owner.plugin == project::OwnerPlugin::INSTRUMENT
 	        ? deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]
 	        : deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
+	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
+}
+
+/// @brief The song's own low-pass filter lane, which the arrangement's editor shows.
+project::ParamAddress song_lpf() {
+	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
+	const std::optional<project::ParamTarget> target = deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
 	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
 }
 
@@ -507,6 +517,40 @@ void put_clip_value(const project::ParamAddress& address, int64_t value) {
 	}
 }
 
+/// @brief Both gold knobs' rings, lower then upper.
+std::pair<int, int> rings() {
+	return {static_cast<int>(indicator_leds::knobIndicatorLevels[0]),
+	        static_cast<int>(indicator_leds::knobIndicatorLevels[1])};
+}
+
+/// @brief The rings a knob position @p knob shows, both of them: its level is the position plus 64.
+std::pair<int, int> rings_at(int32_t knob) {
+	return {knob + 64, knob + 64};
+}
+
+/// @brief @p lane drawn at row @p y on each of the window's columns, over a clip value of @p clip_value.
+void draw_flat(const project::ParamAddress& lane, int64_t clip_value, uint8_t y) {
+	put_clip_value(lane, clip_value);
+	bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+	const ClipColumns columns;
+	for (int32_t x = 0; x < static_cast<int32_t>(bind::kLaneColumns) && columns.pos(x) < columns.length; ++x) {
+		(void)edits.write_region(lane, columns.square(x), row_knob(y), project::Interpolation::step());
+	}
+}
+
+/// @brief The song played from where it stands for @p ms milliseconds, each millisecond's due ticks then a render
+///        block as the audio routine runs them, and a frame after.
+void play_for(RootRun& run, int ms) {
+	if (!playbackHandler.isEitherClockActive()) {
+		run.rig.play();
+	}
+	for (int at = 0; at < ms; ++at) {
+		deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
+		deluge::players::playBlock(*currentSong);
+	}
+	run.settle();
+}
+
 /// @brief The undo log's depth.
 int32_t undo_depth() {
 	return deluge::ui::test::note_edit::undo_steps();
@@ -606,6 +650,61 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 
 	// #5425's layered editing (automationModEncoderActionForUnselectedPad): with no pad held the encoders edit as a gold
 	// knob does, the clip value under the curve; the three no-pad cases legacy recorded wrote the knobs' region instead
+	// #5425's display rule (79a4fd966, 84bb5bf7f, issue #5460): stopped, with no pad held or selected and no knobs'
+	// region, the editor shows the clip value a gold knob's turn edits, not the value last played
+	context("the editor's value once the song stops", _ {
+		// The lane drawn at the bottom row over a clip value at its centre, played a while and stopped; the rings as
+		// the stop leaves them, and the clip value's
+		const auto stopped_rings = [](K kind, const std::function<void(RootRun&)>& before_stop) {
+			RootRun run{kind};
+			run.feed(editor());
+			run.settle();
+			const project::ParamAddress lane = kind == K::ARRANGEMENT ? song_lpf() : lpf();
+			draw_flat(lane, 0, 0);
+			const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+			const int32_t clip = facts.control_knob(lane).value_or(-999);
+			play_for(run, 200);
+			const std::pair<int, int> played = rings();
+			before_stop(run);
+			playbackHandler.endPlayback();
+			run.settle();
+			return std::tuple{played, rings(), rings_at(clip)};
+		};
+
+		it("StoppingPlaybackShowsTheClipValueAgain", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::SYNTH, [](RootRun&) {});
+			expect(played).to_equal(rings_at(row_knob(0)), "the value playing while the song plays");
+			expect(stopped).to_equal(clip);
+		});
+
+		it("the arrangement's editor shows the song lane's clip value when stopped", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::ARRANGEMENT, [](RootRun&) {});
+			expect(played).to_equal(rings_at(row_knob(0)), "the value playing while the song plays");
+			expect(stopped).to_equal(clip);
+		});
+
+		it("a held pad keeps its value shown when playback stops", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::SYNTH, [](RootRun& run) {
+				run.feed(Steps{}.down(2, 0));
+				run.settle();
+			});
+			expect(stopped).to_equal(rings_at(row_knob(0)));
+		});
+
+		it("ReturningFromTheClipViewShowsTheClipValue", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			draw_flat(lpf(), 0, 0);
+			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(lpf()).value_or(-999);
+			play_for(run, 200);
+			playbackHandler.endPlayback();
+			run.feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip));
+			run.settle();
+			expect(rings()).to_equal(rings_at(clip));
+		});
+	});
+
 	context("the editor's encoders with no pad held", _ {
 		// The lane's layers before and after a no-pad turn, and the undo steps it took
 		struct Turned {

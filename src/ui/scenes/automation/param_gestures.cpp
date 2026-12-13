@@ -225,9 +225,23 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
 		return;
 	}
-	if (const std::optional<int32_t> knob = f->shown_knob(editor->address)) {
+	if (const std::optional<int32_t> knob = displayed_knob(editor->address)) {
 		show_knobs(editor->address, *knob, false);
 	}
+}
+
+std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddress& address) const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return std::nullopt;
+	}
+	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	const services::NoteEditSession* s = session();
+	const ParamEditor* editor = param_editor();
+	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	const bool selected =
+	    pad_selection_mode_ && editor != nullptr && !std::holds_alternative<std::monostate>(editor->selection);
+	return !clocks && !held && !selected ? f->control_knob(address) : f->shown_knob(address);
 }
 
 // ---- the screen ----
@@ -249,7 +263,7 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 			}
 		}
 	}
-	if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+	if (const std::optional<int32_t> knob = displayed_knob(address)) {
 		return f->value_text(address, *knob, std::nullopt);
 	}
 	return {};

@@ -164,7 +164,7 @@ model 248
 lanes: [c0 p1 k24 n=3: 93/369098752 96/-369098752 120/369098752] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=53,53 | mode=p ctx=synth presses=1 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
 @ 14
 model 248
-lanes: [c0 p1 k24 n=3: 93/369098752 96/-369098752 120/369098752] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=53,53 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
+lanes: [c0 p1 k24 n=3: 93/369098752 96/-369098752 120/369098752] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=75,75 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
 @ 15
 model 248
 lanes: [c0 p1 k24 n=3: 93/335544320 96/-402653184 120/335544320] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=74,74 | mode=p ctx=synth presses=0 held=00 root=t ui=m interp=1 padsel=0 menu=1 leds=b5 b11 b1  menu_root=? depth=0
@@ -206,11 +206,11 @@ P1hex 128 48
 00000000000000000000000000000000
 000000000000001c7000000000000000
 00000000000000228800000000000000
-00000000000000029800000000000000
-000000000000000ca800000000000000
-0000000000000010c800000000000000
-00000000000000208800000000000000
-000000000000003e7000000000000000
+00000000000000028800000000000000
+000000000000000c7800000000000000
+00000000000000100800000000000000
+00000000000000201000000000000000
+000000000000003ee000000000000000
 00000000000000000000000000000000
 00000000000000000000000000000000
 00000000000000000000000000000000
@@ -231,4 +231,4 @@ pads 1008
 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff06 ff0000
 
 model 224
-lanes: [c0 p1 k24 n=3: 93/335544320 96/-402653184 120/335544320] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=52,52 | mode=p ctx=synth presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=1 leds=b4 b1 
+lanes: [c0 p1 k24 n=3: 93/335544320 96/-402653184 120/335544320] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=0 redo=0 last=- knobs=74,74 | mode=p ctx=synth presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=1 leds=b4 b1 
