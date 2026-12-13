@@ -1093,9 +1093,19 @@ describe layered_editing("Layered editing", ${
 			expect(turn(lpf, 0x31000000)).to_equal(true);
 			expect(std::pair{clip_value_of(song, lpf), edit_records_of_newest_step()})
 			    .to_equal(std::pair{std::optional<int64_t>{0x31000000}, std::size_t{1}});
+			// The count-in runs: a turn still edits the clip value, no take begun
 			Transport::record(clip);
+			const int32_t count_in = playbackHandler.ticksLeftInCountIn;
+			playbackHandler.ticksLeftInCountIn = 96;
+			expect(turn(lpf, 0x32000000)).to_equal(true);
+			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf).empty()})
+			    .to_equal(std::pair{std::optional<int64_t>{0x32000000}, true});
+			// The count-in ends: the next turn records into the take (what a take does to the clip value is the
+			// recording's, not layered editing's)
+			playbackHandler.ticksLeftInCountIn = 0;
 			expect(turn(lpf, 0x40000000)).to_equal(true);
 			deluge::modulation::commitRecording(song);
+			playbackHandler.ticksLeftInCountIn = count_in;
 			expect(offsets_of(song, lpf).empty()).to_equal(false);
 			clip.armedForRecording = false;
 			spec::make_current(nullptr);
