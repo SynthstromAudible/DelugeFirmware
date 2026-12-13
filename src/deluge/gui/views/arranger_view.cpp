@@ -1381,6 +1381,10 @@ void ArrangerView::cloneClipInstanceToWhite(Output* output, int32_t x, int32_t y
 				display->displayError(error);
 			}
 			else {
+				// Held, the white instance is the one the encoders and the release act on. The press has done all
+				// there is to do, so the release does nothing more, whatever the last press left (editPadAction()).
+				pressedClipInstanceIndex = i;
+				actionOnDepress = false;
 				recordEditPadPress(output, clipInstance, x, y, xScroll);
 				uiNeedsRendering(this, 1 << y, 0);
 			}
