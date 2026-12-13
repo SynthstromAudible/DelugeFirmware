@@ -29,6 +29,7 @@
 #include "instruments/classic/params.h"
 #include "io/file.hpp"
 #include "io/midi/follow_host.h"
+#include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/clip_array.h"
@@ -937,7 +938,7 @@ void MidiFollow::handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32
 
 	const deluge::ui::controls::KnobFocus focus = deluge::midi::followFocus(*clip);
 	const std::optional<deluge::project::ParamAddress> followed =
-	    deluge::ui::controls::resolve_follow(focus, followTablesOf(*this), static_cast<uint8_t>(ccNumber));
+	    deluge::ui::controls::resolve_follow(focus, midiBindings().followTables(), static_cast<uint8_t>(ccNumber));
 	const std::optional<deluge::project::ParamAddress> address =
 	    followed ? facts.playing_address(*followed) : std::nullopt;
 	const std::optional<int32_t> currentValue =
