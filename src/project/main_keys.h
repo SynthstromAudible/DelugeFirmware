@@ -244,8 +244,16 @@ void keep_main_value(std::string_view key, const serialization::Value& element, 
 /// @param home The element's kind.
 void drop_positional(serialization::schema::Extras& kept, MainKeyHome home);
 
-/// @brief Keep a sound element's main keys on its oscillators, their sample ranges (each under its top note as written,
-/// so a range that moves or goes takes them with it) and its modulators.
+/// @brief Forget the positional keys of @p home kept under @p at (a nested set, as keep_main_keys_at keeps them),
+/// and @p at itself when nothing else is left there.
+/// @param kept The record's kept keys.
+/// @param home Whose rows.
+/// @param at   The name the set's keys are kept under.
+void drop_positional_at(serialization::schema::Extras& kept, MainKeyHome home, std::string_view at);
+
+/// @brief Keep a sound element's main keys: its effects keys, its default params' (under "defaultParams"), and those on
+/// its oscillators, their sample ranges (each under its top note as written, so a range that moves or goes takes them
+/// with it) and its modulators.
 /// @param sound The sound element as read.
 /// @param into  The sound's kept keys.
 void keep_sound_keys(const serialization::Value& sound, serialization::schema::Extras& into);

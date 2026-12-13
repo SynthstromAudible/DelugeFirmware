@@ -17,6 +17,9 @@ std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
 	if (!shifted_) {
 		return std::unexpected(Error::UNSPECIFIED); // nothing moved: no step
 	}
+	if (shiftAutomation_) {
+		clip->forgetTimedMainKeys(); // main's lanes did not move with the clip's
+	}
 	return make_inverse<ShiftClip>(clip_, -shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
 }
 

@@ -231,7 +231,29 @@ describe main_keys("main's keys next does not read", ${
 		write_sound_keys(kept, body);
 		expect(keys_of(*body.find("osc1"))).to_equal(std::vector<std::string>{"fileName", "velocityRangeMin", "rrMode", "zone"});
 	});
+	it("keeps a sound's effects keys and its default params' saturation", _ {
+		const Value sound = element(R"(<sound distortionMode="1" polyphonic="poly"><defaultParams saturation="0x20000000" volume="0x10000000"/></sound>)", "sound");
+		Extras kept;
+		keep_sound_keys(sound, kept);
+		auto attributes = Value::makeMap();
+		write_main_keys(kept, MainKeyHome::Effects, attributes, attributes);
+		expect(keys_of(attributes)).to_equal(std::vector<std::string>{"distortionMode"});
+		auto params = Value::makeMap();
+		write_main_keys_at(kept, MainKeyHome::Params, "defaultParams", params, params);
+		expect(keys_of(params)).to_equal(std::vector<std::string>{"saturation"});
+	});
+
+	it("drops a nested set's timed keys and leaves the rest", _ {
+		const Value clip = element(R"(<params saturation="0x10000000"/>)", "params");
+		Extras kept;
+		keep_main_keys_at(clip, MainKeyHome::Params, "params", kept);
+		kept.keep("other", Value::makeScalar("1"));
+		drop_positional_at(kept, MainKeyHome::Params, "params");
+		expect(kept.holds("params")).to_equal(false);
+		expect(kept.holds("other")).to_equal(true);
+	});
 });
+
 
 
 CPPSPEC_SPEC(main_keys)

@@ -2674,6 +2674,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	    core().compressor().dsp().threshold().raw(), &routing);
 
 	deluge::project::write_sound_keys(routing_->extras, pieces.body);
+	deluge::project::write_main_keys(routing_->extras, deluge::project::MainKeyHome::Effects, pieces.effect_attributes,
+	                                 pieces.effect_attributes);
 	writer.writeValue(pieces.head);
 	writer.writeValue(pieces.effect_attributes);
 	// Community Firmware parameters (always write them after the official ones)
@@ -2687,6 +2689,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 
 	if (paramManager) {
 		writer.writeOpeningTagBeginning("defaultParams");
+		deluge::model::writeMainKeys(writer, routing_->extras, deluge::project::MainKeyHome::Params, "defaultParams");
 		Sound::writeParamsToFile(writer, paramManager, false, getSynthMode());
 		writer.writeClosingTag("defaultParams");
 	}

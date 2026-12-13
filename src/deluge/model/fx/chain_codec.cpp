@@ -129,17 +129,42 @@ void readGlobalParams(Deserializer& reader, ParamManagerForTimeline* paramManage
 
 } // namespace
 
+void writeMainKeys(Serializer& writer, const serialization::schema::Extras& kept, project::MainKeyHome home,
+                   std::string_view at) {
+	if (kept.empty()) {
+		return;
+	}
+	auto attributes = serialization::Value::makeMap();
+	auto body = serialization::Value::makeMap(); // a listed key with a body has no home written this way
+	if (at.empty()) {
+		project::write_main_keys(kept, home, attributes, body);
+	}
+	else {
+		project::write_main_keys_at(kept, home, at, attributes, body);
+	}
+	writer.writeValue(attributes);
+}
+
+void keepParamSetKeys(Deserializer& reader, serialization::schema::Extras& into, std::string_view at) {
+	into.erase(at);
+	if (const serialization::Value* set = storage::treeReaderOf(reader).currentValue()) {
+		project::keep_main_keys_at(*set, project::MainKeyHome::Params, at, into);
+	}
+}
+
 void writeChainAttributes(Serializer& writer, EffectsOwner owner) {
 	// Its record's, while it plays one.
 	writer.writeAttribute("modFXCurrentParam", modFXParamToString(owner.view->modFXParam()));
 	writer.writeAttribute("currentFilterType", filterTypeToString(owner.view->filterType()));
 	writer.writeValue(effects::encode_pieces(owner.effects(), effectsCodecContext()).attributes);
+	writeMainKeys(writer, owner.binding->main_keys, project::MainKeyHome::Effects);
 }
 
 void writeEffectTags(Serializer& writer, EffectsOwner owner, ParamManager* paramManager, bool writeAutomation,
                      ::Song* knobsSong, std::optional<project::ControlsAddress> knobsOwner) {
 	if (paramManager != nullptr) {
 		writer.writeOpeningTagBeginning("defaultParams");
+		writeMainKeys(writer, owner.binding->main_keys, project::MainKeyHome::Params, "defaultParams");
 		writeGlobalParamAttributes(writer, paramManager, writeAutomation);
 		writer.writeOpeningTagEnd();
 		writeGlobalParamTags(writer, paramManager, writeAutomation);
@@ -241,6 +266,14 @@ Error readEffectTag(Deserializer& reader, const char* tagName, EffectsOwner owne
 void readEffectsFromElement(EffectsOwner owner, const serialization::Value& element, int32_t tickMagnitude) {
 	effects::EffectStates next = owner.effects();
 	effects::decode(element, next, {.input_tick_magnitude = tickMagnitude});
+	if (owner.sound == nullptr) { // a sound keeps its main keys on its routing record (Sound::readFromFile)
+		owner.binding->main_keys = {};
+		project::keep_main_keys(element, project::MainKeyHome::Effects, owner.binding->main_keys);
+		if (const serialization::Value* params = element.find("defaultParams")) {
+			project::keep_main_keys_at(*params, project::MainKeyHome::Params, "defaultParams",
+			                           owner.binding->main_keys);
+		}
+	}
 	owner.binding->delay_type_pending = !effects::saves_delay_type(element);
 	ModFXParam param = owner.view->modFXParam();
 	FilterType type = owner.view->filterType();

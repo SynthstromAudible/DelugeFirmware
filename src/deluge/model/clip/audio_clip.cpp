@@ -1360,6 +1360,7 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 	Clip::writeMidiCommandsToFile(writer, song);
 
 	writer.writeOpeningTagBeginning("params");
+	deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
 	deluge::model::writeGlobalParamAttributes(writer, &paramManager, true);
 	writer.writeOpeningTagEnd();
 	deluge::model::writeGlobalParamTags(writer, &paramManager, true);
@@ -1446,6 +1447,7 @@ someError:
 		}
 
 		else if (!strcmp(tagName, "params")) {
+			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
 			paramManager.setupUnpatched();
 			deluge::model::initGlobalParams(&paramManager);
 			// Read the <params> block DOM-first so the store holds the authoritative base, not just the

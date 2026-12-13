@@ -52,7 +52,9 @@ SONG = [
     ("song", "distortionMode", "1", 1),
     ("sound", "chokeGroup", "3", 1),
     ("songParams", "saturation", "0x30000000", 1),
-    ("defaultParams", "saturation", "0x20000000", 1),
+    # A song's instruments are saved without defaultParams (next writes their baselines instead): a sound's kept
+    # default params come back in a preset only (the preset cases).
+    ("defaultParams", "saturation", "0x20000000", 0),
     ("soundParams", "saturation", "0x10000000", 1),
 ]
 KEYS_CHECKED_WHOLE = {

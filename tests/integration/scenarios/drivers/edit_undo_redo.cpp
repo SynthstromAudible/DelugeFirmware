@@ -191,6 +191,19 @@ struct GridClipsProbe {
 };
 
 namespace {
+
+// A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
+void keepMainSaturationLane(Clip& clip) {
+	auto params = deluge::serialization::Value::makeMap();
+	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
+}
+
+// Whether the clip still holds a kept main saturation lane.
+bool keepsMainSaturationLane(const Clip& clip) {
+	return clip.docClip_->extras.holds(Clip::kClipParamsKey);
+}
+
 /// Collections found publishing stale lanes.
 int32_t g_lanesStale = 0;
 
@@ -2966,6 +2979,11 @@ void clipLengthRunTarget(Song* song) {
 		    "clip length run: a turn applies");
 	};
 	check(added && has_late(), "clip length run: a note in the clip's last quarter");
+	actionLogger.deleteAllLogs();
+	keepMainSaturationLane(*clip);
+	turn(length * 7 / 8);
+	check(!keepsMainSaturationLane(*clip), "clip length: a length change forgets main's timed saturation lane");
+	revert_checked(BEFORE, false, false);
 
 	// Two shortening turns: the second trims the note and resets the row's own length
 	actionLogger.deleteAllLogs();
@@ -3949,6 +3967,7 @@ void clipShiftTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	keepMainSaturationLane(*clip);
 	deluge::edits::ShiftClip edit{deluge::edits::clipAddressFor(*clip).value_or(deluge::project::ClipAddress{}),
 	                              /*shiftAmount=*/3, /*shiftAutomation=*/false, /*shiftSequenceAndMPE=*/true};
 	check(apply_checked(ctx, edit,
@@ -3959,6 +3978,7 @@ void clipShiftTarget(Song* song) {
 	      "clip-shift: apply succeeds");
 	checkLanesPublished(__LINE__);
 	check(edit.shifted(), "clip-shift: the engine reported a shift");
+	check(keepsMainSaturationLane(*clip), "clip-shift: a shift that leaves the automation keeps main's lane");
 	check(notePositions(noteRow) != before, "clip-shift: note positions changed");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
@@ -3981,6 +4001,16 @@ void clipShiftTarget(Song* song) {
 	check(notePositions(noteRow) == start, "clip-shift run: and the clip as it was");
 	revert_checked(BEFORE, false, false);
 	check(undo_steps() == 0 && notePositions(noteRow) == start, "clip-shift run: whose undo leaves the clip as it was");
+	actionLogger.deleteAllLogs();
+
+	// A shift that moves the automation forgets main's lane, which did not move with it
+	deluge::edits::ShiftClip with_lanes{*deluge::edits::clipAddressFor(*clip), 3, true, true};
+	(void)apply_checked(ctx, with_lanes,
+	                    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+	                                               .addition = ActionAddition::ALLOWED,
+	                                               .join_same_scope_only = true});
+	check(!keepsMainSaturationLane(*clip), "clip-shift: a shift with the automation forgets main's timed lane");
+	revert_checked(BEFORE, false, false);
 	actionLogger.deleteAllLogs();
 
 	song->setCurrentClip(nullptr);

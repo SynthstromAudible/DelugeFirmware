@@ -28,6 +28,7 @@
 #include "model/timeline_counter.h"
 #include "modulation/params/param.h"
 #include "project/doc_clip.h"
+#include "project/main_keys.h"
 #include "project/owner_plugin.h"
 #include "project/topology/topology.h"
 #include "util/c_string.h"
@@ -252,7 +253,17 @@ public:
 	[[nodiscard]] int32_t loopLength() const { return docClip_->loop_length; }
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
+		if (newLength != docClip_->loop_length) {
+			forgetTimedMainKeys(); // main's lanes were timed against the old length
+		}
 		docClip_->loop_length = newLength;
+	}
+	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
+	static constexpr std::string_view kClipParamsKey = "params";
+	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
+	///        longer line up once the clip's length changes or its automation shifts.
+	void forgetTimedMainKeys() {
+		deluge::project::drop_positional_at(docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
 	}
 	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
 	void bindDomClip(deluge::project::DocClip* d) { docClip_ = d; }

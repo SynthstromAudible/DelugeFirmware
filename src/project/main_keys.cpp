@@ -187,9 +187,33 @@ void drop_positional(Extras& kept, MainKeyHome home) {
 	}
 }
 
+void drop_positional_at(Extras& kept, MainKeyHome home, std::string_view at) {
+	const Value* held = kept_at(kept, at);
+	if (held == nullptr || !held->isMap()) {
+		return;
+	}
+	auto left = Value::makeMap();
+	for (const auto& [key, value] : held->entries()) {
+		const MainKey* row = kept_row(home, key);
+		if (row == nullptr || !row->positional) {
+			left.set(key, value);
+		}
+	}
+	if (left.entries().empty()) {
+		kept.erase(at);
+	}
+	else {
+		kept.keep(std::string{at}, std::move(left));
+	}
+}
+
 void keep_sound_keys(const Value& sound, Extras& into) {
 	if (!sound.isMap()) {
 		return;
+	}
+	keep_main_keys(sound, MainKeyHome::Effects, into);
+	if (const Value* params = sound.find("defaultParams")) {
+		keep_main_keys_at(*params, MainKeyHome::Params, "defaultParams", into);
 	}
 	for (std::string_view name : kOscillators) {
 		const Value* osc = sound.find(name);
