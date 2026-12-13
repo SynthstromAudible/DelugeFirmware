@@ -230,6 +230,10 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	}
 }
 
+bool AutomationScene::column_in_lane(uint8_t x, const bind::LaneFacts& lane) const {
+	return timeline_.pos_from_square(x) < lane.effective_length;
+}
+
 std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddress& address) const {
 	const bind::AutomationFacts* f = facts();
 	if (f == nullptr) {
@@ -355,6 +359,12 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	// A pad makes the shortcut's cable only where it writes, in its write's own step: a press, a selection or a
 	// release makes no route (#5425's createParamForWrite)
 
+	// A pad past the lane's end has no step: its press is ignored, so neither holds nor selects, and its release with
+	// it (#5459), unless the press was taken before the clip was shortened
+	if (lane && !column_in_lane(x, *lane) && (event.velocity != 0 || !slot_of(*session, x, y))) {
+		return handled();
+	}
+
 	if (event.velocity == 0) {
 		editor->middle_y.reset();
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
@@ -467,7 +477,7 @@ bool AutomationScene::fill_range(const project::ParamAddress& address, const bin
 	const int32_t length = lane.effective_length;
 	const int32_t first_pos = timeline_.pos_from_square(range.first.x);
 	const int32_t second_pos = timeline_.pos_from_square(range.second.x);
-	if (edits == nullptr || f == nullptr || length <= 0 || second_pos > length) {
+	if (edits == nullptr || f == nullptr || length <= 0 || second_pos >= length) {
 		return false;
 	}
 	int32_t from = 0;
@@ -532,9 +542,9 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		x = last->x;
 	}
 	const int32_t length = lane->effective_length;
-	// A range wholly past the clip's end has no step of its own: the clip's last step, which its end is clamped to,
-	// is not its (#5425)
-	if (range != nullptr && timeline_.pos_from_square(range->first.x) >= length) {
+	// A column past the clip's end has no step of its own, a range's end there included once the clip no longer
+	// reaches it: the clip's last step, which its end is clamped to, is not its (#5425, #5459)
+	if (timeline_.pos_from_square(x) >= length) {
 		return repainted();
 	}
 	const int32_t start = range != nullptr && upper ? range_end(*range, length) : timeline_.pos_from_square(x);

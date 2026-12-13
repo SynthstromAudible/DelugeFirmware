@@ -350,6 +350,8 @@ private:
 	///        edits (#5425's `show_control_value`, issue #5460); otherwise the lane's value at the knobs' region, or
 	///        the value playing.
 	[[nodiscard]] std::optional<int32_t> displayed_knob(const project::ParamAddress& address) const;
+	/// @brief Whether column @p x starts inside @p lane: a pad past its end has no step (#5459).
+	[[nodiscard]] bool column_in_lane(uint8_t x, const bind::LaneFacts& lane) const;
 	/// @brief The editor's state; null off the param editor.
 	[[nodiscard]] ParamEditor* param_editor() { return std::get_if<ParamEditor>(&editor_); }
 	[[nodiscard]] const ParamEditor* param_editor() const { return std::get_if<ParamEditor>(&editor_); }

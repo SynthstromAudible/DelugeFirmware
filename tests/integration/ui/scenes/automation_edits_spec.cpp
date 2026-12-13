@@ -70,6 +70,7 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -858,38 +859,130 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			return std::pair{before, layers_of(lpf())};
 		};
 
-		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd", _ {
-			const auto [before, after] = two_selected_turned(9, 10);
-			expect(after).to_equal(before);
-			// Two pads in the clip, the same turns: they write
-			const auto [in_before, in_after] = two_selected_turned(2, 5);
-			expect(in_after).not_().to_equal(in_before);
+		// The editor's pad selection, as the scene holds it
+		const auto selection = [] {
+			const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&RootRun::scene().editor());
+			return editor != nullptr ? editor->selection : deluge::ui::scenes::automation::PadSelection{};
+		};
+		using deluge::ui::scenes::automation::Column;
+		using deluge::ui::scenes::automation::Range;
+		const auto is_range = [&] { return std::holds_alternative<Range>(selection()); };
+		const auto knob_at_column = [](uint8_t x) {
+			return deluge::gui::shell_host::automation_facts().knob_at(lpf(), ClipColumns{}.pos(x));
+		};
+
+		// #5459: a pad past the clip's end has no step, so a press there is ignored
+		it("APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			const std::optional<int32_t> before = knob_at_column(1);
+			run.feed(Steps{}.down(1, 4).down(10, 6));
+			run.settle(600);
+			const bool two = is_range();
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 6).up(1, 4));
+			run.settle();
+			expect(two).to_be_false();
+			expect(knob_at_column(1)).not_().to_equal(before);
 		});
 
+		it("APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			const std::optional<int32_t> before = knob_at_column(1);
+			run.feed(Steps{}.down(10, 6).down(1, 4));
+			run.settle(600);
+			const bool two = is_range();
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(1, 4).up(10, 6));
+			run.settle();
+			expect(two).to_be_false();
+			expect(knob_at_column(1)).not_().to_equal(before);
+		});
+
+		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()));
+			run.settle();
+			const auto before = layers_of(lpf());
+			run.feed(Steps{}.down(0, 4).down(1, 4));
+			run.settle();
+			const bool both = is_range();
+			getCurrentClip()->setLoopLength(ClipColumns{}.zoom);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1).up(1, 4).up(0, 4));
+			run.settle();
+			expect(both).to_be_true();
+			expect(layers_of(lpf())).to_equal(before);
+		});
+
+		it("APadPastAClipsEndPressedInPadSelectionModeIsIgnored", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()).then(select_mode()));
+			run.settle();
+			run.feed(Steps{}.pad(3, 4).pad(10, 4));
+			run.settle();
+			const auto one = selection();
+			const std::optional<int32_t> before = knob_at_column(3);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 8));
+			run.settle();
+			const bool turned = knob_at_column(3) != before;
+			run.feed(Steps{}.down(0, 4).down(5, 4).up(0, 4).up(5, 4).pad(10, 4));
+			run.settle();
+			expect(one).to_equal(deluge::ui::scenes::automation::PadSelection{Column{.x = 3, .y = 4}});
+			expect(turned).to_be_true();
+			expect(selection()).to_equal(deluge::ui::scenes::automation::PadSelection{
+			    Range{.first = {.x = 0, .y = 4}, .second = {.x = 5, .y = 4}, .from_hold = true}});
+		});
+
+		// b4927298f's form: a press past the clip's end is ignored, so creates no route; nor does the turn of the
+		// right of two pads selected once the clip no longer reaches it; a pad selected in the clip, then turned,
+		// creates it
 		it("TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites", _ {
 			RootRun run{K::SYNTH};
 			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
 			run.feed(Steps{}.pad(kCableX, kCableY).then(zoomed_out()));
 			run.settle();
 			const bool opened = lane_held(cable);
-			// A pad past the clip's end, held
-			run.feed(Steps{}.down(10, 4));
-			run.settle(600);
-			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 4));
+			// A pad past the clip's end, pressed
+			run.feed(Steps{}.pad(10, 4));
 			run.settle();
-			const bool held_past = lane_held(cable);
-			// Two pads past the clip's end, selected, the right one turned
-			run.feed(select_mode().down(9, 4).down(10, 4).turn(EncoderRole::GoldUpper, 1).up(10, 4).up(9, 4));
+			const bool past = lane_held(cable);
+			// Two pads selected in the clip, the right one turned once the clip no longer reaches it
+			const int32_t length = getCurrentClip()->loopLength();
+			run.feed(select_mode().down(0, 4).down(1, 4).up(1, 4).up(0, 4));
 			run.settle();
-			const bool two_past = lane_held(cable);
+			getCurrentClip()->setLoopLength(ClipColumns{}.zoom);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
+			run.settle();
+			getCurrentClip()->setLoopLength(length);
+			const bool right_past = lane_held(cable);
 			// A pad in the clip, selected, then turned
 			run.feed(Steps{}.pad(1, 4));
 			run.settle();
 			const bool selected = lane_held(cable);
 			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
 			run.settle();
-			expect(std::array{opened, held_past, two_past, selected, lane_held(cable)})
+			expect(std::array{opened, past, right_past, selected, lane_held(cable)})
 			    .to_equal(std::array{false, false, false, false, true});
+		});
+
+		// A kit row longer than its clip: its pads reach to the row's own end
+		it("a kit row longer than its clip takes pads to the row's end", _ {
+			RootRun run{K::KIT};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			auto* clip = static_cast<InstrumentClip*>(getCurrentClip());
+			auto* kit = static_cast<Kit*>(clip->output);
+			NoteRow* row = clip->getNoteRowForDrum(kit->selected_drum());
+			expect(row).not_().to_be_null();
+			if (row == nullptr) {
+				return;
+			}
+			row->setLoopLengthIfIndependent(clip->loopLength() * 3 / 2); // 12 of the zoomed-out columns
+			const std::optional<int32_t> before = knob_at_column(10);
+			run.feed(Steps{}.pad(10, 6));
+			run.settle();
+			expect(knob_at_column(10)).not_().to_equal(before);
 		});
 
 		it("SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation", _ {
