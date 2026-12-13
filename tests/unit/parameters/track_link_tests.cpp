@@ -4527,6 +4527,50 @@ TEST(TrackLinkTests, AHeldRampFollowsTheCurveThroughEditsWithoutAllocating) {
 	patched->params[p].deleteAutomationBasicForSetup();
 }
 
+// Rendering never allocates (ParamSet::tickSamples()). A collection whose step array wasn't made with its automation,
+// as gaining automation makes it (ParamSet::paramHasAutomationNow()), plays its ramp from the curve instead, as it does
+// when the array couldn't be allocated.
+TEST(TrackLinkTests, ARampWithoutAStepArrayPlaysWithoutAllocating) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	constexpr int32_t p = params::LOCAL_VOLUME;
+	auto* patched = world.a.paramManager.getPatchedParamSet();
+	CHECK(patched->params[p].setNodeAtPos(0, 0, true) >= 0);
+	CHECK(patched->params[p].setNodeAtPos(16, kStrength, true) >= 0);
+	// Marked automated without the collection's hook, which would make the array.
+	auto* summary = world.a.paramManager.getPatchedParamSetSummary();
+	summary->whichParamsAreAutomated[p >> 5] |= (uint32_t{1} << (p & 31));
+	parameterValuesChanged();
+
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = setupModelStackWithThreeMainThingsButNoNoteRow(memory.data(), &world.song, &world.sound, &world.a,
+	                                                             &world.a.paramManager);
+	world.a.lastProcessedPos = 0;
+	world.a.paramManager.setPlayPos(0, stack, false);
+	world.a.paramManager.processCurrentPos(stack, 0, false);
+	const int32_t* slot = patched->resolvedValueSlot(p);
+	CHECK(slot != nullptr);
+	if (slot == nullptr) {
+		return;
+	}
+	constexpr uint32_t kInverse = uint32_t{1} << 20;
+	constexpr int32_t kSamples = 128;
+	const int64_t step = automationSampleIncrement(int64_t{1} << 23, kInverse, kSamples);
+	world.song.divideByTimePerTimerTick = static_cast<int32_t>(kInverse);
+	CHECK_EQUAL(0, world.a.paramManager.patchedRenderValues().get(p));
+	const size_t allocations = parameter_test::allocationAttempts();
+	int64_t expected = 0;
+	for (int32_t i = 0; i < 20; ++i) {
+		world.a.paramManager.tickSamples(kSamples, stack);
+		expected += step;
+		LONGS_EQUAL(expected, *slot);
+	}
+	LONGS_EQUAL(allocations, parameter_test::allocationAttempts());
+	LONGS_EQUAL(expected, patched->params[p].getCurrentValue());
+	LinkedWorld::forgetUndo();
+	patched->params[p].deleteAutomationBasicForSetup();
+}
+
 #ifdef PARAMETER_RESOLVED_VERIFY
 // A build which verifies render reads leaves a held ramp held, so nothing resolves it from its layers. Each tick's
 // check is then all that covers it, and it compares the step the collection holds with the curve's: a ramp advancing
