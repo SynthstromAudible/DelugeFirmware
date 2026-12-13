@@ -8,7 +8,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"

@@ -40,7 +40,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/randomize_drums.h"
@@ -4229,36 +4228,9 @@ void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
 	uiTimerManager.setTimer(TimerName::NOTE_ROW_BLINK, 180);
 }
 
-namespace deluge::gui::views {
-
-ActionResult clip_scroll_rows(int32_t rows) {
+// The clip root's call (`instrument_clip_root.h`), here beside the scroll it runs, which needs a model stack
+ActionResult instrumentClipScrollRows(int32_t rows) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	return instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
 	                                         currentSong->setupModelStackWithCurrentClip(memory));
 }
-
-bool clip_scroll_right_to_end(int32_t length) {
-	return instrumentClipView.scrollRightToEndOfLengthIfNecessary(length);
-}
-
-bool clip_scroll_left_if_past_end(int32_t length) {
-	return instrumentClipView.scrollLeftIfTooFarRight(length);
-}
-
-bool clip_zoom_to_max(bool in_only) {
-	return instrumentClipView.zoomToMax(in_only);
-}
-
-void clip_display_zoom_level() {
-	instrumentClipView.displayZoomLevel();
-}
-
-bool clip_enter_note_editor() {
-	return instrumentClipView.enterNoteEditor();
-}
-
-bool clip_enter_note_row_editor() {
-	return instrumentClipView.enterNoteRowEditor();
-}
-
-} // namespace deluge::gui::views

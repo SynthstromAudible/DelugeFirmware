@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/randomize_drums.h"
 #include "gui/views/view.h"
@@ -228,6 +227,30 @@ void instrumentClipPatternPreview() {
 	else {
 		playbackHandler.endPlayback();
 	}
+}
+
+bool instrumentClipScrollRightToEnd(int32_t length) {
+	return instrumentClipView.scrollRightToEndOfLengthIfNecessary(length);
+}
+
+bool instrumentClipScrollLeftIfPastEnd(int32_t length) {
+	return instrumentClipView.scrollLeftIfTooFarRight(length);
+}
+
+bool instrumentClipZoomToMax(bool in_only) {
+	return instrumentClipView.zoomToMax(in_only);
+}
+
+void instrumentClipDisplayZoomLevel() {
+	instrumentClipView.displayZoomLevel();
+}
+
+bool instrumentClipEnterNoteEditor() {
+	return instrumentClipView.enterNoteEditor();
+}
+
+bool instrumentClipEnterNoteRowEditor() {
+	return instrumentClipView.enterNoteRowEditor();
 }
 
 bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],

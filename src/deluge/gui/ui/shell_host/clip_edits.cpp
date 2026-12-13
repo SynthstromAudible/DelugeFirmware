@@ -4,8 +4,8 @@
 ///        each, so the scene and the legacy clip screens share it. A quantize turn applies `QuantizeRow` to each row it
 ///        reaches and answers the rows it changed; the screen's transpose moves the screen's notes with `MoveNotes`. A
 ///        kit's rows are resolved from their addresses and written through their Edits (`model/edits/kit_row_edits.h`);
-///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's drawing a gesture
-///        asks for stays the screen's (`instrument_clip_helpers.h`).
+///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's redraw a gesture
+///        asks for is the clip root's (`redraw_clip_grid`).
 
 #include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -19,7 +19,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"

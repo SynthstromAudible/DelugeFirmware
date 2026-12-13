@@ -18,7 +18,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
@@ -484,7 +483,7 @@ private:
 			    || (width < notes_.width && notes_.width > 0)) {
 				set_clip_length(*clip, notes_.width);
 			}
-			(void)views::clip_zoom_to_max();
+			(void)instrumentClipZoomToMax();
 			end = song_clip_timeline().pos_from_square(kDisplayWidth);
 		}
 

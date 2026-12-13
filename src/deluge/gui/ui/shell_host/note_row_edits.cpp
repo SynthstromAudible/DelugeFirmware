@@ -2,7 +2,7 @@
 /// @brief The host's NoteRowEdits: each held-audition row edit resolved from the row's address and written through its
 ///        Edit. Both clip views' encoder arms call these, so each edit has this one body.
 ///
-/// The clip screen's row scroll and its timeline animations stay the screen's (`instrument_clip_helpers.h`): a length
+/// The clip screen's row scroll and its timeline animations stay the clip root's (`instrument_clip_root.h`): a length
 /// turn keeps the clip's end on screen as the encoder's other scrolls do, and the rows scroll with the held auditions
 /// following.
 
@@ -19,7 +19,7 @@
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -223,7 +223,7 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 	}
 	const int32_t old_length = stack->getLoopLength();
 	// A screen that does not show the row's end scrolls there first, and that is the turn
-	if (views::clip_scroll_right_to_end(old_length)) {
+	if (instrumentClipScrollRightToEnd(old_length)) {
 		return;
 	}
 	const int32_t width = square_width(0, kMaxSequenceLength);
@@ -262,7 +262,7 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 
 	// The screen follows the row's end: right when it grew past the screen, else left when the screen is past it
 	const bool scrolled =
-	    (offset > 0 && views::clip_scroll_right_to_end(new_length)) || views::clip_scroll_left_if_past_end(new_length);
+	    (offset > 0 && instrumentClipScrollRightToEnd(new_length)) || instrumentClipScrollLeftIfPastEnd(new_length);
 	popup_number("Steps: ", new_steps);
 	target.clip->expectEvent();
 	if (!scrolled) {
@@ -546,7 +546,7 @@ public:
 		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
 			return;
 		}
-		(void)views::clip_scroll_rows(rows);
+		(void)instrumentClipScrollRows(rows);
 	}
 
 	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.

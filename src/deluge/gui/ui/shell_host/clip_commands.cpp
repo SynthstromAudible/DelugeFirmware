@@ -2,8 +2,8 @@
 /// @brief The host's ClipCommands: each command resolved from its clip's or row's address and run on the song, so both
 ///        clip views' pad, button and encoder arms run this one body.
 ///
-/// The clip screen's display facts a command shows itself through stay the screen's (`instrument_clip_helpers.h`): its
-/// colours and its zoom.
+/// The clip screen's own movements a command asks for stay the clip root's (`instrument_clip_root.h`): its zoom and the
+/// menu note editors' entries.
 
 #include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -17,7 +17,7 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -152,11 +152,11 @@ public:
 	}
 
 	bool open_note_editor(project::ClipAddress clip) override {
-		return current_clip_at(clip) != nullptr && views::clip_enter_note_editor();
+		return current_clip_at(clip) != nullptr && instrumentClipEnterNoteEditor();
 	}
 
 	bool open_note_row_editor(project::ClipAddress clip) override {
-		return current_clip_at(clip) != nullptr && views::clip_enter_note_row_editor();
+		return current_clip_at(clip) != nullptr && instrumentClipEnterNoteRowEditor();
 	}
 
 	bool double_length(project::ClipAddress clip) override {
@@ -179,12 +179,12 @@ public:
 			display->displayError(error);
 			return false;
 		}
-		(void)views::clip_zoom_to_max(false);
+		(void)instrumentClipZoomToMax(false);
 		if (step != nullptr) {
 			step->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 		}
-		views::clip_display_zoom_level();
+		instrumentClipDisplayZoomLevel();
 		display->consoleText("Clip multiplied");
 		return true;
 	}

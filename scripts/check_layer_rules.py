@@ -983,6 +983,16 @@ RULES = [
         r"\barrangerView\.",
         "2026-12-02-root-arranger.md",
     ),
+    (
+        # The shell host reports what happened and the instrument clip scene decides what the clip screen does: a host
+        # call into the clip root (its scroll, zoom, note editors' entries, the drum creator's preview) is counted per
+        # file and may only fall, to none once the scene drives the screen.
+        "host-drives-clip-root",
+        ("src/deluge/gui/ui/shell_host/**",),
+        "symbol",
+        r"\binstrumentClip[A-Z]\w*\(",
+        "2026-12-13-instrument-clip-port.md",
+    ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
 # A "symbol" row skips `#include` lines (`count_file`); a "symbol-or-include" row counts them too, for a row whose

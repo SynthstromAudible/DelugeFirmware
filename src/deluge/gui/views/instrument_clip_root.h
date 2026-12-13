@@ -108,6 +108,27 @@ void instrumentClipOnScaleChanged();
 void instrumentClipSetFileBrowserShouldNotPreview(bool quiet);
 /// @brief The pattern browser's preview: the transport started from the start, or stopped (`patternPreview`).
 void instrumentClipPatternPreview();
+/// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
+///        kit's selected drum following (`scrollVertical`).
+ActionResult instrumentClipScrollRows(int32_t rows);
+/// @brief The clip screen scrolled right, animated as the encoder's own scrolls, to show the end of @p length ticks,
+///        unless it already shows it or lies past it (`scrollRightToEndOfLengthIfNecessary`).
+/// @return Whether it scrolls.
+bool instrumentClipScrollRightToEnd(int32_t length);
+/// @brief The clip screen scrolled a screen left, animated, when it starts at or past @p length ticks
+///        (`scrollLeftIfTooFarRight`). @return Whether it scrolls.
+bool instrumentClipScrollLeftIfPastEnd(int32_t length);
+/// @brief The clip screen zoomed out to show the whole clip, or only in (@p in_only) when it shows more (`zoomToMax`).
+/// @return Whether it zoomed.
+bool instrumentClipZoomToMax(bool in_only = false);
+/// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
+void instrumentClipDisplayZoomLevel();
+/// @brief SELECT with notes held: the note editor on the left-most held note, or "Select Note" (`enterNoteEditor`).
+/// @return Whether the editor opened.
+bool instrumentClipEnterNoteEditor();
+/// @brief SELECT with one row auditioned: the note-row editor on it, or the refusal popup (`enterNoteRowEditor`).
+/// @return Whether the editor opened.
+bool instrumentClipEnterNoteRowEditor();
 /// @brief Which parts of a clip's transition image to draw into the transition stores.
 struct TransitionParts {
 	bool pads = false;       ///< the main pads, store rows 1 to 8

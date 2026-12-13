@@ -639,7 +639,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 	});
 
 	// The host builds each row edit, the mute pad's included, from the row's address and its Edit, so its object names
-	// no instrument clip view member: the clip screen's facts come through the `views::clip_*` shims.
+	// no instrument clip view member: the clip screen's movements come through the clip root's `instrumentClip*` calls.
 	it("links against no instrument clip view member", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");

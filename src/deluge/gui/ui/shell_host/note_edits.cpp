@@ -5,8 +5,8 @@
 ///        has this one body: the first-turn gate, the value from the model's turn queries, the Edit, the readout, and
 ///        the held presses following their notes.
 ///
-/// The clip screen's own facts a turn shows itself through stay the screen's (`instrument_clip_helpers.h`): the square
-/// a held press last read, whether the automation view takes the turn, and its pads redrawn.
+/// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
+/// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
 #include "gui/ui/shell_host/shell_host.h"
 

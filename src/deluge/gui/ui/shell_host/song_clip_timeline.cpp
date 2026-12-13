@@ -3,7 +3,7 @@
 
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/song/song.h"
 
 namespace deluge::gui::shell_host {
@@ -20,7 +20,7 @@ deluge::ui::scenes::timeline::TimelineState song_clip_timeline() {
 
 bool clip_arrival_zoom(bool in_only) {
 	// The slide renders the instrument clip view's grid into the zoom's stores, as every clip root's arrival has.
-	return deluge::gui::views::clip_zoom_to_max(in_only);
+	return instrumentClipZoomToMax(in_only);
 }
 
 } // namespace deluge::gui::shell_host
