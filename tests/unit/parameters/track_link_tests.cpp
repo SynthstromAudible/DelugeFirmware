@@ -1135,6 +1135,80 @@ TEST(TrackLinkTests, SavingAnInheritedMidiCCGivesItToClipsLackingIt) {
 		CHECK_EQUAL(9, cc != nullptr ? cc->clipValue.getValue() : 0);
 	}
 }
+// A preset saved while a parameter's automation plays, or after it played, saves the clip's value under the
+// automation, which every clip following the baseline then takes, not wherever the curve was at the save.
+TEST(TrackLinkTests, APresetSaveTakesAnAutomatedParametersClipValue) {
+	LinkedWorld world;
+	ParamSet& saved_params = *world.a.paramManager.getPatchedParamSet();
+	constexpr int32_t clip_value = 1 << 26;
+	constexpr int32_t curve_value = 1 << 29;
+	saved_params.getClipValueStorage(params::LOCAL_LPF_FREQ)->setValue(clip_value);
+	AutoParam& cutoff = saved_params.params[params::LOCAL_LPF_FREQ];
+	CHECK(cutoff.setNodeAtPos(0, curve_value, false) >= 0);
+	CHECK(cutoff.grabValueFromPos(0, 96));
+	CHECK_EQUAL(curve_value, cutoff.getCurrentValue());
+
+	PresetSaveValues saved;
+	DiscardingJsonSerializer writer;
+	saved_params.writeParamAsAttribute(writer, "lpfFrequency", params::LOCAL_LPF_FREQ, false, false, nullptr);
+	CHECK_EQUAL(clip_value, saved.find(&saved_params, params::LOCAL_LPF_FREQ).value_or(0));
+	CHECK(world.output.captureSavedPreset(&world.song, &world.a, saved) == Error::NONE);
+	CHECK_EQUAL(clip_value, world.sound.getPresetValue(Kind::PATCHED, params::LOCAL_LPF_FREQ));
+	CHECK_EQUAL(clip_value,
+	            world.b.paramManager.getPatchedParamSet()->getClipValueStorage(params::LOCAL_LPF_FREQ)->getValue());
+	cutoff.deleteAutomationBasicForSetup();
+}
+
+// The same for a route: a preset save takes its strength under its automation.
+TEST(TrackLinkTests, APresetSaveTakesAnAutomatedRoutesClipStrength) {
+	LinkedWorld world;
+	world.addRoute(world.a, kRoute, kStrength);
+	AutoParam& strength = LinkedWorld::cable(world.a.paramManager, kRoute).param;
+	CHECK(strength.setNodeAtPos(0, kStrength * 2, false) >= 0);
+	CHECK(strength.grabValueFromPos(0, 96));
+	CHECK_EQUAL(kStrength * 2, strength.getCurrentValue());
+
+	PresetSaveValues saved;
+	DiscardingJsonSerializer writer;
+	LinkedWorld::cables(world.a.paramManager).writePatchCablesToFile(writer, false);
+	CHECK_EQUAL(kStrength, saved.find(&LinkedWorld::cables(world.a.paramManager), kRoute).value_or(0));
+	CHECK(world.output.captureSavedPreset(&world.song, &world.a, saved) == Error::NONE);
+	CHECK_EQUAL(kStrength, world.linkedValue(kRoute));
+	CHECK_EQUAL(kStrength, LinkedWorld::cables(world.b.paramManager).getClipValueStorage(kRoute)->getValue());
+	strength.deleteAutomationBasicForSetup();
+}
+
+// The same for a MIDI CC: a preset save takes its clip value under its automation.
+TEST(TrackLinkTests, AMidiPresetSaveTakesAnAutomatedCcsClipValue) {
+	FirmwareSong firmware;
+	Song& song = firmware.song;
+	MIDIInstrument& owner = firmware.addMidi();
+	MIDIInstrument& output = owner;
+	InstrumentClip& a = firmware.addClip(output);
+	InstrumentClip& b = firmware.addClip(output);
+	constexpr int32_t clip_value = 1 << 26;
+	constexpr int32_t curve_value = 1 << 29;
+	MIDIParam* cc = a.paramManager.getMIDIParamCollection()->params.getOrCreateParamFromCC(74);
+	CHECK(cc != nullptr);
+	if (cc == nullptr) {
+		return;
+	}
+	cc->clipValue.setValue(clip_value);
+	CHECK(cc->param.setNodeAtPos(0, curve_value, false) >= 0);
+	CHECK(cc->param.grabValueFromPos(0, 96));
+	CHECK_EQUAL(curve_value, cc->param.getCurrentValue());
+
+	PresetSaveValues saved;
+	DiscardingJsonSerializer writer;
+	output.writeDataToFile(writer, &a, &song);
+	CHECK_EQUAL(clip_value, saved.find(a.paramManager.getMIDIParamCollection(), 74).value_or(0));
+	CHECK(output.captureSavedPreset(&song, &a, saved) == Error::NONE);
+	CHECK_EQUAL(clip_value, owner.getPresetMidiValue(74));
+	MIDIParam* other = b.paramManager.getMIDIParamCollection()->params.getParamFromCC(74);
+	CHECK_EQUAL(clip_value, other != nullptr ? other->clipValue.getValue() : 0);
+	cc->param.deleteAutomationBasicForSetup();
+}
+
 // Resetting a clip's values recreates a route it lacks at the shared strength; undo deletes it and redo recreates it
 // at that strength again.
 TEST(TrackLinkTests, RedoingAResetRecreatesARouteAtItsBaseline) {

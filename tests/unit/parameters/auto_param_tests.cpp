@@ -916,12 +916,13 @@ TEST(AutoParamTests, MalformedLayeredStringDoesNotChangeLoadedValue) {
 	}
 }
 
-// While a preset saves, the value recorded for a parameter (PresetSaveValues) is the one written to the file, even if
-// automation advances before the save finishes, and writing leaves the baseline alone; otherwise the new baseline would
-// differ from the preset saved.
-TEST(AutoParamTests, PresetSaveRetainsSerializedValueWhileAutomationAdvances) {
+// A preset save writes, and records (PresetSaveValues), a parameter's clip value under its automation, not where the
+// curve is playing, so the save gives the same value wherever playback is, and writing leaves the baseline alone;
+// otherwise the new baseline would differ from the preset saved.
+TEST(AutoParamTests, PresetSaveWritesTheClipValueUnderTheAutomation) {
 	addCurve();
 	param.grabValueFromPos(0, 32);
+	CHECK_EQUAL(135, param.getCurrentValue());
 	PresetSaveValues saved;
 	MemorySerializer writer;
 	// Collection writers record the value they serialized under their own ID.
@@ -930,8 +931,8 @@ TEST(AutoParamTests, PresetSaveRetainsSerializedValueWhileAutomationAdvances) {
 	CHECK_EQUAL(155, param.getCurrentValue());
 	CHECK(saved.error() == Error::NONE);
 	CHECK(saved.find(nullptr, 7).has_value());
-	CHECK_EQUAL(135, *saved.find(nullptr, 7));
-	STRCMP_EQUAL("0x00000087", writer.bytes.c_str());
+	CHECK_EQUAL(125, *saved.find(nullptr, 7));
+	STRCMP_EQUAL("0x0000007D", writer.bytes.c_str());
 	CHECK_EQUAL(100, preset);
 }
 
