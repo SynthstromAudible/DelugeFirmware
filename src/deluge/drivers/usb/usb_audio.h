@@ -21,8 +21,9 @@
 #include <stdint.h>
 
 // USB audio (UAC1) as a peripheral: a stereo stream from the host, and a stereo stream to it, each 44.1kHz with 24-bit
-// samples. The packets go between memory and the USB FIFOs by DMA (channels 0 and 1); the CPU only kicks off each
-// transfer, from the USB and DMA interrupts.
+// samples. The packets go between memory and the USB FIFOs by DMA alone (channels 0 and 1), with no interrupts: the
+// audio routine queues the packets to the host as link descriptors as it renders, and the audio from the host lands in
+// a ring the DMA goes round for ever (see usb_audio.cpp).
 //
 // Both endpoints are "asynchronous" - our sample clock sets the rate. To the host, we send 44 or 45 frames per USB
 // frame to match how fast we're producing them. Our in endpoint is marked as implicit feedback for the out one, so the
@@ -62,10 +63,10 @@ void usbAudioStopAll(void);
 /// go back to their defaults
 void usbAudioBusReset(void);
 /// From the USB interrupt, with the pipes whose BRDY status was set. Returns the ones that are ours, whose status it's
-/// cleared - our pipes are serviced from our own interrupts (see usb_audio.cpp)
+/// cleared - our pipes are serviced by DMA alone (see usb_audio.cpp)
 uint16_t usbAudioHandleBrdy(uint16_t pipeBits);
-/// From the USB task, with usbLock held. Reconnects us if the host's given up sending after a stall (see
-/// usb_audio.cpp)
+/// From the USB task, with usbLock held. Puts a streaming pipe back to answering the host if anything's stopped it, and
+/// reconnects us if the host's given up sending after a stall (see usb_audio.cpp)
 void usbAudioServiceTask(void);
 /// From the USB task: a class or vendor request's data stage is starting. If it's for our feature unit (volume and
 /// mute), starts the data stage or stalls, and returns true. Otherwise returns false, for the driver to deal with
@@ -108,10 +109,16 @@ int32_t* getInputRingEnd(uint8_t input = 0);
 /// The position in a USB input's ring buffer matching a position in the SSI RX buffer
 int32_t* toInputRing(int32_t const* rxPosition, uint8_t input = 0);
 
-/// Queue audio to send to the host. Does nothing if the host isn't collecting it. txPosition is the SSI TX buffer
-/// position just after where these frames went. renderOffset is how far into the render the first of them is - with
-/// multitrack, the track buses' audio from there goes with them.
-void sendToHost(std::span<const StereoSample> frames, int32_t const* txPosition, size_t renderOffset);
+/// Queue audio to send to the host. Does nothing if the host isn't collecting it. Every frame rendered should come
+/// through here, once: the stream to the host follows the codec's clock by sending exactly those. renderOffset is how
+/// far into the render the first of them is - with multitrack, the track buses' audio from there goes with them. This
+/// only packs them into the ring the DMA reads; afterRender() puts them in packets.
+void sendToHost(std::span<const StereoSample> frames, size_t renderOffset);
+
+/// Call once the audio routine's finished rendering and outputting. Puts what sendToHost() packed into packets for the
+/// DMA to send, starting it if it's run out, and realigns the stream from the host if a packet of part of a frame has
+/// put it out of step.
+void afterRender();
 
 /// The "USB input" setting: mix audio from the host straight into the Deluge's outputs, after the song's FX, when
 /// nothing else (an audio track, or the sampler) is monitoring it
