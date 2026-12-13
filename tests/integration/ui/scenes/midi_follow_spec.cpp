@@ -483,6 +483,26 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 		expect(Scanned::sentAt(kOtherCc)).to_equal(0u);
 	});
 
+	// #5425's getValueForFollow: while the song plays, the automation feedback sends what the curve plays, so a
+	// controller follows it; stopped it sends the clip value a turn edits
+	it("sends what the automation plays while the song plays", _ {
+		Scanned w;
+		const uint8_t state = playbackHandler.playbackState;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(*w.s.song, w.s.synthLpf(), memory);
+		const std::optional<int32_t> plays =
+		    deluge::model::control_value(*w.s.song, w.s.synthLpf(), {.follows_playing = true});
+		const int32_t at = stack != nullptr && plays
+		                       ? deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, *plays)
+		                       : INT32_MIN;
+		const std::string sent = fed(true);
+		const int32_t clip = controlKnobPosOf(*w.s.song, w.s.synthLpf());
+		playbackHandler.playbackState = state;
+		expect(std::pair{sent, at == clip})
+		    .to_equal(std::pair{std::to_string(kCc) + ":" + std::to_string(at), false});
+	});
+
 	it("sends no automation feedback while a step region is held, and the value at its start for the other feedback", _ {
 		Scanned w;
 		HeldRegion region{*w.s.synth.clip, 96, 48};

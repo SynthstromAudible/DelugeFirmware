@@ -204,8 +204,10 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 		return deluge::model::control_value(*currentSong, address,
 		                                    {.pad_selected = true, .region_pos = static_cast<int32_t>(*pos)});
 	}
+	// MIDI Follow's feedback (#5425's getValueForFollow): stopped the value a CC edits, playing what the automation
+	// plays, so a controller follows the curve
 	if (reads_scalar(deluge::model::control_layer(*currentSong, address, {}))) {
-		return deluge::model::control_value(*currentSong, address, {});
+		return deluge::model::control_value(*currentSong, address, {.follows_playing = true});
 	}
 	// The clip's own lane, not a take's
 	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
