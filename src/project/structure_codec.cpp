@@ -16,6 +16,7 @@
  */
 
 #include "project/structure_codec.h"
+#include "project/main_keys.h"
 
 #include "project/note_codec.h"
 
@@ -166,6 +167,12 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocClip& clip) {
 	if (auto value = int_of(length)) {
 		clip.loop_length = std::max<int32_t>(1, *value);
 	}
+	// Main's keys of the clip's own param set (a synth's, a kit's or an audio clip's), as the loader keeps them
+	for (std::string_view set : {"soundParams", "kitParams", "params"}) {
+		if (const Value* params = clipElement.find(set)) {
+			keep_main_keys_at(*params, MainKeyHome::Params, kClipParamsKey, clip.extras);
+		}
+	}
 	return {};
 }
 
@@ -192,6 +199,7 @@ Value encode(const DocNoteRow& row, bool in_kit) {
 	if (in_kit && row.kit_row) {
 		map.set("drumId", Value::makeNumber(static_cast<int32_t>(std::to_underlying(*row.kit_row))));
 	}
+	write_main_keys(row.extras, MainKeyHome::NoteRow, map, map);
 	return map;
 }
 
@@ -224,6 +232,7 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 	row.y = static_cast<int16_t>(std::max<int32_t>(row.y, static_cast<int16_t>(min_y)));
 	min_y = row.y + 1;
 	row.notes = decode_notes(rowElement, context.firmware);
+	keep_main_keys(rowElement, MainKeyHome::NoteRow, row.extras);
 	return {};
 }
 

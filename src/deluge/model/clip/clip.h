@@ -259,7 +259,7 @@ public:
 		docClip_->loop_length = newLength;
 	}
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
-	static constexpr std::string_view kClipParamsKey = "params";
+	static constexpr std::string_view kClipParamsKey = deluge::project::kClipParamsKey;
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
 	///        longer line up once the clip's length changes or its automation shifts.
 	void forgetTimedMainKeys() {
