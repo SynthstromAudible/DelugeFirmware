@@ -18,6 +18,7 @@
 #include "gui/ui/slice_core.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/row_colours.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
@@ -147,7 +148,13 @@ void SliceCore::sound_audition(const AuditionTarget& target) {
 		setUpSoundParam(*modelStack, params::LOCAL_ENV_0_RELEASE, deluge::plugin::preset_word(1));
 		setUpSoundParam(*modelStack, params::LOCAL_ENV_0_ATTACK, deluge::plugin::preset_word(1));
 	}
-	instrumentClipView.sendAuditionNote(target.on, 0, 64, 0);
+	deluge::ui::scenes::bind::AuditionVoices& voices = deluge::gui::shell_host::audition_voices();
+	if (target.on != 0) {
+		voices.sound(deluge::gui::shell_host::current_audition_clip(), 0, 64, 0);
+	}
+	else {
+		voices.silence(deluge::gui::shell_host::current_audition_clip(), 0);
+	}
 }
 
 void SliceCore::tick_audition() {

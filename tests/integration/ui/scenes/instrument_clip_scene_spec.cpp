@@ -189,6 +189,7 @@ struct EditFixture {
 	OneRowClip rows;
 	deluge::ui::scenes::spec::RecordingNoteWrites writes;
 	deluge::ui::scenes::spec::RecordingNoteHolds holds;
+	deluge::ui::scenes::spec::RecordingAuditionVoices voices;
 	deluge::ui::scenes::spec::RecordingNoteEdits edits;
 	deluge::ui::scenes::spec::RecordingNoteRowEdits row_edits;
 	deluge::ui::scenes::spec::RecordingClipEdits clip_edits;
@@ -203,6 +204,9 @@ struct EditFixture {
 		ports.clip_rows = &rows;
 		ports.note_writes = &writes;
 		ports.note_holds = &holds;
+		ports.audition_voices = &voices;
+		voices.session = &session;
+		voices.row = deluge::project::RowAddress{OneRowClip::kRow};
 		ports.note_edits = &edits;
 		ports.note_session = &session;
 		ports.note_row_edits = &row_edits;
@@ -410,12 +414,12 @@ describe instrument_clip_edit_pads("scenes/instrument_clip InstrumentClipScene e
 });
 
 describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute and audition pads", ${
-	it("auditions a row, drawing its note code once, and ends the audition on release", _ {
+	it("auditions a row, drawing its note code before and after the drum selection, and ends the audition on release", _ {
 		EditFixture f;
 		f.pad(ic::kAuditionColumn, true, 1000);
 		f.pad(ic::kAuditionColumn, false, 1100);
-		expect(f.holds.calls).to_equal(
-		    std::vector<std::string>{"audition y0 on", "show_audition", "audition y0 off", "show_audition"});
+		expect(f.voices.calls)
+		    .to_equal(std::vector<std::string>{"sound y0 v100", "show y0", "show y0", "silence y0", "ended"});
 	});
 
 	it("turns the auditioned row's length, and with X held its rotation", _ {

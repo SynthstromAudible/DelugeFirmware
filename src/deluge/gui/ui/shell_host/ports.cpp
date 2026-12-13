@@ -91,6 +91,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .velocity_facts = &gui::shell_host::velocity_facts(),
 	    .velocity_edits = &gui::shell_host::velocity_edits(),
 	    .note_holds = &gui::shell_host::note_holds(),
+	    .audition_voices = &gui::shell_host::audition_voices(),
 	    .follow = &gui::shared_arrangement_follow(),
 	    .record_arming = &gui::shell_host::shared_record_arming(),
 	    .automation_leaves = &gui::shell_host::automation_leaves(),

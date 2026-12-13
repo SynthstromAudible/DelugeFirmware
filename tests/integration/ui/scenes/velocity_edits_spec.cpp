@@ -418,10 +418,10 @@ describe velocity_edits("velocity editor ports", ${
 		auto* instrument = static_cast<Instrument*>(currentSong->getCurrentClip()->output);
 		instrument->setDefaultVelocity(100);
 		const uint8_t y = ne::kNoteRows[0];
-		bind::NoteHolds& holds = deluge::gui::shell_host::note_holds();
-		(void)holds.audition({.clip = current_clip(), .y = y, .on = true});
+		deluge::ui::scenes::services::Auditions auditions = deluge::gui::shell_host::auditions();
+		(void)auditions.press({.clip = current_clip(), .y = y, .on = true});
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(y)).to_equal(std::optional<uint8_t>{100});
-		(void)holds.audition({.clip = current_clip(), .y = y});
+		(void)auditions.press({.clip = current_clip(), .y = y});
 	});
 });
 // clang-format on

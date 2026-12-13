@@ -601,7 +601,7 @@ private:
 		for (const uint8_t slot : slots) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(slot);
 			    press.has_value() && note_edit::row_velocity(press->y).has_value()) {
-				instrumentClipView.sendAuditionNote(false, press->y, 127, 0);
+				audition_voices().silence(current_audition_clip(), press->y);
 				note_edit::set_row_velocity(press->y, std::nullopt);
 			}
 		}
@@ -629,7 +629,7 @@ private:
 
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
-				instrumentClipView.reassessAuditionStatus(press->y);
+				auditions().reassess(current_audition_clip(), press->y);
 			}
 		}
 		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
@@ -745,7 +745,7 @@ private:
 		(void)instrumentClipView.end_edit_pad_press(slot);
 		if (reassess) {
 			instrumentClipView.checkIfAllEditPadPressesEnded(false);
-			instrumentClipView.reassessAuditionStatus(y);
+			auditions().reassess(current_audition_clip(), y);
 		}
 	}
 

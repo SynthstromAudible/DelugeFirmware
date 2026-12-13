@@ -983,6 +983,13 @@ the clip grid, the automation view's note editor or param editor, or the menu's 
 Every surface asks the owner, never which view is current. Model edits do not happen here: they leave through the
 note ports below. The legacy clip views reach it through `gui/ui/note_edit_seam.h`, which names no scene type.
 
+`Auditions` (`services/auditions.h`) is not a router service either: it is an audition pad's decisions over the
+session — whether a press sounds (SHIFT, the Y encoder, a quantize and a sequenced row playing hold it silent), the
+velocity a row sounds at while edit pads are held on it, the row a release reselects, when a release leaves the note
+to the sequence. It keeps nothing: a scene makes one over `Ports::note_session` and `Ports::audition_voices`, the
+host's primitives (sound, silence, record a pad row, the screen around it), and the legacy views' audition members
+use the firmware's (`shell_host::auditions()`).
+
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
 shell's; every model-aware implementation is here, as with `Scene`.

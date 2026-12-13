@@ -20,6 +20,7 @@
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/clip.h"
@@ -260,10 +261,62 @@ AsyncSampleLoad::OutstandingRequests::~OutstandingRequests() = default;
 
 } // namespace deluge::storage
 
-void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t velocity, uint32_t sampleSyncLength) {
-	deluge::test::auditionNoteCount++;
-	deluge::test::lastAuditionOn = on ? 1 : 0;
+namespace {
+
+/// The audition's sound: counts its notes, the rest inert.
+class CountingVoices final : public deluge::ui::scenes::bind::AuditionVoices {
+public:
+	[[nodiscard]] deluge::ui::scenes::bind::AuditionFacts facts(deluge::project::ClipAddress /*clip*/) const override {
+		return {};
+	}
+	void prepare(deluge::project::ClipAddress /*clip*/, bool /*close_nudge*/) override {}
+	bool make_active(deluge::project::ClipAddress /*clip*/) override { return true; }
+	[[nodiscard]] deluge::ui::scenes::bind::AuditionTarget target(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/,
+	                                                              bool /*active*/) const override {
+		return {};
+	}
+	void range_follow(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void record(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, std::optional<uint8_t> /*velocity*/,
+	            bool /*early*/) override {}
+	void hold(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void select(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void let_go(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*forget*/) override {}
+	void sound(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, uint8_t /*velocity*/,
+	           uint32_t /*sync_length*/) override {
+		deluge::test::auditionNoteCount++;
+		deluge::test::lastAuditionOn = 1;
+	}
+	void silence(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {
+		deluge::test::auditionNoteCount++;
+		deluge::test::lastAuditionOn = 0;
+	}
+	void preview(bool /*allowed*/) override {}
+	void enter_auditioning() override {}
+	void pressed(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
+	void show(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void cancel_popup() override {}
+	void auditions_ended() override {}
+	void close_row_edits() override {}
+	void auditions_cancelled() override {}
+	void render_sidebar(uint32_t /*rows*/) override {}
+	void flush_notices() override {}
+	void alert_session() override {}
+};
+
+} // namespace
+
+namespace deluge::gui::shell_host {
+
+deluge::ui::scenes::bind::AuditionVoices& audition_voices() {
+	static CountingVoices voices;
+	return voices;
 }
+
+project::ClipAddress current_audition_clip() {
+	return {};
+}
+
+} // namespace deluge::gui::shell_host
 
 // ---------------------------------------------------------------------------------------------
 // Everything else `slice_core.cpp` references. None of it runs in the audition specs -- these exist so

@@ -51,6 +51,15 @@ void clip_resume_audition(uint8_t y);
 void clip_cut_auditions_to_one();
 /// @brief Every audition ended, as legacy's `cancelAllAuditioning`.
 void clip_cancel_auditions();
+/// @brief Pad row @p y's audition held in the note-edit session on the row it shows, its drum held in the model.
+void clip_hold_audition(uint8_t y);
+/// @brief Pad row @p y's note code, or a kit's selected drum's name, on the display.
+void clip_draw_note_code(uint8_t y);
+/// @brief The note-row menus that show the auditioned row's play direction read it again for another row.
+void clip_refresh_note_row_menu();
+/// @brief The last audition let go: the auditioning mode left and the popup removed, unless the automation view holds
+///        notes.
+void clip_auditions_ended();
 /// @brief The row with no drum pad row @p y of the current kit clip shows, or a new row at that end of the rows.
 /// @param index The row's index, set.
 /// @return The row; null when none could be made.

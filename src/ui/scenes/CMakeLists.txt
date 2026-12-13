@@ -130,6 +130,7 @@ add_library(deluge_ui_scenes STATIC
     # The arrangement's play-cursor follow, one per shell. See `services/follow.h`.
     services/follow.cpp
     # Who holds what for note editing: presses, auditions, the selected row and which surface owns note edits.
+    services/auditions.cpp
     services/note_edit_session.cpp
     # The tempo encoder's quantize gesture. See `services/quantize_gesture.h`.
     services/quantize_gesture.cpp

@@ -18,6 +18,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -129,21 +130,22 @@ Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& c
 
 Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8_t velocity, const UiContext& ctx) {
 	services::NoteEditSession* s = session();
-	if (ports_->note_holds == nullptr) {
+	if (ports_->audition_voices == nullptr || s == nullptr) {
 		return repainted();
 	}
-	(void)ports_->note_holds->audition({.clip = clip,
-	                                    .y = y,
-	                                    .on = velocity != 0,
-	                                    .velocity = velocity,
-	                                    .silent = ctx.shift,
-	                                    .note_editor = false,
-	                                    .keep_row = false});
+	services::Auditions auditions{*s, *ports_->audition_voices};
+	const bind::AuditionPress press{.clip = clip,
+	                                .y = y,
+	                                .on = velocity != 0,
+	                                .velocity =
+	                                    velocity == bind::kDefaultStrike ? std::nullopt : std::optional{velocity},
+	                                .silent = ctx.shift};
+	const services::AuditionOutcome done = auditions.press(press);
 	if (ports_->clip_notes != nullptr) {
 		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
 		ports_->clip_notes->set_auditioning(s->auditioning());
 	}
-	ports_->note_holds->show_audition(/*again=*/false);
+	auditions.show(press, done, /*again=*/false);
 	return repainted();
 }
 

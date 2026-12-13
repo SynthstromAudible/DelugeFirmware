@@ -274,7 +274,10 @@ ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
 		                               rt.nowMs());
 		return ActionResult::DEALT_WITH;
 	}
-	return instrumentClipView.auditionPadAction(0, y, true);
+	exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
+	(void)deluge::gui::shell_host::auditions().press(
+	    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = y, .on = false, .silent = true});
+	return ActionResult::DEALT_WITH;
 }
 
 bool automationEditorTakesKnobs() {

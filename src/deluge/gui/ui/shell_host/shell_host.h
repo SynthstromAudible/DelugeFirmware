@@ -5,6 +5,7 @@
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
 #include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
@@ -516,22 +517,6 @@ void forget_automation_clipboard();
 [[nodiscard]] deluge::ui::scenes::bind::VelocityEdits& velocity_edits();
 /// @brief The model and the sound around a clip screen's held pads (`shell_host/velocity_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteHolds& note_holds();
-/// @brief What an audition pad's press or release did on its clip.
-struct ClipAudition {
-	bool row_found = false;     ///< false: a kit pad row with no row, which does nothing
-	bool drum_changed = false;  ///< a kit press on another drum than the selected one
-	bool row_changed = false;   ///< a melodic press that selected another row
-	bool note_code = false;     ///< the press's note code or drum name is to show, once the caller has redrawn
-	bool alert_session = false; ///< another clip of the instrument plays: SESSION's LED alerts
-};
-/// @brief An audition pad on pad row @p y of @p clip pressed (@p velocity) or released (0): the take committed first
-///        while the song records notes, the row sounded or stopped and recorded, the row selected (a release keeps the
-///        selection unless @p change_row_selection). The one audition body the automation view's legacy root and its
-///        scene share; `show_clip_audition` finishes it once the caller has redrawn.
-ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
-                               bool change_row_selection);
-/// @brief An audition's note code (@p done's `note_code`) on the screen and the SESSION LED's alert.
-void show_clip_audition(const ClipAudition& done, int32_t y);
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

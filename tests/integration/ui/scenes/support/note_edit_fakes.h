@@ -13,6 +13,7 @@
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
@@ -22,6 +23,7 @@
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
 #include <array>
@@ -197,7 +199,7 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	}
 };
 
-/// @brief A recording `bind::NoteHolds`: every call is a line in `calls`; an audition answers nothing changed.
+/// @brief A recording `bind::NoteHolds`: every call is a line in `calls`.
 struct RecordingNoteHolds final : bind::NoteHolds {
 	std::vector<std::string> calls;
 
@@ -215,11 +217,56 @@ struct RecordingNoteHolds final : bind::NoteHolds {
 	void press_without_row(project::ClipAddress clip) override {
 		calls.push_back(std::format("press_without_row {}", clip.clip_id));
 	}
-	bind::AuditionResult audition(const bind::AuditionPress& press) override {
-		calls.push_back(std::format("audition y{} {}", press.y, press.on ? "on" : "off"));
-		return {};
+};
+
+/// @brief A recording `bind::AuditionVoices`: the sound and the screen are lines in `calls`; a hold and a selection
+///        name row @p row in the session as the host does. Its facts and target answer from its public fields.
+struct RecordingAuditionVoices final : bind::AuditionVoices {
+	std::vector<std::string> calls;
+	services::NoteEditSession* session = nullptr;
+	project::RowAddress row{};
+	bind::AuditionFacts answered_facts{};
+	bind::AuditionTarget answered_target{.found = true};
+
+	[[nodiscard]] bind::AuditionFacts facts(project::ClipAddress /*clip*/) const override { return answered_facts; }
+	void prepare(project::ClipAddress /*clip*/, bool /*close_nudge*/) override {}
+	bool make_active(project::ClipAddress /*clip*/) override { return true; }
+	[[nodiscard]] bind::AuditionTarget target(project::ClipAddress /*clip*/, uint8_t /*y*/,
+	                                          bool /*active*/) const override {
+		return answered_target;
 	}
-	void show_audition(bool again) override { calls.push_back(again ? "show_audition again" : "show_audition"); }
+	void range_follow(project::ClipAddress /*clip*/, uint8_t y) override {
+		calls.push_back(std::format("range y{}", y));
+	}
+	void record(project::ClipAddress /*clip*/, uint8_t y, std::optional<uint8_t> velocity, bool /*early*/) override {
+		calls.push_back(std::format("record y{} {}", y, velocity ? "on" : "off"));
+	}
+	void hold(project::ClipAddress /*clip*/, uint8_t y) override {
+		if (session != nullptr) {
+			session->audition_press(y, row);
+		}
+	}
+	void select(project::ClipAddress /*clip*/, uint8_t y) override {
+		if (session != nullptr) {
+			session->select_row(y, row);
+		}
+	}
+	void let_go(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*forget*/) override {}
+	void sound(project::ClipAddress /*clip*/, uint8_t y, uint8_t velocity, uint32_t /*sync_length*/) override {
+		calls.push_back(std::format("sound y{} v{}", y, velocity));
+	}
+	void silence(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("silence y{}", y)); }
+	void preview(bool /*allowed*/) override {}
+	void enter_auditioning() override {}
+	void pressed(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
+	void show(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("show y{}", y)); }
+	void cancel_popup() override {}
+	void auditions_ended() override { calls.push_back("ended"); }
+	void close_row_edits() override {}
+	void auditions_cancelled() override { calls.push_back("cancelled"); }
+	void render_sidebar(uint32_t /*rows*/) override {}
+	void flush_notices() override {}
+	void alert_session() override { calls.push_back("alert"); }
 };
 
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.

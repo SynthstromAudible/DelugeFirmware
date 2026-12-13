@@ -175,30 +175,12 @@ public:
 	void fillRowColour(uint8_t yDisplay);
 	void reassessAllAuditionStatus();
 	void reassessAuditionStatus(uint8_t yDisplay);
-	/// @return The velocity row @p yDisplay's audition should sound at; none for silence.
-	std::optional<uint8_t> getVelocityForAudition(uint8_t yDisplay, uint32_t* sampleSyncLength);
 	uint8_t oneNoteAuditioning();
 	void offsetNoteCodeAction(int32_t newOffset);
 	int32_t getYVisualFromYDisplay(int32_t yDisplay);
 	int32_t getYVisualWithinOctaveFromYDisplay(int32_t yDisplay);
 	ActionResult auditionPadAction(int32_t velocity, int32_t yDisplay, bool shiftButtonDown);
-	void potentiallyUpdateMultiRangeMenu(int32_t velocity, int32_t yDisplay, Instrument* instrument);
-	void potentiallyRecordAuditionPadAction(bool clipIsActiveOnInstrument, int32_t velocity, int32_t yDisplay,
-	                                        Instrument* instrument, bool isKit,
-	                                        ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-	                                        ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip, Drum* drum);
-	void recordNoteOnEarly(int32_t velocity, int32_t yDisplay, Instrument* instrument, bool isKit,
-	                       ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip, Drum* drum);
-	void recordNoteOn(int32_t velocity, int32_t yDisplay, Instrument* instrument,
-	                  ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-	                  ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip);
-	NoteRow* getNoteRowOnActiveClip(int32_t yDisplay, Instrument* instrument, bool clipIsActiveOnInstrument,
-	                                ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip, Drum* drum);
 	void potentiallyRefreshNoteRowMenu();
-	bool startAuditioningRow(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, bool isKit,
-	                         NoteRow* noteRowOnActiveClip, Drum* drum, bool displayNoteCode = true);
-	void finishAuditioningRow(int32_t yDisplay, ModelStackWithNoteRow* modelStack, NoteRow* noteRowOnActiveClip,
-	                          bool changeRowSelection = true);
 	/// @param animate Whether the rows slide to their new pad rows, when this view is the current UI; a scene that
 	///        draws the slide itself passes false.
 	void enterScaleMode(uint8_t yDisplay = 255, bool animate = true);
@@ -445,8 +427,6 @@ private:
 	Drum* getAuditionedDrum(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, Instrument* instrument,
 	                        ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
 	                        ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip);
-	void recordNoteOff(int32_t yDisplay, ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip);
-	int32_t getVelocityToSound(int32_t velocity);
 };
 
 extern InstrumentClipView instrumentClipView;

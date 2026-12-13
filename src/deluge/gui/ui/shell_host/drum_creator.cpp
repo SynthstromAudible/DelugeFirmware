@@ -174,7 +174,7 @@ public:
 			row->drum->drumWontBeRenderedForAWhile();
 		}
 		ui::note_edit::audition_release(*y);
-		instrumentClipView.reassessAuditionStatus(*y);
+		auditions().reassess(current_audition_clip(), *y);
 		if (!shell_host::create_drum(*address, type)) {
 			return;
 		}
@@ -230,7 +230,7 @@ public:
 
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
 		instrumentClipView.checkIfAllEditPadPressesEnded(false);
-		instrumentClipView.reassessAuditionStatus(y);
+		auditions().reassess(current_audition_clip(), y);
 		if (!delete_kit_row(row)) {
 			return;
 		}
@@ -267,7 +267,7 @@ public:
 			bridge::stop_row_note(*currentSong, *target->clip, *target->row);
 		}
 		ui::note_edit::audition_release(*y);
-		instrumentClipView.reassessAuditionStatus(*y);
+		auditions().reassess(current_audition_clip(), *y);
 		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
 		// The audition taken up again on the drum the row now plays, and its name shown
 		views::clip_resume_audition(*y);
