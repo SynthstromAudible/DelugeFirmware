@@ -27,6 +27,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
@@ -304,16 +305,29 @@ describe layered_editing("Layered editing", ${
 		const auto revealed = [](const std::function<void(Loaded&, const project::ParamAddress&)>& clear) {
 			Loaded loaded = fixture();
 			if (loaded.clips.size() != 1) {
-				return std::tuple{std::optional<int64_t>{}, std::size_t{99}, std::optional<int32_t>{}};
+				return std::tuple{std::optional<int64_t>{}, std::size_t{99}, std::optional<int32_t>{}, int32_t{}};
 			}
-			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			// The synth's player plays the curve's first node, then what the delete leaves
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			(void)loaded.synth->setActiveClip(setupModelStackWithTimelineCounter(memory, loaded.song, &clip),
+			                                  PgmChangeSend::NEVER);
+			loaded.synth->bindPlayer();
+			grab(*loaded.song, lpf, 0);
 			clear(loaded, lpf);
+			// The next render's publication, which the player follows
+			deluge::modulation::publishDirtyLanes(true);
+			loaded.synth->player().follow(deluge::players::Position{.pos = 0, .length = kLoop});
 			auto out = std::tuple{clip_value_of(*loaded.song, lpf), offsets_of(*loaded.song, lpf).size(),
-			                      deluge::model::control_value(*loaded.song, lpf, {})};
+			                      deluge::model::control_value(*loaded.song, lpf, {}),
+			                      loaded.synth->player().patched(params::LOCAL_LPF_FREQ)};
+			loaded.synth->player().unbind();
 			spec::make_current(nullptr);
 			return out;
 		};
-		const auto kRevealed = std::tuple{std::optional<int64_t>{125}, std::size_t{0}, std::optional<int32_t>{125}};
+		const auto kRevealed =
+		    std::tuple{std::optional<int64_t>{125}, std::size_t{0}, std::optional<int32_t>{125}, int32_t{125}};
 
 		it("reveals the clip value through the menu's delete (shift+select)", _ {
 			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
