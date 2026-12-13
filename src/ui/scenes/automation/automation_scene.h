@@ -345,6 +345,13 @@ private:
 	[[nodiscard]] int32_t column_width(uint8_t x, int32_t length) const;
 	/// @brief The value the screen shows: a range's two ends, else the lane's at the knobs' region.
 	[[nodiscard]] bind::ValueText shown_value(const project::ParamAddress& address) const;
+	/// @brief The knob position the screen and the rings show for @p address with no range shown: with no position
+	///        selected (no pad held, none selected in pad selection mode), the value playing while the lane's clip
+	///        plays its automation, else the clip value a gold knob's turn edits (#5425's `getValueToShow`, issue
+	///        #5460); otherwise the lane's value at the knobs' region.
+	[[nodiscard]] std::optional<int32_t> displayed_knob(const project::ParamAddress& address) const;
+	/// @brief Whether column @p x starts inside @p lane: a pad past its end has no step (#5459).
+	[[nodiscard]] bool column_in_lane(uint8_t x, const bind::LaneFacts& lane) const;
 	/// @brief The editor's state; null off the param editor.
 	[[nodiscard]] ParamEditor* param_editor() { return std::get_if<ParamEditor>(&editor_); }
 	[[nodiscard]] const ParamEditor* param_editor() const { return std::get_if<ParamEditor>(&editor_); }

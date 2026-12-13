@@ -104,6 +104,11 @@ public:
 	[[nodiscard]] virtual std::optional<int32_t> control_knob(const project::ParamAddress& address) const {
 		return shown_knob(address);
 	}
+	/// @brief The lane's knob position a control shows with no position selected (#5425's getValueToShow): the value
+	///        playing while its clip plays its automation, else the clip value a turn edits.
+	[[nodiscard]] virtual std::optional<int32_t> followed_knob(const project::ParamAddress& address) const {
+		return control_knob(address);
+	}
 	/// @brief The overview: each shortcut pad's mark for @p owner, `[x][y]`.
 	[[nodiscard]] virtual ShortcutMarks overview(const LaneOwner& owner) const = 0;
 	/// @brief A MIDI owner's CC on pad (@p x, @p y), as `main`'s overview lays them out; none for an empty pad.

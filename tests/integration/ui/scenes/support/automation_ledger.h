@@ -1628,20 +1628,190 @@ constexpr std::string_view kClearedSnapshotRegion =
     "curve's and keeps the clip value under it (AutoParam::setValueForRegion, "
     "setCurrentValueBasicForSetup), so a delete reveals the clip value and a stopped knob reads it";
 
+/// @brief #5425's stopped editor showing the clip value (79a4fd966, 84bb5bf7f).
+constexpr std::string_view kStoppedShowsClipValue =
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kClearedSnapshotRegion, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kClearedSnapshotRegionStopped =
+    "emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip; then #5425 "
+    "(upstream-pr/5425 9bdd98940): a region write leaving the lane automated plays its value as the "
+    "curve's and keeps the clip value under it (AutoParam::setValueForRegion, "
+    "setCurrentValueBasicForSetup), so a delete reveals the clip value and a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kHeldPlayingEditor, then #5425's final display rule (7b9b75b53, getValueToShow).
+constexpr std::string_view kHeldPlayingEditorFollowed =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then #5425 (upstream-pr/5425 fc11877e8: 7b9b75b53): with no position selected a control shows the value "
+    "playing only while the lane's clip plays its automation, else the clip value a turn edits, an unautomated "
+    "lane its value (ParamCollection::getValueToShow, getValueForFollow); a param chosen from a menu shows it too "
+    "(AutomationView::displayAutomation)";
+
+/// @brief kHeldRingsLayeredRegionStopped, then #5425's final display rule (7b9b75b53, getValueToShow).
+constexpr std::string_view kHeldRingsLayeredRegionStoppedFollowed =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as "
+    "emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing; then "
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a stopped knob shows the clip value it edits "
+    "(View::setKnobIndicatorLevels); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the "
+    "lane automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then #5425 (upstream-pr/5425 fc11877e8: 7b9b75b53): with no position selected a control shows the value "
+    "playing only while the lane's clip plays its automation, else the clip value a turn edits, an unautomated "
+    "lane its value (ParamCollection::getValueToShow, getValueForFollow); a param chosen from a menu shows it too "
+    "(AutomationView::displayAutomation)";
+
+/// @brief kHeldRings, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kHeldRingsStopped =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of "
+    "a held pad and a held range on main b6d9dafcd show, stopped and playing"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kHeldRingsLayeredRegion, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kHeldRingsLayeredRegionStopped =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as "
+    "emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing; then "
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a stopped knob shows the clip value it edits "
+    "(View::setKnobIndicatorLevels); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the "
+    "lane automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditing, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditingStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value "
+    "(View::setKnobIndicatorLevels)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditingAndEditor, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditingAndEditorStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value "
+    "(View::setKnobIndicatorLevels); the automation editor's encoders with no pad held edit the clip value as a gold "
+    "knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditingEditorAndPinsRegion, then #5425's stopped editor showing the clip value
+/// (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditingEditorAndPinsRegionStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value "
+    "and the curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped "
+    "knob shows the clip value (View::setKnobIndicatorLevels); the automation editor's encoders with no "
+    "pad held edit the clip value as a gold knob "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad); a pad's pins "
+    "hold the whole value the curve has there, past the param's range (ParamCollection::holdRegionValue, "
+    "AutoParam::holdValueForRegion); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the "
+    "lane automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditingRegion, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditingRegionStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value "
+    "and the curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped "
+    "knob shows the clip value (View::setKnobIndicatorLevels); then #5425 (upstream-pr/5425 9bdd98940): a "
+    "region write leaving the lane automated plays its value as the curve's and keeps the clip value "
+    "under it (AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip "
+    "value and a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditor, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditorStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit the "
+    "clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kLayeredEditorRegion, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kLayeredEditorRegionStopped =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad "
+    "held edit the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, "
+    "setValueFromControl); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the lane "
+    "automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kRegionKeepsClipValue, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kRegionKeepsClipValueStopped =
+    "#5425 (upstream-pr/5425 9bdd98940): a region write leaving the lane automated plays its value as the "
+    "curve's and keeps the clip value under it (AutoParam::setValueForRegion, "
+    "setCurrentValueBasicForSetup), so a delete reveals the clip value and a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
+/// @brief kRow300Region, then #5425's stopped editor showing the clip value (kStoppedShowsClipValue).
+constexpr std::string_view kRow300RegionStopped =
+    "ledger row 300, fixed; then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the lane "
+    "automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
-    ProbedRun{"clear_lane arrangement (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"clear_lane audio (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"clear_lane kit_entire (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"clear_lane kit_row (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"clear_lane synth (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"delete_gold arrangement (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"delete_gold audio (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"delete_gold kit_entire (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"delete_gold kit_row (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"delete_gold synth (stopped)", kRegionKeepsClipValue},
-    ProbedRun{"cleared_lane_draws_nothing (stopped)", kClearedSnapshotRegion},
-    ProbedRun{"note_editor_entry_ends_a_held_pad (stopped)", kRow300Region},
+    ProbedRun{"clear_lane arrangement (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"clear_lane audio (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"clear_lane kit_entire (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"clear_lane kit_row (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"clear_lane synth (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"delete_gold arrangement (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"delete_gold audio (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"delete_gold kit_entire (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"delete_gold kit_row (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"delete_gold synth (stopped)", kRegionKeepsClipValueStopped},
+    ProbedRun{"cleared_lane_draws_nothing (stopped)", kClearedSnapshotRegionStopped},
+    ProbedRun{"note_editor_entry_ends_a_held_pad (stopped)", kRow300RegionStopped},
     ProbedRun{"cable_lane kit_row (stopped)", kRouteMadeByWrite},
     ProbedRun{"cable_lane synth (stopped)", kRouteMadeByWrite},
     ProbedRun{"cable_lane_reentry kit_row (stopped)", kRouteMadeByWrite},
@@ -1652,17 +1822,17 @@ constexpr std::array kProbedRuns{
     ProbedRun{"walk_cables kit_row (playing)", kRouteMadeByWrite},
     ProbedRun{"walk_cables synth (stopped)", kRouteMadeByWrite},
     ProbedRun{"walk_cables synth (playing)", kRouteMadeByWrite},
-    ProbedRun{"menu_view_gold_turns_are_the_editors (stopped)", kLayeredEditorRegion},
-    ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditor},
-    ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditor},
+    ProbedRun{"menu_view_gold_turns_are_the_editors (stopped)", kLayeredEditorRegionStopped},
+    ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditorStopped},
+    ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditorStopped},
     ProbedRun{"menu_view_gold_turns_are_the_editors (playing)", kLayeredEditor},
-    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditor},
-    ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditor},
-    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegion},
-    ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditingRegion},
-    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingEditorAndPinsRegion},
-    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditor},
-    ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditing},
+    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditorStopped},
+    ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditorStopped},
+    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegionStopped},
+    ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditingRegionStopped},
+    ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingEditorAndPinsRegionStopped},
+    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditorStopped},
+    ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditingStopped},
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_then_knobs cv (stopped)", kCvRangeGrab},
@@ -1671,9 +1841,9 @@ constexpr std::array kProbedRuns{
     ProbedRun{"pad_selection_mode cv (stopped)", kCvRangeGrab},
     ProbedRun{"cv_lane_range_value_line (stopped)", kCvRangeGrab},
     ProbedRun{"walk cv seed 5 (stopped)", kCvRangeGrab},
-    ProbedRun{"range_gold_turns_show_both_ends (stopped)", kHeldRings},
-    ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRings},
-    ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRingsLayeredRegion},
+    ProbedRun{"range_gold_turns_show_both_ends (stopped)", kHeldRingsStopped},
+    ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRingsStopped},
+    ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRingsLayeredRegionStoppedFollowed},
     ProbedRun{"menu_view_timer_puts_the_rings_back (playing)", kHeldRings},
     ProbedRun{"bipolar_write arrangement (playing)", kHeldPlaying},
     ProbedRun{"bipolar_write audio (playing)", kHeldPlaying},
@@ -1879,7 +2049,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"undo_reentry kit_row (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry midi (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry synth (playing)", kHeldPlaying},
-    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditor},
+    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditorFollowed},
     ProbedRun{"walk audio seed 6 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk cv seed 5 (playing)", kHeldPlaying},
     ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditor},
@@ -1887,6 +2057,146 @@ constexpr std::array kProbedRuns{
     ProbedRun{"walk midi seed 4 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayeredEditor},
     ProbedRun{"walk synth seed 8 (playing)", kHeldPlayingLayered},
+    ProbedRun{"automated_lane_value synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"bipolar_write synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_all_from_overview synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"clear_lane midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold_same_lane synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_gold synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc_same_lane synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"copy_paste_x_enc synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"delete_gold midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob_interp_off synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_knob synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"held_pad_through_exit synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view_range_shows_both_ends (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"menu_view synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"middle_press arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"middle_press audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"middle_press kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"middle_press kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"middle_press midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs_interp_off synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_knobs synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write_interp_off synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_write synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"scroll_zoom synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_lane synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_x_enc_double kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_x_enc_double kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_x_enc_double midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"shift_x_enc_double synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_pad_write_undoes_in_one_step (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write_interp_off synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"single_write synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"status_record_hold_editor arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview arrangement (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_from_overview synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_reentry audio (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_reentry kit_entire (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_reentry kit_row (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_reentry midi (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"undo_reentry synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"walk kit_row seed 2 (stopped)", kStoppedShowsClipValue},
 };
 
 /// @brief The evidence @p run was frozen again on, if a probe moved it.

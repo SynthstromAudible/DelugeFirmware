@@ -339,6 +339,17 @@ public:
 		return params::knob_pos_for(lane->kind, lane->param_id, *value);
 	}
 
+	[[nodiscard]] std::optional<int32_t> followed_knob(const ParamAddress& address) const override {
+		const std::optional<bridge::LaneTarget> lane = lane_of(address);
+		const std::optional<int32_t> value =
+		    lane ? deluge::model::control_value(*currentSong, lane_address(address), {.follows_playing = true})
+		         : std::nullopt;
+		if (!value) {
+			return absent_knob(address);
+		}
+		return params::knob_pos_for(lane->kind, lane->param_id, *value);
+	}
+
 	[[nodiscard]] std::optional<bind::ShortcutPad> selected_shortcut(const LaneOwner& owner) const override {
 		if (currentSong == nullptr) {
 			return std::nullopt;

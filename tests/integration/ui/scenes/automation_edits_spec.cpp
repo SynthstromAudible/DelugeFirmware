@@ -14,6 +14,7 @@
 #include "support/midi_out_tap.h"
 #include "support/transport_ticks.h"
 
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -26,6 +27,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/paste_param_automation.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -33,8 +35,11 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "project/interpolation.h"
@@ -60,11 +65,15 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -199,6 +208,13 @@ project::ParamAddress lpf() {
 	    owner.plugin == project::OwnerPlugin::INSTRUMENT
 	        ? deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]
 	        : deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
+	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
+}
+
+/// @brief The song's own low-pass filter lane, which the arrangement's editor shows.
+project::ParamAddress song_lpf() {
+	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
+	const std::optional<project::ParamTarget> target = deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
 	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
 }
 
@@ -507,6 +523,57 @@ void put_clip_value(const project::ParamAddress& address, int64_t value) {
 	}
 }
 
+/// @brief @p address's nodes as position and offset pairs.
+std::vector<std::pair<int32_t, int64_t>> nodes_of(const project::ParamAddress& address) {
+	std::vector<std::pair<int32_t, int64_t>> out;
+	if (const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, address)) {
+		for (const project::RelativeParamNode& node : doc->nodes) {
+			out.emplace_back(node.pos, node.offset());
+		}
+	}
+	return out;
+}
+
+/// @brief The furthest node of @p address, or -1 for none.
+int32_t last_node_pos(const project::ParamAddress& address) {
+	const std::vector<std::pair<int32_t, int64_t>> nodes = nodes_of(address);
+	return nodes.empty() ? -1 : nodes.back().first;
+}
+
+/// @brief Both gold knobs' rings, lower then upper.
+std::pair<int, int> rings() {
+	return {static_cast<int>(indicator_leds::knobIndicatorLevels[0]),
+	        static_cast<int>(indicator_leds::knobIndicatorLevels[1])};
+}
+
+/// @brief The rings a knob position @p knob shows, both of them: its level is the position plus 64.
+std::pair<int, int> rings_at(int32_t knob) {
+	return {knob + 64, knob + 64};
+}
+
+/// @brief @p lane drawn at row @p y on each of the window's columns, over a clip value of @p clip_value.
+void draw_flat(const project::ParamAddress& lane, int64_t clip_value, uint8_t y) {
+	put_clip_value(lane, clip_value);
+	bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+	const ClipColumns columns;
+	for (int32_t x = 0; x < static_cast<int32_t>(bind::kLaneColumns) && columns.pos(x) < columns.length; ++x) {
+		(void)edits.write_region(lane, columns.square(x), row_knob(y), project::Interpolation::step());
+	}
+}
+
+/// @brief The song played from where it stands for @p ms milliseconds, each millisecond's due ticks then a render
+///        block as the audio routine runs them, and a frame after.
+void play_for(RootRun& run, int ms) {
+	if (!playbackHandler.isEitherClockActive()) {
+		run.rig.play();
+	}
+	for (int at = 0; at < ms; ++at) {
+		deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
+		deluge::players::playBlock(*currentSong);
+	}
+	run.settle();
+}
+
 /// @brief The undo log's depth.
 int32_t undo_depth() {
 	return deluge::ui::test::note_edit::undo_steps();
@@ -606,6 +673,117 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 
 	// #5425's layered editing (automationModEncoderActionForUnselectedPad): with no pad held the encoders edit as a gold
 	// knob does, the clip value under the curve; the three no-pad cases legacy recorded wrote the knobs' region instead
+	// #5425's display rule (79a4fd966, 84bb5bf7f, issue #5460): stopped, with no pad held or selected and no knobs'
+	// region, the editor shows the clip value a gold knob's turn edits, not the value last played
+	context("the editor's value once the song stops", _ {
+		// The lane drawn at the bottom row over a clip value at its centre, played a while and stopped; the rings as
+		// the stop leaves them, and the clip value's
+		const auto stopped_rings = [](K kind, const std::function<void(RootRun&)>& before_stop) {
+			RootRun run{kind};
+			run.feed(editor());
+			run.settle();
+			const project::ParamAddress lane = kind == K::ARRANGEMENT ? song_lpf() : lpf();
+			draw_flat(lane, 0, 0);
+			const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+			const int32_t clip = facts.control_knob(lane).value_or(-999);
+			play_for(run, 200);
+			const std::pair<int, int> played = rings();
+			before_stop(run);
+			playbackHandler.endPlayback();
+			run.settle();
+			return std::tuple{played, rings(), rings_at(clip)};
+		};
+
+		it("StoppingPlaybackShowsTheClipValueAgain", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::SYNTH, [](RootRun&) {});
+			expect(played).to_equal(rings_at(row_knob(0)), "the value playing while the song plays");
+			expect(stopped).to_equal(clip);
+		});
+
+		it("the arrangement's editor shows the song lane's clip value when stopped", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::ARRANGEMENT, [](RootRun&) {});
+			expect(played).to_equal(rings_at(row_knob(0)), "the value playing while the song plays");
+			expect(stopped).to_equal(clip);
+		});
+
+		// #5425's final rule (7b9b75b53, getValueToShow at no selected position): the value playing only while the
+		// lane's clip plays its automation; a clip which does not, a song playing round it, shows its clip value
+		it("a clip whose automation is not playing shows its clip value while the song plays", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			draw_flat(lpf(), 0, 0);
+			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(lpf()).value_or(-999);
+			play_for(run, 200);
+			const std::pair<int, int> played = rings();
+			getCurrentClip()->activeIfNoSolo = false;
+			run.feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip));
+			play_for(run, 100);
+			const std::pair<int, int> muted = rings();
+			getCurrentClip()->activeIfNoSolo = true;
+			playbackHandler.endPlayback();
+			run.settle();
+			expect(played).to_equal(rings_at(row_knob(0)), "the value playing while the clip plays");
+			expect(muted).to_equal(rings_at(clip));
+		});
+
+		// A param chosen from outside the editor (a menu's SELECT) with the song stopped shows its clip value on the
+		// rings, as #5425's displayAutomation does
+		it("a lane selected from a menu while stopped shows its clip value on the rings", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
+			const project::ParamAddress pan = project::ParamAddress::of(owner.owner, target.value_or(project::ParamTarget{}), owner.clip_id);
+			draw_flat(pan, 0, 0);
+			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(pan).value_or(-999);
+			play_for(run, 200);
+			playbackHandler.endPlayback();
+			run.settle();
+			deluge::gui::ui::select_automation_param(
+			    project::PluginParam{.plugin = owner.plugin, .target = target.value_or(project::ParamTarget{})}, true);
+			expect(rings()).to_equal(rings_at(clip));
+		});
+
+		it("a held pad keeps its value shown when playback stops", _ {
+			const auto [played, stopped, clip] = stopped_rings(K::SYNTH, [](RootRun& run) {
+				run.feed(Steps{}.down(2, 0));
+				run.settle();
+			});
+			expect(stopped).to_equal(rings_at(row_knob(0)));
+		});
+
+		// #5425's ab545eb43: started where the sound already has the value the lane plays (as the last stop left it),
+		// the editor shows the value playing, not the clip value shown while stopped
+		it("StartingPlaybackShowsTheValuePlaying", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			draw_flat(lpf(), 0, 0);
+			play_for(run, 200);
+			playbackHandler.endPlayback();
+			run.settle();
+			const std::pair<int, int> stopped = rings();
+			play_for(run, 1);
+			run.settle(30); // the automation timer's 25 ms, once due
+			expect(std::pair{stopped, rings()}).to_equal(std::pair{rings_at(0), rings_at(row_knob(0))});
+		});
+
+		it("ReturningFromTheClipViewShowsTheClipValue", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor());
+			run.settle();
+			draw_flat(lpf(), 0, 0);
+			const int32_t clip = deluge::gui::shell_host::automation_facts().control_knob(lpf()).value_or(-999);
+			play_for(run, 200);
+			playbackHandler.endPlayback();
+			run.feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip));
+			run.settle();
+			expect(rings()).to_equal(rings_at(clip));
+		});
+	});
+
 	context("the editor's encoders with no pad held", _ {
 		// The lane's layers before and after a no-pad turn, and the undo steps it took
 		struct Turned {
@@ -724,38 +902,186 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			return std::pair{before, layers_of(lpf())};
 		};
 
-		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd", _ {
-			const auto [before, after] = two_selected_turned(9, 10);
-			expect(after).to_equal(before);
-			// Two pads in the clip, the same turns: they write
-			const auto [in_before, in_after] = two_selected_turned(2, 5);
-			expect(in_after).not_().to_equal(in_before);
+		// The editor's pad selection, as the scene holds it
+		const auto selection = [] {
+			const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&RootRun::scene().editor());
+			return editor != nullptr ? editor->selection : deluge::ui::scenes::automation::PadSelection{};
+		};
+		using deluge::ui::scenes::automation::Column;
+		using deluge::ui::scenes::automation::Range;
+		const auto is_range = [&] { return std::holds_alternative<Range>(selection()); };
+		const auto knob_at_column = [](uint8_t x) {
+			return deluge::gui::shell_host::automation_facts().knob_at(lpf(), ClipColumns{}.pos(x));
+		};
+
+		// #5425's 43d06b1e4: turning one end of two pads selected, however far, leaves the other end's value
+		it("TurningOneEndOfTwoSelectedPadsLeavesTheOther", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()));
+			run.settle();
+			const ClipColumns columns;
+			const int32_t left = columns.pos(0);
+			const int32_t right = columns.pos(5) + columns.zoom - 3; // the right pad's last node
+			const auto value_at = [](int32_t pos) {
+				const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, lpf());
+				return lane ? project::getValueAtPos(deluge::bridge::frame_of(*lane), *deluge::bridge::doc_of(*lane),
+				                                     static_cast<uint32_t>(pos), getCurrentClip()->loopLength())
+				            : 0;
+			};
+			run.feed(Steps{}.down(0, 4).down(5, 4).up(0, 4).up(5, 4));
+			run.settle();
+			const bool two = is_range();
+			const int32_t left_value = value_at(left);
+			Steps up;
+			Steps down;
+			for (int32_t turn = 0; turn < 80; ++turn) {
+				up.turn(EncoderRole::GoldUpper, 1);
+				down.turn(EncoderRole::GoldLower, -1);
+			}
+			run.feed(up);
+			run.settle();
+			const std::array<int32_t, 2> after_right{value_at(left), value_at(right)};
+			run.feed(down);
+			run.settle();
+			expect(two).to_be_true();
+			expect(after_right).to_equal(std::array{left_value, std::numeric_limits<int32_t>::max()});
+			expect(std::array{value_at(left), value_at(right)})
+			    .to_equal(std::array{std::numeric_limits<int32_t>::min(), after_right[1]});
 		});
 
+		// #5425's renderAutomationDisplayForMultiPadPress: a range whose right column starts at the clip's end (the
+		// clip shortened under it) has no pair to show; the screen shows the left column's value as one selected
+		it("a range whose right end the clip no longer reaches shows no pair", _ {
+			std::string single;
+			{
+				RootRun run{K::SYNTH};
+				run.feed(editor().then(select_mode()).pad(0, 4));
+				run.settle();
+				single = run.last.oled;
+			}
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()).down(0, 4).down(5, 4).up(0, 4).up(5, 4));
+			run.settle();
+			const std::string pair = run.last.oled;
+			getCurrentClip()->setLoopLength(5 * ClipColumns{}.zoom);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
+			run.settle();
+			expect(pair).not_().to_equal(single, "the pair while the clip reaches it");
+			expect(run.last.oled).to_equal(single);
+		});
+
+		// #5459: a pad past the clip's end has no step, so a press there is ignored
+		it("APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			const std::optional<int32_t> before = knob_at_column(1);
+			run.feed(Steps{}.down(1, 4).down(10, 6));
+			run.settle(600);
+			const bool two = is_range();
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 6).up(1, 4));
+			run.settle();
+			expect(two).to_be_false();
+			expect(knob_at_column(1)).not_().to_equal(before);
+		});
+
+		it("APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			const std::optional<int32_t> before = knob_at_column(1);
+			run.feed(Steps{}.down(10, 6).down(1, 4));
+			run.settle(600);
+			const bool two = is_range();
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(1, 4).up(10, 6));
+			run.settle();
+			expect(two).to_be_false();
+			expect(knob_at_column(1)).not_().to_equal(before);
+		});
+
+		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()));
+			run.settle();
+			const auto before = layers_of(lpf());
+			run.feed(Steps{}.down(0, 4).down(1, 4));
+			run.settle();
+			const bool both = is_range();
+			getCurrentClip()->setLoopLength(ClipColumns{}.zoom);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1).up(1, 4).up(0, 4));
+			run.settle();
+			expect(both).to_be_true();
+			expect(layers_of(lpf())).to_equal(before);
+		});
+
+		it("APadPastAClipsEndPressedInPadSelectionModeIsIgnored", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()).then(select_mode()));
+			run.settle();
+			run.feed(Steps{}.pad(3, 4).pad(10, 4));
+			run.settle();
+			const auto one = selection();
+			const std::optional<int32_t> before = knob_at_column(3);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 8));
+			run.settle();
+			const bool turned = knob_at_column(3) != before;
+			run.feed(Steps{}.down(0, 4).down(5, 4).up(0, 4).up(5, 4).pad(10, 4));
+			run.settle();
+			expect(one).to_equal(deluge::ui::scenes::automation::PadSelection{Column{.x = 3, .y = 4}});
+			expect(turned).to_be_true();
+			expect(selection()).to_equal(deluge::ui::scenes::automation::PadSelection{
+			    Range{.first = {.x = 0, .y = 4}, .second = {.x = 5, .y = 4}, .from_hold = true}});
+		});
+
+		// b4927298f's form: a press past the clip's end is ignored, so creates no route; nor does the turn of the
+		// right of two pads selected once the clip no longer reaches it; a pad selected in the clip, then turned,
+		// creates it
 		it("TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites", _ {
 			RootRun run{K::SYNTH};
 			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
 			run.feed(Steps{}.pad(kCableX, kCableY).then(zoomed_out()));
 			run.settle();
 			const bool opened = lane_held(cable);
-			// A pad past the clip's end, held
-			run.feed(Steps{}.down(10, 4));
-			run.settle(600);
-			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 4));
+			// A pad past the clip's end, pressed
+			run.feed(Steps{}.pad(10, 4));
 			run.settle();
-			const bool held_past = lane_held(cable);
-			// Two pads past the clip's end, selected, the right one turned
-			run.feed(select_mode().down(9, 4).down(10, 4).turn(EncoderRole::GoldUpper, 1).up(10, 4).up(9, 4));
+			const bool past = lane_held(cable);
+			// Two pads selected in the clip, the right one turned once the clip no longer reaches it
+			const int32_t length = getCurrentClip()->loopLength();
+			run.feed(select_mode().down(0, 4).down(1, 4).up(1, 4).up(0, 4));
 			run.settle();
-			const bool two_past = lane_held(cable);
+			getCurrentClip()->setLoopLength(ClipColumns{}.zoom);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
+			run.settle();
+			getCurrentClip()->setLoopLength(length);
+			const bool right_past = lane_held(cable);
 			// A pad in the clip, selected, then turned
 			run.feed(Steps{}.pad(1, 4));
 			run.settle();
 			const bool selected = lane_held(cable);
 			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
 			run.settle();
-			expect(std::array{opened, held_past, two_past, selected, lane_held(cable)})
+			expect(std::array{opened, past, right_past, selected, lane_held(cable)})
 			    .to_equal(std::array{false, false, false, false, true});
+		});
+
+		// A kit row longer than its clip: its pads reach to the row's own end
+		it("a kit row longer than its clip takes pads to the row's end", _ {
+			RootRun run{K::KIT};
+			run.feed(editor().then(zoomed_out()));
+			run.settle();
+			auto* clip = static_cast<InstrumentClip*>(getCurrentClip());
+			auto* kit = static_cast<Kit*>(clip->output);
+			NoteRow* row = clip->getNoteRowForDrum(kit->selected_drum());
+			expect(row).not_().to_be_null();
+			if (row == nullptr) {
+				return;
+			}
+			row->setLoopLengthIfIndependent(clip->loopLength() * 3 / 2); // 12 of the zoomed-out columns
+			const std::optional<int32_t> before = knob_at_column(10);
+			run.feed(Steps{}.pad(10, 6));
+			run.settle();
+			expect(knob_at_column(10)).not_().to_equal(before);
 		});
 
 		it("SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation", _ {
@@ -1022,6 +1348,123 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		    copied_and_pasted(K::SYNTH, Steps{}.pad(kCableX, kCableY).pad(4, 5).then(two_windows()));
 		expect(source.has_value()).to_be_true();
 		expect(pasted).to_equal(source);
+	});
+
+	// #5425's f751ab258: a page past the clip's end (a longer row lets the editor scroll there, the clip's length no
+	// whole number of pages) has no step to paste onto, as a pad there has none to write: nothing is pasted, no node
+	// lands past the end, and the paste says so; a pad pressed after still edits its step
+	it("PastingOnAPagePastTheClipsEndPastesNothing", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		getCurrentClip()->setLoopLength(15 * columns.zoom);
+		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
+		run.settle();
+		run.forget_popups();
+		expect(edits.paste(lpf(), columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
+		run.settle();
+		expect(nodes_of(lpf())).to_equal(before);
+		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Can't paste automation\n"});
+		run.feed(Steps{}.pad(1, 6));
+		run.settle();
+		expect(deluge::gui::shell_host::automation_facts().knob_at(lpf(), columns.pos(1))).to_equal(row_knob(6));
+	});
+
+	it("paste on the last partial page in the clip still pastes", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		expect(edits.copy(lpf(), columns.window())).to_be_true();
+		getCurrentClip()->setLoopLength(15 * columns.zoom);
+		expect(edits.paste(lpf(), columns.window(8))).to_be_true();
+		expect(last_node_pos(lpf())).to_be_less_than(15 * columns.zoom);
+	});
+
+	// The Edit itself refuses such a paste: no undo step, nothing posted to the render
+	it("PasteParamAutomation at or past the lane's end leaves no undo step", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, lpf());
+		expect(lane.has_value()).to_be_true();
+		if (!lane) {
+			return;
+		}
+		CopiedParamAutomation copied;
+		deluge::automation::copy(*lane, 0, columns.length, &copied, false, columns.length);
+		const int32_t length = 15 * columns.zoom;
+		getCurrentClip()->setLoopLength(length);
+		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::PasteParamAutomation paste{lpf(), length, length + columns.length, 1.0F, &copied,
+		                                          deluge::edits::SetParamValue::Resolve::WRITE};
+		const Error error = deluge::edits::apply(ctx, paste);
+		expect(error).not_().to_equal(Error::NONE);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(nodes_of(lpf())).to_equal(before);
+		actionLogger.deleteAllLogs();
+	});
+
+	// A kit row longer than its clip: its own end bounds the paste, not the clip's
+	it("pastes onto a kit row's page past its clip's end but inside the row, and not past the row's end", _ {
+		RootRun run{K::KIT};
+		run.feed(editor());
+		run.settle();
+		const auto* editor_state = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&RootRun::scene().editor());
+		expect(editor_state).not_().to_be_null();
+		if (editor_state == nullptr) {
+			return;
+		}
+		const project::ParamAddress lane = editor_state->address;
+		auto* clip = static_cast<InstrumentClip*>(getCurrentClip());
+		NoteRow* row = clip->getNoteRowForDrum(static_cast<Kit*>(clip->output)->selected_drum());
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		const ClipColumns columns;
+		clip->setLoopLength(columns.length);
+		row->setLoopLengthIfIndependent(columns.length * 3 / 2);
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		draw_flat(lane, 0, 2);
+		expect(edits.copy(lane, columns.window())).to_be_true();
+		expect(edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_true();
+		row->setLoopLengthIfIndependent(columns.length);
+		expect(edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)))).to_be_false();
+	});
+
+	// The engine's paste does nothing for a region starting at or past the end, for any caller (#5425's
+	// AutoParam::paste)
+	it("the engine pastes nothing at or past the lane's end", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		const ClipColumns columns;
+		draw_flat(lpf(), 0, 2);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, lpf());
+		expect(lane.has_value()).to_be_true();
+		if (!lane) {
+			return;
+		}
+		CopiedParamAutomation copied;
+		deluge::automation::copy(*lane, 0, columns.length, &copied, false, columns.length);
+		const int32_t length = 15 * columns.zoom;
+		getCurrentClip()->setLoopLength(length);
+		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
+		for (const int32_t start : {length, length + columns.zoom}) {
+			deluge::automation::paste(*lane, start, start + columns.length, 1.0F, &copied, false, length);
+			expect(nodes_of(lpf())).to_equal(before);
+		}
 	});
 
 	it("refuses a copy of an empty lane and then a paste, as main's popups say", _ {

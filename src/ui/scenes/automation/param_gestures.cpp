@@ -225,9 +225,28 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
 		return;
 	}
-	if (const std::optional<int32_t> knob = f->shown_knob(editor->address)) {
+	if (const std::optional<int32_t> knob = displayed_knob(editor->address)) {
 		show_knobs(editor->address, *knob, false);
 	}
+}
+
+bool AutomationScene::column_in_lane(uint8_t x, const bind::LaneFacts& lane) const {
+	return timeline_.pos_from_square(x) < lane.effective_length;
+}
+
+std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddress& address) const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return std::nullopt;
+	}
+	const services::NoteEditSession* s = session();
+	const ParamEditor* editor = param_editor();
+	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	const bool selected =
+	    pad_selection_mode_ && editor != nullptr && !std::holds_alternative<std::monostate>(editor->selection);
+	// #5425's getValueToShow: at a held or selected position its automation there; at none, the value playing while
+	// the lane's clip plays its automation, else the clip value a turn edits (7b9b75b53)
+	return !held && !selected ? f->followed_knob(address) : f->shown_knob(address);
 }
 
 // ---- the screen ----
@@ -240,8 +259,7 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 	const ParamEditor* editor = param_editor();
 	if (const Range* range = editor != nullptr ? std::get_if<Range>(&editor->selection) : nullptr) {
 		const std::optional<bind::LaneFacts> lane = f->lane(address, window());
-		if (lane && lane->effective_length > 0
-		    && timeline_.pos_from_square(range->second.x) <= lane->effective_length) {
+		if (lane && lane->effective_length > 0 && timeline_.pos_from_square(range->second.x) < lane->effective_length) {
 			const std::optional<int32_t> left = f->knob_at(address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(address, range_end(*range, lane->effective_length));
 			if (left && right) {
@@ -249,7 +267,7 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 			}
 		}
 	}
-	if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+	if (const std::optional<int32_t> knob = displayed_knob(address)) {
 		return f->value_text(address, *knob, std::nullopt);
 	}
 	return {};
@@ -340,6 +358,12 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	std::optional<bind::LaneFacts> lane = f->lane(address, window());
 	// A pad makes the shortcut's cable only where it writes, in its write's own step: a press, a selection or a
 	// release makes no route (#5425's createParamForWrite)
+
+	// A pad past the lane's end has no step: its press is ignored, so neither holds nor selects, and its release with
+	// it (#5459), unless the press was taken before the clip was shortened
+	if (lane && !column_in_lane(x, *lane) && (event.velocity != 0 || !slot_of(*session, x, y))) {
+		return handled();
+	}
 
 	if (event.velocity == 0) {
 		editor->middle_y.reset();
@@ -453,7 +477,7 @@ bool AutomationScene::fill_range(const project::ParamAddress& address, const bin
 	const int32_t length = lane.effective_length;
 	const int32_t first_pos = timeline_.pos_from_square(range.first.x);
 	const int32_t second_pos = timeline_.pos_from_square(range.second.x);
-	if (edits == nullptr || f == nullptr || length <= 0 || second_pos > length) {
+	if (edits == nullptr || f == nullptr || length <= 0 || second_pos >= length) {
 		return false;
 	}
 	int32_t from = 0;
@@ -518,9 +542,9 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		x = last->x;
 	}
 	const int32_t length = lane->effective_length;
-	// A range wholly past the clip's end has no step of its own: the clip's last step, which its end is clamped to,
-	// is not its (#5425)
-	if (range != nullptr && timeline_.pos_from_square(range->first.x) >= length) {
+	// A column past the clip's end has no step of its own, a range's end there included once the clip no longer
+	// reaches it: the clip's last step, which its end is clamped to, is not its (#5425, #5459)
+	if (timeline_.pos_from_square(x) >= length) {
 		return repainted();
 	}
 	const int32_t start = range != nullptr && upper ? range_end(*range, length) : timeline_.pos_from_square(x);
