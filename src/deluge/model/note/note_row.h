@@ -145,6 +145,9 @@ public:
 	bool muted;
 	bool mutedBeforeStemExport; // Used by stem export to restore previous state
 	bool exportStem;            // Used by stem export to flag if this note row should be exported
+	// values for whole row. Split from iterance to optimize padding
+	uint8_t probabilityValue;
+	uint8_t fillValue;
 
 	int32_t loopLengthIfIndependent; // 0 means obeying parent
 	int32_t lastProcessedPosIfIndependent;
@@ -161,10 +164,7 @@ public:
 	Drum* drum;
 	DrumName* firstOldDrumName;
 	NoteVector notes;
-	// values for whole row
-	uint8_t probabilityValue;
-	Iterance iteranceValue;
-	uint8_t fillValue;
+	Iterance iteranceValue; // value for whole row
 	// These are deprecated, and only used during loading for compatibility with old song files
 	LearnedMIDI muteMIDICommand;
 	LearnedMIDI midiInput;
