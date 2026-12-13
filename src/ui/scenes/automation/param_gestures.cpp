@@ -239,13 +239,14 @@ std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddre
 	if (f == nullptr) {
 		return std::nullopt;
 	}
-	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
 	const services::NoteEditSession* s = session();
 	const ParamEditor* editor = param_editor();
 	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
 	const bool selected =
 	    pad_selection_mode_ && editor != nullptr && !std::holds_alternative<std::monostate>(editor->selection);
-	return !clocks && !held && !selected ? f->control_knob(address) : f->shown_knob(address);
+	// #5425's getValueToShow: at a held or selected position its automation there; at none, the value playing while
+	// the lane's clip plays its automation, else the clip value a turn edits (7b9b75b53)
+	return !held && !selected ? f->followed_knob(address) : f->shown_knob(address);
 }
 
 // ---- the screen ----
@@ -258,8 +259,7 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 	const ParamEditor* editor = param_editor();
 	if (const Range* range = editor != nullptr ? std::get_if<Range>(&editor->selection) : nullptr) {
 		const std::optional<bind::LaneFacts> lane = f->lane(address, window());
-		if (lane && lane->effective_length > 0
-		    && timeline_.pos_from_square(range->second.x) <= lane->effective_length) {
+		if (lane && lane->effective_length > 0 && timeline_.pos_from_square(range->second.x) < lane->effective_length) {
 			const std::optional<int32_t> left = f->knob_at(address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(address, range_end(*range, lane->effective_length));
 			if (left && right) {

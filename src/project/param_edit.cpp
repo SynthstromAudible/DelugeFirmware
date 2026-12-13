@@ -1274,8 +1274,10 @@ void paste_nodes(LaneFrame frame, DocAutoParam& lane, int32_t start_pos, int32_t
 void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor,
                  int32_t loopLength, bool isPatchCable, const CopiedAutomation& copied) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	if (copied.nodes.empty()) {
-		return; // nothing to paste
+	// Nothing to paste, or a region at or past the loop's end: none of it lands within the loop (#5425's
+	// AutoParam::paste)
+	if (copied.nodes.empty() || loopLength <= 0 || startPos >= loopLength) {
+		return;
 	}
 	ParamNodeVector& nodes = p.nodes;
 	const int32_t wrapped_end = endPos % loopLength;

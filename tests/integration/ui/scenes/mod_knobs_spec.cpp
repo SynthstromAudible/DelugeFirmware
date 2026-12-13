@@ -1433,6 +1433,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
 		rig.knobs.set_mod_region();
+		const int32_t before =
+		    deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
+		                                deluge::modulation::params::UNPATCHED_STUTTER_RATE);
 		const auto recording = playbackHandler.recording;
 		const auto state = playbackHandler.playbackState;
 		const bool armed = f.clip->armedForRecording;
@@ -1453,6 +1456,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (record != nullptr) {
 			expect(record->nodes.empty()).to_be_false();
 		}
+		// The turn moved the drum's rate, the value the record's node holds
+		expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
+		                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE))
+		    .not_()
+		    .to_equal(before);
+		f.song->setCurrentClip(nullptr);
+		nullifyUIs();
 		currentSong = nullptr;
 	});
 
