@@ -185,6 +185,9 @@ public:
 	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
 	///        is marked; nothing when none is.
 	void writeNoteAnchors(Serializer& writer);
+	/// @brief Write main's keys kept on this row's record (project/main_keys.h) as attributes, first forgetting those
+	///        that point at its notes when the notes changed since the row was read.
+	void writeMainKeys(Serializer& writer);
 	Error readFromTree(Deserializer& reader, const deluge::storage::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 	inline int32_t getNoteCode() const { return y(); }
@@ -407,6 +410,9 @@ private:
 	std::optional<uint32_t> loaded_drum_id_;
 	/// [load] The gate channel a pre-V2 file names this row's gate drum by, until the clip's load makes or finds it.
 	std::optional<int32_t> loaded_gate_channel_;
+	/// The fingerprint of the notes this row was read with (project::notes_fingerprint): a save whose notes differ
+	/// drops the main keys kept on its record that point at them (project/main_keys.h).
+	uint32_t loaded_notes_fingerprint_{0};
 	// DOM-shadowed scalars. Read through the public accessors (bound → DOM record, unbound →
 	// these engine fields); written through the setters, which keep both stores in sync.
 	bool muted_{false};

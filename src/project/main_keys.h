@@ -77,7 +77,7 @@ inline constexpr std::array kMainKeys{
             .positional = true},
     MainKey{.home = MainKeyHome::NoteRow,
             .key = "lockParams",
-            .form = MainKeyForm::Element,
+            .form = MainKeyForm::Attribute,
             .main_pr = 5346,
             .positional = true},
     MainKey{.home = MainKeyHome::Oscillator,

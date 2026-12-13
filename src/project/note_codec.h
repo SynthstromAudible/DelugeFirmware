@@ -8,6 +8,8 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
 namespace deluge::project {
@@ -29,5 +31,11 @@ namespace deluge::project {
 /// previous one ends, or that would end past the longest sequence, is dropped.
 /// @param notes The notes, in row order; normalised in place.
 void normalise_notes(std::vector<DocNote>& notes);
+
+/// @brief A fingerprint of a row's notes: it changes when a note is added, removed, moved, or has any of its values
+/// changed. A row's kept main keys that point at its notes (main_keys.h) are dropped when it changes.
+/// @param notes The notes, in row order.
+/// @return The fingerprint.
+[[nodiscard]] uint32_t notes_fingerprint(std::span<const DocNote> notes) noexcept;
 
 } // namespace deluge::project

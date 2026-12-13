@@ -160,4 +160,22 @@ std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersio
 	return notes;
 }
 
+uint32_t notes_fingerprint(std::span<const DocNote> notes) noexcept {
+	// FNV-1a over each note's values
+	uint32_t hash = 2166136261U;
+	const auto mix = [&](uint32_t word) {
+		for (int32_t shift = 0; shift < 32; shift += 8) {
+			hash = (hash ^ ((word >> shift) & 0xFFU)) * 16777619U;
+		}
+	};
+	mix(static_cast<uint32_t>(notes.size()));
+	for (const DocNote& note : notes) {
+		mix(static_cast<uint32_t>(note.pos));
+		mix(static_cast<uint32_t>(note.length));
+		mix(note.velocity | (note.probability << 8) | (note.fill << 16) | (note.lift << 24));
+		mix(note.iterance);
+	}
+	return hash;
+}
+
 } // namespace deluge::project
