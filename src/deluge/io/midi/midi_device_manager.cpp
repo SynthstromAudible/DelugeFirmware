@@ -99,7 +99,7 @@ bool differentiatingInputsByDevice = true;
 namespace {
 /// The computer's endpoint: its three ports, the SysEx one for tools only.
 Endpoint makeComputerEndpoint() {
-	Endpoint computer{deluge::midi::EndpointKind::Computer, "Computer", 0, 0};
+	Endpoint computer{deluge::midi::EndpointKind::UsbUpstream, "Computer", 0, 0};
 	computer.set_port(0, &upstreamUSBMIDICable1);
 	computer.set_port(1, &upstreamUSBMIDICable2);
 	computer.set_port(2, &upstreamUSBMIDICable3);
@@ -223,7 +223,7 @@ Endpoint* getOrCreateHostedEndpoint(std::string* name, uint16_t vendorId, uint16
 		return nullptr;
 	}
 	auto* endpoint = new (memory)
-	    Endpoint(deluge::midi::EndpointKind::Hosted, gotAName ? *name : std::string{}, vendorId, productId);
+	    Endpoint(deluge::midi::EndpointKind::UsbDownstream, gotAName ? *name : std::string{}, vendorId, productId);
 	insertSorted(endpoint); // room reserved above, so this can't throw
 	return endpoint;
 }
@@ -357,7 +357,7 @@ Device* getOrCreateHostedPortFromDetails(std::string* name, uint16_t vendorId, u
 }
 
 std::optional<uint8_t> savedHostPort(const Device& device, bool any_port) {
-	if (any_port || device.kind() != deluge::midi::DeviceKind::Hosted || device.endpoint() == nullptr
+	if (any_port || device.kind() != deluge::midi::DeviceKind::UsbDownstream || device.endpoint() == nullptr
 	    || !device.endpoint()->multi_port()) {
 		return std::nullopt;
 	}
@@ -452,7 +452,7 @@ static Device* readCableFromFlash(uint8_t const* memory) {
 void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const* memory) {
 	LearnedMIDI& command = midiEngine.globalMIDICommands[util::to_underlying(whichCommand)];
 	command.cable = readCableFromFlash(memory);
-	command.any_port = command.cable != nullptr && command.cable->kind() == deluge::midi::DeviceKind::Hosted;
+	command.any_port = command.cable != nullptr && command.cable->kind() == deluge::midi::DeviceKind::UsbDownstream;
 }
 
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory) {
@@ -467,7 +467,7 @@ void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory) {
 	LearnedMIDI& channel = midiEngine.midiFollowChannelType[util::to_underlying(whichType)];
 	channel.cable = readCableFromFlash(memory);
-	channel.any_port = channel.cable != nullptr && channel.cable->kind() == deluge::midi::DeviceKind::Hosted;
+	channel.any_port = channel.cable != nullptr && channel.cable->kind() == deluge::midi::DeviceKind::UsbDownstream;
 }
 
 /// @brief `writeDevicesToFile`'s body, run where blocking on the card is legal.

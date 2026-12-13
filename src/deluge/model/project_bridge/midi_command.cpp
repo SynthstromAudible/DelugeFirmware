@@ -44,7 +44,7 @@ std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable, bool any_
 	if (&cable == &MIDIDeviceManager::upstreamUSBMIDICable3) {
 		return MidiUsbUpstream{.port = 3};
 	}
-	if (cable.kind() != deluge::midi::DeviceKind::Hosted) {
+	if (cable.kind() != deluge::midi::DeviceKind::UsbDownstream) {
 		return std::nullopt;
 	}
 	// The endpoint's name, not the port's display name: a reference names the device, then its port

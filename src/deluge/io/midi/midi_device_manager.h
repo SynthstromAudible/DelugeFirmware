@@ -176,7 +176,7 @@ extern struct ConnectedUSBMIDIDevice peripheralConnections[];
 #ifdef __cplusplus
 namespace MIDIDeviceManager {
 void forEachConnectedGroup(deluge::midi::Device& device, std::invocable<deluge::midi::GroupProtocol&> auto&& f) {
-	if (device.kind() != deluge::midi::DeviceKind::Hosted) {
+	if (device.kind() != deluge::midi::DeviceKind::UsbDownstream) {
 		f(device.group());
 		return;
 	}
