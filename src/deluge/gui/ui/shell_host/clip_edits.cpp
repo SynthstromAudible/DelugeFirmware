@@ -14,7 +14,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_helpers.h"
@@ -610,7 +612,7 @@ public:
 		if (y < kHalfHeight ? (index == 0 || half_full) : (index == 0 && !half_full)) {
 			clip.yScroll--;
 		}
-		deluge::gui::views::clip_set_selected_drum(nullptr, true);
+		select_drum(nullptr, true);
 		deluge::gui::ui::refresh_legacy_row_colours();
 		deluge::gui::views::clip_needs_rendering();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
@@ -643,7 +645,7 @@ public:
 			row = below;
 		}
 		ic->yScroll = 0;
-		deluge::gui::views::clip_set_selected_drum(nullptr, true);
+		select_drum(nullptr, true);
 		deluge::gui::ui::refresh_legacy_row_colours();
 		deluge::gui::views::clip_needs_rendering();
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
@@ -690,7 +692,7 @@ public:
 		if (step.apply(deluge::edits::MoveNoteRow{row.clip, row.row, place->index}) != Error::NONE) {
 			return false;
 		}
-		deluge::gui::views::clip_reselect_display_row();
+		reselect_shown_row();
 		return true;
 	}
 
@@ -713,7 +715,7 @@ public:
 			}
 		}
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-		deluge::gui::views::clip_set_selected_drum(played.drum, true);
+		select_drum(played.drum, true);
 		return kit_row_of(played.drum);
 	}
 
@@ -766,7 +768,7 @@ private:
 			return false;
 		}
 		deluge::gui::views::clip_draw_drum_name(made);
-		deluge::gui::views::clip_set_selected_drum(made, true);
+		select_drum(made, true);
 		return true;
 	}
 

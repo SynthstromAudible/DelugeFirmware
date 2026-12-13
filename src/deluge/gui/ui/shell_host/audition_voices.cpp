@@ -5,12 +5,15 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
+#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -204,9 +207,9 @@ public:
 		}
 	}
 
-	void hold(project::ClipAddress /*clip*/, uint8_t y) override { views::clip_hold_audition(y); }
+	void hold(project::ClipAddress /*clip*/, uint8_t y) override { hold_shown_row(y); }
 
-	void select(project::ClipAddress /*clip*/, uint8_t y) override { views::clip_select_display_row(y); }
+	void select(project::ClipAddress /*clip*/, uint8_t y) override { select_shown_row(y); }
 
 	void let_go(project::ClipAddress address, uint8_t y, bool forget) override {
 		model::live_note::audition_release(y);
@@ -243,7 +246,7 @@ public:
 
 	void pressed(project::ClipAddress address, uint8_t y, bool row_changed) override {
 		if (row_changed) {
-			views::clip_refresh_note_row_menu();
+			instrumentClipView.potentiallyRefreshNoteRowMenu();
 		}
 		// RECORD held: the output's resampling begins.
 		if (Buttons::isButtonPressed(deluge::hid::button::RECORD)
@@ -254,15 +257,21 @@ public:
 		::InstrumentClip* clip = clip_of(address);
 		if (clip != nullptr && clip->output->type == OutputType::KIT) {
 			const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
-			views::clip_set_selected_drum(row != nullptr ? row->drum : nullptr);
+			select_drum(row != nullptr ? row->drum : nullptr);
 		}
 	}
 
-	void show(project::ClipAddress /*clip*/, uint8_t y) override { views::clip_draw_note_code(y); }
+	void show(project::ClipAddress /*clip*/, uint8_t y) override { instrumentClipView.drawNoteCode(y); }
 
 	void cancel_popup() override { display->cancelPopup(); }
 
-	void auditions_ended() override { views::clip_auditions_ended(); }
+	void auditions_ended() override {
+		exitUIMode(UI_MODE_AUDITIONING);
+		// The automation view's held notes keep their popup.
+		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
+			deluge::hid::display::OLED::removePopup();
+		}
+	}
 
 	void close_row_edits() override {
 		actionLogger.closeAction(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT);
@@ -289,7 +298,87 @@ private:
 	}
 };
 
+/// @brief What naming a pad row does to it.
+enum class RowHold : uint8_t {
+	SELECT,   ///< select it without an audition
+	AUDITION, ///< hold its audition, selecting it
+	RESUME,   ///< hold its audition again after stopping it to change its drum or pitch
+};
+
+/// @brief What pad row @p y of the current clip shows: its row's id, or on a melodic clip with no bound row there, the
+///        pitch the row shows; neither for a kit's pad row with no bound row.
+struct ShownRow {
+	std::optional<project::NoteRowId> row;
+	std::optional<int16_t> pitch;
+};
+
+[[nodiscard]] ShownRow shown_row(::InstrumentClip& clip, uint8_t y) {
+	ShownRow shown{};
+	if (const ::NoteRow* row = clip.getNoteRowOnScreen(y, currentSong); row != nullptr) {
+		shown.row = row->row_id();
+	}
+	if (!shown.row.has_value() && clip.output->type != OutputType::KIT) {
+		shown.pitch = static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong));
+	}
+	return shown;
+}
+
+/// @brief Name pad row @p y of the current clip to the note-edit session as @p how says.
+void hold_row(uint8_t y, RowHold how) {
+	::InstrumentClip& clip = *getCurrentInstrumentClip();
+	const project::ClipId id{clip.id()};
+	const auto [row, pitch] = shown_row(clip, y);
+	switch (how) {
+	case RowHold::SELECT:
+		note_edit::select_row(y, id, row, pitch);
+		return;
+	case RowHold::AUDITION:
+		note_edit::audition_press(y, id, row, pitch);
+		break;
+	case RowHold::RESUME:
+		note_edit::audition_resume(y, id, row, pitch);
+		break;
+	}
+	// A kit row's drum is held in the model while its pad is, so a choking drum spares it.
+	const ::NoteRow* shown = clip.getNoteRowOnScreen(y, currentSong);
+	if (shown != nullptr && shown->drum != nullptr) {
+		deluge::model::live_note::audition_hold(y, *shown->drum);
+	}
+	else {
+		deluge::model::live_note::audition_release(y);
+	}
+}
+
 } // namespace
+
+project::RowAddress shown_row_address(uint8_t y) {
+	::InstrumentClip& clip = *getCurrentInstrumentClip();
+	const project::ClipId id{clip.id()};
+	const auto [row, pitch] = shown_row(clip, y);
+	if (pitch.has_value()) {
+		return project::PitchRow{.clip = id, .pitch = *pitch};
+	}
+	return project::NoteRowAddress{.clip = id, .row = row.value_or(project::NoteRowId{})};
+}
+
+void select_shown_row(uint8_t y) {
+	hold_row(y, RowHold::SELECT);
+}
+
+void reselect_shown_row() {
+	if (const std::optional<uint8_t> y = note_edit::selected_y()) {
+		hold_row(*y, RowHold::SELECT);
+	}
+}
+
+void hold_shown_row(uint8_t y) {
+	hold_row(y, RowHold::AUDITION);
+}
+
+void resume_shown_row(uint8_t y) {
+	hold_row(y, RowHold::RESUME);
+	auditions().reassess(current_audition_clip(), y);
+}
 
 bind::AuditionVoices& audition_voices() {
 	static constinit HostAuditionVoices voices;

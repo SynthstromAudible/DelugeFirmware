@@ -21,7 +21,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
@@ -148,13 +150,13 @@ public:
 			if (!shell_host::create_drum_row({.clip_id = ic->id()}, end, type).has_value()) {
 				return true;
 			}
-			views::clip_reselect_display_row(); // a new lowest row moves every row up
+			reselect_shown_row(); // a new lowest row moves every row up
 		}
 		deluge::gui::ui::refresh_legacy_row_colours();
 		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
-		views::clip_select_display_row(static_cast<uint8_t>(y));
+		select_shown_row(static_cast<uint8_t>(y));
 		if (y < kDisplayHeight) {
-			views::clip_resume_audition(static_cast<uint8_t>(y));
+			resume_shown_row(static_cast<uint8_t>(y));
 		}
 		return true;
 	}
@@ -164,7 +166,7 @@ public:
 		if (ic == nullptr || counting_in() || (type != DrumType::SOUND && !ic->output->id())) {
 			return;
 		}
-		views::clip_cut_auditions_to_one();
+		auditions().cut_to_one(current_audition_clip());
 		// The held audition's row: none when an undo has taken it away under the audition
 		const std::optional<project::RowAddress> selected = ui::note_edit::selected_row();
 		const auto* address = selected.has_value() ? std::get_if<project::NoteRowAddress>(&*selected) : nullptr;
@@ -184,7 +186,7 @@ public:
 		if (!shell_host::create_drum(*address, type)) {
 			return;
 		}
-		views::clip_resume_audition(*y);
+		resume_shown_row(*y);
 	}
 
 	bool open(project::ClipAddress clip, int16_t y, bool record, bool quiet) override {
@@ -208,7 +210,7 @@ public:
 		if (ic == nullptr || counting_in() || (record && !may_record())) {
 			return false;
 		}
-		views::clip_cut_auditions_to_one();
+		auditions().cut_to_one(current_audition_clip());
 		const std::optional<uint8_t> y = ui::note_edit::selected_y();
 		::NoteRow* row = y.has_value() ? ic->getNoteRowOnScreen(*y, currentSong) : nullptr;
 		if (row == nullptr) {
@@ -218,7 +220,9 @@ public:
 		if (record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
-		views::clip_cancel_auditions();
+		if (isUIModeActive(UI_MODE_AUDITIONING)) {
+			auditions().cancel_all(current_audition_clip());
+		}
 		if (!record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
@@ -261,7 +265,7 @@ public:
 		if (ic == nullptr || counting_in()) {
 			return std::nullopt;
 		}
-		views::clip_cut_auditions_to_one();
+		auditions().cut_to_one(current_audition_clip());
 		const std::optional<project::RowAddress> selected = ui::note_edit::selected_row();
 		const auto* address = selected.has_value() ? std::get_if<project::NoteRowAddress>(&*selected) : nullptr;
 		const std::optional<uint8_t> y = ui::note_edit::selected_y();
@@ -277,7 +281,7 @@ public:
 		auditions().reassess(current_audition_clip(), *y);
 		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
 		// The audition taken up again on the drum the row now plays
-		views::clip_resume_audition(*y);
+		resume_shown_row(*y);
 		views::clip_needs_rendering(1u << *y, 1u << *y);
 		return y;
 	}
@@ -296,7 +300,7 @@ bool enter_drum_creator(project::NoteRowAddress address, bool record) {
 		return false;
 	}
 	auto* drum = static_cast<::SoundDrum*>(target->row->drum);
-	views::clip_set_selected_drum(drum);
+	select_drum(drum);
 	// The creator edits the new drum, not the kit's FX a grid gesture under AFFECT ENTIRE may have left it on
 	ui::clearMenuKitGlobalFx();
 	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
@@ -318,7 +322,7 @@ std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {
 		bridge::with_clip_stack(*currentSong, *ic, [&](auto* clip_stack) {
 			row = ic->createNewNoteRowForKit(clip_stack, y < -ic->yScroll);
 		});
-		views::clip_reselect_display_row(); // a new lowest row moves every row up
+		reselect_shown_row(); // a new lowest row moves every row up
 	}
 	deluge::gui::ui::refresh_legacy_row_colours();
 	return row != nullptr ? bridge::address_of(*ic, *row) : std::nullopt;

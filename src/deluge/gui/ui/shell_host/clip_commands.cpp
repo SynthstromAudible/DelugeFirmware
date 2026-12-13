@@ -14,6 +14,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
@@ -135,7 +136,7 @@ public:
 			return;
 		}
 		deluge::gui::ui::note_edit::set_silent(true);
-		deluge::gui::views::clip_reassess_all_audition_status();
+		auditions().reassess_all(current_audition_clip());
 		enterUIMode(UI_MODE_QUANTIZE);
 	}
 

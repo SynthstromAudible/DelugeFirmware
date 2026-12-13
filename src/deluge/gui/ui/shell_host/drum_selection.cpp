@@ -6,6 +6,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
@@ -20,13 +21,6 @@ namespace deluge::gui::shell_host {
 namespace {
 
 namespace note_edit = deluge::gui::ui::note_edit;
-
-/// @brief Whether the automation view takes note edits and nothing at all lies over it.
-[[nodiscard]] bool automation_current() {
-	const std::optional<note_edit::Surface> owner = note_edit::owner();
-	return getCurrentUI() == getRootUI()
-	       && (owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS);
-}
 
 /// @brief Refreshes what shows the selection on @p clip, the kit's clip on screen, with its view current.
 void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {

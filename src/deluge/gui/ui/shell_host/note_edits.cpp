@@ -14,7 +14,9 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
@@ -287,7 +289,7 @@ void show_fill(int32_t fill) {
 void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	Targets targets = targets_for(notes);
 	// the automation view and the menu's editors show the velocity as it changes, so their first detent changes it
-	const bool changes = display->hasPopup() || views::clip_automation_current() || menu_note_editor_owns();
+	const bool changes = display->hasPopup() || automation_current() || menu_note_editor_owns();
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = offset}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -351,7 +353,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	else if (const auto* velocity = std::get_if<uint8_t>(&*shown)) {
 		getCurrentInstrument()->setDefaultVelocity(*velocity);
 	}
-	views::clip_reassess_all_audition_status();
+	auditions().reassess_all(current_audition_clip());
 }
 
 /// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed (one
@@ -635,7 +637,7 @@ void show_velocity(ShownVelocity shown, int32_t change) {
 		return;
 	}
 	// the automation view's velocity editor draws the value itself
-	if (!views::clip_automation_current()) {
+	if (!automation_current()) {
 		std::array<char, 22> buffer{};
 		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
 		display->popupText(buffer.data());

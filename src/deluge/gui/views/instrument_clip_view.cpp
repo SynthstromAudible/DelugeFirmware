@@ -28,6 +28,7 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/scale_commands.h"
@@ -38,6 +39,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -164,59 +166,6 @@ namespace {
 	return std::nullopt;
 }
 
-/// @brief What naming a pad row does to it.
-enum class RowHold : uint8_t {
-	SELECT,   ///< select it without an audition
-	AUDITION, ///< hold its audition, selecting it
-	RESUME,   ///< hold its audition again after stopping it to change its drum or pitch
-};
-
-/// @brief What pad row @p y of the current clip shows: its row's id, or on a melodic clip with no bound row there, the
-///        pitch the row shows; neither for a kit's pad row with no bound row.
-struct ShownRow {
-	std::optional<project::NoteRowId> row;
-	std::optional<int16_t> pitch;
-};
-[[nodiscard]] ShownRow shown_row(uint8_t y) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	ShownRow shown{};
-	if (const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
-		shown.row = row->row_id();
-	}
-	if (!shown.row.has_value() && clip->output->type != OutputType::KIT) {
-		shown.pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong));
-	}
-	return shown;
-}
-
-/// @brief Name pad row @p y of the current clip to the note-edit session as @p how says: by its row's id, or on a
-///        melodic clip with no bound row there, by the pitch the row shows.
-void hold_display_row(uint8_t y, RowHold how) {
-	const project::ClipId id = clip_id(*getCurrentInstrumentClip());
-	const auto [row, pitch] = shown_row(y);
-	switch (how) {
-	case RowHold::SELECT:
-		note_edit::select_row(y, id, row, pitch);
-		break;
-	case RowHold::AUDITION:
-		note_edit::audition_press(y, id, row, pitch);
-		break;
-	case RowHold::RESUME:
-		note_edit::audition_resume(y, id, row, pitch);
-		break;
-	}
-	if (how != RowHold::SELECT) {
-		// A kit row's drum is held in the model while its pad is, so a choking drum spares it.
-		const NoteRow* shown = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
-		if (shown != nullptr && shown->drum != nullptr) {
-			deluge::model::live_note::audition_hold(y, *shown->drum);
-		}
-		else {
-			deluge::model::live_note::audition_release(y);
-		}
-	}
-}
-
 /// @return The pad row melodic @p clip draws @p pitch on, scrolled: its own, or for an accidental hidden in a
 ///         scale-mode clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
 [[nodiscard]] int32_t pitch_display_y(InstrumentClip& clip, int32_t pitch) {
@@ -232,23 +181,6 @@ void hold_display_row(uint8_t y, RowHold how) {
 	return root == note_edit::Surface::AUTOMATION_NOTES || root == note_edit::Surface::AUTOMATION_PARAMS;
 }
 
-/// @brief Whether the automation view's note editor is the root, whatever lies over it.
-[[nodiscard]] bool automation_notes_root() {
-	return note_edit::root_surface() == note_edit::Surface::AUTOMATION_NOTES;
-}
-
-/// @brief Whether the automation view takes note edits: it is the root and no menu note editor lies over it.
-[[nodiscard]] bool automation_owns() {
-	const std::optional<note_edit::Surface> owner = note_edit::owner();
-	return owner == note_edit::Surface::AUTOMATION_NOTES || owner == note_edit::Surface::AUTOMATION_PARAMS;
-}
-
-/// @brief Whether the automation view takes note edits and is the current UI: nothing at all lies over it, not even a
-///        menu that is no note editor (whose input is the menu's, though the owner stays the automation view's).
-[[nodiscard]] bool automation_current() {
-	return getCurrentUI() == getRootUI() && automation_owns();
-}
-
 } // namespace
 
 PLACE_SDRAM_DATA InstrumentClipView instrumentClipView{};
@@ -259,16 +191,6 @@ InstrumentClipView::InstrumentClipView() {
 
 uint8_t InstrumentClipView::selected_row_y() {
 	return note_edit::selected_y().value_or(0);
-}
-
-void InstrumentClipView::select_display_row(uint8_t y) {
-	hold_display_row(y, RowHold::SELECT);
-}
-
-void InstrumentClipView::reselect_display_row() {
-	if (const std::optional<uint8_t> y = note_edit::selected_y()) {
-		hold_display_row(*y, RowHold::SELECT);
-	}
 }
 
 bool InstrumentClipView::opened() {
@@ -998,11 +920,11 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 			if (!deluge::gui::shell_host::create_drum_row(clip_address(*clip), end, drumType).has_value()) {
 				return;
 			}
-			reselect_display_row(); // a new lowest row moves every row up
+			deluge::gui::shell_host::reselect_shown_row(); // a new lowest row moves every row up
 		}
 		recalculateColour(y);
 		uiNeedsRendering(this, 0, 1 << y);
-		select_display_row(y);
+		deluge::gui::shell_host::select_shown_row(y);
 		resume_audition = y < kDisplayHeight;
 	}
 
@@ -1032,8 +954,7 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 	}
 
 	if (resume_audition) {
-		hold_display_row(selected_row_y(), RowHold::RESUME);
-		reassessAuditionStatus(selected_row_y());
+		deluge::gui::shell_host::resume_shown_row(selected_row_y());
 	}
 }
 
@@ -2341,12 +2262,7 @@ ModelStackWithNoteRow* InstrumentClipView::selected_row_for_write(void* memory) 
 }
 
 project::RowAddress InstrumentClipView::row_address_at(uint8_t y) {
-	const project::ClipId clip = clip_id(*getCurrentInstrumentClip());
-	const auto [row, pitch] = shown_row(y);
-	if (pitch.has_value()) {
-		return project::PitchRow{.clip = clip, .pitch = *pitch};
-	}
-	return project::NoteRowAddress{.clip = clip, .row = row.value_or(project::NoteRowId{})};
+	return deluge::gui::shell_host::shown_row_address(y);
 }
 
 std::optional<int32_t> InstrumentClipView::row_display_y(const project::RowAddress& row) {
@@ -2513,7 +2429,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 		if (!dragged.has_value() || !deluge::gui::shell_host::move_kit_row(*dragged, scrollAmount)) {
 			clip->yScroll += scrollAmount;
 		}
-		reselect_display_row();
+		deluge::gui::shell_host::reselect_shown_row();
 
 		// Don't render - we'll do that after we've dealt with presses (potentially creating Notes)
 		recalculateColours();
@@ -2809,8 +2725,7 @@ doRenderRow:
 	}
 
 	// Restart the auditioning
-	hold_display_row(selected_row_y(), RowHold::RESUME);
-	reassessAuditionStatus(selected_row_y());
+	deluge::gui::shell_host::resume_shown_row(selected_row_y());
 
 	// Redraw the NoteCode
 	drawNoteCode(selected_row_y());
@@ -4393,67 +4308,14 @@ void clip_needs_rendering(uint32_t main_rows, uint32_t side_rows) {
 	uiNeedsRendering(&instrumentClipView, main_rows, side_rows);
 }
 
-void clip_reassess_all_audition_status() {
-	instrumentClipView.reassessAllAuditionStatus();
-}
-
-void clip_set_selected_drum(Drum* drum, bool should_redraw_stuff, Kit* selected_kit, bool should_send_midi_feedback) {
-	instrumentClipView.setSelectedDrum(drum, should_redraw_stuff, selected_kit, should_send_midi_feedback);
-}
-
 std::optional<int32_t> clip_row_display_y(const project::RowAddress& row) {
 	return instrumentClipView.row_display_y(row);
-}
-
-void clip_reselect_display_row() {
-	instrumentClipView.reselect_display_row();
-}
-
-void clip_select_display_row(uint8_t y) {
-	instrumentClipView.select_display_row(y);
-}
-
-void clip_resume_audition(uint8_t y) {
-	hold_display_row(y, RowHold::RESUME);
-	instrumentClipView.reassessAuditionStatus(y);
-}
-
-void clip_cut_auditions_to_one() {
-	instrumentClipView.cutAuditionedNotesToOne();
-}
-
-void clip_cancel_auditions() {
-	instrumentClipView.cancelAllAuditioning();
-}
-
-void clip_hold_audition(uint8_t y) {
-	hold_display_row(y, RowHold::AUDITION);
-}
-
-void clip_draw_note_code(uint8_t y) {
-	instrumentClipView.drawNoteCode(y);
-}
-
-void clip_refresh_note_row_menu() {
-	instrumentClipView.potentiallyRefreshNoteRowMenu();
-}
-
-void clip_auditions_ended() {
-	exitUIMode(UI_MODE_AUDITIONING);
-	// The automation view's held notes keep their popup.
-	if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
-		deluge::hid::display::OLED::removePopup();
-	}
 }
 
 ActionResult clip_scroll_rows(int32_t rows) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	return instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
 	                                         currentSong->setupModelStackWithCurrentClip(memory));
-}
-
-int32_t clip_pos_from_square(int32_t square) {
-	return instrumentClipView.getPosFromSquare(square);
 }
 
 bool clip_scroll_right_to_end(int32_t length) {
@@ -4478,14 +4340,6 @@ bool clip_enter_note_editor() {
 
 bool clip_enter_note_row_editor() {
 	return instrumentClipView.enterNoteRowEditor();
-}
-
-bool clip_automation_current() {
-	return automation_current();
-}
-
-bool clip_automation_notes_root() {
-	return automation_notes_root();
 }
 
 std::optional<int32_t> clip_shift_row_colour(project::RowAddress row, int32_t offset) {

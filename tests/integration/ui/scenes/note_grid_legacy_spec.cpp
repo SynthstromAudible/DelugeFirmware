@@ -21,6 +21,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -251,8 +252,8 @@ private:
 		// With no fact the sidebar draws black, which legacy's lit sidebar shows up.
 		if (side) {
 			sidebar = deluge::ui::scenes::services::clip_sidebar_of(*side, deluge::gui::ui::shared_note_edit_session(),
-			                                                        deluge::gui::views::clip_automation_notes_root(),
-			                                                        note_edit::flash_on(), view.midiLearnFlashOn);
+			                                                        automation_notes_root(), note_edit::flash_on(),
+			                                                        view.midiLearnFlashOn);
 		}
 	}
 };

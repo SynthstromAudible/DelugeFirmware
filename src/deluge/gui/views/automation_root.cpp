@@ -24,6 +24,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -619,4 +620,15 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 			occupancy[y][x] = image[y][x] != RGB{} ? 64 : 0;
 		}
 	}
+}
+
+bool automation_current() {
+	const std::optional<deluge::gui::ui::note_edit::Surface> owner = deluge::gui::ui::note_edit::owner();
+	return getCurrentUI() == getRootUI()
+	       && (owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES
+	           || owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_PARAMS);
+}
+
+bool automation_notes_root() {
+	return deluge::gui::ui::note_edit::root_surface() == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES;
 }

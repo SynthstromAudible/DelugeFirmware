@@ -16,6 +16,7 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
@@ -331,7 +332,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		const auto address_at = [&f](int32_t index) {
 			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
-		instrumentClipView.select_display_row(1);
+		deluge::gui::shell_host::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -342,7 +343,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(selected_target()).to_equal(address_at(2));
 
 		auto synth = deluge::ui::scenes::spec::make_synth_song();
-		instrumentClipView.select_display_row(2);
+		deluge::gui::shell_host::select_shown_row(2);
 		expect(std::holds_alternative<deluge::project::PitchRow>(*selected_target())).to_be_true();
 		ModelStackWithTimelineCounter* synth_stack = currentSong->setupModelStackWithCurrentClip(memory);
 		(void)instrumentClipView.createNoteRowForYDisplay(synth_stack, 2);

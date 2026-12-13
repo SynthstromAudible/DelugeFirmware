@@ -17,6 +17,7 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -401,7 +402,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		instrumentClipView.select_display_row(0);
+		deluge::gui::shell_host::select_shown_row(0);
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
 		const int32_t steps = undo_steps();
 		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
@@ -479,7 +480,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RestoreNoteEditSession restore;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
-		instrumentClipView.select_display_row(3);
+		deluge::gui::shell_host::select_shown_row(3);
 		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
 		const project::PitchRow pitch = pitch_at(3);
 		const auto rows = std::ssize(f.clip->noteRows);

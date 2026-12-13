@@ -13,8 +13,12 @@
 #include "base/fixed_vector.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
@@ -273,8 +277,8 @@ void turn_rotation(const std::optional<deluge::bridge::RowTarget>& target, int32
 		const int32_t width = square_width(0, kMaxSequenceLength);
 		// The automation view's note editor rotates the notes and MPE, its params their automation; the clip view
 		// rotates the notes and MPE, and the automation too unless the device keeps that to the automation view
-		const bool in_automation = views::clip_automation_current();
-		const bool in_note_editor = in_automation && views::clip_automation_notes_root();
+		const bool in_automation = automation_current();
+		const bool in_note_editor = in_automation && automation_notes_root();
 		const bool rotate_automation = in_automation ? !in_note_editor : !FlashStorage::automationShift;
 		const bool rotate_notes = !in_automation || in_note_editor;
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -428,7 +432,7 @@ public:
 			return;
 		}
 
-		const int32_t square_start = views::clip_pos_from_square(press->x);
+		const int32_t square_start = song_clip_timeline().pos_from_square(press->x);
 		const int32_t width = square_width(press->x, stack->getLoopLength());
 		int32_t search[2]{square_start, square_start + width};
 		int32_t found[2];
@@ -515,14 +519,14 @@ public:
 			return;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
-		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !views::clip_automation_notes_root()
-		                             && !deluge::gui::ui::noteRowEditorOpen();
+		const bool may_select_drum =
+		    !isUIModeActive(UI_MODE_STUTTERING) && !automation_notes_root() && !deluge::gui::ui::noteRowEditorOpen();
 		// The row is made directly, before the mute's step opens, as main makes it
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
 		    target.has_value() && target->row != nullptr) {
 			deluge::edits::toggle_row_mute(*target->clip, *target->row, *currentSong);
 			if (may_select_drum && kit) {
-				views::clip_set_selected_drum(target->row->drum);
+				select_drum(target->row->drum);
 			}
 			// getRootUI() as the automation view may be the one pressed
 			if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
@@ -532,7 +536,7 @@ public:
 		// a kit's pad row with no row: the press deselects the drum
 		else if (kit && may_select_drum && std::holds_alternative<project::NoteRowAddress>(row)
 		         && std::get<project::NoteRowAddress>(row).clip == project::ClipId{clip->id()}) {
-			views::clip_set_selected_drum(nullptr);
+			select_drum(nullptr);
 		}
 	}
 
@@ -558,7 +562,8 @@ private:
 } // namespace
 
 int32_t square_width(int32_t square, int32_t effective_length) {
-	return std::min(effective_length, views::clip_pos_from_square(square + 1)) - views::clip_pos_from_square(square);
+	const deluge::ui::scenes::timeline::TimelineState timeline = song_clip_timeline();
+	return std::min(effective_length, timeline.pos_from_square(square + 1)) - timeline.pos_from_square(square);
 }
 
 std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create) {
@@ -618,7 +623,7 @@ void follow_made_row(project::PitchRow at, project::NoteRowId made) {
 		note_edit::select_row(note_edit::selected_y().value_or(0), at.clip, made, std::nullopt);
 	}
 	else {
-		views::clip_reselect_display_row(); // the selected pad row's pitch may now have its row
+		reselect_shown_row(); // the selected pad row's pitch may now have its row
 	}
 }
 

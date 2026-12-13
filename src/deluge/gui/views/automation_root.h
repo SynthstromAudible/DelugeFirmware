@@ -100,6 +100,11 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{
+/// @brief Whether the view takes the note edits (its note editor or its params) and is the current UI: nothing at all
+///        lies over it, not even a menu that is no note editor.
+[[nodiscard]] bool automation_current();
+/// @brief Whether the view's note editor is the root, whatever lies over it.
+[[nodiscard]] bool automation_notes_root();
 /// @brief Whether the view shows the note editor (`inNoteEditor`).
 [[nodiscard]] bool automation_in_note_editor();
 /// @brief Whether the view shows a param's editor (`inAutomationEditor`): the owner has a param selected.
