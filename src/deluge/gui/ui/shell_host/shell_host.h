@@ -414,6 +414,15 @@ void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
 [[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
 /// @return The drum creator, for the current kit clip.
 [[nodiscard]] deluge::ui::scenes::bind::DrumCreator& drum_creator();
+/// @brief The drum creator opened on a new sample drum for @p row of the current kit clip, the drum selected: the
+///        sample browser, or for @p record the recorder. A creator that refuses to open says so, and the drum stays
+///        as an ordinary empty drum (`shell_host/drum_creator.cpp`).
+/// @return Whether the drum was made; an error made none, and says so.
+bool enter_drum_creator(project::NoteRowAddress row, bool record);
+/// @brief The current kit clip's row at pad row @p y if it plays no drum, else a new row at that end of its rows
+///        (below the rows for @p y under them), the selection kept on its row (`shell_host/drum_creator.cpp`).
+/// @return The row; none when no row could be had.
+[[nodiscard]] std::optional<project::NoteRowAddress> empty_kit_row(int32_t y);
 /// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
 ///        automation view asks. Nothing outside a spec calls this.
 /// @param commands The commands, or null to put the host's back.

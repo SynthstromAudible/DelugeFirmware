@@ -40,6 +40,7 @@
 #include "model/edits/set_kit_setting.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/setting_edit.h"
+#include "model/instrument/create_drum.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -592,7 +593,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 	});
 
 	context("a kit row made from a sample (Sound::setupAsSample)", _ {
-		it("gives a new row from the clip view the pitch adjust on mod button 6, which keeps it from being zeroed", _ {
+		it("gives a new sample row the pitch adjust on mod button 6, which keeps it from being zeroed", _ {
 			deluge::ui::scenes::spec::PopupCapture popups;
 			spec::SongFixture f = spec::make_kit_song();
 			deluge::ui::scenes::spec::make_current(f.song);
@@ -601,7 +602,10 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 			int32_t index = 0;
 			NoteRow* row = f.clip->createNewNoteRowForKit(stack, /*atStart=*/false, &index);
-			SoundDrum* drum = instrumentClipView.createDrumForRow(stack->addNoteRow(index, row), false);
+			SoundDrum* drum =
+			    row != nullptr && deluge::model::create_drum(*f.song, *f.clip, *row, false) == Error::NONE
+			        ? static_cast<SoundDrum*>(row->drum)
+			        : nullptr;
 			expect(drum).not_().to_be_null("the row's new drum");
 			if (drum == nullptr) {
 				return;

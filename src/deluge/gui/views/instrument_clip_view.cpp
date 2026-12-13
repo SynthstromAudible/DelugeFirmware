@@ -493,16 +493,10 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 
 				currentUIMode = UI_MODE_NONE;
 
-				// Make a new NoteRow
-				int32_t noteRowIndex;
-				NoteRow* newNoteRow = getOrCreateEmptyNoteRowForKit(modelStack, yDisplayOfNewNoteRow, &noteRowIndex);
-				if (newNoteRow) {
+				if (const std::optional<project::NoteRowAddress> row =
+				        deluge::gui::shell_host::empty_kit_row(yDisplayOfNewNoteRow)) {
 					uiNeedsRendering(this, 0, 1 << yDisplayOfNewNoteRow);
-
-					int32_t noteRowId = getCurrentInstrumentClip()->getNoteRowId(newNoteRow, noteRowIndex);
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, newNoteRow);
-
-					enterDrumCreator(modelStackWithNoteRow, true);
+					(void)deluge::gui::shell_host::enter_drum_creator(*row, true);
 				}
 			}
 
@@ -518,7 +512,10 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 				}
 				cancelAllAuditioning();
 
-				enterDrumCreator(modelStackWithNoteRow, true);
+				if (const std::optional<project::NoteRowAddress> row =
+				        deluge::bridge::address_of(*getCurrentInstrumentClip(), *noteRow)) {
+					(void)deluge::gui::shell_host::enter_drum_creator(*row, true);
+				}
 			}
 		}
 		// let parent handle record button press so that you can end recording while auditioning
@@ -561,20 +558,13 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 		if (on) {
 			currentUIMode = UI_MODE_NONE;
 
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-			// Make a new NoteRow
-			int32_t noteRowIndex;
-			NoteRow* newNoteRow = getOrCreateEmptyNoteRowForKit(modelStack, yDisplayOfNewNoteRow, &noteRowIndex);
-			if (!newNoteRow) {
+			const std::optional<project::NoteRowAddress> row =
+			    deluge::gui::shell_host::empty_kit_row(yDisplayOfNewNoteRow);
+			if (!row.has_value()) {
 				display->displayError(Error::INSUFFICIENT_RAM);
 				return ActionResult::DEALT_WITH;
 			}
-
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, newNoteRow);
-
-			enterDrumCreator(modelStackWithNoteRow, false);
+			(void)deluge::gui::shell_host::enter_drum_creator(*row, false);
 
 			uiNeedsRendering(this, 0, 1 << yDisplayOfNewNoteRow);
 		}
@@ -588,19 +578,15 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 			// Auditioning drum
 			if (getCurrentOutputType() == OutputType::KIT) {
 				cutAuditionedNotesToOne();
-				int32_t noteRowIndex;
-				NoteRow* noteRow =
-				    getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong, &noteRowIndex);
+				NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(selected_row_y(), currentSong);
 				cancelAllAuditioning();
 				if (noteRow->drum) {
 					noteRow->drum->drumWontBeRenderedForAWhile();
 				}
-
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithNoteRow* modelStack =
-				    currentSong->setupModelStackWithCurrentClip(modelStackMemory)->addNoteRow(noteRowIndex, noteRow);
-
-				enterDrumCreator(modelStack, false);
+				if (const std::optional<project::NoteRowAddress> row =
+				        deluge::bridge::address_of(*getCurrentInstrumentClip(), *noteRow)) {
+					(void)deluge::gui::shell_host::enter_drum_creator(*row, false);
+				}
 			}
 
 			// Auditioning synth
@@ -1092,15 +1078,10 @@ bool InstrumentClipView::completeNewInstrument(InstrumentClip* clip, OutputType 
 		uiNeedsRendering(getRootUI());
 
 		if (newOutputType == OutputType::KIT) {
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* modelStack =
-			    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-
-			NoteRow* noteRow = &clip->noteRows[0];
-
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(0, noteRow);
-
-			enterDrumCreator(modelStackWithNoteRow);
+			if (const std::optional<project::NoteRowAddress> row =
+			        deluge::bridge::address_of(*clip, clip->noteRows[0])) {
+				(void)deluge::gui::shell_host::enter_drum_creator(*row, false);
+			}
 		}
 
 		return true;
@@ -1220,13 +1201,13 @@ const uint32_t auditionPadActionUIModes[] = {UI_MODE_AUDITIONING,
 ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocity) {
 
 	// Drum Randomizer. The gesture is LOAD held, which sets UI_MODE_HOLDING_LOAD_BUTTON, so this refuses only a
-	// randomize already running -- the mode potentiallyRandomizeDrumSamples() closes over its walk. Asking for
+	// randomize already running -- the mode randomize_drum_samples() closes over its walk. Asking for
 	// UI_MODE_NONE here refused every press instead, including its own gesture's.
 	if (x == 15 && y == 2 && velocity > 0 && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
 	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::DrumRandomizer) == RuntimeFeatureStateToggle::On
 	    && getCurrentOutputType() == OutputType::KIT && Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
 
-		ActionResult result = potentiallyRandomizeDrumSamples();
+		ActionResult result = deluge::gui::randomize_drum_samples();
 		if (result == ActionResult::DEALT_WITH) {
 			return result;
 		}
@@ -1331,10 +1312,12 @@ possiblyAuditionPad:
 				}
 			}
 			else if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON && velocity) [[unlikely]] {
-				InstrumentClip* clip = getCurrentInstrumentClip();
-				Output* output = clip->output;
-				OutputType outputType = output->type;
-				return commandSaveKitRow(clip, output, outputType, y);
+				// A kit's pad rows are its rows; a melodic clip's save no row
+				const project::RowAddress row = row_address_at(static_cast<uint8_t>(y));
+				if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
+					(void)deluge::gui::shell_host::save_kit_row(*address);
+				}
+				return ActionResult::DEALT_WITH;
 			}
 			// We're quantizing: either adding a new note to the set being quantized, or removing.
 			// In the first case we simply defer to auditionPadAction.
@@ -1357,88 +1340,6 @@ possiblyAuditionPad:
 	return ActionResult::DEALT_WITH;
 }
 
-bool InstrumentClipView::drumIsRandomizable(Drum* drum) {
-	// we can only randomize a sound drum as only sound drum's have a sample
-	if (drum == nullptr || drum->type != DrumType::SOUND) {
-		return false;
-	}
-	SoundDrum* soundDrum = (SoundDrum*)drum;
-	MultiRange* r = soundDrum->sourceResources[0].getRange(0);
-	if (r == nullptr) {
-		return false;
-	}
-	AudioFileHolder* afh = r->getAudioFileHolder();
-	if (afh == nullptr) {
-		return false;
-	}
-	if (afh->filePath.empty()) {
-		return false;
-	}
-	return true;
-}
-
-deluge::gui::RandomizeRequest InstrumentClipView::randomize_request() {
-	InstrumentClip* instrumentClip = getCurrentInstrumentClip();
-	Kit* kit = (Kit*)instrumentClip->output;
-	deluge::gui::RandomizeRequest request{};
-	request.kit = kit;
-	request.instrumentClip = instrumentClip;
-	request.randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE);
-	request.auditioning = isUIModeActive(UI_MODE_AUDITIONING);
-	request.auditioned = note_edit::auditioned_rows();
-	request.selectedDrum = kit->selected_drum();
-	return request;
-}
-
-ActionResult InstrumentClipView::potentiallyRandomizeDrumSamples() {
-	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
-		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
-	}
-
-	// Snapshot the row-selection criteria as the gesture is pressed: the walk spans ticks, and must never re-read these
-	// live fields.
-	const deluge::gui::RandomizeRequest request = randomize_request();
-	InstrumentClip* instrumentClip = request.instrumentClip;
-
-	// Card-free eligibility: is there at least one candidate row whose drum could be randomized at all? This decides
-	// the gesture's ActionResult without touching the card. If nothing is eligible, behave exactly as before this
-	// gesture existed: fall through to a regular edit pad press.
-	bool anyEligible = false;
-	if (request.randomizeAll) {
-		int32_t nRows = std::ssize(instrumentClip->noteRows);
-		for (int32_t i = 0; i < nRows && !anyEligible; i++) {
-			NoteRow& thisNoteRow = instrumentClip->noteRows[i];
-			if (!thisNoteRow.muted() && !thisNoteRow.hasNoNotes() && drumIsRandomizable(thisNoteRow.drum)) {
-				anyEligible = true;
-			}
-		}
-	}
-	else if (request.auditioning) {
-		for (int32_t i = 0; i < kDisplayHeight && !anyEligible; i++) {
-			if (request.auditioned[i]) {
-				NoteRow* thisNoteRow = instrumentClip->getNoteRowOnScreen(i, currentSong);
-				if (thisNoteRow != nullptr && drumIsRandomizable(thisNoteRow->drum)) {
-					anyEligible = true;
-				}
-			}
-		}
-	}
-	else {
-		anyEligible = drumIsRandomizable(request.selectedDrum);
-	}
-
-	if (!anyEligible) {
-		// if no row was selected and shift was not pressed, we assume it was a regular edit pad press
-		return ActionResult::NOT_DEALT_WITH;
-	}
-
-	// The gate, until the walk ends: a repeat LOAD+pad(15,2) is refused by padAction()'s own check of this mode, and
-	// edit, mute and audition pad presses by their allowed-mode lists, which do not include it.
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-	deluge::gui::randomizeDrums.request(request);
-	return ActionResult::DEALT_WITH;
-}
-
 ActionResult InstrumentClipView::commandEnterNoteVelocityEditor(int32_t x, int32_t y) {
 	deluge::gui::shell_host::open_automation_note_velocity(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 	return ActionResult::DEALT_WITH;
@@ -1452,16 +1353,6 @@ ActionResult InstrumentClipView::commandLearnMutePad(int32_t y, int32_t velocity
 ActionResult InstrumentClipView::commandLearnAuditionPad(InstrumentClip* clip, Output* output, OutputType outputType,
                                                          int32_t y, int32_t velocity) {
 	deluge::gui::shell_host::learn_audition_pad(row_address_at(static_cast<uint8_t>(y)), velocity != 0);
-	return ActionResult::DEALT_WITH;
-}
-
-ActionResult InstrumentClipView::commandSaveKitRow(InstrumentClip* clip, Output* output, OutputType outputType,
-                                                   int32_t y) {
-	// A kit's pad rows are its rows; a melodic clip's save no row
-	const project::RowAddress row = row_address_at(static_cast<uint8_t>(y));
-	if (const auto* address = std::get_if<project::NoteRowAddress>(&row)) {
-		(void)deluge::gui::shell_host::save_kit_row(*address);
-	}
 	return ActionResult::DEALT_WITH;
 }
 
@@ -2500,24 +2391,6 @@ void InstrumentClipView::mutePadPress(uint8_t yDisplay) {
 	deluge::gui::shell_host::press_row_mute_pad(row_address_at(yDisplay));
 }
 
-NoteRow* InstrumentClipView::getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
-                                                           int32_t* getIndex) {
-	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
-
-	// We check for existing no-sound rows at the y first. Even if we try not to create any, existing
-	// songs may have them!
-	NoteRow* row = clip->getNoteRowOnScreen(yDisplay, modelStack->song, getIndex);
-	if (row == nullptr || row->drum != nullptr) {
-		// No row, or the row isn't empty - create a new one.
-		row = clip->createNewNoteRowForKit(modelStack, (yDisplay < -clip->yScroll), getIndex);
-		reselect_display_row(); // a new lowest row moves every row up
-	}
-
-	recalculateColour(yDisplay);
-
-	return row;
-}
-
 ModelStackWithNoteRow* InstrumentClipView::getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack,
                                                                          int32_t yDisplay) {
 
@@ -3053,16 +2926,11 @@ Drum* InstrumentClipView::getAuditionedDrum(int32_t velocity, int32_t yDisplay, 
 				// If the user didn't select "none"...
 				if (drumForNewNoteRow) {
 
-					// Make a new NoteRow
-					int32_t noteRowIndex;
-					NoteRow* newNoteRow = getOrCreateEmptyNoteRowForKit(modelStackWithTimelineCounter,
-					                                                    yDisplayOfNewNoteRow, &noteRowIndex);
-					if (newNoteRow) {
-						// uiNeedsRendering(this, 0, 1 << yDisplayOfNewNoteRow);
-
-						ModelStackWithNoteRow* modelStackWithNoteRow =
-						    modelStackWithTimelineCounter->addNoteRow(noteRowIndex, newNoteRow);
-						newNoteRow->setDrum(drumForNewNoteRow, (Kit*)instrument, modelStackWithNoteRow);
+					const std::optional<project::NoteRowAddress> row =
+					    deluge::gui::shell_host::empty_kit_row(yDisplayOfNewNoteRow);
+					if (NoteRow* newNoteRow = row ? deluge::bridge::row_at(*currentSong, *row) : nullptr) {
+						deluge::bridge::set_row_drum(*currentSong, *getCurrentInstrumentClip(), *newNoteRow,
+						                             drumForNewNoteRow);
 						AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 					}
 				}
@@ -3102,88 +2970,6 @@ void InstrumentClipView::cancelAllAuditioning() {
 		deluge::gui::shell_host::auditions().cancel_all(deluge::gui::shell_host::current_audition_clip());
 	}
 }
-SoundDrum* InstrumentClipView::createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording) {
-	char const* prefix;
-	std::string soundName;
-
-	if (doRecording) {
-		prefix = "TEM"; // Means "temp". Actual "REC" name is set in audioRecorder
-	}
-	else {
-		prefix = "U";
-	}
-
-	soundName = prefix;
-
-	// safe since we can't get here without being in a kit
-	Kit* kit = getCurrentKit();
-
-	Error error = kit->makeDrumNameUnique(&soundName, 1);
-	if (error != Error::NONE) {
-doDisplayError:
-		display->displayError(error);
-		return nullptr;
-	}
-
-	void* memory = deluge::memory::alloc_fast(sizeof(SoundDrum));
-	if (!memory) {
-		error = Error::INSUFFICIENT_RAM;
-		goto doDisplayError;
-	}
-
-	ParamManagerForTimeline paramManager;
-	error = paramManager.setupWithPatching();
-	if (error != Error::NONE) {
-		delugeDealloc(memory);
-		goto doDisplayError;
-	}
-
-	Sound::initParams(&paramManager);
-	SoundDrum* newDrum = new (memory) SoundDrum();
-	newDrum->setupAsSample(&paramManager);
-
-	// Its default params, parked in the model under (drum, clip) for the row's setDrum to take
-	deluge::bridge::park_params(*modelStack->song, newDrum, *modelStack->song->getCurrentClip(), paramManager, false);
-
-	newDrum->nameIsDiscardable = true;
-
-	kit->addDrum(newDrum);
-	// Name after addDrum binds the DocDrum (setName writes the model, which requires binding).
-	deluge::edits::laneSettingFor(*newDrum, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{soundName.c_str()}));
-	modelStack->getNoteRow()->setDrum(newDrum, kit,
-	                                  modelStack); // Sets noteRow->paramManager to newDrum->backedUpParamManager
-
-	kit->beenEdited();
-
-	return newDrum;
-}
-
-void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording) {
-
-	D_PRINTLN("enterDrumCreator");
-
-	SoundDrum* newDrum = createDrumForRow(modelStack, doRecording);
-	if (newDrum == nullptr) {
-		return;
-	}
-
-	setSelectedDrum(newDrum); // Does this really need to render?
-
-	// This operation targets the new drum, even if a previous grid-pad action left
-	// the editor configured for kit-global FX while Affect Entire was enabled.
-	deluge::gui::ui::clearMenuKitGlobalFx();
-
-	// Site 14 of `gui/ui/menu_entry.cpp`'s table. The ported browser, or for a take the ported recorder, opens on
-	// the new drum (`gui/ui/shell_drum_creator.h`). A guest that refuses to open says `setup()`'s refusal, and the new
-	// drum stays in the kit as an ordinary empty drum.
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	if (!(doRecording ? deluge::gui::ui::openShellDrumRecorder(clip)
-	                  : deluge::gui::ui::openShellDrumCreator(clip, newDrum))) {
-		display->displayError(Error::UNSPECIFIED);
-	}
-}
-
 void InstrumentClipView::someAuditioningHasEnded(bool recalculateLastAuditionedNoteOnScreen) {
 	deluge::gui::shell_host::auditions().some_ended(deluge::gui::shell_host::current_audition_clip(),
 	                                                recalculateLastAuditionedNoteOnScreen);
@@ -4658,19 +4444,6 @@ void clip_auditions_ended() {
 	if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
 		deluge::hid::display::OLED::removePopup();
 	}
-}
-
-NoteRow* clip_empty_kit_row(int32_t y, int32_t& index) {
-	NoteRow* row = nullptr;
-	deluge::bridge::with_clip_stack(*currentSong, *getCurrentInstrumentClip(), [&](auto* clip_stack) {
-		row = instrumentClipView.getOrCreateEmptyNoteRowForKit(clip_stack, y, &index);
-	});
-	return row;
-}
-
-void clip_enter_drum_creator(NoteRow& row, bool record) {
-	deluge::bridge::with_row_stack(*currentSong, *getCurrentInstrumentClip(), row,
-	                               [&](auto* row_stack) { instrumentClipView.enterDrumCreator(row_stack, record); });
 }
 
 ActionResult clip_scroll_rows(int32_t rows) {

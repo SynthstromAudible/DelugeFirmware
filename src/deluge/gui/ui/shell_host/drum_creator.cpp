@@ -20,16 +20,19 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/randomize_drums.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/instrument/create_drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -37,8 +40,10 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_drum.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "util/menu_entry.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -113,8 +118,9 @@ public:
 	void release(project::ClipAddress clip, int16_t y, std::optional<project::KitRowId> id) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		::Drum* drum = ic != nullptr ? drum_of(*ic, id) : nullptr;
-		int32_t index = 0;
-		::NoteRow* row = drum != nullptr ? views::clip_empty_kit_row(y, index) : nullptr;
+		const std::optional<project::NoteRowAddress> empty =
+		    drum != nullptr ? shell_host::empty_kit_row(y) : std::nullopt;
+		::NoteRow* row = empty.has_value() ? bridge::row_at(*currentSong, *empty) : nullptr;
 		if (row != nullptr) {
 			bridge::set_row_drum(*currentSong, *ic, *row, drum);
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
@@ -186,15 +192,14 @@ public:
 		if (ic == nullptr || (record && (counting_in() || !may_record()))) {
 			return false;
 		}
-		int32_t index = 0;
-		::NoteRow* row = views::clip_empty_kit_row(y, index);
-		if (row == nullptr) {
+		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(y);
+		if (!row.has_value()) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return false;
 		}
 		instrumentClipSetFileBrowserShouldNotPreview(quiet);
 		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
-		views::clip_enter_drum_creator(*row, record);
+		(void)shell_host::enter_drum_creator(*row, record);
 		return true;
 	}
 
@@ -217,7 +222,9 @@ public:
 		if (!record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
-		views::clip_enter_drum_creator(*row, record);
+		if (const std::optional<project::NoteRowAddress> address = bridge::address_of(*ic, *row)) {
+			(void)shell_host::enter_drum_creator(*address, record);
+		}
 		return true;
 	}
 
@@ -225,7 +232,7 @@ public:
 		if (current_kit_clip(clip) == nullptr || currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
 			return false;
 		}
-		return instrumentClipView.potentiallyRandomizeDrumSamples() == ActionResult::DEALT_WITH;
+		return randomize_drum_samples() == ActionResult::DEALT_WITH;
 	}
 
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
@@ -249,10 +256,10 @@ public:
 		}
 	}
 
-	void flip_auditioned(project::ClipAddress clip, int8_t offset) override {
+	std::optional<uint8_t> flip_auditioned(project::ClipAddress clip, int8_t offset) override {
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in()) {
-			return;
+			return std::nullopt;
 		}
 		views::clip_cut_auditions_to_one();
 		const std::optional<project::RowAddress> selected = ui::note_edit::selected_row();
@@ -261,7 +268,7 @@ public:
 		const std::optional<bridge::RowTarget> target =
 		    address != nullptr ? bridge::row_target(*currentSong, *address) : std::nullopt;
 		if (!target.has_value() || !y.has_value()) {
-			return;
+			return std::nullopt;
 		}
 		if (playbackHandler.isEitherClockActive()) {
 			bridge::stop_row_note(*currentSong, *target->clip, *target->row);
@@ -269,14 +276,53 @@ public:
 		ui::note_edit::audition_release(*y);
 		auditions().reassess(current_audition_clip(), *y);
 		(void)shell_host::flip_drum(*address, static_cast<int8_t>(std::clamp<int32_t>(offset, -1, 1)));
-		// The audition taken up again on the drum the row now plays, and its name shown
+		// The audition taken up again on the drum the row now plays
 		views::clip_resume_audition(*y);
-		instrumentClipView.drawNoteCode(*y);
 		views::clip_needs_rendering(1u << *y, 1u << *y);
+		return y;
 	}
 };
 
 } // namespace
+
+bool enter_drum_creator(project::NoteRowAddress address, bool record) {
+	const std::optional<bridge::RowTarget> target = bridge::row_target(*currentSong, address);
+	::InstrumentClip* ic = target.has_value() ? current_kit_clip({.clip_id = target->clip->id()}) : nullptr;
+	if (ic == nullptr) {
+		return false;
+	}
+	if (const Error error = model::create_drum(*currentSong, *ic, *target->row, record); error != Error::NONE) {
+		display->displayError(error);
+		return false;
+	}
+	auto* drum = static_cast<::SoundDrum*>(target->row->drum);
+	views::clip_set_selected_drum(drum);
+	// The creator edits the new drum, not the kit's FX a grid gesture under AFFECT ENTIRE may have left it on
+	ui::clearMenuKitGlobalFx();
+	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
+	if (!(record ? ui::openShellDrumRecorder(ic) : ui::openShellDrumCreator(ic, drum))) {
+		display->displayError(Error::UNSPECIFIED);
+	}
+	return true;
+}
+
+std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {
+	::InstrumentClip* ic = getCurrentInstrumentClip();
+	if (ic == nullptr || ic->output == nullptr || ic->output->type != OutputType::KIT) {
+		return std::nullopt;
+	}
+	// A row with no drum at y first: older songs may hold one
+	::NoteRow* row = ic->getNoteRowOnScreen(y, currentSong);
+	if (row == nullptr || row->drum != nullptr) {
+		row = nullptr;
+		bridge::with_clip_stack(*currentSong, *ic, [&](auto* clip_stack) {
+			row = ic->createNewNoteRowForKit(clip_stack, y < -ic->yScroll);
+		});
+		views::clip_reselect_display_row(); // a new lowest row moves every row up
+	}
+	deluge::gui::ui::refresh_legacy_row_colours();
+	return row != nullptr ? bridge::address_of(*ic, *row) : std::nullopt;
+}
 
 bind::DrumCreator& drum_creator() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).

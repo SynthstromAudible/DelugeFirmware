@@ -443,7 +443,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	});
 
 	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip
-	// view member beyond the drum creator's.
+	// view member.
 	it("links against no instrument clip view member for the kit rows", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
@@ -458,7 +458,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			}
 			pclose(nm);
 		}
-		expect(members).to_equal(std::vector<std::string>{"InstrumentClipView::enterDrumCreator"});
+		expect(members).to_equal(std::vector<std::string>{});
 	});
 });
 // clang-format on

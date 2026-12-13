@@ -77,7 +77,7 @@ enum class PresetConsumer : uint8_t {
 	                        ///< InstrumentClipView and the automation view route through it (KeyboardScreen's
 	                        ///< own shift/FM buttons use KeyboardNewInstrument instead). Runs
 	                        ///< InstrumentClipView's full tail: recolour + repaint, plus
-	                        ///< enterDrumCreator() for a new Kit.
+	                        ///< the drum creator (shell_host::enter_drum_creator) for a new Kit.
 	KeyboardNewInstrument,  ///< InstrumentClipView::createNewInstrument(), reached via
 	                        ///< handleInstrumentChange() from KeyboardScreen's own shift/FM buttons.
 	                        ///< Runs ViewNewInstrument's exact tail, PLUS KeyboardScreen::selectLayout() --

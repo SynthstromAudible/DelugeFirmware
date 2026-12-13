@@ -484,8 +484,8 @@ public:
 		if (row == nullptr) {
 			return false;
 		}
-		instrumentClipView.enterDrumCreator(row, false);
-		return true;
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*ic, *row->getNoteRow());
+		return address.has_value() && enter_drum_creator(*address, false);
 	}
 
 	void set_affect_entire(project::ClipAddress clip, bool on) override {

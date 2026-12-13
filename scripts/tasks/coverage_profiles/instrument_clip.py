@@ -53,6 +53,9 @@ SPECS: dict[str, tuple[str, ...]] = {
         "audition_hold_spec",
         "keyboard_differential_spec",
         "slicer_scene_spec",
+        "kit_row_gestures_spec",
+        "drum_creator_port_spec",
+        "create_drum_spec",
     ),
 }
 # The freezer records only with this set; the profile points it at a scratch directory, never at the goldens.

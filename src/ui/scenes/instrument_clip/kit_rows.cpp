@@ -24,6 +24,7 @@
 #include "project/device_settings.h"
 #include "project/drum_type.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -254,7 +255,11 @@ bool InstrumentClipScene::kit_row_select(int8_t offset, const UiContext& ctx) {
 	    || state_.x_mode) {
 		return false;
 	}
-	creator->flip_auditioned(clip, offset);
+	// The row's new drum named, as an audition names its row's
+	if (const std::optional<uint8_t> y = creator->flip_auditioned(clip, offset);
+	    y.has_value() && ports_->audition_voices != nullptr) {
+		ports_->audition_voices->show(clip, *y);
+	}
 	return true;
 }
 

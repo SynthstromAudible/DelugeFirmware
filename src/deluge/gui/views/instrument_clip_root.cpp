@@ -26,6 +26,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
@@ -37,6 +38,7 @@
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/preset_acquisition.h"
@@ -168,7 +170,10 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 	}
 	redraw_scene();
 	if (newOutputType == OutputType::KIT && clip->getNumNoteRows() > 0) {
-		deluge::gui::views::clip_enter_drum_creator(clip->noteRows[0], false);
+		if (const std::optional<deluge::project::NoteRowAddress> row =
+		        deluge::bridge::address_of(*clip, clip->noteRows[0])) {
+			(void)deluge::gui::shell_host::enter_drum_creator(*row, false);
+		}
 	}
 	return true;
 }

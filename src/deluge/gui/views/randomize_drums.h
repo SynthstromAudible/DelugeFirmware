@@ -181,4 +181,18 @@ private:
 
 extern RandomizeDrums randomizeDrums;
 
+/// @return Whether the randomizer can work on @p drum: a sound drum whose first source's first range holds a file,
+///         the folder it picks from.
+[[nodiscard]] bool drum_is_randomizable(Drum* drum);
+
+/// @return The randomizer's gesture on the current kit clip, as it is pressed: AFFECT ENTIRE, the held auditions
+///         and the kit's selected drum.
+[[nodiscard]] RandomizeRequest randomize_request();
+
+/// @brief The randomizer's gesture (LOAD + the randomize pad) on the current kit clip: the walk started over its rows,
+///        under UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES until it ends, when any row it would take can be randomized.
+/// @return DEALT_WITH when the walk started; NOT_DEALT_WITH when no row could be randomized, so the press is an
+///         ordinary edit pad press.
+ActionResult randomize_drum_samples();
+
 } // namespace deluge::gui

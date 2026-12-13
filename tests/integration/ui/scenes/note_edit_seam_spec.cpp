@@ -511,7 +511,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
 		enterUIMode(UI_MODE_AUDITIONING);
 
-		const deluge::gui::RandomizeRequest request = instrumentClipView.randomize_request();
+		const deluge::gui::RandomizeRequest request = deluge::gui::randomize_request();
 		expect(request.auditioning).to_be_true();
 		expect(request.auditioned).to_equal(std::bitset<kDisplayHeight>{0b101});
 		note_edit::end_auditions();

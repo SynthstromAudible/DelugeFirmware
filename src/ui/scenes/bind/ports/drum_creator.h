@@ -58,9 +58,10 @@ public:
 	virtual bool open_on_audition(project::ClipAddress clip, bool record) = 0;
 	/// @brief SELECT held with a turn while kit rows are auditioned: every audition but the selected row's ended, the
 	///        row's sounding note and audition stopped, its drum flipped to the next (@p offset > 0) or previous
-	///        unused drum (`ClipEdits::flip_drum`), then its audition resumed and the drum's name shown. Nothing during
-	///        a count-in.
-	virtual void flip_auditioned(project::ClipAddress clip, int8_t offset) = 0;
+	///        unused drum (`ClipEdits::flip_drum`), then its audition resumed. Nothing during a count-in.
+	/// @return The pad row whose drum flipped, for the caller to show its name (`AuditionVoices::show`); none when
+	///         nothing was done.
+	virtual std::optional<uint8_t> flip_auditioned(project::ClipAddress clip, int8_t offset) = 0;
 	/// @brief LOAD held with the randomizer's pad: the Drum Randomizer over every unmuted row with notes (AFFECT_ENTIRE
 	///        held), the auditioned rows, or else the selected drum, each landing on a random file from its sample's
 	///        folder. Nothing while a randomize still walks.

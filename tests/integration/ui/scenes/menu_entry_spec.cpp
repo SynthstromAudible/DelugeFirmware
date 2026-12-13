@@ -57,6 +57,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
+#include "model/project_bridge/row_stack.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -239,7 +240,6 @@ std::string text(deluge::l10n::String s) {
 	return std::string{deluge::l10n::get(s)};
 }
 
-/// @brief A kit clip with a fresh note row at index 0, and the model stack `enterDrumCreator` takes for it.
 /// @brief A sample the marker editor can open on, without a card: `marker_scene_spec.cpp`'s fixture, cut to what the
 ///        editor's open asks of it (a length, and a peak index every column reads from).
 Sample* make_marker_sample() {
@@ -302,13 +302,16 @@ void guest_shortcut(int32_t x, int32_t y) {
 	(void)shellHostUI.timerCallback();
 }
 
-struct DrumRowStack {
-	alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* stack = nullptr;
-	explicit DrumRowStack(deluge::ui::scenes::spec::SongFixture& f) {
-		NoteRow* row = static_cast<InstrumentClip*>(f.clip)->noteRows.insertNoteRowAtIndex(0);
+/// @brief A new row at the foot of a kit fixture's clip, by its address, for the drum creator's entry.
+struct DrumRow {
+	std::optional<deluge::project::NoteRowAddress> address;
+	explicit DrumRow(deluge::ui::scenes::spec::SongFixture& f) {
+		auto* clip = static_cast<InstrumentClip*>(f.clip);
+		alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
+		NoteRow* row =
+		    clip->createNewNoteRowForKit(setupModelStackWithTimelineCounter(memory, f.song, clip), /*atStart=*/true);
 		if (row != nullptr) {
-			stack = setupModelStackWithSong(memory, f.song)->addTimelineCounter(f.clip)->addNoteRow(0, row);
+			address = deluge::bridge::address_of(*clip, *row);
 		}
 	}
 };
@@ -545,15 +548,15 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		for (const bool take : {true, false}) {
 			deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 			setRootUILowLevel(&instrumentClipView);
-			DrumRowStack row{f};
-			expect(row.stack).not_().to_be_null();
-			if (row.stack == nullptr) {
+			DrumRow row{f};
+			expect(row.address.has_value()).to_be_true();
+			if (!row.address.has_value()) {
 				break;
 			}
 			const menu::Node* const neither[] = {&nodes::root_song};
 			(void)menu::assign_node_ids(neither);
 			popups.clear();
-			instrumentClipView.enterDrumCreator(row.stack, take);
+			(void)deluge::gui::shell_host::enter_drum_creator(*row.address, take);
 			(void)menu::assign_node_ids(nodes::kAllRoots);
 			expect(isUIOpen(&shellHostUI)).to_be_false();
 			expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE))
@@ -1247,13 +1250,13 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
 		setRootUILowLevel(&instrumentClipView);
-		DrumRowStack row{kit};
-		expect(row.stack).not_().to_be_null();
-		if (row.stack == nullptr) {
+		DrumRow row{kit};
+		expect(row.address.has_value()).to_be_true();
+		if (!row.address.has_value()) {
 			return;
 		}
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::OUTPUT);
-		instrumentClipView.enterDrumCreator(row.stack, /*doRecording=*/true);
+		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, true);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // the recorder refuses; the menu lands on the file selector
 		(void)shellHostUI.timerCallback(); // whose hook pushes the browser
@@ -1281,12 +1284,12 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
 		setRootUILowLevel(&instrumentClipView);
-		DrumRowStack row{kit};
-		expect(row.stack).not_().to_be_null();
-		if (row.stack == nullptr) {
+		DrumRow row{kit};
+		expect(row.address.has_value()).to_be_true();
+		if (!row.address.has_value()) {
 			return;
 		}
-		instrumentClipView.enterDrumCreator(row.stack, /*doRecording=*/false);
+		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // the file selector's hook pushes the browser
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
@@ -1306,12 +1309,12 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
 		setRootUILowLevel(&instrumentClipView);
-		DrumRowStack row{kit};
-		expect(row.stack).not_().to_be_null();
-		if (row.stack == nullptr) {
+		DrumRow row{kit};
+		expect(row.address.has_value()).to_be_true();
+		if (!row.address.has_value()) {
 			return;
 		}
-		instrumentClipView.enterDrumCreator(row.stack, /*doRecording=*/false);
+		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		nullifyUIs(); // a song load takes every UI down with no close
 
@@ -1613,12 +1616,12 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		(void)keyboardScreen.padAction(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		setRootUILowLevel(&instrumentClipView);
-		DrumRowStack row{kit};
-		expect(row.stack).not_().to_be_null();
-		if (row.stack == nullptr) {
+		DrumRow row{kit};
+		expect(row.address.has_value()).to_be_true();
+		if (!row.address.has_value()) {
 			return;
 		}
-		instrumentClipView.enterDrumCreator(row.stack, /*doRecording=*/false);
+		(void)deluge::gui::shell_host::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		expect(entry::menuKitGlobalFx()).to_be_false();
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();

@@ -729,9 +729,11 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
 		return done;
 	}
-	void flip_auditioned(project::ClipAddress, int8_t offset) override {
+	std::optional<uint8_t> flip_auditioned(project::ClipAddress, int8_t offset) override {
 		calls.push_back(std::format("flip_auditioned {:+}", offset));
+		return flipped;
 	}
+	std::optional<uint8_t> flipped; ///< The pad row `flip_auditioned` answers.
 	bool randomize(project::ClipAddress) override {
 		calls.emplace_back("randomize");
 		return randomizable;

@@ -90,28 +90,10 @@ public:
 	// PAD ACTION pad press / release handling
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
-	/// @brief The Drum Randomizer's gesture: snapshot which rows to randomize, close the gate, and ask
-	///        deluge::gui::randomizeDrums for the walk.
-	///
-	/// Decides without touching the card whether any candidate row could be randomized at all.
-	/// @return `DEALT_WITH` once the walk is asked for, or `NOT_DEALT_WITH` if no candidate row is eligible, which
-	///         falls through to a regular edit pad press, as when this gesture does not apply.
-	ActionResult potentiallyRandomizeDrumSamples();
-	/// @brief The Drum Randomizer's rows as the gesture snapshots them now on the current kit clip: AFFECT_ENTIRE, the
-	///        held auditions (from the note-edit session) and the selected drum.
-	[[nodiscard]] deluge::gui::RandomizeRequest randomize_request();
-	/// @brief Whether @p drum can be randomized at all: a SoundDrum whose first range has a holder naming a file.
-	///
-	/// Card-free, so the gesture can decide before any scan whether it will do anything; the walk asks it again of
-	/// each row it reaches.
-	/// @param drum Drum to test.
-	/// @return True if `drum` is a SoundDrum with a `MultiRange` and an `AudioFileHolder` with a non-empty `filePath`.
-	static bool drumIsRandomizable(Drum* drum);
 	ActionResult commandEnterNoteVelocityEditor(int32_t x, int32_t y);
 	ActionResult commandLearnMutePad(int32_t y, int32_t velocity);
 	ActionResult commandLearnAuditionPad(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay,
 	                                     int32_t velocity);
-	ActionResult commandSaveKitRow(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay);
 	ActionResult commandActivateSongMacro(int32_t y, int32_t velocity);
 
 	// SCALE MODE related commands.
@@ -242,7 +224,7 @@ public:
 	/// @brief createNewInstrument()'s follow-up, reached from PresetAcquirer's follow-up's
 	///        `ViewNewInstrument`/`KeyboardNewInstrument` arms, once the
 	///        acquisition has landed. Runs InstrumentClipMinder::createNewInstrument() (reads no card)
-	///        then this class's own recolour/repaint/enterDrumCreator tail.
+	///        then this class's own recolour/repaint tail, and the drum creator for a new kit.
 	/// @param clip The dispatch-time snapshot (PresetRequest::clip); acted on directly, never
 	///        re-fetched via getCurrentInstrumentClip() -- see createNewInstrument()'s doc for why.
 	/// @param newOutputType SYNTH or KIT.
@@ -353,18 +335,6 @@ public:
 	// blink selected note row
 	void blinkSelectedNoteRow(int32_t whichMainRows = 0);
 	void resetSelectedNoteRowBlinking();
-
-	// public for velocity keyboard view to access
-	void enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
-	/// @brief Make a new sample drum on @p modelStack's row, named and added to the kit, its params backed up and taken
-	///        by the row: the drum creator's model half, before it opens the file browser or the recorder.
-	/// @param modelStack  The row.
-	/// @param doRecording Whether the drum is for a recording (its name's prefix).
-	/// @return The drum, or nullptr where it could not be made (the error is shown).
-	SoundDrum* createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording);
-
-	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
-	                                       int32_t* getIndex = nullptr);
 
 private:
 	/// Per press slot, the square under the press; invalid while the slot is empty.

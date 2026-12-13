@@ -60,13 +60,6 @@ void clip_refresh_note_row_menu();
 /// @brief The last audition let go: the auditioning mode left and the popup removed, unless the automation view holds
 ///        notes.
 void clip_auditions_ended();
-/// @brief The row with no drum pad row @p y of the current kit clip shows, or a new row at that end of the rows.
-/// @param index The row's index, set.
-/// @return The row; null when none could be made.
-NoteRow* clip_empty_kit_row(int32_t y, int32_t& index);
-/// @brief The drum creator's new sound drum on @p row of the current clip, the browser, or with @p record the recorder,
-///        opened on it.
-void clip_enter_drum_creator(NoteRow& row, bool record);
 /// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
 ///        kit's selected drum following.
 ActionResult clip_scroll_rows(int32_t rows);

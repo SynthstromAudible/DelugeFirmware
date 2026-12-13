@@ -496,12 +496,15 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		                                       "adding off", "adding on", "show_drum none", "adding off"});
 	});
 
-	it("flips the auditioned kit row's drum with SELECT held, and replaces it with CV", _ {
+	it("flips the auditioned kit row's drum with SELECT held, naming it, and replaces it with CV", _ {
 		EditFixture f;
 		f.rows.kit = true;
+		f.creator.flipped = 0;
 		f.audition_row0(1000);
+		f.voices.calls.clear();
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Select, -1, 1050, holding(ButtonId::SelectEnc)))
 		    .to_be_true();
+		expect(f.voices.calls).to_equal(std::vector<std::string>{"show y0"});
 		expect(f.button(ButtonId::Cv, true, 1100)).to_be_true();
 		expect(f.creator.calls)
 		    .to_equal(std::vector<std::string>{"flip_auditioned -1",
