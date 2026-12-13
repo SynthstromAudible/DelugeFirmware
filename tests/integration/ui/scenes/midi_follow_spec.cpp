@@ -21,6 +21,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_param_change.h"
+#include "model/control_write.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -39,6 +40,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/value_records.h"
 #include "ui/controls/knob_math.h"
 
 #include <algorithm>
@@ -109,6 +111,16 @@ int32_t knobPosOf(Song& song, const ParamAddress& address) {
 	           : INT32_MIN;
 }
 
+/// The knob position a control reads for the lane at @p address, stopped: its clip value under any automation (#5425's
+/// getValueForControl), which the follow feedback sends.
+int32_t controlKnobPosOf(Song& song, const ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(song, address, memory);
+	const std::optional<int32_t> value = deluge::model::control_value(song, address, {});
+	return stack != nullptr && value ? deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, *value)
+	                                 : INT32_MIN;
+}
+
 /// Put the lane at knob position @p pos with no undo step and no automation, as a preset's own value is set.
 void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -130,7 +142,7 @@ size_t writeCount() {
 	size_t count = 0;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			count += step->type == Consequence::PARAM_CHANGE ? 1 : 0;
+			count += spec::value_record_address(*step).has_value() ? 1 : 0;
 		}
 	}
 	return count;
@@ -441,7 +453,7 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 			midiFollow.ccToSoundTarget[kOtherCc] = soundParam(params::LOCAL_HPF_FREQ);
 			{
 				HeldRegion region{*s.synth.clip, 96, 48};
-				sendCc(kChannel, kCc, kValue); // writes the first into automation, at knob position 36
+				sendCc(kChannel, kCc, kValue); // writes the first into automation, its clip value kept under the curve
 			}
 			AudioEngine::audioSampleTimer = 1234;
 		}
@@ -454,7 +466,7 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 
 	it("sends every followed param, as the knob position it is at", _ {
 		Scanned w;
-		const int32_t at = knobPosOf(*w.s.song, w.s.synthLpf());
+		const int32_t at = controlKnobPosOf(*w.s.song, w.s.synthLpf());
 		expect(fed(false)).to_equal(std::to_string(kCc) + ":" + std::to_string(at) + " " + std::to_string(kOtherCc) + ":"
 		                            + std::to_string(w.hpf()));
 		midiFollow.sendCCWithoutModelStackForMidiFollowFeedback(false);
@@ -465,10 +477,30 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 
 	it("sends only the automated params for the automation feedback", _ {
 		Scanned w;
-		expect(fed(true)).to_equal(std::to_string(kCc) + ":" + std::to_string(knobPosOf(*w.s.song, w.s.synthLpf())));
+		expect(fed(true)).to_equal(std::to_string(kCc) + ":" + std::to_string(controlKnobPosOf(*w.s.song, w.s.synthLpf())));
 		midiFollow.sendCCWithoutModelStackForMidiFollowFeedback(true);
 		expect(Scanned::sentAt(kCc)).to_equal(1234u);
 		expect(Scanned::sentAt(kOtherCc)).to_equal(0u);
+	});
+
+	// #5425's getValueForFollow: while the song plays, the automation feedback sends what the curve plays, so a
+	// controller follows it; stopped it sends the clip value a turn edits
+	it("sends what the automation plays while the song plays", _ {
+		Scanned w;
+		const uint8_t state = playbackHandler.playbackState;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(*w.s.song, w.s.synthLpf(), memory);
+		const std::optional<int32_t> plays =
+		    deluge::model::control_value(*w.s.song, w.s.synthLpf(), {.follows_playing = true});
+		const int32_t at = stack != nullptr && plays
+		                       ? deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, *plays)
+		                       : INT32_MIN;
+		const std::string sent = fed(true);
+		const int32_t clip = controlKnobPosOf(*w.s.song, w.s.synthLpf());
+		playbackHandler.playbackState = state;
+		expect(std::pair{sent, at == clip})
+		    .to_equal(std::pair{std::to_string(kCc) + ":" + std::to_string(at), false});
 	});
 
 	it("sends no automation feedback while a step region is held, and the value at its start for the other feedback", _ {

@@ -75,6 +75,10 @@ struct Baselines {
 /// expression, the arp and an owner with none.
 [[nodiscard]] int32_t baseline_for(const Song& song, const ParamAddress& address);
 
+/// @brief The baseline @p table (one owner's) holds for the lane @p id in @p space: a cable depth's its route's amount;
+/// 0 where it holds none.
+[[nodiscard]] int32_t baseline_in(const DocBaselines& table, ParamSpace space, plugin::ParamId id);
+
 /// @brief The baseline in @p baselines of the lane @p id in @p space of @p owner: a cable depth's its route's amount.
 [[nodiscard]] int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space,
                                   plugin::ParamId id);

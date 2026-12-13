@@ -66,7 +66,6 @@ std::string joined(const std::vector<std::string>& lines) {
 struct World {
 	std::map<std::string, int32_t> values;  ///< by name(); a param not here reads 0
 	std::set<std::string> missing;          ///< params the song does not hold yet
-	std::set<std::string> unmakeable;       ///< missing params that cannot be made
 	std::set<std::string> refused;          ///< params whose writes are refused
 	std::optional<uint32_t> region_clip;    ///< the clip a step region is held on
 	std::pair<int32_t, int32_t> region{96, 48};
@@ -173,9 +172,6 @@ public:
 	}
 	bool make_param(const ParamAddress& address) override {
 		world_.events.push_back("make " + name(address));
-		if (world_.unmakeable.contains(name(address))) {
-			return false;
-		}
 		world_.missing.erase(name(address));
 		return true;
 	}
@@ -519,23 +515,22 @@ context("dispatch_song_cc and dispatch_output_cc", _{
 		}
 	});
 
-	it("makes a param the song does not hold yet before it reads it, as 0", _{
+	it("reads a param the song does not hold yet as 0, and makes none for a message that leaves it there", _{
+		// #5425 (upstream-pr/5425 9bdd98940): a route the clip lacks is made by the write that moves it
 		Rig rig;
 		rig.hits.add(kSynth, kParam);
 		rig.world.missing.insert("I1@11#7");
-		rig.cc(64); // position 0, where a made param's 0 is: nothing is written
-		expect(rig.events()).to_equal(std::string{"region 11 | take 1 | value I1@11#7 | make I1@11#7 | value I1@11#7 | rows 12"});
+		rig.cc(64); // position 0, where a missing param's 0 is: nothing is written
+		expect(rig.events()).to_equal(std::string{"region 11 | take 1 | value I1@11#7 | rows 12"});
 		expect(rig.writes()).to_equal(std::string{});
 	});
 
-	it("moves nothing, and keeps no takeover state, for a param that cannot be made", _{
+	it("hands a move of a param the song does not hold to the sink's write, which makes it or refuses", _{
 		Rig rig;
 		rig.hits.add(kSynth, kParam);
 		rig.world.missing.insert("I1@11#7");
-		rig.world.unmakeable.insert("I1@11#7");
 		rig.cc(100);
-		expect(rig.writes()).to_equal(std::string{});
-		expect(rig.takeovers.size()).to_equal(size_t{0});
+		expect(rig.writes()).to_equal(std::string{"I1@11#7=1207959552"});
 	});
 
 	it("writes as a learned knob, and tells the UI the address written and the position", _{

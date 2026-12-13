@@ -938,9 +938,10 @@ bool undo_walk_returns(const std::vector<diff::Frame>& frames) {
 	return frames.back().model.find("RIG ERROR") == std::string::npos;
 }
 
-/// @brief A case whose live frames differ from its frozen legacy for a named reason: they agree up to @p step, where
-///        @p field first differs, legacy's text showing @p legacy and the live one @p live (the popups for a popups
-///        difference, else the model digest).
+/// @brief A case, or one run of it (its name with " (stopped)" or " (playing)"), whose live frames differ from its
+///        frozen legacy for a named reason: they agree up to @p step, where @p field first differs, legacy's text
+///        showing @p legacy and the live one @p live (the popups for a popups difference, else the model digest; an
+///        OLED difference names its step alone).
 struct MainFix {
 	std::string_view name;
 	size_t step;
@@ -948,6 +949,16 @@ struct MainFix {
 	std::string live;
 	std::string_view field = "model";
 };
+
+/// @brief A run whose gold knob turn over automation at @p step opens a step of its own (#5425's layered editing),
+///        where legacy's log stayed at @p undo steps, the newest of type @p last.
+MainFix layered_fix(std::string_view run, size_t step, int32_t undo, int32_t last) {
+	return {.name = run,
+	        .step = step,
+	        .legacy = std::format("undo={} last={}", undo, last),
+	        .live = std::format("undo={} last={}", undo + 1,
+	                            static_cast<int32_t>(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE))};
+}
 
 /// @brief The cases the live views fix toward main.
 std::vector<MainFix> main_fixes() {
@@ -965,6 +976,30 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "[r1 y=10 p74 ",
 	            .live = "[r1 y=3 p74 ",
 	            .field = "pads"},
+	    // #5425's layered editing (upstream-pr/5425 9bdd98940), which main does not have: a gold knob over the clip's
+	    // filter automation edits its clip value, the curve moving with it, in a step of its own (legacy's stopped turn
+	    // joined the note edit's step, its playing one recorded nothing); and the knob shows the clip value it edits.
+	    layered_fix("walk 1 synth (stopped)", 68, 1, 1),
+	    layered_fix("walk 6 wrap_edit (stopped)", 146, 20, 1),
+	    layered_fix("walk 2 kit (playing)", 34, 4, 1),
+	    layered_fix("walk 5 scale_synth (playing)", 26, 4, 0),
+	    layered_fix("walk 7 synth (playing)", 148, 9, 1),
+	    // #5425's region write (upstream-pr/5425 9bdd98940, AutoParam::setValueForRegion) keeps the clip value under
+	    // the
+	    // curve it automates: at step 161 the title's frequency reads the clip value (27) the walk's stopped region
+	    // writes left under their curve, where legacy's writes had moved it (29)
+	    MainFix{.name = "walk 6 wrap_edit (playing)", .step = 161, .field = "oled"},
+	    // The filter's graph draws its cutoff at the clip value; the turn's popup shows the clip value it set
+	    MainFix{.name = "walk 5 scale_synth (stopped)", .step = 83, .field = "oled"},
+	    MainFix{.name = "walk 1 synth (playing)", .step = 113, .field = "oled"},
+	    // #5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes
+	    // (createParamForWrite). The overview's press on the cable shortcut (step 36) repaints the shell alone, where
+	    // legacy's made the cable on its release (undo 5 to 6) and repainted the grid; later its press shows the route
+	    // at depth 0, where legacy's screen stayed clear until the release made it
+	    MainFix{.name = "walk 2 kit (stopped)",
+	            .step = 36,
+	            .legacy = "repaint main=ffffffff side=ffffffff",
+	            .live = "repaint shell"},
 	};
 }
 
@@ -1099,7 +1134,7 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					continue; // reported by the example before
 				}
 				configure(rig, lc, playing);
-				if (const std::optional<MainFix> fix = main_fix_for(lc.c.name)) {
+				if (const std::optional<MainFix> fix = main_fix_for(c.name).or_else([&] { return main_fix_for(lc.c.name); })) {
 					// every step runs, so the next case starts from a rig the case left as it ends
 					const std::vector<diff::Frame> got = diff::record(c, live);
 					const std::vector<bool> latched = diff::oled_latches(c.mask, *frames);

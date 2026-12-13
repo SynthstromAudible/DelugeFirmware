@@ -96,6 +96,27 @@ int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace
 	return 0;
 }
 
+int32_t baseline_in(const DocBaselines& table, ParamSpace space, plugin::ParamId id) {
+	const auto read = [](const auto& map, const auto& key) -> int32_t {
+		const auto found = map.find(key);
+		return found != map.end() ? found->second : 0;
+	};
+	switch (space) {
+	case ParamSpace::ENGINE:
+		if ((id.value & plugin::kCableDepthFlag) != 0) {
+			const auto found = table.routes.find(id);
+			return found != table.routes.end() ? found->second.amount : 0;
+		}
+		return read(table.params, id);
+	case ParamSpace::MIDI_CC:
+		return read(table.ccs, static_cast<uint8_t>(id.value));
+	case ParamSpace::EXPRESSION:
+	case ParamSpace::ARP:
+		return 0;
+	}
+	return 0;
+}
+
 int32_t baseline_for(const Song& song, const ParamAddress& address) {
 	const std::optional<OwnerId> owner = baseline_owner_of(song, OwnerKey::of(address));
 	return owner ? baseline_of(song.baselines, *owner, address.space, address.id) : 0;

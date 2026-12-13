@@ -14,6 +14,7 @@
 #include "support/midi_out_tap.h"
 #include "support/transport_ticks.h"
 
+#include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -40,6 +41,8 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/automation_ledger.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -67,6 +70,7 @@
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
+namespace am_ledger = deluge::ui::test::automation_ledger;
 namespace diff = deluge::ui::test::differential;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
@@ -383,24 +387,6 @@ const std::vector<OracleCase>& oracle_cases() {
 	     {},
 	     false,
 	     true},
-	    {"write_at_knobs_no_pad",
-	     K::SYNTH,
-	     editor().pad(4, 3),
-	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
-	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
-	     {},
-	     false,
-	     true},
-	    {"write_at_knobs_no_pad_kit_affect_entire", K::KIT_AFFECT_ENTIRE, editor().pad(4, 3),
-	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldLower, -5)); },
-	     [](bind::AutomationEdits& edits) { return knob_write(edits, -5); }},
-	    {"write_at_knobs_no_pad_playing",
-	     K::SYNTH,
-	     editor().pad(4, 3),
-	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
-	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
-	     {},
-	     true},
 	    {"write_at_knobs_unautomated_lane", K::SYNTH, editor(),
 	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
 	     [](bind::AutomationEdits& edits) { return knob_write(edits, -4); }},
@@ -472,9 +458,6 @@ constexpr auto kLegacyRecorded = std::to_array<std::string_view>({
     "paste_while_playing",
     "rename_cc_74",
     "shift_right_one_square",
-    "write_at_knobs_no_pad",
-    "write_at_knobs_no_pad_kit_affect_entire",
-    "write_at_knobs_no_pad_playing",
     "write_at_knobs_unautomated_lane",
     "write_region_beside_range",
     "write_region_inside_range",
@@ -501,6 +484,27 @@ std::string edit_popups_only(const std::string& text) {
 		}
 	}
 	return out;
+}
+
+/// @brief The editor lane's clip value and its nodes' offsets from it.
+std::pair<std::optional<int64_t>, std::vector<int64_t>> layers_of(const project::ParamAddress& address) {
+	const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, address);
+	if (doc == nullptr) {
+		return {};
+	}
+	std::vector<int64_t> offsets;
+	for (const project::RelativeParamNode& node : doc->nodes) {
+		offsets.push_back(node.offset());
+	}
+	return {project::clip_value(project::baseline_for(currentSong->project, address), *doc), offsets};
+}
+
+/// @brief The editor lane's clip value set to @p value with no undo, its nodes keeping their offsets.
+void put_clip_value(const project::ParamAddress& address, int64_t value) {
+	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	if (project::DocAutoParam* const doc = currentSong->project.resolveParam(address)) {
+		project::set_clip_value(*doc, project::baseline_for(currentSong->project, address), value);
+	}
 }
 
 /// @brief The undo log's depth.
@@ -600,6 +604,193 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		}
 	});
 
+	// #5425's layered editing (automationModEncoderActionForUnselectedPad): with no pad held the encoders edit as a gold
+	// knob does, the clip value under the curve; the three no-pad cases legacy recorded wrote the knobs' region instead
+	context("the editor's encoders with no pad held", _ {
+		// The lane's layers before and after a no-pad turn, and the undo steps it took
+		struct Turned {
+			std::pair<std::optional<int64_t>, std::vector<int64_t>> before;
+			std::pair<std::optional<int64_t>, std::vector<int64_t>> after;
+			int32_t steps;
+		};
+		const auto turn_no_pad = [](bool playing) {
+			RootRun run{K::SYNTH, playing};
+			run.feed(editor().pad(4, 3));
+			run.settle();
+			Turned turned{.before = layers_of(lpf())};
+			const int32_t depth = undo_depth();
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3));
+			run.settle();
+			turned.after = layers_of(lpf());
+			turned.steps = undo_depth() - depth;
+			return turned;
+		};
+
+		it("move the curve as a gold knob, in one undo step, stopped", _ {
+			const Turned turned = turn_no_pad(false);
+			expect(turned.before.second.empty()).to_be_false();
+			expect(std::pair{turned.after.second, turned.steps}).to_equal(std::pair{turned.before.second, 1});
+			expect(turned.after.first).not_().to_equal(turned.before.first);
+		});
+
+		it("move the curve as a gold knob, in one undo step, playing", _ {
+			const Turned turned = turn_no_pad(true);
+			expect(turned.before.second.empty()).to_be_false();
+			expect(std::pair{turned.after.second, turned.steps}).to_equal(std::pair{turned.before.second, 1});
+			expect(turned.after.first).not_().to_equal(turned.before.first);
+		});
+
+		it("write nothing at the range's end, keeping a clip value past it", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().pad(4, 3));
+			run.settle();
+			constexpr int64_t kPast = int64_t{INT32_MAX} + (1 << 24);
+			put_clip_value(lpf(), kPast);
+			const int32_t before = undo_depth();
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3));
+			run.settle();
+			expect(std::pair{layers_of(lpf()).first, undo_depth()}).to_equal(std::pair{std::optional{kPast}, before});
+		});
+
+		it("leave a held pad writing its region", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().pad(4, 3));
+			run.settle();
+			const bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+			const int32_t pos = ClipColumns{}.pos(4);
+			const std::optional<int32_t> knob = facts.knob_at(lpf(), pos);
+			run.feed(Steps{}.down(4, 3));
+			run.settle(600);
+			run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3).up(4, 3));
+			run.settle();
+			expect(facts.knob_at(lpf(), pos)).to_equal(knob.transform([](int32_t k) { return k + 3; }));
+		});
+	});
+
+	it("pins a pad's neighbour at the whole value the curve has there, past the range (#5425)", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+		(void)pad_write(edits, 3, 7);
+		run.settle();
+		// The clip value raised so the curve after pad 3's right pin lies 2^28 past the range
+		const std::vector<int64_t> offsets = layers_of(lpf()).second;
+		expect(offsets.empty()).to_be_false();
+		if (offsets.empty()) {
+			return;
+		}
+		const int64_t past = int64_t{INT32_MAX} + (1 << 28);
+		put_clip_value(lpf(), past - offsets.back());
+		(void)pad_write(edits, 8, 0);
+		run.settle();
+		const auto [clip, after] = layers_of(lpf());
+		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, lpf());
+		std::optional<int64_t> pinned;
+		const int32_t left = ClipColumns{}.pos(8) - deluge::gui::shell_host::automation::kParamNodeWidth;
+		for (std::size_t i = 0; doc != nullptr && clip && i < doc->nodes.size(); ++i) {
+			if (doc->nodes[i].pos == left) {
+				pinned = *clip + after[i];
+			}
+		}
+		expect(pinned).to_equal(std::optional{past});
+	});
+
+	context("#5425's editor rows", _ {
+		// instrument_input_tests.cpp: zoomed out once the clip spans columns 0-7, columns 8 on past its end
+		const auto zoomed_out = [] { return Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc); };
+		const auto select_mode = [] {
+			return Steps{}.hold(ButtonId::Shift).pad(am_ledger::kPadSelectionX, am_ledger::kPadSelectionY).release(ButtonId::Shift);
+		};
+		const auto shortcut_lane = [](uint8_t x, uint8_t y) {
+			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+			const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[x][y];
+			return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
+		};
+		// The lane's layers after two pads selected on row 4 and both encoders turned
+		const auto two_selected_turned = [&](uint8_t left, uint8_t right) {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(zoomed_out()).then(select_mode()));
+			run.settle();
+			const auto before = layers_of(lpf());
+			run.feed(Steps{}
+			             .down(left, 4)
+			             .down(right, 4)
+			             .turn(EncoderRole::GoldUpper, 1)
+			             .turn(EncoderRole::GoldLower, 1)
+			             .up(right, 4)
+			             .up(left, 4));
+			run.settle();
+			return std::pair{before, layers_of(lpf())};
+		};
+
+		it("TheAutomationEditorsRightEncoderLeavesAClipAloneOnTwoPadsPastItsEnd", _ {
+			const auto [before, after] = two_selected_turned(9, 10);
+			expect(after).to_equal(before);
+			// Two pads in the clip, the same turns: they write
+			const auto [in_before, in_after] = two_selected_turned(2, 5);
+			expect(in_after).not_().to_equal(in_before);
+		});
+
+		it("TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites", _ {
+			RootRun run{K::SYNTH};
+			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
+			run.feed(Steps{}.pad(kCableX, kCableY).then(zoomed_out()));
+			run.settle();
+			const bool opened = lane_held(cable);
+			// A pad past the clip's end, held
+			run.feed(Steps{}.down(10, 4));
+			run.settle(600);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1).up(10, 4));
+			run.settle();
+			const bool held_past = lane_held(cable);
+			// Two pads past the clip's end, selected, the right one turned
+			run.feed(select_mode().down(9, 4).down(10, 4).turn(EncoderRole::GoldUpper, 1).up(10, 4).up(9, 4));
+			run.settle();
+			const bool two_past = lane_held(cable);
+			// A pad in the clip, selected, then turned
+			run.feed(Steps{}.pad(1, 4));
+			run.settle();
+			const bool selected = lane_held(cable);
+			run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
+			run.settle();
+			expect(std::array{opened, held_past, two_past, selected, lane_held(cable)})
+			    .to_equal(std::array{false, false, false, false, true});
+		});
+
+		it("SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation", _ {
+			RootRun run{K::SYNTH};
+			const project::ParamAddress pan = shortcut_lane(kPanX, kPanY);
+			const project::ParamAddress cable = shortcut_lane(kCableX, kCableY);
+			bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
+			const ClipColumns columns;
+			// Pan steps up at the second pad, written from the overview
+			edits.write_region(pan, columns.square(0), row_knob(1), project::Interpolation::step());
+			edits.write_region(pan, columns.square(1), row_knob(6), project::Interpolation::step());
+			run.settle();
+			const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, pan);
+			expect(lane.has_value()).to_be_true();
+			if (!lane) {
+				return;
+			}
+			const auto value_at = [&](int32_t pos) {
+				return project::getValueAtPos(deluge::bridge::frame_of(*lane), *deluge::bridge::doc_of(*lane),
+				                              static_cast<uint32_t>(pos), columns.length);
+			};
+			const int32_t second = value_at(columns.pos(1));
+			expect(second).not_().to_equal(value_at(columns.pos(0)));
+			// The cable's lane from the overview, pad-selection mode, the second pad
+			run.feed(Steps{}.pad(kCableX, kCableY).then(select_mode()).pad(1, 4));
+			run.settle();
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithAutoParam* const stack = deluge::test::param_stack_exact(*currentSong, pan, memory);
+			const std::optional<int32_t> auditioned =
+			    stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
+			expect(std::tuple{selected_lane(), auditioned, lane_held(cable)})
+			    .to_equal(std::tuple{cable, std::optional{second}, false});
+		});
+	});
+
 	it("files a single region write as one undo step, the region and its two pinned neighbours its only nodes", _ {
 		RootRun run{K::SYNTH};
 		run.feed(editor());
@@ -609,6 +800,34 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
 		expect(am::lane_digest(am::editor_type())).to_contain(std::string{" n=3: 69/"});
+	});
+
+	it("UndoingTheEditorsThirdPadLeavesTheLaneAsTwoPadsLeftIt", _ {
+		const Steps two = editor().pad(2, 5).pad(6, 2);
+		const auto layers_after = [](const Steps& steps) {
+			RootRun run{K::SYNTH};
+			run.feed(steps);
+			run.settle();
+			return layers_of(lpf());
+		};
+		Steps three_undone = two;
+		three_undone.pad(10, 6).tap(ButtonId::Back);
+		expect(layers_after(three_undone)).to_equal(layers_after(two));
+	});
+
+	it("TheEditorsPadsLeaveTheClipValueUnderTheirCurveAndUndoingOneKeepsIt", _ {
+		// #5425's setValueForRegion, stopped: each pad's value plays as the curve's, the clip value under it kept, so
+		// the knob reads it back once a pad is undone (ce01-clip-clipboard's undo after painting the filter)
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		const std::optional<int64_t> clip = layers_of(lpf()).first;
+		run.feed(Steps{}.pad(2, 5).pad(6, 2).pad(10, 6));
+		run.settle();
+		const std::optional<int64_t> painted = layers_of(lpf()).first;
+		run.feed(Steps{}.tap(ButtonId::Back));
+		run.settle();
+		expect(std::pair{painted, layers_of(lpf()).first}).to_equal(std::pair{clip, clip});
 	});
 
 	it("makes a cable its sound does not hold yet with a write to its depth, one undo taking back both", _ {

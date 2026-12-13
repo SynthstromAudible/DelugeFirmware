@@ -773,7 +773,7 @@ std::optional<deluge::project::ParamAddress> PatchCableStrengthItem::automation_
 	return cable_address(ctx, learn.bottom_source(), learn.modulated());
 }
 
-void PatchCableStrengthItem::commit(const MenuContext& ctx, MenuState& state) const {
+bool PatchCableStrengthItem::commit(const MenuContext& ctx, MenuState& state) const {
 	// `PatchCableStrength::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) as a
 	// cable request: the Edit makes a missing cable with the polarity the page shows (legacy's `polarity_in_the_ui_`,
 	// `PatchCableStrength::getModelStack`), so a polarity chosen while no cable existed survives the cable's making. On
@@ -785,9 +785,8 @@ void PatchCableStrengthItem::commit(const MenuContext& ctx, MenuState& state) co
 	    in_horizontal ? default_polarity(ctx, strength_source(state, which_)) : state.walk.patch_polarity;
 	const std::optional<deluge::ui::scenes::bind::WriteRequest> request =
 	    cable_request(ctx, learn_descriptor(ctx, state), state.edit_int, polarity);
-	if (request && ctx.ports.writes != nullptr) {
-		(void)ctx.ports.writes->write(*request);
-	}
+	// A refused write (no slot for a cable the clip lacks) is the session's to undo on screen
+	return !request || ctx.ports.writes == nullptr || ctx.ports.writes->write(*request);
 }
 
 deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell::UiEvent& event,

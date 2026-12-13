@@ -88,6 +88,12 @@ public:
 	/// arrangement records the clip, in the clip's or the note row's own loop); its current value at 0xFFFFFFFF.
 	[[nodiscard]] virtual std::optional<int32_t> param_value_at(const project::ParamAddress& address,
 	                                                            uint32_t pos) const = 0;
+	/// @brief What a knob's indicator shows of @p address at @p pos (#5425's view): as param_value_at(), but while the
+	/// song plays a lane's automation, the value it plays rather than the clip value a turn edits.
+	[[nodiscard]] virtual std::optional<int32_t> param_value_shown(const project::ParamAddress& address,
+	                                                               uint32_t pos) const {
+		return param_value_at(address, pos);
+	}
 	/// @brief Whether a stutter is playing: the song's stutter, which a gold knob's push begins, is live state no
 	/// record holds.
 	[[nodiscard]] virtual bool stutter_active() const = 0;

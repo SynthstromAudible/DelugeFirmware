@@ -185,7 +185,7 @@ public:
 	                                 const deluge::ui::shell::UiContext& ui_ctx, const MenuContext& ctx,
 	                                 MenuState& state) const override;
 	void on_focus(const MenuContext& ctx, MenuState& state) const override;
-	void commit(const MenuContext& ctx, MenuState& state) const override;
+	bool commit(const MenuContext& ctx, MenuState& state) const override;
 };
 
 /// @name The two instances -- one each, because each has exactly one node.

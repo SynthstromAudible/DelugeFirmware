@@ -8,14 +8,22 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "model/clip/clip.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "project/param_address.h"
+#include "project/param_edit.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 
 #include "cppspec.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "support/spec_main.h"
 
@@ -38,6 +46,16 @@ struct ArrangerRig {
 template <typename T>
 int refusal_of(const std::expected<T, EditRefusal>& r) {
 	return r ? -1 : static_cast<int>(r.error());
+}
+
+/// @brief The song volume's lane, its automated flag raised as a write raises it; none where the song has none.
+std::optional<deluge::bridge::LaneTarget> song_volume() {
+	const deluge::project::ParamAddress volume{
+	    .owner = deluge::project::OwnerId::song(),
+	    .space = deluge::project::ParamSpace::ENGINE,
+	    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::UnpatchedGlobal,
+	                                    deluge::modulation::params::UNPATCHED_VOLUME)};
+	return deluge::bridge::lane_exact(*currentSong, volume);
 }
 
 } // namespace
@@ -174,6 +192,30 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(ar::instances(0)[1].pos).to_equal(9 * ar::bar());
 		expect(ar::instances(0)[0].pos).to_equal(0);
 		expect(ar::undo_depth()).to_equal(depth + 1);
+	});
+
+	it("undoing inserted time moves the song's automation back, a fade it stretched playing as before (#5425)", _ {
+		ArrangerRig rig;
+		const std::optional<deluge::bridge::LaneTarget> lane = song_volume();
+		expect(lane.has_value()).to_be_true();
+		if (!lane) {
+			return;
+		}
+		deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(*lane);
+		const deluge::project::LaneFrame frame = deluge::bridge::frame_of(*lane);
+		(void)deluge::project::setNodeAtPos(frame, doc, 0, 0, false);
+		(void)deluge::project::setNodeAtPos(frame, doc, 72, 7200, true);
+		lane->collection->notifyParamModifiedInSomeWay(
+		    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(24, 24))).to_equal(-1);
+		deluge::gui::shell_host::transport_actions().undo(false);
+		std::vector<int32_t> wrong;
+		for (int32_t tick = 0; tick <= 72; ++tick) {
+			if (deluge::project::getValueAtPos(frame, doc, tick, 2147483647) != tick * 100) {
+				wrong.push_back(tick);
+			}
+		}
+		expect(std::pair{doc.nodes.size(), wrong}).to_equal(std::pair{std::size_t{2}, std::vector<int32_t>{}});
 	});
 
 	it("deletes time, the instances it would move before the position removed", _ {

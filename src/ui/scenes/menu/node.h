@@ -720,7 +720,10 @@ struct CustomItem {
 	///
 	/// Do-nothing default: only the three patch-cable-strength pages have a value with no `Binding`
 	/// behind it (`nodes/patch_cables.h`).
-	virtual void commit(const MenuContext&, MenuState&) const {}
+	///
+	/// @return false where the write was refused: the session reads the stored value back and raises no value
+	///         notification for it.
+	virtual bool commit(const MenuContext& /*ctx*/, MenuState& /*state*/) const { return true; }
 	/// @brief Write what the item staged during this tick's draw that is not its value (the cable strength page's
 	///        polarity, `MenuWalkState::pending_polarity`; the DX7 pages' patch and program, `pending_dx_patch` and
 	///        `pending_dx_program`; the range picker's edit and default range, `pending_range_edit` and

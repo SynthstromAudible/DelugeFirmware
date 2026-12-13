@@ -41,6 +41,9 @@ struct RegionContext {
 	bool clockActive;                     ///< playbackHandler.isEitherClockActive()
 	int32_t livePos;                      ///< ModelStackWithAutoParam::getLivePos()
 	bool currentlyPlayingReversed;        ///< ModelStackWithAutoParam::isCurrentlyPlayingReversed()
+	/// Whether the write holds the value the lane has at its start, whole, keeping the clip value
+	/// (project::hold_value_for_region(): the automation editor's pins); the write's value is then not used.
+	bool hold{false};
 };
 
 /// @brief The engine-side read-view and patch protocol over the project model (docs/dev/project_model_north_star.md

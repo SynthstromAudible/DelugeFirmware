@@ -1,5 +1,6 @@
 #include "model/edits/set_patch_cable.h"
 
+#include "model/edits/cable_model.h"
 #include "model/edits/set_param_value.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
@@ -9,6 +10,7 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/patch/patch_cable.h"
 #include "processing/players/playing_value.h"
+#include "project/baselines.h"
 #include "project/param_automation.h"
 #include "project/song.h"
 
@@ -17,7 +19,10 @@ namespace deluge::edits {
 Error SetPatchCable::apply(Context& ctx) {
 	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::cable_lane_at(ctx.song, cable_, polarity_);
 	if (!lane) {
-		return Error::UNSPECIFIED;
+		// A cable the sound lacks, with no slot left for it: #5425's "too many patch cables"
+		const project::ParamAddress sound{cable_.owner, project::ParamSpace::ENGINE, {}, cable_.clip_id};
+		return cables::list_at(ctx.song, sound).size() >= project::kMaxRoutesPerSet ? Error::TooManyPatchCables
+		                                                                            : Error::UNSPECIFIED;
 	}
 	if (write_ == Write::SETUP) {
 		// The value alone, into the record and the engine's cursor: no undo step, no automation.

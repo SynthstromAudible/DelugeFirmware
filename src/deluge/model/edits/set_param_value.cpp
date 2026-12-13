@@ -41,9 +41,9 @@ namespace {
 // livePos/reversed are consulted by the kernel only when the clock is active (auto_param.cpp routes to
 // yesChangeCurrentValue otherwise), so they are gathered lazily and stay safe on a stopped-transport stack.
 deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTarget& lane,
-                                                    project::Interpolation interpolation) {
+                                                    project::Interpolation interpolation, bool hold) {
 	const deluge::bridge::LaneTiming timing = deluge::bridge::lane_timing(lane);
-	deluge::snapshot::RegionContext r{};
+	deluge::snapshot::RegionContext r{.hold = hold};
 	r.effectiveLength = timing.loop_length;
 	r.interpolation = interpolation;
 	r.recordingLinearly = timing.recording_linearly;
@@ -54,6 +54,8 @@ deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTa
 	}
 	return r;
 }
+} // namespace
+
 /// Whether the reverb's sidechain copies the param @p lane names: any owner's sidechain shape, the song's or a global
 /// effectable's sidechain volume, or a sound's cable from the sidechain to its reverb send.
 bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
@@ -72,8 +74,6 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 	}
 	return id == classic::param::kCompressorShape;
 }
-
-} // namespace
 
 /// Mark the instrument that owns @p address edited: an INSTRUMENT owner, or the kit holding a DRUM owner.
 void mark_owner_edited(::Song& song, const project::ParamAddress& address) {
@@ -191,7 +191,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		if (action != nullptr) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane);
 		}
-		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_);
+		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_, write_ == Write::HOLD);
 		std::optional<deluge::project::RegionWriteResult> result =
 		    deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, pos_, length_, region);
 		if (result.has_value()) {

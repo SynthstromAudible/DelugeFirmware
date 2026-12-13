@@ -57,6 +57,9 @@ struct MenuTick {
 	deluge::ui::widgets::core::Response render_resp{};
 	/// Whether the render pass moved the value in the edit storage above.
 	bool value_changed = false;
+	/// Whether this tick's commit was refused: the stored value was read back, and no value notification goes up
+	/// (#5425's `HorizontalMenu::selectEncoderAction` leaves the refusal's error showing).
+	bool value_refused = false;
 	/// Which node `value_changed` belongs to.
 	///
 	/// Needed by the horizontal layout: there the node on screen is the *submenu* and the edited

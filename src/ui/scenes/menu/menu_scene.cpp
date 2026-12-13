@@ -1258,7 +1258,7 @@ Result MenuScene::after_render_navigation() {
 	// same notification through the same text-building rules -- see its own doc for why the
 	// legacy call sites split across two functions of this class.
 	const bool horizontal = is_horizontal(*node);
-	if (horizontal && (st_.tick.render_resp.changed || st_.tick.value_changed)) {
+	if (horizontal && !st_.tick.value_refused && (st_.tick.render_resp.changed || st_.tick.value_changed)) {
 		if (const Node* column = selected_child(*node); column != nullptr && column->kind != Kind::Submenu) {
 			notify_column(ctx_, *column);
 		}

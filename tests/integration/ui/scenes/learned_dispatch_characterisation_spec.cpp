@@ -34,6 +34,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
@@ -42,6 +43,7 @@
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/value_records.h"
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
@@ -176,8 +178,8 @@ std::vector<ParamAddress> writes() {
 	std::vector<ParamAddress> out;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			if (step->type == Consequence::PARAM_CHANGE) {
-				out.push_back(static_cast<const ConsequenceParamChange*>(step)->address);
+			if (const std::optional<ParamAddress> address = spec::value_record_address(*step)) {
+				out.push_back(*address);
 			}
 		}
 	}
@@ -647,6 +649,30 @@ describe learned_cc_takeover("a learned CC through takeover (ui::controls::knob_
 		expect(joined(steps)).to_equal(std::string{"0 0 1 1"});
 	});
 
+	it("ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp", _ {
+		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): LFO 1 -> pan, a route the clip lacks, learned
+		// absolute in PICKUP mode: a controller short of the route's value and one reaching it make no route; one
+		// moving it makes it
+		Takeover takeover{MIDITakeoverMode::PICKUP};
+		spec::SongFixture f = spec::make_synth_song();
+		activate(*f.song, *f.instrument, *f.clip);
+		const OwnerParamTarget target{{Kind::OUTPUT, *f.instrument->id()},
+		                              depthOf(params::LOCAL_PAN, PatchSource::LfoGlobal1)};
+		deluge::edits::learnMappingFor(source(kChannel, kCc), target);
+		if (const project::Mapping* entry = f.song->project.mappings.find(target)) {
+			// as #5425's leg sets it: no 64 first, which would read the route
+			f.song->project.mappings.learn(*entry).relative = false;
+		}
+		const PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		const int32_t before = cables.numPatchCables;
+		std::vector<int32_t> counts;
+		for (const uint8_t value : {25, 0, 10}) {
+			sendCc(kChannel, kCc, value);
+			counts.push_back(cables.numPatchCables);
+		}
+		expect(counts).to_equal(std::vector<int32_t>{before, before, before + 1});
+	});
+
 	it("scales the runway in SCALE mode, rounding the float", _ {
 		Takeover takeover{MIDITakeoverMode::SCALE};
 		Rig rig;
@@ -909,7 +935,7 @@ describe learned_writes("how a learned write lands", $ {
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_false();
 	});
 
-	it("makes the cable depth a learned knob turns even when the message leaves it at 0, writing nothing", _ {
+	it("makes no cable for a learned knob whose message leaves its depth at 0, and opens no step (#5425)", _ {
 		Takeover takeover{MIDITakeoverMode::JUMP};
 		spec::SongFixture f = spec::make_synth_song();
 		activate(*f.song, *f.instrument, *f.clip);
@@ -921,13 +947,10 @@ describe learned_writes("how a learned write lands", $ {
 		expect(valueOf(*f.song, address).has_value()).to_be_false();
 		actionLogger.deleteAllLogs();
 		sendCc(kChannel, kCc, 0); // a fresh knob reads it as an offset of 0
-		const std::optional<int32_t> made = valueOf(*f.song, address);
-		expect(made.has_value()).to_be_true("the cable depth");
-		if (made.has_value()) {
-			expect(*made).to_equal(0, "the cable depth");
-		}
+		// #5425 (upstream-pr/5425 9bdd98940): a route is made by the write that moves it, not by the knob's read
+		expect(valueOf(*f.song, address).has_value()).to_be_false("the cable depth");
 		expect(writes().empty()).to_be_true();
-		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null("the cable's own undo step");
+		expect(actionLogger.firstAction[BEFORE]).to_be_null("no step");
 	});
 
 	it("marks no owner edited: a synth, a kit's own knob, or a kit's rows", _ {

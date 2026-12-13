@@ -338,17 +338,10 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	bind::AutomationEdits* edits = ports_->automation_edits;
 	const project::ParamAddress address = editor->address;
 	std::optional<bind::LaneFacts> lane = f->lane(address, window());
-	// Any pad of the editor makes the shortcut's cable, the release of the press that selected it included: a pad
-	// that writes makes it in its write's own step, any other here
-	const auto make_cable = [&] {
-		if (lane && !lane->held && edits != nullptr) {
-			edits->make_lane(address);
-			lane = f->lane(address, window());
-		}
-	};
+	// A pad makes the shortcut's cable only where it writes, in its write's own step: a press, a selection or a
+	// release makes no route (#5425's createParamForWrite)
 
 	if (event.velocity == 0) {
-		make_cable();
 		editor->middle_y.reset();
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
 			(void)session->release(*slot);
@@ -384,7 +377,6 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	// A press: none while the zoom is held, nor on a triplets column that holds no time. An owner with no such lane
 	// (a kit's MIDI or gate drum) still holds the press, writing nothing.
 	if (x_holding_ || !timeline_.square_defined(x)) {
-		make_cable();
 		return handled();
 	}
 	const int32_t length = lane ? lane->effective_length : 0;
@@ -399,8 +391,8 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			const Column b{.x = x, .y = y};
 			const Range range = first->x < x ? Range{.first = a, .second = b} : Range{.first = b, .second = a};
 			editor->selection = range;
-			if (pad_selection_mode_ || !lane || !fill_range(address, *lane, range, false)) {
-				make_cable();
+			if (!pad_selection_mode_ && lane) {
+				(void)fill_range(address, *lane, range, false);
 			}
 			// The knobs on the end just pressed, as the range's screen points them.
 			if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {
@@ -415,7 +407,6 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		}
 	}
 	if (!session->press(press)) {
-		make_cable();
 		return handled();
 	}
 	if (session->count() == 1 && edits != nullptr) {
@@ -425,7 +416,6 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		range->from_hold = false;
 	}
 	if (pad_selection_mode_) {
-		make_cable();
 		// The column selected: the knobs on its value, a range's ends on their own nodes.
 		const Range* range = std::get_if<Range>(&editor->selection);
 		int32_t pos = column_middle(x, length);
@@ -435,9 +425,8 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		else if (range != nullptr && range->second.x == x) {
 			pos = range_end(*range, length);
 		}
-		if (lane) {
-			point_knobs_at(address, pos);
-		}
+		// The clip auditioned at the column, the lane held or not (#5425's updateAutomationModPosition)
+		point_knobs_at(address, pos);
 		if (range == nullptr) {
 			editor->selection = Column{.x = x, .y = y};
 		}
@@ -453,9 +442,6 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			show_knobs(address, knob, false);
 			keep_press_screen(address, knob);
 		}
-	}
-	else {
-		make_cable();
 	}
 	return repainted();
 }
@@ -502,9 +488,13 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	}
 	const bool held = s != nullptr && s->count() != 0;
 	if (!held && !pad_selection_mode_) {
-		// No pad held: the knobs' region, the playhead's while the song plays.
-		if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+		// No pad held: as a gold knob turns it, from the value it edits (#5425). A turn past the range's end writes
+		// nothing, keeping what lies past it.
+		if (const std::optional<int32_t> knob = f->control_knob(address)) {
 			const int32_t turned = turned_knob(*lane, *knob, offset);
+			if (turned == *knob) {
+				return handled();
+			}
 			edits->write_at_knobs(address, turned);
 			show_knobs(address, turned, true);
 		}
@@ -528,6 +518,11 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		x = last->x;
 	}
 	const int32_t length = lane->effective_length;
+	// A range wholly past the clip's end has no step of its own: the clip's last step, which its end is clamped to,
+	// is not its (#5425)
+	if (range != nullptr && timeline_.pos_from_square(range->first.x) >= length) {
+		return repainted();
+	}
 	const int32_t start = range != nullptr && upper ? range_end(*range, length) : timeline_.pos_from_square(x);
 	if (start >= length) {
 		return repainted();

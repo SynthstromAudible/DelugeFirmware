@@ -151,6 +151,8 @@ public:
 	void deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p);
 	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
 	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
+	/// Undo insertTime(): the nodes after the gap move back, adding none (project::remove_inserted_time()).
+	void removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length);
 	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
 
 	int32_t getNumParams() { return numParams_; }

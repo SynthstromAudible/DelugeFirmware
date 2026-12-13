@@ -39,6 +39,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 
 #include "support/song_fixture.h"
 
@@ -48,6 +49,7 @@
 
 #include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;
@@ -326,7 +328,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(same).to_be_true();
 	});
 
-	it("reads the value the param plays where automation moves it", _ {
+	it("reads the clip value where automation moves it, the layer a turn edits (#5425)", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		const ParamAddress lpf{.owner = deluge::project::OwnerId::instrument(*synth.instrument->id()),
 		                       .space = deluge::project::ParamSpace::ENGINE,
@@ -345,10 +347,16 @@ describe param_sink("a param menu's writes and reads through the app", ${
 			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(*synth.song, lpf, memory);
 			stack->autoParam->setPlayPos(pos, stack, false);
 			read[i] = facts.param_value(lpf);
-			expect(read[i]).to_equal(std::optional{stack->autoParam->getValueAtPos(pos, stack)});
 			++i;
 		}
-		expect(read[0]).not_().to_equal(read[1]); // the playhead moved the value
+		const deluge::project::DocAutoParam* lane = synth.song->project.resolveParam(lpf);
+		const std::optional<int64_t> clip_value =
+		    lane != nullptr ? std::optional{deluge::project::clip_value(
+		                          deluge::project::baseline_for(synth.song->project, lpf), *lane)}
+		                    : std::nullopt;
+		expect(std::pair{read[0], read[1]})
+		    .to_equal(std::pair{clip_value.transform([](int64_t v) { return static_cast<int32_t>(v); }),
+		                        clip_value.transform([](int64_t v) { return static_cast<int32_t>(v); })});
 		const ParamAddress nowhere{.owner = deluge::project::OwnerId::instrument(*synth.instrument->id() + 1000),
 		                           .space = deluge::project::ParamSpace::ENGINE,
 		                           .id = kSoundLpf.param,

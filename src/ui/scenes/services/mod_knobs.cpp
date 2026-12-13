@@ -642,7 +642,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 		return out;
 	}
 	const std::optional<int32_t> value =
-	    facts != nullptr ? facts->param_value_at(*address, focus_->region.pos) : std::nullopt;
+	    facts != nullptr ? facts->param_value_shown(*address, focus_->region.pos) : std::nullopt;
 	// A MIDI clip's CC or expression lane it has not made yet shows as one at 0 (legacy makes it to show it); a cable
 	// the sound does not hold yet shows at its midpoint.
 	const bool lane = address->space != ParamSpace::ENGINE;

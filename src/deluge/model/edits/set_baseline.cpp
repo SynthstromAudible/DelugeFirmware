@@ -54,28 +54,6 @@ void follow_cables(::Song& song, std::span<const project::ClearedCable> cables) 
 	}
 }
 
-/// @brief The baseline at @p at that @p table, @p at.owner's, holds; 0 where it holds none.
-int32_t baseline_in(const project::DocBaselines& table, const project::BaselineAddress& at) {
-	const auto read = [](const auto& map, const auto& key) -> int32_t {
-		const auto found = map.find(key);
-		return found != map.end() ? found->second : 0;
-	};
-	switch (at.space) {
-	case project::ParamSpace::ENGINE:
-		if (is_route(at)) {
-			const auto found = table.routes.find(at.id);
-			return found != table.routes.end() ? found->second.amount : 0;
-		}
-		return read(table.params, at.id);
-	case project::ParamSpace::MIDI_CC:
-		return read(table.ccs, static_cast<uint8_t>(at.id.value));
-	case project::ParamSpace::EXPRESSION:
-	case project::ParamSpace::ARP:
-		return 0;
-	}
-	return 0;
-}
-
 } // namespace
 
 std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
@@ -190,8 +168,8 @@ void SetBaseline::keep_baselines(const project::OwnerId& owner, const project::D
 		return;
 	}
 	// What this record restores moves as the baseline did; the part an int32 cannot hold shifts every clip offset
-	const int64_t target =
-	    int64_t{value_} + offset_shift_ + int64_t{baseline_in(after, at_)} - baseline_in(before, at_);
+	const int64_t target = int64_t{value_} + offset_shift_ + int64_t{project::baseline_in(after, at_.space, at_.id)}
+	                       - project::baseline_in(before, at_.space, at_.id);
 	value_ = static_cast<int32_t>(
 	    std::clamp<int64_t>(target, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
 	offset_shift_ = target - value_;
