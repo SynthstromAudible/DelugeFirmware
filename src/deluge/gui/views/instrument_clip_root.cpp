@@ -139,6 +139,16 @@ void instrumentClipOpenNow() {
 	changeRootUI(&instrumentClipRootView());
 }
 
+void instrumentClipSwapInBackground() {
+	swapOutRootUILowLevel(&instrumentClipRootView());
+	if (hosted()) {
+		g_host->openedInBackground();
+	}
+	else {
+		instrumentClipView.openedInBackground();
+	}
+}
+
 void instrumentClipNavigationRestored() {
 	if (hosted()) {
 		g_host->navigationRestored();

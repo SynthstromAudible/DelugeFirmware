@@ -6,7 +6,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
@@ -71,7 +71,7 @@ void select_drum(Drum* drum, bool redraw, Kit* kit, bool send_midi_feedback) {
 		return;
 	}
 	const UI* current = getCurrentUI();
-	if (current == &instrumentClipView || automation_current() || current == &keyboardScreen || in_note_editor) {
+	if (instrumentClipIs(current) || automation_current() || current == &keyboardScreen || in_note_editor) {
 		refresh_selection(*clip, changed, send_midi_feedback);
 	}
 	else if (getRootUI() != &keyboardScreen) {

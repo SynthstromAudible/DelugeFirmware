@@ -17,6 +17,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
@@ -570,7 +571,7 @@ private:
 		}
 
 		instrumentClipView.recalculateColours();
-		uiNeedsRendering(&instrumentClipView);
+		uiNeedsRendering(&instrumentClipRootView());
 		if (paste_as.preview_only) {
 			show_preview_widths();
 		}

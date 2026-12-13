@@ -2264,7 +2264,7 @@ getOut:
 		}
 
 		RootUI* rootUI = getRootUI();
-		if (rootUI == &instrumentClipView || automation_is(rootUI)) {
+		if (instrumentClipIs(rootUI) || automation_is(rootUI)) {
 			instrumentClipView.recalculateColours();
 
 			uiNeedsRendering(rootUI);

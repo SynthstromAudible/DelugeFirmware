@@ -32,7 +32,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -233,7 +233,7 @@ std::optional<StemExportType> stemExportTypeForRootUI() {
 		// The session arm.
 		return StemExportType::CLIP;
 	}
-	else if (rootUI == &instrumentClipView && getCurrentOutputType() == OutputType::KIT) {
+	else if (instrumentClipIs(rootUI) && getCurrentOutputType() == OutputType::KIT) {
 		// The kit arm. The `&&` order is main's and is load-bearing rather than stylistic:
 		// `getCurrentOutputType()` dereferences `currentSong->getCurrentClip()->output`
 		// (`model/song/song.cpp`), so it is only ever asked once the root is known to be a

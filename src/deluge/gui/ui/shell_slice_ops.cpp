@@ -21,7 +21,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/slice_core.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
@@ -135,7 +135,7 @@ public:
 			if (end->landed) {
 				// `doSlice`'s `exitAndNeverDeleteDrum` closes the menu and the browser with the slicer.
 				deluge::ui::scenes::browser::browser_scene().long_press_done(true);
-				uiNeedsRendering(&instrumentClipView);
+				uiNeedsRendering(&instrumentClipRootView());
 			}
 			else if (end->error != Error::NONE) {
 				display->displayError(end->error);

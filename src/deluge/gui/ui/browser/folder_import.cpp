@@ -26,7 +26,7 @@
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
@@ -1037,7 +1037,7 @@ skipNameStuff:
 
 	getCurrentInstrument()->beenEdited();
 
-	uiNeedsRendering(&instrumentClipView);
+	uiNeedsRendering(&instrumentClipRootView());
 	display->removeWorkingAnimation();
 	return true;
 }

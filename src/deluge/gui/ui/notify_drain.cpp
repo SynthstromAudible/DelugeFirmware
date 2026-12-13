@@ -9,6 +9,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -45,8 +46,8 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		}
 	}
 	// The clip view peeks fill notes while fill is held.
-	if (d.has(Dirty::FillMode) && getRootUI() == &instrumentClipView) {
-		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 	}
 }
 

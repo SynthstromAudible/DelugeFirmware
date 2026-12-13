@@ -81,6 +81,8 @@ void instrumentClipHostOn(InstrumentClipRootView* view);
 [[nodiscard]] bool instrumentClipIs(const UI* ui);
 /// @brief Open the instrument clip view on the current clip, now (`changeRootUI`), its rows' colours read afresh.
 void instrumentClipOpenNow();
+/// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).
+void instrumentClipSwapInBackground();
 /// @brief The clip's scroll and zoom changed under the hosted view (an undo): the scene slides to them. Legacy's view,
 ///        a `TimelineView`, animates them itself.
 void instrumentClipNavigationRestored();
