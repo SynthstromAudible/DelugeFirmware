@@ -307,7 +307,11 @@ public:
 			getRootUI()->graphicsRoutine();
 		}
 		diff::Frame out = inner_.frame(at_ms);
+		const auto pads = out.pads;
 		blank_ui_over_view(out, false);
+		if (keep_pads_under_ui_) {
+			out.pads = pads;
+		}
 		if (compared_ != nullptr) {
 			out.model = compared_digest(start_);
 			out.popups = compared_->take();
@@ -318,10 +322,15 @@ public:
 		return out;
 	}
 
+	/// @brief Keep the pads of a frame taken under a UI open over the clip (the note editors' grid), which a case run
+	///        against the scene leaves out.
+	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
+
 private:
 	cn::LiveSide inner_;
 	RunPopups* compared_;
 	std::vector<NoteKey> start_;
+	bool keep_pads_under_ui_ = false;
 };
 
 /// @brief `InstrumentClipScene` on a shell of its own over fake surfaces, on the host's ports: the case's song set up

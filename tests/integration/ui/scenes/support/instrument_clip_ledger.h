@@ -619,6 +619,36 @@ inline void add_varied_notes(InstrumentClip& clip) {
 	add(loop - zoom / 2, 2 * zoom, 70, std::to_underlying(project::FillMode::OFF));
 }
 
+/// @brief The view's timers the harness never fires: the remembered note's pulse, the edited row's blink and the
+///        default root note's flash.
+enum class Timer : uint8_t { NotePulse, RowBlink, RootFlash };
+
+/// @brief A timer's frames: @p steps reach the state it runs in, then it fires @p fires times, a frame after each.
+struct TimerCase {
+	std::string name;
+	ic::SongKind song;
+	Timer timer;
+	int32_t fires;
+	diff::Case c;
+};
+
+/// @brief Every timer case, stopped: the note editor's remembered note pulsing, the note-row editor's row blinking,
+///        SCALE held flashing the default root note.
+[[nodiscard]] inline std::vector<TimerCase> timer_cases() {
+	using K = ic::SongKind;
+	const cn::Rows s = rows(K::SYNTH);
+	std::vector<TimerCase> out;
+	const auto add = [&](std::string name, K song, Timer timer, int32_t fires, const Steps& steps) {
+		out.push_back(
+		    {.name = name, .song = song, .timer = timer, .fires = fires, .c = {.name = name, .steps = steps.s}});
+	};
+	add("timer_note_pulse", K::SYNTH, Timer::NotePulse, 5, Steps{}.down(4, s.r1).tap(ButtonId::SelectEnc).up(4, s.r1));
+	add("timer_row_blink", K::SYNTH, Timer::RowBlink, 3,
+	    Steps{}.down(kAudition, s.r1).tap(ButtonId::SelectEnc).up(kAudition, s.r1));
+	add("timer_root_flash", K::SYNTH, Timer::RootFlash, 2, Steps{}.hold(ButtonId::Scale).wait(100));
+	return out;
+}
+
 /// @brief A transition image's case: the song, its clip's notes varied (`add_varied_notes`), at a row scroll.
 struct TransitionCase {
 	const char* name;
