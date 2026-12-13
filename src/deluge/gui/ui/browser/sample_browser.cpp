@@ -287,6 +287,27 @@ void SampleBrowser::exitAndNeverDeleteDrum() {
 	close();
 }
 
+void SampleBrowser::exitToMenuHeadingTo() {
+	menu_item::HorizontalMenu* parentMenu = parentMenuHeadingTo;
+	MenuItem* menuItem = menuItemHeadingTo;
+	exitAndNeverDeleteDrum();
+	openMenuHeadingTo(parentMenu, menuItem);
+}
+
+void SampleBrowser::openMenuHeadingTo(menu_item::HorizontalMenu* parentMenu, MenuItem* menuItem) {
+	// A HorizontalMenuGroup can't be drawn as a vertical menu, so only go there if it'll render horizontally
+	if (menuItem != nullptr && parentMenu != nullptr
+	    && parentMenu->renderingStyle() == menu_item::Submenu::HORIZONTAL) {
+		if (isUIOpen(&soundEditor)) {
+			closeUI(&soundEditor);
+		}
+
+		parentMenu->focusChild(menuItem);
+		soundEditor.setup(getCurrentClip(), parentMenu);
+		soundEditor.enterOrUpdateSoundEditor(true);
+	}
+}
+
 // Will "delete drum if possible".
 void SampleBrowser::exitAction() {
 	UI* redrawUI = nullptr;
@@ -1283,22 +1304,7 @@ doLoadAsSample:
 	}
 
 	if (!loadWithoutExiting) {
-		menu_item::HorizontalMenu* parentMenu = parentMenuHeadingTo;
-		MenuItem* menuItem = menuItemHeadingTo;
-		exitAndNeverDeleteDrum();
-
-		// A HorizontalMenuGroup can't be drawn as a vertical menu, so only go there if it'll render horizontally
-		if (menuItem != nullptr && parentMenu != nullptr
-		    && parentMenu->renderingStyle() == menu_item::Submenu::HORIZONTAL) {
-			if (isUIOpen(&soundEditor)) {
-				closeUI(&soundEditor);
-			}
-
-			parentMenu->focusChild(menuItem);
-			soundEditor.setup(getCurrentClip(), parentMenu);
-			soundEditor.enterOrUpdateSoundEditor(true);
-		}
-
+		exitToMenuHeadingTo();
 		uiNeedsRendering(&audioClipView);
 		display->removeWorkingAnimation();
 	}

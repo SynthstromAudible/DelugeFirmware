@@ -5922,7 +5922,7 @@ void InstrumentClipView::cancelAllAuditioning() {
 	}
 }
 
-void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording) {
+bool InstrumentClipView::setUpDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording) {
 
 	D_PRINTLN("enterDrumCreator");
 
@@ -5945,7 +5945,7 @@ void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, boo
 	if (error != Error::NONE) {
 doDisplayError:
 		display->displayError(error);
-		return;
+		return false;
 	}
 
 	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(SoundDrum));
@@ -5984,6 +5984,13 @@ doDisplayError:
 	if (!soundEditor.setup(getCurrentInstrumentClip(), &menu_item::file0SelectorMenu, 0)) {
 		// The new drum stays in the kit as an ordinary empty drum, but say why the browser didn't open
 		display->displayError(Error::UNSPECIFIED);
+		return false;
+	}
+	return true;
+}
+
+void InstrumentClipView::enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording) {
+	if (!setUpDrumCreator(modelStack, doRecording)) {
 		return;
 	}
 

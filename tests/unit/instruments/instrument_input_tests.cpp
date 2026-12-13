@@ -5,10 +5,12 @@
 #include "CppUTest/TestHarness.h"
 #include "automation_editor.h"
 #include "firmware_host.h"
+#include "gui/menu_item/file_selector.h"
 #include "gui/menu_item/horizontal_menu.h"
 #include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cable_strength/regular.h"
 #include "gui/menu_item/source_selection/regular.h"
+#include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
@@ -1925,3 +1927,109 @@ TEST(InstrumentInputTests, ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheD
 TEST(InstrumentInputTests, ADrumsMenuOpenedInTheAutomationEditorAfterAffectEntireIsTurnedOffEditsTheDrum) {
 	checkTheDrumsMenuOpenedAfterAffectEntireIsTurnedOff(automationView);
 }
+// A new row's drum, made with AFFECT ENTIRE on, is the one its menu edits (InstrumentClipView::enterDrumCreator()) -
+// even after a pad pressed with AFFECT ENTIRE on, which set the sound editor up for the kit before
+// (SoundEditor::potentialShortcutPadAction()).
+TEST(InstrumentInputTests, ANewRowsDrumMadeWithAffectEntireOnIsTheOneItsMenuEdits) {
+	Instruments world;
+	world.song->setCurrentClip(world.kit_clip);
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = true;
+	int32_t drum_row = 0;
+	world.kit_clip->getNoteRowForDrum(world.drum, &drum_row);
+	world.kit_clip->yScroll = drum_row; // the drum's row at the bottom
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.kit_clip);
+	struct Leave {
+		Instruments& world;
+		~Leave() {
+			for (int32_t i = 0; i < 8 && getCurrentUI() == &soundEditor; ++i) {
+				Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+				Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+			}
+			view.setActiveModControllableTimelineCounter(nullptr);
+			world.song->setCurrentClip(nullptr);
+			firmware_host::showNoUI();
+		}
+	} leave{world};
+
+	// A note's pad tapped with AFFECT ENTIRE on, then a new row given a drum, as auditioning an empty row does.
+	instrumentClipView.padAction(3, 0, 127);
+	instrumentClipView.padAction(3, 0, 0);
+	const int32_t new_row_index = world.kit_clip->noteRows.getNumElements();
+	NoteRow* const new_row = world.kit_clip->noteRows.insertNoteRowAtIndex(new_row_index);
+	CHECK(new_row != nullptr);
+	// The drum creator's first part, which sets the sound editor up before the browser opens. The browser can't open
+	// here, as there's no card to browse (unbuilt_card.cpp), and the drum's menu, which would open in its place, leaves
+	// the sound editor as it can't open on the file selector either.
+	char memory[MODEL_STACK_MAX_SIZE];
+	CHECK(instrumentClipView.setUpDrumCreator(
+	    currentSong->setupModelStackWithCurrentClip(memory)->addNoteRow(new_row_index, new_row), false));
+	CHECK(new_row->drum != nullptr);
+	CHECK(new_row->drum->type == DrumType::SOUND);
+	auto* const new_drum = static_cast<SoundDrum*>(new_row->drum);
+	POINTERS_EQUAL(new_row->drum, world.kit->selectedDrum);
+	POINTERS_EQUAL(new_drum, soundEditor.currentSound);
+	POINTERS_EQUAL(new_drum, soundEditor.currentModControllable);
+	POINTERS_EQUAL(&new_row->paramManager, soundEditor.currentParamManager);
+}
+
+// A sample chosen for a drum goes back to the drum's oscillator menu, even with AFFECT ENTIRE on by then - turned on in
+// the drum's menu here, or on before a new row's drum was made (InstrumentClipView::enterDrumCreator()). The browser
+// closes the sound editor first, so the menu it goes back to is set up again.
+TEST(InstrumentInputTests, ADrumsSampleChosenWithAffectEntireOnGoesBackToTheDrumsMenu) {
+	Instruments world;
+	world.song->setCurrentClip(world.kit_clip);
+	world.kit->selectedDrum = world.drum;
+	world.kit_clip->affectEntire = false;
+	deluge::gui::setRootUILowLevel(&instrumentClipView);
+	view.setActiveModControllableTimelineCounter(world.kit_clip);
+	const uint32_t horizontal_menus = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
+	struct Leave {
+		Instruments& world;
+		uint32_t horizontal_menus;
+		~Leave() {
+			for (int32_t i = 0; i < 8 && getCurrentUI() == &soundEditor; ++i) {
+				Buttons::buttonAction(deluge::hid::button::BACK, true, false);
+				Buttons::buttonAction(deluge::hid::button::BACK, false, false);
+			}
+			sampleBrowser.clearMenuHeadingTo();
+			runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, horizontal_menus);
+			view.setActiveModControllableTimelineCounter(nullptr);
+			world.song->setCurrentClip(nullptr);
+			firmware_host::showNoUI();
+		}
+	} leave{world, horizontal_menus};
+	auto press = [](deluge::hid::Button b) {
+		Buttons::buttonAction(b, true, false);
+		Buttons::buttonAction(b, false, false);
+	};
+	auto editsTheDrum = [&] {
+		POINTERS_EQUAL(world.drum, soundEditor.currentSound);
+		POINTERS_EQUAL(world.drum, soundEditor.currentModControllable);
+		POINTERS_EQUAL(&world.kit_clip->getNoteRowForDrum(world.drum)->paramManager, soundEditor.currentParamManager);
+	};
+
+	// The drum's menu, then AFFECT ENTIRE turned on in it, then its first oscillator's file selector, which remembers
+	// the oscillator's menu to go back to.
+	press(deluge::hid::button::SELECT_ENC);
+	CHECK(getCurrentUI() == &soundEditor);
+	editsTheDrum();
+	press(deluge::hid::button::AFFECT_ENTIRE);
+	CHECK(world.kit_clip->affectEntire);
+	CHECK(soundEditor.setup(world.kit_clip, &deluge::gui::menu_item::file0SelectorMenu, 0));
+	editsTheDrum();
+	CHECK(sampleBrowser.parentMenuHeadingTo != nullptr);
+
+	// A sample chosen: the browser closes - it can't be opened here, as there's no card to browse (unbuilt_card.cpp) -
+	// then the oscillator's menu opens again, on the drum.
+	deluge::gui::menu_item::HorizontalMenu* const oscillator_menu = sampleBrowser.parentMenuHeadingTo;
+	MenuItem* const file_selector = sampleBrowser.menuItemHeadingTo;
+	sampleBrowser.clearMenuHeadingTo();
+	SampleBrowser::openMenuHeadingTo(oscillator_menu, file_selector);
+	CHECK(getCurrentUI() == &soundEditor);
+	POINTERS_EQUAL(oscillator_menu, soundEditor.getCurrentMenuItem());
+	editsTheDrum();
+}
+
