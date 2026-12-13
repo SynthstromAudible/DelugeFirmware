@@ -34,7 +34,11 @@ int32_t AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, con
 
 	writer.write("0x");
 
-	int32_t value_now = ((valueForOverride != nullptr) && isAutomated()) ? *valueForOverride : getCurrentValue();
+	// A preset save writes the clip's value under any automation, not where the curve is playing, so the value saved,
+	// which becomes the baseline of every clip of the instrument, is the same wherever playback is.
+	int32_t value_now = !writeAutomation                                   ? getClipValue()
+	                    : ((valueForOverride != nullptr) && isAutomated()) ? *valueForOverride
+	                                                                       : getCurrentValue();
 
 	intToHex(value_now, buffer);
 	writer.write(buffer);

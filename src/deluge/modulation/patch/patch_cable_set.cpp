@@ -1386,13 +1386,13 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 	int32_t num_routes = numPatchCables;
 	for (int32_t c = 0; c < num_routes; c++) {
 		const PatchCable& cable = patchCables[c];
-		// A layered value can exceed the strength rendering plays, e.g. after a shared baseline change. A preset
-		// holds the strength heard.
-		routes[c] = {
-		    .destination = cable.destinationParamDescriptor,
-		    .from = cable.from,
-		    .polarity = cable.polarity,
-		    .amount = std::clamp(cable.param.getCurrentValue(), -PatchCable::kMaxStrength, PatchCable::kMaxStrength)};
+		// A preset saves the clip's strength under any automation, as for any parameter. A layered value can exceed
+		// the strength rendering plays, e.g. after a shared baseline change, so it holds the strength heard.
+		routes[c] = {.destination = cable.destinationParamDescriptor,
+		             .from = cable.from,
+		             .polarity = cable.polarity,
+		             .amount =
+		                 std::clamp(cable.param.getClipValue(), -PatchCable::kMaxStrength, PatchCable::kMaxStrength)};
 	}
 
 	// A song holds the cable's whole state in one string. Write it from a copy made before writing any of the route:

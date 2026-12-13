@@ -450,7 +450,8 @@ void MIDIInstrument::writePresetMidiValuesToFile(Serializer& writer, Clip* clipF
 			if (clipForSavingOutputOnly != nullptr) {
 				auto* collection = clipForSavingOutputOnly->paramManager.getMIDIParamCollection();
 				auto* entry = collection != nullptr ? collection->params.getParamFromCC(cc) : nullptr;
-				value = entry != nullptr ? entry->param.getCurrentValue() : value;
+				// The clip's value under any automation, as for any parameter.
+				value = entry != nullptr ? entry->param.getClipValue() : value;
 				// A CC the clip lacks is saved at its baseline, which clips lacking it then gain too.
 				if (collection != nullptr && (entry != nullptr || value != 0)) {
 					PresetSaveValues::record(collection, cc, value);
