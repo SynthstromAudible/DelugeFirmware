@@ -9,9 +9,11 @@
 /// Every grid field is built from the model and the note-editing session as the scene's present step reads them: the
 /// rows on screen, their notes windowed into columns at the clip's scroll and zoom, the colours the clip gives each
 /// pitch, the hidden pitches of the song's key, the rows' lengths, the play position. No legacy drawing function feeds
-/// the views, so the legacy images are the goldens.
+/// the views, so the legacy images are the goldens: frozen under
+/// `tests/golden/ui/instrument_clip_oracle/note_grid_legacy_spec.tsv` (`support/legacy_answers.h`).
 
 #include "support/clip_note_rig.h"
+#include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -57,6 +59,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -266,15 +269,39 @@ struct Comparison {
 	int32_t wrapped = 0;
 };
 
-/// @brief Legacy's frame of the current clip against the views' drawn from the song.
-[[nodiscard]] Comparison compare(std::string_view label) {
-	instrumentClipView.recalculateColours();
+/// @brief The spec's frozen answers of the legacy instrument clip view (`support/legacy_answers.h`).
+deluge::ui::scenes::spec::LegacyAnswers& legacy() {
+	return deluge::ui::scenes::spec::LegacyAnswers::named("note_grid_legacy_spec");
+}
+
+/// @brief Legacy's frame of the current clip in case @p name at @p label: its pads as the matrix driver lights them.
+void legacy_frame(std::string_view name, std::string_view label,
+                  RGB (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
+	using deluge::ui::scenes::spec::LegacyAnswers;
+	const std::span<RGB> pads{&image[0][0], static_cast<size_t>(kDisplayHeight * kCols)};
+	LegacyAnswers::colours_parse(
+	    legacy().answer(name, label,
+	                    [&] {
+		                    instrumentClipView.recalculateColours();
+		                    uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		                    std::ranges::fill(pads, RGB{});
+		                    (void)instrumentClipView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
+		                    (void)instrumentClipView.renderSidebar(0xFFFFFFFFu, image, occupancy);
+		                    instrumentClipView.graphicsRoutine();
+		                    for (int32_t y = 0; y < kDisplayHeight; y++) {
+			                    for (int32_t x = 0; x < kCols; x++) {
+				                    image[y][x] = PadLEDs::prepareColour(x, y, image[y][x]);
+			                    }
+		                    }
+		                    return LegacyAnswers::colours_text(pads);
+	                    }),
+	    pads);
+}
+
+/// @brief Legacy's frame of the current clip in case @p name at @p label against the views' drawn from the song.
+[[nodiscard]] Comparison compare(std::string_view name, std::string_view label) {
 	static RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
-	uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	std::ranges::fill(std::span{&image[0][0], static_cast<size_t>(kDisplayHeight * kCols)}, RGB{});
-	(void)instrumentClipView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
-	(void)instrumentClipView.renderSidebar(0xFFFFFFFFu, image, occupancy);
-	instrumentClipView.graphicsRoutine();
+	legacy_frame(name, label, image);
 
 	const Built built;
 	GridRig r;
@@ -284,7 +311,7 @@ struct Comparison {
 	Comparison out;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kCols; x++) {
-			const RGB legacy = PadLEDs::prepareColour(x, y, image[y][x]);
+			const RGB legacy = image[y][x];
 			const RGB ours = r.grid.at(x, y);
 			if (legacy != ours) {
 				out.mismatches += std::format("{} pad ({},{}): legacy {},{},{} views {},{},{}\n", label, x, y, legacy.r,
@@ -317,7 +344,10 @@ struct Frames {
 		PadLEDs::greyoutRows = 0;
 		currentUIMode = UI_MODE_NONE;
 		currentlyActioningSwungTickOrResettingPlayPos = true;
-		changeRootUI(&instrumentClipView);
+		// Legacy draws its frames as the root
+		if (deluge::ui::scenes::spec::LegacyAnswers::recording()) {
+			changeRootUI(&instrumentClipView);
+		}
 	}
 	Frames(const Frames&) = delete;
 	Frames& operator=(const Frames&) = delete;
@@ -334,7 +364,7 @@ struct Frames {
 ///        then playing with the clip at ticks 48 and 64; @p prepare runs on the fresh song first.
 /// @return The stopped comparison, for what a case adds to the song.
 template <class Self>
-Comparison expect_frames_match(Self& self, cn::SongKind kind, void (*prepare)() = nullptr) {
+Comparison expect_frames_match(Self& self, std::string_view name, cn::SongKind kind, void (*prepare)() = nullptr) {
 	ne::Rig rig{cn::base_kind(kind)};
 	if (const cn::Preparation p = cn::kind_preparation(kind); p != nullptr) {
 		p();
@@ -352,7 +382,7 @@ Comparison expect_frames_match(Self& self, cn::SongKind kind, void (*prepare)() 
 	note_edit::audition_press(rows.r0, deluge::project::ClipId{}, std::nullopt,
 	                          static_cast<int16_t>(clip->getYNoteFromYDisplay(rows.r0, currentSong)));
 
-	const Comparison stopped = compare("stopped");
+	const Comparison stopped = compare(name, "stopped");
 	expect(stopped.mismatches).to_equal(std::string{});
 	expect(stopped.lit_main).to_be_greater_than(3);
 	expect(stopped.lit_side).to_be_greater_than(3);
@@ -364,7 +394,7 @@ Comparison expect_frames_match(Self& self, cn::SongKind kind, void (*prepare)() 
 	ne::Rig::play();
 	for (const int32_t tick : {48, 64}) {
 		clip->lastProcessedPos = tick;
-		const Comparison playing = compare(std::format("tick {}", tick));
+		const Comparison playing = compare(name, std::format("tick {}", tick));
 		expect(playing.mismatches).to_equal(std::string{});
 		expect(playing.playhead).to_be_greater_than(0);
 	}
@@ -416,7 +446,7 @@ void expect_default_root_flash_matches(Self& self) {
 	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(clip->getYNoteFromYDisplay(rows.r2, currentSong));
 	for (const bool on : {true, false}) {
 		InstrumentClipMinder::flashDefaultRootNoteOn = on;
-		const Comparison c = compare(on ? "root flash on" : "root flash off");
+		const Comparison c = compare("default root flash", on ? "on" : "off");
 		expect(c.mismatches).to_equal(std::string{});
 	}
 }
@@ -426,15 +456,16 @@ void expect_default_root_flash_matches(Self& self) {
 // clang-format off
 describe note_grid_legacy("ui::views::grid::note_grid and clip_sidebar against the legacy clip view", $ {
 	it("draws a synth clip's frames as the legacy view does, stopped and playing", _ {
-		expect_frames_match(self, cn::SongKind::SYNTH);
+		expect_frames_match(self, "synth", cn::SongKind::SYNTH);
 	});
 
 	it("draws a kit clip's frames as the legacy view does, stopped and playing", _ {
-		expect_frames_match(self, cn::SongKind::KIT);
+		expect_frames_match(self, "kit", cn::SongKind::KIT);
 	});
 
 	it("draws a scale-mode synth clip's frames, accidentals and the root row, as the legacy view does", _ {
-		expect_frames_match(self, cn::SongKind::SCALE_SYNTH, accidental_under_own_note);
+		expect_frames_match(self, "scale synth, an accidental under a row's own note", cn::SongKind::SCALE_SYNTH,
+		                    accidental_under_own_note);
 	});
 
 	it("flashes the default root note's audition pad while SCALE is held, as the legacy view does", _ {
@@ -442,18 +473,23 @@ describe note_grid_legacy("ui::views::grid::note_grid and clip_sidebar against t
 	});
 
 	it("draws a CV clip's frames as the legacy view does, stopped and playing", _ {
-		expect_frames_match(self, cn::SongKind::CV);
+		expect_frames_match(self, "cv", cn::SongKind::CV);
 	});
 
 	it("draws a tail wrapping in from the loop's end and a row's own shorter length as the legacy view does", _ {
-		const Comparison c = expect_frames_match(self, cn::SongKind::SYNTH, wrap_and_short_row);
+		const Comparison c = expect_frames_match(self, "synth, a tail wrapping in and a shorter row", cn::SongKind::SYNTH,
+		                                           wrap_and_short_row);
 		expect(c.wrapped).to_be_greater_than(0);
 		expect(c.undefined).to_equal(6);
 	});
 
 	it("draws a zoomed-out synth and kit, with the undefined area past the clip's end, as the legacy view does", _ {
-		expect(expect_frames_match(self, cn::SongKind::SYNTH, zoom_out).undefined).to_be_greater_than(0);
-		expect(expect_frames_match(self, cn::SongKind::KIT, zoom_out).undefined).to_be_greater_than(0);
+		expect(expect_frames_match(self, "synth zoomed out", cn::SongKind::SYNTH, zoom_out).undefined).to_be_greater_than(0);
+		expect(expect_frames_match(self, "kit zoomed out", cn::SongKind::KIT, zoom_out).undefined).to_be_greater_than(0);
+	});
+
+	it("asked every frozen answer of legacy's", _ {
+		expect(legacy().finish()).to_equal(std::string{});
 	});
 });
 // clang-format on

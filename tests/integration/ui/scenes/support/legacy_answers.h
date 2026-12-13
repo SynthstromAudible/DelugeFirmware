@@ -11,6 +11,7 @@
 /// upstream `main`, and the commit names the source it follows.
 
 #include "support/oracle_table.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <charconv>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -78,6 +80,27 @@ public:
 		int64_t n = 0;
 		const auto [end, ec] = std::from_chars(answer.data(), answer.data() + answer.size(), n);
 		return ec == std::errc{} && end == answer.data() + answer.size() ? n : INT64_MIN;
+	}
+
+	/// @brief @p colours as an answer holds them: each `rrggbb`, a space between.
+	[[nodiscard]] static std::string colours_text(std::span<const RGB> colours) {
+		std::string out;
+		for (const RGB& c : colours) {
+			out += std::format("{}{:02x}{:02x}{:02x}", out.empty() ? "" : " ", c.r, c.g, c.b);
+		}
+		return out;
+	}
+
+	/// @brief The colours @p answer holds, into @p colours; those past its end left as they are.
+	static void colours_parse(std::string_view answer, std::span<RGB> colours) {
+		for (size_t i = 0; i < colours.size() && i * 7 + 6 <= answer.size(); i++) {
+			const auto byte = [&](size_t at) {
+				uint8_t v = 0;
+				(void)std::from_chars(answer.data() + i * 7 + at, answer.data() + i * 7 + at + 2, v, 16);
+				return v;
+			};
+			colours[i] = RGB{byte(0), byte(2), byte(4)};
+		}
 	}
 
 	/// @brief Recording: write `<dir>/<name>.tsv` and answer what went wrong (a row answered two ways, a file that

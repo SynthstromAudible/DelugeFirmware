@@ -29,7 +29,6 @@
 
 #include <array>
 #include <bitset>
-#include <charconv>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -87,29 +86,20 @@ deluge::ui::scenes::spec::LegacyAnswers& legacy() {
 	return deluge::ui::scenes::spec::LegacyAnswers::named("clip_widgets_legacy_spec");
 }
 
-/// @brief A pad row of legacy's, main pads and sidebar, as an answer holds it: each colour `rrggbb`, a space between.
+/// @brief A pad row of legacy's, main pads and sidebar.
 using LegacyRow = std::array<RGB, kDisplayWidth + kSideBarWidth>;
 
 /// @brief Legacy's pad row for (@p path, @p question): @p live draws it into the row it is given.
 LegacyRow legacy_row(std::string_view path, std::string_view question, const std::function<void(LegacyRow&)>& live) {
-	const std::string text = legacy().answer(path, question, [&] {
-		LegacyRow drawn{};
-		live(drawn);
-		std::string out;
-		for (const RGB& c : drawn) {
-			out += std::format("{}{:02x}{:02x}{:02x}", out.empty() ? "" : " ", c.r, c.g, c.b);
-		}
-		return out;
-	});
+	using deluge::ui::scenes::spec::LegacyAnswers;
 	LegacyRow row{};
-	for (size_t i = 0; i < row.size() && i * 7 + 6 <= text.size(); i++) {
-		const auto byte = [&](size_t at) {
-			uint8_t v = 0;
-			(void)std::from_chars(text.data() + i * 7 + at, text.data() + i * 7 + at + 2, v, 16);
-			return v;
-		};
-		row[i] = RGB{byte(0), byte(2), byte(4)};
-	}
+	LegacyAnswers::colours_parse(legacy().answer(path, question,
+	                                             [&] {
+		                                             LegacyRow drawn{};
+		                                             live(drawn);
+		                                             return LegacyAnswers::colours_text(drawn);
+	                                             }),
+	                             row);
 	return row;
 }
 
