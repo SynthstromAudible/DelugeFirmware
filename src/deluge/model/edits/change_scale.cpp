@@ -17,6 +17,7 @@
 
 #include "model/edits/change_scale.h"
 
+#include "base/notify/dirty_set.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 
@@ -34,6 +35,8 @@ std::expected<Inverse, Error> ChangeScale::apply(Context& ctx) {
 	else {
 		replaced = std::move(std::get<ScaleSnapshot>(what_)).restore(ctx);
 	}
+	// The rows' pitches, and so their colours, follow the scale and its root
+	base::notify::raise(base::notify::Dirty::RowColours);
 	if (!replaced) {
 		return Inverse{}; // done, with no undo
 	}

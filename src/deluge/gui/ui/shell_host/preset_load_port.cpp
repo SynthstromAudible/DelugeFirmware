@@ -2,6 +2,7 @@
 /// @brief The host's `PresetLoad`: the preset load browser's loads, through `instrumentLoad` and the browse session.
 ///        See `ui/scenes/bind/ports/preset_load.h`.
 
+#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -99,7 +100,7 @@ public:
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
 		if (deluge::gui::rootShowsAuditionPads()) {
-			instrumentClipView.recalculateColours();
+			deluge::gui::ui::refresh_legacy_row_colours();
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 	}
@@ -226,7 +227,7 @@ void HostPresetLoad::committed(Error error) {
 	}
 	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
-		instrumentClipView.recalculateColours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 	}
 	ended(LoadEnd::Committed, error);
 }

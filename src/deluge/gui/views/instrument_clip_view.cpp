@@ -24,6 +24,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/row_colours.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
@@ -2583,11 +2584,17 @@ getOut:
 
 void InstrumentClipView::recalculateColours() {
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		recalculateColour(yDisplay);
+		fillRowColour(yDisplay);
 	}
+	deluge::gui::ui::row_colours_changed();
 }
 
 void InstrumentClipView::recalculateColour(uint8_t yDisplay) {
+	fillRowColour(yDisplay);
+	deluge::gui::ui::row_colours_changed();
+}
+
+void InstrumentClipView::fillRowColour(uint8_t yDisplay) {
 	int32_t colourOffset = 0;
 	NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong);
 	if (noteRow) {
@@ -2597,9 +2604,6 @@ void InstrumentClipView::recalculateColour(uint8_t yDisplay) {
 	    getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong), colourOffset);
 	rowTailColour[yDisplay] = rowColour[yDisplay].forTail();
 	rowBlurColour[yDisplay] = rowColour[yDisplay].forBlur();
-
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR);
 }
 
 ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool draggingNoteRow,
@@ -3013,7 +3017,7 @@ void InstrumentClipView::offsetNoteCodeAction(int32_t newOffset) {
 			if (yVisualWithinOctave == 0) {
 				getCurrentInstrumentClip()->yScroll += newOffset;
 			}
-			recalculateColour(selected_row_y()); // RGB will have changed slightly
+			fillRowColour(selected_row_y()); // RGB will have changed slightly; the scale change raised its fact
 
 			// Accidentals are drawn on a neighbouring row, and which one can change with the scale (and with whether
 			// the new key is spelled with sharps or flats), so the other rows need redrawing too
@@ -4208,9 +4212,10 @@ std::optional<int32_t> InstrumentClipView::shift_row_colour(project::RowAddress 
 		colourOffset += 72;
 	}
 	noteRow->setColourOffset(static_cast<int8_t>(colourOffset));
+	deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 	const std::optional<int32_t> y = row_display_y(row);
 	if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
-		recalculateColour(static_cast<uint8_t>(*y));
+		fillRowColour(static_cast<uint8_t>(*y));
 	}
 	return y;
 }
@@ -5094,10 +5099,6 @@ void InstrumentClipView::blinkSelectedNoteRow(int32_t whichMainRows) {
 }
 
 namespace deluge::gui::views {
-
-void clip_recalculate_colours() {
-	instrumentClipView.recalculateColours();
-}
 
 void clip_draw_drum_name(Drum* drum) {
 	instrumentClipView.drawDrumName(drum);

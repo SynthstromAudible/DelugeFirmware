@@ -17,6 +17,7 @@
 
 #include "gui/ui/slice_core.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/row_colours.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
@@ -454,7 +455,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 	getCurrentInstrument()->beenEdited();
 
 	// New NoteRows have probably been created, whose colours haven't been grabbed yet.
-	instrumentClipView.recalculateColours();
+	deluge::gui::ui::refresh_legacy_row_colours();
 
 	return Error::NONE;
 }

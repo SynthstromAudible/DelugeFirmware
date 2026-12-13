@@ -171,6 +171,8 @@ public:
 	void mutePadPress(uint8_t yDisplay);
 	void recalculateColours();
 	void recalculateColour(uint8_t yDisplay);
+	/// @brief Row @p yDisplay's colours into the cache, firing no hook (a caller whose change raises its fact).
+	void fillRowColour(uint8_t yDisplay);
 	void reassessAllAuditionStatus();
 	void reassessAuditionStatus(uint8_t yDisplay);
 	/// @return The velocity row @p yDisplay's audition should sound at; none for silence.

@@ -5,6 +5,7 @@
 /// The clip screen's display facts a command shows itself through stay the screen's (`instrument_clip_helpers.h`): its
 /// colours and its zoom.
 
+#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
@@ -92,7 +93,7 @@ public:
 		    != Error::NONE) {
 			return false; // out of range: nothing changed and no undo step was made
 		}
-		views::clip_recalculate_colours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
 		return true;
 	}

@@ -7,6 +7,7 @@
 ///        `kPatternFileVersion` names, and read back into it.
 
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/row_colours.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -570,7 +571,7 @@ private:
 			}
 		}
 
-		instrumentClipView.recalculateColours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 		uiNeedsRendering(&instrumentClipRootView());
 		if (paste_as.preview_only) {
 			show_preview_widths();

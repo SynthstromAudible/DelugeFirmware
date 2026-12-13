@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/view.h"
+#include "gui/ui/row_colours.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/edits/param_address_for.h"
 #include "model/fx/song_stutter.h"
@@ -2265,7 +2266,7 @@ getOut:
 
 		RootUI* rootUI = getRootUI();
 		if (instrumentClipIs(rootUI) || automation_is(rootUI)) {
-			instrumentClipView.recalculateColours();
+			deluge::gui::ui::refresh_legacy_row_colours();
 
 			uiNeedsRendering(rootUI);
 		}

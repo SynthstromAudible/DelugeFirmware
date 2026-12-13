@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -143,7 +144,7 @@ public:
 			}
 			views::clip_reselect_display_row(); // a new lowest row moves every row up
 		}
-		views::clip_recalculate_colours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 		views::clip_needs_rendering(0, 1u << static_cast<uint32_t>(y));
 		views::clip_select_display_row(static_cast<uint8_t>(y));
 		if (y < kDisplayHeight) {

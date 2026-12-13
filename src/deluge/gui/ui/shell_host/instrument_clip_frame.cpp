@@ -2,6 +2,7 @@
 /// @brief The instrument clip view's transition frame: its pads, its sidebar where the use takes it, and the rows just
 ///        off its screen, drawn by the legacy view.
 
+#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/clip_frames.h"
 
 #include "definitions_cxx.hpp"
@@ -16,12 +17,12 @@ ClipFrame instrument_clip_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	uint8_t(*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
 	switch (use) {
 	case FrameUse::EXPLODE:
-		instrumentClipView.recalculateColours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 		instrumentClipView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
 		instrumentClipView.fillOffScreenImageStores();
 		break;
 	case FrameUse::EXPAND:
-		instrumentClipView.recalculateColours();
+		deluge::gui::ui::refresh_legacy_row_colours();
 		instrumentClipView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
 		instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
 		instrumentClipView.fillOffScreenImageStores();

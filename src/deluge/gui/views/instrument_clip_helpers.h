@@ -25,8 +25,6 @@ namespace deluge::gui::views {
 
 /// @name Drawing
 /// @{
-/// @brief Every pad row's colour recalculated from the clip's colour offset and its rows'.
-void clip_recalculate_colours();
 /// @brief @p drum's name on the display (none: the new-row choice's).
 void clip_draw_drum_name(Drum* drum);
 /// @brief The clip screen's pad rows in @p main_rows and sidebar rows in @p side_rows redrawn, a bit each.
