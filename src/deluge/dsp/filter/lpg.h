@@ -29,13 +29,17 @@ namespace deluge::dsp::filter {
 ///
 /// - Frequency: the brightness with the cell fully lit; a louder note is brighter still, a quieter or decaying one
 ///   darker. In this mode the knob covers ~23 Hz to 16 kHz (lpg::compressFrequency()).
-/// - Resonance ("Speed"): the cell's speed, from fast (0) to slow (the top). There is no resonance.
-/// - Morph ("Combo"): from filter only (0) towards VCA only, stopping short of it so there's always some filtering.
+/// - Resonance ("Speed"): the cell's speed, from fast (0) to slow (the top), and with it how steeply the cutoff
+///   follows the cell. There is no resonance.
+/// - Morph ("VCA"): how much of the level the cell sets, from none (0, a filter only) to all (a full gate).
 ///
 /// Unlike the other filters it never runs as a pass of FilterSet's: a voice's output loop runs it (Voice::render),
 /// stepping the cell once a render (control()), then taking the block's coefficient ramp (begin()) and handing the
 /// poles back (end()). There's no voice to light it in the filters of kits, audio clips and the song, so it isn't
 /// offered there. A gate switched on mid-note starts dark, so it may click: it's left to.
+///
+/// When it sets the level, the voice rings out after envelope 1 ends, until the cell has gone dark (keepRinging()),
+/// unless the voice is being cut short (cutTail()).
 class LpgFilter : public Filter<LpgFilter> {
 public:
 	LpgFilter() = default;
@@ -73,7 +77,7 @@ public:
 		// coefficient
 		if (cell != cell_ || retarget_) {
 			cell_ = cell;
-			target_ = lpg::coefficientForCell(cell_, knobFrequency_, mode_);
+			target_ = lpg::coefficientForCell(cell_, knobFrequency_, speed_.steepness);
 			retarget_ = false;
 		}
 		return levelFromGate ? lpg::levelForCell(cell_, light, mode_) : light;
@@ -81,6 +85,23 @@ public:
 
 	/// Whether the level control() returns is (partly) the cell's, rather than the light's alone (filter only)
 	[[nodiscard]] bool drivesLevel() const { return mode_.drivesLevel; }
+
+	/// For a voice whose envelope 1 has ended: whether it should keep going for the gate's tail. The gate sets its
+	/// level (as control() returned it), that level is still above the floor, and the voice isn't being cut short
+	bool keepRinging(q31_t level) {
+		ringing_ = mode_.drivesLevel && !tailCut_ && level > lpg::kTailFloor;
+		return ringing_;
+	}
+	/// The voice is past envelope 1 and still sounding for the gate's tail. Voice limits and culling must count it as
+	/// a live voice (the lowest priority one: its envelope is off), not as one already fading out
+	[[nodiscard]] bool ringingOut() const { return ringing_ && !tailCut_; }
+	/// The voice is being released fast or cut off (stolen, culled, mono): it ends with envelope 1, no tail
+	void cutTail() { tailCut_ = true; }
+	/// A new note: it may ring out again
+	void allowTail() {
+		tailCut_ = false;
+		ringing_ = false;
+	}
 
 	/// This block's gate for the voice's output loop: the coefficient's ramp from the last block's to this one's and
 	/// the poles, to be handed back to end() after the loop
@@ -103,6 +124,8 @@ public:
 		target_ = 0;
 		cell_ = 0.f;
 		configured_ = false;
+		tailCut_ = false;
+		ringing_ = false;
 	}
 
 private:
@@ -119,6 +142,8 @@ private:
 	q31_t morph_;
 	bool configured_; // they're valid (all zeroes, as a new voice's filter set is, isn't)
 	bool retarget_;   // the knobs have moved since target_ was worked out
+	bool tailCut_;    // the voice is being cut short: no ring-out (cutTail())
+	bool ringing_;    // the voice is being kept going for the gate's tail (keepRinging())
 };
 
 } // namespace deluge::dsp::filter

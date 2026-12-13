@@ -131,9 +131,11 @@ public:
 
 	/// Already fading at (or faster than) the soft-cull rate. Cull victim selection and the voice limit
 	/// must treat such a voice as already gone, or it soaks up culls meant for live voices (issue #4721).
+	/// Not a lowpass gate's tail: its envelope 1 is off (after a soft-cull-rate note-off, maybe) but it's still
+	/// sounding, so it counts toward the limits and is the first to be stolen.
 	[[nodiscard]] bool isCullFading() const {
 		return envelopes[0].state >= EnvelopeStage::FAST_RELEASE
-		       && envelopes[0].fastReleaseIncrement >= SOFT_CULL_INCREMENT;
+		       && envelopes[0].fastReleaseIncrement >= SOFT_CULL_INCREMENT && !filterSet.lpg().ringingOut();
 	}
 
 	bool speedUpRelease(uint32_t minFastReleaseIncrement = SOFT_CULL_INCREMENT);

@@ -147,8 +147,8 @@ public:
 			return l10n::String::STRING_FOR_DRIVE;
 		case FilterFamily::HP_LADDER:
 			return l10n::String::STRING_FOR_FM;
-		case FilterFamily::LPG: // filter only -> combo -> VCA only (see LpgFilter)
-			return l10n::String::STRING_FOR_COMBO;
+		case FilterFamily::LPG: // how much of the level the cell sets: filter only -> full gate (see LpgFilter)
+			return l10n::String::STRING_FOR_VCA;
 		case FilterFamily::SVF:
 			return shortName ? l10n::String::STRING_FOR_MORPH_SHORT : l10n::String::STRING_FOR_MORPH;
 		default:
