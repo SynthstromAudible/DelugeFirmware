@@ -21,6 +21,7 @@
 #include "gui/colour/rgb.h"
 #include "model/note/note.h"
 #include <cstdint>
+#include <optional>
 
 class InstrumentClip;
 class Song;
@@ -36,7 +37,7 @@ public:
 	NoteClipboard& operator=(const NoteClipboard&) = delete;
 	~NoteClipboard();
 	bool copySelection(bool cut);
-	void clearClipboard();
+	void songDestroyed(const Song* song);
 	bool clipboardNoteVisible();
 	uint8_t iconNoteCount() const;
 	void blinkClipboardNote();
@@ -45,7 +46,11 @@ public:
 	bool previewAt(int32_t x, int32_t y);
 	bool paste(bool firmly);
 	void setPasteMode(bool firmly);
-	bool isPlacing() const { return placing_; }
+	/// In the note editor with Paste Firmly or Paste Gently highlighted and notes on the clipboard, a grid press
+	/// places the paste preview instead of selecting notes. True if it did.
+	bool pastePadAction(int32_t x, int32_t y);
+	/// Call after the note editor's highlighted item may have changed: shows or hides the paste preview.
+	void syncPasteItem();
 	void cancelPreview();
 	void exitEditor();
 	void learnButton(bool on);
@@ -58,6 +63,7 @@ private:
 		Note note;
 		int32_t rowId;
 		int32_t visual;
+		int32_t accidental;
 		Entry* next = nullptr;
 	};
 	Entry* entries_ = nullptr;
@@ -67,8 +73,8 @@ private:
 	bool kit_ = false;
 	bool cut_ = false;
 	bool preview_ = false;
-	bool placing_ = false;
 	bool firmly_ = false;
+	std::optional<bool> shownPasteMode_; // The highlighted paste item (firmly or not) the grid was last drawn for
 	bool learnCopyStarted_ = false;
 	bool notePulseOff_ = false;
 	int32_t originPos_ = 0;
@@ -78,6 +84,8 @@ private:
 	uint32_t consumedPads_[kDisplayHeight]{};
 
 	void clear();
+	void reset();
+	void abandonPlacement();
 	bool captureSelection();
 	bool appendTarget(const EditPadPress& target);
 	bool appendNote(const Note& note, int32_t rowId, int32_t visual);

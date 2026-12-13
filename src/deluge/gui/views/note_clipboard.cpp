@@ -17,9 +17,12 @@
 
 #include "gui/views/note_clipboard.h"
 #include "gui/l10n/l10n.h"
+#include "gui/menu_item/note/clipboard.h"
+#include "gui/ui/menus.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/accidental_rows.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/note_edit_math.h"
 #include "hid/buttons.h"
@@ -31,10 +34,12 @@
 #include "model/consequence/consequence_note_array_change.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/scale/accidentals.h"
 #include "model/song/song.h"
 #include "util/finally.h"
 #include <algorithm>
 #include <new>
+#include <optional>
 
 namespace deluge::gui {
 NoteClipboard noteClipboard;
@@ -50,7 +55,39 @@ NoteRow* findRow(InstrumentClip* clip, int32_t id) {
 
 bool sameNote(const Note& a, const Note& b) {
 	return a.pos == b.pos && a.length == b.length && a.velocity == b.velocity && a.lift == b.lift
-	       && a.probability == b.probability && a.iterance == b.iterance && a.fill == b.fill;
+	       && a.probability == b.probability && a.iterance == b.iterance && a.fill == b.fill && a.lockSet == b.lockSet
+	       && a.anchorMarker == b.anchorMarker;
+}
+
+// The note editor's highlighted paste item: true for Paste Firmly, false for Paste Gently, nullopt for anything else
+// (including a submenu such as parameter locks being open).
+std::optional<bool> highlightedPasteMode() {
+	if (getCurrentUI() != &soundEditor || !soundEditor.inNoteEditor()
+	    || soundEditor.getCurrentMenuItem() != &noteEditorRootMenu) {
+		return std::nullopt;
+	}
+	MenuItem* item = noteEditorRootMenu.getCurrentItem();
+	if (item == &notePasteFirmlyMenu) {
+		return true;
+	}
+	if (item == &notePasteGentlyMenu) {
+		return false;
+	}
+	return std::nullopt;
+}
+
+// Firm paste: remove or shorten every note sounding within [start, end), as the pasted notes replace them.
+void clearPasteRange(NoteVector& notes, int32_t loopLength, int32_t start, int64_t end) {
+	for (int32_t i = notes.getNumElements() - 1; i >= 0; --i) {
+		auto* note = notes.getElement(i);
+		int32_t remaining = noteLengthAfterPasteClear(note->pos, note->length, loopLength, start, end);
+		if (!remaining) {
+			notes.deleteAtIndex(i);
+		}
+		else {
+			note->length = remaining;
+		}
+	}
 }
 
 // All allocations and note-array edits are staged before the first live row changes.
@@ -81,21 +118,25 @@ void NoteClipboard::clear() {
 	}
 	cut_ = false;
 	preview_ = false;
-	placing_ = false;
 	sourceClip_ = nullptr;
 	sourceSong_ = nullptr;
 	previewClip_ = nullptr;
 }
 
-void NoteClipboard::clearClipboard() {
+void NoteClipboard::songDestroyed(const Song* song) {
+	if (sourceSong_ == song) {
+		clear();
+	}
+}
+
+void NoteClipboard::reset() {
 	clear(); // Also discards a pending cut and exits paste placement without deleting source notes.
 	learnCopyStarted_ = false;
 	notePulseOff_ = false;
+	shownPasteMode_.reset();
 	uiTimerManager.unsetTimer(TimerName::NOTE_CLIPBOARD_BLINK);
 	// Keep consumed pad releases suppressed, even if a preview pad is still held.
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
-	renderUIsForOled();
-	display->displayPopup("Clipboard cleared");
 }
 
 uint8_t NoteClipboard::iconNoteCount() const {
@@ -139,7 +180,8 @@ bool NoteClipboard::appendNote(const Note& note, int32_t rowId, int32_t visual) 
 		display->displayError(Error::INSUFFICIENT_RAM);
 		return false;
 	}
-	auto* entry = new (memory) Entry{note, rowId, visual, entries_};
+	auto* entry = new (memory)
+	    Entry{note, rowId, visual, kit_ ? 0 : rowId - sourceClip_->getDisplayAnchorYNote(rowId, sourceSong_), entries_};
 	if (!entries_) {
 		originPos_ = note.pos;
 		originVisual_ = visual;
@@ -208,7 +250,6 @@ bool NoteClipboard::copySelection(bool cut) {
 	originPos_ = captured.originPos_;
 	originVisual_ = captured.originVisual_;
 	cut_ = cut;
-	placing_ = true;
 	instrumentClipView.dontDeleteNotesOnDepress();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
 	renderUIsForOled();
@@ -251,7 +292,7 @@ bool NoteClipboard::destination(const Entry& entry, int32_t& rowId, int32_t& pos
 		rowId = visual;
 		return rowId >= 0 && rowId < clip->getNumNoteRows();
 	}
-	rowId = clip->getYNoteFromYDisplay(visual - clip->yScroll, currentSong);
+	rowId = clip->getYNoteFromYDisplay(visual - clip->yScroll, currentSong) + entry.accidental;
 	return clip->isScrollWithinRange(0, rowId);
 }
 
@@ -283,8 +324,8 @@ int32_t NoteClipboard::pastedLength(const Entry& entry, int32_t rowId, int32_t p
 
 bool NoteClipboard::canPaste() {
 	auto* clip = getCurrentInstrumentClip();
-	if (!entries_ || !preview_ || previewClip_ != clip || kit_ != (clip->output->type == OutputType::KIT)
-	    || (cut_ && !sourceStillMatches())) {
+	if (!entries_ || sourceSong_ != currentSong || !preview_ || previewClip_ != clip
+	    || kit_ != (clip->output->type == OutputType::KIT) || (cut_ && !sourceStillMatches())) {
 		return false;
 	}
 	char memory[MODEL_STACK_MAX_SIZE];
@@ -299,6 +340,19 @@ bool NoteClipboard::canPaste() {
 		int32_t length = row ? stack->addNoteRow(rowId, row)->getLoopLength() : clip->loopLength;
 		if (!notePasteFits(pos, entry->note.length, length)) {
 			return false;
+		}
+		// An accidental keeps its semitone offset from the in-scale row it lands on, so it can land on the same pitch
+		// as another copied note (C# and D pasted where D lands on F: C# becomes E + 1 = F). Never stack two notes.
+		for (auto* other = entry->next; other; other = other->next) {
+			if (other->rowId == entry->rowId) {
+				continue; // Notes from one source row keep their spacing, so they can't collide with each other.
+			}
+			int32_t otherRowId, otherPos;
+			if (destination(*other, otherRowId, otherPos) && otherRowId == rowId
+			    && pos < static_cast<int64_t>(otherPos) + other->note.length
+			    && otherPos < static_cast<int64_t>(pos) + entry->note.length) {
+				return false;
+			}
 		}
 		int32_t addedLength = pastedLength(*entry, rowId, pos);
 		// A cut must move the complete selection, never discard a blocked source note.
@@ -319,7 +373,6 @@ bool NoteClipboard::previewAt(int32_t x, int32_t y) {
 	pasteVisual_ = getCurrentInstrumentClip()->yScroll + y;
 	previewClip_ = getCurrentInstrumentClip();
 	preview_ = true;
-	placing_ = true;
 	consumedPads_[y] |= 1u << x;
 	bool valid = canPaste();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
@@ -335,13 +388,36 @@ void NoteClipboard::cancelPreview() {
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
 }
 
-void NoteClipboard::exitEditor() {
-	placing_ = false;
+bool NoteClipboard::pastePadAction(int32_t x, int32_t y) {
+	auto mode = highlightedPasteMode();
+	// With nothing to paste, the press selects notes as on any other item.
+	if (!mode || !hasNotes()) {
+		return false;
+	}
+	firmly_ = *mode;
+	previewAt(x, y);
+	return true;
+}
+
+void NoteClipboard::syncPasteItem() {
+	auto mode = highlightedPasteMode();
+	if (mode != shownPasteMode_) {
+		shownPasteMode_ = mode;
+		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+	}
+}
+
+void NoteClipboard::abandonPlacement() {
 	cancelPreview();
-	// A cut is a pending move, scoped to this editor session and source clip.
+	// A cut is a pending move of notes that may no longer be there.
 	if (cut_) {
 		clear();
 	}
+}
+
+void NoteClipboard::exitEditor() {
+	// The clipboard belongs to the note editor session: closing the editor, by any path, empties it.
+	reset();
 }
 
 bool NoteClipboard::commit(bool deleteOnly) {
@@ -413,30 +489,28 @@ bool NoteClipboard::commit(bool deleteOnly) {
 			end = std::max(end, static_cast<int64_t>(pastePos_) + entry->note.pos - originPos_ + entry->note.length);
 			bottom = std::min(bottom, pasteVisual_ + entry->visual - originVisual_);
 		}
-		for (int32_t visual = bottom; visual <= pasteVisual_; ++visual) {
-			int32_t id = kit_ ? visual : clip->getYNoteFromYDisplay(visual - clip->yScroll, currentSong);
-			auto* row = findRow(clip, id);
-			if (!row) {
+		// Existing rows only, so staging can't create a row and move the array being walked.
+		for (int32_t rowIndex = 0; rowIndex < clip->noteRows.getNumElements(); ++rowIndex) {
+			auto* row = clip->noteRows.getElement(rowIndex);
+			int32_t id = kit_ ? rowIndex : row->y;
+			int32_t visual =
+			    kit_ ? id : clip->getYVisualFromYNote(clip->getDisplayAnchorYNote(id, currentSong), currentSong);
+			if (visual < bottom || visual > pasteVisual_) {
 				continue;
 			}
-			int32_t length = stack->addNoteRow(id, row)->getLoopLength();
+			int32_t loopLength = stack->addNoteRow(id, row)->getLoopLength();
 			auto* change = stage(id);
 			if (!change) {
 				return ramError();
 			}
-			for (int32_t i = change->notes.getNumElements() - 1; i >= 0; --i) {
-				auto* note = change->notes.getElement(i);
-				int32_t remaining = noteLengthAfterPasteClear(note->pos, note->length, length, pastePos_, end);
-				if (!remaining) {
-					change->notes.deleteAtIndex(i);
-				}
-				else {
-					note->length = remaining;
-				}
-			}
+			clearPasteRange(change->notes, loopLength, pastePos_, end);
 		}
 	}
 	if (!deleteOnly) {
+		std::optional<accidentals::SpelledKey> key;
+		if (!kit_ && clip->isScaleModeClip()) {
+			key.emplace(currentSong->key);
+		}
 		for (auto* entry = entries_; entry; entry = entry->next) {
 			int32_t rowId, pos;
 			if (!destination(*entry, rowId, pos)) {
@@ -450,12 +524,21 @@ bool NoteClipboard::commit(bool deleteOnly) {
 			if (!change) {
 				return ramError();
 			}
+			if (firmly_) {
+				// An accidental landing on an in-scale pitch can sit on a row outside the cleared rectangle. canPaste()
+				// ruled out overlapping pasted notes, so this only clears what was there before.
+				int32_t loopLength = stack->addNoteRow(rowId, findRow(clip, rowId))->getLoopLength();
+				clearPasteRange(change->notes, loopLength, pos, static_cast<int64_t>(pos) + length);
+			}
 			int32_t index = change->notes.insertAtKey(pos);
 			if (index < 0) {
 				return ramError();
 			}
 			auto* note = change->notes.getElement(index);
 			*note = entry->note;
+			// Placement establishes a new anchor (the in-scale row it was pasted on); discard the source lineage.
+			note->anchorMarker =
+			    key ? accidentals::markerFor(rowId, rowId - entry->accidental, *key) : AnchorMarker::derived();
 			note->pos = pos;
 			note->length = length;
 		}
@@ -492,7 +575,6 @@ void NoteClipboard::finishEdit() {
 
 void NoteClipboard::setPasteMode(bool firmly) {
 	firmly_ = firmly;
-	placing_ = hasNotes();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
 }
 
@@ -505,9 +587,8 @@ bool NoteClipboard::paste(bool firmly) {
 		clear(); // A successful cut is consumed; it cannot delete the old sources twice.
 	}
 	else {
-		cancelPreview();
+		cancelPreview(); // The copy stays on the clipboard: press another pad to place it again.
 	}
-	placing_ = false;
 	display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_PASTED));
 	return true;
 }
@@ -517,7 +598,7 @@ bool NoteClipboard::deleteSelection() {
 	if (!selected.captureSelection() || !selected.commit(true)) {
 		return false;
 	}
-	exitEditor();
+	abandonPlacement();
 	display->displayPopup("Notes deleted");
 	return true;
 }
@@ -531,7 +612,7 @@ bool NoteClipboard::copySquare(int32_t x, int32_t y) {
 	auto* clip = getCurrentInstrumentClip();
 	char memory[MODEL_STACK_MAX_SIZE];
 	auto* stack = currentSong->setupModelStackWithCurrentClip(memory);
-	auto* rowStack = clip->getNoteRowOnScreen(y, stack);
+	auto* rowStack = AccidentalRows::noteRowForPad(x, y, stack);
 	auto* row = rowStack->getNoteRowAllowNull();
 	if (!row) {
 		return false;
@@ -611,7 +692,6 @@ bool NoteClipboard::shortcutPadAction(int32_t x, int32_t y, int32_t velocity) {
 			paste(learn);
 		}
 		cancelPreview();
-		placing_ = false;
 	}
 	else {
 		copySquare(x, y);
@@ -620,7 +700,13 @@ bool NoteClipboard::shortcutPadAction(int32_t x, int32_t y, int32_t velocity) {
 }
 
 void NoteClipboard::renderPreview(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth]) {
-	if (getCurrentUI() != &soundEditor || !soundEditor.inNoteEditor() || !canPaste()) {
+	// The preview belongs to the highlighted paste item, and shows that item's mode.
+	auto mode = highlightedPasteMode();
+	if (!mode) {
+		return;
+	}
+	firmly_ = *mode;
+	if (!canPaste()) {
 		return;
 	}
 	auto* clip = getCurrentInstrumentClip();
@@ -633,7 +719,9 @@ void NoteClipboard::renderPreview(uint32_t whichRows, RGB image[][kDisplayWidth 
 		if (!length) {
 			continue;
 		}
-		int32_t y = (kit_ ? rowId : clip->getYVisualFromYNote(rowId, currentSong)) - clip->yScroll;
+		int32_t y =
+		    (kit_ ? rowId : clip->getYVisualFromYNote(clip->getDisplayAnchorYNote(rowId, currentSong), currentSong))
+		    - clip->yScroll;
 		if (y < 0 || y >= kDisplayHeight || !(whichRows & (1u << y))) {
 			continue;
 		}

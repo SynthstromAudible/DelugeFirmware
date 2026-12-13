@@ -729,13 +729,6 @@ ActionResult SoundEditor::buttonAction(deluge::hid::Button b, bool on, bool inCa
 					return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 				}
 
-				if (inNoteEditor() && deluge::gui::noteClipboard.hasNotes()) {
-					deluge::gui::noteClipboard.clearClipboard();
-					// Buttons has already armed BACK_MENU_EXIT. Leave it running so a held
-					// Back still exits every menu after clearing, while a tap stays here.
-					return ActionResult::DEALT_WITH;
-				}
-
 				MenuItem* currentMenuItem = getCurrentMenuItem();
 
 				// Special case if we're editing a range
@@ -1431,6 +1424,9 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 		}
 
 		item->selectEncoderAction(item->isSubmenu() ? offset : scaledOffset);
+		if (inNoteEditor()) {
+			deluge::gui::noteClipboard.syncPasteItem(); // Show or hide the paste preview for the newly highlighted item
+		}
 
 		if (currentSound) {
 			if (getCurrentMenuItem()->selectEncoderActionEditsInstrument()) {

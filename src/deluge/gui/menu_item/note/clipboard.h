@@ -50,13 +50,6 @@ public:
 		}
 		return NO_NAVIGATION;
 	}
-	MenuPermission checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t whichThing,
-	                                             MultiRange** currentRange) override {
-		if (operation_ == Operation::PASTE_FIRMLY || operation_ == Operation::PASTE_GENTLY) {
-			noteClipboard.setPasteMode(operation_ == Operation::PASTE_FIRMLY);
-		}
-		return MenuItem::checkPermissionToBeginSession(modControllable, whichThing, currentRange);
-	}
 	void getColumnLabel(StringBuf& label) override {
 		if (operation_ == Operation::PASTE_FIRMLY || operation_ == Operation::PASTE_GENTLY) {
 			label.append(l10n::get(operation_ == Operation::PASTE_FIRMLY ? l10n::String::STRING_FOR_FIRMLY

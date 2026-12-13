@@ -3904,16 +3904,9 @@ void InstrumentClipView::handleNoteEditorEditPadAction(int32_t x, int32_t y, int
 		row_stack = AccidentalRows::noteRowForPad(x, y, model_stack);
 	}
 	NoteRow* row = row_stack->getNoteRowAllowNull();
-	if (on && deluge::gui::noteClipboard.hasNotes()) {
-		SquareInfo square{};
-		if (row) {
-			row->getSquareInfo(x, row_stack->getLoopLength(), square);
-		}
-		if (deluge::gui::noteClipboard.isPlacing() || !square.numNotes) {
-			deluge::gui::noteClipboard.previewAt(x, y);
-			return;
-		}
-		deluge::gui::noteClipboard.cancelPreview();
+	// On a Paste item, the grid chooses where the clipboard goes; on every other item it selects notes.
+	if (on && deluge::gui::noteClipboard.pastePadAction(x, y)) {
+		return;
 	}
 	// when pressing down, check if we're pressing on a valid note pad square
 	if (on) {
@@ -4032,11 +4025,14 @@ ActionResult InstrumentClipView::handleNoteEditorButtonAction(deluge::hid::Butto
 
 	// Route horizontal-menu item selection to the menu.
 	if (util::one_of<hid::Button>(b, {SYNTH, KIT, MIDI, CV})) {
-		return soundEditor.getCurrentMenuItem()->buttonAction(b, on, inCardRoutine);
+		ActionResult result = soundEditor.getCurrentMenuItem()->buttonAction(b, on, inCardRoutine);
+		deluge::gui::noteClipboard.syncPasteItem();
+		return result;
 	}
 	// Route page navigation to the menu without toggling clip scale or wrap edit.
 	if (b == CROSS_SCREEN_EDIT || b == SCALE_MODE) {
 		soundEditor.getCurrentMenuItem()->buttonAction(b, on, inCardRoutine);
+		deluge::gui::noteClipboard.syncPasteItem();
 		return ActionResult::DEALT_WITH;
 	}
 
@@ -8875,7 +8871,7 @@ void InstrumentClipView::moveHeldNotesHorizontally(int32_t offset, ModelStackWit
 		if (press.isBlurredSquare || !press.deleteOnScroll) {
 			return;
 		}
-		auto* rowStack = clip->getNoteRowOnScreen(press.yDisplay, modelStack);
+		auto* rowStack = accidentalRows.noteRowForPress(press, modelStack);
 		auto* row = rowStack->getNoteRowAllowNull();
 		if (!row) {
 			return;
@@ -8884,18 +8880,20 @@ void InstrumentClipView::moveHeldNotesHorizontally(int32_t offset, ModelStackWit
 		if (!note || note->pos != press.intendedPos) {
 			return;
 		}
-		regions[count++] = {press.yDisplay, note->pos, note->length, rowStack->getLoopLength()};
+		regions[count++] = {rowStack->noteRowId, note->pos, note->length, rowStack->getLoopLength()};
 	}
 	std::span<const deluge::gui::NoteMoveRegion> selected{regions.data(), static_cast<size_t>(count)};
 	int64_t displacement =
 	    deluge::gui::findNoteGridMove(selected, offset, currentSong->xZoom[NAVIGATION_CLIP], [&](auto visit) {
-		    uint32_t visitedRows = 0;
+		    std::array<int32_t, kEditPadPressBufferSize> visitedRows;
+		    size_t visitedCount = 0;
 		    for (const auto& region : selected) {
-			    if (visitedRows & (1u << region.row)) {
+			    if (std::find(visitedRows.begin(), visitedRows.begin() + visitedCount, region.row)
+			        != visitedRows.begin() + visitedCount) {
 				    continue;
 			    }
-			    visitedRows |= 1u << region.row;
-			    auto* row = clip->getNoteRowOnScreen(region.row, currentSong);
+			    visitedRows[visitedCount++] = region.row;
+			    auto* row = clip->getNoteRowFromId(region.row);
 			    for (int32_t i = 0; i < row->notes.getNumElements(); ++i) {
 				    auto* note = row->notes.getElement(i);
 				    bool moving = std::any_of(selected.begin(), selected.end(), [&](const auto& source) {
@@ -8915,7 +8913,7 @@ void InstrumentClipView::moveHeldNotesHorizontally(int32_t offset, ModelStackWit
 	// move path for MPE and undo, removing all sources before placing destinations.
 	for (auto& press : editPadPresses) {
 		if (press.isActive) {
-			auto* row = clip->getNoteRowOnScreen(press.yDisplay, currentSong);
+			auto* row = accidentalRows.noteRowForPress(press);
 			auto* note = row->notes.getElement(row->notes.search(press.intendedPos, GREATER_OR_EQUAL));
 			press.intendedLength = note->length;
 		}
@@ -8923,7 +8921,7 @@ void InstrumentClipView::moveHeldNotesHorizontally(int32_t offset, ModelStackWit
 	scrollVertical_grabNotesPressed(modelStack, clip);
 	for (auto& press : editPadPresses) {
 		if (press.isActive) {
-			auto* rowStack = clip->getNoteRowOnScreen(press.yDisplay, modelStack);
+			auto* rowStack = accidentalRows.noteRowForPress(press, modelStack);
 			press.intendedPos =
 			    deluge::gui::wrapNotePosition(press.intendedPos, displacement, rowStack->getLoopLength());
 		}
