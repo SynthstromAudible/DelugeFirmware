@@ -26,3 +26,35 @@ target_link_options(InstrumentTests PRIVATE -Wl,--gc-sections)
 set_target_properties(InstrumentTests PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME InstrumentTests COMMAND InstrumentTests)
 set_tests_properties(InstrumentTests PROPERTIES LABELS "instruments" TIMEOUT 60)
+
+# The gesture tests driven by libFuzzer (FUZZING.md): built only with DELUGE_FUZZ, as it needs clang and libFuzzer.
+if (DELUGE_FUZZ)
+  add_executable(GestureFuzzer
+    gesture_fuzzer.cpp
+    automation_editor.cpp
+    gesture_tests.cpp
+    song_files.cpp)
+  target_compile_options(GestureFuzzer PRIVATE -ffunction-sections -fdata-sections)
+  target_compile_definitions(GestureFuzzer PRIVATE RECORDED_DIR="${CMAKE_CURRENT_LIST_DIR}/recorded")
+  if (DELUGE_FUZZ_RUNTIME)
+    target_link_libraries(GestureFuzzer PRIVATE FirmwareHost ${DELUGE_FUZZ_RUNTIME} pthread)
+  else ()
+    target_link_libraries(GestureFuzzer PRIVATE FirmwareHost)
+    target_link_options(GestureFuzzer PRIVATE -fsanitize=fuzzer)
+  endif ()
+  target_link_options(GestureFuzzer PRIVATE -Wl,--gc-sections)
+  set_target_properties(GestureFuzzer PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+
+  # A parameter's automation edited straight through its model stack (FUZZING.md).
+  add_executable(ModelStackFuzzer model_stack_fuzzer.cpp automation_editor.cpp song_files.cpp)
+  target_compile_options(ModelStackFuzzer PRIVATE -ffunction-sections -fdata-sections)
+  target_compile_definitions(ModelStackFuzzer PRIVATE RECORDED_DIR="${CMAKE_CURRENT_LIST_DIR}/recorded")
+  if (DELUGE_FUZZ_RUNTIME)
+    target_link_libraries(ModelStackFuzzer PRIVATE FirmwareHost ${DELUGE_FUZZ_RUNTIME} pthread)
+  else ()
+    target_link_libraries(ModelStackFuzzer PRIVATE FirmwareHost)
+    target_link_options(ModelStackFuzzer PRIVATE -fsanitize=fuzzer)
+  endif ()
+  target_link_options(ModelStackFuzzer PRIVATE -Wl,--gc-sections)
+  set_target_properties(ModelStackFuzzer PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+endif ()

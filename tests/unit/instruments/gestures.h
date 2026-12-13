@@ -56,19 +56,21 @@ inline const Options& options() {
 // A gesture's arguments, as its line has them after its name.
 using Args = std::array<int32_t, 4>;
 
-// The random choices a gesture's arguments are made from.
+// The choices a sequence is made from: a seed's random numbers, or a fuzzer's input (fuzz/gesture_fuzzer.cpp).
 class Pick {
 public:
-	explicit Pick(std::mt19937& rng) : rng_(rng) {}
+	explicit Pick(std::mt19937& rng) : below_([&rng](uint32_t n) { return rng() % n; }) {}
+	// From a source of choices: given n, one of 0 to n - 1.
+	explicit Pick(std::function<uint32_t(uint32_t)> below) : below_(std::move(below)) {}
 	// 0 to n - 1.
-	int32_t below(int32_t n) { return static_cast<int32_t>(rng_() % static_cast<uint32_t>(n)); }
+	int32_t below(int32_t n) { return static_cast<int32_t>(below_(static_cast<uint32_t>(n))); }
 	// lowest to highest, both included.
 	int32_t between(int32_t lowest, int32_t highest) { return lowest + below(highest - lowest + 1); }
 	// -1 or 1: a detent either way.
 	int32_t direction() { return below(2) != 0 ? 1 : -1; }
 
 private:
-	std::mt19937& rng_;
+	std::function<uint32_t(uint32_t)> below_;
 };
 
 // One gesture: its name and arguments, as a line has them, how often it's chosen among the gestures which can be made,
@@ -110,6 +112,10 @@ public:
 
 	// The next gesture's line, chosen among the showing view's and those of any view.
 	std::string generate(std::mt19937& rng) {
+		Pick pick(rng);
+		return generate(pick);
+	}
+	std::string generate(Pick& pick) {
 		std::vector<const Gesture*> choices;
 		int32_t total = 0;
 		auto offer = [&](const std::vector<Gesture>& gestures) {
@@ -124,7 +130,6 @@ public:
 			offer(view->gestures);
 		}
 		offer(anywhere_);
-		Pick pick(rng);
 		if (total == 0) {
 			return "noop";
 		}
@@ -211,5 +216,11 @@ private:
 	std::vector<std::function<void(const std::string&)>> after_each_;
 	std::function<std::string()> state_;
 };
+
+// Runs one sequence: its scenario's setup and up to steps gestures, each chosen by pick, making each and its checks as
+// the gesture tests do (gesture_tests.cpp). keep_going is asked before each gesture, e.g. whether a fuzzer's input has
+// choices left. Each line made is given to record, if any: a fuzzer's input is replayed as the lines it made.
+void runSequence(Pick& pick, uint32_t steps, const std::function<bool()>& keep_going,
+                 const std::function<void(const std::string&)>& record = {});
 
 } // namespace gestures

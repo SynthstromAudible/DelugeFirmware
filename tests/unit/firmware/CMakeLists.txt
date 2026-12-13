@@ -57,6 +57,15 @@ set_source_files_properties(${firmware}/model/sync.cpp PROPERTIES COMPILE_OPTION
 target_compile_options(HostedFirmware PRIVATE -w -ffunction-sections -fdata-sections)
 target_link_libraries(HostedFirmware PRIVATE CppUTestExt argon etl::etl)
 set_target_properties(HostedFirmware PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON C_STANDARD 23)
+# The fuzzers measure which edges between the firmware's basic blocks an input reaches, and which values it compares,
+# so the firmware's code, and only it, is instrumented (../instruments/FUZZING.md).
+if(DELUGE_FUZZ)
+  target_compile_options(HostedFirmware PRIVATE -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+  # A local read before it's set is undefined, and clang, unlike the gcc the firmware is built with, uses that, e.g.
+  # dropping the null check before InstrumentClip::getNoteRowId() where noteRowId is left unset for a missing row
+  # (E380). Zeroing them keeps the fuzzers to what the firmware does on the device.
+  target_compile_options(HostedFirmware PRIVATE -ftrivial-auto-var-init=zero)
+endif()
 
 # Builds the firmware with PARAMETER_RESOLVED_VERIFY, which checks every resolved render read against the parameter's
 # layers. The parameter tests then fail if any read mismatched.
