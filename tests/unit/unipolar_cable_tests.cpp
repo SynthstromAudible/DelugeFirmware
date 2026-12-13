@@ -1,4 +1,5 @@
 #include "CppUTest/TestHarness.h"
+#include "modulation/patch/polarity.h"
 #include "modulation/patch/unipolar_cable.h"
 #include "util/fixedpoint.h"
 
@@ -161,4 +162,13 @@ TEST(UnipolarCable, remapBothRampingAddsQuarterPoints) {
 	CHECK(mid->interpolated);
 	double exact = unipolar::legacyLinearAmount(1 << 29, 0, kDefaultRange);
 	CHECK(std::abs(mid->value - exact) <= std::abs(exact) / 100);
+}
+
+TEST(UnipolarCable, polarityStrings) {
+	CHECK(stringToPolarity(polarityToFileString(Polarity::UNIPOLAR)) == Polarity::UNIPOLAR);
+	CHECK(stringToPolarity(polarityToFileString(Polarity::BIPOLAR)) == Polarity::BIPOLAR);
+	CHECK(polarityToFileString(Polarity::UNIPOLAR) == "unipolar2");
+	CHECK(stringToPolarity("unipolar") == Polarity::UNIPOLAR_LEGACY);
+	CHECK(stringToPolarity("nonsense") == Polarity::BIPOLAR);
+	CHECK(polarityToString(Polarity::UNIPOLAR) == "unipolar"); // the menu text is unchanged
 }

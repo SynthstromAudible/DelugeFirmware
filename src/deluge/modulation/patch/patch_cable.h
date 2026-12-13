@@ -19,21 +19,13 @@
 
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_descriptor.h"
+#include "modulation/patch/polarity.h"
 #include "util/fixedpoint.h"
 #include <cstdint>
 
 class Sound;
 class ParamManagerForTimeline;
 class InstrumentClip;
-
-enum class Polarity : uint8_t {
-	UNIPOLAR = 0,
-	BIPOLAR = 1,
-};
-
-Polarity stringToPolarity(std::string_view string);
-std::string_view polarityToString(Polarity polarity);
-std::string_view polarityToStringShort(const Polarity polarity);
 
 class PatchCable {
 public:
@@ -50,7 +42,7 @@ public:
 	int32_t toPolarity(int32_t value) {
 		// aftertouch is stored unipolar, all others are stored bipolar
 		if (from == PatchSource::AFTERTOUCH) {
-			if (polarity == Polarity::UNIPOLAR) {
+			if (polarity != Polarity::BIPOLAR) {
 				return value;
 			}
 			return (value - (std::numeric_limits<int32_t>::max() / 2)) * 2; // Convert from unipolar to bipolar

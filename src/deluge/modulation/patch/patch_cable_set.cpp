@@ -842,7 +842,8 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 				if (!strcmp(tagName, "source")) {
 					source = stringToSource(reader.readTagOrAttributeValue());
 					if (source == PatchSource::AFTERTOUCH) {
-						polarity = Polarity::UNIPOLAR;
+						// Before polarity was saved (1.3), aftertouch always behaved like a (legacy) unipolar cable
+						polarity = Polarity::UNIPOLAR_LEGACY;
 					}
 				}
 				else if (!strcmp(tagName, "destination")) {
@@ -1007,7 +1008,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.writeAttribute("destination",
 		                      params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
 		                                               patchCables[c].destinationParamDescriptor.getJustTheParam()));
-		writer.writeAttribute("polarity", polarityToString(patchCables[c].polarity).data());
+		writer.writeAttribute("polarity", polarityToFileString(patchCables[c].polarity).data());
 		writer.insertCommaIfNeeded();
 		writer.write("\n");
 		writer.printIndents();
@@ -1030,7 +1031,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 
 				writer.writeOpeningTagBeginning("patchCable", true);
 				writer.writeAttribute("source", sourceToString(patchCables[d].from));
-				writer.writeAttribute("polarity", polarityToString(patchCables[d].polarity).data());
+				writer.writeAttribute("polarity", polarityToFileString(patchCables[d].polarity).data());
 				writer.insertCommaIfNeeded();
 				writer.write("\n");
 				writer.printIndents();
