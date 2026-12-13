@@ -4,6 +4,7 @@
 #include "CppUTest/TestPlugin.h"
 #include "CppUTest/TestResult.h"
 #include "gui/ui/menus.h"
+#include "gui/ui/qwerty_ui.h"
 #include "mocks/memory.h"
 #include "processing/engines/audio_engine.h"
 #include <cstdio>
@@ -31,8 +32,10 @@ public:
 		}
 		decltype(AudioEngine::sounds)().swap(AudioEngine::sounds);
 		// The patch cable menu keeps its list of cables' names once it has shown them, cleared but not freed as the
-		// sound editor exits (SoundEditor::exitCompletely()): release it too.
+		// sound editor exits (SoundEditor::exitCompletely()), and the rename screens keep the last text typed until
+		// the next is begun (QwertyUI::enteredText): release them too.
 		decltype(deluge::gui::patchCablesMenu.options)().swap(deluge::gui::patchCablesMenu.options);
+		deluge::gui::QwertyUI::enteredText.clear();
 		parameter_test::resetAllocator();
 		size_t after = parameter_test::liveAllocations();
 		result.countCheck();

@@ -6,8 +6,8 @@ firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way t
 failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
 device.
 
-The tests cover the automation editor, the clip view, the arranger and the menus opened over them (the sound editor
-and what it opens, e.g. renaming a drum) now. The engine knows no view, so other views
+The tests cover the automation editor, the clip view, the arranger, the session view (rows and grid) and the menus
+opened over them (the sound editor and what it opens, e.g. renaming a drum) now. The engine knows no view, so other views
 (the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
 creating and deleting clips) are added as gestures, views and scenarios without changing it ("Extending").
 
@@ -91,8 +91,11 @@ A scenario builds the world a sequence starts from and adds the gestures and che
 - **`arranger ZOOM SYNTH KIT AUDIO`**: the arranger, `ZOOM` ticks a column, with an instance of each output's clip
   starting at the column `SYNTH`, `KIT` or `AUDIO`, or none for -1. Its pads make, delete, resize, drag and clone
   instances, insert and delete time, scroll, zoom, mute and audition; the song button moves between the arranger, the
-  session and the clip view; playback plays the arrangement. It checks each output's instances run in order up the
-  arrangement without overlapping, each at least a tick long and of a clip of the song's on that output.
+  session and the clip view; playback plays the arrangement. In the session view, in either layout, its pads launch,
+  select, copy and make clips, alone or with another held, a held clip is deleted with save, and its encoders scroll
+  and change the layout. It checks each output's instances run in order up the arrangement without overlapping, each
+  at least a tick long and of a clip of the song's on that output, and that each of the song's clips is in its lists
+  once, on one of its outputs, the current clip among them.
 
 ### Time between gestures
 
@@ -189,6 +192,9 @@ shrunk sequence until one is written.
 | 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip in the clip view, after an audition pad pressed while recording during playback | Not known | Lead, not yet investigated: synth, MIDI and CV clips. Shrunk (old line format): `setup 9 36 1 0 0`, `record`, `length -1`, `undo`, `redo`, `double`, `playOrStop`, `double`, `knobOnHeld 5 4 0 11`, `knob 0 0`, `advance 67091`, `toggleClipView`, `cvAudition 4`, `double` |
 | 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT, in the clip view or the automation editor, opens the drum's menu on the kit's parameters and no sound; its master menu then calls a null sound | Every build: E411 entering MASTER, with horizontal menus on (confirmed on the device) | Fixed: SELECT sets it from AFFECT ENTIRE (`SoundEditor::potentiallySetupKitAffectEntire()`; `InstrumentInputTests.ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` and `...InTheAutomationEditor...`) |
 | 9 | E411: undo or redo of an arranger edit from the arranger's automation editor goes to the current clip's view (`ActionLogger::revertAction()` takes it as leaving a clip's automation view) with the automation view still set for the arranger; the clip button then opens it on the song's parameters under a sound's menu | Every build in the tests; not reproduced on the device, where undo does go to the clip's view but the clip button and SELECT don't freeze | Open, also on main; no test yet. The tests' route there differs from the device's somewhere still to be found. Shrunk: `setup arranger 12 13 6 3`, `arTime -1`, `toggleClipView`, `undo`, `cvShortcut 9 7`, `toggleClipView`, `mTurn -3` |
+| 10 | Segfault: the clip button in the arranger after the clip last entered is deleted: a clip instance cloned (shift and its pad), then deleted (its first pad), leaves no current clip, and the automation view reads it (`AutomationView::buttonAction()`) | Not reproduced on the device, where the clip button there opens the automation editor; reads near address 0 on the device | Open, also on main; no test yet. Shrunk: `setup arranger 12 0 8 0`, `arClone 2 5`, `arTap 0 5`, `toggleClipView` |
+| 11 | E411, E410, or a crash: a gold knob turned after a clip selected in the session grid is deleted (hold its pad, save): the gold knobs still edit the deleted clip's parameters (`SessionView::removeClip()` leaves `View::activeModControllableModelStack` on it), a use after free | Every build in the tests; not reproduced on the device, where the gold knobs turn off once the clip is deleted | Open, also on main; no test yet. The tests' delete differs from the device's somewhere still to be found. Shrunk: `setup arranger 96 7 14 8`, `song`, `svLayout -1`, `svTap 0 1`, `svDelete 0 1`, `svKnob 1 1` |
+| 12 | Segfault: a pad pressed in an audio clip's view reads the current clip as an instrument clip (`SoundEditor::shouldEditKitAffectEntire()` reads `affectEntire` before checking for a kit) | None seen; reads near address 0 on the device | Fixed with finding 8: `shouldEditKitAffectEntire()` reads `affectEntire` only for a kit |
 
 CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
 
@@ -198,10 +204,14 @@ CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
   clip view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
   leak check at each test's end counts memory left allocated.
 - **Undo changes the view.** Read the root UI, never remember it.
+- **The firmware waits for input** in a few places (`yield()`), e.g. the grid for a new clip's type: a gesture makes
+  its presses through `inOrder()`, which gives those after a wait while it waits, and back if the wait goes on, as
+  the device's scheduler handles input meanwhile.
 - **What's opened over a view** (a menu, the rename screen) takes the pads and buttons: a view's gestures are made
   only while nothing is over it, and the scenarios back out of anything open before taking their world down.
 - **Kept, not leaked.** What the firmware makes once and keeps (the DX7 engine) is made at start-up, and what it keeps
-  but clears (the patch cable menu's list) is released by the leak check, so neither counts as a test's leak.
+  but clears or replaces (the patch cable menu's list, the rename screens' text) is released by the leak check, so
+  none counts as a test's leak.
 - **`printf`** binds to the firmware's own, which doesn't link (`putchar_`): use `snprintf` and `std::fputs`.
 - **Names.** `ClipView` and other firmware class names are taken: a helper of that name is ambiguous.
 - **Gold knob modes.** The synth's default mode is LPF, a per-voice parameter: with a note held, a turn locks it on the

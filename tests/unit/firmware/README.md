@@ -31,8 +31,10 @@ such as macOS. CTest runs both binaries with the other tests.
   the CV outputs' DAC and the output pins are given. The timers don't run, so the scheduler's clock and the timers'
   registers read 0. With no codec, no audio recorder is made, which the firmware takes as no memory for one; with no
   USB host, nothing records its tracks. The allocator's entries the firmware calls directly (`allocMaxSpeed()`,
-  `allocLowSpeed()`) go to the stand-in allocator. Anything else fails the test which calls it, naming the function
-  (`unbuilt.h`).
+  `allocLowSpeed()`) go to the stand-in allocator. Where the firmware waits for input (`yield()`), the scheduler
+  would go on handling the pads and buttons: the stand-in gives the input the test queued
+  (`firmware_host::giveWhileWaiting()`) until the wait ends, and fails the test if there's none. Anything else fails
+  the test which calls it, naming the function (`unbuilt.h`).
 - **Start-up.** Each runner first sets what the firmware's start-up sets before anything runs
   (`firmware_host::startAsTheFirmwareDoes()`): each parameter's range and neutral value, which the patcher renders
   from (`functionsInit()`), a device's settings as blank flash leaves them (`FlashStorage::resetSettings()`), and the
