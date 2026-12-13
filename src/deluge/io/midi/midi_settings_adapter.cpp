@@ -24,8 +24,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace project = deluge::project;
 
@@ -42,24 +45,29 @@ project::MidiBinding followBinding(uint8_t cc, project::ParamTarget param, proje
 	                            .extras = {}};
 }
 
-/// Binds each CC's param of @p table in @p follow, the first CC of a param only; the rest go to @p extras.
-void addFollowTable(project::MidiMappings& follow, std::vector<ExtraFollowCc>& extras,
-                    std::span<const std::optional<project::ParamTarget>> table, project::ParamScope scope) {
-	for (size_t cc = 0; cc < table.size(); cc++) {
-		if (!table[cc]) {
-			continue;
-		}
-		const project::ParamBindingTarget target{.param = *table[cc], .scope = scope};
-		const bool bound = std::ranges::any_of(follow.bindings, [&target](const project::MidiBinding& b) {
-			return b.target == project::BindingTarget{target};
-		});
-		if (bound) {
-			extras.push_back(ExtraFollowCc{.target = target, .cc = static_cast<uint8_t>(cc)});
-		}
-		else {
-			follow.bindings.push_back(followBinding(static_cast<uint8_t>(cc), target.param, scope));
+/// One CC of a follow table: the param it follows and its key.
+struct Followed {
+	uint64_t key;
+	uint8_t cc;
+	project::ParamBindingTarget target;
+};
+
+/// Every CC of @p sound then @p global that follows a param, in CC order.
+std::vector<Followed> followedOf(std::span<const std::optional<project::ParamTarget>> sound,
+                                 std::span<const std::optional<project::ParamTarget>> global) {
+	std::vector<Followed> out;
+	out.reserve(sound.size() + global.size());
+	for (const auto [table, scope] :
+	     {std::pair{sound, project::ParamScope::Sound}, std::pair{global, project::ParamScope::Global}}) {
+		for (size_t cc = 0; cc < table.size(); cc++) {
+			if (table[cc]) {
+				const project::ParamBindingTarget target{.param = *table[cc], .scope = scope};
+				out.push_back(
+				    Followed{.key = project::target_key(target), .cc = static_cast<uint8_t>(cc), .target = target});
+			}
 		}
 	}
+	return out;
 }
 
 } // namespace
@@ -101,13 +109,34 @@ AdaptedSettings adaptEngineSettings(std::span<const LearnedMIDI> commands, const
 		std::ranges::find(out.library, name, &project::NamedMappings::name)->mappings.bindings.push_back(binding);
 	}
 
+	// a param's first CC binds it; the tables' later CCs for it go to extra_follow_ccs
+	const std::vector<Followed> followed = followedOf(follow.ccToSoundTarget, follow.ccToGlobalTarget);
+	std::vector<uint64_t> held;
+	held.reserve(followed.size());
 	project::MidiMappings follow_map;
-	addFollowTable(follow_map, out.extra_follow_ccs, follow.ccToSoundTarget, project::ParamScope::Sound);
-	addFollowTable(follow_map, out.extra_follow_ccs, follow.ccToGlobalTarget, project::ParamScope::Global);
+	follow_map.bindings.reserve(followed.size() + factoryFollowMappings().bindings.size());
+	std::vector<size_t> order(followed.size());
+	std::iota(order.begin(), order.end(), size_t{0});
+	std::ranges::stable_sort(order, {}, [&followed](size_t i) { return followed[i].key; });
+	std::vector<bool> first(followed.size(), false);
+	for (size_t i = 0; i < order.size(); i++) {
+		if (i == 0 || followed[order[i]].key != followed[order[i - 1]].key) {
+			first[order[i]] = true;
+			held.push_back(followed[order[i]].key);
+		}
+	}
+	for (size_t i = 0; i < followed.size(); i++) {
+		if (first[i]) {
+			follow_map.bindings.push_back(
+			    followBinding(followed[i].cc, followed[i].target.param, followed[i].target.scope));
+		}
+		else {
+			out.extra_follow_ccs.push_back(ExtraFollowCc{.target = followed[i].target, .cc = followed[i].cc});
+		}
+	}
+	// every factory param the tables no longer name is unbound, so the factory map does not bring it back
 	for (const project::MidiBinding& factory : factoryFollowMappings().bindings) {
-		const bool held = std::ranges::any_of(
-		    follow_map.bindings, [&factory](const project::MidiBinding& b) { return b.target == factory.target; });
-		if (!held) {
+		if (!std::ranges::binary_search(held, project::target_key(factory.target))) {
 			follow_map.bindings.push_back(
 			    project::MidiBinding{.control = std::nullopt, .target = factory.target, .extras = {}});
 		}

@@ -66,6 +66,11 @@ struct ResolvedTarget {
 	bool operator==(const ResolvedTarget&) const = default;
 };
 
+/// @brief A number that identifies @p target: equal for equal targets, different for different ones.
+/// @param target The target.
+/// @return Its key: a command's kind and number, or a param's scope, space and id.
+[[nodiscard]] uint64_t target_key(const BindingTarget& target);
+
 /// @brief Resolves every target any layer names.
 /// @param input The library and the stacks.
 /// @return One entry per target, in the order first seen scanning the factory map, then the default stack's maps
