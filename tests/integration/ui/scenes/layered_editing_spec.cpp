@@ -734,6 +734,32 @@ describe layered_editing("Layered editing", ${
 			spec::make_current(nullptr);
 		});
 
+		// A run through zero removes the route and makes it again at its source's default polarity: undoing the run
+		// puts back the route the step began with, its polarity too
+		it("undoing a run of turns through zero restores the route's polarity", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip* clip = loaded.clips[0];
+			const project::ParamAddress route = route_of(loaded, clip);
+			const auto fallback = static_cast<CablePolarity>(PatchCable::getDefaultPolarity(kSource));
+			const CablePolarity opposite =
+			    fallback == CablePolarity::Bipolar ? CablePolarity::Unipolar : CablePolarity::Bipolar;
+			expect(patch(song, loaded.owner, clip, kSource, kResonance, k, opposite)).to_be_true();
+			end_step();
+			expect(set(song, route, 0)).to_equal(Error::NONE);
+			expect(set(song, route, 2 * k)).to_equal(Error::NONE);
+			end_step();
+			expect(undo()).to_be_true();
+			expect(std::pair{route_polarity(song, loaded, clip), clip_value_of(song, route)})
+			    .to_equal(std::pair{std::optional<uint8_t>{static_cast<uint8_t>(opposite)},
+			                        std::optional<int64_t>{k}});
+			spec::make_current(nullptr);
+		});
+
 		it("two turns in one step undo to the first's value", _ {
 			Loaded loaded = fixture();
 			expect(loaded.clips.size()).to_equal(std::size_t{1});

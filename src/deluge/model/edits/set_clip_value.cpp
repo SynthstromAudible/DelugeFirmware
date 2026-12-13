@@ -79,6 +79,13 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		present_before = index.has_value();
 		if (present_before) {
 			polarity_before = cables[*index].polarity;
+			// An undo puts back the polarity the route had: a run through zero made it again at its source's default
+			if (is_offset_ && polarity_ && *polarity_ != *polarity_before) {
+				if (!cables::set_polarity(song, set, *index, static_cast<synth::CablePolarity>(*polarity_))) {
+					return std::unexpected(Error::UNSPECIFIED);
+				}
+				follow_cables(song, set);
+			}
 		}
 		else if (removes_route_) {
 			// Gone already: its undo has nothing to put back
