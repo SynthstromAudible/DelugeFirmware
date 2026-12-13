@@ -4,6 +4,7 @@
 ///        zoom and scroll tried; the squares equal `getSquareInfo`'s; the rows, screen and drum names read as the clip.
 
 #include "support/clip_note_rig.h"
+#include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -40,6 +41,9 @@
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;
+namespace icl = deluge::ui::test::instrument_clip_ledger;
+namespace diff = deluge::ui::test::differential;
+using icl::add_varied_notes;
 namespace bind = deluge::ui::scenes::bind;
 namespace widgets = deluge::ui::widgets::grid;
 namespace project = deluge::project;
@@ -90,33 +94,6 @@ std::vector<widgets::NoteCell> note_cells(const project::NoteRowAddress& row, co
 		               .non_default_params = c.non_default});
 	}
 	return out;
-}
-
-/// @brief Notes on @p clip's lowest row that exercise each way a column is decided: one starting inside a square, one
-///        whose tail runs over several, one past the window's start, one wrapping round the loop's end, and two in one
-///        square.
-void add_varied_notes(InstrumentClip& clip) {
-	if (clip.noteRows.empty()) {
-		return;
-	}
-	const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-	const int32_t loop = clip.loopLength();
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
-	NoteRow& row = clip.noteRows[0];
-	ModelStackWithNoteRow* with_row = stack->addNoteRow(clip.getNoteRowId(&row, 0), &row);
-	const auto add = [&](int32_t pos, int32_t length, int32_t velocity, int32_t fill) {
-		if (pos < 0 || pos >= loop) {
-			return;
-		}
-		(void)row.attemptNoteAdd(pos, length, velocity, project::kProbabilityValueCount, project::Iterance{}, fill,
-		                         with_row);
-	};
-	add(zoom + zoom / 3, zoom, 90, std::to_underlying(project::FillMode::OFF));
-	add(5 * zoom, 4 * zoom, 30, std::to_underlying(project::FillMode::FILL));
-	add(12 * zoom + zoom / 4, zoom / 4, 120, std::to_underlying(project::FillMode::NOT_FILL));
-	add(12 * zoom + zoom / 2, zoom / 4, 50, std::to_underlying(project::FillMode::OFF));
-	add(loop - zoom / 2, 2 * zoom, 70, std::to_underlying(project::FillMode::OFF));
 }
 
 /// @brief The main pads the port's facts paint differently from the legacy view's own image, at the song's current
@@ -307,51 +284,17 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 		expect(facts().row_live_pos(row).has_value()).to_equal(false, "stopped");
 	});
 
-	it("draws the transition image as the legacy view draws its pads, sidebar and off-screen rows", _ {
-		for (const auto& [kind, y_scroll] : {std::pair{ic::SongKind::SYNTH, -1}, std::pair{ic::SongKind::KIT, -1},
-		                                     std::pair{ic::SongKind::KIT_SIXTEEN_ROWS, 4},
-		                                     std::pair{ic::SongKind::SCALE_ACCIDENTALS, -1}}) {
-			ne::Rig rig{ne::SongKind::SYNTH};
-			ic::configure(rig, kind, false);
-			ic::LegacySide legacy{rig};
-			legacy.enter();
-			InstrumentClip& clip = current_clip();
-			add_varied_notes(clip);
-			if (y_scroll >= 0) {
-				clip.yScroll = y_scroll;
+	it("draws the transition image as legacy's frozen one: its pads, sidebar and off-screen rows", _ {
+		for (const icl::TransitionCase& tc : icl::kTransitionCases) {
+			const std::optional<std::vector<diff::Frame>> want = icl::frozen(icl::transition_file_name(tc.name));
+			expect(want.has_value()).to_be_true(std::string{tc.name} + " is frozen");
+			if (!want) {
+				continue;
 			}
-			auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
-			bind::Ports ports = deluge::gui::shell_host::host_ports();
-			scene.set_ports(&ports);
-			scene.reset();
-			scene.open(address_of(clip), &currentSong->project);
-			const auto image = scene.transition_image(address_of(clip), true, true);
-			scene.reset();
-			scene.set_ports(nullptr);
-			for (auto& row : PadLEDs::imageStore) {
-				std::ranges::fill(row, RGB{});
-			}
-			instrumentClipView.recalculateColours();
-			(void)instrumentClipView.renderMainPads(0xFFFFFFFF, &PadLEDs::imageStore[1], &PadLEDs::occupancyMaskStore[1],
-			                                        false);
-			(void)instrumentClipView.renderSidebar(0xFFFFFFFF, &PadLEDs::imageStore[1],
-			                                       &PadLEDs::occupancyMaskStore[1]);
-			instrumentClipView.fillOffScreenImageStores();
-			int32_t mismatches = 0;
-			std::string first;
-			for (size_t y = 0; y < image.size(); ++y) {
-				for (size_t x = 0; x < image[y].size(); ++x) {
-					const RGB want = PadLEDs::imageStore[y][x];
-					const RGB got = image[y][x];
-					if (want.r != got.r || want.g != got.g || want.b != got.b) {
-						if (mismatches++ == 0) {
-							first = std::format("row {} col {}: legacy {},{},{} scene {},{},{}", y, x, want.r, want.g,
-							                    want.b, got.r, got.g, got.b);
-						}
-					}
-				}
-			}
-			expect(mismatches).to_equal(0, std::format("song {}: first at {}", static_cast<int32_t>(kind), first));
+			expect(want->size()).to_equal(size_t{1}, std::string{tc.name} + " is one frame");
+			icl::with_transition_case(tc, [&](InstrumentClip& clip) {
+				expect(icl::scene_transition_text(clip)).to_equal(want->front().model, tc.name);
+			});
 		}
 	});
 

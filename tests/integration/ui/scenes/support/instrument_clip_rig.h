@@ -210,10 +210,11 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 }
 
 /// @brief The model both sides of a compared case are read on, from the live song: the note-editing state
-///        (`note_edit::ui_digest`), the clip view's state and the notes the case added. The repaint digest and the LEDs
-///        are legacy's own mechanisms and stay out.
+///        (`note_edit::ui_digest`), the clip view's state, the undo log's depth and the notes the case added. The
+///        repaint digest and the LEDs are legacy's own mechanisms and stay out.
 [[nodiscard]] inline std::string compared_digest(const std::vector<NoteKey>& start) {
-	return ne::ui_digest() + " | " + view_digest() + "\n" + note_log(start, clip_notes());
+	return ne::ui_digest() + " | " + view_digest() + std::format(" undo={}", ne::undo_steps()) + "\n"
+	       + note_log(start, clip_notes());
 }
 
 /// @brief `compared_digest` with the global controls' SAVE and LOAD holds, @p learn's learn, the scene's SESSION
@@ -624,20 +625,5 @@ private:
 	RunPopups& popups_;
 	std::vector<NoteKey> start_;
 };
-
-/// @brief Play @p c into @p side alone, as `differential::run` plays its legacy side, and answer whether every
-///        frame was read: each holds a model.
-[[nodiscard]] inline bool plays_into(diff::Side& side, const diff::Case& c) {
-	side.enter();
-	uint32_t at = diff::kFirstFrameMs;
-	bool read = !side.frame(at).model.empty();
-	for (const diff::Step& step : c.steps) {
-		at += 1;
-		side.feed(step, at);
-		at += step.wait_ms;
-		read = !side.frame(at).model.empty() && read;
-	}
-	return read;
-}
 
 } // namespace deluge::ui::test::instrument_clip
