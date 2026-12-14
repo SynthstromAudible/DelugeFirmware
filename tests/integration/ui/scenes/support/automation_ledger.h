@@ -1798,6 +1798,140 @@ constexpr std::string_view kRow300RegionStopped =
     "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
     "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)";
 
+/// @brief #5459's pad selection kept through a horizontal turn and shown on the rings.
+constexpr std::string_view kSelectionKept5459 =
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kLayeredEditorStopped, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kLayeredEditorStoppedThen5459 =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit the "
+    "clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kLayeredEditorRegionStopped, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kLayeredEditorRegionStoppedThen5459 =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad "
+    "held edit the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, "
+    "setValueFromControl); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the lane "
+    "automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kHeldPlayingEditorFollowed, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kHeldPlayingEditorFollowedThen5459 =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then #5425 (upstream-pr/5425 fc11877e8: 7b9b75b53): with no position selected a control shows the value "
+    "playing only while the lane's clip plays its automation, else the clip value a turn edits, an unautomated "
+    "lane its value (ParamCollection::getValueToShow, getValueForFollow); a param chosen from a menu shows it too "
+    "(AutomationView::displayAutomation)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kHeldPlayingEditor, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kHeldPlayingEditorThen5459 =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kCvRangeGrab, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kCvRangeGrabThen5459 =
+    "fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; "
+    "emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kHeldPlaying, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kHeldPlayingThen5459 =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kHeldRingsStopped, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kHeldRingsStoppedThen5459 =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of "
+    "a held pad and a held range on main b6d9dafcd show, stopped and playing"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
+/// @brief kStoppedShowsClipValue, then #5459's selection kept through a turn (kSelectionKept5459).
+constexpr std::string_view kStoppedShowsClipValueThen5459 =
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
     ProbedRun{"clear_lane arrangement (stopped)", kRegionKeepsClipValueStopped},
@@ -1826,9 +1960,9 @@ constexpr std::array kProbedRuns{
     ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditorStopped},
     ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditorStopped},
     ProbedRun{"menu_view_gold_turns_are_the_editors (playing)", kLayeredEditor},
-    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditorStopped},
+    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditorStoppedThen5459},
     ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditorStopped},
-    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegionStopped},
+    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegionStoppedThen5459},
     ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditingRegionStopped},
     ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingEditorAndPinsRegionStopped},
     ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditorStopped},
@@ -1837,12 +1971,12 @@ constexpr std::array kProbedRuns{
     ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_then_knobs cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_then_knobs_interp_off cv (stopped)", kCvRangeGrab},
-    ProbedRun{"range_then_scroll cv (stopped)", kCvRangeGrab},
+    ProbedRun{"range_then_scroll cv (stopped)", kCvRangeGrabThen5459},
     ProbedRun{"pad_selection_mode cv (stopped)", kCvRangeGrab},
     ProbedRun{"cv_lane_range_value_line (stopped)", kCvRangeGrab},
     ProbedRun{"walk cv seed 5 (stopped)", kCvRangeGrab},
     ProbedRun{"range_gold_turns_show_both_ends (stopped)", kHeldRingsStopped},
-    ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRingsStopped},
+    ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRingsStoppedThen5459},
     ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRingsLayeredRegionStoppedFollowed},
     ProbedRun{"menu_view_timer_puts_the_rings_back (playing)", kHeldRings},
     ProbedRun{"bipolar_write arrangement (playing)", kHeldPlaying},
@@ -1956,7 +2090,7 @@ constexpr std::array kProbedRuns{
     ProbedRun{"pad_selection_mode cv (playing)", kHeldPlaying},
     ProbedRun{"pad_selection_mode midi (playing)", kHeldPlaying},
     ProbedRun{"pad_selection_mode synth (playing)", kHeldPlaying},
-    ProbedRun{"pad_selection_shows_the_column_and_range (playing)", kHeldPlaying},
+    ProbedRun{"pad_selection_shows_the_column_and_range (playing)", kHeldPlayingThen5459},
     ProbedRun{"range_gold_turns_show_both_ends (playing)", kHeldPlaying},
     ProbedRun{"range_held_through_select arrangement (playing)", kHeldPlaying},
     ProbedRun{"range_held_through_select audio (playing)", kHeldPlaying},
@@ -1980,13 +2114,13 @@ constexpr std::array kProbedRuns{
     ProbedRun{"range_then_knobs kit_row (playing)", kHeldPlaying},
     ProbedRun{"range_then_knobs midi (playing)", kHeldPlaying},
     ProbedRun{"range_then_knobs synth (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll arrangement (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll audio (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll cv (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll kit_entire (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll kit_row (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll midi (playing)", kHeldPlaying},
-    ProbedRun{"range_then_scroll synth (playing)", kHeldPlaying},
+    ProbedRun{"range_then_scroll arrangement (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll audio (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll cv (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll kit_entire (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll kit_row (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll midi (playing)", kHeldPlayingThen5459},
+    ProbedRun{"range_then_scroll synth (playing)", kHeldPlayingThen5459},
     ProbedRun{"range_write arrangement (playing)", kHeldPlaying},
     ProbedRun{"range_write audio (playing)", kHeldPlaying},
     ProbedRun{"range_write cv (playing)", kHeldPlaying},
@@ -2049,10 +2183,10 @@ constexpr std::array kProbedRuns{
     ProbedRun{"undo_reentry kit_row (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry midi (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry synth (playing)", kHeldPlaying},
-    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditorFollowed},
+    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditorFollowedThen5459},
     ProbedRun{"walk audio seed 6 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk cv seed 5 (playing)", kHeldPlaying},
-    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditor},
+    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditorThen5459},
     ProbedRun{"walk kit_row seed 2 (playing)", kHeldPlaying},
     ProbedRun{"walk midi seed 4 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayeredEditor},
@@ -2137,12 +2271,12 @@ constexpr std::array kProbedRuns{
     ProbedRun{"range_then_knobs kit_row (stopped)", kStoppedShowsClipValue},
     ProbedRun{"range_then_knobs midi (stopped)", kStoppedShowsClipValue},
     ProbedRun{"range_then_knobs synth (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll arrangement (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll audio (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll kit_entire (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll kit_row (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll midi (stopped)", kStoppedShowsClipValue},
-    ProbedRun{"range_then_scroll synth (stopped)", kStoppedShowsClipValue},
+    ProbedRun{"range_then_scroll arrangement (stopped)", kStoppedShowsClipValueThen5459},
+    ProbedRun{"range_then_scroll audio (stopped)", kStoppedShowsClipValueThen5459},
+    ProbedRun{"range_then_scroll kit_entire (stopped)", kStoppedShowsClipValueThen5459},
+    ProbedRun{"range_then_scroll kit_row (stopped)", kStoppedShowsClipValueThen5459},
+    ProbedRun{"range_then_scroll midi (stopped)", kStoppedShowsClipValueThen5459},
+    ProbedRun{"range_then_scroll synth (stopped)", kStoppedShowsClipValueThen5459},
     ProbedRun{"range_write arrangement (stopped)", kStoppedShowsClipValue},
     ProbedRun{"range_write audio (stopped)", kStoppedShowsClipValue},
     ProbedRun{"range_write_interp_off arrangement (stopped)", kStoppedShowsClipValue},

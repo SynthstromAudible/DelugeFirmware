@@ -125,8 +125,9 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
 	else if (!held || !held_screen_ || held_screen_->address != *address) {
 		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
-		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so the knobs'
-		// value replaces a range's two ends. Stopped with no position selected that value is the clip value
+		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate; a range in
+		// pad selection keeps each end on its own ring (#5459's `displaySelectedAutomation`), an undo included. Stopped
+		// with no position selected that value is the clip value
 		// (`displayed_knob`, #5425's 79a4fd966), so a return from the clip view shows what a turn edits. A held press's
 		// own gesture draws its screen straight instead, and leaves the rings as it set them. Under a menu its screen
 		// does not draw; the automation timer moves the rings there.

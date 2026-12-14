@@ -214,6 +214,19 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
 		return;
 	}
+	// A range in pad selection shows each end on its own ring (#5459's displaySelectedAutomation)
+	if (const Range* range = std::get_if<Range>(&editor->selection); range != nullptr && pad_selection_mode_) {
+		const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+		if (lane && lane->effective_length > 0 && column_in_lane(range->second.x, *lane) && ports_ != nullptr
+		    && ports_->automation_selection != nullptr) {
+			const std::optional<int32_t> left = f->knob_at(editor->address, timeline_.pos_from_square(range->first.x));
+			const std::optional<int32_t> right = f->knob_at(editor->address, range_end(*range, lane->effective_length));
+			if (left && right) {
+				ports_->automation_selection->show_knobs(editor->address, *left, *right, false);
+				return;
+			}
+		}
+	}
 	if (const std::optional<int32_t> knob = displayed_knob(editor->address)) {
 		show_knobs(editor->address, *knob, false);
 	}
@@ -376,8 +389,12 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			editor->selection = std::monostate{};
 		}
 		else if (pad_selection_mode_ && range != nullptr && !range->from_hold && tap) {
-			// A tap in pad selection selects its own column in place of the range.
+			// A tap in pad selection selects its own column in place of the range, shown from its middle as a column
+			// selected alone is (#5459)
 			editor->selection = Column{.x = x, .y = y};
+			if (lane) {
+				point_knobs_at(address, column_middle(x, lane->effective_length));
+			}
 		}
 		// The hold over with the song stopped: the rings back on the knobs' value, as `main` shows it again.
 		const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
@@ -706,14 +723,58 @@ Result AutomationScene::clear_button(bool on) {
 }
 
 Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
-	ParamEditor* editor = param_editor();
-	if (editor == nullptr) {
+	if (param_editor() == nullptr) {
 		return handled();
 	}
-	// A turn ends a range; pad selection keeps its first column.
-	if (const Range* range = std::get_if<Range>(&editor->selection)) {
-		editor->selection = pad_selection_mode_ ? PadSelection{range->first} : PadSelection{std::monostate{}};
+	const int32_t scroll = timeline_.x_scroll;
+	const uint32_t zoom = timeline_.x_zoom;
+	Result r = editor_horizontal_turn(offset, ctx);
+	keep_selection_after_turn(scroll != timeline_.x_scroll || zoom != timeline_.x_zoom);
+	return r;
+}
+
+void AutomationScene::keep_selection_after_turn(bool moved_steps) {
+	ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	if (editor == nullptr || f == nullptr) {
+		return;
 	}
+	const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+	if (const Range* range = std::get_if<Range>(&editor->selection)) {
+		if (moved_steps || !lane || !column_in_lane(range->second.x, *lane)) {
+			editor->selection = pad_selection_mode_ ? PadSelection{range->first} : PadSelection{std::monostate{}};
+		}
+	}
+	if (auto* column = std::get_if<Column>(&editor->selection);
+	    column != nullptr && lane && !column_in_lane(column->x, *lane)) {
+		column->x = 0;
+	}
+	const services::NoteEditSession* s = session();
+	if (s == nullptr || s->count() == 0) {
+		show_selection();
+	}
+}
+
+void AutomationScene::show_selection() {
+	const ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	if (editor == nullptr || f == nullptr || !pad_selection_mode_) {
+		return;
+	}
+	const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+	if (!lane) {
+		return;
+	}
+	if (const Range* range = std::get_if<Range>(&editor->selection)) {
+		point_knobs_at_range(editor->address, *lane, *range, range->first.x);
+	}
+	else if (const Column* column = std::get_if<Column>(&editor->selection)) {
+		point_knobs_at(editor->address, column_middle(column->x, lane->effective_length));
+	}
+}
+
+Result AutomationScene::editor_horizontal_turn(int8_t offset, const UiContext& ctx) {
+	ParamEditor* editor = param_editor();
 	const services::NoteEditSession* s = session();
 	const bool pressed = s != nullptr && s->count() != 0;
 	const bool no_mode = !pressed && !x_holding_ && (s == nullptr || !s->auditioning());

@@ -317,8 +317,19 @@ private:
 	void end_save_load_hold();
 	/// @brief BACK with the horizontal encoder held: the lane cleared, or every lane from the overview.
 	shell::Result clear_button(bool on);
-	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll.
+	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll;
+	///        then the pad selection kept or ended, and shown again (`keep_selection_after_turn`).
 	shell::Result editor_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The turn `editor_horizontal` makes, the selection left as it was.
+	shell::Result editor_horizontal_turn(int8_t offset, const shell::UiContext& ctx);
+	/// @brief After a horizontal turn (#5459's `updatePadSelectionAfterHorizontalTurn` and `...AfterShift`): a range
+	///        lasts unless the turn @p moved_steps (scrolled or zoomed) or left its right end past the lane's end, pad
+	///        selection then keeping its first column; a column past the end goes back to column 0; and, no pad held,
+	///        the selection shown again (`show_selection`).
+	void keep_selection_after_turn(bool moved_steps);
+	/// @brief Pad selection's selection shown on the rings and pointed at by the knobs: a range's ends each on its own
+	///        ring, a column's value from its middle.
+	void show_selection();
 	/// @brief A horizontal turn on an editor's timeline: the zoom with the horizontal encoder held, else the scroll
 	///        with nothing held, its position shown.
 	shell::Result timeline_horizontal(int8_t offset, const shell::UiContext& ctx);
