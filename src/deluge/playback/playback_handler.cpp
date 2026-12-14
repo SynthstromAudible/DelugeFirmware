@@ -3384,8 +3384,7 @@ public:
 		const MidiBindings& bindings = midiBindings();
 		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
 		for (size_t c = 0; c < commands.size(); c++) {
-			commands[c] =
-			    bindings.commandAnswers(static_cast<GlobalCommand>(c), from_.device(), channel, control.number);
+			commands[c] = bindings.commandAnswers(static_cast<GlobalCommand>(c), from_.device(), control);
 		}
 		// Every hit is collected before any acts: a clip toggle can delete clips (a pending overdub) or reach a write
 		// that rebuilds the index.

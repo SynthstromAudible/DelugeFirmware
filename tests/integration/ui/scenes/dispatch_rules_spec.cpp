@@ -276,18 +276,42 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(followed.lpfKnob()).to_equal(0, "the followed LPF");
 	});
 
-	it("rule: a note command learned on an MPE zone never fires; a CC command learned on it does", _ {
+	it("rule: a command answers the raw channel and its zone, for notes, CCs and PCs", _ {
 		World world;
 		Commands commands;
 		Differentiation differentiation{true};
 		MpeZone zone{deviceA(), 4};
 		Commands::learn(GlobalMIDICommand::FILL, &deviceA(), kLowerZone, kNote);
 		noteOn(deviceA(), 0, kNote);
+		expect(fill()).to_equal(true, "fill, by a note on the zone's master");
+		noteOff(deviceA(), 0, kNote);
+		expect(fill()).to_equal(false, "fill released by the master's note-off");
 		noteOn(deviceA(), 1, kNote);
-		expect(fill()).to_equal(false, "fill, by a note on the zone's master or a member");
+		expect(fill()).to_equal(true, "fill, by a note on a member");
+		noteOff(deviceA(), 1, kNote);
 		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kLowerZone + kCcOffset, kCc);
 		cc(deviceA(), 0, kCc, 127);
 		expect(shift()).to_equal(true, "shift, by a CC on the zone's master");
+	});
+
+	it("rule: a CC command learned on a plain channel still fires after the channel becomes a zone's master", _ {
+		World world;
+		Commands commands;
+		Differentiation differentiation{true};
+		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), 0 + kCcOffset, kCc);
+		MpeZone zone{deviceA(), 4};
+		cc(deviceA(), 0, kCc, 127);
+		expect(shift()).to_equal(true, "shift, by the CC on the now-master channel");
+	});
+
+	it("rule: transpose learned on a zone takes a member's notes", _ {
+		World world;
+		Commands commands;
+		Differentiation differentiation{true};
+		MpeZone zone{deviceA(), 4};
+		Commands::learn(GlobalMIDICommand::TRANSPOSE, &deviceA(), kLowerZone, kNoNumber);
+		noteOn(deviceA(), 1, kNote);
+		expect(static_cast<bool>(world.song->hasBeenTransposed)).to_equal(true, "transposed by the member's note-on");
 	});
 
 	it("rule: a CC at 0 is a release: a momentary command lets go, a command with no release lets the CC through", _ {

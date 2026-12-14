@@ -65,6 +65,19 @@ bool controlAnswers(const project::MidiControl& control, int32_t channel, int32_
 	return project::answers(control, legacy_channel, static_cast<uint8_t>(note));
 }
 
+/// What the legacy channel encoding adds to a channel or zone for a control of @p kind.
+int32_t kindOffset(deluge::control::ControlKind kind) {
+	switch (kind) {
+	case deluge::control::ControlKind::Cc:
+		return IS_A_CC;
+	case deluge::control::ControlKind::ProgramChange:
+		return IS_A_PC;
+	case deluge::control::ControlKind::Note:
+	default:
+		return 0;
+	}
+}
+
 } // namespace
 
 MidiBindings::MidiBindings() {
@@ -154,22 +167,27 @@ void MidiBindings::rebuild() {
 	}
 }
 
-bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::midi::Device& from, int32_t channel,
-                                  int32_t note) const {
+bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::midi::Device& from,
+                                  const deluge::control::Control& control) const {
 	const project::ResolvedTarget& target = commands_[std::to_underlying(command)];
 	// The first device, in device order, that binds the command and applies (every device when not differentiating,
 	// else one whose cable hears `from`) gives the control: control_in_force() over the applying devices, without
 	// listing them on the message path.
-	const std::optional<project::MidiControl>* control = &target.fallback;
+	const std::optional<project::MidiControl>* bound_control = &target.fallback;
 	for (const project::DeviceControl& bound : target.devices) {
 		const AdaptedDevice& device = devices_[bound.device];
 		if (!MIDIDeviceManager::differentiatingInputsByDevice
 		    || deluge::midi::matches_input(device.cable, device.any_port, from)) {
-			control = &bound.control;
+			bound_control = &bound.control;
 			break;
 		}
 	}
-	return control->has_value() && controlAnswers(**control, channel, note);
+	if (!bound_control->has_value()) {
+		return false;
+	}
+	const int32_t offset = kindOffset(control.kind);
+	return controlAnswers(**bound_control, control.channel + offset, control.number)
+	       || (control.zone && controlAnswers(**bound_control, *control.zone + offset, control.number));
 }
 
 deluge::ui::controls::FollowTables MidiBindings::followTables() const {
