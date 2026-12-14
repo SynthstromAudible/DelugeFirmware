@@ -2289,6 +2289,21 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::gui::ui::note_edit::audition_release(0);
 	});
 
+	it("silences a sounding audition as it ends them, as main's reassess does", _ {
+		RootUIGuard root_guard;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
+		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
+		root_input::open();
+		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::gui::ui::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
+		deluge::gui::ui::note_edit::set_row_velocity(0, uint8_t{100});
+		instrumentClipCancelAllAuditioning();
+		expect(deluge::gui::ui::note_edit::row_auditioned(0)).to_equal(false);
+		expect(deluge::gui::ui::note_edit::row_velocity(0)).to_equal(std::optional<uint8_t>{});
+		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
+	});
+
 	it("leaves an audition alone as the clip rename opens on an audio clip", _ {
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
