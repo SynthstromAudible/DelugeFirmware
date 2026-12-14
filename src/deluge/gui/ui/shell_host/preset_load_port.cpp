@@ -2,7 +2,7 @@
 /// @brief The host's `PresetLoad`: the preset load browser's loads, through `instrumentLoad` and the browse session.
 ///        See `ui/scenes/bind/ports/preset_load.h`.
 
-#include "gui/ui/row_colours.h"
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -12,7 +12,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -100,7 +99,7 @@ public:
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
 		if (deluge::gui::rootShowsAuditionPads()) {
-			deluge::gui::ui::refresh_legacy_row_colours();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 	}
@@ -146,9 +145,9 @@ public:
 	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
 	[[nodiscard]] bool root_shows_audition() const override { return deluge::gui::rootShowsAuditionPads(); }
 	void audition(uint8_t y, int32_t velocity) override {
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, y, velocity);
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, velocity);
 	}
-	void vertical(int32_t offset) override { (void)instrumentClipView.verticalEncoderAction(offset); }
+	void vertical(int32_t offset) override { (void)instrumentClipRootView().verticalEncoderAction(offset); }
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
 		// `LoadInstrumentPresetUI::renderSidebar`: over the keyboard, the clip view's sidebar.
 		if (getRootUI() != &keyboardScreen) {
@@ -227,7 +226,7 @@ void HostPresetLoad::committed(Error error) {
 	}
 	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 	}
 	ended(LoadEnd::Committed, error);
 }

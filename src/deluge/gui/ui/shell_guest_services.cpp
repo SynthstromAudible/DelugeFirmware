@@ -18,6 +18,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "processing/stem_export/stem_export.h"
 
 #include "board_config.h"
@@ -40,7 +41,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -360,7 +360,10 @@ bool noteWithinCurrentRange(int32_t untransposed) {
 	if (std::ssize(source.ranges) <= 1 || ctx.range_index >= std::ssize(source.ranges)) {
 		return false;
 	}
-	return source.getRange(untransposed + sound->getTranspose()) == source.ranges.getElement(ctx.range_index);
+	// `getRangeIndex`, not `getRange`: this runs for every visible pad on each redraw, and `getRange` also moves the
+	// source's `defaultRangeI`, which the picker opens on.
+	return source.ranges.getElement(source.getRangeIndex(untransposed + sound->getTranspose()))
+	       == source.ranges.getElement(ctx.range_index);
 }
 
 void changeRangeForNote(int32_t note) {

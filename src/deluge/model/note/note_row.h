@@ -51,7 +51,6 @@ class Action;
 class NoteRow;
 class NoteRowVector;
 class Sound;
-class TimelineView;
 
 namespace deluge::serialization {
 class Value;
@@ -158,9 +157,6 @@ public:
 	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
 	///         scale change's undo knows a row by, across the row leaving its clip and coming back.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
-	void renderRow(TimelineView* editorScreen, RGB, RGB, RGB, RGB* image, uint8_t[], bool, uint32_t,
-	               bool allowNoteTails, int32_t imageWidth, int32_t xScroll, uint32_t xZoom, int32_t xStart = 0,
-	               int32_t xEnd = kDisplayWidth, bool drawRepeats = false);
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
 	                              Note* note = nullptr);

@@ -64,8 +64,8 @@ void readSoundMenuValueAgain();
 void mpeZonesPotentiallyUpdated();
 
 /// @brief Whether the guest is current with the sample browser, the sample marker editor or the drum rename as its
-///        input top (`drumSelectionFrozenBy`): the UIs under which `InstrumentClipView::setSelectedDrum` keeps the
-///        kit's selection.
+///        input top (`drumSelectionFrozenBy`): the UIs under which a drum selection (`shell_host::select_drum`)
+///        keeps the kit's selection.
 bool drumSelectionFrozen();
 
 /// @brief Whether the menu is frontmost on the note-range picker.

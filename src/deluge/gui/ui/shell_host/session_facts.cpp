@@ -6,7 +6,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"

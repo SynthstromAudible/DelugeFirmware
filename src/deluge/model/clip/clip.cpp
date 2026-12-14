@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
@@ -691,21 +690,6 @@ void Clip::expectEvent() {
 	playbackHandler.expectEvent();
 }
 
-// Returns false if can't because in card routine
-// occupancyMask can be NULL
-bool Clip::renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen, int32_t xScroll,
-                             uint32_t xZoom, RGB* image, uint8_t occupancyMask[], bool addUndefinedArea,
-                             int32_t noteRowIndexStart, int32_t noteRowIndexEnd, int32_t xStart, int32_t xEnd,
-                             bool allowBlur, bool drawRepeats) {
-
-	std::fill(&image[xStart], &image[xStart] + (xEnd - xStart), gui::colours::black);
-	if (occupancyMask) {
-		memset(&occupancyMask[xStart], 0, (xEnd - xStart));
-	}
-
-	return true;
-}
-
 void Clip::writeToFile(Serializer& writer, Song* song) {
 
 	char const* xmlTag = getXMLTag();
@@ -885,37 +869,6 @@ void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldL
 				repeatCount += extraLengthsDone;
 			}
 			expectEvent();
-		}
-	}
-}
-
-// occupancyMask now optional
-void Clip::drawUndefinedArea(int32_t xScroll, uint32_t xZoom, int32_t lengthToDisplay, RGB* rowImage,
-                             uint8_t occupancyMask[], int32_t imageWidth, TimelineView* timelineView,
-                             bool tripletsOnHere) {
-	// If the visible pane extends beyond the end of the Clip, draw it as grey
-	int32_t greyStart = timelineView->getSquareFromPos(lengthToDisplay - 1, nullptr, xScroll, xZoom) + 1;
-
-	if (greyStart < 0) {
-		greyStart = 0; // This actually happened in a song of Marek's, due to another bug, but best to check for this
-	}
-
-	if (greyStart < imageWidth) {
-		std::fill(rowImage + greyStart, rowImage + greyStart + (imageWidth - greyStart), deluge::gui::colours::grey);
-		if (occupancyMask) {
-			memset(occupancyMask + greyStart, 64, imageWidth - greyStart);
-		}
-	}
-
-	if (tripletsOnHere && timelineView->supportsTriplets()) {
-		for (int32_t xDisplay = 0; xDisplay < imageWidth; xDisplay++) {
-			if (!timelineView->isSquareDefined(xDisplay, xScroll, xZoom)) {
-				rowImage[xDisplay] = deluge::gui::colours::grey;
-
-				if (occupancyMask) {
-					occupancyMask[xDisplay] = 64;
-				}
-			}
 		}
 	}
 }

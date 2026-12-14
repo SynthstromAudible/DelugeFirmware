@@ -65,6 +65,14 @@ public:
 	///                 construction.
 	void set_services(Services services) { services_ = services; }
 
+	/// @brief Offer a button the root scene declined, after a UI over it handed the button down, to
+	///        `View::buttonAction`'s arms (`GlobalControls::handed_down_button`).
+	/// main's root views answer a handed-down button through their own `buttonAction`, which ends in
+	/// `View::buttonAction` (`origin/main:src/deluge/gui/views/view.cpp`); the recorder's SYNC_SCALING release with
+	/// fill mode on is one (its fill arm turns fill mode off).
+	/// @return Whether an arm took it.
+	bool offer_view_arms(const UiEvent& event, const UiContext& ctx);
+
 	/// @brief Route one event through the full chain: top scene -> `mod_knobs` ->
 	///        `global_controls` -> `midi_learn` -> drop.
 	///
@@ -87,8 +95,8 @@ public:
 	/// (`SoundEditor`; `ArrangerView`, `origin/main:src/deluge/gui/views/arranger_view.h`;
 	/// main's automation view, `origin/main:src/deluge/gui/views/automation_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`,
-	/// `origin/main:src/deluge/gui/views/session_view.h`; `InstrumentClipView`, `gui/views/instrument_clip_view.h`) and
-	/// two override the second
+	/// `origin/main:src/deluge/gui/views/session_view.h`; `InstrumentClipView`,
+	/// `origin/main:src/deluge/gui/views/instrument_clip_view.h`) and two override the second
 	/// (`SessionView`, `origin/main:src/deluge/gui/views/session_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`).
 	///
@@ -101,7 +109,7 @@ public:
 	/// (`hid/buttons.cpp`), after the scene's own `buttonAction` call, and what it runs there is
 	/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- main's `UI::modEncoderButtonAction`
 	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view` (`gui/ui/ui.cpp`'s calls
-	/// `root_knobs::push` instead), overridden by five UIs (`gui/views/instrument_clip_view.h`,
+	/// `root_knobs::push` instead), overridden by five UIs (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
 	/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
 	/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
 	/// `origin/main:src/deluge/gui/views/automation_view.h`). Every `Result` along the way is `apply()`d at once,

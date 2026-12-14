@@ -22,7 +22,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/sound_target.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_engine_setting.h"
@@ -375,7 +375,9 @@ DELUGE_STUB_FN(stub_sampleHolderSetAudioFile, "_ZN12SampleHolder12setAudioFileEP
 
 DELUGE_STUB_FN(stub_instrumentClipAssignDrums,
                "_ZN14InstrumentClip21assignDrumsToNoteRowsEP29ModelStackWithTimelineCounterbi")
-DELUGE_STUB_FN(stub_refreshLegacyRowColours, "_ZN6deluge3gui2ui26refresh_legacy_row_coloursEv")
+// A slice's new rows raise the row-colour notice; no drain runs here.
+DELUGE_STUB_RET(stub_notifyDirty, "_ZN6deluge4base6notify5dirtyEv", void*, nullptr)
+DELUGE_STUB_FN(stub_notifyDirtySetRaise, "_ZN6deluge4base6notify8DirtySet5raiseENS1_5DirtyE")
 // ~Sound gives its delay's tapes back, ends the song's stutter if its chain plays it, and destroys its chain, whose mod
 // FX and granular free their blocks.
 DELUGE_STUB_FN(stub_releaseDelayMemory, "_ZN6deluge5model18releaseDelayMemoryERNS_7effects5DelayE")

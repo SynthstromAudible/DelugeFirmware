@@ -29,6 +29,8 @@ InstrumentClipScene& instrument_clip_scene() {
 void InstrumentClipScene::set_ports(const bind::Ports* ports) {
 	ports_ = ports;
 	clip_controls_.set_ports(ports);
+	// Opened before the ports were wired (the boot's blank song): the clip's navigation is read now.
+	adopt_navigation();
 }
 
 void InstrumentClipScene::reset() {
@@ -43,6 +45,10 @@ void InstrumentClipScene::reset() {
 void InstrumentClipScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
 	clip_ = model != nullptr ? clip : std::nullopt;
 	model_ = model;
+	// The clip name's scrollers start over, as main's `displayOutputName` sets them up on each opening.
+	name_scroll_ = {};
+	info_scroll_ = {};
+	shown_name_.clear();
 	adopt_navigation();
 }
 
@@ -101,6 +107,8 @@ void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) 
 }
 
 shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	// An event's clock is newer than the last tick's when the scene sat idle, and a blink it starts runs from it
+	now_ms_ = ctx.now_ms;
 	const shell::Result r = handle_input(event, ctx);
 	// What the services after the scene read of its mode, the event having been taken
 	publish_mode(ctx);
@@ -199,14 +207,24 @@ shell::Result InstrumentClipScene::pad_input(const shell::UiEvent& event, const 
 		return note_row_editor_pad(event, ctx);
 	}
 	shell::Result r;
+	// A sidebar pad's release under the note editor (the press began before the menu opened, so this scene has it) is
+	// the menu's, as `SoundEditor::padAction` has every sidebar pad: it leaves the editor, and the audition goes on.
+	if (const services::NoteEditSession* s = session(); s != nullptr && s->owner() == services::NoteSurface::MENU_NOTE
+	                                                    && event.x >= kMainColumns && event.velocity == 0) {
+		r.handled = true;
+		(void)r.actions.push_back(
+		    shell::Action{.kind = shell::Action::Kind::Remove, .pop_to = shell::SceneKind::FirstApp});
+		return r;
+	}
 	// The rows sliding to their scale-mode places take no edit pad and no sidebar press, as legacy's pad modes
 	// exclude it; an audition's release still ends it
 	if ((event.x < kMainColumns || (event.x <= kAuditionColumn && event.velocity != 0)) && collapsing(ctx.now_ms)) {
 		r.handled = true;
 		return r;
 	}
-	// Quantize takes no edit pad and no mute pad, as legacy's pad modes exclude it
-	if (quantize_.running() && event.x <= kMuteColumn) {
+	// Quantize takes no mute pad; its main pads reach the shortcut checks (a held audition's velocity shortcut) and
+	// then no edit, as main's pad modes exclude it
+	if (quantize_.running() && event.x == kMuteColumn) {
 		r.handled = true;
 		return r;
 	}
@@ -389,7 +407,9 @@ void InstrumentClipScene::render_oled(shell::SurfaceRole role, widgets::oled::Ol
 	if (role != shell::SurfaceRole::Main) {
 		return;
 	}
-	if (const std::optional<views::oled::ClipNameScreen> name = present_name()) {
+	const std::optional<views::oled::ClipNameScreen> name = present_name();
+	shown_name_ = name_key(name);
+	if (name) {
 		views::oled::clip_name_screen(frame, *name, name_scroll_, info_scroll_);
 	}
 }
@@ -397,6 +417,12 @@ void InstrumentClipScene::render_oled(shell::SurfaceRole role, widgets::oled::Ol
 void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Keyboard),
 	                widgets::core::LedState{.kind = widgets::core::LedState::Kind::Off, .period_ms = 0, .until_ms = 0});
+	// The song button held from rest lights its LED for the hold
+	if (state_.session_held) {
+		(void)frame.set(
+		    static_cast<widgets::core::LedId>(ButtonId::Session),
+		    widgets::core::LedState{.kind = widgets::core::LedState::Kind::On, .period_ms = 0, .until_ms = 0});
+	}
 	const bind::KeyboardFacts* facts = ports_ != nullptr ? ports_->keyboard : nullptr;
 	if (const std::optional<bind::KeyboardClip> clip = facts != nullptr ? facts->current() : std::nullopt) {
 		clip_controls_.leds(frame, *clip);

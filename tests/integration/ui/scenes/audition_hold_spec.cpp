@@ -86,16 +86,16 @@ describe audition_hold("model/instrument live_note's audition holds", $ {
 	it("is held by the clip grid's audition pad on a kit row and let go with it", _ {
 		ne::Rig rig{ne::SongKind::KIT};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const cn::Rows rows = cn::rows_of(cn::SongKind::KIT);
 		Drum* const drum = drum_on(rows.r1);
 		expect(drum).not_().to_equal(static_cast<Drum*>(nullptr), "a drum on the row");
 		expect(live_note::auditioned(*drum)).to_equal(false, "before the press");
-		feed(legacy, cn::Steps{}.down(kAudition, rows.r1).wait(100), at);
+		feed(live, cn::Steps{}.down(kAudition, rows.r1).wait(100), at);
 		expect(live_note::auditioned(*drum)).to_equal(true, "while held");
-		feed(legacy, cn::Steps{}.up(kAudition, rows.r1), at);
+		feed(live, cn::Steps{}.up(kAudition, rows.r1), at);
 		expect(live_note::auditioned(*drum)).to_equal(false, "after the release");
 	});
 });

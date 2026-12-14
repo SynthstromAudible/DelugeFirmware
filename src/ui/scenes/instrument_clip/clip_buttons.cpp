@@ -61,7 +61,10 @@ bool InstrumentClipScene::mode_button(ButtonId b, bool on, const UiContext& ctx)
 	// The clip screens' own arms, as legacy's view falls through to `InstrumentClipMinder`
 	const bind::KeyboardFacts* facts = ports_->keyboard;
 	const std::optional<bind::KeyboardClip> keyboard_clip = facts != nullptr ? facts->current() : std::nullopt;
-	return keyboard_clip.has_value() && clip_controls_.button(b, on, ctx, *keyboard_clip, idle);
+	// A MIDI CC being chosen is a UI mode of legacy's, so these arms wait for it to end
+	const bind::ClipScreen* const clip_screen = ports_->clip_screen;
+	const bool choosing_cc = clip_screen != nullptr && clip_screen->selecting_midi_cc();
+	return keyboard_clip.has_value() && clip_controls_.button(b, on, ctx, *keyboard_clip, idle && !choosing_cc);
 }
 
 bool InstrumentClipScene::preset_select(int8_t offset, const UiContext& ctx) {
@@ -107,6 +110,12 @@ void InstrumentClipScene::session_button(bool on, const UiContext& ctx) {
 bool InstrumentClipScene::select_opens_editor(project::ClipAddress clip) {
 	const services::NoteEditSession* s = session();
 	if (s == nullptr || ports_->clip_commands == nullptr || state_.x_mode || state_.session_held) {
+		return false;
+	}
+	// Only the notes' or the audition's own mode is on: `main` tests the mode for equality, so a quantize turn running
+	// over held auditions, a kit row dragged or a held SCALE leaves SELECT to the clip screen's arm.
+	if (quantize_.running() || state_.dragging_kit_row || state_.new_kit_row.has_value()
+	    || state_.scale_pressed_ms.has_value()) {
 		return false;
 	}
 	// Notes held alone: the note editor; one or more rows auditioned alone: the note-row editor, which refuses more

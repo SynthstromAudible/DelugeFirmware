@@ -43,7 +43,6 @@
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms

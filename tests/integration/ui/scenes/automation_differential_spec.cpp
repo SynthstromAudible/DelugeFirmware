@@ -22,7 +22,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip_writes.h"

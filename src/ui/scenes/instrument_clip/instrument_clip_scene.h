@@ -28,6 +28,7 @@
 #include "ui/widgets/grid/rows.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/scroll_text.h"
 
 #include <array>
 #include <bitset>
@@ -35,6 +36,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;
@@ -90,7 +92,10 @@ public:
 	/// @}
 	void set_ports(const bind::Ports* ports);
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
-	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
+	void set_controls(services::GlobalControls* controls) {
+		controls_ = controls;
+		clip_controls_.set_controls(controls);
+	}
 	/// @brief Every hold of the scene's own ends (the session's presses and auditions are the session's).
 	void reset();
 	/// @brief A scroll or zoom slide running, or asked for.
@@ -113,6 +118,12 @@ public:
 	///        sounds and records at the press).
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
+	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where the clip's `renderOLED` draws the output's
+	///        name afresh and sets its side scrollers up again: they start over, their pause timed from the render.
+	/// @param now_ms The render's time.
+	/// @return Whether the display changed: a label went back to its start, or the name or the clip's line is not
+	///         what was last drawn (a preset load renames the output without a frame of its own).
+	bool whole_screen_rendered(uint32_t now_ms);
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	/// @brief A transition's image of the clip, as the pads slide it: row 0 the clip's rows below the screen, rows 1
 	///        to 8 the screen, row 9 those above; in each the main columns, then the mute and audition columns.
@@ -121,11 +132,14 @@ public:
 	///        square and none of the scene's holds or overlays. A draw: the scene's state is as it was after it.
 	/// @param sidebar Draw the mute and audition columns; else they are black.
 	/// @param off_screen Draw the rows just off the screen; else they are black.
-	[[nodiscard]] TransitionImage transition_image(project::ClipAddress clip, bool sidebar, bool off_screen);
+	/// @param undefined_area Draw the columns past the clip's loop as the view draws them; else they are black.
+	[[nodiscard]] TransitionImage transition_image(project::ClipAddress clip, bool sidebar, bool off_screen,
+	                                               bool undefined_area = false);
 	/// @brief `transition_image`, read through @p ports from @p model whatever the scene was opened on (or none): the
 	///        transition frames of a clip the scene does not host. The scene's ports and model are as they were after.
 	[[nodiscard]] TransitionImage transition_image_on(const bind::Ports& ports, const project::Song& model,
-	                                                  project::ClipAddress clip, bool sidebar, bool off_screen);
+	                                                  project::ClipAddress clip, bool sidebar, bool off_screen,
+	                                                  bool undefined_area = false);
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
@@ -151,6 +165,8 @@ public:
 	[[nodiscard]] views::grid::ClipSidebar present_sidebar(const widgets::grid::GridFrame& frame) const;
 	/// @brief The resting screen: the clip's output's kind and name.
 	[[nodiscard]] std::optional<views::oled::ClipNameScreen> present_name() const;
+	/// @brief @p name's type, name and clip line, one after another, each ended by a newline; empty without one.
+	[[nodiscard]] static std::string name_key(const std::optional<views::oled::ClipNameScreen>& name);
 	/// @}
 
 private:
@@ -226,6 +242,10 @@ private:
 	[[nodiscard]] bool editable_row_at(uint8_t y) const;
 	/// @brief The selected row blinks.
 	void blink_selected_row();
+	/// @brief The vertical encoder pressed with two kit rows auditioned: the lowest row held but the selected one moved
+	///        onto the selected row's place, the auditions ended.
+	/// @return Whether a row moved.
+	[[nodiscard]] bool reorder_auditioned_kit_rows();
 	/// @brief Every edit press ended without deleting, as a scale change or a closing note editor ends them.
 	void end_all_presses();
 	/// @return Whether the remembered notes pulse: the note editor is open with nothing held and a note remembered.
@@ -285,6 +305,9 @@ private:
 	bool creator_pad(uint8_t y, bool on, const shell::UiContext& ctx);
 	/// @return Whether the button was the drum creator's, or an auditioned kit row's instrument button.
 	bool kit_row_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
+	/// @return Whether SAVE was taken by an audition alone: a kit's sound-drum row opens its save browser, ending the
+	///         auditions; every other press is taken and does nothing.
+	bool audition_save(bool on, const shell::UiContext& ctx);
 	bool creator_button(bind::DrumCreator& creator, project::ClipAddress clip, NewKitRow made, shell::ButtonId button,
 	                    bool on, const shell::UiContext& ctx);
 	bool audition_kit_button(bind::DrumCreator& creator, project::ClipAddress clip, shell::ButtonId button, bool on,
@@ -393,7 +416,7 @@ private:
 	services::GlobalControls* controls_ = nullptr;
 	/// The clip's tick square as of the last draw, `widgets::grid::kNoTickSquare` for none.
 	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
-	/// ms: the last tick's clock, which `next_timer` measures from.
+	/// ms: the last tick's or event's clock, which `next_timer` measures from and a blink starts from.
 	uint32_t now_ms_ = 0;
 	/// The note editor's remembered notes pulsing (legacy's `SELECTED_NOTE_PULSE` timer): how far each square has
 	/// blended toward its row's blur colour, out of 65536, and which way it is going.
@@ -409,6 +432,8 @@ private:
 	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	widgets::core::ScrollText name_scroll_{};
 	widgets::core::ScrollText info_scroll_{};
+	/// The type, name and clip line last drawn, one after another, each ended by a newline.
+	std::string shown_name_;
 };
 
 InstrumentClipScene& instrument_clip_scene();

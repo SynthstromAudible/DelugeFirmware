@@ -1409,6 +1409,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		currentUIMode = UI_MODE_NONE;
+		setRootUILowLevel(&instrumentClipRootView());
+		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		expect(spec::open_shortcut_over(&instrumentClipRootView(), r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();

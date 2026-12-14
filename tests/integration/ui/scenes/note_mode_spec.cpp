@@ -46,6 +46,7 @@
 #include "ui/shell/scene.h"
 
 #include "support/global_guest_menu.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -70,6 +71,7 @@ using deluge::ui::shell::SceneKind;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace button = deluge::hid::button;
 namespace guest = deluge::gui::ui;
+namespace root_input = deluge::ui::test::root_input;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::menu_context_at;
 using deluge::ui::scenes::spec::open_menu_on_global_guest_at;
@@ -381,9 +383,11 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
 		fx.clip->affectEntire = false;
+		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 
 		const std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		root_input::tick();
 		expect(result.has_value()).to_be_true();
 		if (result.has_value()) {
 			expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -398,9 +402,11 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
 		fx.clip->affectEntire = false;
+		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
 		std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		root_input::tick();
 		expect(result.has_value()).to_be_true();
 		if (result.has_value()) {
 			expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -408,6 +414,7 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		expect(fx.clip->affectEntire).to_be_true();
 
 		result = guest::forwardNoteButton(button::AFFECT_ENTIRE, false);
+		root_input::tick();
 		expect(result.has_value()).to_be_true();
 		if (result.has_value()) {
 			expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -415,6 +422,7 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		expect(fx.clip->affectEntire).to_be_true();
 
 		result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		root_input::tick();
 		expect(result.has_value()).to_be_true();
 		if (result.has_value()) {
 			expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -427,9 +435,11 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		fx.clip->affectEntire = false;
+		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
 		const std::optional<ActionResult> result = guest::forwardNoteButton(button::AFFECT_ENTIRE, true);
+		root_input::tick();
 		expect(result.has_value()).to_be_true();
 		if (result.has_value()) {
 			expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -444,11 +454,14 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
+			root_input::open(); // the scene holds the clip the handlers act on
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
 			for (deluge::hid::Button b : {button::CROSS_SCREEN_EDIT, button::SCALE_MODE, button::CLIP_VIEW,
 			                              button::LOAD, button::TAP_TEMPO, button::TRIPLETS, button::RECORD,
 			                              button::Y_ENC, button::TEMPO_ENC}) {
 				const std::optional<ActionResult> result = guest::forwardNoteButton(b, true);
+				root_input::tick();
+				root_input::tick();
 				expect(result.has_value()).to_be_true();
 				if (result.has_value()) {
 					expect(*result).to_equal(ActionResult::DEALT_WITH);
@@ -464,9 +477,11 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
 		fx.clip->affectEntire = false;
+		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
 		expect(shellHostUI.buttonAction(button::AFFECT_ENTIRE, true)).to_equal(ActionResult::DEALT_WITH);
+		root_input::tick();
 		expect(fx.clip->affectEntire).to_be_true();
 	});
 });

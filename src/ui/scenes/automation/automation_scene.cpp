@@ -512,6 +512,12 @@ void AutomationScene::on_resume() {
 	// Back over the view, as `main`'s focus coming back (`focusRegained` → `blinkShortcuts`, every blink flag cleared
 	// first): the selected param's shortcut blinks afresh, the note editor's row blinks afresh, on, the toggles'
 	// shortcuts flash at once, and the mod LEDs are set again.
+	// An instrument clip's view comes back through `InstrumentClipMinder::focusRegained`, which draws its screen
+	// afresh, so no press's straight-drawn value stays; an audio clip's or the arrangement's draws nothing.
+	if (context_.kind == ContextKind::InstrumentClip) {
+		held_screen_.reset();
+		press_screen_.reset();
+	}
 	row_blink_.stop();
 	restart_blink();
 	stop_toggle_blinks();

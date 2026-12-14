@@ -95,6 +95,7 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 	    .type_text = project::track_kind_name(project::TrackKind::AUDIO, mode),
 	    .name = text.name,
 	    .info = std::string_view{text.info.data(), text.info_len},
+	    .still = transport() != nullptr && transport()->clocks_active(),
 	};
 }
 

@@ -8,7 +8,8 @@ code, not from the count.
 
 import concurrent.futures
 import importlib.util
-import sys
+import os
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +28,8 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
 POOLS = ("scenes",)
 # Specs at once; each is its own harness process.
 SPEC_JOBS = 4
+# One spec's whole run, at the most.
+SPEC_TIMEOUT_S = 600
 
 
 def _load(path: str, name: str):
@@ -36,13 +39,41 @@ def _load(path: str, name: str):
     return module
 
 
+def _profile_file(out: Path, pool: str, run: str) -> str:
+    # %c writes as the counters count (the harness ends with a bare exit_group); %8m merges every process into a pool
+    # of files, where %p would let a process whose pid was reused overwrite an earlier one's profile.
+    return str(out / "profraw" / pool / run / "cov-%c%8m.profraw")
+
+
+def _run_spec(
+    binary: Path, out: Path, pool: str, spec_id: str, cards: dict[str, str], card: str
+) -> bool:
+    env = dict(
+        os.environ,
+        GOLDEN_SCENARIO="scenes_spec",
+        SCENES_SPEC=spec_id,
+        SCENES_SPEC_CARD=cards.get(spec_id, card),
+        LLVM_PROFILE_FILE=_profile_file(out, pool, spec_id.replace("/", "_")),
+    )
+    log = out / "logs" / f"{spec_id.replace('/', '_')}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        r = subprocess.run(
+            [str(binary)], cwd=ROOT, env=env, capture_output=True, text=True, errors="replace",
+            timeout=SPEC_TIMEOUT_S, check=False,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired:
+        log.write_text("timeout\n")
+        return False
+    log.write_text(
+        f"exit {r.returncode}\n--- stdout\n{r.stdout}\n--- stderr\n{r.stderr}"
+    )
+    return r.returncode == 0 and "SCENES-SPEC-RESULT failures=0" in r.stdout
+
+
 def run(binary: Path, out: Path) -> int:
     for old in (out / "profraw").rglob("*.profraw"):
         old.unlink()
-    sys.path.insert(0, str(ROOT / "scripts/tasks"))
-    clip = _load(
-        "scripts/tasks/coverage_profiles/instrument_clip.py", "instrument_clip_profile"
-    )
     checks = _load("tests/integration/checks/scenes_spec.py", "scenes_spec_check")
     cards = checks._cards(ROOT)
     ids = sorted(checks._spec_files(ROOT))
@@ -51,7 +82,7 @@ def run(binary: Path, out: Path) -> int:
             pool.map(
                 lambda spec_id: (
                     spec_id,
-                    clip._run_spec(
+                    _run_spec(
                         binary, out, "scenes", spec_id, cards, checks.FIXTURE_CARD
                     ),
                 ),

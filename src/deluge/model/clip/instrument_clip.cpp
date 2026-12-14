@@ -1760,65 +1760,6 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	return true;
 }
 
-// Lock rendering before calling this!
-bool InstrumentClip::renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen,
-                                       int32_t xScroll, uint32_t xZoom, RGB* image, uint8_t occupancyMask[],
-                                       bool addUndefinedArea, int32_t noteRowIndexStart, int32_t noteRowIndexEnd,
-                                       int32_t xStart, int32_t xEnd, bool allowBlur, bool drawRepeats) {
-
-	AudioEngine::logAction("InstrumentClip::renderAsSingleRow");
-
-	// Special case if we're a simple keyboard-mode Clip
-	if (onKeyboardScreen && !containsAnyNotes()) {
-		int32_t increment = (kDisplayWidth + (kDisplayHeight * keyboardState.isomorphic.row_interval)) / kDisplayWidth;
-		for (int32_t x = xStart; x < xEnd; x++) {
-			image[x] = getMainColourFromY(keyboardState.isomorphic.scroll_offset + x * increment, 0);
-		}
-		return true;
-	}
-
-	Clip::renderAsSingleRow(modelStack, editorScreen, xScroll, xZoom, image, occupancyMask, addUndefinedArea,
-	                        noteRowIndexStart, noteRowIndexEnd, xStart, xEnd, allowBlur, drawRepeats);
-
-	noteRowIndexStart = std::max(noteRowIndexStart, 0_i32);
-	noteRowIndexEnd = std::min<int32_t>(noteRowIndexEnd, std::ssize(noteRows));
-
-	bool rowAllowsNoteTails;
-
-	// Render every NoteRow into this, taking into account our search boundary
-	for (int32_t i = noteRowIndexStart; i < noteRowIndexEnd; i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-
-		int32_t yNote;
-
-		if (output->type == OutputType::KIT) {
-			yNote = i;
-		}
-		else {
-			yNote = thisNoteRow->y();
-		}
-
-		RGB mainColour = getMainColourFromY(yNote, thisNoteRow->getColourOffset(this));
-		RGB tailColour = mainColour.forTail();
-		RGB blurColour = allowBlur ? mainColour.forBlur() : mainColour;
-		if (i == noteRowIndexStart || output->type == OutputType::KIT) {
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-			rowAllowsNoteTails = allowNoteTails(modelStackWithNoteRow);
-		}
-
-		thisNoteRow->renderRow(editorScreen, mainColour, tailColour, blurColour, image, occupancyMask, false,
-		                       loopLength(), rowAllowsNoteTails, kDisplayWidth, xScroll, xZoom, xStart, xEnd,
-		                       drawRepeats);
-	}
-	if (addUndefinedArea) {
-		drawUndefinedArea(xScroll, xZoom, loopLength(), image, occupancyMask, kDisplayWidth, editorScreen,
-		                  currentSong->persistentView.tripletsOn);
-	}
-
-	return true;
-}
-
 int32_t InstrumentClip::getYVisualFromYNote(int32_t yNote, Song* song) { // TODO: this necessary?
 	return song->project.scale.key.getYVisualFromYNote(yNote, inScaleMode);
 }
@@ -3596,7 +3537,7 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 						auto* soundDrum = static_cast<SoundDrum*>(drum);
 						// We're about to delete this NoteRow, so there is no note to stop -- and no killAllVoices
 						// either: the render only ever reaches a drum in the kit's renderingDrums, so take
-						// it out before removing it, as InstrumentClipView::deleteDrum and
+						// it out before removing it, as the clip view's drum deletion and
 						// PresetLoadSession::swapKitRow do. Its voices are ended by the render when it lets go
 						// of the retired drum, below.
 						kit->renderingDrums.remove(soundDrum);

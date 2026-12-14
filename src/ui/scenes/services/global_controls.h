@@ -365,6 +365,15 @@ public:
 
 	/// @}
 
+	/// @brief A button a UI over the root handed down to it and the root scene declined: `View::buttonAction`'s arms
+	///        alone, which main's root views fall through to from their own `buttonAction`. The `Buttons` tail is not
+	///        run: the UI that handed the button down answered it for the tail.
+	/// @param event The button.
+	/// @param ctx   The world around it.
+	/// @return `handled` when an arm took it; a learn arm's button is reported unhandled.
+	deluge::ui::shell::Result handed_down_button(const deluge::ui::shell::UiEvent& event,
+	                                             const deluge::ui::shell::UiContext& ctx) override;
+
 	/// @name `shell::Service`
 	/// @{
 

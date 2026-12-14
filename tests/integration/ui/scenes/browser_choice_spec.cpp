@@ -1598,6 +1598,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		setRootUILowLevel(&instrumentClipRootView());
+		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		currentUIMode = UI_MODE_NONE;
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {

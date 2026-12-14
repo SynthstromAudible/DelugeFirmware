@@ -219,30 +219,11 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	       + note_log(start, clip_notes());
 }
 
-/// @brief `compared_digest` with the global controls' SAVE and LOAD holds, @p learn's learn, the scene's SESSION
-///        hold and its row collapse at @p now_ms read as the UI modes legacy enters for them: the scene leaves the
-///        holds and the learn to the services and draws the collapse itself, setting no legacy mode.
-[[nodiscard]] inline std::string scene_compared_digest(const std::vector<NoteKey>& start,
-                                                       const deluge::ui::scenes::services::GlobalControls& controls,
-                                                       const deluge::ui::scenes::services::MidiLearn& learn,
-                                                       uint32_t now_ms) {
-	const auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+/// @brief `compared_digest` with the scene's holds and collapse at @p now_ms read as the UI modes legacy enters for
+///        them (`note_edit::clip_scene_ui_mode`).
+[[nodiscard]] inline std::string scene_compared_digest(const std::vector<NoteKey>& start, uint32_t now_ms) {
 	const uint32_t mode = currentUIMode;
-	if (mode == UI_MODE_NONE && controls.holding_save()) {
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-	}
-	else if (mode == UI_MODE_NONE && controls.holding_load()) {
-		currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
-	}
-	else if (mode == UI_MODE_NONE && learn.active()) {
-		currentUIMode = UI_MODE_MIDI_LEARN;
-	}
-	else if (mode == UI_MODE_NONE && scene.session_held()) {
-		currentUIMode = UI_MODE_HOLDING_SONG_BUTTON;
-	}
-	else if (mode == UI_MODE_NONE && scene.collapsing(now_ms)) {
-		currentUIMode = UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
-	}
+	currentUIMode = ne::clip_scene_ui_mode(now_ms);
 	std::string out = compared_digest(start);
 	currentUIMode = mode;
 	return out;
@@ -267,9 +248,6 @@ struct RunPopups {
 	}
 };
 
-/// @brief The live legacy instrument clip view (`clip_note::LiveSide`), each frame's model carrying the clip view's
-///        state and the notes the case added; with @p compared, the model is `compared_digest` alone and the popups
-///        the run's shared capture's, as a case run against the scene reads them.
 /// @brief A frame taken while a UI is open over the clip (a browser, a menu), or another root is (the keyboard, the
 ///        automation view): its screen is that UI's on both sides, which its own specs compare, as the session
 ///        rig's are.
@@ -285,415 +263,7 @@ inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
 	}
 }
 
-class LegacySide final : public diff::Side {
-public:
-	explicit LegacySide(ne::Rig& rig, RunPopups* compared = nullptr) : inner_(rig), compared_(compared) {}
-
-	void enter() override {
-		// Legacy's view hosts the clip, whichever side ran before, and takes the menu's note-mode calls.
-		instrumentClipHostOn(nullptr);
-		deluge::gui::ui::setNoteModeLegacyCalls(nullptr);
-		inner_.enter();
-		start_ = clip_notes();
-		if (compared_ != nullptr) {
-			compared_->begin();
-		}
-	}
-
-	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
-
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		if (compared_ != nullptr && getRootUI() != nullptr) {
-			// The main loop runs the root's graphics routine before it renders (its tick squares); the clock is
-			// brought to the frame's time first.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			getRootUI()->graphicsRoutine();
-		}
-		diff::Frame out = inner_.frame(at_ms);
-		const auto pads = out.pads;
-		blank_ui_over_view(out, false);
-		if (keep_pads_under_ui_) {
-			out.pads = pads;
-		}
-		if (compared_ != nullptr) {
-			out.model = compared_digest(start_);
-			out.popups = compared_->take();
-		}
-		else {
-			out.model += " | " + view_digest() + "\n" + note_log(start_, clip_notes());
-		}
-		return out;
-	}
-
-	/// @brief Keep the pads of a frame taken under a UI open over the clip (the note editors' grid), which a case run
-	///        against the scene leaves out.
-	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
-
-private:
-	cn::LiveSide inner_;
-	RunPopups* compared_;
-	std::vector<NoteKey> start_;
-	bool keep_pads_under_ui_ = false;
-};
-
-/// @brief `InstrumentClipScene` on a shell of its own over fake surfaces, on the host's ports: the case's song set up
-///        and its clock run as legacy's side runs them (`clip_note::LiveSide`, whose own frames are dropped), each
-///        step routed to the scene, each frame read off the fake surfaces with the model `compared_digest`.
-class SceneSide final : public diff::Side {
-public:
-	SceneSide(ne::Rig& rig, RunPopups& popups)
-	    : inner_(rig), popups_(popups), fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
-	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
-	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
-		scene().set_ports(&ports_);
-	}
-	~SceneSide() override {
-		deluge::gui::ui::setNoteModeLegacyCalls(nullptr);
-		note_mode_side_ = nullptr;
-		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
-		popups_.capture.reset();
-		shell_.set_services({});
-		while (shell_.stack().depth() > 0) {
-			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
-		}
-		deluge::gui::ui::wireShellGuestServices();
-		scene().reset();
-	}
-	SceneSide(const SceneSide&) = delete;
-	SceneSide& operator=(const SceneSide&) = delete;
-
-	void enter() override {
-		// The menu's note-mode calls reach this side's scene, as the firmware's root view hands them to its scene
-		note_mode_side_ = this;
-		deluge::gui::ui::setNoteModeLegacyCalls(&kSceneNoteModeCalls);
-		inner_.enter();
-		start_ = clip_notes();
-		while (shell_.stack().depth() > 0) {
-			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
-		}
-		lowering_ = std::make_unique<deluge::ui::shell::InputLowering>(deluge::ui::scenes::deluge_profile(),
-		                                                               deluge::ui::shell::LoweringConfig{});
-		services_.emplace();
-		learn_was_active_ = false;
-		services_->song = currentSong;
-		// The knobs pointed at the clip, as the firmware's guest seeds them: a mod button then shows its page
-		services_->mod_target = currentSong->getCurrentClip();
-		services_->installer()(shell_);
-		deluge::base::notify::Notice n;
-		while (deluge::base::notify::notices().pop(n)) {}
-		epoch_ms_ += deluge::ui::test::session::kGapBetweenCasesMs;
-		scene().set_learn(&*services_->learn);
-		scene().set_controls(&*services_->controls);
-		scene().reset();
-		Clip* const clip = currentSong->getCurrentClip();
-		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt, &currentSong->project);
-		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind, 0});
-		shell_.tick(epoch_ms_);
-		popups_.begin();
-	}
-
-	void feed(const diff::Step& s, uint32_t case_ms) override {
-		step_ms_ = epoch_ms_ + case_ms;
-		// The undo walk is the rig's, not an input: it undoes and redoes the song's steps as the legacy side's does
-		if (s.kind == diff::Step::Kind::Encoder && s.encoder == ne::kIdle && s.detents != 0) {
-			inner_.feed(s, case_ms);
-			return;
-		}
-		// A legacy UI the host opened over the clip (a pattern browser), or a root the scene left for (the keyboard),
-		// is the current UI: it takes the step
-		if (!scene_in_front()) {
-			// The shell's lowering still sees the button, as the device's sees every one: the scene's held set
-			// stays true, though the event is the UI's in front
-			if (s.kind == diff::Step::Kind::Button && lowering_ != nullptr) {
-				const uint32_t at_ms = epoch_ms_ + case_ms;
-				lowering_->begin_tick(at_ms);
-				const auto [x, y] = deluge::ui::test::session::matrix_xy(s.button);
-				lowering_->on_board_event(
-				    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
-				deluge::ui::shell::UiEvent e{deluge::ui::shell::UiEvent::Kind::AllReleased};
-				while (lowering_->next(e)) {}
-				lowering_->end_tick(at_ms);
-			}
-			inner_.feed(s, case_ms);
-			return;
-		}
-		// The clock as legacy's side runs it; the step itself is the scene's.
-		inner_.feed(diff::Step::turn(ne::kIdle, 0), case_ms);
-		const uint32_t at_ms = epoch_ms_ + case_ms;
-		lowering_->begin_tick(at_ms);
-		using deluge::ui::shell::UiEvent;
-		switch (s.kind) {
-		case diff::Step::Kind::Button: {
-			// The hardware state the host's legacy code reads, set before the shell runs as on the device.
-			deluge::ui::test::session::legacy_hold(s.button, s.down);
-			const auto [x, y] = deluge::ui::test::session::matrix_xy(s.button);
-			lowering_->on_board_event(
-			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
-			UiEvent e{UiEvent::Kind::AllReleased};
-			while (lowering_->next(e)) {
-				route(e, at_ms);
-			}
-			break;
-		}
-		case diff::Step::Kind::Pad:
-			// The live path: the pad reaches the scene at the press, the matrix's state set first as on the device.
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
-			route(UiEvent{.kind = UiEvent::Kind::Pad,
-			              .x = s.x,
-			              .y = s.y,
-			              .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
-			              .on = s.down},
-			      at_ms);
-			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder != ne::kIdle) {
-				route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
-			}
-			break;
-		}
-		// The scene's learn in legacy's mode and view, as the shell's learn is mirrored there: the host's legacy code
-		// reads both (the shortcut pads swallow a press in learn; the sidebar shows a held learn pad)
-		deluge::gui::ui::mirrorLearnUiMode(services_->learn->active(), learn_was_active_);
-		lowering_->end_tick(at_ms);
-		// The scene's notices go to legacy's display, as the shell root view leaves them (`notify_drain`): a popup
-		// they show replaces the one up, which the tempo encoder reads
-		showQueuedNotices();
-		// A root the step asked for opens now, as legacy's button arm opens it
-		deluge::gui::shell_host::dispatchRootViewOpens();
-		// A scroll or zoom slide ends at once: the legacy side's frames are drawn settled
-		scene().finish_slides();
-	}
-
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		(void)inner_.frame(at_ms);
-		shell_.boot();
-		shell_.tick(epoch_ms_ + at_ms);
-		// A slide a model change asked for (an undo's navigation) ends at once too, the pads drawn settled
-		if (scene().sliding()) {
-			scene().finish_slides();
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-			shell_.tick(epoch_ms_ + at_ms);
-		}
-		if (getRootUI() != &instrumentClipRootView()) {
-			// The scene left for another root: its frame is that root's, blanked on both sides
-			diff::Frame away = inner_.frame(at_ms);
-			blank_ui_over_view(away, false);
-			away.model = scene_digest(at_ms);
-			away.popups = popups_.take();
-			return away;
-		}
-		diff::Frame out;
-		out.oled = fake_.pbm(0);
-		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		const auto pads = out.pads;
-		blank_ui_over_view(out, shell_.stack().has_input_scene_above_root());
-		if (keep_pads_under_ui_) {
-			out.pads = pads;
-			// The UI open over the clip greys the pads it names on their way to the hardware, as legacy's frames read
-			// them; that UI is on the shared shell, not this side's
-			if (getCurrentUI() != getRootUI()) {
-				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-					for (size_t x = 0; x < diff::Mask::kColumns; ++x) {
-						diff::Frame::Rgb& c = out.pads[y][x];
-						const RGB grey = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y),
-						                                        RGB{.r = c.r, .g = c.g, .b = c.b});
-						c = {grey.r, grey.g, grey.b};
-					}
-				}
-			}
-		}
-		out.model = scene_digest(at_ms);
-		out.popups = popups_.take();
-		return out;
-	}
-
-	/// @brief Keep the pads of a frame taken under a UI open over the clip (the note editors' grid), as
-	///        `LegacySide::keep_pads_under_ui` keeps legacy's.
-	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
-
-	/// @brief `scene_compared_digest` over this side's services, at the case's time @p at_ms.
-	[[nodiscard]] std::string scene_digest(uint32_t at_ms) {
-		return scene_compared_digest(start_, *services_->controls, *services_->learn, epoch_ms_ + at_ms);
-	}
-
-private:
-	bool keep_pads_under_ui_ = false;
-	/// @return Whether the scene takes the input: the instrument clip view is the root, with nothing over it (no legacy
-	///         UI, no guest the shared shell holds over it, such as a menu a shortcut opened) and no pad animation
-	///         (SESSION's collapse) running from it, during which legacy takes no arm.
-	[[nodiscard]] static bool scene_in_front() {
-		return getRootUI() == &instrumentClipRootView() && getCurrentUI() == getRootUI()
-		       && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()
-		       && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
-		       && !isUIModeActive(UI_MODE_EXPLODE_ANIMATION);
-	}
-	bool learn_was_active_ = false; ///< the scene's learn as legacy's mode last mirrored it
-	[[nodiscard]] static deluge::ui::scenes::instrument_clip::InstrumentClipScene& scene() {
-		return deluge::ui::scenes::instrument_clip::instrument_clip_scene();
-	}
-	/// @brief The scene, then each service in the router's order until one handles @p e.
-	/// @brief A scene @p r pushes (the settings menu SHIFT + SELECT opens) goes on the shared shell, over the legacy
-	///        root, as the host's controls push it: the host's guest then takes the input under it, as on legacy's
-	///        side.
-	static void push_shared(const deluge::ui::shell::Result& r) {
-		for (const deluge::ui::shell::Action& action : r.actions) {
-			if (action.kind == deluge::ui::shell::Action::Kind::Push) {
-				(void)deluge::gui::ui::shellRuntime().shell().stack().push(action.id);
-			}
-		}
-	}
-
-	/// The side the menu's note-mode calls reach while it runs a case.
-	static inline SceneSide* note_mode_side_ = nullptr;
-	/// @brief @p e handed to the scene alone, from the menu over it (`Shell::route_to_root`'s path): a button or pad
-	///        recorded held first. @return Whether the scene took it.
-	bool route_to_scene(const deluge::ui::shell::UiEvent& e) {
-		using deluge::ui::shell::UiEvent;
-		if (e.kind == UiEvent::Kind::Button) {
-			lowering_->note_routed_button(e.button, e.on, step_ms_);
-		}
-		else if (e.kind == UiEvent::Kind::Pad) {
-			lowering_->note_live_pad(e.x, e.y, e.velocity);
-		}
-		const deluge::ui::shell::UiContext ctx{
-		    lowering_->held(), lowering_->held_pads(), lowering_->shift(), lowering_->sticky(),
-		    step_ms_,          lowering_->profile(),   lowering_.get()};
-		scene().set_learn(&*services_->learn);
-		scene().set_controls(&*services_->controls);
-		const deluge::ui::shell::Result r = scene().handle(e, ctx);
-		popups_.capture->take(r);
-		push_shared(r);
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		return r.handled;
-	}
-	/// @return The profile's button for @p b.
-	[[nodiscard]] deluge::ui::shell::ButtonId button_id(deluge::hid::Button b) const {
-		const Cartesian xy = deluge::hid::button::toXY(b);
-		const deluge::ui::shell::BoardProfile& p = lowering_->profile();
-		const auto i = static_cast<size_t>(xy.y) * p.button_cols + static_cast<size_t>(xy.x);
-		return i < p.button_by_matrix.size() ? p.button_by_matrix[i] : deluge::ui::shell::ButtonId::None;
-	}
-	static deluge::ui::shell::UiEvent turn_event(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
-		return {.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-		        .encoder = role,
-		        .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))};
-	}
-	static deluge::ui::shell::UiEvent pad_event(int32_t x, int32_t y, int32_t velocity) {
-		return {.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-		        .x = static_cast<uint8_t>(x),
-		        .y = static_cast<uint8_t>(y),
-		        .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
-		        .on = velocity != 0};
-	}
-	static ActionResult note_mode_button(deluge::hid::Button b, bool on) {
-		SceneSide& side = *note_mode_side_;
-		return side.route_to_scene(
-		           {.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = side.button_id(b)})
-		           ? ActionResult::DEALT_WITH
-		           : ActionResult::NOT_DEALT_WITH;
-	}
-	static ActionResult note_mode_turn(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
-		(void)note_mode_side_->route_to_scene(turn_event(role, offset));
-		return ActionResult::DEALT_WITH;
-	}
-	static void note_mode_pad(int32_t x, int32_t y, int32_t velocity) {
-		(void)note_mode_side_->route_to_scene(pad_event(x, y, velocity));
-	}
-	static bool note_mode_row_pad(int32_t x, int32_t y, int32_t velocity) {
-		note_mode_pad(x, y, velocity);
-		return true;
-	}
-	/// The menu's note-mode calls while this side runs: its scene's, through `route_to_scene`, as the firmware's
-	/// `instrumentClip*` root functions hand them to a hosted scene.
-	static constexpr deluge::gui::ui::NoteModeLegacyCalls kSceneNoteModeCalls{
-	    .noteEditorButton = note_mode_button,
-	    .noteRowEditorButton = note_mode_button,
-	    .noteEditorHorizontal =
-	        [](int32_t offset) { return note_mode_turn(deluge::ui::widgets::core::EncoderRole::Horizontal, offset); },
-	    .noteRowEditorHorizontal =
-	        [](int32_t offset) { return note_mode_turn(deluge::ui::widgets::core::EncoderRole::Horizontal, offset); },
-	    .noteEditorVertical =
-	        [](int32_t offset) { return note_mode_turn(deluge::ui::widgets::core::EncoderRole::Vertical, offset); },
-	    .noteRowEditorVertical =
-	        [](int32_t offset) { return note_mode_turn(deluge::ui::widgets::core::EncoderRole::Vertical, offset); },
-	    .noteEditorEditPad = note_mode_pad,
-	    .noteRowEditorPad = note_mode_row_pad,
-	    .exitNoteEditor =
-	        [] {
-		        scene().note_editor_closed();
-		        deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-	        },
-	    .exitNoteRowEditor =
-	        [] {
-		        scene().note_row_editor_closed();
-		        deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-	        },
-	};
-	uint32_t step_ms_ = 0; ///< the step being fed, on this side's shell's clock
-
-	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
-		const deluge::ui::shell::UiContext ctx{
-		    lowering_->held(),    lowering_->held_pads(), lowering_->shift(), lowering_->sticky(), at_ms,
-		    lowering_->profile(), lowering_.get()};
-		// The firmware's wiring (`wireShellGuestServices`, which a UI's close runs) seats the firmware's services on
-		// the scene; on this side's shell it reads this side's.
-		scene().set_learn(&*services_->learn);
-		scene().set_controls(&*services_->controls);
-		const deluge::ui::shell::Result r = scene().handle(e, ctx);
-		popups_.capture->take(r);
-		push_shared(r);
-		if (r.handled) {
-			return;
-		}
-		// A gold turn the scene leaves is the root's knobs', as a hosted root view's base `UI::modEncoderAction` hands
-		// it
-		if (e.kind == deluge::ui::shell::UiEvent::Kind::Encoder
-		    && (e.encoder == deluge::ui::widgets::core::EncoderRole::GoldLower
-		        || e.encoder == deluge::ui::widgets::core::EncoderRole::GoldUpper)) {
-			deluge::gui::ui::root_knobs::turn(e.encoder == deluge::ui::widgets::core::EncoderRole::GoldUpper ? 1 : 0,
-			                                  e.delta);
-			return;
-		}
-		for (deluge::ui::shell::Service* service : {static_cast<deluge::ui::shell::Service*>(&*services_->knobs),
-		                                            static_cast<deluge::ui::shell::Service*>(&*services_->controls),
-		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
-			const deluge::ui::shell::Result sr = service->handle(e, ctx);
-			popups_.capture->take(sr);
-			push_shared(sr);
-			if (sr.handled) {
-				return;
-			}
-		}
-		// A tempo turn no scene takes is the tempo's, as `ShellHostUI::tempoEncoderAction` leaves it to `tempoTurned`
-		if (e.kind == deluge::ui::shell::UiEvent::Kind::Encoder
-		    && e.encoder == deluge::ui::widgets::core::EncoderRole::Tempo) {
-			playbackHandler.tempoEncoderAction(e.delta, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-			                                   Buttons::isShiftButtonPressed());
-		}
-	}
-
-	cn::LiveSide inner_;
-	std::vector<NoteKey> start_;
-	RunPopups& popups_;
-	deluge::ui::scenes::bind::Ports ports_{};
-	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
-	::uitest::FakeSurfaceSet fake_;
-	deluge::ui::shell::Shell shell_;
-	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
-	std::optional<spec::RealServices> services_;
-	uint32_t epoch_ms_ = 0;
-};
-
-/// @brief `instrumentClipRootForTest()`, the scene as the firmware hosts a root: the live views
+/// @brief `instrumentClipView`, the scene as the firmware hosts a root: the live views
 ///        (`clip_note::LiveSide`) with the clip opened on the scene's root view on the firmware's shell, each step
 ///        through legacy's hooks to the current UI, each frame the shell's, the model `compared_digest`.
 class ShimSide final : public diff::Side {
@@ -702,7 +272,6 @@ public:
 	~ShimSide() override {
 		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
 		popups_.capture.reset();
-		instrumentClipHostOn(nullptr);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
@@ -715,8 +284,7 @@ public:
 
 	void enter() override {
 		// The case opens the clip on the scene's root view, which takes the menu's note-mode calls through the
-		// firmware's own; the side run before it opened legacy's.
-		instrumentClipHostOn(&instrumentClipRootForTest());
+		// firmware's own.
 		deluge::gui::ui::setNoteModeLegacyCalls(nullptr);
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 		inner_.enter();
@@ -751,18 +319,12 @@ public:
 		if (keep_pads_under_ui_) {
 			out.pads = pads;
 		}
-		// The firmware's services, as the shell installed them (`wireShellGuestServices`).
-		const deluge::ui::shell::Services& services = deluge::gui::ui::shellRuntime().shell().services();
-		out.model = scene_compared_digest(
-		    start_, *static_cast<const deluge::ui::scenes::services::GlobalControls*>(services.global_controls),
-		    *static_cast<const deluge::ui::scenes::services::MidiLearn*>(services.midi_learn),
-		    deluge::gui::ui::shellRuntime().nowMs());
+		out.model = scene_compared_digest(start_, deluge::gui::ui::shellRuntime().nowMs());
 		out.popups = popups_.take();
 		return out;
 	}
 
-	/// @brief Keep the pads of a frame taken under a UI open over the clip, as `LegacySide::keep_pads_under_ui` keeps
-	///        legacy's.
+	/// @brief Keep the pads of a frame taken under a UI open over the clip, as the frozen frames keep them.
 	void keep_pads_under_ui() { keep_pads_under_ui_ = true; }
 
 private:

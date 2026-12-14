@@ -2,8 +2,8 @@
 /// @brief `InstrumentClipScene` against the legacy `InstrumentClipView`, case by case, through the differential driver.
 ///
 /// Each case (`support/instrument_clip_ledger.h`) names the completeness-ledger row it closed and the song it plays on,
-/// and runs with the song stopped and again playing: against the live legacy view, and against its frames frozen in
-/// `tests/golden/ui/instrument_clip_oracle/` (`freeze/instrument_clip_oracles_spec.cpp` writes them).
+/// and runs with the song stopped and again playing against the legacy view's frames, frozen in
+/// `tests/golden/ui/instrument_clip_oracle/` from upstream `main`'s view.
 
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -62,30 +62,6 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 		}
 	});
 
-	it("matches the legacy view on every case, stopped and playing", _ {
-		const QuantizeSettingGuard quantize;
-		ic::RunPopups popups;
-		ne::Rig rig{ne::SongKind::SYNTH};
-		ic::LegacySide legacy{rig, &popups};
-		ic::SceneSide scene{rig, popups};
-		each_run([&](const LedgerCase& lc, bool playing, const diff::Case& c) {
-			ic::configure(rig, lc.song, playing);
-			expect_agrees(self, lc, diff::report(c, diff::run(c, legacy, scene)));
-		});
-	});
-
-	it("matches the legacy view on every case through the root view on the firmware's shell", _ {
-		const QuantizeSettingGuard quantize;
-		ic::RunPopups popups;
-		ne::Rig rig{ne::SongKind::SYNTH};
-		ic::LegacySide legacy{rig, &popups};
-		ic::ShimSide shim{rig, popups};
-		each_run([&](const LedgerCase& lc, bool playing, const diff::Case& c) {
-			ic::configure(rig, lc.song, playing);
-			expect_agrees(self, lc, diff::report(c, diff::run(c, legacy, shim)));
-		});
-	});
-
 	it("has every case frozen, stopped and playing, a frame before the first step and one after each", _ {
 		each_run([&](const LedgerCase&, bool, const diff::Case& c) {
 			const std::optional<std::vector<diff::Frame>> read = frozen(diff::frozen_file_name(c.name));
@@ -94,41 +70,6 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 				expect(read->size()).to_equal(c.steps.size() + 1, c.name);
 			}
 		});
-	});
-
-	it("agrees with legacy's frozen frames on every case on the scene's own shell", _ {
-		const QuantizeSettingGuard quantize;
-		ic::RunPopups popups;
-		ne::Rig rig{ne::SongKind::SYNTH};
-		ic::SceneSide scene{rig, popups};
-		each_run([&](const LedgerCase& lc, bool playing, const diff::Case& c) {
-			const std::optional<std::vector<diff::Frame>> frames = frozen(diff::frozen_file_name(c.name));
-			if (!frames) {
-				return; // reported by the example before
-			}
-			ic::configure(rig, lc.song, playing);
-			diff::FrozenSide legacy{*frames};
-			expect_agrees(self, lc, diff::report(c, diff::run(c, legacy, scene)));
-		});
-	});
-
-	it("pulses, blinks and flashes as legacy's frozen timer frames do, on the scene's own shell", _ {
-		const QuantizeSettingGuard quantize;
-		ic::RunPopups popups;
-		ne::Rig rig{ne::SongKind::SYNTH};
-		ic::SceneSide scene{rig, popups};
-		scene.keep_pads_under_ui();
-		for (const TimerCase& tc : timer_cases()) {
-			const std::optional<std::vector<diff::Frame>> frames = frozen(diff::frozen_file_name(tc.name));
-			expect(frames.has_value()).to_be_true(tc.name + " is frozen");
-			if (!frames) {
-				continue;
-			}
-			ic::configure(rig, tc.song, false);
-			diff::FrozenSide legacy{*frames};
-			const diff::Case c = timer_run(tc);
-			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{}, tc.name);
-		}
 	});
 
 	it("pulses, blinks and flashes as legacy's frozen timer frames do, through the root view on the firmware's shell", _ {

@@ -12,10 +12,12 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -32,6 +34,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -276,6 +279,17 @@ inline void settle_loads() {
 ///        colour (0 normal, 1 muted, 2 recording).
 [[nodiscard]] inline std::string ticks_digest() {
 	std::string out = "ticks=";
+	if (instrumentClipIs(getRootUI())) {
+		// The clip's scene draws its playhead in its own frame, not into the pad driver's squares: its squares are
+		// the ones it draws.
+		deluge::ui::scenes::instrument_clip::GridCells cells;
+		const auto grid = deluge::ui::scenes::instrument_clip::instrument_clip_scene().present_grid(cells);
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", grid.ticks[y].col,
+			                   static_cast<int32_t>(grid.ticks[y].colour));
+		}
+		return out;
+	}
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		out += std::format("{}{}/{}", y == 0 ? "" : " ", PadLEDs::slowFlashSquares[y], PadLEDs::slowFlashColours[y]);
 	}
@@ -657,6 +671,11 @@ public:
 				::doAnyPendingOLEDRendering();
 				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
 			}
+		}
+		else if (getRootUI() == &instrumentClipRootView()) {
+			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
+			getRootUI()->graphicsRoutine();
+			deluge::ui::test::root_input::tick();
 		}
 		diff::Frame out;
 		UI* const ui = getCurrentUI();

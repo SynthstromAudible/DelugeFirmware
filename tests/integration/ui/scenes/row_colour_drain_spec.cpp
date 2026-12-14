@@ -1,9 +1,7 @@
 /// @file
 /// @brief Row colours as the model's fact: a scale change, its undo and a row's colour shift raise `Dirty::RowColours`,
-///        and its drain fires the device hook that follows a colour change once, however many raised it; a refill of
-///        legacy's colour cache raises nothing and fires the hook once. And after an undo the drain works the clip
-///        view's row colours out again before the grid is redrawn, so an undone kit row drag draws each row in its own
-///        colour.
+///        and its drain fires the device hook that follows a colour change once, however many raised it. And after an
+///        undo the clip view draws each row of an undone kit row drag in its own colour.
 
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
@@ -15,7 +13,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_scale.h"
@@ -42,13 +39,13 @@ using deluge::ui::widgets::core::EncoderRole;
 
 namespace {
 
-/// @brief The synth song on the legacy clip view, nothing pending.
+/// @brief The synth song on the clip view, nothing pending.
 struct OnClipView {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	ic::LegacySide legacy{rig};
+	cn::LiveSide live{rig};
 	OnClipView() {
 		ic::configure(rig, ic::SongKind::SYNTH, false);
-		legacy.enter();
+		live.enter();
 		(void)notify::dirty().drain();
 	}
 };
@@ -102,27 +99,19 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		expect(row_colour_hook_count()).to_equal(before + 1);
 	});
 
-	it("raises nothing for a refill of legacy's colour cache, which fires the hook once", _ {
-		OnClipView on;
-		const uint32_t before = row_colour_hook_count();
-		deluge::gui::ui::refresh_legacy_row_colours();
-		expect(row_colour_hook_count()).to_equal(before + 1);
-		expect(notify::dirty().drain().has(notify::Dirty::RowColours)).to_be_false("no fact raised");
-	});
-
 	it("draws an undone kit row drag in the colours its rows' pitches have, with no recalculation of its own", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const auto play = [&](const cn::Steps& steps) {
 			for (const diff::Step& step : steps.s) {
 				at += 1;
-				legacy.feed(step, at);
+				live.feed(step, at);
 				at += step.wait_ms;
 			}
-			return legacy.frame(at);
+			return live.frame(at);
 		};
 		const cn::Rows k = cn::rows_of(cn::SongKind::KIT);
 		const diff::Frame before = play(cn::Steps{}.idle(100));

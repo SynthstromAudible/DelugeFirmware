@@ -138,6 +138,7 @@ void NoteEditSession::audition_press(uint8_t y, project::RowAddress row) {
 		unblock_turns(TurnAxis::VERTICAL);
 		row_edited_ = false;
 	}
+	audition_mode_left_ = false;
 	auditioned_.set(y);
 	audition_owner_[y] = root_;
 	audition_row_[y] = row;
@@ -151,6 +152,11 @@ void NoteEditSession::audition_release(uint8_t y) {
 	auditioned_.reset(y);
 	audition_owner_[y].reset();
 	audition_row_[y].reset();
+	audition_mode_left_ = audition_mode_left_ && auditioned_.any();
+}
+
+void NoteEditSession::leave_audition_mode() {
+	audition_mode_left_ = auditioned_.any();
 }
 
 std::optional<NoteSurface> NoteEditSession::audition_owner(uint8_t y) const {
@@ -159,6 +165,7 @@ std::optional<NoteSurface> NoteEditSession::audition_owner(uint8_t y) const {
 
 void NoteEditSession::end_auditions() {
 	auditioned_.reset();
+	audition_mode_left_ = false;
 	audition_owner_.fill(std::nullopt);
 	audition_row_.fill(std::nullopt);
 }
@@ -172,7 +179,7 @@ std::optional<project::RowAddress> NoteEditSession::auditioned_row(uint8_t y) co
 }
 
 bool NoteEditSession::auditioning() const {
-	return auditioned_.any();
+	return auditioned_.any() && !audition_mode_left_;
 }
 
 void NoteEditSession::select_row(uint8_t y, project::RowAddress row) {

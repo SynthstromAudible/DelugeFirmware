@@ -55,6 +55,47 @@ std::optional<project::RowAddress> InstrumentClipScene::auditioned_row() const {
 	return selected.transform([](const services::SelectedRow& r) { return r.row; });
 }
 
+bool InstrumentClipScene::reorder_auditioned_kit_rows() {
+	services::NoteEditSession* s = session();
+	if (!clip_.has_value() || s == nullptr || ports_->audition_voices == nullptr || ports_->clip_edits == nullptr
+	    || !ports_->audition_voices->facts(*clip_).kit) {
+		return false;
+	}
+	const std::optional<services::SelectedRow> selected = s->selected_row();
+	if (!selected.has_value()) {
+		return false;
+	}
+	const auto* onto = std::get_if<project::NoteRowAddress>(&selected->row);
+	if (onto == nullptr) {
+		return false;
+	}
+	// The lowest other row held is the one moved
+	const std::bitset<services::kNoteRowsOnScreen> held = s->auditioned_rows();
+	for (uint8_t y = 0; y < services::kNoteRowsOnScreen; ++y) {
+		if (!held[y] || y == selected->y) {
+			continue;
+		}
+		const std::optional<project::RowAddress> other = s->auditioned_row(y);
+		const auto* moved = other.has_value() ? std::get_if<project::NoteRowAddress>(&*other) : nullptr;
+		if (moved == nullptr) {
+			continue;
+		}
+		const project::NoteRowAddress from = *moved;
+		const project::NoteRowAddress to = *onto;
+		// No undo reaches back past a reorder, which the audition's end leaves
+		if (ports_->device_actions != nullptr) {
+			ports_->device_actions->delete_all_logs();
+		}
+		services::Auditions{*s, *ports_->audition_voices}.cancel_all(*clip_);
+		if (ports_->clip_notes != nullptr) {
+			ports_->clip_notes->set_auditioning(false);
+		}
+		(void)ports_->clip_edits->reorder_kit_row(from, to);
+		return true;
+	}
+	return false;
+}
+
 Result InstrumentClipScene::sidebar_pad(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.velocity != 0;
 	services::NoteEditSession* s = session();
@@ -157,7 +198,9 @@ bool InstrumentClipScene::audition_horizontal(int8_t offset, const UiContext& ct
 	if (ctx.held.has(ButtonId::XEnc)) {
 		ports_->note_row_edits->rotate(*row, offset);
 	}
-	else {
+	else if (!sliding()) {
+		// `main` takes the length turn only while auditioning is its one UI mode: while the screen slides to the row's
+		// end, a turn does nothing
 		change_row_length(*row, offset, ctx.now_ms);
 	}
 	return true;
@@ -218,6 +261,9 @@ bool InstrumentClipScene::audition_button(ButtonId button, bool on, const UiCont
 	if (button == ButtonId::YEnc && auditioning_only(ctx)) {
 		if (!on) {
 			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
+		else if (reorder_auditioned_kit_rows()) {
+			// Another audition's row moved onto the selected one's place
 		}
 		else if (const std::optional<project::RowAddress> row = auditioned_row();
 		         row && ports_->note_row_edits != nullptr) {

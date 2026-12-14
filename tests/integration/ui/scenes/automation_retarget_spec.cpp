@@ -444,6 +444,8 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		currentUIMode = UI_MODE_NONE;
+		setRootUILowLevel(&instrumentClipRootView());
+		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		const int32_t before = fx.clip->yScroll;
 		(void)shellHostUI.verticalEncoderAction(1);

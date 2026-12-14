@@ -721,15 +721,15 @@ template <typename At>
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
-/// @brief Transition case @p tc's song on the legacy view, its clip's notes varied and scrolled; @p use runs on the
+/// @brief Transition case @p tc's song on the clip view, its clip's notes varied and scrolled; @p use runs on the
 /// clip
 ///        while the view is entered.
 template <typename Use>
 void with_transition_case(const TransitionCase& tc, Use use) {
 	ne::Rig rig{ne::SongKind::SYNTH};
 	ic::configure(rig, tc.song, false);
-	ic::LegacySide legacy{rig};
-	legacy.enter();
+	cn::LiveSide live{rig};
+	live.enter();
 	InstrumentClip& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 	add_varied_notes(clip);
 	if (tc.y_scroll >= 0) {

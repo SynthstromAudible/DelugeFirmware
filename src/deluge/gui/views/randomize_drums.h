@@ -51,8 +51,8 @@ struct RandomizeRequest {
 
 /// @brief The Drum Randomizer: each chosen row's drum lands on a random audio file from the folder its sample sits in.
 ///
-/// A phase machine on the interaction tier, advanced by request() and by routine() from InstrumentClipView's graphics
-/// routine. For each row, the folder is opened through the directory channel and its entries are read on this tier to
+/// A phase machine on the interaction tier, advanced by request() and by routine() from the clip roots' graphics
+/// routines. For each row, the folder is opened through the directory channel and its entries are read on this tier to
 /// pick a filename, changing nothing. The row's load goes through the async sample load, and the unbind, the bind, the
 /// drum's new name and the kit's edited flag all happen on this tier.
 ///

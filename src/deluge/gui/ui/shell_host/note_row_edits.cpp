@@ -20,7 +20,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -37,12 +36,14 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "storage/flash_storage.h"
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
+#include "util/sound_menu_open.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -101,6 +102,15 @@ public:
 		const Stretch& newest_stretch = stretches_[stretches_.size() - 1];
 		return Reversal{.count = newest_stretch.first + (newest_stretch.turns - 1) * newest_stretch.change,
 		                .undoes_step = stretches_.size() == 1 && newest_stretch.turns == 1 && !forgot_oldest_};
+	}
+	/// @brief A turn that is not a reversal is about to be applied while @p newest is the log's newest step: unless
+	/// that
+	///        step is the run's own and open, the turn starts a run of its own, whatever step it then joins or makes (a
+	///        step that reuses the run's old address and clock would otherwise read as its continuation).
+	void restart_unless_holding(const ::Action* newest) {
+		if (!holds(newest)) {
+			forget();
+		}
 	}
 	/// @brief The newest recorded turn taken back.
 	void take_back() {
@@ -211,6 +221,124 @@ void resume_row(::InstrumentClip& clip, ::NoteRow& row, ModelStackWithNoteRow* s
 	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(&clip)) {
 		row.resumePlayback(stack, true);
 	}
+}
+
+/// @brief Whether the automation view is the root, in its note editor or on its params, whatever lies over it.
+[[nodiscard]] bool automation_is_root() {
+	const std::optional<note_edit::Surface> root = note_edit::root_surface();
+	return root == note_edit::Surface::AUTOMATION_NOTES || root == note_edit::Surface::AUTOMATION_PARAMS;
+}
+
+/// @brief Whether the current clip's rows may scroll by @p rows: a kit stays within its rows and one screen past them
+///        (and under the note-row editors, on a row: the selected row's drum becomes the one scrolled to), a melodic
+///        clip within its pitch range.
+bool rows_may_scroll(::InstrumentClip& clip, int32_t rows) {
+	if (clip.output->type != OutputType::KIT) {
+		const int32_t edge = rows > 0 ? kDisplayHeight - 1 + rows : rows;
+		return clip.isScrollWithinRange(rows, clip.getYNoteFromYDisplay(edge, currentSong));
+	}
+	if (rows >= 0 ? static_cast<int16_t>(clip.yScroll + rows) > static_cast<int16_t>(clip.getNumNoteRows() - 1)
+	              : clip.yScroll + rows < 1 - kDisplayHeight) {
+		return false;
+	}
+	// The note-row editors keep the selected pad row on a row
+	if (deluge::gui::ui::noteRowEditorOpen() || automation_notes_root()) {
+		const int32_t to = note_edit::selected_y().value_or(0) + rows;
+		const ::NoteRow* row = clip.getNoteRowOnScreen(to, currentSong);
+		if (row == nullptr) {
+			return false;
+		}
+		select_drum(row->drum, true);
+	}
+	return true;
+}
+
+/// @brief The held auditions off before a scroll, a recorded one's note ended.
+void auditions_off(bool recording) {
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		if (!note_edit::row_velocity(y).has_value()) {
+			continue;
+		}
+		audition_voices().silence(current_audition_clip(), y);
+		if (recording) {
+			audition_voices().record(current_audition_clip(), y, std::nullopt, false);
+		}
+	}
+}
+
+/// @brief After a scroll, each held audition sounded again on the row now under its pad (recorded, a row made for it
+///        if need be, when the song records); a kit's pad row with no row lets its audition go. The first still held
+///        shows its note, and selects a kit's drum, unless a note-row editor shows them already.
+void auditions_on(::InstrumentClip& clip, bool recording) {
+	const bool kit = clip.output->type == OutputType::KIT;
+	const bool in_row_editor = deluge::gui::ui::noteRowEditorOpen();
+	const bool in_automation_editor = automation_notes_root();
+	bool shown = false;
+	bool any_ended = false;
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		const std::optional<uint8_t> velocity = note_edit::row_velocity(y);
+		if (!velocity.has_value()) {
+			continue;
+		}
+		const ::NoteRow* row = clip.getNoteRowOnScreen(y, currentSong);
+		if (kit && row == nullptr) {
+			note_edit::audition_release(y);
+			note_edit::set_row_velocity(y, std::nullopt);
+			any_ended = true;
+		}
+		else if (row == nullptr || !row->sequenced) {
+			if (recording) {
+				audition_voices().record(current_audition_clip(), y,
+				                         static_cast<uint8_t>(static_cast<Instrument*>(clip.output)->defaultVelocity),
+				                         false);
+			}
+			audition_voices().sound(current_audition_clip(), y, *velocity, 0);
+		}
+		if (shown || !note_edit::row_auditioned(y)) {
+			continue;
+		}
+		shown = true;
+		if (!in_automation_editor) {
+			show_note_code(y);
+		}
+		if (kit && !in_row_editor && !in_automation_editor) {
+			const ::NoteRow* row = clip.getNoteRowOnScreen(y, currentSong);
+			select_drum(row != nullptr ? row->drum : nullptr, true);
+		}
+		if (clip.output->type == OutputType::SYNTH && deluge::gui::ui::rangePickerOpen()) {
+			deluge::gui::ui::changeRangeForNote(clip.getYNoteFromYDisplay(y, currentSong)
+			                                    + static_cast<SoundInstrument*>(clip.output)->getTranspose());
+		}
+	}
+	if (any_ended) {
+		auditions().some_ended(current_audition_clip(), true);
+	}
+}
+
+/// @brief The current instrument clip's rows scrolled by @p rows, as the vertical encoder scrolls them: the held
+///        auditions moved to the rows now under their pads and the held notes riding along, the selection named
+///        again from what its pad row shows.
+void scroll_shown_rows(int32_t rows) {
+	::InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip == nullptr || !rows_may_scroll(*clip, rows)) {
+		return;
+	}
+	const bool recording = playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(clip);
+	auditions_off(recording);
+	const auto scroll = [&] {
+		clip->yScroll += rows;
+		reselect_shown_row();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		auditions_on(*clip, recording);
+	};
+	// Held notes ride the scroll onto the rows then under their pads; the automation view's rows never move
+	if (note_edit::count() > 0 && !automation_is_root()) {
+		ride_held_notes({.clip_id = clip->id()}, scroll);
+	}
+	else {
+		scroll();
+	}
+	uiNeedsRendering(getRootUI());
 }
 
 /// @brief @p target's length by @p offset squares, the screen scrolled to the row's end first; @p y is the pad row it
@@ -333,6 +461,9 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 			}
 			else {
 				const int32_t to = back.has_value() ? back->count : count;
+				if (!back.has_value()) {
+					run.restart_unless_holding(actionLogger.firstAction[BEFORE]);
+				}
 				edits::Context ctx{*currentSong, currentSong->project};
 				edits::SetEuclideanEvents edit{target->address, to, available, length, static_cast<uint32_t>(width)};
 				::Action* step = nullptr;
@@ -453,6 +584,9 @@ public:
 			}
 			else {
 				const int32_t to = back.has_value() ? back->count : count;
+				if (!back.has_value()) {
+					repeat_run_.restart_unless_holding(actionLogger.firstAction[BEFORE]);
+				}
 				edits::Context ctx{*currentSong, currentSong->project};
 				edits::RepeatNoteEdit edit{{.row = target->address,
 				                            .pos = static_cast<uint32_t>(square_start),
@@ -546,7 +680,7 @@ public:
 		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
 			return;
 		}
-		(void)instrumentClipScrollRows(rows);
+		scroll_shown_rows(rows);
 	}
 
 	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.

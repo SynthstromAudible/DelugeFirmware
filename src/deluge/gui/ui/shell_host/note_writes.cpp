@@ -11,13 +11,14 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/add_note.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_length.h"
@@ -382,14 +383,49 @@ public:
 		const std::optional<int32_t> length_after =
 		    shell_host::press_tail(row, blurred, static_cast<int32_t>(pos), static_cast<int32_t>(length),
 		                           static_cast<int32_t>(square_start), static_cast<int32_t>(width));
-		if (length_after.has_value() && target->clip->output->type == OutputType::KIT) {
-			select_drum(target->row->drum);
+		if (length_after.has_value()) {
+			if (target->clip->output->type == OutputType::KIT) {
+				select_drum(target->row->drum);
+			}
+			// the presses on this row read their squares again, as the clip screen does after a tail press
+			for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+				if (const std::optional<note_edit::Press> press = note_edit::at(slot); press && press->row == row) {
+					shell_host::read_press_squares(*target->row, bridge::loop_length_of(*target), press->y);
+					break;
+				}
+			}
 		}
 		return length_after.transform([](int32_t l) { return static_cast<uint32_t>(l); });
 	}
 
 	std::optional<bool> nudge_held(int32_t offset) override {
+		std::array<std::optional<uint32_t>, note_edit::kSlots> before{};
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
+				before[slot] = press->pos;
+			}
+		}
 		const std::expected<bool, Error> nudged = nudge_held_notes(offset);
+		// Under the note-row editor, a press whose note left its square reads its squares again, and a menu below the
+		// row editor's root goes up a level
+		if (deluge::gui::ui::activeNoteMode() == deluge::gui::ui::NoteModeKind::NoteRowEditor) {
+			for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+				const std::optional<note_edit::Press> press = note_edit::at(slot);
+				if (!press || before[slot] == press->pos) {
+					continue;
+				}
+				const std::optional<bridge::RowTarget> target =
+				    currentSong != nullptr ? bridge::row_target(*currentSong, press->row) : std::nullopt;
+				if (!target) {
+					continue;
+				}
+				read_press_squares(*target->row, bridge::loop_length_of(*target), press->y);
+				if (!deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)
+				    && !deluge::gui::shell_host::press_square(slot).has_note) {
+					deluge::gui::ui::noteModeGoUpOneLevel();
+				}
+			}
+		}
 		if (!nudged.has_value()) {
 			display->displayError(nudged.error());
 			return std::nullopt;
@@ -466,7 +502,7 @@ public:
 			                                            : land_noteless(*press, to[slot], slot, step);
 			carry(slot, landed, std::nullopt, /*no_row_is_error=*/!kit);
 		}
-		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		close_edit_presses_if_none();
 	}
 
 private:
@@ -625,15 +661,15 @@ private:
 			      under_pad ? std::nullopt : std::optional{static_cast<int16_t>(pitch)},
 			      /*no_row_is_error=*/true);
 		}
-		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		close_edit_presses_if_none();
 
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
 				auditions().reassess(current_audition_clip(), press->y);
 			}
 		}
-		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
-		instrumentClipView.drawActualNoteCode(static_cast<int16_t>(held[slots.size() - 1].pitch + offset));
+		redraw_clip_grid(0xFFFFFFFF, 0);
+		InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(held[slots.size() - 1].pitch + offset));
 	}
 
 	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined, keeping @p clip's scroll as the move
@@ -742,9 +778,9 @@ private:
 
 	/// @brief Let go of the press in @p slot on pad row @p y, its audition reassessed when @p reassess.
 	static void let_go(uint8_t slot, uint8_t y, bool reassess) {
-		(void)instrumentClipView.end_edit_pad_press(slot);
+		end_edit_press(slot);
 		if (reassess) {
-			instrumentClipView.checkIfAllEditPadPressesEnded(false);
+			close_edit_presses_if_none();
 			auditions().reassess(current_audition_clip(), y);
 		}
 	}

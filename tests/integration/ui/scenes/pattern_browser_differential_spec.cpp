@@ -18,6 +18,7 @@
 #include "support/pattern_browser_answers.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
 
@@ -298,7 +299,7 @@ public:
 		offset_ms_ = 0;
 		nullifyUIs();
 		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::ui::test::root_input::open();
 		// The clip view has drawn its sidebar before a browser opens over it: the one the scene leaves to it.
 		(void)instrumentClipRootView().renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
 		// Legacy's LEDs start dark, as the legacy side's do.
@@ -803,6 +804,99 @@ const std::vector<CaseSpec>& cases() {
 	return all;
 }
 
+/// @brief One pad a fix names: its cell, the colour legacy's frozen frame holds and the scene's.
+struct PadFix {
+	size_t x;
+	size_t y;
+	diff::Frame::Rgb legacy;
+	diff::Frame::Rgb live;
+};
+
+/// @brief A case whose live frames differ from its frozen legacy for a named reason: they agree up to @p step, where
+///        @p field first differs, and the pads @p pads hold the legacy and live colours named.
+struct MainFix {
+	std::string_view name;
+	size_t step;
+	std::string_view field;
+	std::vector<PadFix> pads;
+};
+
+/// @brief The cases the live scene draws from the clip it shows where legacy drew a cache left by the case before.
+///
+/// The frozen run holds one view across cases and swaps the song under it. The clip view caches each row's colour
+/// when a clip opens, and the song swap does not reopen it, so the first frame after a kit case draws the root-note
+/// audition pads of rows 0 and 7 (pad column 17) in the kit rows' colours (`00ff00` and `25da00`, blended to
+/// `064106` and `0f3806`). The scene derives the colour from the clip it shows (`410606`, `240624`), as the frozen
+/// melodic cases that follow a melodic one do.
+const std::vector<MainFix>& main_fixes() {
+	static const std::vector<MainFix> fixes = {
+	    MainFix{.name = "pattern_scroll_plain",
+	            .step = 0,
+	            .field = "pads",
+	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+	    MainFix{.name = "pattern_back_top",
+	            .step = 0,
+	            .field = "pads",
+	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+	};
+	return fixes;
+}
+
+/// @return The fix toward the live scene @p name (a case's name) has, or none.
+const MainFix* main_fix_for(std::string_view name) {
+	for (const MainFix& fix : main_fixes()) {
+		if (fix.name == name) {
+			return &fix;
+		}
+	}
+	return nullptr;
+}
+
+/// @return @p c as six hex digits.
+std::string hex(const diff::Frame::Rgb& c) {
+	return std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+}
+
+/// @brief Runs @p spec's case against its frozen frames.
+/// @return What differs from the difference @p fix names: empty when the case first differs at its step, in its field,
+///         with the texts it names.
+template <class Side>
+std::string run_with_fix(const CaseSpec& spec, const MainFix& fix, const std::vector<diff::Frame>& frames,
+                         Side& scene) {
+	const std::vector<diff::Frame> got = diff::record(spec.c, scene);
+	const std::vector<bool> latched = diff::oled_latches(spec.c.mask, frames);
+	const std::vector<bool> press_screen = diff::press_screen_latches(spec.c.mask, frames);
+	size_t step = 0;
+	std::string_view field;
+	while (step < std::min(got.size(), frames.size())
+	       && (field = diff::first_difference(frames[step], got[step],
+	                                          diff::mask_at(spec.c.mask, step, latched[step], press_screen[step]),
+	                                          step > 0 ? &frames[step - 1] : nullptr))
+	              .empty()) {
+		++step;
+	}
+	std::string out;
+	if (step != fix.step) {
+		return std::format("{} first differs at step {}, not {}\n", spec.c.name, step, fix.step);
+	}
+	if (field != fix.field) {
+		out += std::format("{} first differs in `{}`, not `{}`\n", spec.c.name, field, fix.field);
+	}
+	for (const PadFix& pad : fix.pads) {
+		if (!(frames[step].pads[pad.y][pad.x] == pad.legacy)) {
+			out += std::format("{}: legacy's pad ({},{}) is {}, not the named colour\n", spec.c.name, pad.x, pad.y,
+			                   hex(frames[step].pads[pad.y][pad.x]));
+		}
+		if (!(got[step].pads[pad.y][pad.x] == pad.live)) {
+			out += std::format("{}: the scene's pad ({},{}) is {}, not the named colour\n", spec.c.name, pad.x, pad.y,
+			                   hex(got[step].pads[pad.y][pad.x]));
+		}
+	}
+	return out;
+}
+
 } // namespace
 
 // clang-format off
@@ -828,6 +922,10 @@ describe pattern_browser_differential_body("the pattern and MIDI device browsers
 			}
 			else if (spec.opens == Opens::LoadPattern) {
 				PatternSide scene{spec, song};
+				if (const MainFix* fix = main_fix_for(spec.c.name)) {
+					expect(run_with_fix(spec, *fix, *frames, scene)).to_equal(std::string{});
+					continue;
+				}
 				d = diff::run(spec.c, frozen, scene);
 			}
 			else {

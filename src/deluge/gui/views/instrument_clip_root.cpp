@@ -24,22 +24,29 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/row_colours.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/randomize_drums.h"
 #include "gui/views/view.h"
+#include "hid/buttons.h"
+#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/drum/non_audio_drum.h"
+#include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "storage/preset_acquisition.h"
 
 #include <optional>
@@ -49,15 +56,32 @@ namespace {
 using deluge::ui::scenes::instrument_clip::instrument_clip_scene;
 using deluge::ui::scenes::instrument_clip::InstrumentClipScene;
 
-/// The scene's root view hosting the instrument clip; null while legacy's `InstrumentClipView` does.
-InstrumentClipRootView* g_host = nullptr;
 /// The drum creator's browser previews nothing: SHIFT was held as its pad was pressed.
 bool g_quiet_browser = false;
-/// The clip screen's minder while the scene hosts the view (legacy's view is its own).
+/// The clip screen's minder.
 PLACE_SDRAM_BSS InstrumentClipMinder g_minder;
 
-[[nodiscard]] bool hosted() {
-	return g_host != nullptr;
+/// @brief The root view hosting the clip, as its own type.
+InstrumentClipRootView& root() {
+	return instrumentClipView;
+}
+
+using deluge::ui::scenes::timeline::TimelineState;
+
+/// @brief The song's clip navigation set to @p timeline's scroll and zoom, the clip root showing it told: it slides
+///        there.
+/// @return True.
+bool follow_navigation(const TimelineState& timeline) {
+	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = timeline.x_scroll;
+	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = timeline.x_zoom;
+	if (instrumentClipIs(getRootUI())) {
+		root().navigationRestored();
+	}
+	else if (automation_is(getRootUI())) {
+		automation_navigation_restored();
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
+	return true;
 }
 
 /// @brief The scene's rows and sidebar drawn again on its shell's next tick: their colours are read at the draw.
@@ -70,21 +94,61 @@ void redraw_scene() {
 
 } // namespace
 
+/// @brief While the fade at an explode's end runs, the clip's pads and sidebar into the transition store's fade-to
+///        rows, as the clip view draws them as it opens: what the fade ends on.
+static void pads_into_fade_store(const InstrumentClip& clip) {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+		return;
+	}
+	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
+	    ports, currentSong->project, {.clip_id = clip.id()}, true, false, true);
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
+		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			row[x] = drawn[y + 1][x];
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		}
+		PadLEDs::refreshSidebarOccupancy(row, occupancy);
+	}
+}
+
 void InstrumentClipRootHooks::opening() {
+	// Renders only while the host drives the render itself (boot, and a host with no audio tier): the view's open is
+	// where the engine takes its turn, as `main`'s `openedInBackground` takes it.
+	AudioEngine::runRoutine();
 	InstrumentClip* const clip = getCurrentInstrumentClip();
 	if (clip == nullptr) {
 		return;
 	}
 	clip->onKeyboardScreen = false;
 	clip->onAutomationClipView = false;
+	pads_into_fade_store(*clip);
 }
 
 void InstrumentClipRootHooks::focus_regained() {
 	deluge::gui::randomizeDrums.cancelWalk();
 	deluge::gui::ui::note_edit::set_silent(false);
+	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
+	PadLEDs::clearTickSquares(false);
 	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
+	// The shared `View` sets the triplets LED only for a `TimelineView`, which the root is not.
+	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+	// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.
+	if (getCurrentInstrumentClip() != nullptr) {
+		g_minder.InstrumentClipMinder::setLedStates();
+	}
+}
+
+bool InstrumentClipRootHooks::affect_entire() {
+	const InstrumentClip* const clip = getCurrentInstrumentClip();
+	return clip != nullptr && clip->affectEntire;
 }
 
 void InstrumentClipRootHooks::graphics_routine() {
@@ -103,33 +167,66 @@ ActionResult InstrumentClipRootHooks::tempo_encoder(int8_t offset, bool encoder_
 }
 
 bool InstrumentClipRootHooks::button_taken(deluge::hid::Button b, bool on) {
+	if (on && b == deluge::hid::button::RECORD) {
+		// RECORD over an auditioned kit row or a new one opens the drum recorder, and `Buttons::buttonAction`'s tail
+		// never sees the press; with the recorder or a take already going, or a count-in, the press is the tail's.
+		const bool over_row = isUIModeActive(UI_MODE_AUDITIONING) || isUIModeActive(UI_MODE_ADDING_DRUM_NOTEROW);
+		const InstrumentClip* const clip = getCurrentInstrumentClip();
+		return over_row && clip != nullptr && clip->output->type == OutputType::KIT
+		       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE
+		       && playbackHandler.recording == RecordingMode::OFF
+		       && (!playbackHandler.isEitherClockActive() || !playbackHandler.ticksLeftInCountIn);
+	}
 	return on && b == deluge::hid::button::TEMPO_ENC && instrument_clip_scene().takes_tempo_press();
+}
+
+bool InstrumentClipRootHooks::mod_encoder_claimed(int32_t which, int32_t offset) {
+	InstrumentClip* const clip = getCurrentInstrumentClip();
+	if (clip == nullptr || clip->output->type != OutputType::KIT || !isUIModeActive(UI_MODE_AUDITIONING)) {
+		return false;
+	}
+	auto& kit = static_cast<Kit&>(*clip->output);
+	Drum* const selected = kit.selected_drum();
+	Clip* const active = kit.getActiveClip();
+	if (selected == nullptr || selected->type == DrumType::SOUND || active == nullptr) {
+		return false;
+	}
+	if (deluge::bridge::turn_drum_knob(*currentSong, kit, *static_cast<NonAudioDrum*>(selected), which, offset)) {
+		deluge::gui::shell_host::show_drum_name(selected);
+	}
+	return false;
 }
 
 void InstrumentClipRootHooks::mod_encoder_turned() {
 	instrument_clip_scene().gold_knob_turned();
 }
 
+bool InstrumentClipRootHooks::mod_encoder_pushed(uint8_t which, bool on) {
+	if (!on || !Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
+		return false;
+	}
+	if (Buttons::isShiftButtonPressed()) {
+		(void)deluge::gui::shell_host::paste_knob_automation(which);
+	}
+	else {
+		(void)deluge::gui::shell_host::copy_knob_automation(which);
+	}
+	return true;
+}
+
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
 static_assert(deluge::gui::ui::RootSceneMembers<InstrumentClipScene>);
 
-InstrumentClipRootView& instrumentClipRootForTest() {
-	static InstrumentClipRootView root{&instrument_clip_scene,
-	                                   deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind,
-	                                   deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP,
-	                                                                   .knobs = UIModControllableContext::CLIP,
-	                                                                   .clip_minder = true,
-	                                                                   .triplets = true,
-	                                                                   .blank_while_leaving = true}};
-	return root;
-}
-
-void instrumentClipHostOn(InstrumentClipRootView* view) {
-	g_host = view;
-}
+PLACE_SDRAM_BSS InstrumentClipRootView instrumentClipView{
+    &instrument_clip_scene, deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind,
+    deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP,
+                                    .knobs = UIModControllableContext::CLIP,
+                                    .clip_minder = true,
+                                    .triplets = true,
+                                    .blank_while_leaving = true}};
 
 RootUI& instrumentClipRootView() {
-	return hosted() ? static_cast<RootUI&>(*g_host) : static_cast<RootUI&>(instrumentClipView);
+	return instrumentClipView;
 }
 
 bool instrumentClipIs(const UI* ui) {
@@ -137,33 +234,20 @@ bool instrumentClipIs(const UI* ui) {
 }
 
 void instrumentClipOpenNow() {
-	if (!hosted()) {
-		deluge::gui::ui::refresh_legacy_row_colours();
-	}
 	changeRootUI(&instrumentClipRootView());
 }
 
 void instrumentClipSwapInBackground() {
-	swapOutRootUILowLevel(&instrumentClipRootView());
-	if (hosted()) {
-		g_host->openedInBackground();
-	}
-	else {
-		instrumentClipView.openedInBackground();
-	}
+	swapOutRootUILowLevel(&instrumentClipView);
+	root().openedInBackground();
 }
 
 void instrumentClipNavigationRestored() {
-	if (hosted()) {
-		g_host->navigationRestored();
-	}
+	root().navigationRestored();
 }
 
 bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
                                          const deluge::storage::AcquireResult& acquired) {
-	if (!hosted()) {
-		return instrumentClipView.completeNewInstrument(clip, newOutputType, is_dx, acquired);
-	}
 	if (!g_minder.createNewInstrument(clip, newOutputType, is_dx, acquired)) {
 		return false;
 	}
@@ -179,9 +263,6 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
                                             const deluge::storage::AcquireResult* acquired) {
-	if (!hosted()) {
-		return instrumentClipView.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
-	}
 	const bool success = view.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
 	if (success) {
 		g_minder.InstrumentClipMinder::setLedStates();
@@ -191,10 +272,6 @@ bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, Instrument
 }
 
 void instrumentClipCancelAllAuditioning() {
-	if (!hosted()) {
-		instrumentClipView.cancelAllAuditioning();
-		return;
-	}
 	if (!isUIModeActive(UI_MODE_AUDITIONING)) {
 		return;
 	}
@@ -204,10 +281,6 @@ void instrumentClipCancelAllAuditioning() {
 }
 
 void instrumentClipOnScaleChanged() {
-	if (!hosted()) {
-		instrumentClipView.onScaleChanged();
-		return;
-	}
 	redraw_scene();
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
 }
@@ -230,105 +303,73 @@ void instrumentClipPatternPreview() {
 }
 
 bool instrumentClipScrollRightToEnd(int32_t length) {
-	return instrumentClipView.scrollRightToEndOfLengthIfNecessary(length);
+	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	return timeline.scroll_right_to_end_of_length_if_necessary(length) && follow_navigation(timeline);
 }
 
 bool instrumentClipScrollLeftIfPastEnd(int32_t length) {
-	return instrumentClipView.scrollLeftIfTooFarRight(length);
+	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	return timeline.scroll_left_if_too_far_right(length) && follow_navigation(timeline);
 }
 
 bool instrumentClipZoomToMax(bool in_only) {
-	return instrumentClipView.zoomToMax(in_only);
+	TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	return timeline.zoom_to_max(getCurrentClip()->getMaxZoom(), in_only) && follow_navigation(timeline);
 }
 
 void instrumentClipDisplayZoomLevel() {
-	instrumentClipView.displayZoomLevel();
+	deluge::ui::scenes::timeline::show_zoom_level(currentSong->persistentView.xZoom[NAVIGATION_CLIP],
+	                                              currentSong->getInputTickMagnitude());
 }
 
 ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteEditorButtonAction(b, on);
-	}
-	return g_host->routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
+	return root().routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
 }
 
 ActionResult instrumentClipNoteRowEditorButton(deluge::hid::Button b, bool on) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteRowEditorButtonAction(b, on);
-	}
-	return g_host->routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
+	return root().routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
 }
 
 ActionResult instrumentClipNoteEditorHorizontal(int32_t offset) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteEditorHorizontalEncoderAction(offset);
-	}
-	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
+	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult instrumentClipNoteRowEditorHorizontal(int32_t offset) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteRowEditorHorizontalEncoderAction(offset);
-	}
-	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
+	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult instrumentClipNoteEditorVertical(int32_t offset) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteEditorVerticalEncoderAction(offset);
-	}
-	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
 	return ActionResult::DEALT_WITH;
 }
 
 ActionResult instrumentClipNoteRowEditorVertical(int32_t offset) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteRowEditorVerticalEncoderAction(offset);
-	}
-	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
 	return ActionResult::DEALT_WITH;
 }
 
 void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity) {
-	if (!hosted()) {
-		instrumentClipView.handleNoteEditorEditPadAction(x, y, velocity);
-		return;
-	}
-	(void)g_host->routePadToScene(x, y, velocity);
+	(void)root().routePadToScene(x, y, velocity);
 }
 
 bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity) {
-	if (!hosted()) {
-		return instrumentClipView.handleNoteRowEditorPadAction(x, y, velocity);
-	}
-	(void)g_host->routePadToScene(x, y, velocity);
+	(void)root().routePadToScene(x, y, velocity);
 	return true;
 }
 
 void instrumentClipExitNoteEditor() {
-	if (!hosted()) {
-		instrumentClipView.exitNoteEditor();
-		return;
-	}
 	instrument_clip_scene().note_editor_closed();
 	redraw_scene();
 }
 
 void instrumentClipExitNoteRowEditor() {
-	if (!hosted()) {
-		instrumentClipView.exitNoteRowEditor();
-		return;
-	}
 	instrument_clip_scene().note_row_editor_closed();
 	redraw_scene();
 }
 
 bool instrumentClipOpenNoteRowEditor(bool play_direction) {
-	if (!hosted()) {
-		return instrumentClipView.enterNoteRowEditor(play_direction);
-	}
 	InstrumentClipScene& scene = instrument_clip_scene();
 	const std::optional<deluge::project::ClipAddress> clip = scene.clip();
 	const bool opened = clip && scene.open_note_row_editor(*clip, play_direction);
@@ -338,9 +379,6 @@ bool instrumentClipOpenNoteRowEditor(bool play_direction) {
 
 bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]) {
-	if (!hosted()) {
-		return instrumentClipView.renderSidebar(whichRows, image, occupancy);
-	}
 	InstrumentClipScene& scene = instrument_clip_scene();
 	const std::optional<deluge::project::ClipAddress> clip = scene.clip();
 	if (!clip || image == nullptr) {
@@ -389,5 +427,5 @@ void instrumentClipMinderSetLedStates(ClipMinder& minder) {
 }
 
 InstrumentClipMinder& instrumentClipMinder() {
-	return hosted() ? g_minder : static_cast<InstrumentClipMinder&>(instrumentClipView);
+	return g_minder;
 }

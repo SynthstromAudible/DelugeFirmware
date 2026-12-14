@@ -310,7 +310,7 @@ void option_window(OledFrame& f, std::string_view heading, std::span<const std::
 		const int32_t height = text_height_for(font);
 		// Legacy draws the name without clearing under it, and arms side scroller 1 over the same box,
 		// which clears only once it steps -- and it steps only when the name is wider than the box.
-		if (footer_label != nullptr && gfx::oled::string_width_px(footer, height) > box.w) {
+		if (footer_label != nullptr && gfx::oled::scroll_width_px(footer, height) > box.w) {
 			scroll_text(f, box, footer, font, *footer_label, allow_motion, /*highlight=*/false);
 		}
 		else {

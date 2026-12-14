@@ -8,10 +8,12 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "util/note_editor_open.h"
@@ -91,7 +93,14 @@ void apply_midi_drum_selections() {
 }
 
 void show_drum_name(Drum* drum) {
-	instrumentClipView.drawDrumName(drum);
+	display->popupText(drum != nullptr ? drum->getDrumName().c_str() : "NONE");
+	// A MIDI or gate drum blinks its LED once
+	if (drum != nullptr && drum->type == DrumType::MIDI) {
+		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
+	}
+	else if (drum != nullptr && drum->type == DrumType::GATE) {
+		indicator_leds::blinkLed(IndicatorLED::CV, 1, 1);
+	}
 }
 
 } // namespace deluge::gui::shell_host

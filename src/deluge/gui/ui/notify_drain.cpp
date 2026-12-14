@@ -12,7 +12,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -37,14 +36,14 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	if (d.has(Dirty::SelectedDrum)) {
 		deluge::gui::shell_host::apply_midi_drum_selections();
 	}
-	// A clip's row colours changed (an undo, a scale change, a row's colour): where a root draws an instrument clip's
-	// rows, legacy's colour cache is filled again before anything redraws them, and the device hook fires once.
+	// A clip's row colours changed (an undo, a scale change, new rows, a row's colour): where a root draws an
+	// instrument clip's rows, the device hook that follows them fires once.
 	if (d.has(Dirty::RowColours)) {
 		const RootUI* drawing = getRootUI();
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
-		    && (drawing == &instrumentClipView || instrumentClipIs(drawing) || automation_is(drawing))) {
-			deluge::gui::ui::refresh_legacy_row_colours();
+		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
+			deluge::gui::ui::row_colours_changed();
 		}
 	}
 	// The clip view peeks fill notes while fill is held.

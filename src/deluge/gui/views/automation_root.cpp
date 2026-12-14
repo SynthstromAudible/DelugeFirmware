@@ -32,7 +32,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -547,7 +546,6 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 
 void automation_reset_shortcut_blinking() {
 	scene().reset_shortcut_blinking();
-	uiTimerManager.unsetTimer(TimerName::NOTE_ROW_BLINK);
 	deluge::gui::ui::note_edit::stop_blink();
 }
 
@@ -609,10 +607,14 @@ void automation_leave_menu_view() {
 	scene().set_menu_view(false);
 	RootUI* const previous = g_menu_view_previous;
 	g_menu_view_previous = nullptr;
-	swapOutRootUILowLevel(previous);
-	// The swap gives the automation surface up; the clip's root takes its own when it is the root it went back to.
+	// The swap gives the automation surface up; the clip's root, when it is the root it went back to, seats its scene
+	// again and takes its own.
 	if (instrumentClipIs(previous)) {
+		instrumentClipSwapInBackground();
 		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
+	}
+	else {
+		swapOutRootUILowLevel(previous);
 	}
 	uiNeedsRendering(previous);
 	view.setKnobIndicatorLevels();
@@ -626,7 +628,6 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
 	scene().stop_toggle_blinks();
-	uiTimerManager.unsetTimer(TimerName::NOTE_ROW_BLINK);
 	deluge::gui::ui::note_edit::stop_blink();
 	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();

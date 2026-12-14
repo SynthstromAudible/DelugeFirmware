@@ -18,11 +18,9 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
-#include "gui/views/accidental_rows.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -2767,7 +2765,9 @@ void padEntryTarget(Song* song) {
 		ModelStackWithNoteRow* with_row = clip->getNoteRowOnScreen(row_y, stack);
 		NoteRow* row = with_row->getNoteRowAllowNull();
 		if (row == nullptr || row->notes.empty() || !clip->allowNoteTails(with_row)
-		    || AccidentalRows::Layout{}.hiddenYNotes(static_cast<uint8_t>(row_y))) {
+		    || deluge::gui::shell_host::host_ports()
+		           .clip_rows->rows_on_screen(deluge::project::ClipAddress{.clip_id = clip->id()}, clip->yScroll)[row_y]
+		           ->hidden) {
 			continue; // a row showing accidentals routes a press to their rows
 		}
 		for (int32_t square = 0; square + 2 < kDisplayWidth; square++) {

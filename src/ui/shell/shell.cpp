@@ -362,9 +362,14 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	else if (event.kind == UiEvent::Kind::Pad) {
 		lowering_.note_live_pad(event.x, event.y, event.velocity);
 	}
-	const Result r = root->handle(event, make_context(now_ms));
+	const UiContext ctx = make_context(now_ms);
+	const Result r = root->handle(event, ctx);
 	router_.apply(r);
-	return r.handled;
+	if (r.handled) {
+		return true;
+	}
+	// A root view's own button handler ends in `View::buttonAction`'s arms, which a handed-down button reaches too.
+	return event.kind == UiEvent::Kind::Button && router_.offer_view_arms(event, ctx);
 }
 
 bool Shell::live_pad_open(uint8_t x, uint8_t y, bool on) {

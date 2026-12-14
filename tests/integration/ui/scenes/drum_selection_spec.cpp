@@ -64,10 +64,10 @@ struct SelectKitRowGuard {
 /// @brief The kit song with the clip view open.
 struct KitView {
 	ne::Rig rig{ne::SongKind::KIT};
-	ic::LegacySide legacy{rig};
+	cn::LiveSide live{rig};
 	KitView() {
 		ic::configure(rig, ic::SongKind::KIT, false);
-		legacy.enter();
+		live.enter();
 	}
 };
 

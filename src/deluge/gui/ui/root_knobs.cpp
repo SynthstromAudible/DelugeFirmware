@@ -29,6 +29,10 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -94,10 +98,20 @@ public:
 		if (getRootUI() == &sessionView) {
 			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
-		else if (getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr) {
+		else if (getRootUI() != nullptr && (getRootUI()->toTimelineView() != nullptr || hosted_timeline_root())) {
 			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 		}
 	}
+
+private:
+	/// @brief Whether the root is one of main's timeline views that the shell hosts, whose `toTimelineView()` answers
+	///        null: the instrument clip, automation, audio clip and arranger views.
+	static bool hosted_timeline_root() {
+		UI* const root = getRootUI();
+		return instrumentClipIs(root) || automation_is(root) || arrangerIs(root) || root == &audioClipView;
+	}
+
+public:
 	/// @brief A mod button's popup, or a push's with its button held (main's
 	/// `ModControllableAudio::displayFilterSettings`
 	///        and its siblings): up until the release cancels it.

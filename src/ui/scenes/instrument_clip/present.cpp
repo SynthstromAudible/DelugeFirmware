@@ -50,6 +50,9 @@ void InstrumentClipScene::present_row(const bind::ClipRowFacts& facts, const bin
 	out.row.tail_colour = rgb(fact.tail);
 	out.row.blur_colour = rgb(fact.blur);
 	out.row.fill_mode_active = screen.fill_mode;
+	// The note editor marks the notes with non-default probability, iterance or fill
+	const services::NoteEditSession* const edits = session();
+	out.row.note_editor = edits != nullptr && edits->owner() == services::NoteSurface::MENU_NOTE;
 	out.hidden_tails = fact.tails;
 	if (const auto* named = std::get_if<project::NoteRowAddress>(&fact.row); named != nullptr) {
 		out.row.notes = services::note_cells(facts.row_cells(*named, edges), fact.tails, cells.own);
@@ -150,7 +153,7 @@ void InstrumentClipScene::store_moved_rows(widgets::grid::GridFrame& frame, size
 }
 
 InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(project::ClipAddress clip, bool sidebar,
-                                                                           bool off_screen) {
+                                                                           bool off_screen, bool undefined_area) {
 	TransitionImage out{};
 	const std::optional<project::ClipAddress> was_clip = clip_;
 	const InstrumentClipState was_state = state_;
@@ -168,8 +171,10 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 	grid::GridFrame frame = grid::root_grid_frame(pads, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
 	views::grid::NoteGrid d = present_grid(cells_);
 	d.show_ticks = false;
-	for (views::grid::NoteGridRow& row : d.rows) {
-		row.undefined.reset();
+	if (!undefined_area) {
+		for (views::grid::NoteGridRow& row : d.rows) {
+			row.undefined.reset();
+		}
 	}
 	frame.region({.x = 0, .y = 0, .w = kMainColumns, .h = kRows},
 	             [&](grid::GridFrame& main) { views::grid::note_grid(main, d); });
@@ -216,12 +221,12 @@ InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image(proje
 InstrumentClipScene::TransitionImage InstrumentClipScene::transition_image_on(const bind::Ports& ports,
                                                                               const project::Song& model,
                                                                               project::ClipAddress clip, bool sidebar,
-                                                                              bool off_screen) {
+                                                                              bool off_screen, bool undefined_area) {
 	const bind::Ports* const was_ports = ports_;
 	const project::Song* const was_model = model_;
 	ports_ = &ports;
 	model_ = &model;
-	const TransitionImage out = transition_image(clip, sidebar, off_screen);
+	const TransitionImage out = transition_image(clip, sidebar, off_screen, undefined_area);
 	ports_ = was_ports;
 	model_ = was_model;
 	return out;

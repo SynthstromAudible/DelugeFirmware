@@ -17,9 +17,8 @@
 #pragma once
 
 /// @file
-/// @brief The instrument clip view as `InstrumentClipScene` hosted on the shared shell, and what the code outside the
-///        view asks of it. Each question is a free function answering from whichever view hosts the clip: legacy's
-///        `instrumentClipView` until the flip, the scene's root view once a spec (or the flip) hosts it.
+/// @brief The instrument clip view, `InstrumentClipScene` hosted on the shared shell as a root view, and what the code
+///        outside the view asks of it.
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/rgb.h"
@@ -42,11 +41,12 @@ class UI;
 
 /// @brief The instrument clip view's hooks (`deluge::gui::ui::RootHooks`' set).
 struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
-	using hooks =
-	    deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::FocusRegained,
-	                                  deluge::gui::ui::root_hook::GraphicsRoutine,
-	                                  deluge::gui::ui::root_hook::TempoEncoder, deluge::gui::ui::root_hook::ButtonTaken,
-	                                  deluge::gui::ui::root_hook::ModEncoderTurned>;
+	using hooks = deluge::gui::ui::RootHookList<
+	    deluge::gui::ui::root_hook::Opening, deluge::gui::ui::root_hook::FocusRegained,
+	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::TempoEncoder,
+	    deluge::gui::ui::root_hook::ButtonTaken, deluge::gui::ui::root_hook::ModEncoderClaimed,
+	    deluge::gui::ui::root_hook::ModEncoderTurned, deluge::gui::ui::root_hook::ModEncoderPushed,
+	    deluge::gui::ui::root_hook::AffectEntire>;
 	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
 	///        automation view.
 	static void opening();
@@ -60,8 +60,17 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
 	/// @brief The tempo press over an audition is the scene's quantize-all hint: the tempo's own popup does not show.
 	static bool button_taken(deluge::hid::Button b, bool on);
+	/// @brief A gold knob's turn while a kit's MIDI or gate drum auditions: the drum's own channel or note turns, and
+	///        its name shows. Never takes the turn: the knobs' own half follows, as `main`'s view calls both.
+	static bool mod_encoder_claimed(int32_t which, int32_t offset);
 	/// @brief A gold knob's turn, after the knobs': the held notes stay held past their release.
 	static void mod_encoder_turned();
+	/// @brief LEARN with a gold knob's push copies the knob's automation over the screen (with SHIFT, pastes it);
+	///        every other push, and every release, is the knobs'.
+	static bool mod_encoder_pushed(uint8_t which, bool on);
+	/// @brief The clip's own affect-entire: what the shared `View` lights the AFFECT_ENTIRE LED from while the knobs
+	///        are on the song's context.
+	static bool affect_entire();
 };
 
 /// @brief The instrument clip scene as a legacy root view.
@@ -71,10 +80,8 @@ using InstrumentClipRootView =
 
 /// @name The view itself
 /// @{
-/// @brief The scene's root view, the instance the specs drive before the flip makes it `instrumentClipView`.
-[[nodiscard]] InstrumentClipRootView& instrumentClipRootForTest();
-/// @brief The view @p view hosts the instrument clip from now on; null gives it back to legacy's view.
-void instrumentClipHostOn(InstrumentClipRootView* view);
+/// @brief The instrument clip view.
+extern InstrumentClipRootView instrumentClipView;
 /// @brief The instrument clip view as the root UI it opens as.
 [[nodiscard]] RootUI& instrumentClipRootView();
 /// @brief Whether @p ui is the instrument clip view.
@@ -83,8 +90,7 @@ void instrumentClipHostOn(InstrumentClipRootView* view);
 void instrumentClipOpenNow();
 /// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).
 void instrumentClipSwapInBackground();
-/// @brief The clip's scroll and zoom changed under the hosted view (an undo): the scene slides to them. Legacy's view,
-///        a `TimelineView`, animates them itself.
+/// @brief The clip's scroll and zoom changed under the view (an undo): the scene slides to them.
 void instrumentClipNavigationRestored();
 /// @}
 
@@ -108,14 +114,11 @@ void instrumentClipOnScaleChanged();
 void instrumentClipSetFileBrowserShouldNotPreview(bool quiet);
 /// @brief The pattern browser's preview: the transport started from the start, or stopped (`patternPreview`).
 void instrumentClipPatternPreview();
-/// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
-///        kit's selected drum following (`scrollVertical`).
-ActionResult instrumentClipScrollRows(int32_t rows);
-/// @brief The clip screen scrolled right, animated as the encoder's own scrolls, to show the end of @p length ticks,
+/// @brief The clip screen scrolled right, sliding as the encoder's own scrolls, to show the end of @p length ticks,
 ///        unless it already shows it or lies past it (`scrollRightToEndOfLengthIfNecessary`).
 /// @return Whether it scrolls.
 bool instrumentClipScrollRightToEnd(int32_t length);
-/// @brief The clip screen scrolled a screen left, animated, when it starts at or past @p length ticks
+/// @brief The clip screen scrolled a screen left, sliding, when it starts at or past @p length ticks
 ///        (`scrollLeftIfTooFarRight`). @return Whether it scrolls.
 bool instrumentClipScrollLeftIfPastEnd(int32_t length);
 /// @brief The clip screen zoomed out to show the whole clip, or only in (@p in_only) when it shows more (`zoomToMax`).
@@ -124,7 +127,7 @@ bool instrumentClipZoomToMax(bool in_only = false);
 /// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
 void instrumentClipDisplayZoomLevel();
 /// @name The menu's note and note-row editors over the clip screen
-/// The menu hands the screen these while it shows either editor; the scene takes them when it hosts the screen.
+/// The menu hands the screen these while it shows either editor; the scene takes them.
 /// @{
 /// @return The handler's answer: `NOT_DEALT_WITH` leaves the button to the menu.
 ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on);

@@ -284,7 +284,7 @@
 #
 # 1. Hold an empty main-grid pad -- the press creates the note -- and press SELECT with it still
 # held. `InstrumentClipView::buttonAction`'s SELECT_ENC arm, under `UI_MODE_NOTES_PRESSED`
-# (`gui/views/instrument_clip_view.cpp`): `if (enterNoteEditor())`. main opens
+# (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`): `if (enterNoteEditor())`. main opens
 # `noteEditorRootMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`: velocity, probability, iterance, fill).
 19500  pad 2 4 down
 19800  button SelectEnc down
@@ -305,9 +305,9 @@
 # `origin/main:src/deluge/gui/menu_item/note/probability.h`), and the notification spells main's string
 # (`Probability::getNotificationValue` in `origin/main:src/deluge/gui/menu_item/note/probability.h`). **Down, not up:**
 # the note is created at 100%, which is `kNumProbabilityValues`, the ceiling `adjustNoteProbabilityWithOffset` passes
-# (`gui/views/instrument_clip_view.cpp`). Measured: `+1` left the column and the banner at 100%, so the snapshot showed
+# (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`). Measured: `+1` left the column and the banner at 100%, so the snapshot showed
 # no edit. `-1` takes the decrement arm of `InstrumentClipView::adjustNoteParameterValue`
-# (`gui/views/instrument_clip_view.cpp`).
+# (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`).
 21200  encoder Select -1
 21500  snapshot note-editor-probability
 
@@ -327,7 +327,7 @@
 
 # 6. Hold the audition pad and press SELECT with it still held: the same SELECT_ENC arm, under
 # `UI_MODE_AUDITIONING` (the select-press arm of `InstrumentClipView::buttonAction` in
-# `gui/views/instrument_clip_view.cpp`): `if (enterNoteRowEditor())`. `main` opens `noteRowEditorRootMenu`
+# `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`): `if (enterNoteRowEditor())`. `main` opens `noteRowEditorRootMenu`
 # (`origin/main:src/deluge/gui/ui/menus.cpp`: sequence direction, probability, iterance, fill).
 23800  pad 17 4 down
 24100  button SelectEnc down

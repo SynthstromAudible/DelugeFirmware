@@ -24,6 +24,7 @@
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;
+namespace cn = deluge::ui::test::clip_note;
 namespace bind = deluge::ui::scenes::bind;
 
 namespace {
@@ -60,9 +61,9 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("leaves scale mode keeping the root note on its pad row, at every scroll", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		ic::LegacySide legacy{rig};
+		cn::LiveSide live{rig};
 		for (int32_t scroll = -6; scroll <= 6; scroll += 3) {
-			legacy.enter();
+			live.enter();
 			auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 			expect(clip.inScaleMode).to_equal(true, "the song starts in scale mode");
 			clip.yScroll += scroll;
@@ -80,10 +81,10 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("enters scale mode keeping a pinned row's pitch, or the root's lowest row, at every scroll", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		ic::LegacySide legacy{rig};
+		cn::LiveSide live{rig};
 		for (int32_t scroll = -6; scroll <= 6; scroll += 3) {
 			for (const std::optional<int32_t> pin : {std::optional<int32_t>{5}, std::optional<int32_t>{}}) {
-				legacy.enter();
+				live.enter();
 				auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 				(void)deluge::model::exit_scale_mode(clip, *currentSong);
 				clip.yScroll += scroll;
@@ -107,8 +108,8 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("moves the key's root keeping the pinned row's pitch, in one undo step", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const int32_t pitch = clip.getYNoteFromYDisplay(3, currentSong);
 		const int32_t steps = undo_steps();
@@ -123,8 +124,8 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 	it("answers an entry, a root from a row and a learn with what the scene shows", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		bind::ClipEdits& edits = deluge::gui::shell_host::clip_edits();
 
@@ -151,8 +152,8 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 
 	it("refuses scale mode on a MIDI clip on the transpose channel while MIDI transpose is chromatic", _ {
 		ne::Rig rig{ne::SongKind::MIDI};
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
 		const int32_t channel = midi.getChannel();

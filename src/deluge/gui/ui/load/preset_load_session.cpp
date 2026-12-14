@@ -3,7 +3,7 @@
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"

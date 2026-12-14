@@ -23,7 +23,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -275,28 +274,13 @@ deluge::ui::scenes::spec::LegacyAnswers& legacy() {
 	return deluge::ui::scenes::spec::LegacyAnswers::named("note_grid_legacy_spec");
 }
 
-/// @brief Legacy's frame of the current clip in case @p name at @p label: its pads as the matrix driver lights them.
+/// @brief Legacy's frozen frame of the current clip in case @p name at @p label: its pads as the matrix driver lit
+/// them.
 void legacy_frame(std::string_view name, std::string_view label,
                   RGB (&image)[kDisplayHeight][kDisplayWidth + kSideBarWidth]) {
 	using deluge::ui::scenes::spec::LegacyAnswers;
 	const std::span<RGB> pads{&image[0][0], static_cast<size_t>(kDisplayHeight * kCols)};
-	LegacyAnswers::colours_parse(
-	    legacy().answer(name, label,
-	                    [&] {
-		                    instrumentClipView.recalculateColours();
-		                    uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		                    std::ranges::fill(pads, RGB{});
-		                    (void)instrumentClipView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
-		                    (void)instrumentClipView.renderSidebar(0xFFFFFFFFu, image, occupancy);
-		                    instrumentClipView.graphicsRoutine();
-		                    for (int32_t y = 0; y < kDisplayHeight; y++) {
-			                    for (int32_t x = 0; x < kCols; x++) {
-				                    image[y][x] = PadLEDs::prepareColour(x, y, image[y][x]);
-			                    }
-		                    }
-		                    return LegacyAnswers::colours_text(pads);
-	                    }),
-	    pads);
+	LegacyAnswers::colours_parse(legacy().answer(name, label), pads);
 }
 
 /// @brief Legacy's frame of the current clip in case @p name at @p label against the views' drawn from the song.
@@ -345,10 +329,6 @@ struct Frames {
 		PadLEDs::greyoutRows = 0;
 		currentUIMode = UI_MODE_NONE;
 		currentlyActioningSwungTickOrResettingPlayPos = true;
-		// Legacy draws its frames as the root
-		if (deluge::ui::scenes::spec::LegacyAnswers::recording()) {
-			changeRootUI(&instrumentClipRootView());
-		}
 	}
 	Frames(const Frames&) = delete;
 	Frames& operator=(const Frames&) = delete;

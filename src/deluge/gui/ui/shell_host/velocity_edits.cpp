@@ -16,7 +16,6 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -246,7 +245,7 @@ public:
 	}
 
 	[[nodiscard]] project::RowAddress row_at(project::ClipAddress /*clip*/, uint8_t y) const override {
-		return instrumentClipView.row_address_at(y);
+		return shown_row_address(y);
 	}
 
 	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address, bind::LaneWindow window) const override {
@@ -464,6 +463,8 @@ public:
 			shell_host::mpe_capture_begin(*held.slot);
 		}
 		auditions().reassess(current_audition_clip(), held.y);
+		// The squares under the held presses, as the clip screen reads them for the note editor's values
+		shell_host::read_press_squares(row, bridge::loop_length_of(*target), held.y);
 	}
 
 	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
@@ -491,13 +492,13 @@ public:
 		display->cancelPopup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 		if (last) {
-			instrumentClipView.checkIfAllEditPadPressesEnded();
+			close_edit_presses_if_none();
 		}
 		auditions().reassess(current_audition_clip(), y);
 	}
 
 	void end_press(uint8_t y) override {
-		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		close_edit_presses_if_none();
 		if (!playbackHandler.isEitherClockActive()) {
 			auditions().reassess(current_audition_clip(), y);
 		}

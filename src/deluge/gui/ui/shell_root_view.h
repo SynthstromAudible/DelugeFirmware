@@ -22,6 +22,7 @@
 ///        view feeds it, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -474,10 +475,18 @@ public:
 	}
 
 	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
+		noteTouched();
 		if constexpr (HasTempoEncoder<Hooks>) {
 			return Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed);
 		}
 		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	/// @brief A mod button, which `Buttons::buttonAction` takes before the current UI's `buttonAction`: legacy's own
+	///        handling of it (`root_knobs`), with the touch noted as every other control's is.
+	void modButtonAction(uint8_t whichButton, bool on) override {
+		noteTouched();
+		RootUI::modButtonAction(whichButton, on);
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
@@ -499,7 +508,7 @@ public:
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
 			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .velocity = padVelocity(velocity),
 			                               .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
@@ -518,7 +527,7 @@ public:
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
 			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .velocity = padVelocity(velocity),
 			                               .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
@@ -527,8 +536,7 @@ public:
 		const auto px = static_cast<uint8_t>(x);
 		const auto py = static_cast<uint8_t>(y);
 		if (runtime_().shell().live_pad_open(px, py, velocity != 0)) {
-			(void)runtime_().shell().route_live_pad(px, py, static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
-			                                        runtime_().nowMs());
+			(void)runtime_().shell().route_live_pad(px, py, padVelocity(velocity), runtime_().nowMs());
 			ShellRuntime::armTickSoon();
 			return ActionResult::DEALT_WITH;
 		}
@@ -644,6 +652,7 @@ public:
 	}
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
+		noteTouched();
 		if constexpr (HasModEncoderClaimed<Hooks>) {
 			if (Hooks::mod_encoder_claimed(whichModEncoder, offset)) {
 				ShellRuntime::armTickSoon();
@@ -659,6 +668,7 @@ public:
 	}
 
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
+		noteTouched();
 		if constexpr (HasModEncoderPushed<Hooks>) {
 			if (Hooks::mod_encoder_pushed(whichModEncoder, on)) {
 				return;
@@ -771,11 +781,16 @@ public:
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
 		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
+		bool changed = false;
 		if constexpr (requires(SceneT& s) { s.whole_screen_rendered(); }) {
-			if (scene().whole_screen_rendered()) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-				ShellRuntime::armTickSoon();
-			}
+			changed = scene().whole_screen_rendered();
+		}
+		else if constexpr (requires(SceneT& s, uint32_t now) { s.whole_screen_rendered(now); }) {
+			changed = scene().whole_screen_rendered(runtime_().nowMs());
+		}
+		if (changed) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+			ShellRuntime::armTickSoon();
 		}
 		runtime_().copyOled(canvas);
 	}
@@ -805,14 +820,19 @@ public:
 		                               .encoder = role,
 		                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
 	}
+	/// @brief A pad's velocity as the scene reads it: the strike's own, or `USE_DEFAULT_VELOCITY` left whole so the
+	///        instrument's default velocity sounds.
+	static uint8_t padVelocity(int32_t velocity) {
+		return velocity == USE_DEFAULT_VELOCITY ? static_cast<uint8_t>(USE_DEFAULT_VELOCITY)
+		                                        : static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127));
+	}
 	/// @return Whether the root scene took the pad.
 	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) {
-		return routeToScene(
-		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-		                               .x = static_cast<uint8_t>(x),
-		                               .y = static_cast<uint8_t>(y),
-		                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
-		                               .on = velocity != 0});
+		return routeToScene(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+		                                               .x = static_cast<uint8_t>(x),
+		                                               .y = static_cast<uint8_t>(y),
+		                                               .velocity = padVelocity(velocity),
+		                                               .on = velocity != 0});
 	}
 	/// @}
 
@@ -866,6 +886,11 @@ private:
 		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
 	}
+
+	/// @brief A control the shell is not fed through was touched: the screensaver wakes and re-arms as for the ones it
+	/// is
+	///        (`Shell::note_activity`), where legacy's `dispatchInputEvent` and `interpretEncoders` note every one.
+	void noteTouched() { runtime_().shell().note_activity(runtime_().nowMs()); }
 
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
 	void feedTurn(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {

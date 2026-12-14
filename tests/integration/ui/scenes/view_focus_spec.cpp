@@ -64,6 +64,7 @@
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/project_address_printer.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
@@ -1099,7 +1100,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		(void)deluge::base::notify::dirty().drain();
 		(void)turn_past_decay();
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::ui::test::root_input::open();
 		expect(turn_past_decay()).to_equal(1);
 		setRootUILowLevel(&keyboardScreen);
 		expect(turn_past_decay()).to_equal(0);

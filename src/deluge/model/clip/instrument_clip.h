@@ -56,7 +56,6 @@ class Sound;
 class Note;
 class Action;
 class ParamManagerForTimeline;
-class TimelineView;
 class ModelStackWithTimelineCounter;
 class ModelStackWithModControllable;
 class ModelStackWithNoteRow;
@@ -80,10 +79,6 @@ public:
 	void halveNoteRowsWithIndependentLength(ModelStackWithTimelineCounter* modelStack);
 	void repeatOrChopToExactLength(ModelStackWithTimelineCounter* modelStack, int32_t newLength);
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t posIncrement) override;
-	bool renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen, int32_t xScroll,
-	                       uint32_t xZoom, RGB* image, uint8_t occupancyMask[], bool addUndefinedArea,
-	                       int32_t noteRowIndexStart = 0, int32_t noteRowIndexEnd = 2147483647, int32_t xStart = 0,
-	                       int32_t xEnd = kDisplayWidth, bool allowBlur = true, bool drawRepeats = false) override;
 	RGB getMainColourFromY(int32_t yNote, int8_t);
 	void stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange = true);
 	void resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound = true) override;

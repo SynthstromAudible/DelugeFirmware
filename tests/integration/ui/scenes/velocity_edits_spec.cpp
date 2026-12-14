@@ -6,6 +6,7 @@
 
 #include "support/automation_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/root_input.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -436,8 +437,9 @@ describe velocity_edits("velocity editor ports", ${
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			playbackHandler.recording = RecordingMode::NORMAL;
 			const bool recording = playbackHandler.shouldRecordNotesNow();
-			(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, 90);
-			(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, 0);
+			deluge::ui::test::root_input::open();
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 90);
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 0);
 			playbackHandler.recording = RecordingMode::OFF;
 			playbackHandler.playbackState = 0;
 			expect(recording).to_be_true("the song records notes");

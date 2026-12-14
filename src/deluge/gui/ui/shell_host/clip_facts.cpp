@@ -26,7 +26,8 @@ PadColour pad_colour(RGB c) {
 	return PadColour{.r = c.r, .g = c.g, .b = c.b};
 }
 
-/// @brief The sidebar's facts of @p clip, as `InstrumentClipView::drawMuteSquare` and `drawAuditionSquare` read them.
+/// @brief The sidebar's facts of @p clip, as main's `InstrumentClipView::drawMuteSquare` and `drawAuditionSquare` read
+/// them.
 deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	const bool kit = clip.output->type == OutputType::KIT;
 	const bool selecting_ranges = deluge::gui::ui::rangeDependentMenuOpen();

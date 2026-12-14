@@ -20,8 +20,8 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
+#include "model/clip/instrument_clip_minder.h"
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"

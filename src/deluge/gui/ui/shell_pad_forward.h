@@ -67,7 +67,7 @@ enum class PadForwardTarget : uint8_t {
 	None,
 	/// The keyboard arm -- `keyboardScreen.padAction`, every coordinate.
 	Keyboard,
-	/// The audition-column arm -- `instrumentClipView.padAction`, the audition column only.
+	/// The audition-column arm -- main's `instrumentClipView.padAction`, the audition column only.
 	AuditionColumn,
 	/// The performance-view arm -- `performanceView.padAction`, every coordinate, never reaching the tail.
 	Performance,
@@ -82,10 +82,10 @@ enum class PadForwardTarget : uint8_t {
 	/// The tail's firmware-version arm: on the firmware-version item, a press on (13, 7), (14, 7) or (15, 7) pops up
 	/// the PIC firmware version, the voice count or the internal memory's size, and the menu stays open.
 	FirmwareDiagnostic,
-	/// The note-editor arm -- `instrumentClipView.handleNoteEditorEditPadAction`, the main grid only, while
+	/// The note-editor arm -- main's `instrumentClipView.handleNoteEditorEditPadAction`, the main grid only, while
 	/// the note editor is on. Performed through `noteModeLegacyCalls()` (`gui/ui/shell_note_mode.h`).
 	NoteEditorEdit,
-	/// The note-row-editor arm -- `instrumentClipView.handleNoteRowEditorPadAction`, every coordinate, while the
+	/// The note-row-editor arm -- main's `instrumentClipView.handleNoteRowEditorPadAction`, every coordinate, while the
 	/// note-row editor is on; `closePortedMenu()` when it answers false.
 	NoteRowEditor,
 };

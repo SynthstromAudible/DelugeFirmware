@@ -965,6 +965,12 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "[r1 y=10 p74 ",
 	            .live = "[r1 y=3 p74 ",
 	            .field = "pads"},
+	    // A menu open over the clip: main changes these rows' pads and asks no repaint of them, so the device keeps
+	    // their old pads until something redraws them; the scene repaints the rows it changes.
+	    MainFix{.name = "walk 1 synth", .step = 64, .legacy = "stale=00/40", .live = "stale=00/00"},
+	    MainFix{.name = "walk 4 cv", .step = 57, .legacy = "stale=00/ff", .live = "stale=00/00"},
+	    MainFix{.name = "walk 5 scale_synth", .step = 6, .legacy = "stale=00/04", .live = "stale=00/00"},
+	    MainFix{.name = "walk 6 wrap_edit", .step = 16, .legacy = "stale=2a/00", .live = "stale=00/00"},
 	};
 }
 
@@ -1002,6 +1008,7 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 	rig.prepare = cn::kind_preparation(lc.song);
 	rig.playing = playing;
 	rig.record_store = false;
+	rig.flash_cursor = FLASH_CURSOR_OFF;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
 	                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
 }
@@ -1102,22 +1109,24 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 				if (const std::optional<MainFix> fix = main_fix_for(lc.c.name)) {
 					// every step runs, so the next case starts from a rig the case left as it ends
 					const std::vector<diff::Frame> got = diff::record(c, live);
-					const std::vector<bool> latched = diff::oled_latches(c.mask, *frames);
-					const std::vector<bool> press_screen = diff::press_screen_latches(c.mask, *frames);
+					// The frozen frames read as the scene's shell draws them, as every other case compares
+					const std::vector<diff::Frame> want = cn::shell_hosted_repaints(*frames);
+					const std::vector<bool> latched = diff::oled_latches(c.mask, want);
+					const std::vector<bool> press_screen = diff::press_screen_latches(c.mask, want);
 					size_t step = 0;
 					std::string_view field;
-					while (step < std::min(got.size(), frames->size())
-					       && (field = diff::first_difference((*frames)[step], got[step],
+					while (step < std::min(got.size(), want.size())
+					       && (field = diff::first_difference(want[step], got[step],
 					                                          diff::mask_at(c.mask, step, latched[step], press_screen[step]),
-					                                          step > 0 ? &(*frames)[step - 1] : nullptr))
+					                                          step > 0 ? &want[step - 1] : nullptr))
 					              .empty()) {
 						++step;
 					}
 					expect(step).to_equal(fix->step, c.name + " first differs from its frozen legacy at the named step");
-					if (step < std::min(got.size(), frames->size())) {
+					if (step < std::min(got.size(), want.size())) {
 						expect(std::string{field}).to_equal(std::string{fix->field},
 						                                     c.name + " first differs in its " + std::string{fix->field});
-						expect(text_for((*frames)[step], fix->field)).to_contain(fix->legacy, c.name + "'s legacy");
+						expect(text_for(want[step], fix->field)).to_contain(fix->legacy, c.name + "'s legacy");
 						expect(text_for(got[step], fix->field)).to_contain(fix->live, c.name + "'s live views");
 					}
 					continue;

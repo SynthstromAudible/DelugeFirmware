@@ -1,4 +1,6 @@
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "hid/led/indicator_leds.h"
 
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
@@ -144,6 +146,9 @@ public:
 		}
 		currentSong->persistentView.tripletsOn = on;
 		currentSong->persistentView.tripletsLevel = level;
+		// `TimelineView::setTripletsLEDState`: lit while the root shows triplets and supports them.
+		const RootUI* const root = getRootUI();
+		indicator_leds::setLedState(IndicatorLED::TRIPLETS, on && root != nullptr && root->supportsTriplets());
 	}
 
 	bool shift_clip_horizontally(project::ClipAddress clip, int32_t amount) override {

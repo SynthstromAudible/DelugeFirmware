@@ -7,9 +7,11 @@
 /// The synth song is in C major, a square 24 ticks, the screen 384: its rows are pitches 62 (notes at 48, 72 and 336,
 /// velocity 60), 65 (120 and 288, velocity 80) and 69 (216, velocity 100).
 
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
@@ -103,10 +105,18 @@ bool transpose(int32_t start, int32_t end, int8_t offset, bool in_octave = false
 	return deluge::gui::shell_host::clip_edits().transpose_screen(current_clip(), start, end, offset, in_octave);
 }
 
-/// @brief The clip view's clip edits sent to @p fake while it lives.
+/// @brief The instrument clip scene's clip edits sent to @p fake while it lives.
 struct Routed {
-	explicit Routed(RecordingClipEdits& fake) { deluge::gui::shell_host::route_clip_edits(&fake); }
-	~Routed() { deluge::gui::shell_host::route_clip_edits(nullptr); }
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	explicit Routed(RecordingClipEdits& fake) {
+		ports.clip_edits = &fake;
+		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
+	}
+	~Routed() {
+		deluge::gui::shell_host::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };

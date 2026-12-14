@@ -33,6 +33,7 @@
 class Drum;
 class InstrumentClip;
 class Kit;
+class NonAudioDrum;
 class Note;
 class NoteRow;
 class Song;
@@ -115,6 +116,16 @@ namespace deluge::bridge {
 /// @return The stack; nullptr when @p kit holds no such lane.
 [[nodiscard]] ::ModelStackWithThreeMainThings* drum_stack_on(::ModelStackWithTimelineCounter& stack, ::Kit& kit,
                                                              ::InstrumentClip* clip, project::KitRowId lane);
+
+/// @brief A gold knob's turn on @p kit's selected MIDI or gate drum, on the clip the kit plays (the drum's channel or
+///        note, or the knob's other value).
+/// @param song The song.
+/// @param kit The kit.
+/// @param drum The drum, one of @p kit's.
+/// @param which The knob, 0 or 1.
+/// @param offset The turn, in detents.
+/// @return Whether the drum took the turn, so its name shows.
+[[nodiscard]] bool turn_drum_knob(::Song& song, ::Kit& kit, ::NonAudioDrum& drum, int32_t which, int32_t offset);
 
 /// @brief Whether @p row's notes draw their tails in @p clip: always for a MIDI or CV track, else as the row's sound (a
 ///        kit row's drum, a synth's sound) sustains.

@@ -17,7 +17,9 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -91,6 +93,23 @@ struct SpanNotes {
 	return deluge::bridge::row_at(*currentSong, *address);
 }
 
+/// @brief The mean velocity of the notes @p span holds, as the clip screen reads a square; none when it holds none.
+[[nodiscard]] std::optional<uint8_t> span_mean_velocity(const project::NoteSpan& span) {
+	const std::optional<SpanNotes> found = notes_of(span);
+	if (!found.has_value()) {
+		return std::nullopt;
+	}
+	uint32_t sum = 0;
+	uint32_t count = 0;
+	int32_t index = found->first;
+	for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, span);
+	     note = found->row->notes.tryGet(++index)) {
+		sum += note->getVelocity();
+		++count;
+	}
+	return count != 0 ? std::optional{note_edit::mean_velocity(sum, count)} : std::nullopt;
+}
+
 /// @brief The velocity a held press on @p span shows: its square's mean as the clip screen last read it, else the
 ///        press's own; none when no press holds the span.
 [[nodiscard]] std::optional<uint8_t> held_velocity(const project::NoteSpan& span) {
@@ -98,6 +117,14 @@ struct SpanNotes {
 		const std::optional<note_edit::Press> press = note_edit::at(slot);
 		if (!press.has_value() || note_edit::span_of(*press) != span) {
 			continue;
+		}
+		if (!press_squares[slot].velocity.has_value()) {
+			// A square holding several notes shows their mean, as the clip screen reads it. With no press down, a
+			// remembered square whose notes have gone shows nothing.
+			const std::optional<uint8_t> mean = span_mean_velocity(span);
+			if (press->blurred || (!mean.has_value() && note_edit::count() == 0)) {
+				return mean;
+			}
 		}
 		return press_squares[slot].velocity.value_or(press->velocity);
 	}
@@ -527,19 +554,8 @@ public:
 		if (const std::optional<uint8_t> held = held_velocity(notes)) {
 			return held;
 		}
-		const std::optional<SpanNotes> found = notes_of(notes);
-		if (!found.has_value()) {
-			return std::nullopt;
-		}
-		uint32_t sum = 0;
-		uint32_t count = 0;
-		int32_t index = found->first;
-		for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, notes);
-		     note = found->row->notes.tryGet(++index)) {
-			sum += note->getVelocity();
-			++count;
-		}
-		return note_edit::mean_velocity(sum, count);
+		// notes the span no longer holds (a remembered square whose note went) leave the value unread
+		return span_mean_velocity(notes);
 	}
 
 	[[nodiscard]] std::optional<uint8_t> probability(project::NoteSpan notes) const override {
@@ -701,6 +717,21 @@ PressSquare press_square(uint8_t slot) {
 
 void forget_press_square(uint8_t slot) {
 	press_squares[slot] = {};
+}
+
+void end_edit_press(uint8_t slot) {
+	if (gui::ui::note_edit::release(slot).has_value()) {
+		forget_press_square(slot);
+		forget_held_note_expression(slot);
+	}
+}
+
+void close_edit_presses_if_none() {
+	if (gui::ui::note_edit::count() == 0) {
+		view.setModRegion();
+		exitUIMode(UI_MODE_NOTES_PRESSED);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+	}
 }
 
 } // namespace deluge::gui::shell_host

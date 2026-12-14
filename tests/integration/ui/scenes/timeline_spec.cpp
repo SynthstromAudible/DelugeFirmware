@@ -1,7 +1,8 @@
 /// @file
 /// @brief `timeline::TimelineState` -- the port of legacy's `TimelineView` ->
 ///        `ClipNavigationTimelineView` -> `ClipView` scroll/zoom arithmetic -- against those classes: the
-///        arithmetic as `instrumentClipView` answers it, frozen under `tests/golden/ui/instrument_clip_oracle/`
+///        arithmetic as legacy's instrument clip view answered it, frozen under
+///        `tests/golden/ui/instrument_clip_oracle/`
 ///        (`timeline_spec.tsv`, `support/legacy_answers.h`), and the audio clip view's gestures through legacy
 ///        `AudioClipView`'s answers, frozen under `tests/golden/ui/audio_clip_oracle/` (`timeline_spec.tsv` and the
 ///        `pixels/timeline_*` pages, `support/audio_clip_answers.h`) before that view was deleted.
@@ -9,10 +10,10 @@
 /// @par Each side from its own sentinel
 ///
 /// Every example declares a `Sentinel` -- scroll, zoom, triplets, clip length -- and seeds it into
-/// the **`Song`**, which the port reaches through `TimelineState::adopt` and `instrumentClipView` reads as
-/// `currentSong->persistentView.xScroll[NAVIGATION_CLIP]` itself. Neither side is handed the other's numbers. The
-/// arithmetic examples run with triplets off unless they are about triplets, so `inTripletsView()` is false and
-/// `instrumentClipView` runs the same arms every clip view does. The limits the audio clip view asked its own
+/// the **`Song`**, which the port reaches through `TimelineState::adopt` and legacy's instrument clip view read as
+/// `currentSong->persistentView.xScroll[NAVIGATION_CLIP]` itself; its answers are frozen per sentinel. The arithmetic
+/// examples run with triplets off unless they are about triplets, so `inTripletsView()` is false and legacy's view
+/// ran the same arms every clip view does. The limits the audio clip view asked its own
 /// virtuals for (`getMaxZoom`/`getMaxLength`) reach the port as `Clip::getMaxZoom()`/`Clip::getMaxLength()`
 /// (`model/clip/clip.cpp`).
 ///
@@ -49,14 +50,14 @@
 ///     fixture had. Its frozen answers come from the body, reached through a pointer-to-member handle; the arms
 ///     it reaches from a non-recording clip are compared, the recording ones are named uncovered here.
 ///
-/// @note The spec may include `gui/` and `hid/` (it drives `instrumentClipView`); the library may not.
+/// @note The spec may include `gui/` and `hid/`; the library may not.
 ///       Same rule `marker_scene_spec.cpp` runs under.
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "ui/scenes/timeline/timeline.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -153,7 +154,7 @@ struct Rig {
 		currentUIMode = UI_MODE_NONE;
 	}
 
-	/// @brief Put @p s into the `Song`, which is what the port and `instrumentClipView` read from.
+	/// @brief Put @p s into the `Song`, which is what the port reads from.
 	void seed(const Sentinel& s) const {
 		f.song->persistentView.xScroll[NAVIGATION_CLIP] = s.x_scroll;
 		f.song->persistentView.xZoom[NAVIGATION_CLIP] = s.x_zoom;
@@ -208,63 +209,50 @@ std::string seeded(const Sentinel& s) {
 	                   s.triplets_level, s.loop_length);
 }
 
-/// @brief Legacy's answer to @p question, a number, in the state @p s seeds: @p live asks the view.
-int64_t legacy_number(const Sentinel& s, std::string_view question, const std::function<int64_t()>& live) {
+/// @brief Legacy's frozen answer to @p question, a number, in the state @p s seeds.
+int64_t legacy_number(const Sentinel& s, std::string_view question) {
 	using deluge::ui::scenes::spec::LegacyAnswers;
-	return LegacyAnswers::number(legacy().answer(seeded(s), question, [&] { return LegacyAnswers::text(live()); }));
+	return LegacyAnswers::number(legacy().answer(seeded(s), question));
 }
 
 /// @brief `TimelineView::getPosFromSquare(square)`.
 int32_t legacy_pos_from_square(const Sentinel& s, int32_t square) {
-	return static_cast<int32_t>(legacy_number(s, std::format("pos_from_square {}", square),
-	                                          [&] { return instrumentClipView.getPosFromSquare(square); }));
+	return static_cast<int32_t>(legacy_number(s, std::format("pos_from_square {}", square)));
 }
 
 /// @brief `TimelineView::getSquareFromPos(pos, &exact)`: the square, and the exactness in @p exact.
 int32_t legacy_square_from_pos(const Sentinel& s, int32_t pos, bool* exact) {
 	// The two answers in one number: the square times two, plus one when exact
-	const int64_t both = legacy_number(s, std::format("square_from_pos {}", pos), [&] {
-		bool e = false;
-		const int64_t square = instrumentClipView.getSquareFromPos(pos, &e);
-		return square * 2 + (e ? 1 : 0);
-	});
+	const int64_t both = legacy_number(s, std::format("square_from_pos {}", pos));
 	*exact = (both & 1) != 0;
 	return static_cast<int32_t>(both >> 1);
 }
 
 /// @brief `TimelineView::getSquareEndFromPos(pos)`.
 int32_t legacy_square_end_from_pos(const Sentinel& s, int32_t pos) {
-	return static_cast<int32_t>(legacy_number(s, std::format("square_end_from_pos {}", pos),
-	                                          [&] { return instrumentClipView.getSquareEndFromPos(pos); }));
+	return static_cast<int32_t>(legacy_number(s, std::format("square_end_from_pos {}", pos)));
 }
 
 /// @brief `ClipView::getLengthChopAmount(square)`.
 int32_t legacy_length_chop_amount(const Sentinel& s, int32_t square) {
-	return static_cast<int32_t>(legacy_number(s, std::format("length_chop_amount {}", square),
-	                                          [&] { return instrumentClipView.getLengthChopAmount(square); }));
+	return static_cast<int32_t>(legacy_number(s, std::format("length_chop_amount {}", square)));
 }
 
 /// @brief `ClipView::getLengthExtendAmount(square)`.
 int32_t legacy_length_extend_amount(const Sentinel& s, int32_t square) {
-	return static_cast<int32_t>(legacy_number(s, std::format("length_extend_amount {}", square),
-	                                          [&] { return instrumentClipView.getLengthExtendAmount(square); }));
+	return static_cast<int32_t>(legacy_number(s, std::format("length_extend_amount {}", square)));
 }
 
 /// @brief `TimelineView::isSquareDefined(square)`.
 bool legacy_square_defined(const Sentinel& s, int32_t square) {
-	return legacy_number(s, std::format("square_defined {}", square),
-	                     [&] { return instrumentClipView.isSquareDefined(square) ? 1 : 0; })
-	       != 0;
+	return legacy_number(s, std::format("square_defined {}", square)) != 0;
 }
 
 /// @brief The song's triplets setting after `TimelineView::tripletsButtonPressed`, pressed @p presses times from the
 ///        state @p s seeds: on or off, and the level, as `on level`.
-std::pair<bool, uint32_t> legacy_triplets_after(const Sentinel& s, int32_t presses, const Song& song) {
+std::pair<bool, uint32_t> legacy_triplets_after(const Sentinel& s, int32_t presses) {
 	// The two answers in one number: the level times two, plus one when on
-	const int64_t both = legacy_number(s, std::format("triplets_after_presses {}", presses), [&] {
-		instrumentClipView.tripletsButtonPressed();
-		return static_cast<int64_t>(song.persistentView.tripletsLevel) * 2 + (song.persistentView.tripletsOn ? 1 : 0);
-	});
+	const int64_t both = legacy_number(s, std::format("triplets_after_presses {}", presses));
 	return {(both & 1) != 0, static_cast<uint32_t>(both >> 1)};
 }
 
@@ -448,13 +436,13 @@ describe timeline_spec_body(
 		        port.toggle_triplets();
 
 		        r.seed(s);
-		        const auto [on_once, level_once] = legacy_triplets_after(s, 1, *r.f.song);
+		        const auto [on_once, level_once] = legacy_triplets_after(s, 1);
 		        expect(port.triplets_on).to_equal(on_once);
 		        expect(port.triplets_level).to_equal(level_once);
 		        expect(port.triplets_level).to_equal(32U);
 
 		        port.toggle_triplets();
-		        const auto [on_twice, level_twice] = legacy_triplets_after(s, 2, *r.f.song);
+		        const auto [on_twice, level_twice] = legacy_triplets_after(s, 2);
 		        expect(port.triplets_on).to_equal(on_twice);
 		        expect(port.triplets_on).to_be_false();
 		        // Legacy leaves the level behind when switching off (`TimelineView::tripletsButtonPressed` in

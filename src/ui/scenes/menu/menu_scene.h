@@ -751,9 +751,9 @@ public:
 	///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), for a caller outside the scene.
 	///
 	/// For the note-mode handlers that call `soundEditor.goUpOneLevel()` themselves
-	/// (`gui/views/instrument_clip_view.cpp`'s `nudgeNotes`, and `SoundEditor::toggleNoteEditorParamMenu`'s
-	/// release arm). The step is `ascend()`, which is already this scene's port of `SoundEditor::goUpOneLevel`'s
-	/// permission loop and of its closing `beginScreen(oldItem)`.
+	/// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`'s `nudgeNotes`, and
+	/// `SoundEditor::toggleNoteEditorParamMenu`'s release arm). The step is `ascend()`, which is already this scene's
+	/// port of `SoundEditor::goUpOneLevel`'s permission loop and of its closing `beginScreen(oldItem)`.
 	///
 	/// @return **false where legacy exits completely instead**, having moved nothing in the first case:
 	///         the loop's `if (navigationDepth == 0) { exitCompletely(); return; }` fires either on the first

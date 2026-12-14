@@ -30,6 +30,7 @@
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/auditions.h"
@@ -51,6 +52,16 @@ Result repainted() {
 	Result r;
 	r.handled = true;
 	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+/// @brief A pad under a note editor taken: the pads are drawn again and the menu keeps its own screen, which the editor
+///        redraws when what it shows changes (a navigation of the menu draws no frame of its own).
+Result pads_repainted() {
+	Result r;
+	r.handled = true;
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
 	return r;
 }
 
@@ -166,9 +177,10 @@ std::optional<Result> InstrumentClipScene::note_editor_button(const UiEvent& eve
 		if (const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(*clip_);
 		    screen && screen->kit) {
 			ports_->clip_edits->set_affect_entire(*clip_, !screen->affect_entire);
+			return pads_repainted();
 		}
 	}
-	return repainted();
+	return Result{.handled = true, .actions = {}}; // swallowed: the menu and the pads stay as they are
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -225,7 +237,7 @@ Result InstrumentClipScene::note_editor_pad(const UiEvent& event, const UiContex
 	else {
 		pulse_.since_ms.reset();
 	}
-	return repainted();
+	return pads_repainted();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -250,7 +262,7 @@ Result InstrumentClipScene::note_row_editor_pad(const UiEvent& event, const UiCo
 	else if (event.x < kMainColumns) {
 		note_row_editor_main_pad(event.x, event.y, on, ctx);
 	}
-	return repainted();
+	return pads_repainted();
 }
 
 void InstrumentClipScene::note_row_editor_main_pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {

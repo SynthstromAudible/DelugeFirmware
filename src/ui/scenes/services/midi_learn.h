@@ -91,9 +91,9 @@
 /// indicator LEDs from the same phase. Here it is `tick()` + `next_timer()` + `flash_on()`, with
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
 /// is a pad renderer (in `origin/main:src/deluge/gui/views/session_view.cpp`,
-/// `gui/views/instrument_clip_view.cpp`, `origin/main:src/deluge/gui/views/arranger_view.cpp` and
-/// `gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional
-/// blit at 60 ms forever (see `Scene::timer_repaints`).
+/// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`, `origin/main:src/deluge/gui/views/arranger_view.cpp`
+/// and `gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional blit at 60 ms forever
+/// (see `Scene::timer_repaints`).
 ///
 /// @note The three flashing LEDs are declared from `flash_on()` rather than as `LedState::Kind::Blink`, deliberately.
 ///       `led_is_on` derives a blink's phase from `now_ms` (`ui/shell/leds.h`), which would let the LEDs and the pads
@@ -209,7 +209,7 @@ struct LearnTarget {
 	static LearnTarget clip(deluge::project::ClipAddress clip);
 	/// @brief `View::noteRowMuteMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the row's drum's mute.
 	/// @param drum_id The row's drum's id, or nullopt for a row with no drum, which every call site has already
-	///                refused (`gui/views/instrument_clip_view.cpp`).
+	///                refused (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`).
 	/// @return The target, or a `NONE` target for a row with no drum.
 	static LearnTarget note_row_mute(std::optional<uint32_t> drum_id);
 	/// @brief `View::drumMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the kit row's input.
@@ -329,8 +329,8 @@ public:
 	///
 	/// Read by the scenes that paint a held pad brighter (`SessionView::renderRow` in
 	/// `origin/main:src/deluge/gui/views/session_view.cpp`, `InstrumentClipView::drawMuteSquare` and
-	/// `InstrumentClipView::drawAuditionSquare` in `gui/views/instrument_clip_view.cpp`), which compare both the kind
-	/// and what it binds.
+	/// `InstrumentClipView::drawAuditionSquare` in `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), which
+	/// compare both the kind and what it binds.
 	/// @return The target, `kind == NONE` when nothing is held.
 	const LearnTarget& pressed() const { return pressed_; }
 	/// @}

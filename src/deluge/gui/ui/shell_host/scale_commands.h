@@ -38,5 +38,7 @@ void learn(Song& song);
 
 /// @brief SCALE held: the default root taken now and its flash started; the device hook told.
 void flash_root();
+/// @brief The default root note's flash toggled, its timer armed again: the sidebar shows it while SCALE is held.
+void toggle_root_flash();
 
 } // namespace deluge::gui::shell_host::scale_commands

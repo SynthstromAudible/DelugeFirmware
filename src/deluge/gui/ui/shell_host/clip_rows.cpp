@@ -6,7 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "gui/colour/pad_colour.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

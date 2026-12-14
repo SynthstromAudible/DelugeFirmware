@@ -253,6 +253,10 @@ void audition_release(uint8_t y) {
 	model::live_note::audition_release(y);
 }
 
+void leave_audition_mode() {
+	session().leave_audition_mode();
+}
+
 void end_auditions() {
 	session().end_auditions();
 	model::live_note::audition_release_all();

@@ -18,38 +18,30 @@
 #include "model/clip/audio_clip.h"
 #include "clip.h"
 #include "definitions_cxx.hpp"
+#include "io/debug/log.h"
 #include "libdeluge/system.h"
+#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/consequence/consequence_output_existence.h"
+#include "model/edits/clip_address_for.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
-#include "model/sample/clip_increment.h"
-#include "modulation/params/staged_repeat.h"
-#include "project/doc_audio_clip.h"
-// The one `gui/` include this file still needs after the scan/navigator moved down to
-// `model/sample/`: `AudioClip::renderAsSingleRow` below really does call
-// `waveformRenderer.renderAsSingleRow`, which writes into an `RGB*` and so stayed on the `gui/`
-// side. The inversion is this method, not the include -- a `model/` class that renders. Its
-// extracted form is `ui::widgets::grid::waveform_row`, which takes a `GridFrame` that `model/` cannot
-// build, so closing this belongs to whoever moves clip-row rendering into the scene layer.
-#include "gui/waveform/waveform_renderer.h"
-#include "io/debug/log.h"
-#include "memory/general_memory_allocator.h"
-#include "model/action/action_logger.h"
-#include "model/channel/instance_copy.h"
-#include "model/consequence/consequence_output_existence.h"
-#include "model/edits/clip_address_for.h"
-#include "model/model_stack.h"
-#include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -58,9 +50,11 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "project/doc_audio_clip.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/sample/sample_stretcher.h"
+#include "ui/views/waveform/peaks.h"
 #include "util/notify.h"
 #include <new>
 #include <utility>
@@ -1124,50 +1118,6 @@ void AudioClip::getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_
 			*xScrollSamples = xScrollSamplesWithinZone + sampleStartPos;
 		}
 	}
-}
-
-// Returns false if some of the waveform is still waiting on the card, so the row should be rendered again later
-bool AudioClip::renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen,
-                                  int32_t xScroll, uint32_t xZoom, RGB* image, uint8_t occupancyMask[],
-                                  bool addUndefinedArea, int32_t noteRowIndexStart, int32_t noteRowIndexEnd,
-                                  int32_t xStart, int32_t xEnd, bool allowBlur, bool drawRepeats) {
-
-	// D_PRINTLN("AudioClip::renderAsSingleRow");
-
-	Sample* sample;
-	if (recorder) {
-		sample = ((recorder->status == RecorderStatus::ABORTED || recorder->reachedMaxFileSize) ? nullptr
-		                                                                                        : recorder->sample);
-	}
-	else {
-		sample = ((Sample*)sampleHolder.audioFile);
-	}
-
-	bool success = true;
-
-	if (sample) {
-
-		int64_t xScrollSamples;
-		int64_t xZoomSamples;
-
-		getScrollAndZoomInSamples(xScroll, xZoom, &xScrollSamples, &xZoomSamples);
-
-		RGB rgb = getColour();
-
-		success = waveformRenderer.renderAsSingleRow(sample, xScrollSamples, xZoomSamples, image, recorder, rgb,
-		                                             sampleControls.isCurrentlyReversed(), xStart, xEnd);
-	}
-
-	else {
-		Clip::renderAsSingleRow(modelStack, editorScreen, xScroll, xZoom, image, occupancyMask, addUndefinedArea,
-		                        noteRowIndexStart, noteRowIndexEnd, xStart, xEnd, allowBlur, drawRepeats);
-	}
-
-	if (addUndefinedArea) {
-		drawUndefinedArea(xScroll, xZoom, loopLength(), image, occupancyMask, kDisplayWidth, editorScreen, false);
-	}
-
-	return success;
 }
 
 // Attack is DOM-owned: the accessor reads/writes docAudioClip_ directly (no engine copy).

@@ -582,6 +582,17 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 	return r;
 }
 
+Result GlobalControls::handed_down_button(const UiEvent& event, const UiContext& ctx) {
+	if (event.kind != UiEvent::Kind::Button) {
+		return {};
+	}
+	Result r;
+	if (view_button_action(event.button, event.on, ctx, r) == ViewArm::Handled) {
+		r.handled = true;
+	}
+	return r;
+}
+
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};

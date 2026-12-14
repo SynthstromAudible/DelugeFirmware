@@ -20,6 +20,7 @@
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -106,6 +107,17 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	}
 	return stack.addNoteRow(row != nullptr ? clip->getNoteRowId(row, index) : 0, row)
 	    ->addOtherTwoThings(model::owner_of(*drum), params);
+}
+
+bool turn_drum_knob(::Song& song, ::Kit& kit, ::NonAudioDrum& drum, int32_t which, int32_t offset) {
+	::Clip* const active = kit.getActiveClip();
+	if (active == nullptr || !drum.lane().has_value()) {
+		return false;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithThreeMainThings* const stack =
+	    drum_stack_at(memory, song, kit, static_cast<::InstrumentClip*>(active), *drum.lane());
+	return stack != nullptr && drum.modEncoderAction(stack, static_cast<int8_t>(offset), which);
 }
 
 bool row_draws_tails(::Song& song, ::InstrumentClip& clip, ::NoteRow* row) {

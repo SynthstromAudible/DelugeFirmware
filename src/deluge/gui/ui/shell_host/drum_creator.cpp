@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/row_colours.h"
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -26,7 +26,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/randomize_drums.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -151,7 +150,7 @@ public:
 			}
 			reselect_shown_row(); // a new lowest row moves every row up
 		}
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		redraw_clip_grid(0, 1u << static_cast<uint32_t>(y));
 		select_shown_row(static_cast<uint8_t>(y));
 		if (y < kDisplayHeight) {
@@ -239,7 +238,7 @@ public:
 	}
 
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
-		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+		close_edit_presses_if_none();
 		auditions().reassess(current_audition_clip(), y);
 		if (!delete_kit_row(row)) {
 			return;
@@ -323,7 +322,7 @@ std::optional<project::NoteRowAddress> empty_kit_row(int32_t y) {
 		});
 		reselect_shown_row(); // a new lowest row moves every row up
 	}
-	deluge::gui::ui::refresh_legacy_row_colours();
+	deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 	return row != nullptr ? bridge::address_of(*ic, *row) : std::nullopt;
 }
 

@@ -57,10 +57,6 @@ public:
 	                      bool shouldDeleteEmptyNoteRowsAtEndOfList = false, bool shouldRetainLinksToSounds = false,
 	                      bool keepNoteRowsWithMIDIInput = true, bool shouldGrabMidiCommands = false,
 	                      bool shouldBackUpExpressionParamsToo = true) override;
-	bool renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen, int32_t xScroll,
-	                       uint32_t xZoom, RGB* image, uint8_t occupancyMask[], bool addUndefinedArea,
-	                       int32_t noteRowIndexStart = 0, int32_t noteRowIndexEnd = 2147483647, int32_t xStart = 0,
-	                       int32_t xEnd = kDisplayWidth, bool allowBlur = true, bool drawRepeats = false) override;
 	Error claimOutput(ModelStackWithTimelineCounter* modelStack) override;
 	void loadSample(bool mayActuallyReadFile, deluge::storage::AudioLoadContext* context = nullptr);
 	/// @brief Report the clip's sample to @p visitor, with naming the clip after it as the after-bind step. Loads

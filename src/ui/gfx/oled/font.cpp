@@ -253,4 +253,13 @@ int32_t string_width_px(std::string_view str, int32_t text_height) {
 	return std::max(advance_x, max_glyph_end_x);
 }
 
+int32_t scroll_width_px(std::string_view str, int32_t text_height) {
+	int32_t width = 0;
+	for (char const c : str) {
+		const auto ch = static_cast<uint8_t>(c);
+		width += char_width_px(ch, text_height) + char_spacing_px(ch, text_height, false);
+	}
+	return width;
+}
+
 } // namespace deluge::ui::gfx::oled

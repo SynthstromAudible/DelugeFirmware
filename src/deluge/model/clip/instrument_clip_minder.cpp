@@ -422,7 +422,7 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 
 	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
 	// would read the OLD output type. It runs from View::completeChangeOutputTypeFor()'s
-	// ViewChangeTypeMinder (or, via InstrumentClipView, ViewChangeType) arm instead, once the swap (if
+	// ViewChangeTypeMinder (or, from the clip view's gestures, ViewChangeType) arm instead, once the swap (if
 	// any) has actually happened.
 	return view.changeOutputType(newOutputType, modelStack, /*doBlink=*/false, consumer);
 }

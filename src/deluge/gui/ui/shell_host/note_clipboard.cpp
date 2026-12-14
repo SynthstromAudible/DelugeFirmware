@@ -7,7 +7,7 @@
 ///        `kPatternFileVersion` names, and read back into it.
 
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/row_colours.h"
+#include "base/notify/dirty_set.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -19,7 +19,6 @@
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -571,7 +570,7 @@ private:
 			}
 		}
 
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		uiNeedsRendering(&instrumentClipRootView());
 		if (paste_as.preview_only) {
 			show_preview_widths();

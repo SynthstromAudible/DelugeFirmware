@@ -94,6 +94,7 @@
 #include "support/menu_engine.h"
 #include "support/oracle_files.h"
 #include "support/recorder_scene_fixtures.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 #include "support/torn_down_take.h"
 
@@ -754,7 +755,8 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		const uint32_t saved_action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::Fill);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::gui::ui::wireShellGuestServices(); // the services read this song
+		deluge::ui::test::root_input::open();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
 			(void)shellHostUI.timerCallback();
@@ -766,6 +768,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		(void)shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, false)).to_equal(ActionResult::DEALT_WITH);
+		deluge::ui::test::root_input::tick(); // the root queued the release: its scene takes it on the next tick
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved_action);

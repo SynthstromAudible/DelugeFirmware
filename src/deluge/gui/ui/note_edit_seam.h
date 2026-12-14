@@ -121,6 +121,8 @@ void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::Not
 void audition_release(uint8_t y);
 /// @brief Let go of every audition pad.
 void end_auditions();
+/// @brief The audition mode ended with audition pads still held: see `NoteEditSession::leave_audition_mode`.
+void leave_audition_mode();
 [[nodiscard]] bool row_auditioned(uint8_t y);
 /// @brief The rows whose audition is held, row 0 lowest.
 [[nodiscard]] std::bitset<kRows> auditioned_rows();

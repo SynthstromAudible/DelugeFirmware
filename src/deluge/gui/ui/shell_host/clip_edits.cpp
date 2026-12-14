@@ -7,7 +7,7 @@
 ///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's redraw a gesture
 ///        asks for is the clip root's (`redraw_clip_grid`).
 
-#include "gui/ui/row_colours.h"
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
@@ -20,7 +20,6 @@
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -612,7 +611,7 @@ public:
 			clip.yScroll--;
 		}
 		select_drum(nullptr, true);
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		redraw_clip_grid();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		return true;
@@ -645,7 +644,7 @@ public:
 		}
 		ic->yScroll = 0;
 		select_drum(nullptr, true);
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		redraw_clip_grid();
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
 		return true;

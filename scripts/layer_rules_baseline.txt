@@ -34,7 +34,7 @@ src/deluge/gui/ui/shell_host/note_row_edits.cpp	interaction-model-stacks	7
 src/deluge/gui/ui/shell_host/note_writes.cpp	interaction-model-stacks	15
 src/deluge/gui/ui/shell_host/pattern_load_port.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/performance_params.cpp	interaction-model-stacks	7
-src/deluge/gui/ui/shell_host/preset_load_port.cpp	host-drives-clip-root	1
+src/deluge/gui/ui/shell_host/preset_load_port.cpp	host-drives-clip-root	3
 src/deluge/gui/ui/shell_host/root_views.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/session_edits.cpp	clip-list-writes	3
 src/deluge/gui/ui/shell_host/session_edits.cpp	interaction-model-stacks	15
@@ -50,12 +50,6 @@ src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	6
 src/deluge/gui/ui/sound_target.cpp	interaction-model-stacks	7
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/sound_target.h	interaction-model-stacks	2
-src/deluge/gui/views/accidental_rows.cpp	interaction-model-stacks	2
-src/deluge/gui/views/accidental_rows.cpp	note-row-stacks	1
-src/deluge/gui/views/accidental_rows.h	interaction-model-stacks	4
-src/deluge/gui/views/instrument_clip_view.cpp	interaction-model-stacks	55
-src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	16
-src/deluge/gui/views/instrument_clip_view.h	interaction-model-stacks	11
 src/deluge/gui/views/view.cpp	interaction-model-stacks	18
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	interaction-model-stacks	6

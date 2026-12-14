@@ -16,7 +16,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -83,6 +83,13 @@ constexpr uint8_t kVelocityY = 5;
 /// @brief The clip's square width in ticks.
 uint32_t square() {
 	return currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+}
+
+/// @brief The clip zoomed to @p zoom ticks a square, as an undo puts a zoom back: the scene takes the song's.
+void zoom_to(ne::TwinRun& run, uint32_t zoom) {
+	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
+	instrumentClipNavigationRestored();
+	run.feed({Step::turn(ne::kIdle, 0)});
 }
 
 /// @brief The row on pad row @p y of the current clip, by its address.
@@ -274,13 +281,13 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 	it("removes a blurred square's notes as a tap on it does", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		zoom_to(run, 2 * square());
 		const std::string before = ne::model_digest();
 		run.feed({Step::pad(1, kRowA, true), Step::pad(1, kRowA, false)});
 		const std::string legacy = ne::model_digest();
 
 		run.begin();
-		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		zoom_to(run, 2 * square());
 		expect(deluge::gui::shell_host::note_writes().remove(
 		           {.row = address_at(kRowA), .pos = square(), .length = square()}))
 		    .to_be_true();
@@ -304,7 +311,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 				                                      std::to_underlying(project::FillMode::OFF), b);
 			}
 		}
-		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = 4 * z;
+		zoom_to(run, 4 * z);
 
 		run.feed({Step::pad(0, kRowA, true), Step::pad(0, kRowB, true)});
 
@@ -525,7 +532,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		run.feed({Step::pad(5, kRowB, false)});
 
 		run.begin();
-		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		zoom_to(run, 2 * square());
 		run.feed({Step::pad(1, kRowA, true)});
 		const std::string blurred = ne::model_digest();
 		expect(move_held_by_semitone(1).has_value()).to_be_false();

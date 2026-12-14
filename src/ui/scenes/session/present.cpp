@@ -229,7 +229,8 @@ views::oled::SessionMain SessionScene::present_oled() const {
 			return views::oled::ClipNameScreen{
 			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.kind_detail),
 			    .name = w.track_name,
-			    .info = w.info};
+			    .info = w.info,
+			    .still = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active()};
 		}
 	}
 	w.tempo = screen.tempo;

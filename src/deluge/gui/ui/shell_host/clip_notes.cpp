@@ -7,7 +7,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"

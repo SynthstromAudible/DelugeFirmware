@@ -17,8 +17,8 @@
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
 
-// The wash is pinned against main's own expression, transcribed here (`accidentalColour` in
-// `gui/views/accidental_rows.cpp`), so the widget's division-free arithmetic is never compared with itself.
+// The wash is pinned against main's own expression, transcribed here (`accidentalColour`, in main's accidental
+// rows), so the widget's division-free arithmetic is never compared with itself.
 
 // clang-format off
 describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {

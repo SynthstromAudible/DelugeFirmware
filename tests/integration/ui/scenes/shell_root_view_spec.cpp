@@ -33,7 +33,6 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -946,32 +945,28 @@ namespace {
 
 /// @brief The instrument clip scene's root view, hosting the clip.
 InstrumentClipRootView& clip_root() {
-	return instrumentClipRootForTest();
+	return instrumentClipView;
 }
 
-/// @brief Seat the instrument clip scene's root view as legacy's root, hosting the clip, and open it on the keyboard
-///        rig's synth clip, as the clip view opens.
+/// @brief Seat the instrument clip scene's root view as the root and open it on the keyboard rig's synth clip, as the
+///        clip view opens.
 bool open_instrument_clip_root(deluge::ui::test::keyboard::Rig& r) {
 	r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
 	r.f.clip->onKeyboardScreen = false;
 	deluge::gui::ui::wireShellGuestServices();
 	deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
-	instrumentClipHostOn(&clip_root());
 	setRootUILowLevel(&clip_root());
 	const bool opened = clip_root().opened();
 	(void)clip_root().timerCallback(); // the first frame, as the firmware's timer draws it
 	return opened;
 }
 
-/// @brief The instrument clip given back to legacy's view at scope end, the scene as it was.
+/// @brief The instrument clip scene as it was, at scope end.
 struct ClipHostGuard {
 	ClipHostGuard(const ClipHostGuard&) = delete;
 	ClipHostGuard& operator=(const ClipHostGuard&) = delete;
 	ClipHostGuard() = default;
-	~ClipHostGuard() {
-		instrumentClipHostOn(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
-	}
+	~ClipHostGuard() { deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset(); }
 };
 
 /// @brief The audition column's pad on pad row @p y, pressed (@p on) or let go, through the current UI.
@@ -2273,6 +2268,35 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(shown()).to_be_less_than(turned, "the knob under the menu edits the param");
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
+	});
+
+	// `main` re-arms its one screensaver on every button and encoder (`Screensaver::noteActivity`), the mod buttons,
+	// gold knobs and tempo encoder too, which legacy's `Buttons` and encoders hand the root before any `buttonAction`.
+	it("re-arms the shell's screensaver on a mod button, as main's input does", _ {
+		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
+		const uint32_t saved_idle = shellHostUI.shell().screensaver_idle_ms();
+		constexpr uint32_t kSamplesPerMs = 44;
+		const auto at_ms = [&](uint32_t ms) { AudioEngine::audioSampleTimer = 50'000'000 + ms * kSamplesPerMs; };
+		const auto saver_showing = [&] { return stack().top().kind() == deluge::ui::shell::SceneKind::Screensaver; };
+
+		shellHostUI.shell().set_screensaver_idle_ms(1000);
+		at_ms(0);
+		root().modButtonAction(0, true);
+		root().modButtonAction(0, false);
+		at_ms(900);
+		root().modButtonAction(0, true);
+		root().modButtonAction(0, false);
+		at_ms(1500);
+		(void)root().timerCallback();
+		expect(saver_showing()).to_equal(false, "1000 ms idle from the press has not passed");
+		at_ms(2000);
+		(void)root().timerCallback();
+		expect(saver_showing()).to_equal(true, "1000 ms idle from the press has passed");
+
+		root().modButtonAction(0, true);
+		root().modButtonAction(0, false);
+		shellHostUI.shell().set_screensaver_idle_ms(saved_idle);
+		AudioEngine::audioSampleTimer = saved_timer;
 	});
 
 	// `main`'s `modEncoderAction` on the arrangement context's param editor, no pad held, reaches

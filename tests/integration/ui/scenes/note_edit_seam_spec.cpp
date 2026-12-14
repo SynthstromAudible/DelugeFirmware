@@ -40,6 +40,7 @@
 #include "support/differential/differential.h"
 #include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
@@ -68,6 +69,7 @@ namespace ne = deluge::ui::test::note_edit;
 using deluge::gui::ui::shared_note_edit_session;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::test::note_edit::RealNoteSelectionGuard;
+namespace root_input = deluge::ui::test::root_input;
 
 namespace {
 
@@ -219,7 +221,9 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		EndAllPresses presses;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
 		guard.select_note(80);
+		root_input::tick();
 
 		expect(shared_note_edit_session().count()).to_equal(size_t{1});
 		const std::optional<uint8_t> slot = note_edit::leftmost();
@@ -236,6 +240,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(held.row).to_equal(*address);
 
 		guard.release();
+		root_input::tick();
 		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 	});
 
@@ -284,16 +289,18 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		guard.select_note(80); // a row at pad row 0
+		root_input::tick();
 		guard.release();
+		root_input::tick();
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const std::optional<deluge::project::NoteRowAddress> address =
 		    deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong));
 		expect(address.has_value()).to_be_true();
 
 		HeldButton y_encoder{deluge::hid::button::Y_ENC}; // a silent audition: no synth voice
-		(void)instrumentClipRootView().padAction(kAuditionX, 0, 64);
+		(void)root_input::pad(kAuditionX, 0, 64);
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
@@ -301,17 +308,17 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::silent()).to_be_true();
 
 		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
-		(void)instrumentClipRootView().padAction(kAuditionX, 0, 0);
+		(void)root_input::pad(kAuditionX, 0, 0);
 		expect(note_edit::row_auditioned(0)).to_be_false();
 		expect(note_edit::row_velocity(0).has_value()).to_be_false();
 		expect(note_edit::silent()).to_be_false();
 
-		(void)instrumentClipRootView().padAction(kAuditionX, 2, 64);
+		(void)root_input::pad(kAuditionX, 2, 64);
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
 		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
 		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
 		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{pitch});
-		(void)instrumentClipRootView().padAction(kAuditionX, 2, 0);
+		(void)root_input::pad(kAuditionX, 2, 0);
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2}); // the selection outlives the audition
 	});
@@ -324,14 +331,14 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 			(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		}
 		f.clip->yScroll = 0; // the drums' rows from the bottom of the screen
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		const auto address_at = [&f](int32_t index) {
 			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
 		deluge::gui::shell_host::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
-		(void)instrumentClipRootView().verticalEncoderAction(1);
+		(void)root_input::vertical(1);
 		expect(f.clip->yScroll).to_equal(int32_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{1});
 		expect(selected_target()).to_equal(address_at(2));
@@ -353,7 +360,9 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
 		guard.select_note(80);
+		root_input::tick();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(
 		           f, deluge::ui::scenes::menu::MenuContext::Root::NoteEditor))
 		    .to_be_true();

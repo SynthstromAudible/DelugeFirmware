@@ -16,9 +16,10 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -33,6 +34,7 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/root_input.h"
 
 #include "cppspec.hpp"
 
@@ -430,8 +432,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(row).not_().to_be_null();
 		expect(row->muted()).to_be_false();
 
-		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 64);
-		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 0);
+		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 64);
+		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 0);
 		expect(row->muted()).to_be_true();
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
@@ -617,12 +619,27 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin();
 		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
 
-		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1),
-		          Step::turn(EncoderRole::Horizontal, -1), Step::pad(kAudition, kRow, false)});
+		// The screen slides to the row's new end; the turn back comes once it is there.
+		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1)});
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().finish_slides();
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::pad(kAudition, kRow, false)});
 
 		expect(ne::undo_steps()).to_equal(1);
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT)});
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
+	// `main` takes a length turn only while auditioning is its one UI mode, which the scroll to the row's end is not.
+	it("leaves a row's length alone for a turn while the screen slides to the row's end", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+
+		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1)});
+		const std::string lengthened = ne::clip_digest(*getCurrentInstrumentClip());
+		expect(deluge::ui::scenes::instrument_clip::instrument_clip_scene().sliding()).to_equal(true);
+		run.feed({Step::turn(EncoderRole::Horizontal, 1), Step::pad(kAudition, kRow, false)});
+
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(lengthened);
 	});
 
 	it("keeps the rotation step of a run that returns to its start, the row as it was", _ {

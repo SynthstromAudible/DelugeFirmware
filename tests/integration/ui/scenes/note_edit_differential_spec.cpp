@@ -1019,6 +1019,7 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 	rig.prepare = lc.prepare;
 	rig.playing = playing;
 	rig.record_store = lc.group == Group::TRANSITIONS;
+	rig.flash_cursor = FLASH_CURSOR_OFF;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, default_quantize());
 }
 

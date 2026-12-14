@@ -5,7 +5,7 @@
 /// The clip screen's own movements a command asks for stay the clip root's (`instrument_clip_root.h`): its zoom and the
 /// menu note editors' entries.
 
-#include "gui/ui/row_colours.h"
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
 
@@ -97,7 +97,7 @@ public:
 		    != Error::NONE) {
 			return false; // out of range: nothing changed and no undo step was made
 		}
-		deluge::gui::ui::refresh_legacy_row_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
 		return true;
 	}

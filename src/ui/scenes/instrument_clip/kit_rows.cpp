@@ -25,6 +25,7 @@
 #include "project/drum_type.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -149,8 +150,38 @@ bool InstrumentClipScene::creator_pad(uint8_t y, bool on, const UiContext& ctx) 
 	return true;
 }
 
+bool InstrumentClipScene::audition_save(bool on, const UiContext& ctx) {
+	const services::NoteEditSession* s = session();
+	// Legacy's "auditioning" mode exactly, the SAVE press itself the only hold besides the audition
+	if (s == nullptr || !clip_.has_value() || !s->auditioning() || s->count() != 0 || state_.session_held
+	    || state_.x_mode || ctx.held.has(ButtonId::Load) || quantize_.running() || ports_->clip_rows == nullptr
+	    || ports_->clip_commands == nullptr) {
+		return false;
+	}
+	const project::ClipAddress clip = *clip_;
+	const std::optional<bind::ClipScreenFacts> screen = ports_->clip_rows->screen(clip);
+	// Only a kit's sound drum has a row to save; every other press, and the release, is taken and does nothing.
+	if (!on || !screen.has_value() || !screen->kit) {
+		return true;
+	}
+	const std::optional<project::RowAddress> row = auditioned_row();
+	const auto* named = row ? std::get_if<project::NoteRowAddress>(&*row) : nullptr;
+	if (named == nullptr) {
+		return true;
+	}
+	if (ports_->audition_voices != nullptr) {
+		services::Auditions{*session(), *ports_->audition_voices}.cancel_all(clip);
+	}
+	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	(void)ports_->clip_commands->save_kit_row(*named);
+	return true;
+}
+
 bool InstrumentClipScene::kit_row_button(ButtonId button, bool on, const UiContext& ctx) {
 	if (button == ButtonId::Save && kit_row_delete(on, ctx)) {
+		return true;
+	}
+	if (button == ButtonId::Save && audition_save(on, ctx)) {
 		return true;
 	}
 	// SELECT over more than one audition: the note-row editor edits one row only

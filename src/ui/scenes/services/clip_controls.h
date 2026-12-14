@@ -20,6 +20,8 @@
 
 namespace deluge::ui::scenes::services {
 
+class GlobalControls;
+
 /// @brief The horizontal encoder's push while SAVE or LOAD is held (@p hold): the clip's pattern browser on @p screen,
 ///        saving, or loading as CROSS SCREEN (no overwrite) or SCALE (no scaling) held in @p ctx says. The caller ends
 ///        the hold. Nothing for no hold.
@@ -28,6 +30,10 @@ void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, con
 class ClipControls {
 public:
 	void set_ports(const bind::Ports* ports) { ports_ = ports; }
+
+	/// @brief The global controls whose SAVE or LOAD hold the minder's arms read and end, for a scene that owns the
+	///        hold itself; without them the hold is the host screen's.
+	void set_controls(GlobalControls* controls) { controls_ = controls; }
 
 	/// @brief A button the clip screen did not take. @p idle is legacy's `currentUIMode == UI_MODE_NONE` as the screen
 	///        knows it (no note auditioned, no hold of its own).
@@ -43,6 +49,9 @@ public:
 
 private:
 	const bind::Ports* ports_ = nullptr;
+	GlobalControls* controls_ = nullptr;
+	[[nodiscard]] bind::SaveLoadHold hold() const;
+	void end_hold() const;
 	[[nodiscard]] bind::ClipScreen* screen() const { return ports_ != nullptr ? ports_->clip_screen : nullptr; }
 	[[nodiscard]] bind::ClipEdits* edits() const { return ports_ != nullptr ? ports_->clip_edits : nullptr; }
 };

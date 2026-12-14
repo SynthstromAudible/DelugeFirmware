@@ -115,31 +115,11 @@ class ProfilesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"stretcher"):
             source_coverage.load_profile("no_such_profile")
 
-    def test_the_instrument_clip_profile_runs_only_specs_and_scripts_that_exist(self):
-        from coverage_profiles import instrument_clip as ic
+    def test_the_instrument_clip_port_profile_plays_the_scene_specs_alone(self):
+        from coverage_profiles import instrument_clip_port as icp
 
-        root = Path(__file__).resolve().parents[2]
-        self.assertEqual(set(ic.SPECS) | {"x86"}, set(ic.POOLS))
-        for pool, ids in ic.SPECS.items():
-            for spec_id in ids:
-                with self.subTest(pool=pool, spec=spec_id):
-                    self.assertTrue(
-                        (
-                            root / "tests/integration/ui/scenes" / f"{spec_id}.cpp"
-                        ).is_file()
-                    )
-        for script in ic.X86_SCRIPTS:
-            with self.subTest(script=script):
-                self.assertTrue(
-                    (root / "tests/ui-scripts/parity" / f"{script}.txt").is_file()
-                )
-
-    def test_the_instrument_clip_profile_loads_the_parity_player_it_calls(self):
-        from coverage_profiles import instrument_clip as ic
-
-        x86 = ic.load_x86_parity()
-        self.assertTrue(callable(x86.prepare))
-        self.assertTrue(callable(x86.run_side))
+        self.assertEqual(("scenes",), icp.POOLS)
+        self.assertTrue(callable(icp._run_spec))
 
 
 class SeamsTest(unittest.TestCase):

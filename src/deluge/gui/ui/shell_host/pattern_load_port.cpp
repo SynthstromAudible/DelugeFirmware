@@ -8,7 +8,6 @@
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"

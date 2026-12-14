@@ -1,7 +1,7 @@
 /// @file
-/// @brief `bind::ClipRowFacts` against the legacy instrument clip view: the main pads painted from the port's rows and
-///        cells (`clip_row`, then `accidental_row` on a scale-mode row) equal `renderMainPads`'s image at every song,
-///        zoom and scroll tried; the squares equal `getSquareInfo`'s; the rows, screen and drum names read as the clip.
+/// @brief `bind::ClipRowFacts` against the legacy instrument clip view's frozen drawing: the rows' composites, the
+///        transition image and stores equal legacy's frozen ones; the squares read as a press reads them; the rows,
+///        screen and drum names read as the clip.
 
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_ledger.h"
@@ -13,7 +13,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -47,13 +46,13 @@
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;
+namespace cn = deluge::ui::test::clip_note;
 namespace icl = deluge::ui::test::instrument_clip_ledger;
 namespace diff = deluge::ui::test::differential;
 using icl::add_varied_notes;
 namespace bind = deluge::ui::scenes::bind;
 namespace widgets = deluge::ui::widgets::grid;
 namespace project = deluge::project;
-using deluge::ui::test::GridRig;
 
 namespace {
 
@@ -101,77 +100,6 @@ std::vector<widgets::NoteCell> note_cells(const project::NoteRowAddress& row, co
 	}
 	return out;
 }
-
-/// @brief The main pads the port's facts paint differently from the legacy view's own image, at the song's current
-///        zoom and scroll.
-int32_t pad_mismatches(std::string& where) {
-	InstrumentClip& clip = current_clip();
-	instrumentClipView.recalculateColours();
-	RGB legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth] = {};
-	uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth] = {};
-	(void)instrumentClipView.renderMainPads(0xFFFFFFFF, legacy, occupancy, false);
-
-	const bind::SquareEdges edges = deluge::gui::shell_host::song_clip_timeline().square_edges();
-	const auto rows = facts().rows_on_screen(address_of(clip), clip.yScroll);
-	GridRig r;
-	int32_t mismatches = 0;
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		const std::optional<bind::RowFact>& fact = rows[y];
-		std::vector<widgets::NoteCell> own;
-		if (fact) {
-			if (const auto* named = std::get_if<project::NoteRowAddress>(&fact->row)) {
-				own = note_cells(*named, edges, fact->tails);
-			}
-		}
-		const RGB colour = fact ? rgb(fact->colour) : RGB{};
-		(void)widgets::clip_row(r.frame, y,
-		                        {.colour = colour,
-		                         .tail_colour = fact ? rgb(fact->tail) : RGB{},
-		                         .blur_colour = fact ? rgb(fact->blur) : RGB{},
-		                         .notes = own,
-		                         .fill_mode_active = currentSong->isFillModeActive()});
-		if (fact && fact->hidden) {
-			std::bitset<16> own_cols;
-			for (int32_t x = 0; x < kMainCols; ++x) {
-				own_cols.set(static_cast<size_t>(x), r.grid.at(x, y) != RGB{});
-			}
-			std::vector<std::vector<widgets::NoteCell>> cells;
-			for (const project::NoteRowAddress& hidden : fact->hidden_rows) {
-				cells.push_back(note_cells(hidden, edges, fact->tails));
-			}
-			const std::vector<std::span<const widgets::NoteCell>> spans(cells.begin(), cells.end());
-			widgets::accidental_row(r.frame, y,
-			                        {.colour = colour, .tails = fact->tails, .rows = spans, .own = own_cols});
-		}
-		for (int32_t x = 0; x < kMainCols; ++x) {
-			if (r.grid.at(x, y) != legacy[y][x]) {
-				if (mismatches == 0) {
-					where = "row " + std::to_string(y) + " col " + std::to_string(x);
-				}
-				++mismatches;
-			}
-		}
-	}
-	return mismatches;
-}
-
-/// @brief One zoom and scroll to compare at, relative to the song's own zoom.
-struct Window {
-	int32_t zoom_shift; ///< the zoom doubled this many times (negative halves it)
-	int32_t scroll_squares;
-	bool triplets;
-};
-
-constexpr std::array kWindows{
-    Window{.zoom_shift = 0, .scroll_squares = 0, .triplets = false},
-    Window{.zoom_shift = -1, .scroll_squares = 0, .triplets = false},
-    Window{.zoom_shift = 1, .scroll_squares = 0, .triplets = false},
-    Window{.zoom_shift = 0, .scroll_squares = 3, .triplets = false},
-    Window{.zoom_shift = 0, .scroll_squares = 0, .triplets = true},
-};
-
-constexpr std::array kSongs{ic::SongKind::SYNTH, ic::SongKind::KIT, ic::SongKind::MIDI, ic::SongKind::SCALE_ACCIDENTALS,
-                            ic::SongKind::KIT_SIXTEEN_ROWS};
 
 /// @brief @p pads and @p occupancy as the frozen row drawing writes a row: the sixteen main columns, then two empty
 ///        sidebar columns.
@@ -260,35 +188,11 @@ std::string without_screen_sidebar(const std::string& text, std::string_view bla
 
 // clang-format off
 describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
-	it("paints every main pad as the legacy clip view does, at each song, zoom and scroll", _ {
-		for (const ic::SongKind kind : kSongs) {
-			for (const Window& w : kWindows) {
-				ne::Rig rig{ne::SongKind::SYNTH};
-				ic::configure(rig, kind, false);
-				ic::LegacySide legacy{rig};
-				legacy.enter();
-				const int32_t base = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
-				add_varied_notes(current_clip());
-				const int32_t zoom = w.zoom_shift < 0 ? base >> -w.zoom_shift : base << w.zoom_shift;
-				currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
-				currentSong->persistentView.xScroll[NAVIGATION_CLIP] = w.scroll_squares * zoom;
-				currentSong->persistentView.tripletsOn = w.triplets;
-				std::string where;
-				const int32_t mismatches = pad_mismatches(where);
-				expect(mismatches).to_equal(0, "song " + std::to_string(static_cast<int32_t>(kind)) + " zoom shift "
-				                                   + std::to_string(w.zoom_shift) + " scroll "
-				                                   + std::to_string(w.scroll_squares) + " triplets "
-				                                   + std::to_string(w.triplets) + ": first at " + where);
-				currentSong->persistentView.tripletsOn = false;
-			}
-		}
-	});
-
 	it("reads a row's squares as a press reads them", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		InstrumentClip& clip = current_clip();
 		add_varied_notes(clip);
 		const bind::SquareEdges edges = deluge::gui::shell_host::song_clip_timeline().square_edges();
@@ -316,8 +220,8 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("moves the rows by one pad row for one step of scroll, and none past a kit's ends", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT_SIXTEEN_ROWS, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		InstrumentClip& clip = current_clip();
 		const auto at = facts().rows_on_screen(address_of(clip), 0);
 		const auto up = facts().rows_on_screen(address_of(clip), 1);
@@ -338,8 +242,8 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("gives a melodic pitch with no row its pitch, and a kit row its drum's name", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SYNTH, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		InstrumentClip& synth = current_clip();
 		const auto rows = facts().rows_on_screen(address_of(synth), synth.yScroll);
 		int32_t pitches = 0;
@@ -362,8 +266,8 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 
 		ne::Rig kit_rig{ne::SongKind::SYNTH};
 		ic::configure(kit_rig, ic::SongKind::KIT, false);
-		ic::LegacySide kit_legacy{kit_rig};
-		kit_legacy.enter();
+		cn::LiveSide kit_live{kit_rig};
+		kit_live.enter();
 		InstrumentClip& kit = current_clip();
 		const auto kit_rows = facts().rows_on_screen(address_of(kit), kit.yScroll);
 		expect(kit_rows[0].has_value()).to_equal(true);
@@ -429,8 +333,8 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("answers nothing for a clip the song does not hold", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SYNTH, false);
-		ic::LegacySide legacy{rig};
-		legacy.enter();
+		cn::LiveSide live{rig};
+		live.enter();
 		const project::ClipAddress gone{.clip_id = 0xFFFFFFF0U};
 		for (const auto& row : facts().rows_on_screen(gone, 0)) {
 			expect(row.has_value()).to_equal(false);

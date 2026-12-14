@@ -63,4 +63,11 @@ void flash_root() {
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE);
 }
 
+void toggle_root_flash() {
+	InstrumentClipMinder::flashDefaultRootNoteOn = !InstrumentClipMinder::flashDefaultRootNoteOn;
+	// The automation view can be the root while the flash runs
+	uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
+	uiTimerManager.setTimer(TimerName::DEFAULT_ROOT_NOTE, kFlashTime);
+}
+
 } // namespace deluge::gui::shell_host::scale_commands

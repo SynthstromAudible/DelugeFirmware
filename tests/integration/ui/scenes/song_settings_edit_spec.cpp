@@ -5,7 +5,7 @@
 #include "effects/reverb.h"
 #include "extern.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"

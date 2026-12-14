@@ -6,11 +6,11 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -35,6 +35,7 @@
 #include "ui/scenes/services/auditions.h"
 #include "util/sound_menu_open.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -51,6 +52,44 @@ namespace note_edit = deluge::gui::ui::note_edit;
 ::InstrumentClip* clip_of(project::ClipAddress clip) {
 	::Clip* found = currentSong != nullptr ? currentSong->clipForId(clip.clip_id) : nullptr;
 	return found != nullptr && found->type == ClipType::INSTRUMENT ? static_cast<::InstrumentClip*>(found) : nullptr;
+}
+
+/// @brief A row for the pitch pad row @p y of melodic @p clip shows, made; a kit's pad row gets none (its rows are made
+///        by the drum creator).
+/// @return The row made, or null.
+::NoteRow* create_shown_row(::InstrumentClip& clip, uint8_t y) {
+	if (clip.output->type == OutputType::KIT) {
+		return nullptr;
+	}
+	const auto pitch = static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong));
+	const std::optional<project::NoteRowAddress> made =
+	    create_note_row({.clip = project::ClipId{clip.id()}, .pitch = pitch});
+	return made ? bridge::row_at(*currentSong, *made) : nullptr;
+}
+
+/// Per pad row, the accidental an audition on it sounds while it is held: the pitch hidden behind the row that the
+/// row's held press is for.
+std::array<std::optional<int16_t>, kDisplayHeight> g_hidden_auditions{};
+
+/// @brief The pitch an audition on pad row @p y sounds, @p row_pitch being the pitch the row shows: at the strike, a
+///        held press's accidental on the row if it has one, remembered until the release.
+int32_t audition_pitch(bool on, uint8_t y, int32_t row_pitch) {
+	std::optional<int16_t>& hidden = g_hidden_auditions[y];
+	if (on) {
+		hidden.reset();
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			const std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (press && press->y == y && press->accidental_pitch) {
+				hidden = press->accidental_pitch;
+				break;
+			}
+		}
+	}
+	const int32_t pitch = hidden.value_or(row_pitch);
+	if (!on) {
+		hidden.reset();
+	}
+	return pitch;
 }
 
 /// @brief Row @p y of @p clip sounded at @p velocity (on) or stopped, on the instrument's active clip for a kit's drum,
@@ -80,8 +119,7 @@ void send(::InstrumentClip& clip, bool on, uint8_t y, uint8_t velocity, uint32_t
 		}
 		return;
 	}
-	const int32_t pitch =
-	    instrumentClipView.accidentalRows.auditionYNote(on, y, clip.getYNoteFromYDisplay(y, currentSong));
+	const int32_t pitch = audition_pitch(on, y, clip.getYNoteFromYDisplay(y, currentSong));
 	auto* melodic = static_cast<MelodicInstrument*>(instrument);
 	if (on) {
 		melodic->beginAuditioningForNote(stack, pitch, velocity, zeroMPEValues, MIDI_CHANNEL_NONE, sync_length);
@@ -201,7 +239,9 @@ public:
 		}
 		// A pitch with no row yet gets one.
 		if (with_row->getNoteRowAllowNull() == nullptr) {
-			with_row = instrumentClipView.createNoteRowForYDisplay(with_row->toWithTimelineCounter(), y);
+			if (create_shown_row(*clip, y) != nullptr) {
+				with_row = bridge::row_stack_on_screen(memory, *currentSong, *clip, y);
+			}
 		}
 		if (with_row->getNoteRowAllowNull() != nullptr) {
 			clip->recordNoteOn(with_row, *velocity);
@@ -263,7 +303,7 @@ public:
 		}
 	}
 
-	void show(project::ClipAddress /*clip*/, uint8_t y) override { instrumentClipView.drawNoteCode(y); }
+	void show(project::ClipAddress /*clip*/, uint8_t y) override { show_note_code(y); }
 
 	void cancel_popup() override { display->cancelPopup(); }
 
@@ -448,6 +488,19 @@ deluge::ui::scenes::services::Auditions auditions() {
 project::ClipAddress current_audition_clip() {
 	const ::InstrumentClip* clip = getCurrentInstrumentClip();
 	return {.clip_id = clip != nullptr ? clip->id() : 0};
+}
+
+void show_note_code(uint8_t y) {
+	if (getCurrentUI()->toClipMinder() == nullptr) {
+		return;
+	}
+	::InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip->output->type != OutputType::KIT) {
+		InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong)));
+	}
+	else if (Drum* drum = static_cast<Kit*>(clip->output)->selected_drum(); drum != nullptr) {
+		show_drum_name(drum);
+	}
 }
 
 } // namespace deluge::gui::shell_host

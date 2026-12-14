@@ -1,5 +1,5 @@
 /// @file
-/// @brief The accidental-row and row-blink widgets against the legacy view's own images: on the scale-mode clip with
+/// @brief The accidental-row and row-blink widgets against the legacy view's frozen images: on the scale-mode clip with
 ///        an accidental, `AccidentalRows::render` over the in-scale row's `renderRow` equals `clip_row` plus
 ///        `accidental_row` over the same notes, and the audition pad under `blinkSelectedNoteRow` equals `row_blink`
 ///        on both phases.
@@ -13,9 +13,8 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
-#include "gui/views/accidental_rows.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
@@ -32,7 +31,6 @@
 #include <bitset>
 #include <cstdint>
 #include <format>
-#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -90,18 +88,19 @@ deluge::ui::scenes::spec::LegacyAnswers& legacy() {
 /// @brief A pad row of legacy's, main pads and sidebar.
 using LegacyRow = std::array<RGB, kDisplayWidth + kSideBarWidth>;
 
-/// @brief Legacy's pad row for (@p path, @p question): @p live draws it into the row it is given.
-LegacyRow legacy_row(std::string_view path, std::string_view question, const std::function<void(LegacyRow&)>& live) {
+/// @brief Legacy's frozen pad row for (@p path, @p question).
+LegacyRow legacy_row(std::string_view path, std::string_view question) {
 	using deluge::ui::scenes::spec::LegacyAnswers;
 	LegacyRow row{};
-	LegacyAnswers::colours_parse(legacy().answer(path, question,
-	                                             [&] {
-		                                             LegacyRow drawn{};
-		                                             live(drawn);
-		                                             return LegacyAnswers::colours_text(drawn);
-	                                             }),
-	                             row);
+	LegacyAnswers::colours_parse(legacy().answer(path, question), row);
 	return row;
+}
+
+/// @brief The pitches drawn on the in-scale row at @p y of the current clip, as the port's row facts give them.
+std::optional<deluge::music::PitchRange> hidden_on(InstrumentClip* clip, int32_t y) {
+	const auto rows = deluge::gui::shell_host::host_ports().clip_rows->rows_on_screen(
+	    deluge::project::ClipAddress{.clip_id = clip->id()}, clip->yScroll);
+	return rows[y] ? rows[y]->hidden : std::nullopt;
 }
 
 /// @brief What one row's comparison found: the main pads the widgets painted differently from legacy's image, and
@@ -112,29 +111,20 @@ struct Comparison {
 	int32_t hidden_rows = 0;
 };
 
-/// @brief Legacy's image of row @p y (the in-scale row's `renderRow`, then `AccidentalRows::render`) against
+/// @brief Legacy's frozen image of row @p y (the in-scale row's `renderRow`, then `AccidentalRows::render`) against
 ///        `clip_row` plus `accidental_row` over the same notes, built from the song here.
 Comparison compare_row(std::string_view example, InstrumentClip* clip, int32_t y) {
 	const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	const int32_t x_scroll = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 	Comparison out;
 	NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
-	const AccidentalRows::Layout layout;
-	const auto hidden = layout.hiddenYNotes(y);
+	const auto hidden = hidden_on(clip, y);
 	if (row == nullptr || !hidden) {
 		out.mismatches = -1;
 		return out;
 	}
 
-	const LegacyRow legacy =
-	    legacy_row(std::format("{} y={}", example, y), "row with accidentals", [&](LegacyRow& image) {
-		    uint8_t occupancy[kDisplayWidth + kSideBarWidth] = {};
-		    row->renderRow(&instrumentClipView, kRowColour, kRowColour.forTail(), kRowColour.forBlur(), image.data(),
-		                   occupancy, true, clip->loopLength(), true, kDisplayWidth, x_scroll, zoom, 0, kDisplayWidth,
-		                   false);
-		    AccidentalRows::render(*hidden, kRowColour, true, &instrumentClipView, image.data(), occupancy,
-		                           kDisplayWidth, x_scroll, zoom);
-	    });
+	const LegacyRow legacy = legacy_row(std::format("{} y={}", example, y), "row with accidentals");
 
 	GridRig r;
 	const std::vector<widgets::NoteCell> own = cells_of(*row, x_scroll, zoom, true);
@@ -211,8 +201,7 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 		int32_t y = -1;
 		std::optional<deluge::music::PitchRange> hidden;
 		for (int32_t row_y = 0; row_y < kDisplayHeight && y < 0; row_y++) {
-			const AccidentalRows::Layout layout;
-			hidden = layout.hiddenYNotes(row_y);
+			hidden = hidden_on(clip, row_y);
 			if (hidden && hidden->last > hidden->first) {
 				y = row_y;
 			}
@@ -245,17 +234,13 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 			const RGB colour = clip->getMainColourFromY(pitch, note_row != nullptr ? note_row->getColourOffset(clip) : 0);
 			note_edit::start_blink();
 			const std::string path = std::format("row {}", y == on_root ? "on the root" : "off the root");
-			const auto audition_square = [&](LegacyRow& image) {
-				instrumentClipView.recalculateColours();
-				instrumentClipView.drawAuditionSquare(static_cast<uint8_t>(y), image.data());
-			};
-			const LegacyRow normal = legacy_row(path, "audition square", audition_square);
+			const LegacyRow normal = legacy_row(path, "audition square");
 			for (const bool on : {true, false}) {
 				if (note_edit::flash_on() != on) {
 					note_edit::toggle_flash();
 				}
 				const LegacyRow image =
-				    legacy_row(path, std::format("audition square, blink {}", on ? "on" : "off"), audition_square);
+				    legacy_row(path, std::format("audition square, blink {}", on ? "on" : "off"));
 				GridRig r;
 				(void)r.frame.pad(kDisplayWidth + 1, 0, normal[kDisplayWidth + 1]);
 				widgets::row_blink(r.frame, kDisplayWidth + 1, 0, colour, on);

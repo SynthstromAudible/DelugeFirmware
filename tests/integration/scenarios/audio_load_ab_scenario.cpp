@@ -50,10 +50,9 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
-#include "gui/views/instrument_clip_view.h"
-#include "io/file.hpp"            // the card swap's unlink + rename
-#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
-#include "memory/heaps.h"         // failNextAllocationOfSize
+#include "io/file.hpp"                      // the card swap's unlink + rename
+#include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
+#include "memory/heaps.h"                   // failNextAllocationOfSize
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/sample/last_file_path_loaded.h"

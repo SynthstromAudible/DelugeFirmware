@@ -33,7 +33,6 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // setRootUILowLevel, openUI
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -53,6 +52,7 @@
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -75,6 +75,7 @@ using deluge::ui::scenes::services::NoteEditSession;
 using deluge::ui::scenes::spec::open_note_mode_over_clip_view;
 using deluge::ui::scenes::spec::RecordingNoteEdits;
 using deluge::ui::test::note_edit::RealNoteSelectionGuard;
+namespace root_input = deluge::ui::test::root_input;
 using deluge::ui::test::note_edit::undo_steps;
 
 namespace {
@@ -218,7 +219,9 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RestoreNoteEditSession restore;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
 		guard.select_note(80);
+		root_input::tick();
 		const std::optional<project::NoteSpan> target = deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
 		expect(display->hasPopup()).to_be_false();
@@ -243,14 +246,17 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RestoreNoteEditSession restore;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
 		guard.select_note(80);
+		root_input::tick();
 		NoteRow* row = f.clip->getNoteRowOnScreen(0, currentSong);
 		expect(row).not_().to_be_null();
 		if (row == nullptr) {
 			return;
 		}
 		row->notes.erase(row->notes.begin(), row->notes.end());
-		setRootUILowLevel(&instrumentClipRootView()); // the clip view takes the turns, as when it is the current UI
+		root_input::open(); // the clip view takes the turns, as when it is the current UI
+		actionLogger.closeAction(ActionType::NOTE_EDIT); // the press's own step is done: a turn opens one of its own
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
@@ -287,7 +293,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Velocity: 90");
 		const int32_t steps = undo_steps();
@@ -317,7 +323,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress low = row_with_notes(0, {{0, 80}});
 		const project::NoteRowAddress high = row_with_notes(1, {{0, 100}});
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Velocity: 80");
 		const std::array spans{project::NoteSpan{.row = low, .pos = 0, .length = 0},
@@ -340,7 +346,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
@@ -359,7 +365,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 		const project::NoteParamChange down{.param = project::NoteParam::PROBABILITY, .offset = -1};
@@ -382,7 +388,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Probability 100%", PopupType::PROBABILITY);
 		const int32_t steps = undo_steps();
@@ -431,7 +437,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}, {1, 90}});
 		NoteRow* row = deluge::bridge::row_at(*currentSong, one);
 		row->fillValue = std::to_underlying(project::FillMode::FILL);
-		setRootUILowLevel(&instrumentClipRootView());
+		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("FILL", PopupType::FILL);
 

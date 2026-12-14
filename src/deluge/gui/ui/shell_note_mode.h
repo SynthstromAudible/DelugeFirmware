@@ -94,7 +94,7 @@ void exitNoteModeBeforeClose();
 
 /// @name The note-mode handlers' own menu calls, ported
 ///
-/// Several `InstrumentClipView` functions the note mode forwards into talk to `soundEditor`'s
+/// Several of main's `InstrumentClipView` functions the note mode forwards into talk to `soundEditor`'s
 /// navigation record directly. Under the guest that record is never
 /// written, so each such statement is a gated pair at its call site -- `activeNoteMode() !=
 /// NoteModeKind::None` takes the port, the `else` keeps main's statement -- and these are the ports.
@@ -123,7 +123,8 @@ void noteModeReadValueAgain();
 ///        velocity column reads live.
 bool noteModeVelocityShown();
 
-/// @brief `potentiallyRefreshNoteRowMenu`'s test (`gui/views/instrument_clip_view.cpp`), asked of the menu
+/// @brief `potentiallyRefreshNoteRowMenu`'s test (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), asked
+/// of the menu
 ///        outside the note modes: `getCurrentUI() == &soundEditor && soundEditor.selectedNoteRow` with Play
 ///        Direction the current item.
 bool portedMenuOnAuditionedRowDirection();
