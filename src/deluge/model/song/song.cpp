@@ -1657,11 +1657,11 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 	int32_t fileSelectedId = -1;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		// D_PRINTLN(tagName); delayMS(30);
-		switch (*(uint32_t*)tagName) {
+		switch (first_four_chars(tagName)) {
 
 		case charsToIntegerConstant('x', 'S', 'c', 'r'):
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (first_four_chars(tagName + 4)) {
 
 			// "oll\x00" ->xScroll
 			case 0x006c6c6f:
@@ -1722,7 +1722,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 		// "yScr..."
 		case 0x72635379:
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (first_four_chars(tagName + 4)) {
 
 			// "ollS" -> yScrollSongView"
 			case 0x536c6c6f:
