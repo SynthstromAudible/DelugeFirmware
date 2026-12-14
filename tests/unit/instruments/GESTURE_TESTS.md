@@ -6,10 +6,13 @@ firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way t
 failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
 device.
 
-The tests cover the automation editor, the clip view, the arranger, the session view (rows and grid) and the menus
-opened over them (the sound editor and what it opens, e.g. renaming a drum) now. The engine knows no view, so other views
-(the session views, performance view, the keyboard) and other kinds of edit (sequencing notes, note parameter locks,
-creating and deleting clips) are added as gestures, views and scenarios without changing it ("Extending").
+The tests cover the automation editor (a clip's, and the arranger's on the song's parameters), the clip view, the
+arranger, the session view (rows and grid) and the menus opened over them (the sound editor and what it opens, e.g.
+renaming a drum) now. The engine knows no view, so other views (performance view, the keyboard view) and other kinds of
+edit (sequencing notes, note parameter locks) are added as gestures, views and scenarios without changing it
+("Extending").
+
+Where things stand, and what to pick up next, is in "Status" at the end.
 
 ## Files
 
@@ -91,7 +94,8 @@ A scenario builds the world a sequence starts from and adds the gestures and che
 - **`arranger ZOOM SYNTH KIT AUDIO`**: the arranger, `ZOOM` ticks a column, with an instance of each output's clip
   starting at the column `SYNTH`, `KIT` or `AUDIO`, or none for -1. Its pads make, delete, resize, drag and clone
   instances, insert and delete time, scroll, zoom, mute and audition; the song button moves between the arranger, the
-  session and the clip view; playback plays the arrangement. In the session view, in either layout, its pads launch,
+  session and the clip view; the clip button opens the arranger's automation view (`arAutomation`), whose editor
+  gestures then act on the song's parameters, with or without a current clip; playback plays the arrangement. In the session view, in either layout, its pads launch,
   select, copy and make clips, alone or with another held, a held clip is deleted with save, and its encoders scroll
   and change the layout. It checks each output's instances run in order up the arrangement without overlapping, each
   at least a tick long and of a clip of the song's on that output, and that each of the song's clips is in its lists
@@ -139,6 +143,13 @@ Replay and shrink a sequence with the options it was found with: the gap changes
      goes on silently. `FREEZE_WITH_ERROR()` outside both stops every build.
    - **Crashes.** A segfault on the host is often a bad read or write which on the device shows wrong values,
      corrupts memory, or hangs. A division by zero (signal 8) gives a wrong value on the device.
+   - **Reads near address 0.** The device reads zeros from near address 0 without faulting, so a null clip read there
+     doesn't stop it, and the crash a user sees comes later, often at a call through the null object. To see where,
+     replay with address 0 readable: in a Linux VM, `sudo sysctl -w vm.mmap_min_addr=0`, then map a read-only page
+     there before the replay starts (`mmap(nullptr, 65536, PROT_READ, MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)`,
+     a few lines at the top of the gesture test while you look; don't commit it). That's how issue #5469's crash, on
+     a horizontal encoder turn after the clip press had already read the null clip, was found. Put the sysctl back
+     afterwards.
 6. **Write a test** of what should happen instead, named for it, in the view's tests if the fix comes with it, or in
    `freeze_tests.cpp` as an `IGNORE_TEST` until it's fixed, with the cause in its comment. Add it to "Findings".
 7. **Fix**, then make the test a `TEST`. Raise the default seed count if the failure was what limited it.
@@ -168,7 +179,7 @@ Gestures and checks change what every seed does: after changing them, run a sear
 
 | To cover | Views and gestures | Checks | The harness needs |
 | --- | --- | --- | --- |
-| Sequencing notes, note parameter locks | The clip view's note pads, held notes with gold knobs (locks), the note editor, row nudge and length; the keyboard view | A row's notes in order, within its length, not overlapping; a lock's value where it's set; undo then redo restores the notes | Nothing new: the clip view already shows. A scenario on a synth or kit clip with notes |
+| Sequencing notes, note parameter locks | The clip view's note pads, held notes with gold knobs (locks), the note editor, row nudge and length; the keyboard view; audition pads, MIDI input and the keyboard while recording, forward, reversed and pingpong, with rows of their own length | A row's notes in order, within its length, not overlapping; a lock's value where it's set; undo then redo restores the notes; a recorded note as long as it was held, starting once a loop | Nothing new: the clip view already shows. A scenario on a synth or kit clip with notes. `note_recording_tests.cpp` has the recording cases to start from |
 | Arranger sequencing, further | The arranger scenario's gestures, with notes in the clips and recording into the arrangement | As the arranger scenario checks, and the notes played where the instances are | Notes in the scenario's clips |
 | Session grid and rows | Launching and stopping clips, making, copying and deleting clips and sections | Each clip in the song's lists once; the active clips and the playing ones agree | `Playback` plays one clip alone now: it needs to play the session's active clips |
 | Performance view | Its pads, held and latched, and its gold knobs | Values back where they were when a held pad is released | The view's layout set up in the scenario |
@@ -179,22 +190,24 @@ action with the state after undo then redo would catch much across all of the ab
 ## Findings
 
 Found by these tests and the earlier freeze search. Open ones have an ignored test in `freeze_tests.cpp`, or their
-shrunk sequence until one is written.
+shrunk sequence until one is written. Fixed ones give the test that covers them, and the pull request the fix went to
+upstream in (on this branch already).
 
 | # | What | Builds which stop | Status |
 | --- | --- | --- | --- |
 | 1 | E433: a gold knob turned on a held note of a row longer than its clip writes a region longer than the clip's automation loop (`AutoParam::setValueForRegion()` limits where a region starts, not its length) | Without `NDEBUG` only; release builds keep out-of-order nodes | Open: `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsItsValueInOrder`. Shrunk: `toggleClipView`, `cvRowLength 3 1`, `double`, `cvTurnOnNote 1 3 -3` |
 | 2 | `iiii`: a gold knob recorded within a tick of shortening a playing clip past its playhead (`Clip::getLivePos()` is past the new end until the next tick) | Development builds | Open: `AKnobRecordedJustAfterAPlayingClipIsShortenedPastThePlayheadRecordsWithinTheClip`. Needs `--gap-ticks 0`: out of a person's reach |
-| 3 | `iiii`: automation pasted on a page past the clip's end | Development builds | Fixed: the paste is refused with "Can't paste automation" (`AutomationViewTests.PastingOnAPagePastTheClipsEndPastesNothing`) |
-| 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Open: `ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart` |
-| 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
+| 3 | `iiii`: automation pasted on a page past the clip's end | Development builds | Fixed in #5425: the paste is refused with "Can't paste automation" (`AutomationViewTests.PastingOnAPagePastTheClipsEndPastesNothing`) |
+| 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Open: `ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart`. Seed 249 of a search reaches it another way: a node left exactly at the new length, with `getValueAtPos()` asked for position 0 |
+| 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed in #5425 (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
 | 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's depth route shown in the automation editor | None seen on the device | Open: `AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters`. The `affectEntire` gesture is replay-only until it's fixed |
-| 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip in the clip view, after an audition pad pressed while recording during playback | Not known | Lead, not yet investigated: synth, MIDI and CV clips. Shrunk (old line format): `setup 9 36 1 0 0`, `record`, `length -1`, `undo`, `redo`, `double`, `playOrStop`, `double`, `knobOnHeld 5 4 0 11`, `knob 0 0`, `advance 67091`, `toggleClipView`, `cvAudition 4`, `double` |
-| 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT, in the clip view or the automation editor, opens the drum's menu on the kit's parameters and no sound; its master menu then calls a null sound | Every build: E411 entering MASTER, with horizontal menus on (confirmed on the device) | Fixed: SELECT sets it from AFFECT ENTIRE (`SoundEditor::potentiallySetupKitAffectEntire()`; `InstrumentInputTests.ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` and `...InTheAutomationEditor...`) |
-| 9 | E411: undo or redo of an arranger edit from the arranger's automation editor goes to the current clip's view (`ActionLogger::revertAction()` takes it as leaving a clip's automation view) with the automation view still set for the arranger; the clip button then opens it on the song's parameters under a sound's menu | Every build in the tests; not reproduced on the device, where undo does go to the clip's view but the clip button and SELECT don't freeze | Open, also on main; no test yet. The tests' route there differs from the device's somewhere still to be found. Shrunk: `setup arranger 12 13 6 3`, `arTime -1`, `toggleClipView`, `undo`, `cvShortcut 9 7`, `toggleClipView`, `mTurn -3` |
-| 10 | Segfault: the clip button in the arranger after the clip last entered is deleted: a clip instance cloned (shift and its pad), then deleted (its first pad), leaves no current clip, and the automation view reads it (`AutomationView::buttonAction()`) | Not reproduced on the device, where the clip button there opens the automation editor; reads near address 0 on the device | Open, also on main; no test yet. Shrunk: `setup arranger 12 0 8 0`, `arClone 2 5`, `arTap 0 5`, `toggleClipView` |
-| 11 | E411, E410, or a crash: a gold knob turned after a clip selected in the session grid is deleted (hold its pad, save): the gold knobs still edit the deleted clip's parameters (`SessionView::removeClip()` leaves `View::activeModControllableModelStack` on it), a use after free | Every build in the tests; not reproduced on the device, where the gold knobs turn off once the clip is deleted | Open, also on main; no test yet. The tests' delete differs from the device's somewhere still to be found. Shrunk: `setup arranger 96 7 14 8`, `song`, `svLayout -1`, `svTap 0 1`, `svDelete 0 1`, `svKnob 1 1` |
-| 12 | Segfault: a pad pressed in an audio clip's view reads the current clip as an instrument clip (`SoundEditor::shouldEditKitAffectEntire()` reads `affectEntire` before checking for a kit) | None seen; reads near address 0 on the device | Fixed with finding 8: `shouldEditKitAffectEntire()` reads `affectEntire` only for a kit |
+| 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip after an audition pad was released while recording. `InstrumentClip::recordNoteOff()` gave the row the clip's live position, not the row's own, so in a clip playing in reverse with a row shorter than it, the note landed past the row's end; doubling then read notes it had dropped | Not known; on the device the misplaced note never plays and doubling reads out of bounds | Fixed (confirmed on the device): `NoteRecordingTests.ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays`, `...ANoteRecordedInAReversedClipsLastColumnIsRepeatedByDoubling` and `...DoublingDropsANotePastItsRowsEnd`. Branch `Fix-reversed-row-recording`, with the other recording fixes found on the device while testing it (see "Status") |
+| 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT, in the clip view or the automation editor, opens the drum's menu on the kit's parameters and no sound; its master menu then calls a null sound | Every build: E411 entering MASTER, with horizontal menus on (confirmed on the device) | Fixed in #5464: SELECT sets it from AFFECT ENTIRE (`SoundEditor::potentiallySetupKitAffectEntire()`; `InstrumentInputTests.ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` and `...InTheAutomationEditor...`) |
+| 9 | E411, or E339 on the device: undo or redo from the arranger's automation view. `ActionLogger::revertAction()` took that view for a clip's automation view: an arranger edit went to the current clip's view with the automation view still set for the arranger, and with no current clip it read the clip through null | Every build (E339 confirmed on the device) | Fixed in #5470: `AutomationViewTests.AnArrangerEditUndoneAndRedoneInTheArrangementsEditorGoesBackToTheArranger` and `...AnEditInTheArrangementsEditorUndoneFromTheArrangerGoesBackToIt` |
+| 10 | Issue #5469: the arranger's automation view with no current clip (e.g. once the clip last entered is deleted) reads the current clip: the clip press reads its type, and on the device, where that read doesn't fault, a horizontal encoder turn then crashes in `ClipView::horizontalEncoderAction()`. Shift and the horizontal encoder there also changed the length of the clip last entered | Every build (confirmed on the device, as #5469 describes) | Fixed in #5470: `AutomationViewTests.TheArrangementsEditorWorksWithNoClipEntered`, `...ShiftAndTheHorizontalEncoderLeaveTheClipLastEnteredAlone`, and seven more for each action with no clip entered |
+| 11 | E411, E410, or a crash: a gold knob turned after a clip is deleted mid-zoom. In the grid layout, a clip's pad tapped stays marked as held until the zoom into the clip ends, so SAVE pressed during the zoom (about 0.2 s) deletes the clip being entered, and the gold knobs still edit it, a use after free. The rows layout ends the press first | Every build in the tests; on the device, needs SAVE within the zoom | Fixed in #5471: `InstrumentInputTests.TheSaveButtonLeavesAClipTheGridIsEntering` (`gridTransitionToViewForClip()` ends the grid's presses before the zoom) |
+| 12 | Segfault: a pad pressed in an audio clip's view reads the current clip as an instrument clip (`SoundEditor::shouldEditKitAffectEntire()` reads `affectEntire` before checking for a kit) | None seen; reads near address 0 on the device | Fixed in #5464, with finding 8: `shouldEditKitAffectEntire()` reads `affectEntire` only for a kit |
+| 13 | Segfault: SELECT opening the song's menu in the song view or the arranger with no current clip. Deciding from AFFECT ENTIRE whether a kit's menu is the kit's or a drum's (finding 8's fix) asked the current clip | Reads near address 0 on the device | Fixed in #5464: `InstrumentInputTests.TheSongsMenuOpensInTheSongViewWithNoClipEntered` and `...InTheArrangerWithNoClipEntered` |
 
 CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
 
@@ -222,3 +235,82 @@ CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
 - **The clip button** from an editor opened directly (`ParamEditor`) goes to the clip view and back to the automation
   overview, not the editor; the automation scenario taps the parameter's pad to open it again.
 - **Song-wide undo history.** Deleting a clip in the session view or a kit row clears the undo history.
+
+## Status
+
+As of 14 December 2026.
+
+### What this branch holds
+
+`test/fuzzer` is upstream's `main`, which has #5425's parameter layers, with, in this order:
+
+1. #5465, the arranger fixes the first gesture searches found;
+2. the gesture tests and the fuzzers;
+3. #5464, a drum's menu after AFFECT ENTIRE (finding 8) and the song's menu with no clip entered (13);
+4. #5470, the arranger's automation view with no clip entered (10) and its undo and redo (9);
+5. #5471, SAVE during the grid's zoom into a clip (11);
+6. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
+   before them;
+7. `Fix-reversed-row-recording`, not yet a pull request: finding 7, and recording bugs found on the device while
+   testing its fix. Two commits first replace the gotos in the code the fixes change, with the same behaviour
+   (`NoteRow::processCurrentPos()`, and the instruments' recording of MIDI note-ons). Then each fix is a test commit
+   then a fix commit:
+   - a recorded note's end placed where its row plays (finding 7), and doubling a row with a note past its end;
+   - the position a recorded note's row ignores note ons up to, counted in the direction it plays;
+   - a recorded note as long as its pad was held, replacing the notes it covers, and a release ending only the note its
+     press recorded;
+   - notes recorded in reverse round the loop's end, which the row didn't start;
+   - a note played over a note its row plays, from the clip view, MIDI input or the keyboard view, which now sounds
+     whether or not it's recorded;
+   - a note held round the loop to its start, which becomes a drone, from any input;
+   - a note played in a count-in's last moments, recorded at the clip's start in any clip, after a commit that moves
+     that recording into `InstrumentClip::recordEarlyNotes()`;
+   - a note recorded playing ping-pong, which covers every step the playhead passed while its pad was held, round a
+     turnaround and back past the press if it got there, with both its ends on the quantize grid, as each end starts it
+     on one of the passes.
+
+   `docs/dev/sequencing.md` describes each of these bugs, with steps to reproduce it on the device, and the behaviour
+   the fixes change.
+
+Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
+requests merges, rebase this branch onto `main`, dropping its commits.
+
+### Open, most important first
+
+1. **Finding 1 (E433).** Reachable by hand. Only builds without `NDEBUG` stop, but release builds keep the automation
+   nodes out of order, so what plays can be wrong.
+2. **Finding 4.** A wrong value at the clip's start after shortening a clip whose automation was shifted.
+3. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
+4. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+
+Not bugs, but worth knowing:
+
+- **A count-in** takes a note pressed in its last 100 ms (`kLinearRecordingEarlyFirstNoteAllowance`), recorded at the
+  clip's start; a note pressed earlier isn't recorded. That's `main`'s design.
+
+### Harness problems to fix
+
+These fail fuzzer inputs without a device bug behind them:
+
+- **Leaks that aren't.** The Trio and Grain mod FX are freed with `delete`, which on the device goes through
+  `memory/operators.cpp` to the firmware's allocator. The tests don't build that file, so the free bypasses the tests'
+  allocator, and the leak check reports the memory. Stem export also keeps a file name in a global between tests. Build
+  the operators (or free those two as the grain buffer is freed), and release the stem export's name after each test.
+- **Waits that never end.** The menu gestures can start a drum's stem export, which waits for the SD card. The menu
+  walker should skip stem export.
+
+### The last fuzzer run
+
+The last run (`GestureFuzzer` and `ModelStackFuzzer` with `-fork`, a day each) saved 77 inputs which fail on their
+own. Replayed with every fix above, they come down to findings 9 and 7 (fixed since), findings 1, 2, 4 and 6 (open),
+and the harness problems above. Nothing new has been fuzzed since the recording fixes and the scenarios added after
+that run.
+
+### Next
+
+- Run a search (`gestures.py search 1 50000`) and both fuzzers on this branch, from the last run's corpus.
+- Fix the harness problems above, so that a fuzzer run's failures are all worth reading.
+- Add a recording scenario: a synth or kit clip with notes, playing forward, reversed or pingpong, with rows of their
+  own length, and audition pads, MIDI input and the keyboard view pressed and held while recording, checked as
+  "What other views and edits need" says. Recording is where most of the bugs found by hand this round were.
+- Then performance view and the keyboard view as views, as "Extending" describes.
