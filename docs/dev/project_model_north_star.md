@@ -195,6 +195,15 @@ layer is model-only.
 - **Later:** converge to a **single reversible Command** (`execute` / `undo`, capturing its
   own before-state, like Spark's `UndoableCommand`) and retire `Consequence` as a separate
   type. Named as the eventual simplification, not front-loaded.
+- **End state (Kate, 2026-12-14; evaluate once the executor reads only snapshots):** undo as
+  **persistent model versions**. Lanes, sets and owners are immutable and share what an edit
+  leaves unchanged; an edit publishes a new version, and undo/redo restore an earlier one, so
+  undo is correct by construction, with no per-edit records, and publication finds what
+  changed by pointer identity. It waits on the snapshot boundary: while the render reads the
+  model in place (`EditGuard`), edits must stay in place. Until then, undo is exact inverses
+  per edit (P5-4a2c3c1), made safe by one write path (every lane write inside an Edit or a
+  recording commit, asserted at `EditGuard`) and a version stamp per lane that an undo record
+  checks. The write path and the stamp carry over: the stamp becomes the version.
 
 ---
 
