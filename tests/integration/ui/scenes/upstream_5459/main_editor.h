@@ -25,7 +25,9 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include <array>
 #include <cstdint>
+#include <format>
 #include <optional>
+#include <string>
 #include <variant>
 
 namespace deluge::ui::test::upstream_5459 {
@@ -96,6 +98,11 @@ inline project::ParamTarget lfo_to_pan() {
 /// @brief The param the current owner's editor shows: its selection.
 inline std::optional<project::ParamTarget> selected() {
 	return gui::shell_host::automation_facts().selected(owner());
+}
+
+/// @brief @p target as text, or "none", for a spec to compare.
+inline std::string text_of(std::optional<project::ParamTarget> target) {
+	return target ? std::format("{}/{}", static_cast<int>(target->space), target->id.value) : std::string{"none"};
 }
 
 /// @brief @p target's lane on the current owner.
