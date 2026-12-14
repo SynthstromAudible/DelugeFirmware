@@ -1949,6 +1949,27 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		closeGuest();
 	});
 
+	it("opens no note-row editor from SHIFT and the sequence-direction pad with the keyboard the root", _ {
+		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3};
+		// `instrumentClipView.getNumNoteRowsAuditioning()` reads the clip view's audition pads, none under the keyboard
+		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
+		RootUIGuard root_guard;
+		deluge::ui::scenes::spec::UiModeGuard mode;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
+		root_input::open();
+		HeldAudition audition{2};
+		setRootUILowLevel(&keyboardScreen);
+		HeldShift shift;
+		expect(entry::menuShortcutPadAction(4, 7, true)).to_equal(ActionResult::DEALT_WITH);
+		// The pad's own shortcut: the sound menu on PLAY DIRECTION
+		expect(getCurrentUI()).to_equal(&shellHostUI);
+		expect(deluge::ui::scenes::menu_scene().menu_context().root)
+		    .not_()
+		    .to_equal(menu::MenuContext::Root::NoteRowEditor);
+		closeGuest();
+	});
+
 	it("lands on PLAY DIRECTION even when the note-row editor last sat on another row", _ {
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;

@@ -238,7 +238,8 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	const auto& scene = deluge::ui::scenes::menu_scene();
 	const Clip* clip = getCurrentClip();
-	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || automation_is(getRootUI())
+	// `instrumentClipView.getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || !instrumentClipIs(getRootUI())
 	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
 	    || deluge::gui::ui::note_edit::auditioned_count() != 1) {
 		return false;
