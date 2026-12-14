@@ -1,15 +1,18 @@
 //! The timed output service on the host. Stamps count the render cursor, and the play position is
 //! the latest block's start plus the Embassy clock's time since it began: the render driver fires
 //! the service after each block, and it sends what that clock has reached. A submit only queues,
-//! so specs that take output without rendering flush first (`deluge_host_out_flush`). DIN bytes go where the
-//! host's DIN writes always went (the simulator, or kept for specs); CV and gate writes are kept as
-//! text for specs (`deluge_host_out_take`).
+//! so specs that take output without rendering flush first (`deluge_host_out_flush`). MIDI goes through
+//! the host's port links ([`midi_ports`](crate::peripherals::midi_ports)): DIN where the host's DIN writes
+//! always went (the simulator, or kept for specs), USB to the host's stand-ins; CV and gate writes are
+//! kept as text for specs (`deluge_host_out_take`).
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
 
-use super::core::{Clock, Config, Outputs, Service, USB_HELD, USB_PACKETS, USB_PACKETS_PER_FIRE};
-use crate::sys::DelugeMidiPort;
+use super::core::{
+    Clock, Config, HOSTED_HELD, HOSTED_PACKETS, HOSTED_PACKETS_PER_FIRE, Outputs, Service,
+    USB_HELD, USB_PACKETS, USB_PACKETS_PER_FIRE,
+};
+use crate::peripherals::midi_ports::{ComputerPort, DinPort, HostedPort};
 
 const CONFIG: Config = Config {
     max_ahead_frames: crate::audio::capture_stamp::INPUT_LATENCY_FRAMES,
@@ -23,37 +26,22 @@ const FLUSH: Config = Config {
     ..CONFIG
 };
 
-static SERVICE: Mutex<Service> = Mutex::new(Service::new());
+/// The host's service: DIN, the computer and each hosted slot's writer, over the host's stand-ins.
+type HostService = Service<DinPort, ComputerPort, HostedPort>;
+
+static SERVICE: LazyLock<Mutex<HostService>> = LazyLock::new(|| {
+    Mutex::new(Service::new(
+        DinPort,
+        ComputerPort,
+        core::array::from_fn(|slot| HostedPort::writer(slot as u8)),
+    ))
+});
 /// CV and gate writes, one per line, oldest first.
 static LOG: Mutex<String> = Mutex::new(String::new());
-
-/// Whether a test has stalled DIN or USB output (`deluge_host_midi_out_stall`).
-static DIN_STALLED: AtomicBool = AtomicBool::new(false);
-static USB_STALLED: AtomicBool = AtomicBool::new(false);
 
 struct Host;
 
 impl Outputs for Host {
-    fn din_write(&mut self, bytes: &[u8]) -> usize {
-        if DIN_STALLED.load(Ordering::Relaxed) {
-            return 0;
-        }
-        crate::host_link_stubs::host_din_write(bytes);
-        bytes.len()
-    }
-    fn usb_send(&mut self, packet: [u8; 4]) -> bool {
-        if USB_STALLED.load(Ordering::Relaxed) {
-            return false;
-        }
-        // For a connection the app hasn't accepted (one that came since): dropped, as on the board
-        if !crate::peripherals::hosted_midi::served(
-            crate::peripherals::hosted_midi::PERIPHERAL_PORT,
-        ) {
-            return true;
-        }
-        crate::peripherals::usb_midi_host::record_sent(packet);
-        true
-    }
     fn gate_set(&mut self, channel: u8, level: bool) {
         use core::fmt::Write;
         let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
@@ -75,7 +63,7 @@ fn clock() -> Clock {
 }
 
 /// Run `f` on the service. What it queues goes out at the next [`fire`].
-pub(crate) fn service<R>(f: impl FnOnce(&mut Service) -> R) -> R {
+pub(crate) fn service<R>(f: impl FnOnce(&mut HostService) -> R) -> R {
     f(&mut SERVICE.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
@@ -89,13 +77,17 @@ pub(crate) fn fire() {
 }
 
 /// Send everything queued, due or not, as far as the outputs take it: for specs, which take output
-/// without rendering. A fire sends at most [`USB_PACKETS_PER_FIRE`] USB packets, so this fires
-/// until nothing is left, or as many times as a full USB queue and the held messages released
-/// into it need.
+/// without rendering. A fire sends at most a USB port's share of packets ([`USB_PACKETS_PER_FIRE`],
+/// [`HOSTED_PACKETS_PER_FIRE`]), so this fires until nothing is left, or as many times as a full
+/// queue and the held messages released into it need.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_host_out_flush() {
     let mut service = SERVICE.lock().unwrap_or_else(|e| e.into_inner());
-    for _ in 0..(USB_PACKETS + USB_HELD).div_ceil(USB_PACKETS_PER_FIRE) {
+    // The most fires any port's queue and held messages take to go out
+    let fires = (USB_PACKETS + USB_HELD)
+        .div_ceil(USB_PACKETS_PER_FIRE)
+        .max((HOSTED_PACKETS + HOSTED_HELD).div_ceil(HOSTED_PACKETS_PER_FIRE));
+    for _ in 0..fires {
         if service.fire(&FLUSH, clock(), &mut Host).is_none() {
             break;
         }
@@ -119,16 +111,3 @@ pub extern "C" fn deluge_host_out_take(dst: *mut u8, cap: u32) -> u32 {
     log.drain(..n);
     n as u32
 }
-
-/// Stalls (true) or releases (false) `port`'s output: while stalled, nothing leaves its queue, so the queue fills.
-/// Port 0 is DIN, 1 the USB peripheral; other ports are ignored.
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_host_midi_out_stall(port: DelugeMidiPort, stalled: bool) {
-    match port {
-        0 => DIN_STALLED.store(stalled, Ordering::Relaxed),
-        1 => USB_STALLED.store(stalled, Ordering::Relaxed),
-        _ => {}
-    }
-}
-
-abi_pin!(deluge_host_midi_out_stall);

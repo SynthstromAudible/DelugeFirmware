@@ -205,6 +205,8 @@ pub fn start() -> ! {
 
     // Zero the app's SDRAM .bss: the loader placed its SDRAM content.
     unsafe { boot_mem::init_sdram_memory() };
+    // Timed output's service lives there: written once, before anything (an interrupt included) reaches it.
+    crate::timed_output::init();
 
     // The Rust SDRAM allocator gets the reserved top slice; the app's heap runs
     // `__heap_start..RUST_SDRAM_BASE`.

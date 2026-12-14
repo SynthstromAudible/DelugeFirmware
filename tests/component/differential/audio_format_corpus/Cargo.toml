@@ -9,4 +9,4 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [dev-dependencies]
-deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "28c5784f1eb253cf47c674b905aec8ad7692221b", features = ["c-abi"] }
+deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae", features = ["c-abi"] }

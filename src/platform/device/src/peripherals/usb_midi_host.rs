@@ -11,9 +11,8 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use super::usb_computer::ComputerLink;
 use super::usb_role::{Session, role_from_c, session_for};
 use crate::sys::DelugeUsbRole;
 
@@ -31,9 +30,45 @@ const HOST: u8 = 1;
 const DEVICE: u8 = 2;
 /// The computer's connection, numbered as the board numbers it: a new generation for each attach, and for each role
 /// change that brings the computer back (the board's new device session enumerates afresh).
-static LINK: ComputerLink = ComputerLink::new();
-/// Set by every attach or detach, so the next read starts its decoder afresh.
-static DECODER_RESET: AtomicBool = AtomicBool::new(false);
+static LINK: Connection = Connection::new();
+
+/// The computer's connection: its generation while one is up, 0 while none is.
+struct Connection {
+    /// The current connection's generation; 0 for none.
+    current: AtomicU32,
+    /// The last generation given; the next connection's is one more, skipping 0.
+    last: AtomicU32,
+}
+
+impl Connection {
+    const fn new() -> Self {
+        Self {
+            current: AtomicU32::new(0),
+            last: AtomicU32::new(0),
+        }
+    }
+
+    /// A new connection, unless one is up.
+    fn start(&self) {
+        if self.current.load(Ordering::Acquire) != 0 {
+            return;
+        }
+        let mut next = self.last.load(Ordering::Relaxed).wrapping_add(1);
+        if next == 0 {
+            next = 1;
+        }
+        self.last.store(next, Ordering::Relaxed);
+        self.current.store(next, Ordering::Release);
+    }
+
+    fn end(&self) {
+        self.current.store(0, Ordering::Release);
+    }
+
+    fn generation(&self) -> u32 {
+        self.current.load(Ordering::Acquire)
+    }
+}
 /// Queued transfers, oldest first; each holds its packets in order.
 static INPUT: Mutex<VecDeque<Vec<[u8; PACKET_BYTES]>>> = Mutex::new(VecDeque::new());
 /// The bytes of the packets the app sent while attached, oldest first.
@@ -67,7 +102,7 @@ pub fn peripheral_generation() -> u32 {
 fn reconnect() {
     LINK.end();
     if attached() && ROLE.load(Ordering::Relaxed) != HOST {
-        LINK.configured(true);
+        LINK.start();
     }
 }
 
@@ -92,11 +127,6 @@ pub fn take_packet() -> Option<[u8; PACKET_BYTES]> {
     Some(packet)
 }
 
-/// Whether an attach or detach happened since the last call, so the reader's decoder must start afresh.
-pub fn take_decoder_reset() -> bool {
-    DECODER_RESET.swap(false, Ordering::Relaxed)
-}
-
 /// Keeps a packet the app sent.
 pub fn record_sent(packet: [u8; PACKET_BYTES]) {
     lock(&OUTPUT).extend_from_slice(&packet);
@@ -112,7 +142,6 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     if ATTACHED.swap(attached, Ordering::Relaxed) != attached {
         reconnect();
     }
-    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// The host has no USB stack to start: the bench stays as it is.
@@ -135,9 +164,8 @@ pub extern "C" fn deluge_usb_set_role(role: DelugeUsbRole) {
     if ROLE.swap(next, Ordering::Relaxed) == next && session != Session::Window {
         return;
     }
-    // The computer's connection came or went: a new one if it is back, and its reader starts afresh.
+    // The computer's connection came or went: a new one if it is back (its reader starts afresh at the new identity).
     reconnect();
-    DECODER_RESET.store(true, Ordering::Relaxed);
     if next == HOST {
         endpoints::enumerate_again();
     }
@@ -153,7 +181,6 @@ pub extern "C" fn deluge_usb_is_host() -> bool {
 pub extern "C" fn deluge_host_usb_role_reset() {
     ROLE.store(BENCH, Ordering::Relaxed);
     reconnect();
-    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.
@@ -225,6 +252,9 @@ pub mod endpoints {
     }
 
     static SLOTS_NOW: Mutex<[Option<Endpoint>; SLOTS]> = Mutex::new([const { None }; SLOTS]);
+    /// Each slot's generation as last followed ([`generation`], [`endpoint`]): what writers see, as on the board, where
+    /// only the app's reads and endpoint looks follow the host's device events.
+    static FOLLOWED: [AtomicU32; SLOTS] = [const { AtomicU32::new(0) }; SLOTS];
     /// The last generation given; the next device gets the one after.
     static GENERATION: AtomicU32 = AtomicU32::new(0);
 
@@ -246,19 +276,36 @@ pub mod endpoints {
         }
     }
 
-    /// `slot`'s device's generation; 0 for an empty slot.
+    /// Notes `generation` as `slot`'s, followed.
+    fn follow(slot: usize, generation: u32) -> u32 {
+        if let Some(followed) = FOLLOWED.get(slot) {
+            followed.store(generation, Ordering::Relaxed);
+        }
+        generation
+    }
+
+    /// `slot`'s device's generation, followed; 0 for an empty slot.
     pub fn generation(slot: usize) -> u32 {
-        with(slot, |e| e.details.generation).unwrap_or(0)
+        follow(slot, with(slot, |e| e.details.generation).unwrap_or(0))
     }
 
-    /// [`generation`]: the seam has no bookkeeping to skip.
+    /// `slot`'s device's generation as last followed, without following: for writers.
     pub fn current(slot: usize) -> u32 {
-        generation(slot)
+        FOLLOWED
+            .get(slot)
+            .map_or(0, |followed| followed.load(Ordering::Relaxed))
     }
 
-    /// `slot`'s device's details.
+    /// `slot`'s device's details, followed.
     pub fn endpoint(slot: usize) -> Option<DelugeMidiEndpoint> {
-        with(slot, |e| e.details)
+        let details = with(slot, |e| e.details);
+        follow(slot, details.map_or(0, |d| d.generation));
+        details
+    }
+
+    /// Whether `slot` still holds the device given `generation`.
+    pub fn present(slot: usize, generation: u32) -> bool {
+        generation != 0 && with(slot, |e| e.details.generation == generation).unwrap_or(false)
     }
 
     /// Packets `slot`'s device takes now; 0 unless it is the device given `generation`.

@@ -2,15 +2,15 @@
 //! and sent from there or from the MTU2 one-shot's interrupt.
 
 use core::cell::RefCell;
+use core::mem::MaybeUninit;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use critical_section::Mutex;
-use deluge_bsp::{cv_gate, uart};
-use usb_classes::midi as usb_midi;
+use deluge_bsp::cv_gate;
 
-use super::core::{Clock, Config, Outputs, Service};
+use super::core::{Clock, Config, HOSTED_PORTS, Outputs, Service};
+use crate::peripherals::midi_ports::{ComputerPort, DinPort, HostedPort};
 
-/// The service's timing. The stale bound is the output latency, the furthest ahead the render
-/// stamps anything.
 pub(crate) const CONFIG: Config = Config {
     max_ahead_frames: crate::audio::capture_stamp::INPUT_LATENCY_FRAMES,
     // The SPI word and the MAX5136's settling, and more than the tolerance plus a frame, so the CV
@@ -20,25 +20,31 @@ pub(crate) const CONFIG: Config = Config {
     tolerance_micros: 22,
 };
 
-// In SDRAM (`.sdram_bss`, zeroed at boot: an all-zero Service is empty) to spare internal SRAM.
+/// The board's service: DIN, the computer and each hosted slot's writer.
+type BoardService = Service<DinPort, ComputerPort, HostedPort>;
+
+// In SDRAM (`.sdram_bss`, zeroed at boot) to spare internal SRAM. Zeroed bytes are no service (a sender's codec state
+// is not known to be valid all-zero), so [`init`] writes one at boot, before anything can reach it.
 #[unsafe(link_section = ".sdram_bss")]
-static SERVICE: Mutex<RefCell<Service>> = Mutex::new(RefCell::new(Service::new()));
+static SERVICE: Mutex<RefCell<MaybeUninit<BoardService>>> =
+    Mutex::new(RefCell::new(MaybeUninit::uninit()));
+static READY: AtomicBool = AtomicBool::new(false);
+
+/// Writes the service in place: once, at boot, after SDRAM's `.bss` is zeroed and before interrupts are unmasked.
+pub(crate) fn init() {
+    let hosted: [HostedPort; HOSTED_PORTS] =
+        core::array::from_fn(|slot| HostedPort::writer(slot as u8));
+    critical_section::with(|cs| {
+        SERVICE
+            .borrow_ref_mut(cs)
+            .write(Service::new(DinPort, ComputerPort, hosted));
+    });
+    READY.store(true, Ordering::Release);
+}
 
 struct Hardware;
 
 impl Outputs for Hardware {
-    fn din_write(&mut self, bytes: &[u8]) -> usize {
-        uart::try_write_midi(bytes)
-    }
-    fn usb_send(&mut self, packet: [u8; 4]) -> bool {
-        // A packet for a host that has gone, or for a connection the app hasn't accepted (one that came since), is
-        // dropped, not retried.
-        !usb_midi::connected()
-            || !crate::peripherals::hosted_midi::served(
-                crate::peripherals::hosted_midi::PERIPHERAL_PORT,
-            )
-            || usb_midi::try_send_packet_to_host(packet)
-    }
     fn gate_set(&mut self, channel: u8, level: bool) {
         if (channel as usize) < cv_gate::NUM_GATE_CHANNELS {
             cv_gate::gate_set(channel, level);
@@ -59,10 +65,16 @@ fn clock() -> Clock {
 /// Run `f` on the service with its lock held, then send what is due, arm the output timer for the
 /// rest and reserve RSPI0 for the next CV write. Every submit and the timer's interrupt come
 /// through here.
-pub(crate) fn service<R>(f: impl FnOnce(&mut Service) -> R) -> R {
+pub(crate) fn service<R>(f: impl FnOnce(&mut BoardService) -> R) -> R {
     critical_section::with(|cs| {
-        let mut s = SERVICE.borrow_ref_mut(cs);
-        let result = f(&mut s);
+        assert!(
+            READY.load(Ordering::Acquire),
+            "timed output used before init"
+        );
+        let mut cell = SERVICE.borrow_ref_mut(cs);
+        // SAFETY: `init` wrote the service at boot, before anything reached this.
+        let s = unsafe { cell.assume_init_mut() };
+        let result = f(s);
         let now = clock();
         match s.fire(&CONFIG, now, &mut Hardware) {
             Some(at) => crate::peripherals::signals::output_timer_arm_at(at),

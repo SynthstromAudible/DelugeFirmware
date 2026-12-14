@@ -36,16 +36,23 @@ inline std::vector<Packet> take_usb() {
 	return out;
 }
 
-/// @brief Every packet the app sent to the hosted device in @p slot since the last take, all cables.
+/// @brief Every packet the app sent to the hosted device in @p slot since the last take, all cables. Sends are
+/// timed: each round flushes what is queued into the device's queue, which holds a few packets, and takes them.
 inline std::vector<Packet> take_endpoint(uint8_t slot) {
 	std::vector<Packet> out;
 	std::array<uint8_t, 256> chunk{};
-	while (const uint32_t n = deluge_host_usb_endpoint_out_take(slot, chunk.data(), chunk.size())) {
-		for (uint32_t i = 0; i + 4 <= n; i += 4) {
-			out.push_back({chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3]});
+	for (;;) {
+		deluge_host_out_flush();
+		const size_t before = out.size();
+		while (const uint32_t n = deluge_host_usb_endpoint_out_take(slot, chunk.data(), chunk.size())) {
+			for (uint32_t i = 0; i + 4 <= n; i += 4) {
+				out.push_back({chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3]});
+			}
+		}
+		if (out.size() == before) {
+			return out;
 		}
 	}
-	return out;
 }
 
 /// @brief A hosted device's details: @p name, @p from cables it sends on and @p to it receives on.

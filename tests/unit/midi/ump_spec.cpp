@@ -32,7 +32,7 @@ using namespace deluge::midi;
 
 namespace {
 
-/// @brief The UMP layout vectors the Rust crate deluge_midi_wire passes too (src/midi/wire/tests/ump_vectors.rs).
+/// @brief The UMP layout vectors deluge-sdk's deluge_midi passes too (its crates/deluge-midi/tests/ump_vectors.rs).
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wc23-extensions"
 constexpr char kVectors[] = {
