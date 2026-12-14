@@ -335,9 +335,11 @@ struct FakeMidiDevices final : MidiDevices {
 /// @brief SongActions that records the scales it is asked to set, and does nothing else.
 struct RecordingSongActions final : SongActions {
 	std::vector<uint8_t> scales; ///< every select_scale, in order
+	int drum_stem_exports = 0;   ///< every start_drum_stem_export
 	void clear_song() override {}
 	void cancel_stem_export() override {}
 	void start_stem_export() override {}
+	void start_drum_stem_export() override { ++drum_stem_exports; }
 	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override {}
 	void enter_macros_config() override {}

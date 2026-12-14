@@ -406,6 +406,11 @@ private:
 	/// @brief CROSS SCREEN's release with no other button pressed since its press and no mode held: wrap editing
 	///        toggled.
 	void cross_screen_button(bool on, const shell::UiContext& ctx);
+	/// @brief BACK while a stem export runs, which offers its cancel, and RECORD with SAVE held, the clip view's own
+	///        press: on a kit it exports the drums' stems, refused while a clock runs, something records or the
+	///        arrangement plays.
+	/// @return Whether the press was one of these.
+	bool stem_export_button(shell::ButtonId button, bool on);
 	/// @brief An audition let go while quantize runs: the host ends it once none is held.
 	void quantize_released(project::ClipAddress clip);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.

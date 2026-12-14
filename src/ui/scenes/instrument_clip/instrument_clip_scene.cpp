@@ -176,6 +176,10 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 		return r;
 	}
+	if (stem_export_button(event.button, event.on)) {
+		r.handled = true;
+		return r;
+	}
 	if (event.button == ButtonId::TempoEnc && tempo_button()) {
 		r.handled = true;
 		return r;

@@ -21,10 +21,15 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/drum_type.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -174,6 +179,36 @@ bool InstrumentClipScene::audition_save(bool on, const UiContext& ctx) {
 	}
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 	(void)ports_->clip_commands->save_kit_row(*named);
+	return true;
+}
+
+bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
+	if (ports_ == nullptr) {
+		return false;
+	}
+	if (button == ButtonId::Back && ports_->audio != nullptr && ports_->audio->stem_export().has_value()) {
+		if (on && ports_->root_views != nullptr) {
+			ports_->root_views->open_stem_export_cancel();
+		}
+		return true;
+	}
+	if (button != ButtonId::Record || controls_ == nullptr || !controls_->holding_save()) {
+		return false;
+	}
+	const std::optional<bind::ClipScreenFacts> screen =
+	    on && clip_.has_value() && ports_->clip_rows != nullptr ? ports_->clip_rows->screen(*clip_) : std::nullopt;
+	if (!screen || !screen->kit) {
+		return true;
+	}
+	if (const bind::Transport* transport = ports_->transport;
+	    transport != nullptr
+	    && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
+	        || transport->arrangement_mode())) {
+		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
+	}
+	else if (ports_->song_actions != nullptr) {
+		ports_->song_actions->start_drum_stem_export();
+	}
 	return true;
 }
 

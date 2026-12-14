@@ -78,6 +78,8 @@ public:
 
 	void start_stem_export() override { shell_host::start_stem_export(); }
 
+	void start_drum_stem_export() override { stemExport.startStemExportProcess(StemExportType::DRUM); }
+
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
