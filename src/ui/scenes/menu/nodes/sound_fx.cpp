@@ -200,9 +200,13 @@ void set_stutter_direction(const MenuContext& ctx, int32_t value) {
 	}
 }
 
-bool stutter_rate_quantized(const MenuContext& ctx) {
-	// `stutter::Rate::isStutterQuantized` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): the song's setting
-	// when the sound uses the song's stutter.
+bool stutter_rate_uses_divisions(const MenuContext& ctx) {
+	// `stutter::Rate::usesQuantizedDivisions` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): the song's
+	// setting when the sound uses the song's stutter, and never while a stutter is held, when the rate is a plain 0-50
+	// about the division it latched (main #5391).
+	if (ctx.ports.controls != nullptr && ctx.ports.controls->stutter_active()) {
+		return false;
+	}
 	const std::optional<deluge::effects::StutterState> sc = stutter_of(ctx);
 	if (!sc) {
 		return false;
@@ -243,7 +247,7 @@ ValueText put_view(std::string_view text, std::span<char> out) {
 ValueText stutter_rate_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out) {
 	// `stutter::Rate::renderInHorizontalMenu`, `getNotificationValue` and `drawPixelsForOled`
 	// (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): quantized, the label of the nearest option value.
-	if ((use != ValueTextUse::Column && use != ValueTextUse::Notification) || !stutter_rate_quantized(ctx)) {
+	if ((use != ValueTextUse::Column && use != ValueTextUse::Notification) || !stutter_rate_uses_divisions(ctx)) {
 		return kValueTextFallback;
 	}
 	static constexpr std::array<std::string_view, kRateValues.size()> kLabels{"4ths", "8ths", "16ths", "32nds",
@@ -253,7 +257,7 @@ ValueText stutter_rate_text(const MenuContext& ctx, int32_t value, ValueTextUse 
 
 std::optional<int32_t> stutter_rate_turn(const MenuContext& ctx, int32_t value, int32_t offset) {
 	// `stutter::Rate::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`).
-	if (!stutter_rate_quantized(ctx)) {
+	if (!stutter_rate_uses_divisions(ctx)) {
 		return std::nullopt;
 	}
 	const auto idx = static_cast<int32_t>(nearest_rate_option(value));

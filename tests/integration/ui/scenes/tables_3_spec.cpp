@@ -3019,7 +3019,7 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(int32_t{DELUGE_USB_ROLE_DEVICES});
 		expect(menu::bindings::read(nodes::kUsbPort, settings.ctx)).to_equal(int32_t{DELUGE_USB_ROLE_DEVICES});
 
-		// A role this firmware doesn't know (byte 201 written by another) reads as Auto, and the menu shows Auto.
+		// A role this firmware doesn't know (byte 255 written by another) reads as Auto, and the menu shows Auto.
 		FlashStorage::usbRole = static_cast<DelugeUsbRole>(7);
 		FlashStorage::writeSettings();
 		FlashStorage::usbRole = DELUGE_USB_ROLE_COMPUTER;

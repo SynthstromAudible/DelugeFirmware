@@ -609,12 +609,14 @@ Result SessionScene::select_press(const UiContext& /*ctx*/) {
 		}
 		return repaint();
 	}
-	// Nothing held (from no mode): a queued launch is cancelled, and the song's menu opens.
+	// Nothing held (from no mode): a queued launch is cancelled, and nothing else; with none queued, the song's menu
+	// opens (main #5422).
 	if (!idle()) {
 		return handled();
 	}
 	if (f != nullptr && f->launch_countdown() && ports_->launch != nullptr) {
 		ports_->launch->cancel_arming();
+		return repaint();
 	}
 	if (root_views() != nullptr) {
 		root_views()->open_song_menu();

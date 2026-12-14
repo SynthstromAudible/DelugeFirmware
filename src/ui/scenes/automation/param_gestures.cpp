@@ -45,10 +45,6 @@ using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
 
-/// @brief The lowest knob position a gold turn reaches: a cable's depth swings to -192.
-constexpr int32_t kKnobMin = -64;
-constexpr int32_t kCableKnobMin = -192;
-
 Result handled() {
 	Result r;
 	r.handled = true;
@@ -67,13 +63,6 @@ Result& with_popup(Result& r, l10n::String id) {
 	                                        .surface = shell::SurfaceRole::Main,
 	                                        .popup_string = static_cast<uint16_t>(id)});
 	return r;
-}
-
-/// @brief The knob position a gold turn of @p offset leaves @p knob at: a lane's floor is its own value when that
-///        lies below the knob's range.
-constexpr int32_t turned_knob(const bind::LaneFacts& lane, int32_t knob, int32_t offset) {
-	const int32_t floor = std::min(lane.shape == LaneShape::CableDepth ? kCableKnobMin : kKnobMin, knob);
-	return std::clamp(knob + offset, floor, lane.knob_max);
 }
 
 /// @brief The held press on pad (@p x, @p y); none when that pad holds none.
@@ -225,6 +214,19 @@ void AutomationScene::show_lane_knobs(bool pad_selected) {
 	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
 		return;
 	}
+	// A range in pad selection shows each end on its own ring (#5459's displaySelectedAutomation)
+	if (const Range* range = std::get_if<Range>(&editor->selection); range != nullptr && pad_selection_mode_) {
+		const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+		if (lane && lane->effective_length > 0 && column_in_lane(range->second.x, *lane) && ports_ != nullptr
+		    && ports_->automation_selection != nullptr) {
+			const std::optional<int32_t> left = f->knob_at(editor->address, timeline_.pos_from_square(range->first.x));
+			const std::optional<int32_t> right = f->knob_at(editor->address, range_end(*range, lane->effective_length));
+			if (left && right) {
+				ports_->automation_selection->show_knobs(editor->address, *left, *right, false);
+				return;
+			}
+		}
+	}
 	if (const std::optional<int32_t> knob = displayed_knob(editor->address)) {
 		show_knobs(editor->address, *knob, false);
 	}
@@ -246,7 +248,22 @@ std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddre
 	    pad_selection_mode_ && editor != nullptr && !std::holds_alternative<std::monostate>(editor->selection);
 	// #5425's getValueToShow: at a held or selected position its automation there; at none, the value playing while
 	// the lane's clip plays its automation, else the clip value a turn edits (7b9b75b53)
-	return !held && !selected ? f->followed_knob(address) : f->shown_knob(address);
+	if (!held && !selected) {
+		return f->followed_knob(address);
+	}
+	// A press held while the song is stopped shows the lane at its column's middle, as `main` draws a pad's value from
+	// its square: the grab that moves the knobs to the press does not move a lane's value now where no player plays
+	// it (a cable's on the host).
+	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	const std::optional<services::EditPress> press = s != nullptr && held ? last_held(*s) : std::nullopt;
+	if (press && !clocks && !pad_selection_mode_ && editor != nullptr
+	    && std::holds_alternative<std::monostate>(editor->selection)) {
+		if (const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+		    lane && column_in_lane(press->x, *lane)) {
+			return f->knob_at(address, column_middle(press->x, lane->effective_length));
+		}
+	}
+	return f->shown_knob(address);
 }
 
 // ---- the screen ----
@@ -259,6 +276,17 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 	const ParamEditor* editor = param_editor();
 	if (const Range* range = editor != nullptr ? std::get_if<Range>(&editor->selection) : nullptr) {
 		const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+		// A pad held between a selected range's ends shows its own value, the range kept (#5459's
+		// ALongPressInPadSelectionModeSelectsTwoPads).
+		const services::NoteEditSession* s = session();
+		const std::optional<services::EditPress> press = s != nullptr ? last_held(*s) : std::nullopt;
+		if (pad_selection_mode_ && press && press->x > range->first.x && press->x < range->second.x && lane
+		    && column_in_lane(press->x, *lane)) {
+			if (const std::optional<int32_t> knob =
+			        f->knob_at(address, column_middle(press->x, lane->effective_length))) {
+				return f->value_text(address, *knob, std::nullopt);
+			}
+		}
 		if (lane && lane->effective_length > 0 && timeline_.pos_from_square(range->second.x) < lane->effective_length) {
 			const std::optional<int32_t> left = f->knob_at(address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(address, range_end(*range, lane->effective_length));
@@ -387,8 +415,12 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			editor->selection = std::monostate{};
 		}
 		else if (pad_selection_mode_ && range != nullptr && !range->from_hold && tap) {
-			// A tap in pad selection selects its own column in place of the range.
+			// A tap in pad selection selects its own column in place of the range, shown from its middle as a column
+			// selected alone is (#5459)
 			editor->selection = Column{.x = x, .y = y};
+			if (lane) {
+				point_knobs_at(address, column_middle(x, lane->effective_length));
+			}
 		}
 		// The hold over with the song stopped: the rings back on the knobs' value, as `main` shows it again.
 		const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
@@ -515,7 +547,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		// No pad held: as a gold knob turns it, from the value it edits (#5425). A turn past the range's end writes
 		// nothing, keeping what lies past it.
 		if (const std::optional<int32_t> knob = f->control_knob(address)) {
-			const int32_t turned = turned_knob(*lane, *knob, offset);
+			const int32_t turned = turned_knob(lane->shape, lane->knob_max, lane->shows_middle, *knob, offset);
 			if (turned == *knob) {
 				return handled();
 			}
@@ -551,7 +583,8 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	if (start >= length) {
 		return repainted();
 	}
-	const int32_t knob = turned_knob(*lane, f->knob_at(address, start).value_or(0), offset);
+	const int32_t knob =
+	    turned_knob(lane->shape, lane->knob_max, lane->shows_middle, f->knob_at(address, start).value_or(0), offset);
 	edits->write_region(address, {.pos = start, .length = range != nullptr ? kNodeWidth : column_width(x, length)},
 	                    knob, Interpolation::step());
 	if (range == nullptr) {
@@ -716,14 +749,58 @@ Result AutomationScene::clear_button(bool on) {
 }
 
 Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
-	ParamEditor* editor = param_editor();
-	if (editor == nullptr) {
+	if (param_editor() == nullptr) {
 		return handled();
 	}
-	// A turn ends a range; pad selection keeps its first column.
-	if (const Range* range = std::get_if<Range>(&editor->selection)) {
-		editor->selection = pad_selection_mode_ ? PadSelection{range->first} : PadSelection{std::monostate{}};
+	const int32_t scroll = timeline_.x_scroll;
+	const uint32_t zoom = timeline_.x_zoom;
+	Result r = editor_horizontal_turn(offset, ctx);
+	keep_selection_after_turn(scroll != timeline_.x_scroll || zoom != timeline_.x_zoom);
+	return r;
+}
+
+void AutomationScene::keep_selection_after_turn(bool moved_steps) {
+	ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	if (editor == nullptr || f == nullptr) {
+		return;
 	}
+	const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+	if (const Range* range = std::get_if<Range>(&editor->selection)) {
+		if (moved_steps || !lane || !column_in_lane(range->second.x, *lane)) {
+			editor->selection = pad_selection_mode_ ? PadSelection{range->first} : PadSelection{std::monostate{}};
+		}
+	}
+	if (auto* column = std::get_if<Column>(&editor->selection);
+	    column != nullptr && lane && !column_in_lane(column->x, *lane)) {
+		column->x = 0;
+	}
+	const services::NoteEditSession* s = session();
+	if (s == nullptr || s->count() == 0) {
+		show_selection();
+	}
+}
+
+void AutomationScene::show_selection() {
+	const ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	if (editor == nullptr || f == nullptr || !pad_selection_mode_) {
+		return;
+	}
+	const std::optional<bind::LaneFacts> lane = f->lane(editor->address, window());
+	if (!lane) {
+		return;
+	}
+	if (const Range* range = std::get_if<Range>(&editor->selection)) {
+		point_knobs_at_range(editor->address, *lane, *range, range->first.x);
+	}
+	else if (const Column* column = std::get_if<Column>(&editor->selection)) {
+		point_knobs_at(editor->address, column_middle(column->x, lane->effective_length));
+	}
+}
+
+Result AutomationScene::editor_horizontal_turn(int8_t offset, const UiContext& ctx) {
+	ParamEditor* editor = param_editor();
 	const services::NoteEditSession* s = session();
 	const bool pressed = s != nullptr && s->count() != 0;
 	const bool no_mode = !pressed && !x_holding_ && (s == nullptr || !s->auditioning());

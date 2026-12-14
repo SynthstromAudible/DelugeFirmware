@@ -1000,7 +1000,50 @@ describe learned_writes("how a learned write lands", $ {
 		    "song:0 synth:0 kit:0 rowB:0 rowA:0 audio:0 idle:0 asleep:0"});
 	});
 });
+
+describe learned_shared_number("one engine number, portamento to a sound and the mod FX rate to a kit or audio track (main #5427)", $ {
+	// main's OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput: a CC learned to that number on each owner
+	// reaches each one's own param, at the value main recorded for CC 100, and writes nothing else; each knob shows its
+	// own name.
+	it("moves a synth's portamento and a kit's and an audio track's mod FX rate, and nothing else", _ {
+		static_assert(std::to_underlying(params::UNPATCHED_PORTAMENTO)
+		              == std::to_underlying(params::UNPATCHED_MOD_FX_RATE));
+		Takeover takeover{MIDITakeoverMode::JUMP};
+		World w = makeWorld();
+		const auto portamento = unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO);
+		const auto mod_fx_rate = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE);
+		const std::array<Lane, 3> lanes{
+		    Lane{"synth", {{Kind::OUTPUT, *w.synth.instrument->id()}, portamento},
+		         addressOf(OwnerId::instrument(*w.synth.instrument->id()), portamento, w.synth.clip), SYNTH},
+		    Lane{"kit", {{Kind::OUTPUT, *w.kit.instrument->id()}, mod_fx_rate},
+		         addressOf(OwnerId::instrument(*w.kit.instrument->id()), mod_fx_rate, w.kit.clip), KIT},
+		    Lane{"audio", {{Kind::OUTPUT, *w.audio->id()}, mod_fx_rate},
+		         addressOf(OwnerId::clip(w.audioClip->id()), mod_fx_rate, nullptr), AUDIO}};
+		for (const Lane& lane : lanes) {
+			deluge::edits::learnMappingFor(source(kChannel, 30), lane.target);
+		}
+		actionLogger.deleteAllLogs();
+		RootView root;
+		sendCc(kChannel, 30, 100);
+
+		// Recorded from main: the value CC 100 sets an unpatched param to.
+		constexpr int32_t kAtCc100 = 1207959552;
+		for (const Lane& lane : lanes) {
+			expect(valueOf(*w.song, lane.address)).to_equal(std::optional<int32_t>{kAtCc100}, lane.name);
+		}
+		std::string written_lanes;
+		for (const ParamAddress& address : writes()) {
+			const auto* lane = std::ranges::find_if(lanes, [&](const Lane& l) { return l.address == address; });
+			written_lanes += (written_lanes.empty() ? "" : " ") + (lane != lanes.end() ? lane->name : "other");
+		}
+		expect(written_lanes).to_equal(std::string{"synth kit audio"});
+		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)})
+		    .to_equal(std::string{"Portamento"});
+		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE)})
+		    .to_equal(std::string{"MOD FX rate"});
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(learned_dispatch_characterisation_spec, learned_cc_order, learned_cc_takeover, learned_pitch_bend,
-            learned_writes)
+            learned_writes, learned_shared_number)

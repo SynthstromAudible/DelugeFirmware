@@ -1,10 +1,12 @@
 #include "util/string.h"
+
 #include "hid/display/display.h" // the global `display` (was previously seen transitively via lookuptables.h)
 #include "printf.h"
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
@@ -99,6 +101,12 @@ std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool app
 		*getLengthWithoutDot = noteCodeIsSharp[noteCodeWithinOctave] ? output.length() - 1 : output.length();
 	}
 	return output;
+}
+
+std::string noteNameForFileName(int32_t noteCode, deluge::music::Spelling spelling, bool appendOctave) {
+	std::string name = fromNoteCode(noteCode, nullptr, appendOctave, spelling);
+	std::ranges::replace(name, FLAT_CHAR, 'b');
+	return name;
 }
 
 bool caselessEquals(std::string_view a, std::string_view b) {

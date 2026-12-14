@@ -32,6 +32,28 @@ namespace grid = deluge::ui::widgets::grid;
 namespace {
 
 /// @brief A grid session whose queued launch is @p countdown sixteenths away, the playhead setting @p enabled.
+/// @brief Launch actions that count `cancel_arming`, and do nothing else.
+struct CancelCountingLaunch final : bind::LaunchActions {
+	int cancels = 0;
+	void toggle(ClipAddress, bool) override {}
+	void solo(ClipAddress, bool) override {}
+	void toggle_record_arm(ClipAddress) override {}
+	bool arming_view_press(ClipAddress) override { return false; }
+	void arm_section(uint8_t) override {}
+	void start_section(uint8_t, bool) override {}
+	void cycle_clip_section(ClipAddress) override {}
+	void set_section_repeats(uint8_t, int32_t) override {}
+	void next_section_command(int8_t) override {}
+	void cancel_arming() override { ++cancels; }
+	void set_launch_style(ClipAddress, deluge::project::LaunchStyle) override {}
+	void loop_command(bool) override {}
+	void disarm(ClipAddress) override {}
+	void switch_to_session() override {}
+	void mute_in_arrangement(deluge::project::TrackId) override {}
+	void solo_in_arrangement(deluge::project::TrackId) override {}
+	void arm_track(deluge::project::TrackId) override {}
+};
+
 struct CountdownFacts final : bind::SessionFacts {
 	std::optional<int32_t> countdown;
 	bool enabled = true;
@@ -210,6 +232,34 @@ describe session_scene_landing("scenes/session SessionScene's rows new track", $
 	});
 });
 
+describe session_scene_select("scenes/session SessionScene's select press", $ {
+	it("cancels a queued launch without opening the song's menu, which the next press opens (main #5422)", _ {
+		CountdownFacts facts;
+		CancelCountingLaunch launch;
+		bind::test::RecordingRootViews views;
+		bind::Ports ports{};
+		ports.session = &facts;
+		ports.launch = &launch;
+		ports.root_views = &views;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const deluge::ui::shell::UiContext ctx{{}, {}, false, false, 100, deluge::ui::shell::deluge_profile()};
+		const deluge::ui::shell::UiEvent select{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true,
+		                                        .button = deluge::ui::shell::ButtonId::SelectEnc};
+
+		facts.countdown = 5;
+		(void)scene.handle(select, ctx);
+		expect(launch.cancels).to_equal(1);
+		expect(views.calls).to_equal(std::vector<std::string>{});
+
+		facts.countdown = std::nullopt;
+		(void)scene.handle(select, ctx);
+		expect(launch.cancels).to_equal(1);
+		expect(views.calls).to_equal(std::vector<std::string>{"song menu"});
+		scene.set_ports(nullptr);
+	});
+});
+
 describe session_scene("scenes/session SessionScene's playheads", $ {
 	it("counts down the top row over a queued launch's last sixteen sixteenths, and nowhere else", _ {
 		CountdownFacts facts;
@@ -330,4 +380,4 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 });
 // clang-format on
 
-DELUGE_SPEC(session_scene_spec, session_scene, session_scene_landing)
+DELUGE_SPEC(session_scene_spec, session_scene, session_scene_select, session_scene_landing)

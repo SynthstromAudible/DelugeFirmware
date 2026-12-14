@@ -13,7 +13,7 @@ import {
   normalizeMenuRenderMethod,
   normalizeMenuContext,
 } from "../data/menu_contexts.js"
-import { Control } from "../data/targets.js"
+import { Control, controlAliases } from "../data/targets.js"
 import { Views } from "../data/views.js"
 import { Firmwares } from "../data/firmware.js"
 import { describeShortcutSteps } from "../data/shortcut_descriptions.js"
@@ -225,7 +225,9 @@ const parseActionAndControl = (str: string): Step => {
     }
   }
 
-  const control = Control[rawTarget.toUpperCase() as keyof typeof Control]
+  const targetKey = rawTarget.toUpperCase()
+  const control =
+    controlAliases[targetKey] ?? Control[targetKey as keyof typeof Control]
 
   if (control === undefined) {
     throw new Error(

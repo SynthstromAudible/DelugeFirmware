@@ -1,8 +1,19 @@
 name: Label PRs
 
+# Adds `area:` labels from the changed files, adds the `type:` label for the box ticked in
+# the description, and keeps one checklist comment up to date.
+#
+# This deliberately avoids pull_request_target, which GitHub blocks in public
+# repositories. A PR event runs .github/workflows/pr-updated.yml, which has no
+# permissions and does nothing; its completion starts the `label` job here. workflow_run
+# always runs this file as it is on main, with main checked out, so no code from the PR
+# runs with the write token. The PR is found through the API from the head branch and
+# commit of the triggering run. Nothing that run produced is read.
+
 on:
-  pull_request_target:
-    types: [opened, reopened, ready_for_review, edited, synchronize]
+  workflow_run:
+    workflows: ["PR updated"]
+    types: [completed]
   pull_request:
     paths:
       - .github/PULL_REQUEST_TEMPLATE.md
@@ -11,12 +22,13 @@ on:
       - .github/scripts/label_pr.py
       - .github/scripts/test_label_pr.py
       - .github/workflows/label-prs.yml
+      - .github/workflows/pr-updated.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: label-prs-${{ github.event.pull_request.number }}-${{ github.event_name }}
+  group: label-prs-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.number }}-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -34,25 +46,31 @@ jobs:
 
   label:
     name: Label PR and check description
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      # pull_request_target checks out the base branch by default. Never add `ref:` here:
-      # this job has write permissions and must not run code from the PR.
+      # workflow_run checks out main by default. Never add `ref:` here: this job has
+      # write permissions and must not run code from the PR.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/labeler@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - id: pr
+        run: python .github/scripts/label_pr.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      - if: steps.pr.outputs.numbers != ''
+        uses: actions/labeler@v7
         with:
           repo-token: ${{ github.token }}
           configuration-path: .github/labeler.yml
           sync-labels: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: python .github/scripts/label_pr.py
-        env:
-          GH_TOKEN: ${{ github.token }}
+          pr-number: ${{ steps.pr.outputs.numbers }}

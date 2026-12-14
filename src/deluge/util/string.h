@@ -19,6 +19,12 @@ std::string fromSlot(int32_t slot, int32_t sub_slot, size_t min_num_digits = 1);
 std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot = nullptr, bool appendOctaveNo = true,
                          deluge::music::Spelling spelling = deluge::music::Spelling::Sharps);
 
+/// @brief A note's name as a file name holds it: a flat is a plain 'b' (C#, Db), not the display's flat glyph, which a
+/// computer shows as another letter.
+/// @param spelling Sharps or flats for a black key: the song's.
+/// @param appendOctave Whether the octave follows the name (Db3), as `fromNoteCode` appends it.
+std::string noteNameForFileName(int32_t noteCode, deluge::music::Spelling spelling, bool appendOctave);
+
 bool caselessEquals(std::string_view a, std::string_view b);
 
 /// @brief Whether @p text is well-formed UTF-8.

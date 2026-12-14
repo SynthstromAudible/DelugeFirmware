@@ -55,6 +55,7 @@ struct LaneFacts {
 	int32_t effective_length = 0; ///< ticks
 	int32_t knob_max = 64;        ///< the highest knob position a gold turn reaches: 63 on a MIDI CC's own lane
 	bool held = true;             ///< the model holds the lane; false for a cable its sound does not hold yet
+	bool shows_middle = false;    ///< the param shows its middle: a gold turn across it stops there
 	bool operator==(const LaneFacts&) const = default;
 };
 

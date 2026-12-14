@@ -67,6 +67,7 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
@@ -760,6 +761,142 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx).handled).to_be_true();
 		expect(arp.word(deluge::arp::param::kGate)).not_().to_equal(before);
 		expect(param_snapshot(f.clip->paramManager)).to_equal(others);
+	});
+
+	context("at a centred param's middle (main #5391)", _ {
+		// Delay feedback and rate, the delay mode's two knobs, show their middle; seeded at 0 they sit on it.
+		constexpr int32_t kDelayMode = 3;
+		const auto centred_rig = [](KnobRig& rig, spec::SongFixture& f) {
+			seed_params(f.clip->paramManager, 0);
+			currentSong = f.song;
+			rig.set_song(f.song);
+			rig.set_target_with_timeline(f.clip, false);
+			rig.knobs.set_mod_region();
+			rig.knobs.mod_button_action(kDelayMode, true);
+			rig.knobs.mod_button_action(kDelayMode, false);
+		};
+		const auto lowered = [](EncoderRole role, int8_t delta) {
+			UiEvent turn = gold_turn(role, delta);
+			turn.lowered = true;
+			return turn;
+		};
+		const auto all_at = [](InstrumentClip* clip, int32_t value) {
+			const std::vector<int32_t> now = param_snapshot(clip->paramManager);
+			return std::ranges::all_of(now, [&](int32_t v) { return v == value; });
+		};
+
+		it("stops a turn across it on it, and lets the next turn leave it", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			DirectCtx c{1000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), c.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 3), c.ctx);
+			expect(all_at(f.clip, 0)).to_equal(true);
+			rig.knobs.mod_button_action(kDelayMode, true); // lets the knobs go from the centre
+			rig.knobs.mod_button_action(kDelayMode, false);
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 3), c.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
+		it("holds a knob turned onto it: the next raw turn spends its first edge there", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			DirectCtx away{1000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), away.ctx);
+			DirectCtx back{2000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, -1), back.ctx);
+			expect(all_at(f.clip, 0)).to_equal(true);
+			DirectCtx spent{3000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), spent.ctx);
+			expect(all_at(f.clip, 0)).to_equal(true);
+			DirectCtx leaves{4000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), leaves.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
+		it("leaves a lowered turn's hold to the board: a raw turn after it spends nothing", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			DirectCtx away{1000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
+			DirectCtx back{2000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
+			expect(all_at(f.clip, 0)).to_equal(true);
+			deluge::hid::encoders::modEncoderAt(0).clearCenterHold(); // the board's hold, spent where it was made
+			DirectCtx raw{3000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), raw.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
+		it("holds the board's encoder too, and a mod button lets both go", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			deluge::hid::encoders::ContinuousEncoder& lower = deluge::hid::encoders::modEncoderAt(0);
+			const auto board_turn = [&](double time) {
+				lower.applyEdges(1, time);
+				int32_t sum = 0;
+				lower.actionTurns([&](int8_t offset) { sum += offset; });
+				return sum;
+			};
+			DirectCtx away{1000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
+			DirectCtx back{2000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
+			expect(board_turn(3.0)).to_equal(0);
+			expect(board_turn(4.0)).to_equal(1);
+
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
+			rig.knobs.mod_button_action(kDelayMode, true);
+			rig.knobs.mod_button_action(kDelayMode, false);
+			expect(board_turn(5.0)).to_equal(1);
+			DirectCtx raw{6000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), raw.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
+		it("lets the board's encoders go when the root view points the knobs elsewhere or moves their region", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			deluge::hid::encoders::ContinuousEncoder& lower = deluge::hid::encoders::modEncoderAt(0);
+			const auto board_turn = [&](double time) {
+				lower.applyEdges(1, time);
+				int32_t sum = 0;
+				lower.actionTurns([&](int8_t offset) { sum += offset; });
+				return sum;
+			};
+			const auto centre = [&] {
+				DirectCtx away{1000};
+				(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
+				DirectCtx back{2000};
+				(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
+			};
+			centre();
+			view.setModRegion(0, 0);
+			expect(board_turn(3.0)).to_equal(1);
+			centre();
+			view.setActiveModControllableTimelineCounter(f.clip, false);
+			expect(board_turn(4.0)).to_equal(1);
+			centre();
+			view.setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner{});
+			expect(board_turn(5.0)).to_equal(1);
+			spec::make_current(nullptr);
+		});
 	});
 
 	it("blinks one indicator at a time: centring the other knob re-levels the first, as the recorded view does", _ {
@@ -1858,7 +1995,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		seed_params(slow_clip->paramManager, 0);
 		seed_params(fast_clip->paramManager, 0);
 
-		// Slow: each turn is a second apart, past `reset_speed_time_threshold` (0.3s), so the ramp
+		// Slow: each turn is a second apart, past the gold tuning's reset (35 ms), so the ramp
 		// resets every time and the multiplier stays at its 1.0 floor.
 		{
 			KnobRig rig;
@@ -1870,14 +2007,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), c.ctx);
 			}
 		}
-		// Fast: the same four turns, 10ms apart, all in the same direction -- the ramp builds.
+		// Fast: the same four turns, 5 ms apart, all in the same direction -- the ramp builds to the 2x cap.
 		{
 			KnobRig rig;
 			rig.set_song(f.song);
 			rig.set_target_with_timeline(fast_clip, false);
 			rig.knobs.set_mod_region();
 			for (uint32_t i = 0; i < 4; i++) {
-				DirectCtx c{1000 + i * 10};
+				DirectCtx c{1000 + i * 5};
 				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), c.ctx);
 			}
 		}

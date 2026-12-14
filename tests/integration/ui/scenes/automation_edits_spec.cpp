@@ -970,6 +970,179 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			expect(run.last.oled).to_equal(single);
 		});
 
+		// #5459's selection display (main f5d832929): what the rings show of a pad selection as it changes. A ring's
+		// level is its knob position plus 64; a range's left end is on the lower knob's ring, its right on the upper's.
+		const auto range_at = [&](uint8_t first, uint8_t second) {
+			const auto now = selection();
+			const Range* range = std::get_if<Range>(&now);
+			return range != nullptr && range->first.x == first && range->second.x == second;
+		};
+		const auto column_at = [&](uint8_t x) {
+			const auto now = selection();
+			const Column* column = std::get_if<Column>(&now);
+			return column != nullptr && column->x == x;
+		};
+		const auto rings_of = [](int32_t left_pos, int32_t right_pos) {
+			const bind::AutomationFacts& f = deluge::gui::shell_host::automation_facts();
+			return std::pair<int, int>{f.knob_at(lpf(), left_pos).value_or(-999) + 64,
+			                           f.knob_at(lpf(), right_pos).value_or(-999) + 64};
+		};
+		const auto middle_of = [](uint8_t x) {
+			const ClipColumns columns;
+			return bind::column_middle(columns.pos(x), columns.square(x).length);
+		};
+		const auto raise = [](uint8_t x, int32_t turns) {
+			Steps steps;
+			steps.pad(x, 4);
+			for (int32_t turn = 0; turn < turns; ++turn) {
+				steps.turn(EncoderRole::GoldLower, 1);
+			}
+			return steps;
+		};
+		const auto shift_right = [] { return Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::YEnc); };
+
+		it("APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()).down(0, 4).down(5, 4).up(0, 4).up(5, 4));
+			Steps ramp;
+			for (int32_t turn = 0; turn < 80; ++turn) {
+				ramp.turn(EncoderRole::GoldLower, -1).turn(EncoderRole::GoldUpper, 1);
+			}
+			run.feed(ramp);
+			run.settle();
+			const bool two = range_at(0, 5);
+			run.feed(Steps{}.pad(0, 4));
+			run.settle();
+			const bool one = column_at(0);
+			const std::pair<int, int> tapped = rings();
+			run.feed(Steps{}.pad(0, 4));
+			run.settle();
+			expect(two).to_be_true();
+			expect(one).to_be_true();
+			expect(tapped).to_equal(rings());
+			expect(tapped).to_equal(rings_of(middle_of(0), middle_of(0)));
+		});
+
+		it("ATurnThatScrollsNothingKeepsTwoSelectedPads", _ {
+			RootRun run{K::SYNTH};
+			getCurrentClip()->setLoopLength(8 * ClipColumns{}.zoom);
+			run.feed(editor().then(select_mode()).down(0, 4).down(5, 4).up(0, 4).up(5, 4));
+			run.settle();
+			const bool two = range_at(0, 5);
+			run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+			run.settle();
+			expect(two).to_be_true();
+			expect(ClipColumns{}.scroll).to_equal(0);
+			expect(range_at(0, 5)).to_be_true();
+		});
+
+		it("AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().down(0, 4).down(5, 4));
+			run.settle();
+			const bool two = range_at(0, 5);
+			run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+			run.settle();
+			const bool still = range_at(0, 5);
+			run.feed(Steps{}.up(5, 4).up(0, 4));
+			run.settle();
+			expect(two).to_be_true();
+			expect(still).to_be_true();
+		});
+
+		it("ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues", _ {
+			RootRun run{K::SYNTH};
+			getCurrentClip()->setLoopLength(8 * ClipColumns{}.zoom);
+			run.feed(editor().then(select_mode()).then(raise(7, 8)).down(0, 4).down(7, 4).up(0, 4).up(7, 4));
+			run.settle();
+			const bool two = range_at(0, 7);
+			const std::pair<int, int> before = rings();
+			run.feed(shift_right());
+			run.settle();
+			expect(two).to_be_true();
+			expect(before.first).not_().to_equal(before.second);
+			expect(range_at(0, 7)).to_be_true();
+			expect(rings()).to_equal(std::pair{before.second, before.first});
+		});
+
+		it("ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad", _ {
+			RootRun run{K::SYNTH};
+			getCurrentClip()->setLoopLength(8 * ClipColumns{}.zoom);
+			run.feed(editor().then(select_mode()).then(raise(7, 8)));
+			run.settle();
+			const int last = rings().first;
+			run.feed(Steps{}.pad(0, 4));
+			run.settle();
+			const int first = rings().first;
+			run.feed(shift_right());
+			run.settle();
+			expect(last).not_().to_equal(first);
+			expect(column_at(0)).to_be_true();
+			expect(rings()).to_equal(std::pair{last, last});
+		});
+
+		it("ScrollingShowsTheStepUnderTheSelectedPad", _ {
+			RootRun run{K::SYNTH};
+			const int32_t page = static_cast<int32_t>(bind::kLaneColumns) * ClipColumns{}.zoom;
+			getCurrentClip()->setLoopLength(2 * page);
+			run.feed(editor());
+			run.settle();
+			(void)deluge::gui::shell_host::automation_edits().write_region(
+			    lpf(), {.pos = page, .length = ClipColumns{}.zoom}, row_knob(7), project::Interpolation::step());
+			run.feed(select_mode().pad(0, 4));
+			run.settle();
+			const std::pair<int, int> first_page = rings();
+			run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+			run.settle();
+			expect(ClipColumns{}.scroll).to_equal(page);
+			expect(column_at(0)).to_be_true();
+			expect(rings()).not_().to_equal(first_page);
+			expect(rings()).to_equal(rings_at(row_knob(7)));
+		});
+
+		it("ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone", _ {
+			RootRun run{K::SYNTH};
+			const int32_t zoom = ClipColumns{}.zoom;
+			getCurrentClip()->setLoopLength(8 * zoom);
+			run.feed(editor().then(select_mode()).then(raise(7, 8)).down(0, 4).down(7, 4).up(0, 4).up(7, 4));
+			run.settle();
+			const std::pair<int, int> before = rings();
+			run.feed(Steps{}.hold(ButtonId::Shift).turn(EncoderRole::Horizontal, -1).release(ButtonId::Shift));
+			run.settle();
+			expect(before.first).not_().to_equal(before.second);
+			expect(getCurrentClip()->loopLength()).to_be_less_than(8 * zoom);
+			expect(column_at(0)).to_be_true();
+			expect(rings()).to_equal(std::pair{before.first, before.first});
+		});
+
+		it("UndoInPadSelectionModeShowsTheSelectedPadsValue", _ {
+			RootRun run{K::SYNTH};
+			run.feed(editor().then(select_mode()).pad(5, 0));
+			for (int32_t turn = 0; turn < 7; ++turn) {
+				run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
+			}
+			run.feed(Steps{}.tap(ButtonId::Back));
+			run.settle();
+			const std::pair<int, int> undone = rings();
+			const std::pair<int, int> undone_lane = rings_of(middle_of(5), middle_of(5));
+			// The range's right end raised first, so its two ends show apart
+			run.feed(Steps{}.pad(9, 0));
+			for (int32_t turn = 0; turn < 8; ++turn) {
+				run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
+			}
+			run.feed(Steps{}.down(2, 0).down(9, 0).up(9, 0).up(2, 0));
+			for (int32_t turn = 0; turn < 6; ++turn) {
+				run.feed(Steps{}.turn(EncoderRole::GoldLower, 1));
+			}
+			run.feed(Steps{}.tap(ButtonId::Back));
+			run.settle();
+			const ClipColumns columns;
+			expect(undone).to_equal(undone_lane);
+			expect(range_at(2, 9)).to_be_true();
+			expect(rings().first).not_().to_equal(rings().second);
+			expect(rings()).to_equal(rings_of(columns.pos(2), columns.pos(10) - 3));
+		});
+
 		// #5459: a pad past the clip's end has no step, so a press there is ignored
 		it("APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored", _ {
 			RootRun run{K::SYNTH};

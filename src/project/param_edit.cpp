@@ -185,6 +185,27 @@ void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength)
 		return;
 	}
 
+	// The song's automation runs on past the arrangement, so it can hold nodes at or past the length shifted over (a
+	// region entered on the arrangement's last step ends there). Those stay put, and only the nodes within the length
+	// shift round it (main #5459's AutoParam::shiftHorizontally).
+	const auto within_end = std::ranges::lower_bound(nodes, effectiveLength, {}, &RelativeParamNode::pos);
+	if (within_end != nodes.end()) {
+		amount %= effectiveLength;
+		if (amount < 0) {
+			amount += effectiveLength;
+		}
+		if (amount == 0 || nodes.begin() == within_end) {
+			return;
+		}
+		const auto first_wrapping =
+		    std::ranges::lower_bound(nodes.begin(), within_end, effectiveLength - amount, {}, &RelativeParamNode::pos);
+		for (auto it = nodes.begin(); it != within_end; ++it) {
+			it->pos += it < first_wrapping ? amount : amount - effectiveLength;
+		}
+		std::rotate(nodes.begin(), first_wrapping, within_end);
+		return;
+	}
+
 	// Wrap the amount to the length.
 	if (amount >= effectiveLength) {
 		amount = static_cast<int32_t>(static_cast<uint32_t>(amount) % static_cast<uint32_t>(effectiveLength));

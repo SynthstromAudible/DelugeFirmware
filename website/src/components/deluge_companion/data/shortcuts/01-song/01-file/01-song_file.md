@@ -41,7 +41,7 @@ Note #1: Hold SHIFT and turn SELECT to fast-scroll songs on the display.
 press(LOAD), turn(SELECT), hold(TEMPO) + press(LOAD)
 ```
 
-If you wish to maintain the tempo of the old song into the new one, press down on the tempo knob while you press the load button. And if tempo magnitude matching is enabled, then a multiple of the old song’s tempo may be used if it means a less drastic change to the new song’s tempo.
+Only applies while playback is running (the new song is swapped in at the end of the current loop). If you wish to maintain the tempo of the old song into the new one, press down on the tempo knob while you press the load button. And if tempo magnitude matching is enabled, then a multiple of the old song’s tempo may be used if it means a less drastic change to the new song’s tempo.
 
 Or, if the Deluge is playing synced as a slave, the tempo will remain the same regardless, with the tempo magnitude matching setting taking effect if enabled.
 
@@ -78,7 +78,17 @@ Note: Song slots with a '.' after the name already exist, and 'OVERwrite' will f
 #OFFICIAL
 
 ```shortcut
-press(SAVE), turn(SELECT), hold(SELECT), press(SELECT)
+press(SAVE), turn(SELECT), hold(SELECT), menu("Options > Collect media"|"Options"|"Collect media;Create folder;Delete"|0), press(SELECT)
 ```
 
-Saves the song, creates a folder with the same name, and copies all used sample files into it under /SONGS.
+In the save browser, long-press Select (or Save) to open the OPTIONS menu, choose COLLECT MEDIA and press Select. Saves the song, creates a folder with the same name, and copies all used sample files into it under /SONGS.
+
+# Create folder while saving
+
+#OFFICIAL
+
+```shortcut
+press(SAVE), press(QWERTY), hold(SAVE), menu("Options > Create folder"|"Options"|"Collect media;Create folder;Delete"|1), press(SELECT)
+```
+
+While saving a song or preset, type a new name on the QWERTY keyboard, then long-press Save (or Select) and choose CREATE FOLDER to make a folder with that name.

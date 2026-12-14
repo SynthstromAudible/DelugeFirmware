@@ -218,7 +218,7 @@ void read_note_data(Deserializer& reader, std::span<Note> notes, size_t& filled)
 		return;
 	}
 	char const* first = reader.readNextCharsOfTagOrAttributeValue(2);
-	if (first == nullptr || *reinterpret_cast<const uint16_t*>(first) != charsToIntegerConstant('0', 'x')) {
+	if (first == nullptr || !starts_hex(first)) {
 		return;
 	}
 	// The whole value is consumed; notes past the count `numNotes` gave (or with none given) are dropped.

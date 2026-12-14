@@ -53,6 +53,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .waveforms = &gui::shell_host::waveforms(),
 	    .take_actions = &gui::shell_host::take_actions(),
 	    .indicators = &gui::shell_host::indicators(),
+	    .knob_holds = &gui::shell_host::knob_holds(),
 	    .view_actions = &gui::shell_host::view_actions(),
 	    .root_views = &gui::shell_host::root_views(),
 	    .macros = &gui::shell_host::session_macros(),

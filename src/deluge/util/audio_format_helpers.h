@@ -33,6 +33,21 @@
 	return (static_cast<uint16_t>(a)) | (static_cast<uint16_t>(b) << 8);
 }
 
+/// @brief A tag name's first four chars packed as charsToIntegerConstant packs them, read by byte (no cast read, so
+///        any address will do), stopping at its end: a shorter name's missing chars read as zero.
+[[nodiscard]] constexpr uint32_t first_four_chars(const char* name) {
+	uint32_t packed = 0;
+	for (uint32_t i = 0; i < 4 && name[i] != '\0'; i++) {
+		packed |= static_cast<uint32_t>(static_cast<uint8_t>(name[i])) << (i * 8);
+	}
+	return packed;
+}
+
+/// @brief Whether @p value starts "0x", read by char (it stops at a shorter value's end).
+[[nodiscard]] constexpr bool starts_hex(const char* value) {
+	return value[0] == '0' && value[1] == 'x';
+}
+
 /// Reverse all 4 bytes (ARM `rev`).
 [[gnu::always_inline]] inline uint32_t swapEndianness32(uint32_t input) {
 #if defined(__arm__)

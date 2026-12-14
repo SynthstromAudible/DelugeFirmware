@@ -183,7 +183,7 @@ enum Entries {
 164: default pad brightness
 165: "fill" colour
 166: "once" colour
-167: defaultSliceMode
+167: defaultSliceMode - main's fifth mode (4) plays as Stretch here, written back as 4 unless the setting changes
 
 168: free (previously reserved for midi follow)
 
@@ -209,10 +209,15 @@ enum Entries {
 192-195: GlobalMIDICommand::SHIFT product / vendor ids
 196: screensaver mode
 197: screensaver timeout minutes
-198: USB audio disabled - stored inverted, so a unit that has never saved it (all zeros) has USB audio on
+198: USB audio mode, as main's usb_audio::Mode: 0 stereo, 1 off, 2 multitrack - so a unit that has never saved it (all
+     zeros) has USB audio on; next has no multitrack and plays 2 as stereo, writing 2 back unless the setting changes
 199: USB input not mixed to outputs (usb_audio::directMonitoring) - stored inverted, so it defaults to on
 200: USB audio output source (usb_audio::OutputSource)
-201: USB role (DelugeUsbRole) - 0, an unsaved unit's, is Auto; a value this firmware doesn't know reads as Auto
+201-202: gold encoder acceleration cap in hundredths, little endian (main's; next keeps it, no setting yet)
+203-204: black encoder acceleration cap in hundredths, little endian (main's; next keeps it, no setting yet)
+
+Bytes next alone uses are allocated from the top down, out of the way of main's, which grow upwards:
+255: USB role (DelugeUsbRole) - 0, an unsaved unit's, is Auto; a value this firmware doesn't know reads as Auto
 */
 
 uint8_t defaultScale;
@@ -301,6 +306,32 @@ int32_t drawDefaultRange(DefaultRangeSlot slot) {
 
 bool usbAudioEnabled = true;
 DelugeUsbRole usbRole = DELUGE_USB_ROLE_AUTO;
+uint16_t gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+uint16_t black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
+
+namespace {
+/// @brief A byte main wrote with a value next plays as one of its own: written back as main's while the setting still
+///        holds what it played as.
+struct KeptByte {
+	uint8_t stored{0};
+	uint8_t played{0};
+	bool held{false};
+
+	void keep(uint8_t main_value, uint8_t played_as) { *this = {main_value, played_as, true}; }
+	/// @return What to write for a setting now at @p current.
+	[[nodiscard]] uint8_t write(uint8_t current) const { return (held && current == played) ? stored : current; }
+};
+
+/// Main's fifth slice mode (byte 167), which plays as Stretch here (main #5309).
+constexpr uint8_t kMainSliceModeFifth = 4;
+/// Main's multitrack USB audio (byte 198), which plays as stereo here (main #5307).
+constexpr uint8_t kMainUsbAudioMultitrack = 2;
+/// Byte 198 for USB audio off, in main's usb_audio::Mode as in next's inverted flag.
+constexpr uint8_t kUsbAudioOff = 1;
+
+KeptByte keptSliceMode;
+KeptByte keptUsbAudioMode;
+} // namespace
 
 void resetSettings() {
 
@@ -414,6 +445,10 @@ void resetSettings() {
 	usb_audio::directMonitoring = true;
 	usb_audio::outputSource = usb_audio::OutputSource::MAIN_MIX;
 	usbRole = DELUGE_USB_ROLE_AUTO;
+	gold_encoder_multiplier = kDefaultGoldEncoderMultiplier;
+	black_encoder_multiplier = kDefaultBlackEncoderMultiplier;
+	keptSliceMode = {};
+	keptUsbAudioMode = {};
 }
 
 void factoryReset(bool showPopup) {
@@ -788,7 +823,12 @@ void readSettings() {
 		padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
 	}
 
-	if (buffer[167] >= kNumRepeatModes) {
+	keptSliceMode = {};
+	if (buffer[167] == kMainSliceModeFifth) {
+		defaultSliceMode = SampleRepeatMode::Stretch;
+		keptSliceMode.keep(kMainSliceModeFifth, util::to_underlying(SampleRepeatMode::Stretch));
+	}
+	else if (buffer[167] >= kNumRepeatModes) {
 		defaultSliceMode = SampleRepeatMode::Cut;
 	}
 	else {
@@ -895,12 +935,24 @@ void readSettings() {
 		    (buffer[196] < kNumScreensaverModes) ? static_cast<ScreensaverMode>(buffer[196]) : kDefaultScreensaverMode;
 	}
 
-	usbAudioEnabled = (buffer[198] != 1);
+	usbAudioEnabled = (buffer[198] != kUsbAudioOff);
+	keptUsbAudioMode = {};
+	if (buffer[198] == kMainUsbAudioMultitrack) {
+		keptUsbAudioMode.keep(kMainUsbAudioMultitrack, 0); // plays as stereo, written as 0
+	}
 	usb_audio::directMonitoring = (buffer[199] != 1);
 	usb_audio::outputSource = (buffer[200] < usb_audio::kNumOutputSources)
 	                              ? static_cast<usb_audio::OutputSource>(buffer[200])
 	                              : usb_audio::OutputSource::MAIN_MIX;
-	usbRole = (buffer[201] <= DELUGE_USB_ROLE_DEVICES) ? static_cast<DelugeUsbRole>(buffer[201]) : DELUGE_USB_ROLE_AUTO;
+	usbRole = (buffer[255] <= DELUGE_USB_ROLE_DEVICES) ? static_cast<DelugeUsbRole>(buffer[255]) : DELUGE_USB_ROLE_AUTO;
+
+	// main's caps, with main's range check: a value out of range (an unsaved 0 among them) is the default
+	auto read_multiplier = [&](size_t index, uint16_t maximum, uint16_t fallback) -> uint16_t {
+		const uint16_t value = buffer[index] | (buffer[index + 1] << 8);
+		return (value >= kMinEncoderMultiplier && value <= maximum) ? value : fallback;
+	};
+	gold_encoder_multiplier = read_multiplier(201, kMaxGoldEncoderMultiplier, kDefaultGoldEncoderMultiplier);
+	black_encoder_multiplier = read_multiplier(203, kMaxBlackEncoderMultiplier, kDefaultBlackEncoderMultiplier);
 }
 
 /// Sanity-check the pre-c1.3 MIDI-follow block (bytes 126-145) before migrating it. Same checks the deleted
@@ -1140,7 +1192,7 @@ void writeSettings() {
 	buffer[165] = padColours[PAD_COLOUR_FILL];
 	buffer[166] = padColours[PAD_COLOUR_ONCE];
 
-	buffer[167] = util::to_underlying(defaultSliceMode);
+	buffer[167] = keptSliceMode.write(util::to_underlying(defaultSliceMode));
 
 	buffer[169] = highCPUUsageIndicator;
 
@@ -1169,10 +1221,14 @@ void writeSettings() {
 	buffer[196] = util::to_underlying(screensaverMode);
 	buffer[197] = screensaverTimeoutMinutes;
 
-	buffer[198] = usbAudioEnabled ? 0 : 1;
+	buffer[198] = keptUsbAudioMode.write(usbAudioEnabled ? 0 : kUsbAudioOff);
 	buffer[199] = usb_audio::directMonitoring ? 0 : 1;
 	buffer[200] = util::to_underlying(usb_audio::outputSource);
-	buffer[201] = usbRole;
+	buffer[201] = gold_encoder_multiplier & 0xff;
+	buffer[202] = gold_encoder_multiplier >> 8;
+	buffer[203] = black_encoder_multiplier & 0xff;
+	buffer[204] = black_encoder_multiplier >> 8;
+	buffer[255] = usbRole;
 
 	deluge_flash_erase(0);
 	deluge_flash_program(0, buffer.data(), 256);

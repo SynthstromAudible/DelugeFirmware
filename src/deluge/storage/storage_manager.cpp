@@ -44,6 +44,7 @@
 #include "storage/tree_document.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/exceptions.h"
 #include "util/notify.h"
 
 #include "etl/string.h"
@@ -323,7 +324,14 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 	}
 
 	document.reader().match('{'); // into the instrument's object: needed for JSON, a no-op in XML
-	Error error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+	Error error = Error::NONE;
+	try {
+		error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+	} catch (deluge::exception) {
+		// operator new throws when memory runs out as the read grows a list (a kit's drums, their records): the read
+		// failed, and its instrument is deleted below (main #4996)
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
@@ -426,7 +434,14 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	AudioEngine::logAction("loadInstrumentFromFile");
 
 	document.reader().match('{'); // into the preset's object: needed for JSON, a no-op in XML
-	Error error = newDrum->readFromFile(document.reader(), song, clip, 0);
+	Error error = Error::NONE;
+	try {
+		error = newDrum->readFromFile(document.reader(), song, clip, 0);
+	} catch (deluge::exception) {
+		// operator new throws when memory runs out as the read grows a list: the read failed, and its drum is deleted
+		// below (main #4996)
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
@@ -465,39 +480,46 @@ Instrument* StorageManager::createNewInstrument(OutputType newOutputType, ParamM
 		return nullptr;
 	}
 
-	Instrument* newInstrument;
+	Instrument* newInstrument = nullptr;
 
 	Error error;
 
-	// Synth
-	if (newOutputType == OutputType::SYNTH) {
-		if (paramManager) {
-			error = paramManager->setupWithPatching();
-			if (error != Error::NONE) {
+	// A constructor's own reserves (the arpeggiator's notes, the voice pool) throw when memory runs out: the
+	// instrument is not made, as when its own allocation fails (main #4996)
+	try {
+		// Synth
+		if (newOutputType == OutputType::SYNTH) {
+			if (paramManager) {
+				error = paramManager->setupWithPatching();
+				if (error != Error::NONE) {
 paramManagerSetupError:
-				delugeDealloc(instrumentMemory);
-				return nullptr;
+					delugeDealloc(instrumentMemory);
+					return nullptr;
+				}
+				Sound::initParams(paramManager);
 			}
-			Sound::initParams(paramManager);
+			newInstrument = new (instrumentMemory) SoundInstrument();
 		}
-		newInstrument = new (instrumentMemory) SoundInstrument();
-	}
 
-	else if (newOutputType == OutputType::MIDI_OUT) {
-		newInstrument = new (instrumentMemory) MIDIInstrument();
-	}
+		else if (newOutputType == OutputType::MIDI_OUT) {
+			newInstrument = new (instrumentMemory) MIDIInstrument();
+		}
 
-	// Kit
-	else {
-		if (paramManager) {
-			error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
-			if (error != Error::NONE) {
-				goto paramManagerSetupError;
+		// Kit
+		else {
+			if (paramManager) {
+				error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
+				if (error != Error::NONE) {
+					goto paramManagerSetupError;
+				}
+
+				deluge::model::initGlobalParams(paramManager);
 			}
-
-			deluge::model::initGlobalParams(paramManager);
+			newInstrument = new (instrumentMemory) Kit();
 		}
-		newInstrument = new (instrumentMemory) Kit();
+	} catch (deluge::exception) {
+		delugeDealloc(instrumentMemory);
+		return nullptr;
 	}
 
 	return newInstrument;
@@ -543,12 +565,18 @@ Drum* StorageManager::createNewDrum(DrumType drumType) {
 	}
 
 	Drum* newDrum = nullptr;
-	if (drumType == DrumType::SOUND)
-		newDrum = new (drumMemory) SoundDrum();
-	else if (drumType == DrumType::MIDI)
-		newDrum = new (drumMemory) MIDIDrum();
-	else if (drumType == DrumType::GATE)
-		newDrum = new (drumMemory) GateDrum();
+	// A constructor's own reserves throw when memory runs out: the drum is not made (main #4996)
+	try {
+		if (drumType == DrumType::SOUND)
+			newDrum = new (drumMemory) SoundDrum();
+		else if (drumType == DrumType::MIDI)
+			newDrum = new (drumMemory) MIDIDrum();
+		else if (drumType == DrumType::GATE)
+			newDrum = new (drumMemory) GateDrum();
+	} catch (deluge::exception) {
+		deluge::memory::dealloc(drumMemory);
+		return nullptr;
+	}
 
 	return newDrum;
 }

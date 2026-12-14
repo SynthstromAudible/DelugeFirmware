@@ -121,8 +121,17 @@ bool ModKnobs::owner_stutter_quantized() const {
 	return fx != nullptr && song != nullptr && stutter_quantized(*fx, *song);
 }
 
+void ModKnobs::release_centres() {
+	centre_holds_ = {};
+	if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
+		holds->release_centres();
+	}
+}
+
 void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) {
 	// The mod region, the compressor view and the VU meter are the knobs' own view state, which a new focus keeps.
+	// `View::setActiveModControllable*`: the knobs point somewhere else, so no centre holds them.
+	release_centres();
 	focus_->owner = focus.owner;
 	if (focus_changed_) {
 		focus_changed_();
@@ -136,6 +145,7 @@ void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) 
 
 void ModKnobs::set_mod_region(uint32_t pos, uint32_t length, std::optional<project::NoteRowAddress> row) {
 	focus_->region = {.pos = pos, .length = length, .row = row}; // `View::setModRegion`
+	release_centres();
 	if (focus_changed_) {
 		focus_changed_();
 	}
@@ -235,16 +245,25 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		return Result::unhandled();
 	}
 
-	// `interpretEncoders` (`origin/main:src/deluge/hid/encoder_input.cpp`): `offset *
-	// encoder.calcNextKnobSpeed(offset)`, narrowed back to `int8_t` as legacy narrows it (truncation toward zero). A
-	// host's lowered turn is accelerated already.
-	const double speed =
-	    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, event.delta, ctx.acceleration_clock_ms);
-	const int32_t offset = static_cast<int8_t>(static_cast<double>(event.delta) * speed);
 	// Legacy consumes a gold-knob turn unconditionally.
-	if (const std::optional<ui::controls::Logical> slot =
-	        ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SlotEncoder, .index = physical})) {
-		turn(slot->index, offset, ctx.now_ms, guest_);
+	const std::optional<ui::controls::Logical> slot =
+	    ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SlotEncoder, .index = physical});
+	int8_t delta = event.delta;
+	if (!event.lowered && slot && slot->index < centre_holds_.size() && centre_holds_[slot->index]) {
+		// `ContinuousEncoder::take` (`origin/main:src/deluge/hid/encoders.h`): leaving a centre the knob was held at
+		// spends one physical edge, before acceleration, which starts again from rest.
+		centre_holds_[slot->index] = false;
+		lowering_.reset_knob_acceleration(event.encoder);
+		delta = static_cast<int8_t>(delta + (delta > 0 ? -1 : 1));
+	}
+	if (slot && delta != 0) {
+		// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`), truncated toward zero. A
+		// host's lowered turn is accelerated already.
+		const double speed =
+		    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
+		turning_raw_ = !event.lowered;
+		turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, guest_);
+		turning_raw_ = false;
 	}
 	Result r = guest_.take_result();
 	r.handled = true;
@@ -299,7 +318,11 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	ModTurn turn;
 	turn.param = param;
 	turn.old_knob_pos = ui::controls::knob_pos_of(*address, info, value.value_or(0));
-	turn.new_knob_pos = ui::controls::turn(ui::controls::knob_kind(*address), turn.old_knob_pos, offset);
+	// `View::calculateKnobPosForModEncoderTurn`: a param that shows its middle stops a turn across it there.
+	turn.should_indicate_middle_value = ui::controls::indicates_middle(*address, info, owner_stutter_quantized(),
+	                                                                   facts != nullptr && facts->stutter_active());
+	turn.new_knob_pos = ui::controls::turn(ui::controls::knob_kind(*address), turn.old_knob_pos, offset,
+	                                       turn.should_indicate_middle_value);
 
 	// The popup, unless the presentation shows the value its own way.
 	if (!out.suppress_value_popup(turn)) {
@@ -325,9 +348,6 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	out.value_written();
 	turn.value_changed = true;
 	turn.note_tails_changed = sound != nullptr && sound->clip && tails_before != allows_tails();
-
-	turn.should_indicate_middle_value = ui::controls::indicates_middle(*address, info, owner_stutter_quantized(),
-	                                                                   facts != nullptr && facts->stutter_active());
 
 	send_midi_follow_feedback(TurnedParam{turn.param, *address, turn.new_knob_pos}, false);
 	if (turn.note_tails_changed) {
@@ -379,18 +399,20 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 	if (which_encoder < 0 || which_encoder >= board_.slots) {
 		return;
 	}
-	int32_t knob_pos = turn.new_knob_pos;
-	if (bind::is_cable(turn.param)) {
-		// A patch cable is -128..+128; fold it into the indicator's range so "the
-		// middle" is the same number the indicator blinks at.
-		knob_pos = ui::controls::fold_cable(knob_pos + plugin::kMaxKnobPosition / 2) - plugin::kMaxKnobPosition / 2;
-	}
-
-	if (knob_pos == 0 && turn.should_indicate_middle_value) {
-		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`. `main`'s
-		// `pretendModKnobsUntouchedForAWhile` here writes `timeModEncoderLastTurned`, which nothing reads, so it has no
-		// port.
+	// A cable's middle is its raw -64, where its depth is 0 (`middleKnobPos`).
+	const int32_t centre = ui::controls::centre_of(bind::is_cable(turn.param) ? ui::controls::KnobKind::Cable
+	                                                                          : ui::controls::KnobKind::Param);
+	if (turn.new_knob_pos == centre && turn.should_indicate_middle_value) {
+		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`, and the knob held there: its next turn
+		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
 		out.blink_indicator(which_encoder, bind::is_bipolar(turn.param));
+		// A raw turn's hold is spent here; a lowered turn's by the board's encoder, held through the port below
+		if (turning_raw_ && static_cast<size_t>(which_encoder) < centre_holds_.size()) {
+			centre_holds_[static_cast<size_t>(which_encoder)] = true;
+		}
+		if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
+			holds->hold_at_centre(which_encoder);
+		}
 	}
 	else {
 		out.stop_blink_indicator(which_encoder); // `stopBlinkingKnobIndicator`
@@ -407,6 +429,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	if (view_.in_automation_editor && !(view_.automation_on_arranger && which_button == 0)) {
 		return;
 	}
+	release_centres();
 	if (bind::has_no_knobs(*focus_) || !bound()) {
 		return;
 	}

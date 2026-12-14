@@ -47,6 +47,7 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -1490,6 +1491,7 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 	// The target's owner, read once for the focus: a take the arrangement records is named by its session clip.
 	const ActiveModOwner active = timelineCounter != nullptr ? timelineCounter->getActiveModOwner() : ActiveModOwner{};
 	setKnobFocusFrom(active.timeline, active.owner);
+	clearModEncoderCenterHolds();
 
 	setModLedStates();
 	setKnobIndicatorLevels();
@@ -1510,6 +1512,7 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner) {
 
 	setKnobFocusFrom(nullptr, owner);
+	clearModEncoderCenterHolds();
 
 	setModLedStates();
 	setKnobIndicatorLevels();
@@ -1523,6 +1526,13 @@ void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwn
 	// midi follow and midi feedback enabled
 	// re-send midi cc's because learned parameter values may have changed
 	sendMidiFollowFeedback();
+}
+
+void View::clearModEncoderCenterHolds() {
+	// The knobs point somewhere else: neither is held at the centre the last param showed
+	// (`origin/main:src/deluge/gui/views/view.cpp`).
+	deluge::hid::encoders::mod0.clearCenterHold();
+	deluge::hid::encoders::mod1.clearCenterHold();
 }
 
 void View::releaseActiveModControllable() {
@@ -1668,6 +1678,7 @@ void View::releaseKnobsIfOnSong(const Song& song) {
 void View::setModRegion(uint32_t pos, uint32_t length, std::optional<deluge::project::NoteRowAddress> row) {
 
 	knobFocus_.region = {.pos = pos, .length = length, .row = row};
+	clearModEncoderCenterHolds();
 
 	// If holding down a note and not playing, permanently grab values from pos
 	if (length && !playbackHandler.isEitherClockActive() && currentSong != nullptr && knobSong_ == currentSong) {

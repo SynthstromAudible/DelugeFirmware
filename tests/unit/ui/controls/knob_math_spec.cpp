@@ -30,6 +30,26 @@ describe knob_math("the gold knob's arithmetic", ${
 		expect(turn(KnobKind::Param, 60, 10)).to_equal(64);
 		expect(turn(KnobKind::Param, -60, -10)).to_equal(-64);
 	});
+	it("puts a cable's centre at -64, where its depth is 0, and every other knob's at 0", _{
+		expect(centre_of(KnobKind::Cable)).to_equal(-64);
+		expect(centre_of(KnobKind::Param)).to_equal(0);
+		expect(centre_of(KnobKind::MidiCc)).to_equal(0);
+	});
+	it("stops a turn that crosses or reaches the centre on it, from either side, and lets one leaving it go", _{
+		for (const int32_t centre : {0, -64}) {
+			expect(stop_at_centre(centre - 1, centre + 2, centre)).to_equal(centre);
+			expect(stop_at_centre(centre + 1, centre - 2, centre)).to_equal(centre);
+			expect(stop_at_centre(centre - 1, centre, centre)).to_equal(centre);
+			expect(stop_at_centre(centre, centre + 3, centre)).to_equal(centre + 3);
+			expect(stop_at_centre(centre - 2, centre - 5, centre)).to_equal(centre - 5);
+		}
+	});
+	it("turns a knob that shows its middle onto its centre and no further, and one that does not straight past", _{
+		expect(turn(KnobKind::Param, -2, 4, true)).to_equal(0);
+		expect(turn(KnobKind::Param, -2, 4, false)).to_equal(2);
+		expect(turn(KnobKind::Cable, -66, 4, true)).to_equal(-64);
+		expect(turn(KnobKind::Param, 0, 4, true)).to_equal(4);
+	});
 	it("folds a cable's position onto its indicator, reaching the centre only at 0", _{
 		expect(fold_cable(0)).to_equal(64);
 		expect(fold_cable(1)).to_equal(65);

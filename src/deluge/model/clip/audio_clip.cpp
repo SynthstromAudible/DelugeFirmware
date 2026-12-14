@@ -1234,6 +1234,13 @@ void AudioClip::setReversed(bool reversed) {
 
 // sampleHolder/overdubs model setters. Each writes the authoritative record AND the engine cache; no reload here
 // (callers that need a reload do it themselves).
+void AudioClip::claimFromPlaybackStart() {
+	if (sampleHolder.audioFile != nullptr) {
+		// Never block the UI on a card read: enqueue, as a clip shift does
+		sampleHolder.claimClusterReasons(sampleControls.isCurrentlyReversed(), CLUSTER_ENQUEUE);
+	}
+}
+
 void AudioClip::setSampleStartPos(uint64_t value) {
 	if (docAudioClip_ == nullptr) {
 		FREEZE_WITH_ERROR("AC4H");

@@ -107,6 +107,7 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		else {
 			audio.setSampleEndPos(marker_->pos);
 		}
+		audio.claimFromPlaybackStart(); // the clusters from the marker put back (main #5392)
 	}
 	set_length(ctx, *clip, length_, /*may_resync=*/true, nullptr);
 	// Then the rows, over what a shortening restore trimmed: their notes moved in, their own lengths back
@@ -188,6 +189,8 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 		                marker_->which == AudioMarker::Which::START ? "startSamplePos" : "endSamplePos",
 		                serialization::Value::makeNumber(static_cast<int64_t>(marker_->pos))};
 		(void)deluge::edits::apply(ctx, move);
+		// The clusters from the new start, or playback reads them late (main #5392)
+		static_cast<::AudioClip*>(clip)->claimFromPlaybackStart();
 	}
 	if (clip->loopLength() != length_) {
 		set_length(ctx, *clip, length_, /*may_resync=*/true, ctx.step);

@@ -184,6 +184,8 @@ void forgetPendingSongActions();
 
 /// @brief The host's Indicators: the pads' tick squares, through `PadLEDs`.
 [[nodiscard]] deluge::ui::scenes::bind::Indicators& indicators();
+/// @brief The gold knobs' centre holds, on the board's encoders.
+[[nodiscard]] deluge::ui::scenes::bind::KnobHolds& knob_holds();
 
 /// @brief The host's ViewActions: each the call the legacy opener it names makes on the root view.
 [[nodiscard]] deluge::ui::scenes::bind::ViewActions& view_actions();

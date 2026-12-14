@@ -25,6 +25,8 @@
 ///                  are no longer held after it
 ///     ACS-ORPHAN   a render of a clip whose voice sample outlived its file gives the voice sample up and renders
 ///                  nothing, instead of reading the null file
+///     ACS-TRIM     trimming the clip's start (SetAudioClipLength with its START marker) claims the file's clusters
+///                  from the new start, and the trim's undo claims them from the old one again (main #5392)
 /// then `ACS-RESULT failures=N`.
 ///
 /// Gate audio-clip-sample-drop:
@@ -40,15 +42,19 @@
 #include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
+#include "model/edits/clip_address_for.h"
+#include "model/edits/clip_length.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <new>
+#include <optional>
 #include <span>
 
 // The engine headers reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this harness
@@ -140,12 +146,59 @@ void checkOrphan() {
 	       "the render gave the voice sample up and rendered nothing");
 }
 
+/// The byte claimClusterReasons claims playback from for a forward start at @p startFrame: the frames before it it
+/// claims too, from the file's audio data on (`SampleHolder::claimClusterReasons`).
+uint32_t claimByteFor(const Sample& sample, int64_t startFrame) {
+	constexpr int64_t kFramesBeforeClaimed = 150;
+	const int64_t frame = std::max<int64_t>(0, startFrame - kFramesBeforeClaimed);
+	return sample.audioDataStartPosBytes + static_cast<uint32_t>(frame) * sample.numChannels * sample.byteDepth;
+}
+
+void checkTrim() {
+	AudioClip* clip = makePlayingAudioClip("SAMPLES/CLIPS/ACSTRIM.WAV");
+	if (clip == nullptr) {
+		return;
+	}
+	const auto& sample = *static_cast<Sample*>(clip->sampleHolder.audioFile);
+	clip->setSampleStartPos(0);
+	clip->setSampleEndPos(sample.lengthInSamples);
+	clip->sampleHolder.claimClusterReasons(false, CLUSTER_ENQUEUE);
+	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*clip);
+	if (!address) {
+		g_report.fail("SETUP the audio clip has no address");
+		return;
+	}
+	constexpr uint64_t kTrimmedStart = 20000;
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetAudioClipLength trim{
+	    *address, static_cast<uint32_t>(clip->loopLength()),
+	    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::START, .pos = kTrimmedStart}};
+	auto undo = trim.apply(ctx);
+	const uint32_t trimmed = clip->sampleHolder.claimedStartByte();
+	std::printf("ACS-TRIM start=%llu claimed=%u want=%u\n",
+	            static_cast<unsigned long long>(clip->sampleHolder.startPos), trimmed,
+	            claimByteFor(sample, kTrimmedStart));
+	report("ACS-TRIM", clip->sampleHolder.startPos == kTrimmedStart && trimmed == claimByteFor(sample, kTrimmedStart),
+	       "the trim claimed the clusters from the new start");
+	if (!undo || *undo == nullptr) {
+		g_report.fail("ACS-TRIM the trim left no inverse");
+		return;
+	}
+	(void)(*undo)->apply(ctx);
+	const uint32_t back = clip->sampleHolder.claimedStartByte();
+	std::printf("ACS-TRIM-UNDO start=%llu claimed=%u want=%u\n",
+	            static_cast<unsigned long long>(clip->sampleHolder.startPos), back, claimByteFor(sample, 0));
+	report("ACS-TRIM-UNDO", clip->sampleHolder.startPos == 0 && back == claimByteFor(sample, 0),
+	       "the trim's undo claimed the clusters from the old start");
+}
+
 } // namespace
 
 void deluge_scenario_audio_clip_sample_drop_begin(void) {
 	g_report.reset();
 	checkPair();
 	checkOrphan();
+	checkTrim();
 	g_report.printResult();
 	std::fflush(stdout);
 }

@@ -42,9 +42,11 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-KIT     the kit drum claim: the file bound, the repeat mode, the drum's name and its side-chain send.
     SC-AUDIOCLIP
                the audio clip claim: the file bound, and the clip's loop length and attack.
-    SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL
+    SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE
                the slicer opened on the file itself: a four-region slice, and a manual slice into three with the
-               points as they were at Select, each drum bound to the sliced sample with a NoteRow.
+               points as they were at Select, each drum bound to the sliced sample with a NoteRow; the region slice's
+               first drum, which held a file's loop points, plays slice 1 with none (main #5401); the wavetable leg
+               slices a first drum whose oscillator 1 is a wavetable.
     RD-ONE     the Drum Randomizer on one selected drum: it must end on a file from the folder its sample sat in,
                named after that file, with every other row untouched.
     RD-ALL     the same gesture with affect-entire held: every unmuted row that has notes must end on a file from
@@ -65,6 +67,8 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     IM-MULTI   the synth context menu's "Multisamples" over three sines an octave apart, into a wavetable oscillator:
                a sample oscillator with one range per file in pitch order, each bound to its file with the transpose
                its detection gives it, the browser closed, and the menu left on the middle range.
+    IM-SKIPS   "Multisamples" over a folder of three files on one note and one whose pitch no detection finds: two
+               ranges, and each file the import skipped holding no reason, so nothing keeps it loaded (main #4996).
     IM-TIER    per folder import: a listing ran, and no sample was read from the card on the interaction tier.
     IM-GATE    a kit import whose loads the loader holds: while it is out, BACK and a second Select on the menu must be
                refused; once it ends, the gate released and the kit holding its drums.
@@ -85,7 +89,8 @@ Gate sample-claim:
     into a kit drum (named after the file, a kick sent to side-chain), and into an audio clip (its loop length set from
     the sample). The slicer, opened on the file itself, must slice a one-drum kit into four regions, each drum bound to
     the one sample with a NoteRow, and into three in manual mode with the points as they were when Select was pressed
-    (SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL); before the region slice, a teardown of every UI, as a song load makes, must
+    (SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL), slice 1 dropping the file's loop points its first drum held; before the
+    region slice, a teardown of every UI, as a song load makes, must
     drop a held audition's load, which names the outgoing kit's first drum, and a learned MIDI next-song arriving while
     the slice is out must be held back until the slice is in, saying so with its Next song after slice notice, then let
     go (SC-SHELL-SLICE); a slicer whose open is held past the stall bound must give up without opening, the kit
@@ -100,7 +105,8 @@ Gate sample-claim:
     second unbound, the third untouched, and the gate released. The kit context menu's Load All option over a folder of
     its own must end with one drum per file in filename order, named after its file without the shared prefix, bound,
     with a NoteRow; the synth context menu's Multisamples option over three sines an octave apart must end with one
-    range per file in pitch order, each bound to its file; IM-TIER requires a folder listing to have run and no sample
+    range per file in pitch order, each bound to its file; IM-SKIPS requires an import that skips a pitchless file and a
+    duplicate note to leave each skipped file holding no reason; IM-TIER requires a folder listing to have run and no sample
     read from the card on the interaction tier; IM-GATE requires BACK and a second Select on the menu refused while a
     kit import whose loads the loader holds is out, and once it ends the gate released and the kit holding its drums;
     IM-EMPTY requires Load All on a folder holding a subfolder and no audio file of its own to land as main's, an import

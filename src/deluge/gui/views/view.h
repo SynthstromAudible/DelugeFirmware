@@ -88,6 +88,8 @@ public:
 	void setActiveModControllableTimelineCounter(TimelineCounter* playPositionCounter,
 	                                             bool shouldSendMidiFeedback = true);
 	void setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner);
+	/// @brief Let both gold knobs go from any centre they are held at (main #5391).
+	void clearModEncoderCenterHolds();
 	/// @brief [interaction] Leave the mod encoders on nothing until a UI gives them something again.
 	///
 	/// For when what the knobs are on is about to go -- a song swapped out or deleted, a clip freed -- since the knobs

@@ -25,6 +25,7 @@
 #include "project/automation_codec.h"
 #include "serialization/tree.h"
 #include "synth/modulation/cable.h"
+#include "util/notify.h"
 
 namespace deluge::bridge {
 
@@ -78,10 +79,15 @@ bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAut
 
 void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos,
                 Error* failure) {
-	const std::vector<deluge::instruments::classic::CableState> cables = deluge::instruments::classic::decode_cables(
+	const deluge::instruments::classic::DecodedCables decoded = deluge::instruments::classic::decode_cable_set(
 	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
 		    return containsSomething(leaf, readAutomationUpToPos);
 	    });
+	// A file holding more cables than a voice can keeps the first, and says so; the load goes on (main #5403)
+	if (decoded.over_limit) {
+		deluge::base::notify::notice(Error::TooManyPatchCables);
+	}
+	const std::vector<deluge::instruments::classic::CableState>& cables = decoded.cables;
 	set.truncateCables(0);
 	for (const deluge::instruments::classic::CableState& state : cables) {
 		const deluge::synth::CableTarget target = deluge::synth::CableTarget{cableWordOf(state.depth())}.modulated();
