@@ -105,6 +105,9 @@ first process prints the merged totals.
 
 ## When it finds something
 
+What the runs so far found, and what's still open, is in [GESTURE_TESTS.md](GESTURE_TESTS.md)'s "Findings" and
+"Status".
+
 libFuzzer prints what failed, then saves the input as `crashes/crash-<sha1>`. To turn it into a gesture file, run the
 input again with `DELUGE_GESTURES_DUMP` set:
 
