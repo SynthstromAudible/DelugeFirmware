@@ -30,6 +30,7 @@
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/shift_note_row.h"
+#include "model/instrument/audition_holds.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -285,6 +286,10 @@ void auditions_on(::InstrumentClip& clip, bool recording) {
 			note_edit::audition_release(y);
 			note_edit::set_row_velocity(y, std::nullopt);
 			any_ended = true;
+		}
+		else if (kit && row->drum != nullptr && note_edit::row_auditioned(y)) {
+			// The drum now under the held pad is the one a choke spares
+			deluge::model::live_note::audition_hold(y, *row->drum);
 		}
 		else if (row == nullptr || !row->sequenced) {
 			if (recording) {

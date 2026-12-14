@@ -98,6 +98,25 @@ describe audition_hold("model/instrument live_note's audition holds", $ {
 		feed(live, cn::Steps{}.up(kAudition, rows.r1), at);
 		expect(live_note::auditioned(*drum)).to_equal(false, "after the release");
 	});
+
+	it("moves with a scroll to the drum now under the held audition pad", _ {
+		ne::Rig rig{ne::SongKind::KIT};
+		ic::configure(rig, ic::SongKind::KIT, false);
+		cn::LiveSide live{rig};
+		live.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const cn::Rows rows = cn::rows_of(cn::SongKind::KIT);
+		Drum* const before = drum_on(rows.r1);
+		feed(live, cn::Steps{}.down(kAudition, rows.r1).wait(100), at);
+		expect(live_note::auditioned(*before)).to_equal(true, "while held");
+		feed(live, cn::Steps{}.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1).wait(100), at);
+		Drum* const after = drum_on(rows.r1);
+		expect(after).not_().to_equal(before, "the scroll moved another drum under the pad");
+		expect(after).not_().to_equal(static_cast<Drum*>(nullptr), "a drum under the pad");
+		expect(live_note::auditioned(*after)).to_equal(true, "the drum now under the pad");
+		expect(live_note::auditioned(*before)).to_equal(false, "the drum scrolled away");
+		feed(live, cn::Steps{}.up(kAudition, rows.r1), at);
+	});
 });
 // clang-format on
 
