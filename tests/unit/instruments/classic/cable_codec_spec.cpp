@@ -160,6 +160,37 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		expect(full.over_limit).to_equal(false);
 	});
 
+	it("says so too when the set fills before the cables controlling a kept cable's depth", _ {
+		const auto box_of = [](Value cable) {
+			Value box = Value::makeMap();
+			box.set("patchCable", std::move(cable));
+			return box;
+		};
+		const auto cable_from = [](const char* source, std::string_view destination) {
+			Value cable = Value::makeMap();
+			cable.set("source", Value::makeScalar(source));
+			if (!destination.empty()) {
+				cable.set("destination", Value::makeScalar(std::string(destination)));
+			}
+			cable.set("amount", Value::makeScalar("0x10000000"));
+			return cable;
+		};
+		Value cables = Value::makeArray();
+		for (size_t i = 0; i < kMaxCables - 1; ++i) {
+			cables.append(box_of(cable_from("lfo1", kParams[i].file_name)));
+		}
+		// The 32nd cable takes the last slot; the two controlling its depth find no room
+		Value outer = cable_from("lfo1", kParams[kMaxCables - 1].file_name);
+		Value controllers = Value::makeArray();
+		controllers.append(box_of(cable_from("envelope1", "")));
+		controllers.append(box_of(cable_from("velocity", "")));
+		outer.set("depthControlledBy", std::move(controllers));
+		cables.append(box_of(std::move(outer)));
+		const DecodedCables decoded = decode_cable_set(cables, [](const Value&) { return true; });
+		expect(decoded.cables.size()).to_equal(kMaxCables);
+		expect(decoded.over_limit).to_equal(true);
+	});
+
 	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
 		const Value amount = Value::makeScalar(std::string{"0x10000000"});
 		const std::vector<CableState> cables{

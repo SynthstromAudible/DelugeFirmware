@@ -52,14 +52,15 @@ std::string_view text(const Value* node) {
 
 /// Append the cables controlling an outer cable's depth (their destination is set once the outer cable is kept), up
 /// to @p limit cables in all: one short of a full set for a present route, whose own cable takes the last slot.
-void decode_depth_controllers(const Value& depth_controlled_by, size_t first, size_t limit,
-                              std::vector<CableState>& cables, const AmountTest& contains_something) {
+/// @return Whether a controller was left out because the set was full.
+[[nodiscard]] bool decode_depth_controllers(const Value& depth_controlled_by, size_t first, size_t limit,
+                                            std::vector<CableState>& cables, const AmountTest& contains_something) {
 	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
-		if (cables.size() >= limit) {
-			break;
-		}
 		if (nested.name != "patchCable" || !nested.node->isMap()) {
 			continue;
+		}
+		if (cables.size() >= limit) {
+			return true;
 		}
 		PatchSource source = PatchSource::None;
 		const Value* amount = nullptr;
@@ -86,6 +87,7 @@ void decode_depth_controllers(const Value& depth_controlled_by, size_t first, si
 			cables.push_back({source, plugin::ParamId{}, polarity, amount});
 		}
 	}
+	return false;
 }
 
 } // namespace
@@ -104,6 +106,7 @@ struct CableFields {
 	bool layered{false};
 	bool absent{false};
 	Polarity polarity{Polarity::Bipolar};
+	bool controller_left_out{false}; ///< A cable controlling its depth found the set full.
 };
 
 /// @brief The fields of the `patchCable` entry @p node; the cables controlling its depth are appended to @p cables
@@ -136,7 +139,8 @@ CableFields read_cable_fields(const Value& node, size_t first, std::vector<Cable
 			const bool lost = std::ranges::any_of(node.entries(), [](const auto& field) {
 				return field.first == "absent" && text(&field.second) == "1";
 			});
-			decode_depth_controllers(value, first, lost ? kMaxCables : kMaxCables - 1, cables, contains_something);
+			fields.controller_left_out =
+			    decode_depth_controllers(value, first, lost ? kMaxCables : kMaxCables - 1, cables, contains_something);
 		}
 	}
 	return fields;
@@ -144,7 +148,8 @@ CableFields read_cable_fields(const Value& node, size_t first, std::vector<Cable
 
 /// @brief Append the `patchCable` entry @p node to @p cables: the cables controlling its depth, then the cable, or
 /// none of them when the cable is not kept.
-void decode_cable_entry(const Value& node, std::vector<CableState>& cables, const AmountTest& contains_something) {
+/// @return Whether the cable was kept with a cable controlling its depth left out for want of room.
+bool decode_cable_entry(const Value& node, std::vector<CableState>& cables, const AmountTest& contains_something) {
 	const size_t first = cables.size();
 	const CableFields f = read_cable_fields(node, first, cables, contains_something);
 	const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
@@ -157,7 +162,7 @@ void decode_cable_entry(const Value& node, std::vector<CableState>& cables, cons
 	                     });
 	if (!keep) {
 		cables.resize(first);
-		return;
+		return false;
 	}
 	const plugin::ParamId cable_depth = cable_depth_id(f.source, *f.destination).value_or(plugin::ParamId{});
 	for (auto it = earlier; it != cables.end(); ++it) {
@@ -167,6 +172,7 @@ void decode_cable_entry(const Value& node, std::vector<CableState>& cables, cons
 		cables.push_back(
 		    {.source = f.source, .destination = *f.destination, .polarity = f.polarity, .amount = f.amount});
 	}
+	return f.controller_left_out;
 }
 
 } // namespace
@@ -180,8 +186,8 @@ DecodedCables decode_cable_set(const Value& patch_cables, const AmountTest& cont
 			decoded.over_limit = decoded.over_limit || cable;
 			continue;
 		}
-		if (cable) {
-			decode_cable_entry(*entry.node, decoded.cables, contains_something);
+		if (cable && decode_cable_entry(*entry.node, decoded.cables, contains_something)) {
+			decoded.over_limit = true;
 		}
 	}
 	return decoded;

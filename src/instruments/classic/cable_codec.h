@@ -66,11 +66,11 @@ using AmountTest = std::function<bool(const serialization::Value& amount)>;
 /// @brief The cables a `patchCables` node holds, and whether it held more than a param manager can.
 struct DecodedCables {
 	std::vector<CableState> cables; ///< As decode_cables keeps them.
-	bool over_limit{false};         ///< A cable after the kMaxCables kept was left out.
+	bool over_limit{false};         ///< A cable, or a cable controlling a kept one's depth, was left out: no room.
 };
 
-/// @brief decode_cables, saying too whether the node held a cable past the kMaxCables it keeps: a load drops it and
-/// says so (too many patch cables).
+/// @brief decode_cables, saying too whether the node held a cable past the kMaxCables it keeps, or a cable controlling
+/// a kept cable's depth that found no room: a load drops it and says so (too many patch cables).
 /// @param patch_cables       The file's `patchCables` node.
 /// @param contains_something The host's test of whether an `amount` leaf holds something.
 [[nodiscard]] DecodedCables decode_cable_set(const serialization::Value& patch_cables,
