@@ -177,10 +177,9 @@
   "stutterMenu": "c1.3",
   "stutterDirectionMenu": "c1.3",
   "stutterQuantizedMenu": "c1.3",
-  "virtualSelector_modFXTypeMenu_4": "c1.0",
+  "virtualSelector_modFXTypeMenu_4": "c1.3",
   "virtualSelector_modFXTypeMenu_5": "c1.3",
-  "virtualSelector_modFXTypeMenu_6": "c1.3",
-  "virtualSelector_modFXTypeMenu_7": "c1.0",
+  "virtualSelector_modFXTypeMenu_6": "c1.0",
 
   "__subsection_02_03_swingIntervalMenu": "Subsection: Swing Interval",
   "swingIntervalMenu": "c1.2",
