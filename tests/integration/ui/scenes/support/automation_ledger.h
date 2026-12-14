@@ -1932,6 +1932,17 @@ constexpr std::string_view kStoppedShowsClipValueThen5459 =
     "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
     "automation_edits_spec)";
 
+/// @brief kRouteMadeByWrite, then a held route pad showing the depth it wrote, stopped (#5459's row, the emulator).
+constexpr std::string_view kRouteMadeByWriteThen5459 =
+    "#5425 (upstream-pr/5425 9bdd98940): the automation editor makes a route only where it writes "
+    "(AutomationEditorLayoutModControllable::createParamForWrite); a press, a selection or a release makes none, and "
+    "a route the clip lacks shows its name and depth 0 (ParamCollection::getValueToShow)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ARoutesPadsRunFromMinusFiftyToFifty, which passes on main): a pad held on a "
+    "route shows its row's depth on the screen, -50 to 50; emulator a01-cable-press (main 2516a216c against "
+    "merge/main-2516a21): the held frames match main on both images, the host's stale value being a lane no player "
+    "renders there";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
     ProbedRun{"clear_lane arrangement (stopped)", kRegionKeepsClipValueStopped},
@@ -1946,8 +1957,8 @@ constexpr std::array kProbedRuns{
     ProbedRun{"delete_gold synth (stopped)", kRegionKeepsClipValueStopped},
     ProbedRun{"cleared_lane_draws_nothing (stopped)", kClearedSnapshotRegionStopped},
     ProbedRun{"note_editor_entry_ends_a_held_pad (stopped)", kRow300RegionStopped},
-    ProbedRun{"cable_lane kit_row (stopped)", kRouteMadeByWrite},
-    ProbedRun{"cable_lane synth (stopped)", kRouteMadeByWrite},
+    ProbedRun{"cable_lane kit_row (stopped)", kRouteMadeByWriteThen5459},
+    ProbedRun{"cable_lane synth (stopped)", kRouteMadeByWriteThen5459},
     ProbedRun{"cable_lane_reentry kit_row (stopped)", kRouteMadeByWrite},
     ProbedRun{"cable_lane_reentry kit_row (playing)", kRouteMadeByWrite},
     ProbedRun{"cable_lane_reentry synth (stopped)", kRouteMadeByWrite},

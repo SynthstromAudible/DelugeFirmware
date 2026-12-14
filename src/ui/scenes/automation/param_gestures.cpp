@@ -248,7 +248,22 @@ std::optional<int32_t> AutomationScene::displayed_knob(const project::ParamAddre
 	    pad_selection_mode_ && editor != nullptr && !std::holds_alternative<std::monostate>(editor->selection);
 	// #5425's getValueToShow: at a held or selected position its automation there; at none, the value playing while
 	// the lane's clip plays its automation, else the clip value a turn edits (7b9b75b53)
-	return !held && !selected ? f->followed_knob(address) : f->shown_knob(address);
+	if (!held && !selected) {
+		return f->followed_knob(address);
+	}
+	// A press held while the song is stopped shows the lane at its column's middle, as `main` draws a pad's value from
+	// its square: the grab that moves the knobs to the press does not move a lane's value now where no player plays
+	// it (a cable's on the host).
+	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	const std::optional<services::EditPress> press = s != nullptr && held ? last_held(*s) : std::nullopt;
+	if (press && !clocks && !pad_selection_mode_ && editor != nullptr
+	    && std::holds_alternative<std::monostate>(editor->selection)) {
+		if (const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+		    lane && column_in_lane(press->x, *lane)) {
+			return f->knob_at(address, column_middle(press->x, lane->effective_length));
+		}
+	}
+	return f->shown_knob(address);
 }
 
 // ---- the screen ----
