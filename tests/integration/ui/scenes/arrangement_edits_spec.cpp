@@ -7,12 +7,14 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
@@ -21,7 +23,9 @@
 #include "cppspec.hpp"
 
 #include <algorithm>
+#include <initializer_list>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -56,6 +60,46 @@ std::optional<deluge::bridge::LaneTarget> song_volume() {
 	    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::UnpatchedGlobal,
 	                                    deluge::modulation::params::UNPATCHED_VOLUME)};
 	return deluge::bridge::lane_exact(*currentSong, volume);
+}
+
+/// @brief One node a leg gives a lane: its position, value and whether it ramps into it.
+struct NodeAt {
+	int32_t pos;
+	int32_t value;
+	bool ramp;
+};
+
+/// @brief Gives the song volume's lane @p nodes, flagged automated as a write flags it, outside any step.
+void set_nodes(const deluge::bridge::LaneTarget& lane, std::initializer_list<NodeAt> nodes) {
+	deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
+	const deluge::project::LaneFrame frame = deluge::bridge::frame_of(lane);
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
+		for (const NodeAt& node : nodes) {
+			(void)deluge::project::setNodeAtPos(frame, doc, node.pos, node.value, node.ramp);
+		}
+	}
+	lane.collection->notifyParamModifiedInSomeWay(
+	    lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
+}
+
+/// @brief @p lane's nodes, each its position, offset and whether it ramps, flattened, and its clip offset last.
+std::vector<int64_t> nodes_of(const deluge::bridge::LaneTarget& lane) {
+	const deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(lane);
+	std::vector<int64_t> out;
+	for (const deluge::project::RelativeParamNode& node : doc.nodes()) {
+		out.insert(out.end(), {node.pos, node.offset(), node.interpolated() ? 1 : 0});
+	}
+	out.push_back(doc.clip_offset);
+	return out;
+}
+
+bool undo() {
+	return actionLogger.revert(BEFORE, false, false);
+}
+
+bool redo() {
+	return actionLogger.revert(AFTER, false, false);
 }
 
 } // namespace
@@ -274,6 +318,73 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		const auto back = ar::instances(0);
 		expect(back.size()).to_equal(before.size());
 		expect(std::to_underlying(back[1].id)).to_equal(std::to_underlying(before[1].id));
+	});
+	it("inserting arranger time undoes the song's lanes exactly", _ {
+		ArrangerRig rig;
+		const std::optional<deluge::bridge::LaneTarget> lane = song_volume();
+		expect(lane.has_value()).to_equal(true);
+		if (!lane) {
+			return;
+		}
+		set_nodes(*lane, {{0, 0, false}, {4 * ar::bar(), 1 << 28, true}, {6 * ar::bar(), 1 << 26, false},
+		                  {10 * ar::bar(), 3 << 27, true}});
+		const std::vector<int64_t> before = nodes_of(*lane);
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(3 * ar::bar(), ar::bar())))
+		    .to_equal(-1);
+		const std::vector<int64_t> after = nodes_of(*lane);
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(nodes_of(*lane)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(nodes_of(*lane)).to_equal(after);
+	});
+
+	it("deleting arranger time over ramps and holds undoes exactly", _ {
+		ArrangerRig rig;
+		const std::optional<deluge::bridge::LaneTarget> lane = song_volume();
+		expect(lane.has_value()).to_equal(true);
+		if (!lane) {
+			return;
+		}
+		set_nodes(*lane, {{0, 0, false}, {4 * ar::bar(), 1 << 28, true}, {6 * ar::bar(), 1 << 26, false},
+		                  {10 * ar::bar(), 3 << 27, true}});
+		const std::vector<int64_t> before = nodes_of(*lane);
+		// Through the ramp to the node at its far edge, then through the ramp short of it
+		for (const int32_t bars : {2, 1}) {
+			expect(refusal_of(
+			           deluge::gui::shell_host::arrangement_edits().shift_time(2 * ar::bar(), -bars * ar::bar())))
+			    .to_equal(-1);
+			const std::vector<int64_t> after = nodes_of(*lane);
+			expect(after).not_().to_equal(before);
+			expect(undo()).to_equal(true);
+			expect(nodes_of(*lane)).to_equal(before);
+			expect(redo()).to_equal(true);
+			expect(nodes_of(*lane)).to_equal(after);
+			expect(undo()).to_equal(true);
+		}
+	});
+
+	it("refuses the undo of an arranger time edit whose song lane changed behind its record, and leaves the lane", _ {
+		ArrangerRig rig;
+		const std::optional<deluge::bridge::LaneTarget> lane = song_volume();
+		expect(lane.has_value()).to_equal(true);
+		if (!lane) {
+			return;
+		}
+		set_nodes(*lane, {{0, 0, false}, {4 * ar::bar(), 1 << 28, true}});
+		for (const int32_t amount : {ar::bar(), -ar::bar()}) {
+			expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(2 * ar::bar(), amount)))
+			    .to_equal(-1);
+			{
+				// A write the history holds no record of, as a slip would make it
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				std::ignore = deluge::bridge::doc_of(*lane)->write_nodes().insertSorted(amount > 0 ? 7 : 9);
+			}
+			const std::vector<int64_t> changed = nodes_of(*lane);
+			expect(undo()).to_equal(false);
+			expect(nodes_of(*lane)).to_equal(changed);
+			actionLogger.deleteAllLogs();
+		}
 	});
 });
 // clang-format on

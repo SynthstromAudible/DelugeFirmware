@@ -328,57 +328,6 @@ void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection
 	}
 }
 
-/// this is used in arranger view to insert time between automation nodes (shift = <>)
-void ParamSet::insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	params[p].insertTime(*docForParam(p), pos, lengthToInsert);
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(summary.whichParamsAreAutomated);
-
-	deluge::project::remove_inserted_time(*docForParam(p), pos, length);
-
-	FOR_EACH_PARAM_END
-}
-
-/// this is used in arranger view to delete time between automation nodes (shift + <>)
-void ParamSet::deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, &params[p]);
-	params[p].deleteTime(startPos, lengthToDelete, modelStackWithAutoParam);
-	if (!params[p].isAutomated(*docForParam(p))) {
-		paramHasNoAutomationNow(modelStack->summary, p);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	backUpParamToAction(p, action, modelStack);
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack) {
-	AutoParam* param = &params[p];
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-	action->recordParamChangeIfNotAlreadySnapshotted(modelStackWithAutoParam, false);
-}
-
 AutoParam* ParamSet::findAutoParam(int32_t paramId) {
 	// An ID meant for another kind of collection (or a stale one) mustn't index past params - return "no param"
 	return paramId >= 0 && paramId < numParams_ ? &params[paramId] : nullptr;

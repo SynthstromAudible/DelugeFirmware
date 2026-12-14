@@ -148,11 +148,6 @@ public:
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) final;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	void deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p);
-	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
-	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
-	/// Undo insertTime(): the nodes after the gap move back, adding none (project::remove_inserted_time()).
-	void removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length);
-	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
 
 	int32_t getNumParams() { return numParams_; }
 
@@ -160,9 +155,6 @@ public:
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 
 	uint8_t topUintToRepParams;
-
-private:
-	void backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack);
 };
 
 /// @brief Sets each of @p paramIds in @p set to its default in @p kind's plugin table, in the order given.

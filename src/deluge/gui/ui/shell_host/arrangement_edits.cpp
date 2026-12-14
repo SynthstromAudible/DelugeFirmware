@@ -16,11 +16,11 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_arranger_params_time_inserted.h"
 #include "model/edits/clear_song_automation.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/shift_song_time.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -87,31 +87,9 @@ constexpr edits::StepOpening kHeldInstanceStep{.type = ActionType::CLIP_INSTANCE
 /// @brief The song's automation shifted with time inserted (@p amount > 0) or deleted at @p from, its undo in
 ///        @p action (null: none).
 void shift_song_automation(int32_t from, int32_t amount, Action* action) {
-	ParamCollectionSummary* summary = currentSong->paramManager.getUnpatchedParamSetSummary();
-	auto* params = static_cast<UnpatchedParamSet*>(summary->paramCollection);
-
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithParamCollection* stack =
-	    currentSong->setupModelStackWithSongAsTimelineCounter(memory)->addParamCollection(params, summary);
-
-	if (amount >= 0) {
-		// No action (it couldn't be allocated) means nothing to hang the consequence on: the insert isn't undoable then
-		void* memory_for =
-		    action != nullptr ? memory::alloc_sdram(sizeof(ConsequenceArrangerParamsTimeInserted)) : nullptr;
-		if (memory_for != nullptr) {
-			action->addConsequence(new (memory_for) ConsequenceArrangerParamsTimeInserted(from, amount));
-		}
-		else if (action != nullptr) {
-			actionLogger.note_record_failed();
-		}
-		params->insertTime(stack, from, amount);
-	}
-	else {
-		if (action != nullptr) {
-			params->backUpAllAutomatedParamsToAction(action, stack);
-		}
-		params->deleteTime(stack, from, -amount);
-	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::ShiftSongTime edit{from, amount};
+	(void)edits::apply(ctx, edit, action);
 }
 
 /// @brief Every track's instances moved by @p amount from @p from, as one run each; deleting time first removes the
