@@ -216,6 +216,7 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CABLES; }
 	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
 	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
+	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
 
 	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
 	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);

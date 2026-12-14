@@ -701,8 +701,13 @@ void forEachCollection(ParamManager& manager, Fn&& fn) {
 } // namespace
 
 void markLanesChanged(::Song& song, const project::OwnerKey& owner) {
-	if (ParamManager* manager = playedManager(song, owner)) {
-		forEachCollection(*manager, [](ParamCollection& collection) { markLanesChanged(collection); });
+	ParamManager* manager = playedManager(song, owner);
+	if (manager == nullptr) {
+		return;
+	}
+	for (ParamCollectionSummary* summary = manager->summaries; summary->paramCollection != nullptr; summary++) {
+		summary->paramCollection->refreshAutomationFlags(*summary);
+		markLanesChanged(*summary->paramCollection);
 	}
 }
 

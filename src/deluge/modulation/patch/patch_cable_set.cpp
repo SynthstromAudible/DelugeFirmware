@@ -1295,6 +1295,15 @@ void PatchCableSet::forEachStoredLane(
 	}
 }
 
+void PatchCableSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
+	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
+	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+		if (patchCables[c].param.isAutomated(*docForParam(c))) {
+			flagCable(summary.whichParamsAreAutomated, c);
+		}
+	}
+}
+
 void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore,
                                         bool automatedNow) {
 	if (automatedBefore == automatedNow) {

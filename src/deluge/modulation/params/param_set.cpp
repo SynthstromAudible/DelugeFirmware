@@ -118,6 +118,18 @@ deluge::project::DocParamSet* ParamSet::domStore() {
 	return domStoreRef_;
 }
 
+void ParamSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
+	for (int32_t p = 0; p < getNumParams(); p++) {
+		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
+		if (lane != nullptr && params[p].isAutomated(*lane)) {
+			paramHasAutomationNow(&summary, p);
+		}
+		else {
+			paramHasNoAutomationNow(&summary, p);
+		}
+	}
+}
+
 void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 	for (int32_t p = 0; p < getNumParams(); p++) {
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);

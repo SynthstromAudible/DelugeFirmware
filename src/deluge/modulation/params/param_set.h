@@ -144,6 +144,7 @@ public:
 	                                     ModelStackWithParamCollection* modelStack) final;
 	void paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p);
+	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
 
 	void shiftParamValues(int32_t p, int32_t offset);
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) final;

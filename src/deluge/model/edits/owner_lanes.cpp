@@ -206,6 +206,8 @@ void mark_lanes_changed(::Song& song, const project::OwnerKey& owner) {
 	}
 	if (::NoteRow* row = melodic_row(song, owner.owner);
 	    row != nullptr && row->paramManager.getExpressionParamSet() != nullptr) {
+		row->paramManager.getExpressionParamSet()->refreshAutomationFlags(
+		    *row->paramManager.getExpressionParamSetSummary());
 		modulation::markLanesChanged(*row->paramManager.getExpressionParamSet());
 	}
 }

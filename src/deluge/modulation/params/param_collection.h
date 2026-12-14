@@ -116,6 +116,9 @@ public:
 
 	/// @brief Empty every owned automation node vector (for a "copy structure, drop automation" clone). Default: no-op.
 	virtual void stripAutomation() {}
+	/// @brief Which of its lanes @p summary flags automated, found again from the lanes: after an edit that wrote
+	///        their nodes directly (a lane record replayed). A set that flags nothing by lane keeps its flags.
+	virtual void refreshAutomationFlags(ParamCollectionSummary& /*summary*/) {}
 	/// @brief Reverse every owned param's automation in place (flatten-reversing on clone). Default: no-op.
 	/// @param reverseDirectionWithLength The loop length to reverse within.
 	virtual void flattenReverseAutomation(int32_t reverseDirectionWithLength) {}

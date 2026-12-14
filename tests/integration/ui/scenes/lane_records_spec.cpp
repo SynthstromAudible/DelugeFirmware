@@ -24,6 +24,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -192,6 +193,17 @@ std::size_t kit_shortening_bytes(int late, int early) {
 	actionLogger.deleteAllLogs();
 	spec::make_current(nullptr);
 	return bytes;
+}
+
+/// Whether the engine's set flags the lane at @p address automated (its bulk passes visit only flagged lanes).
+bool flagged(Song& song, const project::ParamAddress& address) {
+	const std::optional<deluge::bridge::LaneTarget> lane =
+	    deluge::players::AddressIndex::instance().lane(song, address);
+	if (!lane || lane->summary == nullptr) {
+		return false;
+	}
+	const int32_t p = lane->param_id;
+	return ((lane->summary->whichParamsAreAutomated[p >> 5] >> (p & 31)) & 1U) != 0;
 }
 
 /// The song played for @p ms milliseconds: each millisecond's due ticks, then a render block.
@@ -462,6 +474,28 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(late).not_().to_equal(std::size_t{0});
 		expect(late_and_early).to_equal(late);
 		expect(fewer).not_().to_equal(late);
+	});
+	it("flags a cleared lane automated again when its clear is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen automated = seen(*f.song, lanes[0]);
+		if (automated.nodes.size() >= 2) {
+			// Its params' lanes (the cable's flags go by cable, not by param)
+			const std::vector<project::ParamAddress> params{lanes[0], lanes[1], lanes[2]};
+			expect(set_clip_length(f, static_cast<uint32_t>(automated.nodes[1].pos))).to_equal(Error::NONE);
+			for (const project::ParamAddress& lane : params) {
+				expect(flagged(*f.song, lane)).to_equal(false);
+			}
+			expect(undo()).to_equal(true);
+			for (const project::ParamAddress& lane : params) {
+				expect(flagged(*f.song, lane)).to_equal(true);
+			}
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
 	});
 });
 // clang-format on

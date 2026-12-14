@@ -64,7 +64,8 @@ struct LanePlay {
 /// @brief Ends the take of every set of @p owner the engine plays, before an edit of its lanes all at once.
 void end_takes(::Song& song, const project::OwnerKey& owner);
 
-/// @brief Marks every set of @p owner the engine plays changed, after an edit of its lanes.
+/// @brief Marks every set of @p owner the engine plays changed, its automated flags found again, after an edit of its
+///        lanes.
 void mark_lanes_changed(::Song& song, const project::OwnerKey& owner);
 
 } // namespace deluge::edits
