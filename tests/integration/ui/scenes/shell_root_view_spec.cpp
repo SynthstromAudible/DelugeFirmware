@@ -1012,6 +1012,23 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 	using deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind;
 	using deluge::gui::ui::note_edit::auditioned_count;
 
+	it("reassesses the held auditions as playback begins and as it ends", _ {
+		Guard guard;
+		ClipHostGuard host;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_instrument_clip_root(r)).to_equal(true);
+		audition_pad(2, true);
+		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		// A row that stopped sounding under a held pad sounds again at each edge
+		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		clip_root().notifyPlaybackBegun();
+		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		deluge::gui::ui::note_edit::set_row_velocity(2, std::nullopt);
+		clip_root().playbackEnded();
+		expect(deluge::gui::ui::note_edit::row_velocity(2).has_value()).to_equal(true);
+		audition_pad(2, false);
+	});
+
 	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
 		Guard guard;
 		ClipHostGuard host;

@@ -46,7 +46,8 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::TempoEncoder,
 	    deluge::gui::ui::root_hook::ButtonTaken, deluge::gui::ui::root_hook::ModEncoderClaimed,
 	    deluge::gui::ui::root_hook::ModEncoderTurned, deluge::gui::ui::root_hook::ModEncoderPushed,
-	    deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken>;
+	    deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken,
+	    deluge::gui::ui::root_hook::PlaybackChanged>;
 	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
 	///        automation view.
 	static void opening();
@@ -63,6 +64,9 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	///        while the view is current, or one handed down during a drum randomize's walk; an import's browser over
 	///        the view keeps its own.
 	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
+	/// @brief Playback began or ended: every audition reassessed, as `main`'s view does in both, so a note held
+	///        through the change is edit-auditioned again.
+	static void playback_changed();
 	/// @brief The tempo press over an audition is the scene's quantize-all hint: the tempo's own popup does not show.
 	static bool button_taken(deluge::hid::Button b, bool on);
 	/// @brief A gold knob's turn while a kit's MIDI or gate drum auditions: the drum's own channel or note turns, and

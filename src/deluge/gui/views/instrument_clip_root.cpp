@@ -151,6 +151,10 @@ bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*
 	       && (getCurrentUI() == &instrumentClipRootView() || deluge::gui::randomizeDrums.inFlight());
 }
 
+void InstrumentClipRootHooks::playback_changed() {
+	deluge::gui::shell_host::auditions().reassess_all(deluge::gui::shell_host::current_audition_clip());
+}
+
 bool InstrumentClipRootHooks::affect_entire() {
 	const InstrumentClip* const clip = getCurrentInstrumentClip();
 	return clip != nullptr && clip->affectEntire;

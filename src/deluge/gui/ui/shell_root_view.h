@@ -84,6 +84,7 @@ struct PadTaken;
 struct FocusRegained;
 struct TempoEncoder;
 struct ButtonTaken;
+struct PlaybackChanged;
 } // namespace root_hook
 
 /// @brief A hooks type's list of the hooks it provides (`root_hook` names).
@@ -129,6 +130,8 @@ struct RootHookList {};
 /// * `static bool button_taken(deluge::hid::Button b, bool on)` (`root_hook::ButtonTaken`) -- a button the scene takes
 ///   whole while the view is the current UI, so legacy's tail after the view (`Buttons::buttonAction`'s own arms) does
 ///   not run; asked after the press is fed to the shell. Else none.
+/// * `static void playback_changed()` (`root_hook::PlaybackChanged`) -- the view's half of playback beginning or
+///   ending (`notifyPlaybackBegun`, `playbackEnded`), whether or not it is the current UI. Else nothing.
 ///
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
@@ -196,6 +199,10 @@ template <typename H>
 concept HasButtonTaken = requires(deluge::hid::Button b, bool on) {
 	{ H::button_taken(b, on) } -> std::same_as<bool>;
 };
+template <typename H>
+concept HasPlaybackChanged = requires {
+	{ H::playback_changed() } -> std::same_as<void>;
+};
 
 /// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
 template <typename Hook, typename H>
@@ -226,6 +233,8 @@ template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::TempoEncoder, H> = HasTempoEncoder<H>;
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::ButtonTaken, H> = HasButtonTaken<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::PlaybackChanged, H> = HasPlaybackChanged<H>;
 
 /// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
 template <typename Hook, typename H>
@@ -256,6 +265,8 @@ template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::TempoEncoder, H> = requires { &H::tempo_encoder; };
 template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::ButtonTaken, H> = requires { &H::button_taken; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::PlaybackChanged, H> = requires { &H::playback_changed; };
 
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
@@ -282,7 +293,7 @@ using AllRootHooks =
     RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
                  root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
                  root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained,
-                 root_hook::TempoEncoder, root_hook::ButtonTaken>;
+                 root_hook::TempoEncoder, root_hook::ButtonTaken, root_hook::PlaybackChanged>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
@@ -732,9 +743,17 @@ public:
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
 	/// @{
+	void notifyPlaybackBegun() override {
+		if constexpr (HasPlaybackChanged<Hooks>) {
+			Hooks::playback_changed();
+		}
+	}
 	void playbackEnded() override {
 		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
 			scene().playback_ended(current());
+		}
+		if constexpr (HasPlaybackChanged<Hooks>) {
+			Hooks::playback_changed();
 		}
 		ShellRuntime::armTickSoon();
 	}
