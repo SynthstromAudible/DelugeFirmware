@@ -278,6 +278,23 @@ public:
 		return out;
 	}
 
+	[[nodiscard]] bind::NoteStarts note_starts(project::NoteRowAddress address, uint32_t from,
+	                                           uint32_t length) const override {
+		bind::NoteStarts out;
+		::NoteRow* row = currentSong != nullptr ? bridge::row_at(*currentSong, address) : nullptr;
+		if (row == nullptr) {
+			return out;
+		}
+		for (int32_t i = row->notes.firstAtOrAfter(static_cast<int32_t>(from));; ++i) {
+			const Note* note = row->notes.tryGet(i);
+			if (note == nullptr || static_cast<uint32_t>(note->pos) - from >= length
+			    || !out.push_back(static_cast<uint32_t>(note->pos))) {
+				break;
+			}
+		}
+		return out;
+	}
+
 	[[nodiscard]] std::optional<int32_t> row_live_pos(project::NoteRowAddress address) const override {
 		if (currentSong == nullptr || !playbackHandler.isEitherClockActive()) {
 			return std::nullopt;

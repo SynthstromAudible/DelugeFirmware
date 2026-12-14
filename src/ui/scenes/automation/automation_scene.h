@@ -22,6 +22,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
@@ -494,7 +495,7 @@ private:
 	///        draw as the editor's (`main` keeps the blink through the fold).
 	[[nodiscard]] bool in_note_editor() const { return mode() == Mode::Note; }
 	/// @brief The note editor's selected row blinking on its audition pad: on at once when the editor opens or its row
-	///        changes, then flipping every `kRowBlinkMs`; stopped outside the editor.
+	///        changes, then flipping every `services::kRowBlinkMs`; stopped outside the editor.
 	void blink_selected_row(widgets::grid::GridFrame& frame);
 	/// @brief The instrument clip's sidebar: its rows' mute and audition pads; black for an audio clip.
 	[[nodiscard]] views::grid::ClipSidebar present_clip_sidebar() const;
@@ -526,13 +527,9 @@ private:
 	widgets::grid::Slides slides_;
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
-	/// The note editor's selected row's blink: when it last flashed on or off, and whether it is on.
-	struct RowBlink {
-		uint32_t since_ms = 0;
-		bool on = false;
-	};
-	/// None while the row does not blink: the next note editor frame starts it, on.
-	std::optional<RowBlink> row_blink_;
+	/// The note editor's selected row's blink (legacy's `NOTE_ROW_BLINK` timer): stopped while the row does not blink,
+	/// the next note editor frame starting it, on.
+	services::RowBlink row_blink_{services::kRowBlinkMs};
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;

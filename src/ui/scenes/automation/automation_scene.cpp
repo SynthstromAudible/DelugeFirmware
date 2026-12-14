@@ -118,7 +118,7 @@ void AutomationScene::reset() {
 	restart_blink();
 	stop_toggle_blinks();
 	interpolation_blink_off_ = false;
-	row_blink_.reset();
+	row_blink_.stop();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
 	probability_popup_until_ms_.reset();
@@ -170,7 +170,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	                                        project::device_path::kAutomationInterpolate);
 	pad_selection_mode_ = false;
 	editor_ = Overview{};
-	row_blink_.reset();
+	row_blink_.stop();
 	restart_blink();
 	stop_toggle_blinks();
 	seen_drum_.reset();
@@ -195,7 +195,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 			ports_->automation_selection->select_note_velocity(
 			    context_.owner, entry.velocity_shortcut.value_or(bind::kVelocityShortcut));
 			editor_ = NoteEditor{};
-			row_blink_.reset();
+			row_blink_.stop();
 		}
 		break;
 	}
@@ -225,7 +225,7 @@ void AutomationScene::refresh() {
 	    || (was_param != nullptr && param != nullptr && was_param->address != param->address)) {
 		restart_blink();
 		if (mode() == Mode::Note) {
-			row_blink_.reset();
+			row_blink_.stop();
 		}
 	}
 	// A melodic clip's note editor edits the row its selected pad row shows: a scroll made under it (an undo putting
@@ -511,7 +511,7 @@ void AutomationScene::on_resume() {
 	// Back over the view, as `main`'s focus coming back (`focusRegained` → `blinkShortcuts`, every blink flag cleared
 	// first): the selected param's shortcut blinks afresh, the note editor's row blinks afresh, on, the toggles'
 	// shortcuts flash at once, and the mod LEDs are set again.
-	row_blink_.reset();
+	row_blink_.stop();
 	restart_blink();
 	stop_toggle_blinks();
 	blink_shortcuts();

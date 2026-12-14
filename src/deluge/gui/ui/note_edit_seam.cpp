@@ -221,9 +221,9 @@ void horizontal_released() {
 	session().horizontal_released(now_ms());
 }
 
-bool horizontal_quiet_for(uint32_t ms) {
+bool horizontal_quiet_for(uint32_t ms, uint32_t now_ms) {
 	const std::optional<uint32_t> released = session().horizontal_released_ms();
-	return !released.has_value() || now_ms() - *released >= ms;
+	return !released.has_value() || now_ms - *released >= ms;
 }
 
 void audition_press(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,

@@ -55,6 +55,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote),
 		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
 		                          && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
+		    .default_root = !kit && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
 		    .mute_learn_held = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr

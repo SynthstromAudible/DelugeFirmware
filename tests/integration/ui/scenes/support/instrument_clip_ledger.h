@@ -277,8 +277,9 @@ inline std::vector<LedgerCase> cases() {
 	    Steps{}.tap(ButtonId::Scale).wait(200).chord({ButtonId::Learn}, ButtonId::Scale).wait(200));
 	add(out, "scale_held_audition_root", K::SYNTH, 7,
 	    Steps{}.hold(ButtonId::Scale).pad(kAudition, s.r2).release(ButtonId::Scale).wait(200));
-	add(out, "scale_held_flashes_root", K::SYNTH, 7,
-	    Steps{}.hold(ButtonId::Scale).wait(300).wait(300).release(ButtonId::Scale));
+	// One frame inside the flash's first period: the harness never fires legacy's flash timer, which the scene runs
+	// (its flips are `timer_root_flash`'s); the release still comes after the hold time
+	add(out, "scale_held_flashes_root", K::SYNTH, 7, Steps{}.hold(ButtonId::Scale).wait(100).release(ButtonId::Scale));
 
 	// Row 9: navigation, quantize, clipboard.
 	add(out, "scroll_and_zoom", K::SYNTH, 9,
@@ -631,6 +632,31 @@ struct TimerCase {
 	int32_t fires;
 	diff::Case c;
 };
+
+/// @brief How often @p timer fires in `main`: the remembered note's pulse steps every 50 ms, the row blinks every
+///        `NOTE_ROW_BLINK` period and the root flashes every `kFlashTime`.
+[[nodiscard]] constexpr uint16_t timer_period_ms(Timer timer) {
+	switch (timer) {
+	case Timer::NotePulse:
+		return 50;
+	case Timer::RowBlink:
+		return 180;
+	case Timer::RootFlash:
+		return 110;
+	}
+	return 0;
+}
+
+/// @brief @p tc as a case a scene's clock runs: its steps, then a step pressing nothing for each firing, its frame read
+///        a timer's period after the frame before it.
+[[nodiscard]] inline diff::Case timer_run(const TimerCase& tc) {
+	diff::Case out = tc.c;
+	for (int32_t i = 0; i < tc.fires; ++i) {
+		out.steps.push_back(
+		    diff::Step::turn(ne::kIdle, 0).then_wait(static_cast<uint16_t>(timer_period_ms(tc.timer) - 1)));
+	}
+	return out;
+}
 
 /// @brief Every timer case, stopped: the note editor's remembered note pulsing, the note-row editor's row blinking,
 ///        SCALE held flashing the default root note.

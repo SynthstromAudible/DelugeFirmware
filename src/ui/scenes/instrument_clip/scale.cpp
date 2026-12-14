@@ -159,7 +159,9 @@ void InstrumentClipScene::scale_press(project::ClipAddress clip, bool in_scale, 
 	if (in_scale && ports_->clip_screen != nullptr) {
 		ports_->clip_screen->show_key();
 	}
-	(void)scale.hold_scale_button(clip);
+	if (scale.hold_scale_button(clip)) {
+		root_flash_.start(ctx.now_ms);
+	}
 }
 
 bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
@@ -176,6 +178,7 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 	state_.scale_pressed_ms.reset();
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	scale.release_scale_button();
+	root_flash_.stop();
 	if (screen->scale_mode) {
 		services::show_scale_outcome(scale.root_from_row(clip, y), ports_->clip_screen);
 		return true;
@@ -192,6 +195,7 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 void InstrumentClipScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	scale.release_scale_button();
+	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(state_.scale_pressed_ms, std::nullopt);
 	if (!pressed.has_value() || ctx.now_ms - *pressed >= hold_ms) {

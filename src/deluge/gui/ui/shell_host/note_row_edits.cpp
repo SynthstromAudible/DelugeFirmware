@@ -367,10 +367,10 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 
 class HostNoteRowEdits final : public bind::NoteRowEdits {
 public:
-	void change_length(project::RowAddress row, int32_t offset) override {
+	void change_length(project::RowAddress row, int32_t offset, uint32_t now_ms) override {
 		// A turn soon after a rotation's release is taken for that rotation; later, it sets the length
 		if (note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
-			if (!note_edit::horizontal_quiet_for(kRowLengthAfterRotateMs)) {
+			if (!note_edit::horizontal_quiet_for(kRowLengthAfterRotateMs, now_ms)) {
 				return;
 			}
 			note_edit::unblock_turns(note_edit::Axis::HORIZONTAL);
@@ -613,7 +613,7 @@ bind::NoteRowEdits& note_row_edits() {
 }
 
 void change_note_row_length(project::RowAddress row, int32_t offset) {
-	note_row_edits().change_length(row, offset);
+	note_row_edits().change_length(row, offset, note_edit::now_ms());
 }
 
 void rotate_note_row(project::RowAddress row, int32_t offset) {

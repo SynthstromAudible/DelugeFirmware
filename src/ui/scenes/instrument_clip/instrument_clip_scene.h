@@ -15,11 +15,13 @@
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/quantize_gesture.h"
+#include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
@@ -226,6 +228,19 @@ private:
 	void blink_selected_row();
 	/// @brief Every edit press ended without deleting, as a scale change or a closing note editor ends them.
 	void end_all_presses();
+	/// @return Whether the remembered notes pulse: the note editor is open with nothing held and a note remembered.
+	[[nodiscard]] bool pulsing() const;
+	/// @brief The pulse one step on, at @p now_ms, turning at either end.
+	void pulse_step(uint32_t now_ms);
+	/// @brief The pulse, blink and flash brought to the frame's clock, a repaint asked for at the soonest next change.
+	void advance_timers(widgets::grid::GridFrame& frame);
+	/// @brief Over the main pads @p main the grid @p grid drew, under the note editor: the held presses as their rows'
+	///        blur colour, or with none held the remembered notes' squares blended toward it by the pulse.
+	void draw_note_pulse(widgets::grid::GridFrame& main, const views::grid::NoteGrid& grid) const;
+	/// @brief One remembered note's squares on pad row @p y pulsed toward @p row_colour's blur, each square once
+	///        (@p pulsed holds the row's squares drawn already).
+	void pulse_remembered(widgets::grid::GridFrame& main, const services::EditPress& remembered, uint8_t y,
+	                      RGB row_colour, uint32_t& pulsed) const;
 	/// @}
 	/// @brief X pressed or released: legacy's clip view arms, then the timeline's X mode.
 	void x_button(bool on, const shell::UiContext& ctx);
@@ -256,8 +271,8 @@ private:
 	[[nodiscard]] std::optional<project::RowAddress> auditioned_row() const;
 	/// @return Whether the turn or button was the auditioned row's.
 	bool audition_horizontal(int8_t offset, const shell::UiContext& ctx);
-	/// @brief @p row's length changed by @p offset, the screen following the song's view to its end.
-	void change_row_length(const project::RowAddress& row, int8_t offset);
+	/// @brief @p row's length changed by @p offset at @p now_ms, the screen following the song's view to its end.
+	void change_row_length(const project::RowAddress& row, int8_t offset, uint32_t now_ms);
 	bool audition_vertical(int8_t offset, const shell::UiContext& ctx);
 	bool audition_select(int8_t offset, const shell::UiContext& ctx);
 	bool audition_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
@@ -380,6 +395,18 @@ private:
 	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
 	/// ms: the last tick's clock, which `next_timer` measures from.
 	uint32_t now_ms_ = 0;
+	/// The note editor's remembered notes pulsing (legacy's `SELECTED_NOTE_PULSE` timer): how far each square has
+	/// blended toward its row's blur colour, out of 65536, and which way it is going.
+	struct NotePulse {
+		int32_t progress = 1;
+		bool rising = true;
+		std::optional<uint32_t> since_ms; ///< the last step; none while it does not pulse
+	};
+	NotePulse pulse_{};
+	/// The note-row editor's selected row blinking (legacy's `NOTE_ROW_BLINK` timer).
+	services::RowBlink row_blink_{services::kRowBlinkMs};
+	/// SCALE held: the default root note's flash (legacy's `DEFAULT_ROOT_NOTE` timer).
+	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	widgets::core::ScrollText name_scroll_{};
 	widgets::core::ScrollText info_scroll_{};
 };

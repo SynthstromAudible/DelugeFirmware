@@ -706,7 +706,7 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 	// A row auditioned with no pad held: the row's length, as the clip view's turn under an audition.
 	if (!pressed && !x_holding_ && s != nullptr && s->auditioning() && ports_->note_row_edits != nullptr) {
 		if (const std::optional<services::SelectedRow> selected = selected_row()) {
-			ports_->note_row_edits->change_length(selected->row, offset);
+			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
 		}
 		return r;
 	}

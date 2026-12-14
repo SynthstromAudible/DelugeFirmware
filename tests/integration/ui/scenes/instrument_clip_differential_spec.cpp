@@ -112,6 +112,43 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 		});
 	});
 
+	it("pulses, blinks and flashes as legacy's frozen timer frames do, on the scene's own shell", _ {
+		const QuantizeSettingGuard quantize;
+		ic::RunPopups popups;
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ic::SceneSide scene{rig, popups};
+		scene.keep_pads_under_ui();
+		for (const TimerCase& tc : timer_cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(diff::frozen_file_name(tc.name));
+			expect(frames.has_value()).to_be_true(tc.name + " is frozen");
+			if (!frames) {
+				continue;
+			}
+			ic::configure(rig, tc.song, false);
+			diff::FrozenSide legacy{*frames};
+			const diff::Case c = timer_run(tc);
+			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{}, tc.name);
+		}
+	});
+
+	it("pulses, blinks and flashes as legacy's frozen timer frames do, through the root view on the firmware's shell", _ {
+		const QuantizeSettingGuard quantize;
+		ic::RunPopups popups;
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ic::ShimSide shim{rig, popups};
+		shim.keep_pads_under_ui();
+		for (const TimerCase& tc : timer_cases()) {
+			const std::optional<std::vector<diff::Frame>> frames = frozen(diff::frozen_file_name(tc.name));
+			if (!frames) {
+				continue; // reported by the example before
+			}
+			ic::configure(rig, tc.song, false);
+			diff::FrozenSide legacy{*frames};
+			const diff::Case c = timer_run(tc);
+			expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{}, tc.name);
+		}
+	});
+
 	it("agrees with legacy's frozen frames on every case through the root view on the firmware's shell", _ {
 		const QuantizeSettingGuard quantize;
 		ic::RunPopups popups;

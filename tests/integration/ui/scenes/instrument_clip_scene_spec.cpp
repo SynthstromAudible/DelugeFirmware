@@ -54,6 +54,7 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 	                                                                          const bind::SquareEdges&) const override {
 		return {};
 	}
+	[[nodiscard]] bind::NoteStarts note_starts(NoteRowAddress, uint32_t, uint32_t) const override { return {}; }
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
 	[[nodiscard]] bind::RowIndices clip_rows(ClipAddress, bind::RowSpan) const override { return {}; }
@@ -148,6 +149,7 @@ struct OneRowClip final : bind::ClipRowFacts {
 		}
 		return out;
 	}
+	[[nodiscard]] bind::NoteStarts note_starts(NoteRowAddress, uint32_t, uint32_t) const override { return {}; }
 	[[nodiscard]] std::optional<int32_t> row_live_pos(NoteRowAddress) const override { return std::nullopt; }
 	[[nodiscard]] bind::OffScreenRows off_screen_rows(ClipAddress) const override { return {}; }
 	[[nodiscard]] bind::RowIndices clip_rows(ClipAddress, bind::RowSpan) const override { return {}; }

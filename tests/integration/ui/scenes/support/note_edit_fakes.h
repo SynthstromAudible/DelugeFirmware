@@ -173,7 +173,7 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
 
-	void change_length(project::RowAddress row, int32_t offset) override {
+	void change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
 	}
 	void rotate(project::RowAddress row, int32_t offset) override {

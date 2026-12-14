@@ -35,6 +35,9 @@ void InstrumentClipScene::reset() {
 	state_ = {};
 	quantize_.reset();
 	slides_.finish();
+	pulse_ = {};
+	row_blink_.stop();
+	root_flash_.stop();
 }
 
 void InstrumentClipScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
@@ -348,6 +351,7 @@ void InstrumentClipScene::compute_tick_square() {
 void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 	// `graphicsRoutine` before the render, as the main loop runs it.
 	compute_tick_square();
+	advance_timers(frame);
 	if (state_.collapse.active) {
 		if (!state_.moved_rows_drawn) {
 			draw_moved_rows(frame);
@@ -366,7 +370,10 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 	const views::grid::NoteGrid grid = present_grid(cells_);
 	// A scroll or zoom slides from the pads as they last settled to the new view, as `PadLEDs` slides them
 	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = kMainColumns, .h = kRows};
-	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::note_grid(main, grid); };
+	const auto paint = [&](widgets::grid::GridFrame& main) {
+		views::grid::note_grid(main, grid);
+		draw_note_pulse(main, grid);
+	};
 	if (!slides_.step(frame, main_rect, paint)) {
 		slides_.settle(frame, main_rect, paint);
 	}

@@ -147,6 +147,12 @@ struct OffScreenRows {
 	bool operator==(const OffScreenRows&) const = default;
 };
 
+/// The most note starts one `ClipRowFacts::note_starts` read answers.
+inline constexpr size_t kMaxNoteStarts = 32;
+
+/// @brief Notes' starts on one row, in ticks, in order.
+using NoteStarts = base::FixedVector<uint32_t, kMaxNoteStarts>;
+
 /// @brief What an instrument clip's rows show, answered by the host; every read is by address and changes nothing.
 class ClipRowFacts {
 public:
@@ -160,6 +166,10 @@ public:
 	/// @brief @p row's squares between @p edges, as a press reads them; all empty for no such row.
 	[[nodiscard]] virtual std::array<SquareFact, kClipRowColumns> squares(project::NoteRowAddress row,
 	                                                                      const SquareEdges& edges) const = 0;
+	/// @brief The starts of @p row's notes from @p from to before @p from + @p length, the first `kMaxNoteStarts` of
+	/// them:
+	///        a remembered note's, or the notes in a remembered square; none for no such row.
+	[[nodiscard]] virtual NoteStarts note_starts(project::NoteRowAddress row, uint32_t from, uint32_t length) const = 0;
 	/// @brief @p row's own play position, in ticks, while it plays at a position of its own (its own loop or
 	///        direction); none otherwise, when the clip's position stands for it, or stopped.
 	[[nodiscard]] virtual std::optional<int32_t> row_live_pos(project::NoteRowAddress row) const = 0;

@@ -198,7 +198,7 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		// Another row or drum under the pad: the screen draws again, with the default velocity, and the row's blink
 		// starts again, on.
 		editor->shown.reset();
-		row_blink_.reset();
+		row_blink_.stop();
 	}
 	if (!notes && result.drum_changed && !affect_entire) {
 		// Another drum selected from the overview or the param editor: back to the overview over its row, as `main`'s
@@ -244,7 +244,7 @@ Result AutomationScene::enter_note_editor() {
 	// the knobs' own params, not the lane's.
 	pad_selection_mode_ = false;
 	editor_ = NoteEditor{};
-	row_blink_.reset();
+	row_blink_.stop();
 	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
 	s->take(services::NoteSurface::AUTOMATION_NOTES);
 	restart_blink();
@@ -527,7 +527,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if (auditioning && !pressed) {
 		// The auditioned row's length.
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->change_length(selected->row, offset);
+			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
 		}
 		return repainted();
 	}

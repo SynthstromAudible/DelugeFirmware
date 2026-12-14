@@ -31,9 +31,11 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 
+#include <algorithm>
 #include <variant>
 
 namespace deluge::ui::scenes::instrument_clip {
@@ -51,6 +53,13 @@ Result repainted() {
 	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
 	return r;
 }
+
+/// ms between the pulse's steps (legacy's `SELECTED_NOTE_PULSE` timer).
+constexpr uint32_t kPulseMs = 50;
+/// How far the pulse moves at a step, out of 65536.
+constexpr int32_t kPulseStep = 3000;
+/// The pulse's far end: 60% of the way to the blur colour, as `main` computes it.
+constexpr int32_t kPulseMax = (65535 / 100) * 60;
 
 /// @brief Legacy's refusal popups, in the words `main` shows.
 void popup(const char* text) {
@@ -82,6 +91,7 @@ bool InstrumentClipScene::open_note_editor(project::ClipAddress clip) {
 	}
 	// Nothing is remembered yet while notes are held
 	s->forget_remembered();
+	pulse_.since_ms.reset();
 	return true;
 }
 
@@ -117,6 +127,7 @@ void InstrumentClipScene::note_editor_closed() {
 		s->forget_remembered();
 	}
 	end_all_presses();
+	pulse_.since_ms.reset();
 }
 
 void InstrumentClipScene::note_row_editor_closed() {
@@ -128,7 +139,7 @@ void InstrumentClipScene::note_row_editor_closed() {
 	    clip_ && s->auditioning() && selected) {
 		silent_audition(*clip_, selected->y, false);
 	}
-	s->stop_blink();
+	row_blink_.stop();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -183,8 +194,10 @@ Result InstrumentClipScene::note_editor_pad(const UiEvent& event, const UiContex
 	else {
 		for (const std::optional<services::EditPress>& held : s->presses()) {
 			if (held && held->x == x && held->y == y) {
-				if (ports_->note_holds->note_from(held->row, held->pos)) {
-					(void)s->remember(*held);
+				// A newly remembered square pulses from the start
+				if (ports_->note_holds->note_from(held->row, held->pos) && s->remember(*held)) {
+					pulse_.progress = 1;
+					pulse_.rising = true;
 				}
 				break;
 			}
@@ -204,6 +217,13 @@ Result InstrumentClipScene::note_editor_pad(const UiEvent& event, const UiContex
 	s->mark_turned();
 	if (ports_->clip_commands != nullptr) {
 		ports_->clip_commands->refresh_note_menu(bind::NoteMenuRefresh::ReadAgain);
+	}
+	// The pulse steps at once from the change, then on its own clock; holding a note stops it
+	if (pulsing()) {
+		pulse_step(ctx.now_ms);
+	}
+	else {
+		pulse_.since_ms.reset();
 	}
 	return repainted();
 }
@@ -332,7 +352,7 @@ std::optional<Result> InstrumentClipScene::note_row_editor_horizontal(int8_t off
 		return std::nullopt; // the screen's scroll or zoom
 	}
 	if (selected) {
-		change_row_length(selected->row, offset);
+		change_row_length(selected->row, offset, ctx.now_ms);
 	}
 	return repainted();
 }
@@ -390,9 +410,100 @@ bool InstrumentClipScene::editable_row_at(uint8_t y) const {
 }
 
 void InstrumentClipScene::blink_selected_row() {
-	if (services::NoteEditSession* s = session(); s != nullptr) {
-		s->start_blink();
-		s->toggle_flash();
+	row_blink_.start(now_ms_);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The pulse, the blink and the root flash
+
+bool InstrumentClipScene::pulsing() const {
+	const services::NoteEditSession* s = session();
+	return s != nullptr && s->owner() == services::NoteSurface::MENU_NOTE && s->count() == 0
+	       && !s->remembered().empty();
+}
+
+void InstrumentClipScene::pulse_step(uint32_t now_ms) {
+	pulse_.progress = std::clamp(pulse_.progress + (pulse_.rising ? kPulseStep : -kPulseStep), 1, kPulseMax);
+	if (pulse_.progress == 1 || pulse_.progress == kPulseMax) {
+		pulse_.rising = !pulse_.rising;
+	}
+	pulse_.since_ms = now_ms;
+}
+
+void InstrumentClipScene::advance_timers(widgets::grid::GridFrame& frame) {
+	const uint32_t now = frame.now_ms();
+	(void)row_blink_.tick(now);
+	(void)root_flash_.tick(now);
+	std::optional<uint32_t> pulse_next;
+	if (pulse_.since_ms && !pulsing()) {
+		pulse_.since_ms.reset();
+	}
+	if (pulse_.since_ms) {
+		if (now - *pulse_.since_ms >= kPulseMs) {
+			pulse_step(now);
+		}
+		pulse_next = kPulseMs - (now - *pulse_.since_ms);
+	}
+	std::optional<uint32_t> next;
+	for (const std::optional<uint32_t> due : {row_blink_.next(now), root_flash_.next(now), pulse_next}) {
+		if (due && (!next || *due < *next)) {
+			next = due;
+		}
+	}
+	if (next) {
+		frame.grid_gate().request_repaint_after(*next, now);
+	}
+}
+
+void InstrumentClipScene::draw_note_pulse(widgets::grid::GridFrame& main, const views::grid::NoteGrid& grid) const {
+	const services::NoteEditSession* s = session();
+	if (s == nullptr || s->owner() != services::NoteSurface::MENU_NOTE) {
+		return;
+	}
+	// Held presses show as their squares selected
+	if (s->count() != 0) {
+		for (const std::optional<services::EditPress>& held : s->presses()) {
+			if (held && held->x < kMainColumns && held->y < kRows) {
+				(void)main.pad(held->x, held->y, grid.rows[held->y].row.colour.forBlur());
+			}
+		}
+		return;
+	}
+	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
+	const std::optional<bind::ClipScreenFacts> screen =
+	    clip_ && facts != nullptr ? facts->screen(*clip_) : std::nullopt;
+	if (!screen) {
+		return;
+	}
+	const auto rows = facts->rows_on_screen(*clip_, screen->y_scroll);
+	std::array<uint32_t, kRows> pulsed{};
+	for (const services::EditPress& remembered : s->remembered()) {
+		const auto* const on_screen = std::ranges::find_if(rows, [&](const std::optional<bind::RowFact>& fact) {
+			const auto* named = fact ? std::get_if<project::NoteRowAddress>(&fact->row) : nullptr;
+			return named != nullptr && *named == remembered.row;
+		});
+		if (on_screen == rows.end()) {
+			continue;
+		}
+		const auto y = static_cast<uint8_t>(on_screen - rows.begin());
+		pulse_remembered(main, remembered, y, grid.rows[y].row.colour, pulsed[y]);
+	}
+}
+
+void InstrumentClipScene::pulse_remembered(widgets::grid::GridFrame& main, const services::EditPress& remembered,
+                                           uint8_t y, RGB row_colour, uint32_t& pulsed) const {
+	const uint8_t divider = row_colour == gui::colours::red ? 4 : 3;
+	// A square's notes pulse while they start inside it; a note alone, only itself
+	const uint32_t span = remembered.kind == services::PressKind::BLURRED_SQUARE ? remembered.length : 1;
+	for (const uint32_t pos : ports_->clip_rows->note_starts(remembered.row, remembered.pos, span)) {
+		const int32_t x = timeline_.square_from_pos(static_cast<int32_t>(pos));
+		if (x < 0 || x >= kMainColumns || (pulsed & (1U << x)) != 0) {
+			continue;
+		}
+		pulsed |= 1U << x;
+		(void)main.pad(x, y,
+		               RGB::blend(main.peek(x, y).adjust(255, divider), row_colour.forBlur(),
+		                          static_cast<uint16_t>(65536 - pulse_.progress)));
 	}
 }
 
