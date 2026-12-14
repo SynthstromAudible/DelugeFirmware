@@ -14,6 +14,8 @@ namespace deluge::edits {
 /// @brief What an Edit executes against.
 ///
 /// `song` is the engine-side controller, needed by Edits that delegate their mutation to engine objects.
+class LaneStates;
+
 struct Context {
 	::Song& song;                 ///< Engine-side song controller.
 	deluge::project::Song& model; ///< The authoritative project model.
@@ -24,6 +26,9 @@ struct Context {
 	/// record's refusal is judged by them, so a step which freed one route's slot and took another for a third still
 	/// goes back, its slot-freeing records first (ReversibleEdit::frees_slots).
 	const deluge::project::Baselines* step_end = nullptr;
+	/// The node-state ids the step's newer records leave its lanes holding (null outside a step's pre-check): a record
+	/// that changes a lane the newer ones change too is judged by the lane as their reverts leave it.
+	LaneStates* lane_states = nullptr;
 };
 
 /// @brief A reified forward mutation of persistent state.

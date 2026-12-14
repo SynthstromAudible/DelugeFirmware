@@ -42,6 +42,7 @@
 #include "processing/players/player_block.h"
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
+#include "project/lane_write_scope.h"
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -463,6 +464,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 
 // clip will always be NULL and is of no consequence - see note in parent output.h
 Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;
@@ -587,20 +589,4 @@ void AudioOutput::bindPlayer() {
 
 bool AudioOutput::isSkippingRendering() {
 	return mode == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
-}
-
-ModelStackWithAutoParam* AudioOutput::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                             deluge::project::ParamTarget target, bool affectEntire,
-                                                             bool useMenuStack, bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*this), &clip->paramManager);
-
-	if (modelStackWithThreeMainThings) {
-		modelStackWithParam = deluge::bridge::autoParamOf(
-		    modelStackWithThreeMainThings, deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, target, forEdit);
-	}
-
-	return modelStackWithParam;
 }

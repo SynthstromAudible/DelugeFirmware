@@ -28,6 +28,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/playback_handler.h"
+#include "project/lane_write_scope.h"
 #include "project/param_edit.h"
 #include "util/spsc_ring.h"
 #include <algorithm>
@@ -78,7 +79,7 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, proje
 		break;
 	}
 	case LaneCommand::Kind::CLEAR:
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 		break;
 	case LaneCommand::Kind::PASTE:
 		project::pasteRegion(frame, lane, command.pos, command.endPos, command.scale, command.loopLength,
@@ -115,9 +116,9 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 	                  .command = g_commands.back().get()};
 	const std::optional<project::ParamAddress> address = bridge::address_of(lane);
 	AudioExcludedSection section;
-	reserveForRecordedWrite(copy->nodes);
-	if (copy->nodes.capacity() < copy->nodes.size() + room) {
-		(void)copy->nodes.reserveExtra(static_cast<int32_t>(room));
+	reserveForRecordedWrite(copy->write_nodes());
+	if (copy->nodes().capacity() < copy->nodes().size() + room) {
+		(void)copy->write_nodes().reserveExtra(static_cast<int32_t>(room));
 	}
 	if (!address || !postRecordEvent(event)) {
 		// The render is excluded: make what it has queued, then this, so the changes land in order
@@ -129,6 +130,8 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 
 // [audio], or [task] with the render excluded: then the interaction tier is the only consumer while it runs.
 void applyRecordEvents(::Song& song) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::RecordingCommit}; // the take's values landing
 	RecordEvent event;
 	for (std::size_t n = 0; n < kRecordEventCapacity && g_recordEvents.try_pop(event); n++) {
 		if (event.song != &song) {
@@ -139,7 +142,7 @@ void applyRecordEvents(::Song& song) {
 			continue; // the take was released before the render reached the value
 		}
 #if ALPHA_OR_BETA_VERSION
-		const size_t capacity = lane->nodes.capacity();
+		const size_t capacity = lane->nodes().capacity();
 #endif
 		if (event.command != nullptr) {
 			applyCommand(*lane, *event.command, {.baseline = event.baseline});
@@ -149,7 +152,7 @@ void applyRecordEvents(::Song& song) {
 		}
 		noteWorkingCopyWritten(*lane);
 #if ALPHA_OR_BETA_VERSION
-		if (lane->nodes.capacity() != capacity) {
+		if (lane->nodes().capacity() != capacity) {
 			++renderNodeGrowths;
 		}
 #endif
@@ -157,6 +160,7 @@ void applyRecordEvents(::Song& song) {
 }
 
 void applyRecordQueue() {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	if (currentSong != nullptr) {
 		AudioExcludedSection section;
 		applyRecordEvents(*currentSong);
@@ -165,6 +169,7 @@ void applyRecordQueue() {
 }
 
 void commitRecording(::Song& song) {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// A take's arrangement instances: what the render made since the last commit, into the store
 	channel::commit_instance_copies(song);
 	// An arrangement take's repeats first: each of its lanes, or its working copy, holds every repeat counted
@@ -186,6 +191,7 @@ void commitRecording(::Song& song) {
 }
 
 void commitBeforeJob(::Song& song) {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// A take's instances: copies armed while recording, ended once it stops (the commit below releases them)
 	channel::arm_or_end_instance_copies(song);
 	const bool recording = playbackHandler.recording != RecordingMode::OFF;

@@ -26,9 +26,11 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
@@ -158,8 +160,9 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
 	if (stack != nullptr) {
-		stack->autoParam->setCurrentValueWithNoReversionOrRecording(
-		    stack, deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, pos));
+		deluge::automation::set_current_value_no_reversion(
+		    deluge::bridge::target_of(*stack, std::nullopt),
+		    deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, pos));
 	}
 }
 
@@ -172,7 +175,7 @@ int32_t valueForKnobPos(Song& song, const ParamAddress& address, int32_t pos) {
 /// @brief Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
-	return lane != nullptr && !lane->nodes.empty();
+	return lane != nullptr && !lane->nodes().empty();
 }
 
 /// @brief Every param the undo log holds a step for, in the order they were written.
@@ -443,11 +446,11 @@ int32_t expression(Clip& clip, int32_t dimension) {
 std::optional<int32_t> recordedExpression(Clip& clip, int32_t dimension) {
 	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
 	const project::DocAutoParam* lane = set != nullptr ? set->findDocParamForKey(dimension) : nullptr;
-	if (lane == nullptr || lane->nodes.empty()) {
+	if (lane == nullptr || lane->nodes().empty()) {
 		return std::nullopt;
 	}
 	return project::getValueAtPos(project::LaneView::of(*lane, set->baselineOf(dimension), set->paramRange()),
-	                              static_cast<uint32_t>(lane->nodes[0].pos), clip.loopLength(), false);
+	                              static_cast<uint32_t>(lane->nodes()[0].pos), clip.loopLength(), false);
 }
 
 /// @brief Hear MIDI on DIN channel 0 as @p output's own input, so it is offered what no knob consumes.

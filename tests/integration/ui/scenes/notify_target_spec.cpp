@@ -10,6 +10,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
@@ -103,11 +104,9 @@ describe notify_target("a param notify through a lane target", ${
 			const auto effects = deluge::model::effects_owner_of(stack->owner);
 			expect(effects.has_value()).to_be_true();
 			if (effects) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack,
-				                                                            std::numeric_limits<int32_t>::min());
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::min());
 				expect(int(effects->effects().delay.type)).to_equal(int(fx::DelayType::OFF), "silent and off first");
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack,
-				                                                            std::numeric_limits<int32_t>::max());
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::max());
 				expect(int(effects->effects().delay.type)).to_equal(int(fx::next_delay_type(fx::DelayType::OFF)));
 			}
 			spec::make_current(nullptr);
@@ -251,10 +250,10 @@ describe notify_target("a param notify through a lane target", ${
 			make_clip_active(f);
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = patched_param(f, a, params::LOCAL_OSC_A_VOLUME);
-			stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, std::numeric_limits<int32_t>::max());
+			deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::max());
 			// A write's crossing is the model's: its notify re-patches, for a set a player plays too
 			const auto play = [&](int32_t value) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			};
 			const uint32_t before = deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES);
 			play(std::numeric_limits<int32_t>::max() - 1);

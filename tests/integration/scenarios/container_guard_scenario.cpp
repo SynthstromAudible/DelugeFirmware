@@ -30,6 +30,7 @@
 
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_behaviour.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
@@ -1024,9 +1025,9 @@ void editLeg() {
 		if (doc == nullptr) {
 			break;
 		}
-		const int32_t i = doc->nodes.insertSorted(kNotePos).value_or(-1);
+		const int32_t i = doc->write_nodes().insertSorted(kNotePos).value_or(-1);
 		if (i >= 0) {
-			doc->nodes.erase(doc->nodes.begin() + i);
+			doc->write_nodes().erase(doc->write_nodes().begin() + i);
 		}
 		break;
 	}
@@ -1081,7 +1082,7 @@ void editLeg() {
 		playbackHandler.recording = RecordingMode::OFF;
 		auto* params = static_cast<ParamSet*>(g_clip->paramManager.getPatchedParamSetSummary()->paramCollection);
 		printf("CG-RECORDKNOB recorded=%d renderKernels=%u\n",
-		       params->docForParam(deluge::modulation::params::LOCAL_VOLUME)->nodes.empty() ? 0 : 1,
+		       params->docForParam(deluge::modulation::params::LOCAL_VOLUME)->nodes().empty() ? 0 : 1,
 		       static_cast<unsigned>(deluge::renderStructuralEdits(StructuralContainer::NODE_KERNEL)
 		                             - renderKernelsBefore));
 		fflush(stdout);
@@ -1102,7 +1103,7 @@ void editLeg() {
 		auto* params = static_cast<ParamSet*>(summary->paramCollection);
 		deluge::project::DocAutoParam* own = params->docForParam(kVolume);
 		for (const auto& [pos, value] : {std::pair{0, 0x20000000}, std::pair{g_clip->loopLength() / 2, -0x20000000}}) {
-			const int32_t i = own->nodes.insertSorted(pos).value_or(-1);
+			const int32_t i = own->write_nodes().insertSorted(pos).value_or(-1);
 			if (i >= 0) {
 				deluge::test::set_value_of_node(*own, i, value);
 			}
@@ -1195,7 +1196,8 @@ void editLeg() {
 		copied.nodes = nodes.data();
 		copied.numNodes = static_cast<int32_t>(nodes.size());
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		volume->autoParam->paste(loop / 4, loop / 2, 1.0f, volume, &copied, false);
+		deluge::automation::paste(deluge::bridge::target_of(*volume, std::nullopt), loop / 4, loop / 2, 1.0f, &copied,
+		                          false, volume->getLoopLength());
 		copied.nodes = nullptr; // not the copy's to free
 		copied.numNodes = 0;
 		break;
@@ -1204,7 +1206,7 @@ void editLeg() {
 		// A clip shortened to half its loop: the nodes past it go, and a node at 0 keeps the value there.
 		g_step = "trimToLength";
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		volume->autoParam->trimToLength(g_clip->loopLength() / 2, nullptr, volume);
+		volume->autoParam->trimToLength(g_clip->loopLength() / 2, volume);
 		break;
 	}
 	case Leg::Steal: {
@@ -1213,14 +1215,13 @@ void editLeg() {
 		g_step = "stealNodes";
 		const int32_t loop = g_clip->loopLength();
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		StolenParamNodes stolen{.num = 0, .nodes = nullptr};
-		volume->autoParam->stealNodes(volume, 0, loop / 4, loop, nullptr, &stolen);
+		const deluge::project::LaneFrame frame =
+		    deluge::bridge::frame_of(deluge::bridge::target_of(*volume, std::nullopt));
+		deluge::project::StolenNodes stolen;
+		deluge::project::stealNodes(frame, *volume->doc(), 0, loop / 4, loop, &stolen);
 		g_step = "insertStolenNodes";
-		volume->autoParam->insertStolenNodes(volume, loop / 4, loop / 4, loop, nullptr, &stolen);
-		if (stolen.nodes != nullptr) {
-			deluge::memory::dealloc(stolen.nodes);
-		}
-		if (stolen.num == 0) {
+		deluge::project::insertStolenNodes(frame, *volume->doc(), loop / 4, loop / 4, loop, stolen);
+		if (stolen.empty()) {
 			setupFailed("no nodes were stolen");
 		}
 		break;

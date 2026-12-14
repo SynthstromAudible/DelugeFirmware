@@ -26,6 +26,7 @@
 // and back, and its range clamps what is read. The others move, copy and interpolate offsets within one lane, which
 // needs neither.
 
+#include "project/lane_records.h"
 #include "project/lane_view.h"
 #include "project/param_automation.h" // DocAutoParam / ParamNode
 #include "project/param_layers.h"
@@ -44,8 +45,7 @@ namespace deluge::project {
 /// @return The index of the touched node.
 int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate);
 
-/// @brief Value of the parameter at timeline position @p pos, interpolating between nodes as AutoParam::getValueAtPos
-/// does.
+/// @brief Value of the parameter at timeline position @p pos, interpolating between nodes.
 /// @param p          The automation.
 /// @param pos        Timeline position, in ticks.
 /// @param loopLength The timeline loop length; pass 2147483647 (INT32_MAX) for an infinite/non-looping timeline.
@@ -345,8 +345,7 @@ void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t end
 /// @brief The nodes captured by stealNodes(): a plain value-typed carrier (std::vector<ParamNode>).
 ///
 /// Each node's `pos` is rebased to be relative to the stolen region's start (0..regionLength, wrapped at the loop
-/// point). A value vector rather than the engine's StolenParamNodes: param_edit.cpp is self-contained and cannot call
-/// the engine's alloc_fast.
+/// point).
 using StolenNodes = std::vector<ParamNode>;
 
 /// @brief Cut the nodes inside the region [pos, pos+regionLength) out of @p p (wrapping at @p loopLength);
@@ -375,6 +374,29 @@ void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLen
 /// @param stolenNodes  Nodes as produced by stealNodes — positions relative to the *source* region's start.
 void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                        const StolenNodes& stolenNodes);
+
+// The recording forms: each does what its kernel above does, and returns the record of what it dropped or rewrote
+// (lane_records.h), or nullopt when the lane is as it was, its node-state id with it. undo() and redo() replay it.
+
+[[nodiscard]] std::optional<LaneRecord> shift_recorded(DocAutoParam& lane, int32_t amount, int32_t length);
+[[nodiscard]] std::optional<LaneRecord> insert_time_recorded(DocAutoParam& lane, int32_t pos, int32_t length);
+[[nodiscard]] std::optional<LaneRecord> delete_time_recorded(DocAutoParam& lane, int32_t pos, int32_t length_to_delete,
+                                                             int32_t loop_length);
+/// @param playing The value playing, which a trim that clears the lane keeps as its clip value.
+[[nodiscard]] std::optional<LaneRecord> trim_recorded(LaneFrame frame, DocAutoParam& lane, int32_t new_length,
+                                                      int32_t loop, int32_t playing);
+[[nodiscard]] std::optional<LaneRecord> repeats_recorded(DocAutoParam& lane, uint32_t old_length, uint32_t new_length,
+                                                         bool pingpong);
+[[nodiscard]] std::optional<LaneRecord> nudge_recorded(DocAutoParam& lane, int32_t pos, int32_t offset, int32_t length);
+[[nodiscard]] std::optional<LaneRecord> region_move_recorded(DocAutoParam& lane, int32_t pos, int32_t length,
+                                                             int32_t offset, int32_t length_before_loop);
+[[nodiscard]] std::optional<LaneRecord> steal_recorded(LaneFrame frame, DocAutoParam& lane, int32_t pos,
+                                                       int32_t region_length, int32_t loop, StolenNodes* out_stolen);
+[[nodiscard]] std::optional<LaneRecord> insert_stolen_recorded(LaneFrame frame, DocAutoParam& lane, int32_t pos,
+                                                               int32_t region_length, int32_t loop,
+                                                               const StolenNodes& stolen);
+/// @brief Clear @p lane's nodes and set its clip offset to @p clip_after (the base the caller's rule gives).
+[[nodiscard]] std::optional<LaneRecord> clear_recorded(DocAutoParam& lane, int64_t clip_after);
 
 /// @brief Insert extra interpolated nodes along a run so a coarsely-quantized interpolation approximates a smooth
 /// ramp.

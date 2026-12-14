@@ -30,9 +30,9 @@ DocAutoParam lane_of(std::initializer_list<NodeSpec> nodes) {
 	DocAutoParam lane;
 	set_base(lane, 0, -7);
 	for (const NodeSpec& n : nodes) {
-		int32_t i = lane.nodes.insertSorted(n.pos).value_or(-1);
-		set_node_value(0, lane, lane.nodes[i], n.value);
-		lane.nodes[i].set_interpolated(n.interpolated);
+		int32_t i = lane.write_nodes().insertSorted(n.pos).value_or(-1);
+		set_node_value(0, lane, lane.write_nodes()[i], n.value);
+		lane.write_nodes()[i].set_interpolated(n.interpolated);
 	}
 	return lane;
 }
@@ -213,12 +213,12 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(3);
-		expect(node_value(0, copy, copy.nodes[1])).to_equal(1500);
-		expect(copy.nodes[1].interpolated()).to_equal(true);
-		expect(copy.nodes[2].pos).to_equal(58);
-		expect(node_value(0, copy, copy.nodes[2])).to_equal(2000);
-		expect(copy.nodes[2].interpolated()).to_equal(true);
+		expect(copy.nodes().size()).to_equal(3);
+		expect(node_value(0, copy, copy.nodes()[1])).to_equal(1500);
+		expect(copy.nodes()[1].interpolated()).to_equal(true);
+		expect(copy.nodes()[2].pos).to_equal(58);
+		expect(node_value(0, copy, copy.nodes()[2])).to_equal(2000);
+		expect(copy.nodes()[2].interpolated()).to_equal(true);
 		expect(step.copy_written).to_equal(true);
 		expect(step.ticks_to_next).to_equal(10);
 		expect(state.overriding).to_equal(1u);
@@ -230,8 +230,8 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 55};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes[2].pos).to_equal(55);
-		expect(copy.nodes[2].interpolated()).to_equal(false);
+		expect(copy.nodes()[2].pos).to_equal(55);
+		expect(copy.nodes()[2].interpolated()).to_equal(false);
 		expect(step.ticks_to_next).to_equal(7);
 	});
 
@@ -242,7 +242,7 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(lane, 0, kFullRange), state, where, nullptr, true);
 		expect(step.latched_without_copy).to_equal(true);
-		expect(lane.nodes.size()).to_equal(2);
+		expect(lane.nodes().size()).to_equal(2);
 	});
 
 	it("seeks reversed across the loop start toward the last node", _ {
@@ -285,8 +285,8 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		(void)play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(3);
-		expect(node_value(0, copy, copy.nodes[1])).to_equal(1500);
+		expect(copy.nodes().size()).to_equal(3);
+		expect(node_value(0, copy, copy.nodes()[1])).to_equal(1500);
 		expect(state.overriding).to_equal(where.now - play::kSamplesToClearAfterRecord);
 	});
 
@@ -306,8 +306,8 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 1000};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		(void)play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(node_value(0, copy, copy.nodes[1])).to_equal(2000);
-		expect(copy.nodes[1].interpolated()).to_equal(true);
+		expect(node_value(0, copy, copy.nodes()[1])).to_equal(2000);
+		expect(copy.nodes()[1].interpolated()).to_equal(true);
 	});
 
 	it("recording the song's lane into the arrangement, inserts one stepped node at the start", _ {
@@ -316,10 +316,10 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .arranging_song = true, .ticks_to_clear = 10, .cut_pos = 1000};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(3);
-		expect(copy.nodes[0].pos).to_equal(0);
-		expect(node_value(0, copy, copy.nodes[0])).to_equal(3000);
-		expect(copy.nodes[0].interpolated()).to_equal(false);
+		expect(copy.nodes().size()).to_equal(3);
+		expect(copy.nodes()[0].pos).to_equal(0);
+		expect(node_value(0, copy, copy.nodes()[0])).to_equal(3000);
+		expect(copy.nodes()[0].interpolated()).to_equal(false);
 		expect(step.ticks_to_next).to_equal(48);
 	});
 
@@ -329,8 +329,8 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .arranging_song = true, .ticks_to_clear = 10, .cut_pos = 1000};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(3);
-		expect(node_value(0, copy, copy.nodes[1])).to_equal(1500);
+		expect(copy.nodes().size()).to_equal(3);
+		expect(node_value(0, copy, copy.nodes()[1])).to_equal(1500);
 		expect(step.ticks_to_next).to_equal(42);
 	});
 
@@ -340,8 +340,8 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 100, .cut_pos = 1000};
 		play::PlayState state{.value = 2000, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(2);
-		expect(copy.nodes[1].pos).to_equal(48);
+		expect(copy.nodes().size()).to_equal(2);
+		expect(copy.nodes()[1].pos).to_equal(48);
 		expect(step.ticks_to_next).to_equal(48);
 	});
 
@@ -352,11 +352,11 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 0};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes.size()).to_equal(3);
-		expect(copy.nodes[1].pos).to_equal(38);
-		expect(node_value(0, copy, copy.nodes[1])).to_equal(endsValue);
-		expect(copy.nodes[1].interpolated()).to_equal(true);
-		expect(node_value(0, copy, copy.nodes[2])).to_equal(1500);
+		expect(copy.nodes().size()).to_equal(3);
+		expect(copy.nodes()[1].pos).to_equal(38);
+		expect(node_value(0, copy, copy.nodes()[1])).to_equal(endsValue);
+		expect(copy.nodes()[1].interpolated()).to_equal(true);
+		expect(node_value(0, copy, copy.nodes()[2])).to_equal(1500);
 		expect(step.ticks_to_next).to_equal(10);
 	});
 
@@ -366,7 +366,7 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		where.recording = {.active = true, .ticks_to_clear = 10, .cut_pos = 45};
 		play::PlayState state{.value = 1500, .overriding = 1};
 		play::Step step = play::step(LaneView::of(copy, 0, kFullRange), state, where, &copy, false);
-		expect(copy.nodes[1].pos).to_equal(45);
+		expect(copy.nodes()[1].pos).to_equal(45);
 		expect(step.ticks_to_next).to_equal(3);
 	});
 

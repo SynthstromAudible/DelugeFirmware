@@ -23,6 +23,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 #include "serialization/tree.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
@@ -49,7 +50,7 @@ deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf,
 		}
 		deluge::project::DocAutoParam lane;
 		lane.clip_offset = layered->clip_value;
-		lane.nodes = std::move(layered->nodes);
+		lane.write_nodes() = std::move(layered->nodes);
 		return lane;
 	}
 	return deluge::project::decode_automation(leaf, readAutomationUpToPos).value_or(deluge::project::DocAutoParam{});
@@ -74,11 +75,12 @@ bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAut
 		return true; // a layered amount is an offset from its route's baseline: its cable is kept as saved
 	}
 	const deluge::project::DocAutoParam amount = amountOf(leaf, readAutomationUpToPos);
-	return !amount.nodes.empty() || amount.clip_offset != 0;
+	return !amount.nodes().empty() || amount.clip_offset != 0;
 }
 
 void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos,
                 Error* failure) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::instruments::classic::DecodedCables decoded = deluge::instruments::classic::decode_cable_set(
 	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
 		    return containsSomething(leaf, readAutomationUpToPos);

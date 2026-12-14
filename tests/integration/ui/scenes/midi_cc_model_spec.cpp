@@ -45,6 +45,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -196,6 +197,8 @@ struct KnobRig {
 			if (const std::optional<deluge::bridge::LaneTarget> lane =
 			        midi->learnedLaneFor(*f.song, key(*clip), cc, true);
 			    lane && lane->auto_param != nullptr) {
+				const deluge::project::LaneWriteScope scope{
+				    deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
 				                                                  deluge::project::Interpolation::step());
 			}
@@ -387,7 +390,11 @@ describe midi_cc_model(
 		        // CC 75 holds a plain value in the session clip: the move puts 74's automation over it
 		        (void)deluge::edits::midi_ccs::ensure(*rig.f.song, clip_owner(*rig.f.clip), 75,
 		                                              deluge::edits::midi_ccs::Record::No);
-		        set_base(*ccs_of(*rig.f.clip).docForParam(ccs_of(*rig.f.clip).params.firstAtOrAfter(75)), 0, 1234);
+		        {
+			        const deluge::project::LaneWriteScope scope{
+			            deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
+			        set_base(*ccs_of(*rig.f.clip).docForParam(ccs_of(*rig.f.clip).params.firstAtOrAfter(75)), 0, 1234);
+		        }
 		        actionLogger.deleteAllLogs();
 		        expect(rig.move()).to_equal(std::optional<int32_t>{75});
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -445,10 +452,12 @@ describe midi_cc_model(
 	        "fixes a pre-V2.0 song's CC lanes below the expression keys, sorted, and stops there", _ {
 		        const auto ramp = [] {
 			        deluge::project::DocAutoParam lane;
+			        const deluge::project::LaneWriteScope scope{
+			            deluge::project::LaneWrite::Fresh}; // a lane nothing else holds
 			        for (const auto [pos, value] : {std::pair{0, 0}, std::pair{96, 1 << 30}}) {
-				        const int32_t i = *lane.nodes.insertSorted(pos);
+				        const int32_t i = *lane.write_nodes().insertSorted(pos);
 				        deluge::test::set_value_of_node(lane, i, value);
-				        lane.nodes[i].set_interpolated(true);
+				        lane.write_nodes()[i].set_interpolated(true);
 			        }
 			        return lane;
 		        };
@@ -463,6 +472,8 @@ describe midi_cc_model(
 		        std::vector<deluge::project::DocMidiParam> ccs{{.cc = 10, .param = ramp()},
 		                                                       {.cc = 74, .param = ramp()},
 		                                                       {.cc = CC_NUMBER_PITCH_BEND, .param = ramp()}};
+		        const deluge::project::LaneWriteScope scope{
+		            deluge::project::LaneWrite::Load}; // a file's lanes being read
 		        deluge::project::DocAutoParam fixed = ramp();
 		        expect(deluge::project::makeInterpolationGoodAgain(deluge::project::LaneFrame{}, fixed, 192, 25))
 		            .to_equal(true);

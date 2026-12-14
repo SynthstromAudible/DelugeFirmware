@@ -26,7 +26,16 @@ std::expected<Inverse, Error> ClearNoteRow::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	row->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
+	std::optional<RecordedLanes> lanes;
+	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *target->clip, *row)) {
+		lanes = clear_lanes(ctx, std::span{&*owner, 1}, [&](const project::ParamAddress& address) {
+			return address.space == project::ParamSpace::EXPRESSION ? clearSequenceAndMPE_ : clearAutomation_;
+		});
+	}
+	row->clear(stack, clearAutomation_, clearSequenceAndMPE_);
+	if (inverse && lanes) {
+		static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
+	}
 	return inverse;
 }
 

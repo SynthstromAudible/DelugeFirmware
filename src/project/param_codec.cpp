@@ -71,7 +71,7 @@ std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to
 		}
 		DocAutoParam read;
 		read.clip_offset = add_saturating(layered->clip_value, -int64_t{kUnownedBaseline});
-		read.nodes = std::move(layered->nodes);
+		read.write_nodes() = std::move(layered->nodes);
 		take_relative(std::move(read), lane);
 		return {};
 	}

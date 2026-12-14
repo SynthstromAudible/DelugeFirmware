@@ -61,7 +61,7 @@ struct LaneView {
 	static LaneView of(const DocAutoParam& lane, int32_t baseline, ParamRange range) {
 		return {.reference = node_reference(baseline, lane),
 		        .base = base_value(baseline, lane),
-		        .nodes = std::span<const RelativeParamNode>(lane.nodes.begin(), lane.nodes.end()),
+		        .nodes = std::span<const RelativeParamNode>(lane.nodes().begin(), lane.nodes().end()),
 		        .range = range};
 	}
 };

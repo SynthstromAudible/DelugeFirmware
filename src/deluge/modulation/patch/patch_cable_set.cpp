@@ -871,7 +871,7 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 }
 
 bool PatchCableSet::isDormant(const deluge::project::DocCableDepth& lane) const {
-	if (lane.amount.nodes.empty()) {
+	if (lane.amount.nodes().empty()) {
 		return false;
 	}
 	// A usable cable's lane is the loop's; one past them (a controller of a route the clip lacks) plays nothing
@@ -910,8 +910,7 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 	});
 }
 
-void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                                 bool maySetupPatching) {
+void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	bool anyStoppedBeingAutomated = false;
@@ -922,7 +921,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	AutoParam* param = &patchCables[c].param;
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	param->trimToLength(newLength, action, modelStackWithAutoParam);
+	param->trimToLength(newLength, modelStackWithAutoParam);
 
 	if (!param->isAutomated(*docForParam(c))) {
 		anyStoppedBeingAutomated = true;
@@ -1081,14 +1080,14 @@ void PatchCableSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			// it keeps the depth it plays, read before its nodes go; an unusable cable plays nothing, and keeps its
 			// lane's value
 			const int32_t key = getParamId(patchCables[c].destination, patchCables[c].from);
 			const int32_t baseline = baselineOf(key);
 			const int32_t playing = c < numUsablePatchCables ? deluge::players::shownValue(*this, key)
 			                                                 : deluge::project::base_value(baseline, lane);
-			lane.nodes.clear();
+			lane.write_nodes().clear();
 			deluge::project::set_base(lane, baseline, playing);
 		}
 	}
@@ -1192,45 +1191,18 @@ void PatchCableSet::dissectParamId(uint32_t paramId, deluge::synth::CableTarget*
 }
 
 // Watch the heck out! This might delete the PatchCable, and AutoParam, in question.
-void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
+void PatchCableSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
 	AutoParam* autoParam = &patchCables[c].param;
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, autoParam);
-	autoParam->deleteAutomation(action, modelStackWithParam, false);
+	autoParam->deleteAutomation(modelStackWithParam, false);
 
 	FOR_EACH_PARAM_END
 
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
-}
-
-void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                    Action* action, ModelStackWithParamCollection* modelStack) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	bool anyStoppedBeingAutomated = false;
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
-
-	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-	AutoParam* param = &patchCables[c].param;
-	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, param);
-
-	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
-
-	if (!param->isAutomated(*docForParam(c))) {
-		anyStoppedBeingAutomated = true;
-		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-	}
-
-	FOR_EACH_PARAM_END
-
-	if (anyStoppedBeingAutomated) {
-		// Some cables stopped being automated: refresh which are.
-		setupPatching(deluge::model::sound_of(modelStack->owner), *modelStack->paramManager);
-	}
 }
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
@@ -1291,6 +1263,15 @@ void PatchCableSet::forEachStoredLane(
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
 		if (lane != nullptr) {
 			visit(paramId, *lane);
+		}
+	}
+}
+
+void PatchCableSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
+	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
+	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+		if (patchCables[c].param.isAutomated(*docForParam(c))) {
+			flagCable(summary.whichParamsAreAutomated, c);
 		}
 	}
 }

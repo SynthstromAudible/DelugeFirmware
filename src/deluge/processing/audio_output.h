@@ -150,9 +150,6 @@ public:
 		}
 	}
 
-	ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                deluge::project::ParamTarget target, bool affectEntire,
-	                                                bool useMenuStack, bool forEdit) override;
 	/// @brief The mode @p offset steps from this one, wrapping.
 	[[nodiscard]] AudioOutputMode scrolledMode(int offset) const {
 		auto modeInt = (util::to_underlying(mode) + offset) % kNumAudioOutputModes;

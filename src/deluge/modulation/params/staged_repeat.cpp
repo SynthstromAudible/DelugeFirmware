@@ -119,7 +119,7 @@ void appendRepeat(uint32_t repeat, int32_t offset, ManagerWalk walk) {
 			    collection.forEachAppendedKey(other, otherSummary, [&](int32_t key) {
 				    const project::DocAutoParam* src = other.findDocParamForKey(key);
 				    if (appendRepeatToCopy(collection, key, repeat, src, args) || src == nullptr
-				        || src->nodes.empty()) {
+				        || src->nodes().empty()) {
 					    return;
 				    }
 				    if (project::DocAutoParam* lane = collection.laneToAppendTo(key)) {

@@ -683,7 +683,7 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 	bool automated = false;
 	if (const auto lane = midi_knob_lane(*midi->clip, cc)) {
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
-		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes.empty();
+		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes().empty();
 	}
 	currentUIMode = UI_MODE_SELECTING_MIDI_CC;
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);

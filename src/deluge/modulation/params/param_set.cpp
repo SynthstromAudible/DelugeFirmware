@@ -33,6 +33,7 @@
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
@@ -118,6 +119,18 @@ deluge::project::DocParamSet* ParamSet::domStore() {
 	return domStoreRef_;
 }
 
+void ParamSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
+	for (int32_t p = 0; p < getNumParams(); p++) {
+		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
+		if (lane != nullptr && params[p].isAutomated(*lane)) {
+			paramHasAutomationNow(&summary, p);
+		}
+		else {
+			paramHasNoAutomationNow(&summary, p);
+		}
+	}
+}
+
 void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 	for (int32_t p = 0; p < getNumParams(); p++) {
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
@@ -165,9 +178,9 @@ void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
 		deluge::project::DocAutoParam& lane = *docForParam(p);
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
-			lane.nodes.clear();
+			lane.write_nodes().clear();
 			deluge::project::set_base(lane, baselineOf(p), playing);
 		}
 	}
@@ -267,8 +280,7 @@ void ParamSet::generateRepeats(ModelStackWithParamCollection* modelStack, uint32
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                            bool maySetupPatching) {
+void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
@@ -276,7 +288,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	params[p].trimToLength(newLength, action, modelStackWithAutoParam);
+	params[p].trimToLength(newLength, modelStackWithAutoParam);
 	if (!params[p].isAutomated(*docForParam(p))) {
 		paramHasNoAutomationNow(modelStack->summary, p);
 	}
@@ -301,88 +313,19 @@ void ParamSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int3
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
+void ParamSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(p, &params[p]);
-	params[p].deleteAutomation(action, modelStackWithParam, false);
+	params[p].deleteAutomation(modelStackWithParam, false);
 
 	FOR_EACH_PARAM_END
 
 	for (int32_t i = 0; i <= topUintToRepParams; i++) {
 		modelStack->summary->whichParamsAreAutomated[i] = 0;
 	}
-}
-
-/// this is used in arranger view to insert time between automation nodes (shift = <>)
-void ParamSet::insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	params[p].insertTime(*docForParam(p), pos, lengthToInsert);
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(summary.whichParamsAreAutomated);
-
-	deluge::project::remove_inserted_time(*docForParam(p), pos, length);
-
-	FOR_EACH_PARAM_END
-}
-
-/// this is used in arranger view to delete time between automation nodes (shift + <>)
-void ParamSet::deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, &params[p]);
-	params[p].deleteTime(startPos, lengthToDelete, modelStackWithAutoParam);
-	if (!params[p].isAutomated(*docForParam(p))) {
-		paramHasNoAutomationNow(modelStack->summary, p);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-                                               ModelStackWithParamCollection* modelStack) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	AutoParam* param = &params[p];
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-
-	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
-
-	if (!params[p].isAutomated(*docForParam(p))) {
-		paramHasNoAutomationNow(modelStack->summary, p);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	backUpParamToAction(p, action, modelStack);
-
-	FOR_EACH_PARAM_END
-}
-
-void ParamSet::backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack) {
-	AutoParam* param = &params[p];
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-	action->recordParamChangeIfNotAlreadySnapshotted(modelStackWithAutoParam, false);
 }
 
 AutoParam* ParamSet::findAutoParam(int32_t paramId) {
@@ -556,23 +499,12 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
 	projectFromStoreAfterRead(summary);
 }
 
-void ExpressionParamSet::moveRegionHorizontally(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t length,
-                                                int32_t offset, int32_t lengthBeforeLoop, Action* action) {
-
-	// Because this is just for ExpressionParamSet, which only has 3 params, let's just do it for all of them rather
-	// than our other optimization.
-	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
-		AutoParam* param = &params[p];
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		param->moveRegionHorizontally(modelStackWithAutoParam, pos, length, offset, lengthBeforeLoop, action);
-	}
-}
-
 void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelStack) {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		param->setCurrentValueWithNoReversionOrRecording(modelStackWithAutoParam, 0);
+		deluge::automation::set_current_value_no_reversion(
+		    deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), 0);
 	}
 }
 
@@ -583,8 +515,8 @@ void ExpressionParamSet::cancelAllOverriding() {
 	}
 }
 
-void ExpressionParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
-	ParamSet::deleteAllAutomation(action, modelStack);
+void ExpressionParamSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
+	ParamSet::deleteAllAutomation(modelStack);
 
 	clearValues(modelStack);
 }

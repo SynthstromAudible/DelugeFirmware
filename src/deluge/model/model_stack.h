@@ -29,7 +29,7 @@ class ParamManagerForTimeline;
 class ParamCollection;
 class AutoParam;
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 struct LaneView;
 } // namespace deluge::project
 class ModelStackWithAutoParam;

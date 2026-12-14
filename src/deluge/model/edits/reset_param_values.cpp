@@ -131,7 +131,7 @@ void RestoreParamSet::keep_values(const project::OwnerKey& set, const project::D
 std::size_t RestoreParamSet::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this);
 	const auto lane_bytes = [](const project::DocAutoParam& lane) {
-		return lane.nodes.size() * sizeof(project::RelativeParamNode);
+		return lane.nodes().size() * sizeof(project::RelativeParamNode);
 	};
 	for (const std::optional<project::DocParamSet>& block : lanes_.engine_params) {
 		if (block.has_value()) {

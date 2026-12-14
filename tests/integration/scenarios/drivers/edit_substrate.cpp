@@ -271,12 +271,12 @@ void testDeleteParamAutomation(deluge::edits::Context& ctx) {
 
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *ms->doc(), 0, 100, false);
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *ms->doc(), 32, -200, true);
-	check(!ms->doc()->nodes.empty(), "delete: seeded automation");
+	check(!ms->doc()->nodes().empty(), "delete: seeded automation");
 
 	deluge::edits::DeleteParamAutomation edit{*deluge::edits::addressFor(*ms), ActionAddition::NOT_ALLOWED,
 	                                          deluge::edits::SetParamValue::Resolve::EXACT};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "delete: apply succeeds");
-	check(ms->doc()->nodes.empty(), "delete: automation cleared");
+	check(ms->doc()->nodes().empty(), "delete: automation cleared");
 
 	Action* a = actionLogger.firstAction[BEFORE];
 	check(a != nullptr && a->type == ActionType::AUTOMATION_DELETE, "delete: AUTOMATION_DELETE Action opened");
@@ -310,7 +310,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 100, false);
 	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 32, -200, true);
 	deluge::edits::DeleteParamAutomation clear{address};
-	check(deluge::edits::apply(ctx, clear) == Error::NONE && lane->doc()->nodes.empty(),
+	check(deluge::edits::apply(ctx, clear) == Error::NONE && lane->doc()->nodes().empty(),
 	      "by address: a clear empties the automation");
 	a = actionLogger.firstAction[BEFORE];
 	check(a != nullptr && a->type == ActionType::AUTOMATION_DELETE && a->firstConsequence != nullptr,
@@ -379,7 +379,7 @@ void testSetupWrite(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(ctx.song, address, memory);
 	check(lane != nullptr && deluge::players::shownValue(*lane) == 123456789, "setup: the value is written");
-	check(lane != nullptr && lane->doc()->nodes.empty(), "setup: no automation");
+	check(lane != nullptr && lane->doc()->nodes().empty(), "setup: no automation");
 }
 
 // PasteParamAutomation funnels the automation-paste site. Seed a clipboard, paste via the Edit,
@@ -409,7 +409,7 @@ void testPasteParamAutomation(deluge::edits::Context& ctx) {
 	deluge::edits::PasteParamAutomation edit{
 	    *deluge::edits::addressFor(*ms), 0, 128, 1.0f, &copied, deluge::edits::SetParamValue::Resolve::EXACT};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "paste: apply succeeds");
-	check(!ms->doc()->nodes.empty(), "paste: nodes written");
+	check(!ms->doc()->nodes().empty(), "paste: nodes written");
 
 	Action* a = actionLogger.firstAction[BEFORE];
 	check(a != nullptr && a->type == ActionType::AUTOMATION_PASTE, "paste: AUTOMATION_PASTE Action opened");
@@ -441,7 +441,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	// SetParamValue edit's step 1). So applyPatch's scalar path is a plain base write; no nodes are created
 	// for an unautomated param.
 	check(base_value(0, *ms->doc()) == 0x40000000, "characterize/scalar: model current_value synced");
-	check(ms->doc()->nodes.empty(), "characterize/scalar: unautomated -> no nodes created");
+	check(ms->doc()->nodes().empty(), "characterize/scalar: unautomated -> no nodes created");
 
 	// (b) REGION edit (nonzero length + timeline counter): setValuePossiblyForRegion -> setValueForRegion, whose
 	//     node/base mutation is a proven-equivalent DOM kernel deluge::project::setValueForRegion (see the
@@ -461,12 +461,12 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 	check(base_value(0, *doc) == 0x40000000, "characterize/region: the clip value kept under the curve");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
-	check(doc->nodes.size() == 2, "characterize/region: node count");
-	check(doc->nodes[0].pos == 0 && deluge::test::value_of_node(*doc, 0) == 0x20000000,
+	check(doc->nodes().size() == 2, "characterize/region: node count");
+	check(doc->nodes()[0].pos == 0 && deluge::test::value_of_node(*doc, 0) == 0x20000000,
 	      "characterize/region: node0 = (0, value)");
 	// node1 restores the value just PAST the region — the flat base the param carried before this edit,
 	// i.e. the 0x40000000 the scalar edit above left on the same param — so [96,128) plays unchanged.
-	check(doc->nodes[1].pos == 96 && deluge::test::value_of_node(*doc, 1) == 0x40000000,
+	check(doc->nodes()[1].pos == 96 && deluge::test::value_of_node(*doc, 1) == 0x40000000,
 	      "characterize/region: node1 = (96, pre-region value)");
 }
 
@@ -495,7 +495,7 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	// SCALAR via applyPatch (region absent): reproduces the in-line poke's scalar transition.
 	deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, addr, 0x40000000, 0, 0, std::nullopt);
 	check(base_value(0, *store) == 0x40000000, "applyPatch scalar: model current_value == pinned");
-	check(store->nodes.empty(), "applyPatch scalar: no nodes created");
+	check(store->nodes().empty(), "applyPatch scalar: no nodes created");
 
 	// REGION via applyPatch: context mirrors the in-line region edit (effLen 128, no interpolation, clock inactive).
 	// Asserts the SAME {nodes, base} as the in-line region poke.
@@ -510,10 +510,10 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	check(regionResult.has_value() && regionResult->automationChanged
 	          && regionResult->currentValueEffect == deluge::project::RegionCurrentValueEffect::Set,
 	      "applyPatch region: automationChanged==true, effect Set (normal homogenize, clock inactive)");
-	check(store->nodes.size() == 2, "applyPatch region: node count == pinned");
-	check(store->nodes[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
+	check(store->nodes().size() == 2, "applyPatch region: node count == pinned");
+	check(store->nodes()[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
 	      "applyPatch region: node0 == pinned");
-	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
+	check(store->nodes()[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "applyPatch region: node1 == pinned");
 	check(base_value(0, *store) == 0x40000000, "applyPatch region: the clip value kept under the curve");
 }
@@ -539,7 +539,7 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 
 	// Seed a scalar baseline in the store so the region's far-edge
 	// node value and the undo target are predictable.
-	store->nodes.erase(store->nodes.begin(), store->nodes.end());
+	store->write_nodes().erase(store->write_nodes().begin(), store->write_nodes().end());
 	ms->autoParam->setBase(*store, ms->paramCollection->baselineOf(ms->paramId), 0x40000000);
 
 	{
@@ -547,17 +547,17 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "region-flip: apply succeeds");
 	}
 	// Model-first: applyPatch homogenized [0,96); projectRegionFromStore told what plays (clock inactive).
-	check(store->nodes.size() == 2, "region-flip: node count (homogenized)");
-	check(store->nodes[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
+	check(store->nodes().size() == 2, "region-flip: node count (homogenized)");
+	check(store->nodes()[0].pos == 0 && deluge::test::value_of_node(*store, 0) == 0x20000000,
 	      "region-flip: node0 == value");
-	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
+	check(store->nodes()[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "region-flip: node1 == pre-region value");
 	check(base_value(0, *store) == 0x40000000, "region-flip: the clip value kept under the curve");
 	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: an unplayed lane shows its clip value");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
-	check(store->nodes.empty(), "region-flip: undo cleared the nodes");
+	check(store->nodes().empty(), "region-flip: undo cleared the nodes");
 	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: undo restores the shown value");
 }
 
@@ -591,7 +591,7 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	check(base_value(0, *store) == newValue,
 	      "scalar-flip: model store current_value updated (applyPatch is the writer)");
 	check(deluge::players::shownValue(*ms) == newValue, "scalar-flip: shows the value");
-	check(store->nodes.empty(), "scalar-flip: unautomated scalar -> no nodes");
+	check(store->nodes().empty(), "scalar-flip: unautomated scalar -> no nodes");
 
 	// Undo path: the Edit's pre-log recorded the before-state, so revert restores the shown value.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);

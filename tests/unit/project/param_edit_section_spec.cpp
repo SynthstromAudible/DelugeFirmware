@@ -22,9 +22,9 @@ DocAutoParam lane() {
 	set_base(p, 0, 7);
 	int32_t value = 1 << 24;
 	for (int32_t pos : {0, 24, 48, 72}) {
-		int32_t i = p.nodes.insertSorted(pos).value_or(-1);
-		set_node_value(0, p, p.nodes[i], value);
-		p.nodes[i].set_interpolated(pos == 24 || pos == 48);
+		int32_t i = p.write_nodes().insertSorted(pos).value_or(-1);
+		set_node_value(0, p, p.write_nodes()[i], value);
+		p.write_nodes()[i].set_interpolated(pos == 24 || pos == 48);
 		value += 1 << 26;
 	}
 	return p;
@@ -92,8 +92,8 @@ DocAutoParam lane_to_the_end(int32_t length) {
 	set_base(p, 0, 7);
 	int64_t name = 1;
 	for (const int32_t pos : {0, 24, length}) {
-		const int32_t i = p.nodes.insertSorted(pos).value_or(-1);
-		p.nodes[i].set_offset(name++);
+		const int32_t i = p.write_nodes().insertSorted(pos).value_or(-1);
+		p.write_nodes()[i].set_offset(name++);
 	}
 	return p;
 }
@@ -101,7 +101,7 @@ DocAutoParam lane_to_the_end(int32_t length) {
 /// @brief @p p's nodes as "pos:offset", in order.
 std::string nodes_of(const DocAutoParam& p) {
 	std::string out;
-	for (const auto& node : p.nodes) {
+	for (const auto& node : p.nodes()) {
 		out += std::to_string(node.pos) + ":" + std::to_string(node.offset()) + " ";
 	}
 	return out;

@@ -243,15 +243,10 @@ public:
 	void grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack);
 	void generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong);
-	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, Action* action,
-	                  bool maySetupPatching = true);
+	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, bool maySetupPatching = true);
 
 	void expectEvent(TimelineCounter* timeline);
 
-	void nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                      ModelStackWithThreeMainThings* modelStack, bool nudgeAutomation,
-	                                      bool nudgeMPE, int32_t moveMPEDataWithinRegionLength = 0);
-	void deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack);
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();

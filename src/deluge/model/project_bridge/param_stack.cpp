@@ -599,7 +599,7 @@ bool automated_at(::Song& song, const project::ParamAddress& address) {
 	}
 	const project::DocAutoParam* doc =
 	    lane->kind == params::Kind::PatchCable ? doc_of(*lane) : lane->collection->findDocParamForKey(lane->param_id);
-	return doc != nullptr && !doc->nodes.empty();
+	return doc != nullptr && !doc->nodes().empty();
 }
 
 bool bend_automated_in(::Song& song, ::Clip& clip, LaneOwner owner, ::NoteRow* row) {

@@ -36,6 +36,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -119,18 +120,19 @@ project::ParamAddress set_of(const Loaded& loaded, const Clip* clip) {
 /// Give @p address's lane the clip value @p clip_value and @p nodes, as a file would hold them.
 void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, const std::vector<Node>& nodes) {
 	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 	project::DocAutoParam* lane = song.project.resolveParam(address);
 	if (lane == nullptr) {
 		return;
 	}
 	project::set_clip_value(*lane, project::baseline_for(song.project, address), clip_value);
-	lane->nodes.clear();
+	lane->write_nodes().clear();
 	for (const Node& node : nodes) {
-		const auto at = lane->nodes.insertSorted(node.pos);
+		const auto at = lane->write_nodes().insertSorted(node.pos);
 		if (!at) {
 			return;
 		}
-		project::RelativeParamNode& made = lane->nodes[*at];
+		project::RelativeParamNode& made = lane->write_nodes()[*at];
 		made.set_offset(node.offset);
 		made.set_interpolated(node.ramp);
 	}
@@ -149,7 +151,7 @@ std::optional<int64_t> clip_value_of(Song& song, const project::ParamAddress& ad
 std::vector<int64_t> offsets_of(Song& song, const project::ParamAddress& address) {
 	std::vector<int64_t> out;
 	if (const project::DocAutoParam* lane = lane_at(song, address)) {
-		for (const project::RelativeParamNode& node : lane->nodes) {
+		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
 		}
 	}
@@ -368,7 +370,10 @@ describe layered_editing("Layered editing", ${
 			if (!lane) {
 				return;
 			}
-			deluge::automation::set_value_for_region(*lane, 8, 4, 140, project::Interpolation::step());
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+				deluge::automation::set_value_for_region(*lane, 8, 4, 140, project::Interpolation::step());
+			}
 			expect(clip_value_of(*loaded.song, lpf)).to_equal(std::optional<int64_t>{125});
 			(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
 		})).to_equal(kRevealed);

@@ -261,7 +261,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		const deluge::project::DocAutoParam* record = synth.song->project.resolveParam(lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
 	});
 
@@ -272,14 +272,14 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_be_true();
-		expect(synth.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
+		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
 		if (action != nullptr) {
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(synth.song->project.resolveParam(lpf)->nodes.empty()).to_be_false();
+		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});

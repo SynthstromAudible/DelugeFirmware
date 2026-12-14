@@ -214,7 +214,7 @@ std::vector<const deluge::storage::Value*> clip_params_of(const deluge::storage:
 /// A lane's nodes as (position, interpolated, offset), to compare two loads.
 std::vector<std::tuple<int32_t, bool, int64_t>> nodes_of(const project::DocAutoParam& lane) {
 	std::vector<std::tuple<int32_t, bool, int64_t>> out;
-	for (const project::RelativeParamNode& node : lane.nodes) {
+	for (const project::RelativeParamNode& node : lane.nodes()) {
 		out.emplace_back(node.pos, node.interpolated(), node.offset());
 	}
 	return out;

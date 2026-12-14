@@ -191,7 +191,7 @@ bool HostControlFacts::param_automated(const deluge::project::ParamAddress& addr
 		return false;
 	}
 	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
-	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes.empty();
+	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes().empty();
 }
 
 std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project::ParamAddress& address,

@@ -28,13 +28,52 @@
 #include "gui/ui/ui.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <execinfo.h>
 #include <optional>
+#include <string>
+#include <vector>
+
+namespace {
+
+/// The callers of lane writes made in no LaneWriteScope, by the first frames of their stacks, while a file runs.
+struct UnscopedWrites {
+	static constexpr int kFrames = 7;
+	static constexpr std::size_t kMaxSites = 15;
+	std::vector<std::array<void*, kFrames>> sites;
+};
+
+UnscopedWrites& unscoped_writes() {
+	static UnscopedWrites writes;
+	return writes;
+}
+
+void note_unscoped_write() {
+	std::array<void*, UnscopedWrites::kFrames + 2> frames{};
+	const int n = backtrace(frames.data(), static_cast<int>(frames.size()));
+	std::array<void*, UnscopedWrites::kFrames> site{};
+	for (int i = 2; i < n && i - 2 < UnscopedWrites::kFrames; ++i) {
+		site[static_cast<std::size_t>(i - 2)] = frames[static_cast<std::size_t>(i)];
+	}
+	UnscopedWrites& writes = unscoped_writes();
+	for (const auto& known : writes.sites) {
+		if (known == site) {
+			return;
+		}
+	}
+	if (writes.sites.size() < UnscopedWrites::kMaxSites) {
+		writes.sites.push_back(site);
+	}
+}
+
+} // namespace
 
 DELUGE_SCENARIO_DECLARE(scenes_spec);
 
@@ -83,6 +122,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// Every typed write the file's examples make is checked against the decode of its slot with the change in it.
 	deluge::bridge::typedWriteAudit() = {.enabled = true};
 	deluge::ui::shell::ownership_audit() = {};
+	// Every lane write the file's examples make goes through one recorded path (project/lane_write_scope.h)
+	deluge::project::reset_unscoped_lane_writes();
+	unscoped_writes().sites.clear();
+	deluge::project::set_unscoped_write_hook(note_unscoped_write);
 	try {
 		g_exit = entry->run(2, argv);
 	} catch (const std::exception& e) {
@@ -109,6 +152,24 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	deluge::ui::shell::ownership_audit() = {};
+	deluge::project::set_unscoped_write_hook(nullptr);
+	const uint32_t unscoped = deluge::project::unscoped_lane_writes();
+	std::printf("LANE-WRITE-AUDIT %s unscoped=%u\n", id, static_cast<unsigned>(unscoped));
+	// Every lane write says how the history holds it (LaneWriteScope): one in no scope fails the file, its callers
+	// below
+	if (unscoped != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	for (auto& site : unscoped_writes().sites) {
+		char** names = backtrace_symbols(site.data(), static_cast<int>(site.size()));
+		std::string line = "LANE-WRITE-SITE";
+		for (std::size_t i = 0; names != nullptr && i < site.size() && site[i] != nullptr; ++i) {
+			line += " | ";
+			line += names[i];
+		}
+		std::free(static_cast<void*>(names));
+		std::printf("%s\n", line.c_str());
+	}
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

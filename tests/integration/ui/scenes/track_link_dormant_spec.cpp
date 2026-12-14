@@ -12,6 +12,7 @@
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/multiply_clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
@@ -25,6 +26,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/topology/topology.h"
@@ -114,7 +116,7 @@ std::vector<uint32_t> curve_of(const Loaded& loaded, uint32_t clip_id) {
 	if (const project::DocParamManager* set = set_of(loaded, clip_id)) {
 		const auto lane = std::ranges::find(set->cable_depths, controller(), &project::DocCableDepth::depth);
 		if (lane != set->cable_depths.end()) {
-			for (const project::RelativeParamNode& node : lane->amount.nodes) {
+			for (const project::RelativeParamNode& node : lane->amount.nodes()) {
 				out.push_back(node.pos);
 			}
 		}
@@ -169,6 +171,8 @@ std::optional<uint32_t> clone(const Loaded& loaded, const Clip* clip) {
 	deluge::edits::Context ctx{*loaded.song, loaded.song->project};
 	deluge::edits::AddClip add{project::TrackId{*loaded.synth->id()}, deluge::model::ClipList::SESSION, 0,
 	                           project::ClipId{clip->id()}};
+	const deluge::project::LaneWriteScope scope{
+	    deluge::project::LaneWrite::Unrecorded}; // applied with no step, as edits::apply() with none does
 	if (!add.apply(ctx)) {
 		return std::nullopt;
 	}
@@ -249,7 +253,9 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 		for (const uint32_t pos : curve_of(loaded, loaded.clips[0]->id())) {
 			doubled.push_back(pos + length);
 		}
-		loaded.song->doubleClipLength(static_cast<InstrumentClip*>(loaded.clips[0]));
+		deluge::edits::Context ctx{*loaded.song, loaded.song->project};
+		deluge::edits::MultiplyClip multiply{{loaded.clips[0]->id()}};
+		expect(deluge::edits::apply(ctx, multiply, static_cast<Action*>(nullptr))).to_equal(Error::NONE);
 		expect(turn_route(loaded, loaded.clips[1], kStrength)).to_be_true();
 		expect(curve_of(loaded, loaded.clips[0]->id())).to_equal(doubled);
 		spec::make_current(nullptr);
@@ -270,7 +276,10 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 		std::ranges::sort(shifted);
 		deluge::edits::Context ctx{*loaded.song, loaded.song->project};
 		deluge::edits::ShiftClip shift{{loaded.clips[0]->id()}, 4, true, false};
-		expect(shift.apply(ctx).has_value()).to_equal(true);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // applied with no step, as edits::apply() with none does
+			expect(shift.apply(ctx).has_value()).to_equal(true);
+		}
 		expect(turn_route(loaded, loaded.clips[1], kStrength)).to_be_true();
 		expect(curve_of(loaded, loaded.clips[0]->id())).to_equal(shifted);
 		spec::make_current(nullptr);
@@ -335,7 +344,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 			expect(a).not_().to_be_null();
 			expect(b).not_().to_be_null();
 			if (a != nullptr && b != nullptr) {
-				expect(b->nodes.size()).to_equal(a->nodes.size());
+				expect(b->nodes().size()).to_equal(a->nodes().size());
 			}
 			spec::make_current(nullptr);
 		});

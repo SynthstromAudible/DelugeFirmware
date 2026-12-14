@@ -19,6 +19,7 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
+#include "project/node_state.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include <array>
@@ -36,17 +37,39 @@ namespace deluge::project {
 /// clip value, so changing the clip value moves the curve. A lane with `absolute_nodes` (tempo) holds its nodes'
 /// offsets from 0 instead: its clip value moves no node. An empty `nodes` means the param is unautomated and plays its
 /// clip value. Patch-cable lanes hold values in the patch-cable range, as before.
-struct DocAutoParam {
+///
+/// The nodes are read through nodes() and written through write_nodes(), which gives the lane a fresh node-state id
+/// (node_state.h): an undo record checks the id it left before it moves nodes back.
+class DocAutoParam {
+public:
 	int64_t clip_offset{0};
-	ParamNodeVector nodes; // OrderedPosVector<RelativeParamNode>
 	bool absolute_nodes{false};
+
+	/// @return The lane's nodes, to read.
+	[[nodiscard]] const ParamNodeVector& nodes() const { return nodes_; }
+	/// @brief The lane's nodes, to write: the lane takes a fresh node-state id. Take it once per edit.
+	/// @return The nodes.
+	[[nodiscard]] ParamNodeVector& write_nodes() {
+		node_state_ = next_node_state();
+		note_lane_write();
+		return nodes_;
+	}
+	/// @return Which state of its nodes the lane holds.
+	[[nodiscard]] NodeStateId node_state() const { return node_state_; }
+	/// @brief Gives the lane back the id its restored nodes had. For undo records only.
+	/// @param id The id.
+	void restore_node_state(NodeStateId id) { node_state_ = id; }
+
+private:
+	ParamNodeVector nodes_; // OrderedPosVector<RelativeParamNode>
+	NodeStateId node_state_{};
 };
 
 /// @brief Whether @p lane changes its param: a clip offset or automation. A lane that does not reads as its owner's
 /// baseline and is no entry: a save omits it. The stores stay dense while the engine's collections bind them; they
 /// drop such lanes once P5 retires those collections.
 [[nodiscard]] inline bool held(const DocAutoParam& lane) {
-	return lane.clip_offset != 0 || !lane.nodes.empty();
+	return lane.clip_offset != 0 || !lane.nodes().empty();
 }
 
 /// @brief @p lane's clip value over its owner's @p baseline: what it plays where it has no automation, unclamped.
@@ -85,8 +108,8 @@ constexpr void set_clip_value(DocAutoParam& lane, int32_t baseline, int64_t valu
 constexpr void set_base(DocAutoParam& lane, int32_t baseline, int64_t value) {
 	if (!lane.absolute_nodes) {
 		const int64_t shift = add_saturating(value, -clip_value(baseline, lane));
-		if (shift != 0) {
-			for (RelativeParamNode& node : lane.nodes) {
+		if (shift != 0 && !lane.nodes().empty()) {
+			for (RelativeParamNode& node : lane.write_nodes()) {
 				node.set_offset(add_saturating(node.offset(), -shift));
 			}
 		}
@@ -103,7 +126,10 @@ constexpr void set_absolute_nodes(DocAutoParam& lane, int32_t baseline, bool abs
 	const int64_t old_reference = node_reference(baseline, lane);
 	lane.absolute_nodes = absolute;
 	const int64_t shift = add_saturating(old_reference, -node_reference(baseline, lane));
-	for (RelativeParamNode& node : lane.nodes) {
+	if (shift == 0 || lane.nodes().empty()) {
+		return; // no node moves: the lane's nodes, and their id, stay as they are
+	}
+	for (RelativeParamNode& node : lane.write_nodes()) {
 		node.set_offset(add_saturating(node.offset(), shift));
 	}
 }
@@ -122,15 +148,19 @@ inline void assign_values(DocAutoParam& dest, int32_t dest_baseline, const DocAu
 	set_clip_value(dest, dest_baseline, clip_value(src_baseline, src));
 	// What turns a source offset into one of dest's: the two references' difference
 	const int64_t shift = add_saturating(node_reference(src_baseline, src), -node_reference(dest_baseline, dest));
-	dest.nodes.clear();
-	for (const RelativeParamNode& node : src.nodes) {
+	if (src.nodes().empty() && dest.nodes().empty()) {
+		return; // no nodes either side: dest's nodes, and their id, stay as they are
+	}
+	ParamNodeVector& nodes = dest.write_nodes();
+	nodes.clear();
+	for (const RelativeParamNode& node : src.nodes()) {
 		// src's nodes are ascending by pos, so each is the new last node.
-		const int32_t i = dest.nodes.insertSorted(node.pos, /*isDefinitelyLast=*/true).value_or(-1);
+		const int32_t i = nodes.insertSorted(node.pos, /*isDefinitelyLast=*/true).value_or(-1);
 		if (i < 0) {
 			break; // allocation failed — leave what we have.
 		}
-		dest.nodes[i] = node;
-		dest.nodes[i].set_offset(add_saturating(node.offset(), shift));
+		nodes[i] = node;
+		nodes[i].set_offset(add_saturating(node.offset(), shift));
 	}
 }
 

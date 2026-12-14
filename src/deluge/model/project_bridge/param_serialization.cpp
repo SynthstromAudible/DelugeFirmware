@@ -23,6 +23,7 @@
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/engine_params.h"
 #include "model/preset_rebase.h"
+#include "project/lane_write_scope.h"
 
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
@@ -64,7 +65,7 @@ void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutom
                        const int32_t* valueForOverride) {
 	// The model's encoding; an override replaces the base only of an automated param.
 	const std::optional<int32_t> base =
-	    valueForOverride != nullptr && !doc.nodes.empty() ? std::optional{*valueForOverride} : std::nullopt;
+	    valueForOverride != nullptr && !doc.nodes().empty() ? std::optional{*valueForOverride} : std::nullopt;
 	// What is written is a copy over baseline 0 (toDocParamSetFromStore and its kin)
 	deluge::project::write_automation(deluge::project::kUnownedFrame, doc, writeAutomation, base,
 	                                  [&](const char* piece) { out.write(piece); });
@@ -78,7 +79,7 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	// What a preset holds of it: its value written, or (left out) the value it holds now, which a load leaves
 	deluge::save::record_param(out, doc, id, deluge::project::base_value(deluge::project::kUnownedBaseline, param));
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
-	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes.empty()
+	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes().empty()
 	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) == 0u) {
 		return;
 	}
@@ -161,7 +162,7 @@ namespace {
 // containsSomething(neutral): automated, or currentValue != neutral (unsigned compare) — the engine's
 // AutoParam::containsSomething. Used for the host chain block's bespoke conditional attrs.
 bool docContainsSomething(const DocAutoParam& param, uint32_t neutral) {
-	return !param.nodes.empty()
+	return !param.nodes().empty()
 	       || static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) != neutral;
 }
 } // namespace
@@ -482,6 +483,7 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 }
 
 DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	// Reuse the engine's leaf parser (hex blob, node reading, back-compat) on a throwaway AutoParam, reading the
 	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile writes the base
 	// and the nodes into `result`.
@@ -500,7 +502,7 @@ void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store) {
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 	for (DocAutoParam& lane : store->params) {
 		lane.clip_offset = 0;
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 	}
 }
 

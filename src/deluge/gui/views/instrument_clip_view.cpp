@@ -4515,8 +4515,8 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 
 // Supply offset as 0 to just popup number, not change anything
 void InstrumentClipView::nudgeNotes(int32_t offset) {
-	// moveRegionHorizontally (called via nudgeAutomationHorizontallyAtPos) assumes |offset| == 1 in its
-	// wrap-region path, so clamp here to keep notes and automation in sync.
+	// The MPE's region move (NudgeNote) assumes |offset| == 1 in its wrap-region path, so clamp here to keep notes and
+	// automation in sync.
 	offset = std::clamp(offset, (int32_t)-1, (int32_t)1);
 
 	// if we're in note row editor and we nudge a note we're holding

@@ -37,6 +37,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
+#include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
@@ -48,6 +49,7 @@
 #include "processing/players/binding.h"
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "util/spsc_ring.h"
 
 #include <algorithm>
@@ -225,6 +227,7 @@ void applyLaneRequests() {
 	}
 	std::array<ParamCollection*, kLaneRequests> collections;
 	resolve(*currentSong, std::span(requests).first(count), std::span(collections).first(count));
+	const project::LaneWriteScope scope{project::LaneWrite::Runtime}; // what the render asked for: no step holds it
 	for (size_t i = 0; i < count; i++) {
 		const LaneRequest& request = requests[i];
 		ParamCollection* collection = collections[i];
@@ -240,10 +243,11 @@ void applyLaneRequests() {
 			}
 		}
 		else if (project::DocAutoParam* lane = collection->findDocParamForKey(request.paramId);
-		         lane != nullptr && !lane->nodes.empty()) {
-			const int32_t last = std::ssize(lane->nodes) - 1;
-			if (lane->nodes[last].pos == request.value) {
-				lane->nodes.erase(lane->nodes.begin() + last);
+		         lane != nullptr && !lane->nodes().empty()) {
+			const int32_t last = std::ssize(lane->nodes()) - 1;
+			if (lane->nodes()[last].pos == request.value) {
+				project::ParamNodeVector& nodes = lane->write_nodes();
+				nodes.erase(nodes.begin() + last);
 			}
 		}
 		markLanesChanged(*collection);
@@ -406,7 +410,7 @@ bool LanePublication::matches(ParamCollection& collection) {
 		if (!same) {
 			return;
 		}
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			lanes++;
 			const PublishedLane* mine = published->find(key);
 			same = mine != nullptr && mine->equals(lane);
@@ -680,12 +684,47 @@ bool publishSongLanes(Song& song) {
 	return LanePublication::publishSong(song);
 }
 
-void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
+namespace {
+
+/// The manager the engine plays @p owner's sets with, found through players::AddressIndex; null where none plays them.
+ParamManager* playedManager(::Song& song, const project::OwnerKey& owner) {
 	const bridge::OwnerLane* found = players::AddressIndex::instance().owner(song, owner);
-	if (found == nullptr || found->lane.engine_manager == nullptr) {
+	return found != nullptr ? found->lane.engine_manager : nullptr;
+}
+
+/// Calls @p fn with each collection of @p manager.
+template <class Fn>
+void forEachCollection(ParamManager& manager, Fn&& fn) {
+	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+		fn(*summary->paramCollection);
+	}
+}
+
+} // namespace
+
+void markLanesChanged(::Song& song, const project::OwnerKey& owner) {
+	ParamManager* manager = playedManager(song, owner);
+	if (manager == nullptr) {
 		return;
 	}
-	ParamManager& manager = *found->lane.engine_manager;
+	for (ParamCollectionSummary* summary = manager->summaries; summary->paramCollection != nullptr; summary++) {
+		summary->paramCollection->refreshAutomationFlags(*summary);
+		markLanesChanged(*summary->paramCollection);
+	}
+}
+
+void endTakes(::Song& song, const project::OwnerKey& owner) {
+	if (ParamManager* manager = playedManager(song, owner)) {
+		forEachCollection(*manager, [](ParamCollection& collection) { endTake(collection); });
+	}
+}
+
+void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
+	ParamManager* played = playedManager(song, owner);
+	if (played == nullptr) {
+		return;
+	}
+	ParamManager& manager = *played;
 	const ParamCollection* expression = manager.getExpressionParamSet();
 	const ParamCollection* arp = manager.getArpParamSet();
 	for (ParamCollectionSummary& summary : manager.summaries) {

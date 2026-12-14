@@ -36,40 +36,38 @@ bool knobs_on_song() {
 	return std::holds_alternative<deluge::ui::controls::SongFocus>(view.knobFocus().owner);
 }
 
-/// The song's param @p id, with its model stack in @p memory; null when the song has none.
-ModelStackWithAutoParam* song_param(deluge::plugin::ParamId id, char* memory) {
+/// The song's param @p id's lane; none when the song has none.
+std::optional<deluge::bridge::LaneTarget> song_param(deluge::plugin::ParamId id) {
 	if (currentSong == nullptr) {
-		return nullptr;
+		return std::nullopt;
 	}
-	ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory);
-	ModelStackWithAutoParam* param = currentSong->getModelStackWithParam(
-	    stack, deluge::project::ParamTarget{.space = deluge::project::ParamSpace::ENGINE, .id = id});
-	return param != nullptr && param->autoParam != nullptr ? param : nullptr;
+	std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(
+	    *currentSong,
+	    {.owner = deluge::project::OwnerId::song(), .space = deluge::project::ParamSpace::ENGINE, .id = id});
+	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
 
 class HostPerformanceParams final : public deluge::ui::scenes::bind::PerformanceParams {
 public:
 	[[nodiscard]] std::optional<int32_t> knob_pos(deluge::plugin::ParamId id) const override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* param = song_param(id, memory);
-		if (param == nullptr || !knobs_on_song()) {
+		const std::optional<deluge::bridge::LaneTarget> param = song_param(id);
+		if (!param || !knobs_on_song()) {
 			return std::nullopt;
 		}
 		const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
-		return deluge::modulation::params::knob_pos_for(param->kind, param->paramId, value);
+		return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 	}
 
 	bool set_knob_pos(deluge::plugin::ParamId id, int32_t knob_pos) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* param = song_param(id, memory);
-		if (param == nullptr || !knobs_on_song()) {
+		const std::optional<deluge::bridge::LaneTarget> param = song_param(id);
+		if (!param || !knobs_on_song()) {
 			return false;
 		}
-		const int32_t value = deluge::modulation::params::value_for_knob(param->kind, param->paramId, knob_pos);
+		const int32_t value = deluge::modulation::params::value_for_knob(param->kind, param->param_id, knob_pos);
 		// A pad's write is the live value's: the song's own param, at the view's region
 		(void)deluge::model::control_write(
 		    *currentSong,
-		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->paramId),
+		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->param_id),
 		     .value = value,
 		     .source = deluge::model::ControlSource::Performance},
 		    {.region_length = static_cast<int32_t>(view.modLength()),

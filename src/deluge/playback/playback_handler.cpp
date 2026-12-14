@@ -67,6 +67,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -2604,13 +2605,12 @@ void PlaybackHandler::getTempoParamsFromTimePer(uint64_t timePer, int32_t* magni
 }
 
 float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
-	alignas(ModelStackWithAutoParam) char model_stack_memory[MODEL_STACK_MAX_SIZE];
-	auto* model_stack = currentSong->setupModelStackWithSongAsTimelineCounter(model_stack_memory);
-	auto* tempo_param = currentSong->getModelStackWithParam(
-	    model_stack, deluge::project::engine_target(deluge::host::chains::param::kTempo.value));
-
-	if (tempo_param && tempo_param->autoParam) {
-		return deluge::players::valuePossiblyAtPos(*tempo_param, pos) / 100.0f; // what plays, or the lane at pos
+	const std::optional<deluge::bridge::LaneTarget> tempo =
+	    deluge::bridge::lane_exact(*currentSong, {.owner = deluge::project::OwnerId::song(),
+	                                              .space = deluge::project::ParamSpace::ENGINE,
+	                                              .id = deluge::host::chains::param::kTempo});
+	if (tempo && tempo->auto_param != nullptr) {
+		return deluge::players::valuePossiblyAtPos(*tempo, pos) / 100.0f; // what plays, or the lane at pos
 	}
 
 	return calculateBPM(currentSong->getTimePerTimerTickFloat());

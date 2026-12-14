@@ -28,9 +28,13 @@ public:
 	/// @param edit  The edit.
 	ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit);
 	Error revert(TimeType time, ModelStack* modelStack) override;
+	/// @brief Never refuses; says what an added or removed cable's revert leaves its depth's lane holding in
+	///        @p lane_states: the lane it brings back, or none where it takes the lane away.
+	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end = nullptr,
+	                                   deluge::edits::LaneStates* lane_states = nullptr) const override;
 	/// @return Its own bytes and its lane's node storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + edit_.lane.nodes.capacity() * sizeof(deluge::project::ParamNode);
+		return sizeof(*this) + edit_.lane.nodes().capacity() * sizeof(deluge::project::ParamNode);
 	}
 
 private:

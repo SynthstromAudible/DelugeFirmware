@@ -210,7 +210,7 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(turn(*f.song, on(*take, deluge::instruments::classic::param::kStutterRate), 1 << 29)).to_be_true();
 		const auto automated = [&](const ParamAddress& address) {
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(address);
-			return param != nullptr && !param->nodes.empty();
+			return param != nullptr && !param->nodes().empty();
 		};
 
 		const auto mode = playbackHandler.recording;

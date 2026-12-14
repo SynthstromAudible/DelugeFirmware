@@ -34,7 +34,9 @@
 #include "board_controls.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/playing_value.h"
@@ -1184,7 +1186,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(*f.song, env_param(id), memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		set_value(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::min());
@@ -1254,7 +1256,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		// Both clips hold no sustain and a decay above the release: tails. The other clip's release then goes above
@@ -1506,7 +1508,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(stutter);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
 	});
 
@@ -1592,15 +1594,15 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(stutter);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
 		// The record's first node holds the turned rate, away from the drum's rate before the turn; the clip value
 		// stays under it (#5425's setLiveValue)
 		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*f.song, stutter);
 		expect(lane.has_value()).to_be_true();
-		if (record != nullptr && !record->nodes.empty() && lane) {
+		if (record != nullptr && !record->nodes().empty() && lane) {
 			const int32_t recorded = deluge::project::getValueAtPos(
-			    deluge::bridge::frame_of(*lane), *record, static_cast<uint32_t>(record->nodes[0].pos),
+			    deluge::bridge::frame_of(*lane), *record, static_cast<uint32_t>(record->nodes()[0].pos),
 			    f.clip->loopLength());
 			expect(recorded).not_().to_equal(before);
 			expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
@@ -1630,9 +1632,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
-		const bool at_region = record != nullptr && std::ranges::any_of(record->nodes, [](const auto& node) {
+		const bool at_region = record != nullptr && std::ranges::any_of(record->nodes(), [](const auto& node) {
 			return node.pos == 24;
 		});
 		expect(at_region).to_be_true();
@@ -1705,7 +1707,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_mod_region(0, 24);
 		DirectCtx c{1000};
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
-		expect(f.song->project.resolveParam(pan)->nodes.empty()).to_be_false();
+		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
 
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
@@ -1720,14 +1722,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			ShiftCtx() : ctx{held, pads, true, false, 0, deluge_profile()} {}
 		} shifted;
 		(void)rig.knobs.handle(push, shifted.ctx);
-		expect(f.song->project.resolveParam(pan)->nodes.empty()).to_be_true();
+		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
 		if (action != nullptr) {
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(f.song->project.resolveParam(pan)->nodes.empty()).to_be_false();
+		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 		currentSong = nullptr;

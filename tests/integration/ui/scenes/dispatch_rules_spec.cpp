@@ -16,9 +16,11 @@
 #include "midi/device.h"
 #include "midi/endpoint.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "playback/playback_handler.h"
@@ -227,8 +229,8 @@ struct Followed {
 	void setLpf(int32_t pos) const {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(*song, lpf, memory);
-		stack->autoParam->setCurrentValueWithNoReversionOrRecording(
-		    stack, params::value_for_knob(stack->kind, stack->paramId, pos));
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt),
+		                                                   params::value_for_knob(stack->kind, stack->paramId, pos));
 	}
 	[[nodiscard]] int32_t lpfKnob() const {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

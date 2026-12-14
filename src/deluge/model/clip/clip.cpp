@@ -666,7 +666,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsButNoNoteRow(owner, &paramManager);
 
-	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr, false);
+	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, false);
 
 	return Error::NONE;
 }
@@ -891,13 +891,13 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 }
 
 // Caller must call resumePlayback on this Clip, unless you have a good reason not to.
-void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action) {
+void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) {
 
 	if (loopLength() < oldLength) {
 		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-			paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, action);
+			paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings);
 		}
 
 		// If current pos is after the new length, have to wrap that!
@@ -998,7 +998,7 @@ trimFoundParamManager:
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 				    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this, &paramManager);
-				paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr,
+				paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 				                          false); // oldLength actually has no consequence anyway
 				return Error::NONE;
 			}
@@ -1062,15 +1062,14 @@ void Clip::clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool
 			// Special case for MPE only - not even "mono" / Clip-level expression.
 			if (i == paramManager.getExpressionParamSetOffset()) {
 				if (clearSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->deleteAllAutomation(action, modelStackWithParamCollection);
+					((ExpressionParamSet*)summary->paramCollection)->deleteAllAutomation(modelStackWithParamCollection);
 				}
 			}
 
 			// Normal case (non MPE automation)
 			else {
 				if (clearAutomation) {
-					summary->paramCollection->deleteAllAutomation(action, modelStackWithParamCollection);
+					summary->paramCollection->deleteAllAutomation(modelStackWithParamCollection);
 				}
 			}
 			summary++;

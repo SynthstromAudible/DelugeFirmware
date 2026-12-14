@@ -29,20 +29,20 @@ namespace deluge::test {
 
 /// @brief Node @p i of @p lane: its value.
 [[nodiscard]] inline int64_t value_of_node(const project::DocAutoParam& lane, int32_t i) {
-	return project::node_value(0, lane, lane.nodes[i]);
+	return project::node_value(0, lane, lane.nodes()[i]);
 }
 
 /// @brief Give node @p i of @p lane the value @p value.
 inline void set_value_of_node(project::DocAutoParam& lane, int32_t i, int64_t value) {
-	project::set_node_value(0, lane, lane.nodes[i], value);
+	project::set_node_value(0, lane, lane.write_nodes()[i], value);
 }
 
 /// @brief @p lane's nodes with their values outright over @p baseline, held to int32 for a spec to compare.
 [[nodiscard]] inline std::vector<project::ParamNode> resolved_nodes(const project::DocAutoParam& lane,
                                                                     int32_t baseline = 0) {
 	std::vector<project::ParamNode> out;
-	out.reserve(lane.nodes.size());
-	for (const project::RelativeParamNode& node : lane.nodes) {
+	out.reserve(lane.nodes().size());
+	for (const project::RelativeParamNode& node : lane.nodes()) {
 		out.push_back({.pos = node.pos,
 		               .value = project::clamp_to(project::kFullRange, project::node_value(baseline, lane, node)),
 		               .interpolated = node.interpolated()});

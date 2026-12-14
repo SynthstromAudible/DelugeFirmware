@@ -36,10 +36,35 @@ bool trimmed_by(NoteRow& row, uint32_t length) {
 }
 
 /// @brief The clip's length set: the data, then the runtime.
-void set_length(Context& ctx, ::Clip& clip, uint32_t length, bool may_resync, Action* step) {
+void set_length(Context& ctx, ::Clip& clip, uint32_t length, bool may_resync) {
 	const uint32_t old_length = clip.loopLength();
-	ctx.song.set_clip_length_data(&clip, length, step);
+	ctx.song.set_clip_length_data(&clip, length);
 	runtime::clip_length_changed(ctx.song, clip, old_length, may_resync);
+}
+
+/// @brief The lanes a shortening of @p clip to @p length trims, trimmed and recorded: the clip's own, and each row's
+///        that wraps at the clip's length (a row with its own length keeps its lanes).
+std::optional<RecordedLanes> trim_clip_lanes(Context& ctx, ::Clip& clip, uint32_t length) {
+	if (length >= clip.loopLength()) {
+		return std::nullopt;
+	}
+	std::vector<LaneOwnerSpan> owners;
+	if (const std::optional<LaneOwnerSpan> own = clip_owner(ctx.song, clip)) {
+		owners.push_back(*own);
+	}
+	if (clip.type == ClipType::INSTRUMENT) {
+		auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+		for (int32_t i = 0; i < std::ssize(instrument_clip.noteRows); i++) {
+			NoteRow& row = instrument_clip.noteRows[i];
+			if (row.loopLengthIfIndependent() != 0) {
+				continue;
+			}
+			if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, instrument_clip, row)) {
+				owners.push_back(*owner);
+			}
+		}
+	}
+	return trim_lanes(ctx, owners, length);
 }
 
 } // namespace
@@ -99,6 +124,12 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 	if (before) {
 		static_cast<ClipLengthState&>(*before).merges_ = merges_; // its redo merges as it did
 	}
+	// A shortening's lanes first, so the length's own trim finds nothing past the end; a lengthening's after it
+	std::optional<RecordedLanes> lanes = std::exchange(lanes_, std::nullopt);
+	const bool shortening = length_ < clip->loopLength();
+	if (lanes && shortening && !lanes->run(ctx)) {
+		return std::unexpected(Error::BUG);
+	}
 	if (marker_ && clip->type == ClipType::AUDIO) {
 		auto& audio = static_cast<::AudioClip&>(*clip);
 		if (marker_->which == AudioMarker::Which::START) {
@@ -109,7 +140,10 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		}
 		audio.claimFromPlaybackStart(); // the clusters from the marker put back (main #5392)
 	}
-	set_length(ctx, *clip, length_, /*may_resync=*/true, nullptr);
+	set_length(ctx, *clip, length_, /*may_resync=*/true);
+	if (lanes && !shortening && !lanes->run(ctx)) {
+		return std::unexpected(Error::BUG);
+	}
 	// Then the rows, over what a shortening restore trimmed: their notes moved in, their own lengths back
 	for (Row& row : rows_) {
 		const std::optional<bridge::RowTarget> target =
@@ -129,7 +163,21 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		}
 	}
 	rows_.clear();
+	if (before && lanes) {
+		static_cast<ClipLengthState&>(*before).hold_lanes(std::move(*lanes));
+	}
 	return before;
+}
+
+Error ClipLengthState::refusal(Context& ctx) const {
+	return lanes_ ? lanes_->refusal(ctx) : Error::NONE;
+}
+
+void ClipLengthState::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+                                  const project::DocBaselines& after) {
+	if (lanes_) {
+		lanes_->keep_values(set, before, after);
+	}
 }
 
 std::size_t ClipLengthState::memory_bytes() const noexcept {
@@ -137,7 +185,7 @@ std::size_t ClipLengthState::memory_bytes() const noexcept {
 	for (const Row& row : rows_) {
 		bytes += row.notes.capacity() * sizeof(Note);
 	}
-	return bytes;
+	return bytes + (lanes_ ? lanes_->held_bytes() : 0);
 }
 
 uint64_t ClipLengthState::merge_scope() const noexcept {
@@ -160,6 +208,14 @@ bool ClipLengthState::absorb(ReversibleEdit& newer) {
 	if (!marker_) {
 		marker_ = later.marker_;
 	}
+	if (later.lanes_) {
+		if (lanes_) {
+			lanes_->absorb_newer(std::move(*later.lanes_));
+		}
+		else {
+			lanes_ = std::move(later.lanes_);
+		}
+	}
 	return true;
 }
 
@@ -169,7 +225,11 @@ std::expected<Inverse, Error> SetClipLength::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	Inverse inverse = ClipLengthState::of(*clip, length_, std::nullopt); // empty with no room: the history breaks
-	set_length(ctx, *clip, length_, may_resync_, ctx.step);
+	std::optional<RecordedLanes> lanes = trim_clip_lanes(ctx, *clip, length_);
+	set_length(ctx, *clip, length_, may_resync_);
+	if (inverse && lanes) {
+		static_cast<ClipLengthState&>(*inverse).hold_lanes(std::move(*lanes));
+	}
 	return inverse;
 }
 
@@ -193,7 +253,11 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 		static_cast<::AudioClip*>(clip)->claimFromPlaybackStart();
 	}
 	if (clip->loopLength() != length_) {
-		set_length(ctx, *clip, length_, /*may_resync=*/true, ctx.step);
+		std::optional<RecordedLanes> lanes = trim_clip_lanes(ctx, *clip, length_);
+		set_length(ctx, *clip, length_, /*may_resync=*/true);
+		if (inverse && lanes) {
+			static_cast<ClipLengthState&>(*inverse).hold_lanes(std::move(*lanes));
+		}
 	}
 	return inverse;
 }

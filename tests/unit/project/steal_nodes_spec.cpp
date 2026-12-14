@@ -13,9 +13,9 @@ constexpr int32_t kLoop = 128;
 DocAutoParam laneWithNodes(std::initializer_list<ParamNode> nodes) {
 	DocAutoParam p;
 	for (const ParamNode& node : nodes) {
-		int32_t i = p.nodes.insertSorted(node.pos).value_or(-1);
-		p.nodes[i].set_interpolated(node.interpolated);
-		set_node_value(0, p, p.nodes[i], node.value);
+		int32_t i = p.write_nodes().insertSorted(node.pos).value_or(-1);
+		p.write_nodes()[i].set_interpolated(node.interpolated);
+		set_node_value(0, p, p.write_nodes()[i], node.value);
 	}
 	return p;
 }
@@ -33,7 +33,7 @@ describe steal_nodes("stealNodes", ${
 		expect(stolen[0].pos).to_equal(5 + kLoop - 100);
 		expect(stolen[0].value).to_equal(11);
 		expect(stolen[0].interpolated).to_be_true();
-		expect(p.nodes.empty()).to_be_true();
+		expect(p.nodes().empty()).to_be_true();
 	});
 
 	it("steals the nodes on both sides of the wrap, in region order", _ {
@@ -47,8 +47,8 @@ describe steal_nodes("stealNodes", ${
 		expect(stolen[0].value).to_equal(3);
 		expect(stolen[1].pos).to_equal(5 + kLoop - 100);
 		expect(stolen[1].value).to_equal(1);
-		expect(p.nodes.size()).to_equal(std::size_t{1});
-		expect(p.nodes[0].pos).to_equal(60);
+		expect(p.nodes().size()).to_equal(std::size_t{1});
+		expect(p.nodes()[0].pos).to_equal(60);
 	});
 });
 

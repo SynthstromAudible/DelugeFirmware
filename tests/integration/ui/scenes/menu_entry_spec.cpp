@@ -2070,28 +2070,6 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		closeGuest();
 	});
 
-	it("builds the kit's automation stack under the menu on the published row", _ {
-		RootUIGuard root_guard;
-		deluge::ui::scenes::spec::UiModeGuard mode;
-		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
-		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
-		NoteRow* row = static_cast<InstrumentClip*>(kit.clip)->getNoteRowForDrum(drum);
-		setRootUILowLevel(&instrumentClipView);
-		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, kit.song, kit.clip);
-		ModelStackWithAutoParam* param = kit.instrument->getModelStackWithParam(
-		    stack, kit.clip, deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value),
-		    /*affectEntire=*/false, /*useMenuStack=*/true, /*forEdit=*/false);
-		expect(param).not_().to_be_null();
-		if (param != nullptr) {
-			expect(param->paramManager).to_equal(&row->paramManager);
-			Sound* const sound = drum;
-			expect(std::get<Sound*>(param->owner)).to_equal(sound);
-		}
-		closeGuest();
-	});
-
 	it("with the latch set under the drum menu, the automation view's kit-wide stack is the kit's own", _ {
 		// `SoundEditor::setup` tests `setupKitGlobalFXMenu` ahead of the selected drum: the kit's own effects and the
 		// clip's params, under the drum root the clip's affect-entire picks.

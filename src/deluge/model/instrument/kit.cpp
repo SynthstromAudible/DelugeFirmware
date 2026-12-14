@@ -68,6 +68,7 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/topology.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -417,6 +418,7 @@ void Kit::writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* para
 }
 
 Error Kit::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;
@@ -2040,76 +2042,4 @@ void Kit::note_off_pre_arp(Song& song, InstrumentClip& clip, deluge::project::Ki
 	if (ModelStackWithThreeMainThings* stack = deluge::bridge::drum_stack_at(memory, song, *this, &clip, lane)) {
 		noteOffPreKitArp(stack, drum(lane), velocity);
 	}
-}
-
-/// for a kit we have two types of automation: with Affect Entire and without Affect Entire
-ModelStackWithAutoParam* Kit::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                     deluge::project::ParamTarget target, bool affectEntire,
-                                                     bool useMenuStack, bool forEdit) {
-	if (affectEntire) {
-		return getModelStackWithParamForKit(modelStack, clip, target, useMenuStack, forEdit);
-	}
-	else {
-		return getModelStackWithParamForKitRow(modelStack, clip, target, useMenuStack, forEdit);
-	}
-}
-
-/// for a kit we have two types of automation: with Affect Entire and without Affect Entire
-/// for a kit with affect entire on, we are automating information at the kit level
-ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                           deluge::project::ParamTarget target, bool useMenuStack,
-                                                           bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;
-
-	if (useMenuStack) {
-		modelStackWithThreeMainThings = modelStack->addOtherTwoThingsButNoNoteRow(
-		    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuStackParams());
-	}
-	else {
-		modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*this), &clip->paramManager);
-	}
-
-	if (modelStackWithThreeMainThings) {
-		modelStackWithParam = deluge::bridge::autoParamOf(
-		    modelStackWithThreeMainThings, deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, target, forEdit);
-	}
-
-	return modelStackWithParam;
-}
-
-/// for a kit we have two types of automation: with Affect Entire and without Affect Entire
-/// for a kit with affect entire off, we are automating information at the noterow level
-ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                              deluge::project::ParamTarget target, bool useMenuStack,
-                                                              bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	// no automation for MIDI or CV kit drum types
-	if (selected_drum() && selected_drum()->type == DrumType::SOUND && selected_drum()->lane()) {
-
-		ModelStackWithNoteRow* modelStackWithNoteRow = deluge::bridge::drum_stack_on(
-		    *modelStack, *this, static_cast<InstrumentClip*>(clip), *selected_drum()->lane());
-
-		if (modelStackWithNoteRow != nullptr && modelStackWithNoteRow->getNoteRowAllowNull()) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = nullptr;
-
-			if (useMenuStack) {
-				modelStackWithThreeMainThings = modelStackWithNoteRow->addOtherTwoThings(
-				    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuStackParams());
-			}
-			else {
-				modelStackWithThreeMainThings = modelStackWithNoteRow->addOtherTwoThingsAutomaticallyGivenNoteRow();
-			}
-
-			if (modelStackWithThreeMainThings) {
-				modelStackWithParam = deluge::bridge::autoParamOf(
-				    modelStackWithThreeMainThings, deluge::bridge::OwnerPlugin::INSTRUMENT, target, forEdit);
-			}
-		}
-	}
-
-	return modelStackWithParam;
 }
