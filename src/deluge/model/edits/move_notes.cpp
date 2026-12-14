@@ -1,8 +1,10 @@
 #include "model/edits/move_notes.h"
 
-#include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -18,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <span>
 #include <variant>
 
@@ -32,35 +35,69 @@ struct Moving {
 	StolenExpression stolen;
 };
 
-/// @brief Steals (@p steal) or puts back (!@p steal) the MPE of the note at @p pos on @p stack's row.
+/// @brief Steals (@p steal) or puts back (!@p steal) the MPE of the note at @p pos on @p stack's row of @p clip, each
+///        dimension's lane recorded into @p entries.
 /// @return Whether a put-back left nodes out, the note's gap being shorter than what @p stolen holds.
-bool move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, StolenExpression& stolen, bool steal) {
+bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack, int32_t pos, StolenExpression& stolen,
+              bool steal, std::vector<LaneEntry>& entries) {
 	NoteRow& row = *stack.getNoteRow();
-	ParamCollectionSummary* summary = row.paramManager.getExpressionParamSetSummary();
-	auto* mpe = static_cast<ExpressionParamSet*>(summary->paramCollection);
-	if (mpe == nullptr) {
+	const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, clip, row);
+	if (row.paramManager.getExpressionParamSet() == nullptr || !owner) {
 		return false;
 	}
 	const int32_t distance = row.getDistanceToNextNote(pos, &stack);
 	const int32_t loop_length = stack.getLoopLength();
-	ModelStackWithParamCollection* collection =
-	    stack.addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpe, summary);
-	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-		AutoParam* param = &mpe->params[m];
-		ModelStackWithAutoParam* with_param = collection->addAutoParam(m, param);
-		if (steal) {
-			param->stealNodes(with_param, pos, distance, loop_length, step, &stolen.dimensions()[m]);
-		}
-		else {
-			param->insertStolenNodes(with_param, pos, distance, loop_length, step, &stolen.dimensions()[m]);
-		}
-	}
+	std::vector<LaneEntry> recorded =
+	    record_lanes(ctx, std::span{&*owner, 1},
+	                 [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
+	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		                 if (address.space != project::ParamSpace::EXPRESSION
+		                     || address.id.value >= static_cast<uint32_t>(kNumExpressionDimensions)) {
+			                 return std::nullopt;
+		                 }
+		                 const project::LaneFrame frame = lane_play(ctx.song, address).frame;
+		                 project::StolenNodes& nodes = stolen.dimensions()[address.id.value];
+		                 return steal ? project::steal_recorded(frame, lane, pos, distance, loop_length, &nodes)
+		                              : project::insert_stolen_recorded(frame, lane, pos, distance, loop_length, nodes);
+	                 });
+	std::ranges::move(recorded, std::back_inserter(entries));
 	// The stolen nodes' positions are relative to the note; the put-back keeps those before its gap's end
-	return !steal && std::ranges::any_of(stolen.dimensions(), [&](const StolenParamNodes& nodes) {
-		return std::ranges::any_of(std::span{nodes.nodes, static_cast<size_t>(nodes.num)},
-		                           [&](const ParamNode& node) { return node.pos >= distance; });
+	return !steal && std::ranges::any_of(stolen.dimensions(), [&](const project::StolenNodes& nodes) {
+		return std::ranges::any_of(nodes, [&](const ParamNode& node) { return node.pos >= distance; });
 	});
 }
+
+/// @brief A note's MPE put down on its row (put_down_expression()), its lanes recorded.
+class PutDownExpression final : public ReversibleEdit {
+public:
+	PutDownExpression(project::NoteRowAddress row, int32_t pos, StolenExpression& expression)
+	    : row_(row), pos_(pos), expression_(&expression) {}
+
+	/// @return LaneRecords of the row's MPE lanes.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override {
+		std::vector<LaneEntry> entries;
+		const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
+		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack =
+		    target ? bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row) : nullptr;
+		if (stack == nullptr) {
+			*expression_ = {};
+			return make_inverse<LaneRecords>(RecordedLanes{});
+		}
+		target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
+		if (!move_mpe(ctx, *target->clip, *stack, pos_, *expression_, false, entries)) {
+			*expression_ = {};
+		}
+		return make_inverse<LaneRecords>(RecordedLanes{std::move(entries), LaneDirection::Undo});
+	}
+	/// @return Its own bytes.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	project::NoteRowAddress row_;
+	int32_t pos_;
+	StolenExpression* expression_;
+};
 
 /// @return The row @p to names on @p clip: a named row of the clip, or the row at a pitch; null for none.
 NoteRow* destination(Song& song, ::InstrumentClip& clip, const project::RowAddress& to) {
@@ -74,24 +111,15 @@ NoteRow* destination(Song& song, ::InstrumentClip& clip, const project::RowAddre
 } // namespace
 
 bool StolenExpression::empty() const noexcept {
-	return std::ranges::all_of(dimensions_, [](const StolenParamNodes& s) { return s.num == 0; });
+	return std::ranges::all_of(dimensions_, &project::StolenNodes::empty);
 }
 
 std::size_t StolenExpression::node_bytes() const noexcept {
 	std::size_t bytes = 0;
-	for (const StolenParamNodes& stolen : dimensions_) {
-		bytes += static_cast<std::size_t>(stolen.num) * sizeof(ParamNode);
+	for (const project::StolenNodes& stolen : dimensions_) {
+		bytes += stolen.capacity() * sizeof(ParamNode);
 	}
 	return bytes;
-}
-
-void StolenExpression::release() noexcept {
-	for (StolenParamNodes& stolen : dimensions_) {
-		if (stolen.num != 0) {
-			delugeDealloc(stolen.nodes);
-		}
-		stolen = {};
-	}
 }
 
 void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t pos, Action* step,
@@ -99,17 +127,9 @@ void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t
 	if (expression.empty()) {
 		return;
 	}
-	const std::optional<bridge::RowTarget> target = bridge::row_target(song, row);
-	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* stack = target ? bridge::row_stack_of(memory, song, *target->clip, *target->row) : nullptr;
-	if (stack == nullptr) {
-		expression = {};
-		return;
-	}
-	target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
-	if (!move_mpe(*stack, pos, step, expression, false)) {
-		expression = {};
-	}
+	Context ctx{song, song.project};
+	PutDownExpression edit{row, pos, expression};
+	(void)apply(ctx, edit, step);
 }
 
 MoveNotes::~MoveNotes() = default;
@@ -156,6 +176,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	auto* rows = inverse ? static_cast<SetRowsNotes*>(inverse.get()) : nullptr;
 
 	std::vector<Moving> moving;
+	std::vector<LaneEntry> lanes; // each MPE lane's record, in the order taken
 	try {
 		moving.reserve(moves_.size());
 	} catch (deluge::exception&) {
@@ -178,7 +199,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			continue;
 		}
 		Moving& taken = moving.emplace_back(Moving{.move = m, .note = *note});
-		(void)move_mpe(*stack, move.pos, ctx.step, taken.stolen, true);
+		(void)move_mpe(ctx, *from->clip, *stack, move.pos, taken.stolen, true, lanes);
 		if (!kept_[m].empty()) {
 			taken.stolen = std::move(kept_[m]); // the whole MPE an earlier move cut short, in place of what is left
 		}
@@ -233,13 +254,16 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		if (!taken.stolen.empty()) {
 			to->paramManager.ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
 		}
-		if (!move_mpe(*stack, note.pos, ctx.step, taken.stolen, false)) {
+		if (!move_mpe(ctx, *clip, *stack, note.pos, taken.stolen, false, lanes)) {
 			taken.stolen = {}; // all of it put down
 		}
 	}
 	// The put-back copies the stolen nodes; what was not all put down goes back to the caller whole
 	for (Moving& taken : moving) {
 		kept_[taken.move] = std::move(taken.stolen);
+	}
+	if (rows != nullptr && !lanes.empty()) {
+		rows->hold_lanes(RecordedLanes{std::move(lanes), LaneDirection::Undo});
 	}
 	clip->expectEvent();
 	return inverse;

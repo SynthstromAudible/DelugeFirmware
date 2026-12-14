@@ -140,8 +140,6 @@ public:
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) final;
-	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                     ModelStackWithParamCollection* modelStack) final;
 	void paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
@@ -213,8 +211,6 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::EXPRESSION; }
 	bool writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst = false);
 	void readFromFile(Deserializer& reader, ParamCollectionSummary* summary, int32_t readAutomationUpToPos);
-	void moveRegionHorizontally(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t length, int32_t offset,
-	                            int32_t lengthBeforeLoop, Action* action);
 	void clearValues(ModelStackWithParamCollection const* modelStack);
 	void cancelAllOverriding();
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;

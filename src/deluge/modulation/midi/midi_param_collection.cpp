@@ -394,18 +394,6 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 	}
 }
 
-void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                          Action* action, ModelStackWithParamCollection* modelStack) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	for (MIDIParam& midiParam : params) {
-		AutoParam* param = &midiParam.param;
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
-
-		param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
-	}
-}
-
 void MIDIParamCollection::writeToFile(Serializer& writer) {
 	// Serialize from the value DOM (deluge::project). toDocMidiParams reads each CC's live nodes via docForParam (the
 	// bound tree entry when bound).

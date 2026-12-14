@@ -15,7 +15,9 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
+#include "model/edits/nudge_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
@@ -245,6 +247,91 @@ void play_for(int ms) {
 		deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
 		deluge::players::playBlock(*currentSong);
 	}
+}
+
+/// A note of @p length at @p pos on @p f's clip's row at @p pitch (made if none), outside any step.
+void note_at(spec::SongFixture& f, int32_t pitch, int32_t pos, int32_t length) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* row =
+	    f.clip->getOrCreateNoteRowForYNote(pitch, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
+	if (row != nullptr && row->getNoteRowAllowNull() != nullptr) {
+		(void)row->getNoteRow()->attemptNoteAdd(pos, length, 40, project::kProbabilityValueCount, project::Iterance{},
+		                                        std::to_underlying(project::FillMode::OFF), row);
+	}
+}
+
+/// The MPE lane (dimension 0) of @p f's clip's row at @p pitch, made with the row's set; null for no row.
+project::DocAutoParam* mpe_lane(spec::SongFixture& f, int32_t pitch) {
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+	return mpe != nullptr ? mpe->docForParam(0) : nullptr;
+}
+
+/// Gives the MPE lane of @p f's clip's row at @p pitch nodes at @p positions, the i-th at (i + @p first) << 24,
+/// outside any step.
+void mpe_nodes(spec::SongFixture& f, int32_t pitch, std::initializer_list<int32_t> positions, int64_t first = 1) {
+	project::DocAutoParam* lane = mpe_lane(f, pitch);
+	if (lane == nullptr) {
+		return;
+	}
+	{
+		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
+		auto& nodes = lane->write_nodes();
+		int64_t value = first;
+		for (const int32_t pos : positions) {
+			if (const auto at = nodes.insertSorted(pos)) {
+				nodes[*at].pos = pos;
+				nodes[*at].set_offset(value << 24);
+			}
+			++value;
+		}
+	}
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	row->paramManager.getExpressionParamSet()->refreshAutomationFlags(
+	    *row->paramManager.getExpressionParamSetSummary()); // as a write flags it
+}
+
+/// What undo and redo must give back of the MPE lane of @p f's clip's row at @p pitch: none for no row.
+LaneSeen mpe_seen(spec::SongFixture& f, int32_t pitch) {
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+	return mpe != nullptr ? seen_lane(*mpe->docForParam(0)) : LaneSeen{.nodes = {}, .clip_offset = -1};
+}
+
+/// Nudges the note at @p pos of @p f's clip's row at @p pitch by @p offset, its automation and MPE with it, as the
+/// nudge gesture does: a step of its own.
+Error nudge(spec::SongFixture& f, int32_t pitch, int32_t pos, int32_t offset) {
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	const std::optional<project::NoteRowAddress> address =
+	    row != nullptr ? deluge::bridge::address_of(*f.clip, *row) : std::nullopt;
+	if (!address) {
+		return Error::BUG;
+	}
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::NudgeNote edit{*address, pos, offset, true, true};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// Moves the note at @p pos of @p f's clip's row at @p from to the row at pitch @p to, put down @p length long where
+/// given, as the held notes' move does: a step of its own.
+Error move_note(spec::SongFixture& f, int32_t from, int32_t pos, int32_t to, std::optional<int32_t> length) {
+	NoteRow* row = f.clip->getNoteRowForYNote(from);
+	const std::optional<project::NoteRowAddress> address =
+	    row != nullptr ? deluge::bridge::address_of(*f.clip, *row) : std::nullopt;
+	if (!address) {
+		return Error::BUG;
+	}
+	std::vector<deluge::edits::NoteMove> moves;
+	moves.push_back({.from = *address,
+	                 .pos = pos,
+	                 .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(to)},
+	                 .length = length,
+	                 .expression = {}});
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(moves)};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
 }
 
 bool undo() {
@@ -722,6 +809,143 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(seen(*f.song, lanes[0])).to_equal(written);
 		expect(redo()).to_equal(true);
 		expect(seen(*f.song, lanes[0])).to_equal(removed);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("a nudge onto a neighbour restores the neighbour on undo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		{
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::SetParamValue neighbour{lpf, 0x28000000, 13, 4};
+			expect(deluge::edits::apply(ctx, neighbour)).to_equal(Error::NONE);
+		}
+		note_at(f, 60, 12, 6);
+		mpe_nodes(f, 60, {12, 13, 16});
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{seen(*f.song, lpf), mpe_seen(f, 60)};
+		expect(nudge(f, 60, 12, 1)).to_equal(Error::NONE);
+		const std::vector<LaneSeen> after{seen(*f.song, lpf), mpe_seen(f, 60)};
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{seen(*f.song, lpf), mpe_seen(f, 60)}).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{seen(*f.song, lpf), mpe_seen(f, 60)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a nudge across the loop edge", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		const auto length = static_cast<int32_t>(f.clip->loopLength());
+		{
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::SetParamValue last{lpf, 0x28000000, length - 6, 5};
+			expect(deluge::edits::apply(ctx, last)).to_equal(Error::NONE);
+		}
+		note_at(f, 60, 0, 6);
+		actionLogger.deleteAllLogs();
+		const LaneSeen before = seen(*f.song, lpf);
+		expect(nudge(f, 60, 0, -1)).to_equal(Error::NONE);
+		const LaneSeen after = seen(*f.song, lpf);
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, lpf)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(seen(*f.song, lpf)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("moving notes over another note's expression restores that expression on undo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 24, 12);
+		mpe_nodes(f, 60, {24, 30});
+		note_at(f, 62, 0, 12);
+		mpe_nodes(f, 62, {0, 6, 24, 30}, 3); // the destination's nodes where the moved note lands
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{mpe_seen(f, 60), mpe_seen(f, 62)};
+		expect(move_note(f, 60, 24, 62, std::nullopt)).to_equal(Error::NONE);
+		const std::vector<LaneSeen> after{mpe_seen(f, 60), mpe_seen(f, 62)};
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a moved region past the gap restores the dropped nodes", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		mpe_nodes(f, 60, {0, 6, 20});
+		note_at(f, 62, 10, 6); // the destination's gap ends at 10: the node at 20 does not fit
+		(void)mpe_lane(f, 62);
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{mpe_seen(f, 60), mpe_seen(f, 62)};
+		expect(move_note(f, 60, 0, 62, 8)).to_equal(Error::NONE);
+		const std::vector<LaneSeen> after{mpe_seen(f, 60), mpe_seen(f, 62)};
+		expect(after.at(1).nodes.size()).to_equal(std::size_t{2});
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("refuses the undo of a nudge or an MPE move whose lane changed behind its record, and leaves the lane", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		note_at(f, 60, 30, 6);
+		note_at(f, 62, 0, 12);
+		mpe_nodes(f, 60, {30, 33});
+		actionLogger.deleteAllLogs();
+		expect(nudge(f, 60, 30, 1)).to_equal(Error::NONE);
+		project::DocAutoParam* lane = f.song->project.resolveParam(lpf);
+		expect(lane).not_().to_be_null();
+		if (lane != nullptr) {
+			{
+				// A write the history holds no record of, as a slip would make it
+				const project::LaneWriteScope scope{project::LaneWrite::Edit};
+				std::ignore = lane->write_nodes().insertSorted(50);
+			}
+			const LaneSeen changed = seen(*f.song, lpf);
+			expect(undo()).to_equal(false);
+			expect(seen(*f.song, lpf)).to_equal(changed);
+		}
+		actionLogger.deleteAllLogs();
+		expect(move_note(f, 60, 31, 62, std::nullopt)).to_equal(Error::NONE);
+		project::DocAutoParam* moved = mpe_lane(f, 62);
+		expect(moved).not_().to_be_null();
+		if (moved != nullptr) {
+			{
+				const project::LaneWriteScope scope{project::LaneWrite::Edit};
+				std::ignore = moved->write_nodes().insertSorted(60);
+			}
+			const LaneSeen changed = mpe_seen(f, 62);
+			expect(undo()).to_equal(false);
+			expect(mpe_seen(f, 62)).to_equal(changed);
+		}
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

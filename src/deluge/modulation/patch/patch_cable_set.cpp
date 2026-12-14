@@ -1206,33 +1206,6 @@ void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamColle
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
-void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                    Action* action, ModelStackWithParamCollection* modelStack) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	bool anyStoppedBeingAutomated = false;
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
-
-	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-	AutoParam* param = &patchCables[c].param;
-	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, param);
-
-	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
-
-	if (!param->isAutomated(*docForParam(c))) {
-		anyStoppedBeingAutomated = true;
-		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-	}
-
-	FOR_EACH_PARAM_END
-
-	if (anyStoppedBeingAutomated) {
-		// Some cables stopped being automated: refresh which are.
-		setupPatching(deluge::model::sound_of(modelStack->owner), *modelStack->paramManager);
-	}
-}
-
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
 	if (midiInput->containsSomething() && midiInput->cable) {
 		deluge::midi::Device* cable = midiInput->cable;

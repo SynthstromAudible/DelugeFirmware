@@ -133,8 +133,6 @@ public:
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
 	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
-	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                             ModelStackWithParamCollection* modelStack) = 0;
 	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
 	///        heck out! This might delete the AutoParam in question.
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);

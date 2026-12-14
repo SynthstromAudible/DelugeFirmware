@@ -248,9 +248,6 @@ public:
 
 	void expectEvent(TimelineCounter* timeline);
 
-	void nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                      ModelStackWithThreeMainThings* modelStack, bool nudgeAutomation,
-	                                      bool nudgeMPE, int32_t moveMPEDataWithinRegionLength = 0);
 	void deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack);
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one

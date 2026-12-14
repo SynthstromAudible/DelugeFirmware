@@ -196,8 +196,6 @@ public:
 
 	void writePatchCablesToFile(Serializer& writer, bool writeAutomation);
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
-	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                     ModelStackWithParamCollection* modelStack) override;
 
 	/// @brief The depth of the cable @p modelStack names. With @p allowCreation (the caller writes it) a missing cable
 	/// is added through the mod matrix and recorded; otherwise a missing cable gives a null autoParam.

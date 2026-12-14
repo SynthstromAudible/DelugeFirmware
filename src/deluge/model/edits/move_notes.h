@@ -2,10 +2,10 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
-#include "modulation/params/param_node.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "project/param_edit.h"
 
 #include <array>
 #include <cstddef>
@@ -17,32 +17,20 @@
 
 namespace deluge::edits {
 
-/// @brief A note's MPE taken up off its row, owned: its nodes are freed with it.
+/// @brief A note's MPE taken up off its row: each expression dimension's nodes, at positions from the note's.
 class StolenExpression {
 public:
-	StolenExpression() = default;
-	StolenExpression(StolenExpression&& other) noexcept : dimensions_{std::exchange(other.dimensions_, {})} {}
-	StolenExpression& operator=(StolenExpression&& other) noexcept {
-		if (this != &other) {
-			release();
-			dimensions_ = std::exchange(other.dimensions_, {});
-		}
-		return *this;
-	}
-	StolenExpression(const StolenExpression&) = delete;
-	StolenExpression& operator=(const StolenExpression&) = delete;
-	~StolenExpression() { release(); }
-
 	/// @return Whether it holds no node in any dimension.
 	[[nodiscard]] bool empty() const noexcept;
-	/// @return The bytes its node arrays take.
+	/// @return The bytes its nodes take.
 	[[nodiscard]] std::size_t node_bytes() const noexcept;
-	/// @return Each expression dimension's nodes, for `AutoParam::stealNodes` and `insertStolenNodes`.
-	[[nodiscard]] std::array<StolenParamNodes, kNumExpressionDimensions>& dimensions() noexcept { return dimensions_; }
+	/// @return Each expression dimension's nodes, for project::steal_recorded() and insert_stolen_recorded().
+	[[nodiscard]] std::array<project::StolenNodes, kNumExpressionDimensions>& dimensions() noexcept {
+		return dimensions_;
+	}
 
 private:
-	void release() noexcept;
-	std::array<StolenParamNodes, kNumExpressionDimensions> dimensions_{};
+	std::array<project::StolenNodes, kNumExpressionDimensions> dimensions_{};
 };
 
 /// @brief One note moved to another row of its clip.
@@ -104,9 +92,9 @@ private:
 	std::vector<StolenExpression> kept_;
 };
 
-/// @brief @p expression put down on the note at @p pos of @p row, recorded into @p step (none: unrecorded): what an
-///        earlier `MoveNotes` handed back, once the note is placed again. It is emptied, unless the note's gap cut it
-///        short, when it stays whole for the note's next move.
+/// @brief @p expression put down on the note at @p pos of @p row, its lanes' records into @p step (none: unrecorded):
+///        what an earlier `MoveNotes` handed back, once the note is placed again. It is emptied, unless the note's gap
+///        cut it short, when it stays whole for the note's next move.
 void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t pos, Action* step,
                          StolenExpression& expression);
 

@@ -68,8 +68,6 @@ public:
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
-	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                     ModelStackWithParamCollection* modelStack) override;
 	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	/// @brief [interaction] CC @p cc's lane, made (and a player playing the collection told) where @p allowCreation.
 	/// @return The lane, or null where there is none and none may be made.

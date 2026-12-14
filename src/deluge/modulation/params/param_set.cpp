@@ -364,24 +364,6 @@ void ParamSet::deleteTime(ModelStackWithParamCollection* modelStack, int32_t sta
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-                                               ModelStackWithParamCollection* modelStack) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-	AutoParam* param = &params[p];
-	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-
-	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithAutoParam);
-
-	if (!params[p].isAutomated(*docForParam(p))) {
-		paramHasNoAutomationNow(modelStack->summary, p);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
 void ParamSet::backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
@@ -566,18 +548,6 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
 	}
 	reader.match('}');
 	projectFromStoreAfterRead(summary);
-}
-
-void ExpressionParamSet::moveRegionHorizontally(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t length,
-                                                int32_t offset, int32_t lengthBeforeLoop, Action* action) {
-
-	// Because this is just for ExpressionParamSet, which only has 3 params, let's just do it for all of them rather
-	// than our other optimization.
-	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
-		AutoParam* param = &params[p];
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		param->moveRegionHorizontally(modelStackWithAutoParam, pos, length, offset, lengthBeforeLoop, action);
-	}
 }
 
 void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelStack) {
