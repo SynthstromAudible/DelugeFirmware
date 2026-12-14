@@ -821,6 +821,23 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			spec::make_current(nullptr);
 		});
 
+		it("leaves a lowered turn's hold to the board: a raw turn after it spends nothing", _ {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture f = spec::make_synth_song();
+			KnobRig rig;
+			centred_rig(rig, f);
+			DirectCtx away{1000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
+			DirectCtx back{2000};
+			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
+			expect(all_at(f.clip, 0)).to_equal(true);
+			deluge::hid::encoders::modEncoderAt(0).clearCenterHold(); // the board's hold, spent where it was made
+			DirectCtx raw{3000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), raw.ctx);
+			expect(all_at(f.clip, 0)).to_equal(false);
+			spec::make_current(nullptr);
+		});
+
 		it("holds the board's encoder too, and a mod button lets both go", _ {
 			deluge::ui::scenes::spec::PopupCapture popups;
 			spec::SongFixture f = spec::make_synth_song();

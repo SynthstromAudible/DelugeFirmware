@@ -261,7 +261,9 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		// host's lowered turn is accelerated already.
 		const double speed =
 		    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
+		turning_raw_ = !event.lowered;
 		turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, guest_);
+		turning_raw_ = false;
 	}
 	Result r = guest_.take_result();
 	r.handled = true;
@@ -404,7 +406,10 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`, and the knob held there: its next turn
 		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
 		out.blink_indicator(which_encoder, bind::is_bipolar(turn.param));
-		centre_holds_[static_cast<size_t>(which_encoder)] = true;
+		// A raw turn's hold is spent here; a lowered turn's by the board's encoder, held through the port below
+		if (turning_raw_ && static_cast<size_t>(which_encoder) < centre_holds_.size()) {
+			centre_holds_[static_cast<size_t>(which_encoder)] = true;
+		}
 		if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
 			holds->hold_at_centre(which_encoder);
 		}

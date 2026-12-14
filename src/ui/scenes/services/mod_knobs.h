@@ -358,6 +358,9 @@ private:
 	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a
 	/// lowered turn's encoder holds it; `bind::KnobHolds`).
 	std::array<bool, KnobPresentation::kKnobCount> centre_holds_{};
+	/// Whether the turn being made came raw (a host's input): its centre hold is kept in centre_holds_, where a lowered
+	/// turn's is the board encoder's.
+	bool turning_raw_{false};
 	int32_t selecting_knob_ = 0;
 	/// The last clock `tick()` or `handle()` saw.
 	uint32_t now_ms_ = 0;
