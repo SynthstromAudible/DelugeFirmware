@@ -273,6 +273,26 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 	       + shown_instead(lane.facts.automated, status_y) + "; ";
 }
 
+/// @brief Whether the screen's name line fails to name @p name (`main`'s `nameMisrendered`): the line drawn centred,
+///        shrunk if it must be, at the name's place, compared down to the automation status below it.
+inline std::string name_misrendered(const char* name) {
+	static hid::display::oled_canvas::Canvas expected;
+	expected.clear();
+	const int32_t name_y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3);
+	expected.drawStringCentredShrinkIfNecessary(name, name_y, kTextSpacingX, kTextSpacingY);
+	auto& actual_image = hid::display::OLED::main.hackGetImageStore();
+	auto& expected_image = expected.hackGetImageStore();
+	for (int32_t row = name_y; row < name_y + 12; ++row) {
+		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
+			const uint8_t bit = 1 << (row & 7);
+			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+				return std::string("display not naming ") + name + "; ";
+			}
+		}
+	}
+	return {};
+}
+
 /// @brief What the param editor shows wrongly of its lane in @p frame, the last frame read: empty if nothing. @p shown
 ///        the pads whose value the screen and the rings show (none for the value now, one at its middle, two as a
 ///        range); @p cursors the pads pad selection's cursor is on.

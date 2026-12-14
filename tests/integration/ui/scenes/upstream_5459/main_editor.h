@@ -9,8 +9,10 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
@@ -78,6 +80,21 @@ inline void main_clip(int32_t length = 192) {
 inline void main_arrangement(int32_t zoom = 12) {
 	currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] = zoom;
 	currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 0;
+}
+
+/// @brief The arrangement 192 ticks long, as `main`'s arrangement editor sets it: the rig's one instance resized. A
+///        `RootRun` prepare: the rig arranges the clip before it runs.
+inline void arrangement_of_192() {
+	Output* const output = getCurrentClip()->output;
+	const project::TrackId track{output->id().value_or(0)};
+	const project::Track* const arranged = currentSong->project.topology.track(track);
+	if (arranged == nullptr || arranged->instances.empty()) {
+		return;
+	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	edits::ResizeInstance resize{track, arranged->instances.front().id, 192};
+	(void)edits::apply(ctx, resize, nullptr);
+	actionLogger.deleteAllLogs();
 }
 
 /// @brief The owner the editor's lanes belong to now.
