@@ -47,7 +47,7 @@ public:
 	/// Whether learn takes what it is offered.
 	bool learn_takes{false};
 	/// One line per call: "learn", "expression", "command PLAY press", "mapping section 2 release",
-	/// "mapping clip 7 press", "follow", "song_knobs", "outputs knobs" or "outputs".
+	/// "mapping clip 7 press", "follow", "song knobs", "outputs knobs" or "outputs".
 	std::vector<std::string> calls;
 
 	bool learn(const Arrival& /*arrival*/) override {
@@ -69,7 +69,7 @@ public:
 		calls.push_back(line + " " + std::string{name_of(edge)});
 	}
 	void follow(const Arrival& /*arrival*/) override { calls.emplace_back("follow"); }
-	void song_knobs(const Arrival& /*arrival*/) override { calls.emplace_back("song_knobs"); }
+	void song_knobs(const Arrival& /*arrival*/) override { calls.emplace_back("song knobs"); }
 	void outputs(const Arrival& /*arrival*/, bool knobs_may_act) override {
 		calls.emplace_back(knobs_may_act ? "outputs knobs" : "outputs");
 	}
