@@ -38,6 +38,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/shift_lane.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -396,9 +397,13 @@ public:
 		if (!lane) {
 			return;
 		}
-		if (project::DocAutoParam* const doc = bridge::doc_of(*lane)) {
-			lane->auto_param->shiftHorizontally(*doc, ticks, effective_length(at, lane));
-		}
+		// One step per run of the encoder: the run's shifts of the lane merge into one inverse
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::ShiftLane edit{at, ticks, effective_length(at, lane)};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 	}
 
 	void clear(const ParamAddress& address) override {

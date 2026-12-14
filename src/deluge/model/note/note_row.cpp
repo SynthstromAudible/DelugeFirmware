@@ -3484,44 +3484,9 @@ goAgain:
 
 // Caller must call expectEvent() on the Clip, and paramManager->setPlayPos on this NoteRow, if (and only if)
 // playbackHandler.isEitherClockActive().
-void NoteRow::shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftAutomation,
-                                bool shiftSequenceAndMPE) {
+void NoteRow::shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftSequenceAndMPE) {
+	// Its lanes, MPE included, are the caller's (edits::ShiftClip, edits::ShiftNoteRow): only its notes move here
 	int32_t effectiveLength = modelStack->getLoopLength();
-
-	// the following code iterates through all param collections and shifts automation and MPE separately
-	// automation only gets shifted if shiftAutomation is true
-	// MPE only gets shifted if shiftSequenceAndMPE is true
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager.summaries;
-
-		int32_t i = 0;
-
-		while (summary->paramCollection) {
-
-			ModelStackWithParamCollection* modelStackWithParamCollection =
-			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
-
-			// Special case for MPE only - not even "mono" / Clip-level expression.
-			if (i == paramManager.getExpressionParamSetOffset()) {
-				if (shiftSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->shiftHorizontally(modelStackWithParamCollection, amount, effectiveLength);
-				}
-			}
-
-			// Normal case (non MPE automation)
-			else {
-				if (shiftAutomation) {
-					summary->paramCollection->shiftHorizontally(modelStackWithParamCollection, amount, effectiveLength);
-				}
-			}
-			summary++;
-			i++;
-		}
-	}
 
 	// if shiftSequenceAndMPE is true, shift notes
 	if (shiftSequenceAndMPE) {

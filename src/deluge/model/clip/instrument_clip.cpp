@@ -3852,49 +3852,16 @@ NoteRow* InstrumentClip::getNoteRowFromId(int32_t id) {
 	}
 }
 
-bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
                                        bool shiftSequenceAndMPE) {
-	// the following code iterates through all param collections and shifts automation and MPE separately
-	// automation only gets shifted if shiftAutomation is true
-	// MPE only gets shifted if shiftSequenceAndMPE is true
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager.summaries;
-
-		int32_t i = 0;
-
-		while (summary->paramCollection) {
-
-			ModelStackWithParamCollection* modelStackWithParamCollection =
-			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
-
-			// Special case for MPE only - not even "mono" / Clip-level expression.
-			if (i == paramManager.getExpressionParamSetOffset()) {
-				if (shiftSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-
-			// Normal case (non MPE automation)
-			else {
-				if (shiftAutomation) {
-					summary->paramCollection->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-			summary++;
-			i++;
+	// Its lanes, MPE included, are the caller's: the rows' notes move here, and the automation is read again
+	if (shiftSequenceAndMPE) {
+		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+			NoteRow* thisNoteRow = &noteRows[i];
+			int32_t noteRowId = getNoteRowId(thisNoteRow, i);
+			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
+			thisNoteRow->shiftHorizontally(amount, modelStackWithNoteRow, true);
 		}
-	}
-
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		int32_t noteRowId = getNoteRowId(thisNoteRow, i);
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-		// Shifts NoteRow-level param automation too
-		thisNoteRow->shiftHorizontally(amount, modelStackWithNoteRow, shiftAutomation, shiftSequenceAndMPE);
 	}
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
@@ -3906,10 +3873,10 @@ bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack
 }
 
 void InstrumentClip::shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t shiftAmount,
-                                                     bool shiftAutomation, bool shiftSequenceAndMPE) {
+                                                     bool shiftSequenceAndMPE) {
 	NoteRow* noteRow = modelStack->getNoteRow();
 
-	noteRow->shiftHorizontally(shiftAmount, modelStack, shiftAutomation, shiftSequenceAndMPE);
+	noteRow->shiftHorizontally(shiftAmount, modelStack, shiftSequenceAndMPE);
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
 		deluge::playback::MoveSection section{"InstrumentClip::shiftOnlyOneNoteRowHorizontally"};

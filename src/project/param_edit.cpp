@@ -168,11 +168,11 @@ void insert_time(DocAutoParam& p, int32_t pos, int32_t lengthToInsert, LaneRecor
 }
 
 void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength, LaneRecord* record) {
+	if (p.nodes().empty()) {
+		return; // nothing to shift, nothing written
+	}
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	NodeWriter nodes{p.write_nodes(), record};
-	if (nodes.empty()) {
-		return;
-	}
 
 	// The song's automation runs on past the arrangement, so it can hold nodes at or past the length shifted over (a
 	// region entered on the arrangement's last step ends there). Those stay put, and only the nodes within the length

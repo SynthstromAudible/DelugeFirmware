@@ -20,6 +20,7 @@
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -171,14 +172,7 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 }
 
 uint64_t SetClipValue::merge_scope() const noexcept {
-	// Mixed, not packed: an address is wider than 64 bits; same_target tells apart two that share a scope
-	uint64_t scope = (uint64_t{std::to_underlying(address_.owner.kind)} << 56)
-	                 ^ (uint64_t{std::to_underlying(address_.space)} << 48) ^ (uint64_t{address_.owner.id} << 24)
-	                 ^ address_.id.value;
-	if (address_.clip_id) {
-		scope ^= (uint64_t{*address_.clip_id} << 32) | 1;
-	}
-	return scope;
+	return lane_scope(address_);
 }
 
 void SetClipValue::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,

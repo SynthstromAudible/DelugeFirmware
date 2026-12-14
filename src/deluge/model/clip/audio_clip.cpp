@@ -1617,43 +1617,8 @@ void AudioClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos
 	setPosForParamManagers(modelStack, useActualPosForParamManagers);
 }
 
-bool AudioClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
-                                  bool shiftSequenceAndMPE) {
-	// the following code iterates through all param collections and shifts automation and MPE separately
-	// automation only gets shifted if shiftAutomation is true
-	// MPE only gets shifted if shiftSequenceAndMPE is true
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager.summaries;
-
-		int32_t i = 0;
-
-		while (summary->paramCollection) {
-
-			ModelStackWithParamCollection* modelStackWithParamCollection =
-			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
-
-			// Special case for MPE only - not even "mono" / Clip-level expression.
-			if (i == paramManager.getExpressionParamSetOffset()) {
-				if (shiftSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-
-			// Normal case (non MPE automation)
-			else {
-				if (shiftAutomation) {
-					summary->paramCollection->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-			summary++;
-			i++;
-		}
-	}
-
+bool AudioClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftSequenceAndMPE) {
+	// Its lanes are the caller's (edits::ShiftClip): only its sample moves here
 	// if shiftSequenceAndMPE is true, shift sample
 	if (shiftSequenceAndMPE) {
 		// No horizontal shift when recording

@@ -176,8 +176,10 @@ public:
 	virtual bool willCloneOutputForOverdub() { return false; }
 	void setSequenceDirectionMode(ModelStackWithTimelineCounter* modelStack, SequenceDirection newSequenceDirection);
 	virtual void incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks);
-	/// Return true if successfully shifted
-	virtual bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+	/// @brief Shift the clip's notes (an audio clip's sample) by @p amount, wrapping at its length, and re-read its
+	///        automation where it plays; its lanes are the caller's (edits::ShiftClip).
+	/// @return Whether anything shifted.
+	virtual bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                               bool shiftSequenceAndMPE) = 0;
 
 	// ----- TimelineCounter implementation -------

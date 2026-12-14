@@ -68,6 +68,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <regex>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -76,6 +77,7 @@
 #include <variant>
 #include <vector>
 
+#include "modulation/action/action_type.h"
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
@@ -487,6 +489,29 @@ std::filesystem::path oracle_dir() {
 	return std::filesystem::path{DELUGE_REPO_ROOT} / "tests" / "golden" / "ui" / "automation_oracle" / "edits";
 }
 
+/// @brief The cases whose port opens an undo step legacy's gesture did not, and its type: the editor's lane shift is
+///        an Edit here, undoable as one step, where legacy's left the history as it was.
+constexpr std::array<std::pair<std::string_view, ActionType>, 1> kStepsTheyOpen{{
+    {"shift_right_one_square", ActionType::CLIP_HORIZONTAL_SHIFT},
+}};
+
+/// @brief @p frozen, legacy's record of case @p name, with the undo step the port opens where legacy opened none
+///        (kStepsTheyOpen): one more step to undo, the newest of its type. Every other case's record as it is.
+std::string with_steps_opened(std::string_view name, std::string frozen) {
+	const auto* opened = std::ranges::find(kStepsTheyOpen, name, &std::pair<std::string_view, ActionType>::first);
+	if (opened == kStepsTheyOpen.end()) {
+		return frozen;
+	}
+	const std::regex history{R"(undo=(\d+) redo=(\d+) last=[-\d]+)"};
+	std::smatch found;
+	if (!std::regex_search(frozen, found, history)) {
+		return frozen;
+	}
+	const std::string opened_history = std::format("undo={} redo={} last={}", std::stoi(found[1].str()) + 1,
+	                                               found[2].str(), static_cast<int32_t>(opened->second));
+	return found.prefix().str() + opened_history + found.suffix().str();
+}
+
 /// @brief @p text with only the popups the lane edits raise kept: the automation's own, not a gesture's zoom or
 ///        scroll.
 std::string edit_popups_only(const std::string& text) {
@@ -667,7 +692,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			const std::string got =
 			    oracle_text(run) + (c.edited ? "edited: " + edited_before + " -> " + edited_mark() + "\n" : "");
 			expect(answers).to_equal(std::string{c.answers}, std::string{c.name});
-			expect(edit_popups_only(got)).to_equal(edit_popups_only(*frozen), std::string{c.name});
+			expect(edit_popups_only(got)).to_equal(edit_popups_only(with_steps_opened(c.name, *frozen)),
+			                                      std::string{c.name});
 		}
 	});
 

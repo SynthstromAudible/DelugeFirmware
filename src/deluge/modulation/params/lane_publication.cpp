@@ -37,6 +37,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
+#include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
@@ -681,12 +682,42 @@ bool publishSongLanes(Song& song) {
 	return LanePublication::publishSong(song);
 }
 
-void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
+namespace {
+
+/// The manager the engine plays @p owner's sets with, found through players::AddressIndex; null where none plays them.
+ParamManager* playedManager(::Song& song, const project::OwnerKey& owner) {
 	const bridge::OwnerLane* found = players::AddressIndex::instance().owner(song, owner);
-	if (found == nullptr || found->lane.engine_manager == nullptr) {
+	return found != nullptr ? found->lane.engine_manager : nullptr;
+}
+
+/// Calls @p fn with each collection of @p manager.
+template <class Fn>
+void forEachCollection(ParamManager& manager, Fn&& fn) {
+	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
+		fn(*summary->paramCollection);
+	}
+}
+
+} // namespace
+
+void markLanesChanged(::Song& song, const project::OwnerKey& owner) {
+	if (ParamManager* manager = playedManager(song, owner)) {
+		forEachCollection(*manager, [](ParamCollection& collection) { markLanesChanged(collection); });
+	}
+}
+
+void endTakes(::Song& song, const project::OwnerKey& owner) {
+	if (ParamManager* manager = playedManager(song, owner)) {
+		forEachCollection(*manager, [](ParamCollection& collection) { endTake(collection); });
+	}
+}
+
+void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
+	ParamManager* played = playedManager(song, owner);
+	if (played == nullptr) {
 		return;
 	}
-	ParamManager& manager = *found->lane.engine_manager;
+	ParamManager& manager = *played;
 	const ParamCollection* expression = manager.getExpressionParamSet();
 	const ParamCollection* arp = manager.getArpParamSet();
 	for (ParamCollectionSummary& summary : manager.summaries) {

@@ -52,6 +52,8 @@ enum class MergeKey : uint8_t {
 	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
 	                   ///< baseline).
 	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
+	LANE_SHIFT,        ///< A run of one lane's shifts in the automation editor: one inverse holding each shift's
+	                   ///< record, the newest first (scoped by the lane).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
