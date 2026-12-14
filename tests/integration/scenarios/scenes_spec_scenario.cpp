@@ -153,8 +153,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	}
 	deluge::ui::shell::ownership_audit() = {};
 	deluge::project::set_unscoped_write_hook(nullptr);
-	std::printf("LANE-WRITE-AUDIT %s unscoped=%u\n", id,
-	            static_cast<unsigned>(deluge::project::unscoped_lane_writes()));
+	const uint32_t unscoped = deluge::project::unscoped_lane_writes();
+	std::printf("LANE-WRITE-AUDIT %s unscoped=%u\n", id, static_cast<unsigned>(unscoped));
+	// Every lane write says how the history holds it (LaneWriteScope): one in no scope fails the file, its callers
+	// below
+	if (unscoped != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
 	for (auto& site : unscoped_writes().sites) {
 		char** names = backtrace_symbols(site.data(), static_cast<int>(site.size()));
 		std::string line = "LANE-WRITE-SITE";
@@ -165,7 +170,6 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		std::free(static_cast<void*>(names));
 		std::printf("%s\n", line.c_str());
 	}
-	// Reported, not failed: the gesture writers that still reach a lane through a model stack count here
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

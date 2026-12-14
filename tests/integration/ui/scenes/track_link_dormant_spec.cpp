@@ -26,6 +26,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/topology/topology.h"
@@ -170,6 +171,8 @@ std::optional<uint32_t> clone(const Loaded& loaded, const Clip* clip) {
 	deluge::edits::Context ctx{*loaded.song, loaded.song->project};
 	deluge::edits::AddClip add{project::TrackId{*loaded.synth->id()}, deluge::model::ClipList::SESSION, 0,
 	                           project::ClipId{clip->id()}};
+	const deluge::project::LaneWriteScope scope{
+	    deluge::project::LaneWrite::Unrecorded}; // applied with no step, as edits::apply() with none does
 	if (!add.apply(ctx)) {
 		return std::nullopt;
 	}
@@ -273,7 +276,10 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 		std::ranges::sort(shifted);
 		deluge::edits::Context ctx{*loaded.song, loaded.song->project};
 		deluge::edits::ShiftClip shift{{loaded.clips[0]->id()}, 4, true, false};
-		expect(shift.apply(ctx).has_value()).to_equal(true);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // applied with no step, as edits::apply() with none does
+			expect(shift.apply(ctx).has_value()).to_equal(true);
+		}
 		expect(turn_route(loaded, loaded.clips[1], kStrength)).to_be_true();
 		expect(curve_of(loaded, loaded.clips[0]->id())).to_equal(shifted);
 		spec::make_current(nullptr);

@@ -27,11 +27,4 @@ std::expected<Inverse, Error> ShiftSongTime::apply(Context& ctx) {
 	return make_inverse<LaneRecords>(RecordedLanes{std::move(entries), LaneDirection::Undo});
 }
 
-std::expected<Inverse, Error> TrimSongLanes::apply(Context& ctx) {
-	const std::array owners{LaneOwnerSpan{.key = {.owner = project::OwnerId::song(), .clip_id = std::nullopt},
-	                                      .length = static_cast<int32_t>(ctx.song.getLoopLength())}};
-	std::optional<RecordedLanes> lanes = trim_lanes(ctx, owners, static_cast<uint32_t>(std::max(end_, 0)));
-	return make_inverse<LaneRecords>(lanes ? std::move(*lanes) : RecordedLanes{});
-}
-
 } // namespace deluge::edits

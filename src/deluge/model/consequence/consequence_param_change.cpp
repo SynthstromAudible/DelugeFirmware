@@ -16,9 +16,11 @@
  */
 
 #include "model/consequence/consequence_param_change.h"
+
 #include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/lane_states.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -60,6 +62,14 @@ Error ConsequenceParamChange::revert(TimeType /*time*/, ModelStack* modelStackWi
 	if (const std::optional<deluge::bridge::LaneTarget> lane =
 	        deluge::bridge::lane_exact(*modelStackWithSong->song, address)) {
 		lane->auto_param->swapState(&state, *lane);
+	}
+	return Error::NONE;
+}
+
+Error ConsequenceParamChange::revert_refusal(Song& /*song*/, const deluge::project::Baselines* /*step_end*/,
+                                             deluge::edits::LaneStates* lane_states) const {
+	if (lane_states != nullptr) {
+		lane_states->set(address, state.node_state); // none: the swap mints an id no record names
 	}
 	return Error::NONE;
 }

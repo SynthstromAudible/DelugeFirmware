@@ -27,6 +27,7 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
@@ -394,6 +395,7 @@ describe knob_records("the knob records, by Edit", ${
 		// The first clip automates CC 74; the second has none of it, and holds a plain value on CC 75.
 		if (const std::optional<deluge::bridge::LaneTarget> lane = midi->learnedLaneFor(
 		        *f.song, {.owner = deluge::project::OwnerId::clip(f.clip->id())}, 74, true)) {
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2,
 				                                                  deluge::project::Interpolation::step());
 		}
@@ -404,7 +406,10 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIParam* plain = second_ccs->params.getParamFromCC(75);
 		expect(plain).not_().to_be_null();
 		// The model's base: a collection bound to the project tree keeps its CCs' lanes there
-		set_base(*second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75)), 0, 1234);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
+			set_base(*second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75)), 0, 1234);
+		}
 		expect(second_ccs->params.getParamFromCC(74)).to_be_null();
 
 		const std::optional<int32_t> moved =
@@ -459,6 +464,7 @@ describe knob_records("the knob records, by Edit", ${
 				expect(lane->auto_param).not_().to_be_null();
 			}
 			if (lane && lane->auto_param != nullptr) {
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
 				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
 				                                                  deluge::project::Interpolation::step());
 			}

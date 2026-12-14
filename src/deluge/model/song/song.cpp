@@ -50,12 +50,13 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
-#include "model/edits/shift_song_time.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/chain_params.h"
@@ -4840,8 +4841,30 @@ void Song::resumeClipsClonedForArrangementRecording() {
 
 void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 	deluge::edits::Context ctx{*this, project};
-	deluge::edits::TrimSongLanes trim{pos};
-	(void)deluge::edits::apply(ctx, trim, action); // the song's lanes, recorded into the step
+	// Arrangement record's step keeps a snapshot of each song lane the trim cuts (its Action until P5-5): the take
+	// records over the song's lanes with no step of its own, so the undo puts back the lane whatever it lands on.
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+		if (action != nullptr) {
+			deluge::edits::for_each_lane(
+			    *this, {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
+			    [&](const deluge::project::ParamAddress& address, deluge::project::DocAutoParam& lane) {
+				    const auto& nodes = lane.nodes();
+				    if (nodes.empty() || nodes[nodes.size() - 1].pos < pos) {
+					    return; // the trim leaves it
+				    }
+				    if (const std::optional<deluge::bridge::LaneTarget> target =
+				            deluge::edits::lane_target(*this, address)) {
+					    action->recordParamChangeIfNotAlreadySnapshotted(*target, false);
+				    }
+			    });
+		}
+		// The snapshots hold the undo: the kernels' own records are not kept
+		const std::array owners{
+		    deluge::edits::LaneOwnerSpan{.key = {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
+		                                 .length = static_cast<int32_t>(getLoopLength())}};
+		(void)deluge::edits::trim_lanes(ctx, owners, static_cast<uint32_t>(std::max(pos, 0)));
+	}
 
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		const int32_t i = deluge::model::instances_of(*this, *thisOutput).first_at_or_after(pos);

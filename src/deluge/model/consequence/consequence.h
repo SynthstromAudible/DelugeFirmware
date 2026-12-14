@@ -34,6 +34,10 @@ namespace deluge::project {
 struct Baselines;
 } // namespace deluge::project
 
+namespace deluge::edits {
+class LaneStates;
+}
+
 class Consequence {
 public:
 	enum {
@@ -51,9 +55,12 @@ public:
 	virtual Error revert(TimeType time, ModelStack* modelStack) = 0;
 	/// @brief What revert() would refuse with in @p song as it stands, changing nothing; Error::NONE where it goes
 	/// ahead. A step any of whose records refuses is not undone (or redone), and stays where it is.
-	/// @param step_end The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p song's.
-	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/,
-	                                           const deluge::project::Baselines* /*step_end*/ = nullptr) const {
+	/// @param step_end    The baselines the whole step leaves (ReversibleEdit::end_baselines); null judges by @p
+	/// song's.
+	/// @param lane_states The ids the step's records judged before this one leave its lanes holding, into which this
+	///                    one writes what its own revert leaves; null judges each lane as it stands.
+	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/, const deluge::project::Baselines* /*step_end*/ = nullptr,
+	                                           deluge::edits::LaneStates* /*lane_states*/ = nullptr) const {
 		return Error::NONE;
 	}
 	/// @return Whether revert_refusal() may refuse; the default never does.

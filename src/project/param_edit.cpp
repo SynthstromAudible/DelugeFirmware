@@ -1447,7 +1447,14 @@ std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
 	LaneRecord record;
 	record.clip_before = lane.clip_offset;
 	record.state_before = lane.node_state();
-	std::forward<Kernel>(kernel)(&record);
+	try {
+		std::forward<Kernel>(kernel)(&record);
+	} catch (...) {
+		// No room partway through: what the kernel changed goes back, so the lane is as no record holds it otherwise
+		(void)undo(lane, record);
+		lane.clip_offset = record.clip_before;
+		throw;
+	}
 	record.clip_after = lane.clip_offset;
 	if (record.steps.empty()) {
 		lane.restore_node_state(record.state_before); // the nodes are as they were

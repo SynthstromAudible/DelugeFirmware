@@ -49,6 +49,7 @@
 #include "processing/players/binding.h"
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "util/spsc_ring.h"
 
 #include <algorithm>
@@ -226,6 +227,7 @@ void applyLaneRequests() {
 	}
 	std::array<ParamCollection*, kLaneRequests> collections;
 	resolve(*currentSong, std::span(requests).first(count), std::span(collections).first(count));
+	const project::LaneWriteScope scope{project::LaneWrite::Runtime}; // what the render asked for: no step holds it
 	for (size_t i = 0; i < count; i++) {
 		const LaneRequest& request = requests[i];
 		ParamCollection* collection = collections[i];

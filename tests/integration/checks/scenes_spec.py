@@ -121,9 +121,11 @@ def run(gate) -> None:
     passed = 0
     for spec_id in sorted(in_table & files):
         run = _run_spec(gate, spec_id, cards)
-        # The lane writes the file made outside the one recorded path (reported until c1's stack path goes)
+        # The lane writes the file made outside the one recorded path: they fail it (scenes_spec_scenario.cpp)
         for line in run.lines:
-            if line.startswith("LANE-WRITE-AUDIT") and not line.endswith("unscoped=0"):
+            if (
+                line.startswith("LANE-WRITE-AUDIT") and not line.endswith("unscoped=0")
+            ) or line.startswith("LANE-WRITE-SITE"):
                 gate.say(f"    {line}")
         if _passes(gate, run):
             passed += 1

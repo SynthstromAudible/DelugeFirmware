@@ -19,6 +19,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -165,7 +166,10 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 		    {.before = oldValue, .after = value, .automated_before = automatedNow, .automated_now = automatedNow});
 		return;
 	}
-	project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
+	{
+		const project::LaneWriteScope scope{project::LaneWrite::Runtime}; // no step holds a value set up or reset
+		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
+	}
 	deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value}, 0);
 	bool automatedNow = is_automated(*bridge::doc_of(lane));
 	lane.collection->notifyParamModifiedInSomeWay(
@@ -435,11 +439,11 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		*record = project::clear_recorded(doc, clip_after);
 	}
 	else {
-		auto& nodesRef = doc.write_nodes();
+		// The snapshot first: it holds the id the nodes had, which its undo restores, before the clear stamps a new one
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 		}
-		nodesRef.clear();
+		doc.write_nodes().clear();
 		if (keeps_shown) {
 			project::set_base(doc, frame.baseline, shownBefore);
 		}

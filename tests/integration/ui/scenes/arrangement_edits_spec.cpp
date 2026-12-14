@@ -247,8 +247,11 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		}
 		deluge::project::DocAutoParam& doc = *deluge::bridge::doc_of(*lane);
 		const deluge::project::LaneFrame frame = deluge::bridge::frame_of(*lane);
-		(void)deluge::project::setNodeAtPos(frame, doc, 0, 0, false);
-		(void)deluge::project::setNodeAtPos(frame, doc, 72, 7200, true);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
+			(void)deluge::project::setNodeAtPos(frame, doc, 0, 0, false);
+			(void)deluge::project::setNodeAtPos(frame, doc, 72, 7200, true);
+		}
 		lane->collection->notifyParamModifiedInSomeWay(
 		    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().shift_time(24, 24))).to_equal(-1);

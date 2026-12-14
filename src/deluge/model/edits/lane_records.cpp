@@ -1,5 +1,6 @@
 #include "model/edits/lane_records.h"
 
+#include "model/edits/lane_states.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
@@ -13,12 +14,6 @@
 namespace deluge::edits {
 
 namespace {
-
-/// Whether an entry before @p at in @p entries names the same lane: only a lane's first entry meets the lane as it
-/// stands, each later one the state the earlier left.
-bool seen_before(const std::vector<LaneEntry>& entries, std::vector<LaneEntry>::const_iterator at) {
-	return std::any_of(entries.begin(), at, [&](const LaneEntry& entry) { return entry.address == at->address; });
-}
 
 /// The owners of @p entries, each once.
 std::vector<project::OwnerKey> owners_of(const std::vector<LaneEntry>& entries) {
@@ -35,19 +30,22 @@ std::vector<project::OwnerKey> owners_of(const std::vector<LaneEntry>& entries) 
 } // namespace
 
 Error RecordedLanes::refusal(Context& ctx) const {
-	for (auto at = entries_.begin(); at != entries_.end(); ++at) {
-		if (seen_before(entries_, at)) {
-			continue;
-		}
-		const project::DocAutoParam* lane = lane_at(ctx.song, at->address);
-		if (lane == nullptr) {
+	LaneStates own;
+	LaneStates& states = ctx.lane_states != nullptr ? *ctx.lane_states : own;
+	const bool undoing = direction_ == LaneDirection::Undo;
+	for (const LaneEntry& entry : entries_) {
+		// A lane out of the song now is met only where a newer record of the step brings it back
+		const project::DocAutoParam* lane = lane_at(ctx.song, entry.address);
+		const LaneStates::Held* held = states.find(entry.address);
+		if (lane == nullptr && held == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		const bool takes = direction_ == LaneDirection::Undo ? project::undoable(*lane, at->record)
-		                                                     : project::redoable(*lane, at->record);
-		if (!takes) {
+		const std::optional<project::NodeStateId> meets = held != nullptr ? held->id : lane->node_state();
+		const project::NodeStateId left = undoing ? entry.record.state_after : entry.record.state_before;
+		if (meets != left) {
 			return Error::UNSPECIFIED;
 		}
+		states.set(entry.address, undoing ? entry.record.state_before : entry.record.state_after);
 	}
 	return Error::NONE;
 }
@@ -64,8 +62,10 @@ bool RecordedLanes::run(Context& ctx) {
 			whole = false;
 			break;
 		}
-		const bool took =
-		    direction_ == LaneDirection::Undo ? project::undo(*lane, entry.record) : project::redo(*lane, entry.record);
+		// Each entry meets its lane as the record left it, or none is replayed past it: a replay indexes the nodes
+		const bool took = direction_ == LaneDirection::Undo
+		                      ? project::undoable(*lane, entry.record) && project::undo(*lane, entry.record)
+		                      : project::redoable(*lane, entry.record) && project::redo(*lane, entry.record);
 		if (!took) {
 			whole = false;
 			break;
@@ -90,6 +90,7 @@ void RecordedLanes::absorb_newer(RecordedLanes&& newer) {
 	newer.entries_.insert(newer.entries_.end(), std::make_move_iterator(entries_.begin()),
 	                      std::make_move_iterator(entries_.end()));
 	entries_ = std::move(newer.entries_);
+	entries_.shrink_to_fit(); // a run's step holds no spare room, as each record holds none
 }
 
 void RecordedLanes::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,

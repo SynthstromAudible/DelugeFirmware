@@ -74,6 +74,10 @@ public:
 	void truncate(int32_t size);
 
 private:
+	/// @brief Room in the record for one more step and @p kept nodes, taken before the nodes change: a change is never
+	///        made that its record has no room to hold.
+	void make_room(std::size_t kept);
+
 	ParamNodeVector* nodes_;
 	LaneRecord* record_;
 };

@@ -391,16 +391,16 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 			const bool absolute = doc.absolute_nodes;
 			doc.absolute_nodes = false;
 			doc.clip_offset = read->clip_offset;
-			(void)doc.write_nodes().reserveExtra(
-			    static_cast<int32_t>(read->write_nodes().size())); // a failure shows at the insert
+			auto& nodes = doc.write_nodes();
+			(void)nodes.reserveExtra(static_cast<int32_t>(read->nodes().size())); // a failure shows at the insert
 			for (const deluge::project::RelativeParamNode& node : read->nodes()) {
-				const int32_t i = doc.write_nodes().insertSorted(node.pos, true).value_or(-1);
+				const int32_t i = nodes.insertSorted(node.pos, true).value_or(-1);
 				if (i == -1) {
 					doc.absolute_nodes = absolute;
 					return Error::INSUFFICIENT_RAM;
 				}
-				doc.write_nodes()[i].set_offset(node.offset());
-				doc.write_nodes()[i].set_interpolated(node.interpolated());
+				nodes[i].set_offset(node.offset());
+				nodes[i].set_interpolated(node.interpolated());
 			}
 			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;

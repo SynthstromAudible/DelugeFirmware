@@ -13,6 +13,9 @@ enum class LaneWrite : uint8_t {
 	Load,            ///< a song, preset or clipboard being read: no history holds it
 	Fresh,           ///< a lane nothing else holds yet (a clone, a copy being built)
 	Unrecorded,      ///< a user edit no step can hold: the history no longer matches the lanes, and is cleared
+	Runtime,         ///< a value the instrument sets as it plays (a setup default, a stop's reset, a base the render
+	                 ///< asked for): no step holds it and the history stays; one that moves nodes leaves an older
+	                 ///< record of that lane refused
 };
 
 /// @brief Says, for as long as it lives, how the history holds the lane writes made inside it. Scopes nest; the

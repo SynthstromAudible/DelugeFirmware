@@ -46,6 +46,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
@@ -638,6 +639,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 				                              .plugins = nullptr};
 				project::DocParamManager store = project::new_store(read);
 				expect(tree.has_value()).to_equal(true);
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // a file being read
 				if (!tree || !project::decode_params(*tree->find("soundParams"), read, store)) {
 					mismatches.emplace_back(std::string{name} + ": not decoded");
 					continue;

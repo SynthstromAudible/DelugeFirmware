@@ -13,6 +13,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 
 #include <optional>
@@ -108,7 +109,10 @@ describe record_handle("a working copy's handle", ${
 			f.clip->armedForRecording = true;
 			constexpr int32_t kValue = 500000000;
 			const int32_t livePos = f.clip->loopLength() / 4;
-			lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+			}
 			// The write is still queued, in the frame it was made in, when the collection moves
 			collection.rebaseTo(nullptr, {});
 			wc::applyRecordEvents(*f.song);
@@ -172,7 +176,10 @@ describe record_handle("a working copy's handle", ${
 			f.clip->armedForRecording = true;
 			constexpr int32_t kValue = 500000000;
 			const int32_t livePos = f.clip->loopLength() / 4;
-			lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
+				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+			}
 			wc::applyRecordEvents(*f.song);
 			const wc::WorkingCopy copy = wc::find_working_copy(*lane->collection, lane->param_id);
 			expect(copy.copy).not_().to_be_null();

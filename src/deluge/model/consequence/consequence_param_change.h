@@ -37,6 +37,10 @@ public:
 	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::lane_exact); a lane
 	/// that no longer resolves is left alone.
 	Error revert(TimeType time, ModelStack* modelStackWithSong) override;
+	/// @brief Never refuses; tells @p lane_states the id its swap leaves the lane holding, so a recorded edit older
+	///        in the step is judged against it.
+	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end,
+	                                   deluge::edits::LaneStates* lane_states) const override;
 	/// @return Its own bytes and its node copies' storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + state.nodes.capacity() * sizeof(ParamNode);

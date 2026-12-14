@@ -36,13 +36,19 @@ enum class LaneDirection : uint8_t { Undo, Redo };
 class RecordedLanes {
 public:
 	RecordedLanes() = default;
-	/// @brief Holds @p entries, with no spare room: they are held for as long as the undo step is.
+	/// @brief Holds @p entries, given in the order they were made, with no spare room: they are held for as long as the
+	///        undo step is. Taken back, they run newest first.
 	RecordedLanes(std::vector<LaneEntry> entries, LaneDirection direction)
 	    : entries_(std::move(entries)), direction_(direction) {
+		if (direction_ == LaneDirection::Undo) {
+			std::ranges::reverse(entries_);
+		}
 		entries_.shrink_to_fit();
 	}
 
-	/// @return Error::UNSPECIFIED where a lane is gone or holds a state other than the one its record left.
+	/// @return Error::UNSPECIFIED where a lane is gone, or where an entry would meet its lane in a state other than the
+	///         one its record left: judged in the order the entries run, each against the lane as the entries before
+	///         it (and, in a step's pre-check, the step's newer records) leave it.
 	[[nodiscard]] Error refusal(Context& ctx) const;
 	/// @brief Takes the lanes this way and becomes the way back: the entries reversed, the direction flipped.
 	/// @return False where a lane is gone or refused its record (the lanes before it already taken).

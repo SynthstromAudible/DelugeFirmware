@@ -14,7 +14,6 @@ std::expected<Inverse, Error> DeleteLaneAutomation::apply(Context& ctx) {
 		return std::unexpected(Error::UNSPECIFIED);
 	}
 	std::optional<project::LaneRecord> record = automation::delete_automation_recorded(*lane);
-	settleCableDepth(*lane);
 	std::vector<LaneEntry> entries;
 	if (record) {
 		entries.push_back({.address = address, .record = std::move(*record)});
@@ -24,7 +23,18 @@ std::expected<Inverse, Error> DeleteLaneAutomation::apply(Context& ctx) {
 
 Error DeleteParamAutomation::apply(Context& ctx) {
 	DeleteLaneAutomation edit{address_, resolve_};
-	return edits::apply(ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition_});
+	const Error error =
+	    edits::apply(ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition_});
+	if (error != Error::NONE) {
+		return error;
+	}
+	// A cable left with nothing goes once the step holds the clear: undo puts the cable back before the clear's lane
+	// records replay onto its lane, and redo takes it after
+	project::ParamAddress address = address_;
+	if (const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address, resolve_)) {
+		settleCableDepth(*lane);
+	}
+	return Error::NONE;
 }
 
 } // namespace deluge::edits

@@ -18,6 +18,7 @@
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "support/song_load.h"
 
 #include "cppspec.hpp"
@@ -259,6 +260,7 @@ void set_all(Song& song) {
 		}
 	}
 	int32_t pos = 0;
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 	for (const NamedLane& named : lanes_of(song)) {
 		named.lane->clip_offset = distinct(next);
 		pos = (pos + 12) % 384;

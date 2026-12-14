@@ -8,14 +8,42 @@
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <initializer_list>
+#include <new>
 #include <optional>
 #include <random>
 #include <string>
 #include <vector>
 
 using namespace deluge::project;
+
+namespace {
+/// Plain allocations left before the next one fails; negative: none fails.
+int g_allocations_left = -1;
+} // namespace
+
+// The record's own vectors allocate through these; the lane's nodes through the model's hooks, which never fail here
+void* operator new(std::size_t bytes) {
+	if (g_allocations_left == 0) {
+		g_allocations_left = -1;
+		throw std::bad_alloc{};
+	}
+	if (g_allocations_left > 0) {
+		--g_allocations_left;
+	}
+	if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) {
+		return p;
+	}
+	throw std::bad_alloc{};
+}
+void operator delete(void* p) noexcept {
+	std::free(p);
+}
+void operator delete(void* p, std::size_t /*bytes*/) noexcept {
+	std::free(p);
+}
 
 namespace {
 
@@ -331,6 +359,41 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 		    .to_equal(values_before);
 	});
 
+	it("leaves the lane as it was when its record runs out of room partway", _ {
+		const std::vector<std::pair<std::string, std::function<void(DocAutoParam&)>>> kernels{
+		    {"repeats", [](DocAutoParam& lane) { (void)repeats_recorded(lane, 48, 300, true); }},
+		    {"shift", [](DocAutoParam& lane) { (void)shift_recorded(lane, 15, 60); }},
+		    {"insert time", [](DocAutoParam& lane) { (void)insert_time_recorded(lane, 25, 12); }},
+		    {"trim", [](DocAutoParam& lane) { (void)trim_recorded(kFrame, lane, 35, kLoop, 0); }},
+		};
+		std::vector<std::string> changed;
+		for (const auto& [name, kernel] : kernels) {
+			for (int failing = 0; failing < 64; ++failing) {
+				DocAutoParam lane = lane_of({{.pos = 10, .offset = 1, .interpolated = false},
+				                             {.pos = 20, .offset = 2, .interpolated = true},
+				                             {.pos = 30, .offset = 3, .interpolated = false},
+				                             {.pos = 40, .offset = 4, .interpolated = true}});
+				const LaneState before = state_of(lane);
+				bool threw = false;
+				g_allocations_left = failing;
+				try {
+					kernel(lane);
+				}
+				catch (const std::bad_alloc&) {
+					threw = true;
+				}
+				g_allocations_left = -1;
+				if (!threw) {
+					break;
+				}
+				if (state_of(lane) != before) {
+					changed.push_back(name + " failing allocation " + std::to_string(failing) + ": "
+					                  + describe_lane(state_of(lane)));
+				}
+			}
+		}
+		expect(changed).to_equal(std::vector<std::string>{});
+	});
 	it("counts the nodes it keeps in its bytes", _ {
 		DocAutoParam lane = lane_of({{.pos = 30, .offset = 5, .interpolated = false},
 		                             {.pos = 60, .offset = 9, .interpolated = false}});

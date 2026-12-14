@@ -99,10 +99,18 @@ bool replay_all(DocAutoParam& lane, const LaneRecord& record, bool forwards) {
 
 } // namespace
 
+void NodeWriter::make_room(std::size_t kept) {
+	if (record_ != nullptr) {
+		record_->steps.reserve(record_->steps.size() + 1);
+		record_->kept.reserve(record_->kept.size() + kept);
+	}
+}
+
 bool NodeWriter::insert(int32_t at, int32_t count) {
 	if (count <= 0) {
 		return true;
 	}
+	make_room(0);
 	if (!nodes_->insertAt(at, count)) {
 		return false;
 	}
@@ -116,6 +124,7 @@ void NodeWriter::erase(int32_t first, int32_t last) {
 	if (last <= first) {
 		return;
 	}
+	make_room(static_cast<std::size_t>(last - first));
 	if (record_ != nullptr) {
 		record_->steps.push_back({.kind = NodeStep::Kind::Erase,
 		                          .first = first,
@@ -131,6 +140,7 @@ void NodeWriter::set(int32_t i, RelativeParamNode node) {
 	if (at == node) {
 		return;
 	}
+	make_room(2);
 	if (record_ != nullptr) {
 		record_->steps.push_back(
 		    {.kind = NodeStep::Kind::Set, .first = i, .kept = static_cast<int32_t>(record_->kept.size())});
@@ -150,6 +160,7 @@ void NodeWriter::move(int32_t first, int32_t last, int32_t amount) {
 	if (last <= first || amount == 0) {
 		return;
 	}
+	make_room(0);
 	if (record_ != nullptr) {
 		record_->steps.push_back(
 		    {.kind = NodeStep::Kind::Move, .first = first, .count = last - first, .amount = amount});
@@ -161,6 +172,7 @@ void NodeWriter::rotate(int32_t first, int32_t middle, int32_t last) {
 	if (middle <= first || middle >= last) {
 		return;
 	}
+	make_room(0);
 	if (record_ != nullptr) {
 		record_->steps.push_back(
 		    {.kind = NodeStep::Kind::Rotate, .first = first, .count = last - first, .amount = middle - first});

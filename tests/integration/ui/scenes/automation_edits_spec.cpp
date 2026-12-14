@@ -43,6 +43,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "project/interpolation.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -1661,6 +1662,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		getCurrentClip()->setLoopLength(length);
 		const std::vector<std::pair<int32_t, int64_t>> before = nodes_of(lpf());
 		for (const int32_t start : {length, length + columns.zoom}) {
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the kernel alone, outside any step
 			deluge::automation::paste(*lane, start, start + columns.length, 1.0F, &copied, false, length);
 			expect(nodes_of(lpf())).to_equal(before);
 		}

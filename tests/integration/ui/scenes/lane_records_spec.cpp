@@ -8,6 +8,7 @@
 #include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clear_clip.h"
@@ -29,8 +30,10 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
@@ -332,6 +335,51 @@ Error move_note(spec::SongFixture& f, int32_t from, int32_t pos, int32_t to, std
 	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(moves)};
 	return deluge::edits::apply(
 	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// One note's move for move_notes(): the note at @p pos of the row at @p from to the row at @p to.
+struct Move {
+	int32_t from;
+	int32_t pos;
+	int32_t to;
+};
+
+/// Moves every note @p moves names together, as the held notes' move does: a step of its own.
+Error move_notes(spec::SongFixture& f, std::initializer_list<Move> moves) {
+	std::vector<deluge::edits::NoteMove> held;
+	for (const Move& move : moves) {
+		NoteRow* row = f.clip->getNoteRowForYNote(move.from);
+		const std::optional<project::NoteRowAddress> address =
+		    row != nullptr ? deluge::bridge::address_of(*f.clip, *row) : std::nullopt;
+		if (!address) {
+			return Error::BUG;
+		}
+		held.push_back(
+		    {.from = *address,
+		     .pos = move.pos,
+		     .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(move.to)},
+		     .length = std::nullopt,
+		     .expression = {}});
+	}
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(held)};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// Nudges the note at @p pos of the row at @p pitch by @p offset into the nudge step open, as a held run of notes on
+/// several rows nudges: each row's nudge adds to the one step.
+Error nudge_into_step(spec::SongFixture& f, int32_t pitch, int32_t pos, int32_t offset) {
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	const std::optional<project::NoteRowAddress> address =
+	    row != nullptr ? deluge::bridge::address_of(*f.clip, *row) : std::nullopt;
+	if (!address) {
+		return Error::BUG;
+	}
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::NudgeNote edit{*address, pos, offset, true, true};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 }
 
 bool undo() {
@@ -725,6 +773,38 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(nullptr);
 	});
 
+	it("restores a cable and its depth's lane on undo of a clear that removed the cable", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::optional<deluge::plugin::ParamId> depth =
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kLpfResonance);
+		expect(depth.has_value()).to_equal(true);
+		const project::ParamAddress cable = synth_lane(f, {project::ParamSpace::ENGINE, *depth});
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip));
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar};
+		expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
+		expect(automate(*f.song, cable, 0x10000000, 0x30000000)).to_equal(true);
+		// A depth of nothing under the automation: the clear leaves the cable nothing, and it goes
+		if (project::DocAutoParam* lane = f.song->project.resolveParam(cable)) {
+			const project::LaneWriteScope scope{project::LaneWrite::Load};
+			project::set_base(*lane, project::baseline_for(f.song->project, cable), 0);
+		}
+		const LaneSeen before = seen(*f.song, cable);
+		deluge::edits::DeleteParamAutomation edit{cable};
+		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+		expect(seen(*f.song, cable).clip_offset).to_equal(-1);
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, cable)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(seen(*f.song, cable).clip_offset).to_equal(-1);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
 	it("clears the song's automation from the editor in one exact step", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
@@ -811,6 +891,146 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(seen(*f.song, lanes[0])).to_equal(removed);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
+	});
+	it("restores a row's MPE on undo of two of its notes moved off it together", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		note_at(f, 60, 24, 12);
+		mpe_nodes(f, 60, {0, 6, 24, 30});
+		note_at(f, 64, 48, 6);
+		(void)mpe_lane(f, 64);
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{mpe_seen(f, 60), mpe_seen(f, 64)};
+		expect(move_notes(f, {{.from = 60, .pos = 0, .to = 64}, {.from = 60, .pos = 24, .to = 64}}))
+		    .to_equal(Error::NONE);
+		const std::vector<LaneSeen> after{mpe_seen(f, 60), mpe_seen(f, 64)};
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 64)}).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 64)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("restores every row's MPE on undo of a chord moved up a row", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		mpe_nodes(f, 60, {0, 6});
+		note_at(f, 62, 0, 12);
+		mpe_nodes(f, 62, {0, 6}, 3);
+		note_at(f, 64, 48, 6);
+		(void)mpe_lane(f, 64);
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{mpe_seen(f, 60), mpe_seen(f, 62), mpe_seen(f, 64)};
+		expect(move_notes(f, {{.from = 60, .pos = 0, .to = 62}, {.from = 62, .pos = 0, .to = 64}}))
+		    .to_equal(Error::NONE);
+		const std::vector<LaneSeen> after{mpe_seen(f, 60), mpe_seen(f, 62), mpe_seen(f, 64)};
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62), mpe_seen(f, 64)}).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62), mpe_seen(f, 64)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("restores the clip's lanes on undo of notes on two rows nudged in one step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
+		{
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::SetParamValue first{lpf, 0x28000000, 12, 4};
+			expect(deluge::edits::apply(ctx, first)).to_equal(Error::NONE);
+			deluge::edits::SetParamValue second{lpf, 0x18000000, 36, 4};
+			expect(deluge::edits::apply(ctx, second)).to_equal(Error::NONE);
+		}
+		note_at(f, 60, 12, 6);
+		note_at(f, 62, 36, 6);
+		actionLogger.deleteAllLogs();
+		const LaneSeen before = seen(*f.song, lpf);
+		expect(nudge_into_step(f, 60, 12, 1)).to_equal(Error::NONE);
+		expect(nudge_into_step(f, 62, 36, 1)).to_equal(Error::NONE);
+		const LaneSeen after = seen(*f.song, lpf);
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, lpf)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(seen(*f.song, lpf)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("undoes a recorded edit after a snapshot step that deleted its lane is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen before = seen(*f.song, lanes[0]);
+		expect(shift_clip(f, 5)).to_equal(Error::NONE);
+		const LaneSeen shifted = seen(*f.song, lanes[0]);
+		{
+			// The snapshot path's delete (a knob turned with shift while recording), a step of its own
+			Action* step = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, ActionAddition::NOT_ALLOWED);
+			expect(step).not_().to_be_null();
+			const std::optional<deluge::bridge::LaneTarget> target = deluge::bridge::lane_exact(*f.song, lanes[0]);
+			expect(target.has_value()).to_equal(true);
+			if (step != nullptr && target) {
+				const project::LaneWriteScope scope{project::LaneWrite::Edit};
+				deluge::automation::delete_automation(*target, step, true);
+			}
+			actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
+		}
+		expect(seen(*f.song, lanes[0]).nodes.size()).to_equal(std::size_t{0});
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, lanes[0])).to_equal(shifted);
+		expect(undo()).to_equal(true);
+		expect(seen(*f.song, lanes[0])).to_equal(before);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("undoes an arrangement record's trim of the song's lanes after the take records over them", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const project::ParamAddress volume = song_volume();
+		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
+		const LaneSeen before = seen(*currentSong, volume);
+		actionLogger.deleteAllLogs();
+		Action* step = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			currentSong->clearArrangementBeyondPos(4, step);
+			// The take's recording lands on the song lane with no step of its own
+			project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
+			expect(lane).not_().to_be_null();
+			if (lane != nullptr) {
+				const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
+				if (const auto at = lane->write_nodes().insertSorted(2)) {
+					lane->write_nodes()[*at].pos = 2;
+				}
+			}
+			actionLogger.closeAction(ActionType::ARRANGEMENT_RECORD);
+		}
+		expect(undo()).to_equal(true);
+		expect(seen(*currentSong, volume)).to_equal(before);
+		actionLogger.deleteAllLogs();
+	});
+	it("holds no spare room once a run absorbs a newer edit's lanes", _ {
+		const project::ParamAddress address = song_volume();
+		const auto entries = [&](std::size_t n) {
+			return std::vector<deluge::edits::LaneEntry>(n, deluge::edits::LaneEntry{.address = address, .record = {}});
+		};
+		deluge::edits::RecordedLanes older{entries(1), deluge::edits::LaneDirection::Undo};
+		older.absorb_newer(deluge::edits::RecordedLanes{entries(2), deluge::edits::LaneDirection::Undo});
+		expect(older.held_bytes()).to_equal(3 * sizeof(deluge::edits::LaneEntry));
 	});
 	it("a nudge onto a neighbour restores the neighbour on undo", _ {
 		spec::SongFixture f = spec::make_synth_song();

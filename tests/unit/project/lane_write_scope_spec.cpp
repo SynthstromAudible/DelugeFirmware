@@ -88,6 +88,16 @@ describe lane_write_scope_spec_body("the one write path for a lane's nodes", ${
 		expect(g_hook_calls).to_equal(2);
 	});
 
+	it("counts a runtime write as scoped and clears no history", _ {
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime};
+			DocAutoParam lane;
+			(void)lane.write_nodes();
+		}
+		expect(unscoped_lane_writes()).to_equal(uint32_t{0});
+		expect(g_hook_calls).to_equal(0);
+	});
+
 	it("does not call the hook for a scope that wrote nothing", _ {
 		{ const LaneWriteScope scope{LaneWrite::Unrecorded}; }
 		expect(g_hook_calls).to_equal(0);
