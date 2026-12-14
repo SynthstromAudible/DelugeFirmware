@@ -207,7 +207,7 @@ inline std::vector<deluge::project::ParamNode> nodes_of(const deluge::project::P
 	std::vector<deluge::project::ParamNode> out;
 	if (const deluge::project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
 		const int32_t baseline = deluge::project::baseline_for(currentSong->project, address);
-		for (const deluge::project::RelativeParamNode& node : lane->nodes) {
+		for (const deluge::project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back({.pos = node.pos,
 			               .value = deluge::project::node_value(baseline, *lane, node),
 			               .interpolated = node.interpolated()});
@@ -235,12 +235,12 @@ inline void append_lanes(std::string& out, std::string_view owner, ParamManager&
 			continue;
 		}
 		collection->forEachLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
-			if (lane.nodes.empty()) {
+			if (lane.nodes().empty()) {
 				return;
 			}
-			out += std::format(" [{} p{} k{} n={}:", owner, i, key, lane.nodes.size());
+			out += std::format(" [{} p{} k{} n={}:", owner, i, key, lane.nodes().size());
 			const int32_t baseline = collection->baselineOf(key);
-			for (const deluge::project::RelativeParamNode& node : lane.nodes) {
+			for (const deluge::project::RelativeParamNode& node : lane.nodes()) {
 				out += std::format(" {}/{}{}", node.pos, deluge::project::node_value(baseline, lane, node),
 				                   node.interpolated() ? "~" : "");
 			}

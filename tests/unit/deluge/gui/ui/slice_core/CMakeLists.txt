@@ -13,6 +13,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/c_string.cpp
+    ${DELUGE_REPO_ROOT}/src/project/node_state.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/runtime/app_loop.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_song.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_storage.cpp

@@ -4972,10 +4972,10 @@ doNormal: // Wrap it back to the start.
 
 			// The node is placed inside the insert's section: the render never sees it at pos 0 with no value.
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			Error error = deluge::error_of(mpeParams->docForParam(m)->nodes.insertAt(0));
+			Error error = deluge::error_of(mpeParams->docForParam(m)->write_nodes().insertAt(0));
 			if (error == Error::NONE) {
 				deluge::project::DocAutoParam& lane = *mpeParams->docForParam(m);
-				deluge::project::RelativeParamNode& firstNode = lane.nodes[0];
+				deluge::project::RelativeParamNode& firstNode = lane.write_nodes()[0];
 				firstNode.pos = quantizedPos;
 				deluge::project::set_node_value(0, lane, firstNode, value); // an expression lane: baseline 0
 				firstNode.set_interpolated(reversed);
@@ -4985,7 +4985,7 @@ doNormal: // Wrap it back to the start.
 		else if (reversed) {
 doHomogenize:
 #if ENABLE_SEQUENTIALITY_TESTS
-			mpeParams->docForParam(m)->nodes.testSequentiality(
+			mpeParams->docForParam(m)->nodes().testSequentiality(
 			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
 			             // trying to work out where that came from. March 2022.
 #endif

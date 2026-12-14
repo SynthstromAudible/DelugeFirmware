@@ -82,10 +82,10 @@ describe param_layers("the layers' node and arithmetic", ${
 		lane.clip_offset = -1;
 		expect(held(lane)).to_equal(true);
 		lane.clip_offset = 0;
-		lane.nodes.resize(1);
+		lane.write_nodes().resize(1);
 		expect(held(lane)).to_equal(true);
 		lane.absolute_nodes = true;
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 		expect(held(lane)).to_equal(false);
 	});
 });

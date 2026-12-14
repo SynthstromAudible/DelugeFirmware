@@ -189,7 +189,7 @@ public:
 		deluge::project::set_base(lane, baseline, value);
 	}
 
-	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
+	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes()) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
 
 	/// @brief Ready the lane for an override from now, after a value set by hand while it plays (the player holds the

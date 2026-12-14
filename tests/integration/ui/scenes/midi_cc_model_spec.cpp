@@ -446,9 +446,9 @@ describe midi_cc_model(
 		        const auto ramp = [] {
 			        deluge::project::DocAutoParam lane;
 			        for (const auto [pos, value] : {std::pair{0, 0}, std::pair{96, 1 << 30}}) {
-				        const int32_t i = *lane.nodes.insertSorted(pos);
+				        const int32_t i = *lane.write_nodes().insertSorted(pos);
 				        deluge::test::set_value_of_node(lane, i, value);
-				        lane.nodes[i].set_interpolated(true);
+				        lane.write_nodes()[i].set_interpolated(true);
 			        }
 			        return lane;
 		        };

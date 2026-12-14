@@ -51,7 +51,7 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	where.recording = advance.recording;
 	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
 	if constexpr (ALPHA_OR_BETA_VERSION) {
-		if (copy != nullptr && lane.nodes.data() != copy->nodes.data()) {
+		if (copy != nullptr && lane.nodes.data() != copy->nodes().data()) {
 			FREEZE_WITH_ERROR("E483");
 		}
 	}
@@ -74,7 +74,7 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	if (step.at_node && !plays_published) {
 		project::DocAutoParam* repaired = copy != nullptr ? copy : collection.findDocParamForKey(key);
 		if (repaired != nullptr) {
-			auto& nodes = repaired->nodes;
+			auto& nodes = repaired->write_nodes();
 			if (!nodes.empty() && nodes[std::ssize(nodes) - 1].pos >= where.length) {
 				nodes.erase(nodes.begin() + (std::ssize(nodes) - 1));
 				if (copy != nullptr) {

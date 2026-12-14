@@ -134,7 +134,7 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 /// Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
-	return lane != nullptr && !lane->nodes.empty();
+	return lane != nullptr && !lane->nodes().empty();
 }
 
 /// How many params the undo log holds a step for.

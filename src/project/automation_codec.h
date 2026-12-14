@@ -125,7 +125,7 @@ void write_automation(LaneFrame frame, const DocAutoParam& lane, bool with_nodes
 	write("0x");
 	hex(static_cast<uint32_t>(base.value_or(clamp_to(frame.range, clip_value(frame.baseline, lane)))));
 	if (with_nodes) {
-		for (const RelativeParamNode& node : lane.nodes) {
+		for (const RelativeParamNode& node : lane.nodes()) {
 			hex(static_cast<uint32_t>(clamp_to(frame.range, node_value(frame.baseline, lane, node))));
 			hex(static_cast<uint32_t>(node.pos) | (node.interpolated() ? kInterpolatedBit : 0U));
 		}

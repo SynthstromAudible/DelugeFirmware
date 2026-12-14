@@ -262,9 +262,9 @@ void set_all(Song& song) {
 	for (const NamedLane& named : lanes_of(song)) {
 		named.lane->clip_offset = distinct(next);
 		pos = (pos + 12) % 384;
-		const int32_t i = named.lane->nodes.insertSorted(pos).value_or(-1);
+		const int32_t i = named.lane->write_nodes().insertSorted(pos).value_or(-1);
 		if (i >= 0) {
-			named.lane->nodes[i].set_offset(distinct(next));
+			named.lane->write_nodes()[i].set_offset(distinct(next));
 		}
 	}
 }
@@ -282,7 +282,7 @@ std::vector<std::string> contents(Song& song) {
 	for (const NamedLane& named : lanes_of(song)) {
 		const int32_t baseline = project::baseline_for(song.project, named.address);
 		std::string nodes;
-		for (const project::RelativeParamNode& node : named.lane->nodes) {
+		for (const project::RelativeParamNode& node : named.lane->nodes()) {
 			nodes += std::format(" {}:{}{}", node.pos, project::node_value(baseline, *named.lane, node),
 			                     node.interpolated() ? "~" : "");
 		}

@@ -82,7 +82,7 @@ int32_t shown(const bridge::LaneTarget& lane) {
 }
 
 bool is_automated(const project::DocAutoParam& doc) {
-	return !doc.nodes.empty();
+	return !doc.nodes().empty();
 }
 
 bool is_automated(project::LaneView lane) {
@@ -111,7 +111,7 @@ void freeze_on_rejected_region([[maybe_unused]] const deluge::project::DocAutoPa
 	else if (startPos < 0) {
 		FREEZE_WITH_ERROR("E437");
 	}
-	else if (!p.nodes.empty() && p.nodes[0].pos < 0) {
+	else if (!p.nodes().empty() && p.nodes()[0].pos < 0) {
 		FREEZE_WITH_ERROR("E436");
 	}
 	else if (!reversed && posAtWhichClipWillCut <= startPos) {
@@ -184,7 +184,7 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 		deluge::modulation::commitRecording(*lane.song); // what this reads includes what was recorded
 	}
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
-	auto& nodesRef = doc.nodes;
+	auto& nodesRef = doc.nodes();
 	const int32_t oldValue = shown(lane); // what plays: the player's, where one plays it
 	bool automatedBefore = is_automated(doc);
 	bool automationChanged = false;
@@ -267,7 +267,7 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 			deluge::project::DocAutoParam* copy = made.copy;
 			if (copy != nullptr) {
 				AudioExcludedSection section;
-				deluge::modulation::reserveForRecordedWrite(copy->nodes);
+				deluge::modulation::reserveForRecordedWrite(copy->write_nodes());
 				event.copy = made.handle;
 				if (!address || !deluge::modulation::postRecordEvent(event)) {
 					// The render is excluded: write what it has queued, then this, so the writes land in order.
@@ -324,7 +324,7 @@ getOut:
 		// holds
 		// A new override taken here carries its time; otherwise the player keeps whatever override or latch it holds
 		// (a TEMPORARY leaves it)
-		const bool overrides = isPlaying && !bridge::doc_of(lane)->nodes.empty() && overrideSince != 0;
+		const bool overrides = isPlaying && !bridge::doc_of(lane)->nodes().empty() && overrideSince != 0;
 		deluge::players::postPlayed(*lane.collection, lane.param_id,
 		                            overrides ? deluge::players::PlayerCommand::Kind::OVERRIDE
 		                                      : deluge::players::PlayerCommand::Kind::TEMPORARY,
@@ -343,7 +343,7 @@ void project_scalar_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 	// player and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
 	// scalar patch never touches nodes, so isAutomated is invariant across the write (automatedBefore ==
 	// automatedNow) and the notify's automationChanged is false, matching the getOut: tail.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->nodes();
 	// The playing-non-recording latch (the else-branch of the recording check): held until we hit some nodes.
 	if (isPlaying && !nodesRef.empty()) {
 		override_from_now(lane);
@@ -414,7 +414,7 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 		deluge::modulation::commitRecording(*lane.song); // nothing recorded lands after the delete
 	}
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	bool wasAutomated = is_automated(*bridge::doc_of(lane));
 	const int32_t shownBefore = shown(lane); // what showed, before the automation goes
@@ -516,7 +516,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
                           project::Interpolation interpolation, ActionType actionType) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
-	auto& nodesRef = doc.nodes;
+	auto& nodesRef = doc.nodes();
 
 	const int32_t oldValue = shown(lane); // what plays: the player's, where one plays it
 	bool automatedBefore = is_automated(doc);
@@ -705,7 +705,7 @@ void set_play_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t loop_len
 
 void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, Action* action, int32_t loop_length) {
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	// If no nodes, nothing to do
 	if (nodesRef.empty()) {
@@ -811,7 +811,7 @@ addNewNodeAt0IfNecessary:
 void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 	bool automatedBefore = is_automated(*bridge::doc_of(lane));
 
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
@@ -836,7 +836,7 @@ void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, float scaleFactor,
            CopiedParamAutomation* copiedParamAutomation, bool isPatchCable, int32_t loop_length) {
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	bool automatedBefore = is_automated(*bridge::doc_of(lane));
 	const int32_t shownBefore = shown(lane); // what showed, before the nodes land
@@ -979,7 +979,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
           CopiedParamAutomation* copiedParamAutomation, bool isPatchCable, int32_t loop_length) {
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->nodes();
 
 	// And if any of them are in the right zone...
 	int32_t startI = nodesRef.firstAtOrAfter(startPos);
@@ -1061,7 +1061,7 @@ void move_region_horizontally(const bridge::LaneTarget& lane, int32_t pos, int32
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The Action-snapshot wiring stays here; the node mutation is forwarded to the DOM kernel. The empty-gate stays
 	// here so we don't snapshot an Action when there's nothing to move.
-	if (bridge::doc_of(lane)->nodes.empty()) {
+	if (bridge::doc_of(lane)->nodes().empty()) {
 		return;
 	}
 	if (action) {
@@ -1074,7 +1074,7 @@ void nudge_non_interpolating_nodes_at_pos(const bridge::LaneTarget& lane, int32_
                                           int32_t lengthBeforeLoop, Action* action) {
 	// The Action snapshot fires whenever a node exists at pos, regardless of whether the node is interpolated;
 	// forward the node mutation to the DOM kernel.
-	if (action && bridge::doc_of(lane)->nodes.find_key(pos) != bridge::doc_of(lane)->nodes.end()) {
+	if (action && bridge::doc_of(lane)->write_nodes().find_key(pos) != bridge::doc_of(lane)->nodes().end()) {
 		action->recordParamChangeDefinitely(lane, false);
 	}
 	deluge::project::nudgeNonInterpolatingNodesAtPos(*bridge::doc_of(lane), pos, offset, lengthBeforeLoop);
@@ -1084,7 +1084,7 @@ void steal_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t regionLeng
                  StolenParamNodes* stolenNodeRecord) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	// The indexes found here are read from and erased at below: one section.
 	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
@@ -1173,7 +1173,7 @@ void insert_stolen_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t re
                          Action* action, StolenParamNodes* stolenNodeRecord) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->nodes;
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	bool wasAutomatedBefore = is_automated(*bridge::doc_of(lane));
 	const int32_t shownBefore = shown(lane); // what showed, before the nodes land

@@ -254,16 +254,16 @@ private:
 	/// Whether the lane's node before @p pos (@p before) or at or after it ramps; a lane with no nodes steps.
 	[[nodiscard]] bool node_ramps(int32_t pos, bool before) const {
 		const project::DocAutoParam* const doc = bridge::doc_of(lane_);
-		if (doc == nullptr || doc->nodes.empty()) {
+		if (doc == nullptr || doc->nodes().empty()) {
 			return false;
 		}
-		const auto count = static_cast<int32_t>(std::ssize(doc->nodes));
-		int32_t right = doc->nodes.firstAtOrAfter(pos + (before ? 0 : 1));
+		const auto count = static_cast<int32_t>(std::ssize(doc->nodes()));
+		int32_t right = doc->nodes().firstAtOrAfter(pos + (before ? 0 : 1));
 		if (right >= count) {
 			right = 0;
 		}
 		const int32_t left = right > 0 ? right - 1 : count - 1;
-		return doc->nodes[before ? left : right].interpolated();
+		return doc->nodes()[before ? left : right].interpolated();
 	}
 
 	ParamAddress address_;

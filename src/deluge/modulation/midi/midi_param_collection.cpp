@@ -134,7 +134,7 @@ void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t
 		EditGuard guard{ModelEdit::PARAM_STORE};
 		for (const auto& [cc, value] : given) {
 			const auto at = std::ranges::lower_bound(*domMidiRef_, cc, {}, &deluge::project::DocMidiParam::cc);
-			if (at != domMidiRef_->end() && at->cc == cc && at->param.nodes.empty()
+			if (at != domMidiRef_->end() && at->cc == cc && at->param.nodes().empty()
 			    && int64_t{baselineOf(cc)} + at->param.clip_offset == value) {
 				domMidiRef_->erase(at);
 			}
@@ -245,9 +245,9 @@ void MIDIParamCollection::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		deluge::project::DocAutoParam& lane = *docForParam(i);
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
-			lane.nodes.clear();
+			lane.write_nodes().clear();
 			deluge::project::set_base(lane, baselineOf(params[i].cc), playing);
 		}
 	}

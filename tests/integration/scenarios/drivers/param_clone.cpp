@@ -55,11 +55,11 @@ void check(bool ok, const char* what) {
 
 // Author a node into a DOM node store (owner-resolved slot, or a standalone DocAutoParam).
 void setNodeIn(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value, bool interpolated) {
-	int32_t i = doc.nodes.insertSorted(pos, /*isDefinitelyLast=*/true).value_or(-1);
+	int32_t i = doc.write_nodes().insertSorted(pos, /*isDefinitelyLast=*/true).value_or(-1);
 	if (i >= 0) {
-		doc.nodes[i].pos = pos;
+		doc.write_nodes()[i].pos = pos;
 		deluge::test::set_value_of_node(doc, i, value);
-		doc.nodes[i].set_interpolated(interpolated);
+		doc.write_nodes()[i].set_interpolated(interpolated);
 	}
 }
 
@@ -83,9 +83,9 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline clone;
 		check(clone.cloneParamCollectionsFrom(&pm, /*copyAutomation=*/true) == Error::NONE,
 		      "pm clone: cloneParamCollectionsFrom");
-		check(clone.getUnpatchedParamSet()->docForParam(2)->nodes.size() == 1, "pm clone: unpatched node copied");
-		check(clone.getPatchedParamSet()->docForParam(5)->nodes.size() == 1, "pm clone: patched node copied");
-		check(clone.getPatchCableSet()->docForParam(0)->nodes.size() == 1, "pm clone: patch-cable node copied");
+		check(clone.getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1, "pm clone: unpatched node copied");
+		check(clone.getPatchedParamSet()->docForParam(5)->nodes().size() == 1, "pm clone: patched node copied");
+		check(clone.getPatchCableSet()->docForParam(0)->nodes().size() == 1, "pm clone: patch-cable node copied");
 
 		// Mutate every collection in the source; the clone must not move.
 		deluge::test::set_value_of_node(*pm.getUnpatchedParamSet()->docForParam(2), 0, 999);
@@ -112,7 +112,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(e == Error::NONE && cloned != nullptr, "clone(): unpatched clone ok");
 		if (cloned != nullptr) {
 			ParamSet* clonedSet = static_cast<ParamSet*>(cloned);
-			check(clonedSet->docForParam(2)->nodes.size() == 1, "clone(): unpatched node copied");
+			check(clonedSet->docForParam(2)->nodes().size() == 1, "clone(): unpatched node copied");
 			deluge::test::set_value_of_node(*pm.getUnpatchedParamSet()->docForParam(2), 0, 999);
 			check(deluge::test::value_of_node(*clonedSet->docForParam(2), 0) == 321,
 			      "clone(): unpatched node independent");
@@ -130,8 +130,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(e == Error::NONE && cloned != nullptr, "clone(strip): clone ok");
 		if (cloned != nullptr) {
 			ParamSet* clonedSet = static_cast<ParamSet*>(cloned);
-			check(clonedSet->docForParam(2)->nodes.size() == 0, "clone(strip): automation dropped");
-			check(pm.getUnpatchedParamSet()->docForParam(2)->nodes.size() == 1,
+			check(clonedSet->docForParam(2)->nodes().size() == 0, "clone(strip): automation dropped");
+			check(pm.getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1,
 			      "clone(strip): source automation intact");
 		}
 	}
@@ -150,13 +150,13 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		if (cloned != nullptr) {
 			ParamSet* clonedSet = static_cast<ParamSet*>(cloned);
 			// Reversed: newPos = -oldPos (+96 if <0). Node at 0 stays 0; node at 48 -> 48.
-			check(clonedSet->docForParam(2)->nodes.size() == 2, "clone(reverse): node count preserved");
-			int32_t p0 = clonedSet->docForParam(2)->nodes[0].pos;
-			int32_t p1 = clonedSet->docForParam(2)->nodes[1].pos;
+			check(clonedSet->docForParam(2)->nodes().size() == 2, "clone(reverse): node count preserved");
+			int32_t p0 = clonedSet->docForParam(2)->nodes()[0].pos;
+			int32_t p1 = clonedSet->docForParam(2)->nodes()[1].pos;
 			check(p0 == 0 && p1 == 48, "clone(reverse): node positions reflected");
 			// Source untouched by the clone's reverse.
-			check(pm.getUnpatchedParamSet()->docForParam(2)->nodes[0].pos == 0
-			          && pm.getUnpatchedParamSet()->docForParam(2)->nodes[1].pos == 48,
+			check(pm.getUnpatchedParamSet()->docForParam(2)->nodes()[0].pos == 0
+			          && pm.getUnpatchedParamSet()->docForParam(2)->nodes()[1].pos == 48,
 			      "clone(reverse): source unchanged");
 		}
 	}
@@ -260,7 +260,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.drum == fakeDrum, "noterow copy: drum pointer shared");
 		check(static_cast<DrumName*>(dst.firstOldDrumName) == nullptr, "noterow copy: drum-name list reset");
 		check(dst.notes.size() == 1 && dst.notes[0].pos == 10, "noterow copy: notes copied");
-		check(dst.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes.size() == 1,
+		check(dst.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1,
 		      "noterow copy: param automation copied");
 
 		// Mutate the source; the copy must not move.
@@ -278,13 +278,13 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(b, 0, 20, false);
 		setNodeIn(b, 8, 30, false);
 
-		a.nodes.swap(b.nodes);
-		check(a.nodes.size() == 2 && deluge::test::value_of_node(a, 1) == 30, "swap: a took b's nodes");
-		check(b.nodes.size() == 1 && deluge::test::value_of_node(b, 0) == 10, "swap: b took a's nodes");
+		a.write_nodes().swap(b.write_nodes());
+		check(a.nodes().size() == 2 && deluge::test::value_of_node(a, 1) == 30, "swap: a took b's nodes");
+		check(b.nodes().size() == 1 && deluge::test::value_of_node(b, 0) == 10, "swap: b took a's nodes");
 
-		a.nodes.swap(b.nodes); // swap back
-		check(a.nodes.size() == 1 && deluge::test::value_of_node(a, 0) == 10, "swap back: a restored");
-		check(b.nodes.size() == 2 && deluge::test::value_of_node(b, 1) == 30, "swap back: b restored");
+		a.write_nodes().swap(b.write_nodes()); // swap back
+		check(a.nodes().size() == 1 && deluge::test::value_of_node(a, 0) == 10, "swap back: a restored");
+		check(b.nodes().size() == 2 && deluge::test::value_of_node(b, 1) == 30, "swap back: b restored");
 	}
 
 	if (failures == 0) {

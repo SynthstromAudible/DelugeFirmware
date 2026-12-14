@@ -279,7 +279,8 @@ std::string parkedIn(ParamManager& manager, deluge::instruments::classic::SynthM
 			}
 			const deluge::project::DocAutoParam* lane = patched->findDocParamForKey(slot->index);
 			if (lane != nullptr
-			    && (base_value(patched->baselineOf(slot->index), *lane) != row.default_value || !lane->nodes.empty())) {
+			    && (base_value(patched->baselineOf(slot->index), *lane) != row.default_value
+			        || !lane->nodes().empty())) {
 				return std::string{"parked value "} + std::string{row.file_name};
 			}
 		}

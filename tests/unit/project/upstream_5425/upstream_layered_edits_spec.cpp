@@ -160,7 +160,7 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 		const int32_t playing = volume.at(4);
 		expect(playing).to_equal(1 << 29);
 		trimToLength(LaneFrame{}, volume.lane, 16, kLoop, playing);
-		expect(volume.lane.nodes.size()).to_equal(std::size_t{0});
+		expect(volume.lane.nodes().size()).to_equal(std::size_t{0});
 		expect(clip_value(0, volume.lane)).to_equal(int64_t{1 << 29});
 	});
 
@@ -207,7 +207,7 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 			expect(song.at(36, 96)).to_equal(200);
 			expect(song.at(4, 96)).to_equal(first == 0 ? 100 : 200);
 			deleteTime(song.lane, 16, 16, kInfinite);
-			expect(song.lane.nodes.size()).to_equal(std::size_t{2});
+			expect(song.lane.nodes().size()).to_equal(std::size_t{2});
 			expect(std::array{song.at(4, 80), song.at(12, 80), song.at(16, 80), song.at(20, 80)})
 			    .to_equal(std::array{first == 0 ? 100 : 200, 100, 200, 200});
 		}
@@ -232,7 +232,7 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 			}
 			expect(before.at(8)).to_equal(800);
 			deleteTime(song.lane, 16, 16, kInfinite);
-			expect(song.lane.nodes.size()).to_equal(c.nodes_after);
+			expect(song.lane.nodes().size()).to_equal(c.nodes_after);
 			std::vector<int32_t> wrong;
 			for (int32_t pos = 0; pos < 64; ++pos) {
 				const int32_t played = pos < 16 ? before.at(static_cast<std::size_t>(pos))
@@ -285,7 +285,7 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 				const auto cut_nodes = std::ranges::count_if(
 				    curves[c], [&](const ArrangedNode& n) { return n.pos >= cut_start && n.pos < cut_end; });
 				const int32_t late = song.at(kLate + cut_length, kInfinite);
-				const auto nodes_before = static_cast<std::ptrdiff_t>(song.lane.nodes.size());
+				const auto nodes_before = static_cast<std::ptrdiff_t>(song.lane.nodes().size());
 				deleteTime(song.lane, cut_start, cut_length, kInfinite);
 				const std::string what = "curve " + std::to_string(c) + ", cut " + std::to_string(cut_start) + "+"
 				                         + std::to_string(cut_length);
@@ -298,9 +298,9 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 				if (late != song.at(kLate, kInfinite)) {
 					wrong.push_back(what + ", after the last node");
 				}
-				if (song.lane.nodes.empty()
-				    || static_cast<std::ptrdiff_t>(song.lane.nodes.size()) > nodes_before - cut_nodes + 2) {
-					wrong.push_back(what + ", nodes " + std::to_string(song.lane.nodes.size()));
+				if (song.lane.nodes().empty()
+				    || static_cast<std::ptrdiff_t>(song.lane.nodes().size()) > nodes_before - cut_nodes + 2) {
+					wrong.push_back(what + ", nodes " + std::to_string(song.lane.nodes().size()));
 				}
 			}
 		}
@@ -310,23 +310,23 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 	it("DeletingArrangerTimeAddsNoNodeItDoesntNeed, with memory", _ {
 		Lane ramped = arranged({{60, 100, true}, {72, 500, false}});
 		deleteTime(ramped.lane, 24, 24, kInfinite);
-		expect(ramped.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(ramped.lane.nodes().size()).to_equal(std::size_t{2});
 		expect(std::array{ramped.at(12, kInfinite), ramped.at(36, kInfinite), ramped.at(48, kInfinite)})
 		    .to_equal(std::array{100, 100, 500});
 
 		Lane stepped = arranged({{0, 100, false}, {30, 200, false}, {48, 400, true}});
 		deleteTime(stepped.lane, 24, 24, kInfinite);
-		expect(stepped.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(stepped.lane.nodes().size()).to_equal(std::size_t{2});
 		expect(std::array{stepped.at(23, kInfinite), stepped.at(24, kInfinite)}).to_equal(std::array{100, 400});
 
 		Lane flat = arranged({{0, 100, false}, {72, 100, true}, {96, 500, false}});
 		deleteTime(flat.lane, 24, 24, kInfinite);
-		expect(flat.lane.nodes.size()).to_equal(std::size_t{3});
+		expect(flat.lane.nodes().size()).to_equal(std::size_t{3});
 		expect(std::array{flat.at(40, kInfinite), flat.at(72, kInfinite)}).to_equal(std::array{100, 500});
 
 		Lane two = arranged({{0, 100, false}, {60, 600, false}});
 		deleteTime(two.lane, 24, 24, kInfinite);
-		expect(two.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(two.lane.nodes().size()).to_equal(std::size_t{2});
 		expect(std::array{two.at(35, kInfinite), two.at(36, kInfinite)}).to_equal(std::array{100, 600});
 	});
 
@@ -336,7 +336,7 @@ describe upstream_layered_edits("#5425's unlinked Track Link rows over the model
 		insertTime(song.lane, 24, 24);
 		expect(song.at(12, kInfinite)).to_equal(900);
 		remove_inserted_time(song.lane, 24, 24);
-		expect(song.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(song.lane.nodes().size()).to_equal(std::size_t{2});
 		std::vector<int32_t> wrong;
 		for (int32_t tick = 0; tick <= 72; ++tick) {
 			if (song.at(tick, kInfinite) != tick * 100) {

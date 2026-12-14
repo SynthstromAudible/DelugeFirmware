@@ -35,7 +35,7 @@ class Deserializer;
 namespace deluge::project {
 struct DocParamSet;
 struct DocMidiParam;
-struct DocAutoParam;
+class DocAutoParam;
 } // namespace deluge::project
 
 class MIDIParamCollection final : public ParamCollection {

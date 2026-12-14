@@ -119,7 +119,7 @@ project::DocAutoParam* copyOf(const project::DocAutoParam& model, size_t room) {
 	}
 	try {
 		auto* copy = new (memory) project::DocAutoParam(model);
-		if (copy->nodes.reserveExtra(static_cast<int32_t>(room))) {
+		if (copy->write_nodes().reserveExtra(static_cast<int32_t>(room))) {
 			return copy;
 		}
 		copy->~DocAutoParam();
@@ -436,7 +436,7 @@ bool appendRepeatToCopy(ParamCollection& collection, int32_t key, uint32_t repea
 	}
 	// A copy behind the take (none is, as made from a caught-up take) still takes the repeat at its own place
 	if (entry->payload.held <= repeat) {
-		if (src != nullptr && !src->nodes.empty()) {
+		if (src != nullptr && !src->nodes().empty()) {
 			// A live copy is the render's while it plays: written with it held off
 			std::optional<AudioExcludedSection> section;
 			if (live(*entry)) {
@@ -465,7 +465,8 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 		const PublishedLane* src = published != nullptr ? published->find(key) : nullptr;
 		const size_t room = src != nullptr ? project::appendParamRoom(src->count) : 0;
 		project::DocAutoParam& copy = *entry->payload.copy;
-		if (entry->payload.held != repeat || published == nullptr || copy.nodes.capacity() < copy.nodes.size() + room) {
+		if (entry->payload.held != repeat || published == nullptr
+		    || copy.nodes().capacity() < copy.nodes().size() + room) {
 			// Behind the take, its source lane not published, or no room: the take ends for it, as for lanes edited
 			// all at once, and the next commit carries it into the model, which the repeat is appended to
 			entry->ended.store(true, std::memory_order_relaxed);
@@ -499,8 +500,8 @@ void reserveRepeatInCopies(ParamCollection& collection, ParamCollection& source,
 		// Room for the repeat beside the room the copy keeps for recorded writes
 		const size_t room = project::appendParamRoom(src->count) + kNodesPerRecordedWrite;
 		AudioExcludedSection section;
-		if (entry->payload.copy->nodes.capacity() < entry->payload.copy->nodes.size() + room) {
-			(void)entry->payload.copy->nodes.reserveExtra(static_cast<int32_t>(room));
+		if (entry->payload.copy->nodes().capacity() < entry->payload.copy->nodes().size() + room) {
+			(void)entry->payload.copy->write_nodes().reserveExtra(static_cast<int32_t>(room));
 		}
 	});
 }

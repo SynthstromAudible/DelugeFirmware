@@ -68,8 +68,8 @@ void automate_after_bind(ParamCollection& collection, int32_t key) {
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 		const int32_t baseline = collection.baselineOf(key);
 		deluge::project::DocAutoParam& lane = *collection.findDocParamForKey(key);
-		const int32_t i = *lane.nodes.insertSorted(0);
-		deluge::project::set_node_value(baseline, lane, lane.nodes[i], kNodeValue);
+		const int32_t i = *lane.write_nodes().insertSorted(0);
+		deluge::project::set_node_value(baseline, lane, lane.write_nodes()[i], kNodeValue);
 		deluge::project::set_base(lane, baseline, kNewBase);
 	}
 	deluge::modulation::markLanesChanged(collection);

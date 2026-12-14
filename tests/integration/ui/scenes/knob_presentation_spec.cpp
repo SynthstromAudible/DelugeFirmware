@@ -275,7 +275,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		rig.set_mode(0);
 		rig.knobs.set_mod_region(0, 24);
 		rig.knobs.turn(0, 5, 1000, rig.out); // a region turn automates pan
-		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes.empty())
+		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes().empty())
 		    .to_be_false();
 		(void)rig.out.take();
 
@@ -283,7 +283,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		actionLogger.deleteAllLogs();
 		rig.knobs.push(0, true, {.shift = true}, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup automation_deleted"}));
-		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes.empty())
+		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes().empty())
 		    .to_be_true();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();

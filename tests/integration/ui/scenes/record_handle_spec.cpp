@@ -207,7 +207,7 @@ describe record_handle("a working copy's handle", ${
 			(void)wc::takeEndedSinceLastAsked();
 			const wc::WorkingCopy second = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
 			expect(second.copy).not_().to_be_null();
-			const size_t nodesBefore = second.copy != nullptr ? second.copy->nodes.size() : 0;
+			const size_t nodesBefore = second.copy != nullptr ? second.copy->nodes().size() : 0;
 			const int32_t length = f.clip->loopLength();
 			const wc::RecordEvent stale{.song = f.song,
 			                            .copy = first.handle,
@@ -220,7 +220,7 @@ describe record_handle("a working copy's handle", ${
 			expect(wc::postRecordEvent(stale)).to_be_true();
 			wc::applyRecordEvents(*f.song);
 			if (second.copy != nullptr) {
-				expect(second.copy->nodes.size()).to_equal(nodesBefore, "the later copy took no write");
+				expect(second.copy->nodes().size()).to_equal(nodesBefore, "the later copy took no write");
 			}
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked();

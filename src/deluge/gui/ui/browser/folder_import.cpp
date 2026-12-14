@@ -930,7 +930,7 @@ getOut:
 				// Reset osc volume, if it's not automated
 				const std::optional<deluge::bridge::LaneTarget> lane =
 				    patchedLaneFor(request_.target, params::LOCAL_OSC_A_VOLUME + request_.target.sourceIndex);
-				if (lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes.empty()) {
+				if (lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes().empty()) {
 					if (const std::optional<deluge::project::ParamAddress> address = lane->address) {
 						deluge::edits::Context ctx{*currentSong, currentSong->project};
 						deluge::edits::SetParamValue edit{*address,

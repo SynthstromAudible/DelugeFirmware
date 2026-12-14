@@ -240,10 +240,11 @@ void applyLaneRequests() {
 			}
 		}
 		else if (project::DocAutoParam* lane = collection->findDocParamForKey(request.paramId);
-		         lane != nullptr && !lane->nodes.empty()) {
-			const int32_t last = std::ssize(lane->nodes) - 1;
-			if (lane->nodes[last].pos == request.value) {
-				lane->nodes.erase(lane->nodes.begin() + last);
+		         lane != nullptr && !lane->nodes().empty()) {
+			const int32_t last = std::ssize(lane->nodes()) - 1;
+			if (lane->nodes()[last].pos == request.value) {
+				project::ParamNodeVector& nodes = lane->write_nodes();
+				nodes.erase(nodes.begin() + last);
 			}
 		}
 		markLanesChanged(*collection);
@@ -406,7 +407,7 @@ bool LanePublication::matches(ParamCollection& collection) {
 		if (!same) {
 			return;
 		}
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			lanes++;
 			const PublishedLane* mine = published->find(key);
 			same = mine != nullptr && mine->equals(lane);

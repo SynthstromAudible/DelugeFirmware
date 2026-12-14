@@ -34,7 +34,7 @@ namespace deluge::project {
 
 int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	// nodes are kept sorted ascending by pos; find the first node at or after pos.
 	auto it = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	auto i = static_cast<int32_t>(it - nodes.begin());
@@ -102,10 +102,10 @@ std::span<const RelativeParamNode> spanOf(const ParamNodeVector& nodes) {
 
 // The offset from @p p's node reference that it plays at @p pos: its clip value's where it has no nodes.
 int64_t offsetAt(LaneFrame frame, const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed = false) {
-	if (p.nodes.empty()) {
+	if (p.nodes().empty()) {
 		return add_saturating(clip_value(frame.baseline, p), -node_reference(frame.baseline, p));
 	}
-	return offsetAtPos(spanOf(p.nodes), pos, loopLength, reversed);
+	return offsetAtPos(spanOf(p.nodes()), pos, loopLength, reversed);
 }
 
 } // namespace
@@ -129,7 +129,7 @@ int64_t wide_value_at_pos(LaneView lane, uint32_t pos, int32_t length, bool reve
 }
 
 int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLength, bool reversed) {
-	const auto& nodes = p.nodes;
+	const auto& nodes = p.nodes();
 	if (nodes.empty()) {
 		return loopLength;
 	}
@@ -160,7 +160,7 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 
 void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	auto it = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	for (; it != nodes.end(); ++it) {
 		it->pos += lengthToInsert;
@@ -169,7 +169,7 @@ void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 
 void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = lane.nodes;
+	auto& nodes = lane.write_nodes();
 	const auto gap = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	const auto after = std::ranges::lower_bound(gap, nodes.end(), pos + length, {}, &RelativeParamNode::pos);
 	for (auto it = after; it != nodes.end(); ++it) {
@@ -180,7 +180,7 @@ void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
 
 void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	if (nodes.empty()) {
 		return;
 	}
@@ -288,7 +288,7 @@ void shiftValues(DocAutoParam& p, int32_t offset) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	p.clip_offset = add_saturating(p.clip_offset, offset);
 	if (p.absolute_nodes) {
-		for (RelativeParamNode& node : p.nodes) {
+		for (RelativeParamNode& node : p.write_nodes()) {
 			node.set_offset(add_saturating(node.offset(), offset));
 		}
 	}
@@ -296,7 +296,7 @@ void shiftValues(DocAutoParam& p, int32_t offset) {
 
 void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bool shouldPingpong) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	if (nodes.empty()) {
 		return;
 	}
@@ -536,7 +536,7 @@ int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int
                          bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                          bool recordingLinearly, int32_t posAtWhichClipWillCut) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	ParamNodeVector& nodes = p.nodes;
+	ParamNodeVector& nodes = p.write_nodes();
 	// Proceeding with any of these would produce out-of-order nodes, so bail with the error return. The engine
 	// wrapper (AutoParam::homogenizeRegion) freezes on them in alpha/beta builds.
 	if (length <= 0 || startPos < 0 || (!nodes.empty() && nodes[0].pos < 0)) {
@@ -573,7 +573,7 @@ void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32
 	//   value other than the last node's;
 	// - at the cut point, a step holding the value at the cut's far edge, unless a node is there, which becomes a step.
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	const int32_t endPos = startPos + lengthToDelete;
 	const auto numNodes = static_cast<int32_t>(nodes.size());
 	int32_t start = firstAtOrAfter(nodes, startPos);
@@ -652,7 +652,7 @@ void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32
 
 void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_t offset, int32_t lengthBeforeLoop) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 
 	if (nodes.empty()) {
 		return;
@@ -801,7 +801,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 
 void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	if (nodes.empty()) {
 		return;
 	}
@@ -844,14 +844,14 @@ void transposeCCValuesToChannelPressure(LaneFrame frame, DocAutoParam& p) {
 	const int64_t oldReference = node_reference(frame.baseline, p);
 	set_clip_value(p, frame.baseline, transpose(clip_value(frame.baseline, p)));
 	const int64_t newReference = node_reference(frame.baseline, p);
-	for (RelativeParamNode& node : p.nodes) {
+	for (RelativeParamNode& node : p.write_nodes()) {
 		node.set_offset(add_saturating(transpose(add_saturating(oldReference, node.offset())), -newReference));
 	}
 }
 
 void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	int32_t numNodes = static_cast<int32_t>(nodes.size());
 	if (!reverseDirectionWithLength || !numNodes) {
 		return;
@@ -896,7 +896,7 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 
 void trimToLength(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 
 	// If no nodes, nothing to do.
 	if (nodes.empty()) {
@@ -948,7 +948,7 @@ void appendParam(LaneFrame frame, DocAutoParam& dest, const DocAutoParam& src, i
 void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldLength,
                  int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& destNodes = dest.nodes;
+	auto& destNodes = dest.write_nodes();
 	const auto& srcNodes = src.nodes;
 	// What turns a source offset into a dest one: the two references' difference.
 	const int64_t toDest = add_saturating(src.reference, -node_reference(frame.baseline, dest));
@@ -1054,7 +1054,7 @@ void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldL
 
 void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offset, int32_t lengthBeforeLoop) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 
 	int32_t nodeI = firstAtOrAfter(nodes, pos);
 	if (nodeI >= static_cast<int32_t>(nodes.size()) || nodes[nodeI].pos != pos) {
@@ -1127,7 +1127,7 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 
 	// The user can't edit beyond the length of the loop/Clip/TimelineCounter they're editing within.
 	if (pos >= static_cast<uint32_t>(effectiveLength)) {
@@ -1185,13 +1185,14 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
 	const std::optional<RegionWriteResult> result =
 	    setValueForRegion(frame, lane, pos, length, clamp_to(frame.range, held), effective_length, ramp_in, ramp_out,
 	                      recording_linearly, clock_active, live_pos, reversed);
-	if (!result || lane.nodes.empty()) {
+	if (!result || lane.nodes().empty()) {
 		return result; // nothing touched, or a whole-loop hold, which leaves the value as the clip value
 	}
 	// The write kept the clip value: the node at @p pos takes the whole of the value held, past the range
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	const auto at = std::ranges::lower_bound(lane.nodes, static_cast<int32_t>(pos), {}, &RelativeParamNode::pos);
-	if (at != lane.nodes.end() && at->pos == static_cast<int32_t>(pos)) {
+	ParamNodeVector& nodes = lane.write_nodes();
+	const auto at = std::ranges::lower_bound(nodes, static_cast<int32_t>(pos), {}, &RelativeParamNode::pos);
+	if (at != nodes.end() && at->pos == static_cast<int32_t>(pos)) {
 		at->set_offset(add_saturating(held, -node_reference(frame.baseline, lane)));
 	}
 	return result;
@@ -1199,7 +1200,7 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
 
 void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength,
                 bool isPatchCable, CopiedAutomation& out) {
-	const auto& nodes = p.nodes;
+	const auto& nodes = p.nodes();
 
 	int32_t startI = firstAtOrAfter(nodes, startPos);
 	int32_t endI = firstAtOrAfter(nodes, endPos);
@@ -1256,14 +1257,15 @@ namespace {
 /// node there is reused, and a new one is interpolated as @p interpolated says, or with none given as the node it
 /// comes before (interpolated when it comes before none).
 void hold_value_at(LaneFrame frame, DocAutoParam& lane, int32_t pos, std::optional<bool> interpolated, int32_t value) {
-	const int32_t i = firstAtOrAfter(lane.nodes, pos);
-	RelativeParamNode* node = lane.nodes.tryGet(i);
+	ParamNodeVector& nodes = lane.write_nodes();
+	const int32_t i = firstAtOrAfter(nodes, pos);
+	RelativeParamNode* node = nodes.tryGet(i);
 	if (node == nullptr || node->pos != pos) {
 		const bool new_interpolated = interpolated.value_or(node == nullptr || node->interpolated());
-		if (!lane.nodes.insertAt(i)) {
+		if (!nodes.insertAt(i)) {
 			return; // no room: the paste goes ahead without the held value
 		}
-		node = &lane.nodes[i];
+		node = &nodes[i];
 		node->pos = pos;
 		node->set_interpolated(new_interpolated);
 	}
@@ -1280,7 +1282,8 @@ void paste_nodes(LaneFrame frame, DocAutoParam& lane, int32_t start_pos, int32_t
 		if (pos < min_pos || pos >= end_pos) {
 			continue; // rounding would overlap the node before, or it falls past the end
 		}
-		RelativeParamNode* node = lane.nodes.tryGet(lane.nodes.insertSorted(pos).value_or(-1));
+		ParamNodeVector& nodes = lane.write_nodes();
+		RelativeParamNode* node = nodes.tryGet(nodes.insertSorted(pos).value_or(-1));
 		if (node == nullptr) {
 			return;
 		}
@@ -1300,7 +1303,7 @@ void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t end
 	if (copied.nodes.empty() || loopLength <= 0 || startPos >= loopLength) {
 		return;
 	}
-	ParamNodeVector& nodes = p.nodes;
+	ParamNodeVector& nodes = p.write_nodes();
 	const int32_t wrapped_end = endPos % loopLength;
 	const bool whole_loop = startPos == 0 && endPos >= loopLength;
 
@@ -1338,7 +1341,7 @@ void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t end
 void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                 StolenNodes* outStolen) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 
 	int32_t stopAt = pos + regionLength;
 	int32_t durationAfterWrap = stopAt - loopLength;
@@ -1404,7 +1407,7 @@ void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t re
 	// First, clear the destination area (an un-recorded steal).
 	stealNodes(frame, p, pos, regionLength, loopLength);
 
-	auto& nodes = p.nodes;
+	auto& nodes = p.write_nodes();
 	// This is really inefficient.
 	for (const ParamNode& stolenNode : stolenNodes) {
 		if (stolenNode.pos >= regionLength) {
@@ -1460,14 +1463,14 @@ std::optional<int32_t> insert_steps(LaneFrame frame, DocAutoParam& lane, int32_t
 		if (pos >= clip_length) {
 			pos -= clip_length;
 		}
-		const auto inserted = lane.nodes.insertSorted(pos);
+		const auto inserted = lane.write_nodes().insertSorted(pos);
 		if (!inserted) {
 			return std::nullopt;
 		}
 		if (*inserted <= i + moved) {
 			moved++;
 		}
-		RelativeParamNode& node = lane.nodes[*inserted];
+		RelativeParamNode& node = lane.write_nodes()[*inserted];
 		node.set_interpolated(true);
 		set_node_value(frame.baseline, lane, node, big_value(small, quantization_shift));
 	}
@@ -1478,7 +1481,7 @@ std::optional<int32_t> insert_steps(LaneFrame frame, DocAutoParam& lane, int32_t
 
 bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
+	const auto& nodes = p.nodes();
 	if (nodes.size() <= 1) {
 		return true;
 	}
@@ -1534,7 +1537,7 @@ int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32
 		}
 
 		if (reversed) {
-			auto& nodes = p.nodes;
+			auto& nodes = p.write_nodes();
 			const auto size = static_cast<int32_t>(nodes.size());
 			int32_t iFurtherRight = leftI + 2;
 			if (iFurtherRight >= size) {
@@ -1549,7 +1552,7 @@ int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32
 
 	// #5425's setLiveValue: the clip value takes the value only while the lane holds no automation; once the write has
 	// made nodes the value plays as the curve's (the caller posts it to the player) and the clip value stays under it
-	if (p.nodes.empty()) {
+	if (p.nodes().empty()) {
 		set_base(p, frame.baseline, value);
 	}
 	return leftI;

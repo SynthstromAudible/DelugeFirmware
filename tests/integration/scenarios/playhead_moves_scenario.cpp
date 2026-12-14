@@ -386,9 +386,9 @@ bool selfTestPublishOutOfMemory() {
 	auto edit = [&](int32_t value) {
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 		deluge::project::DocAutoParam& lane = *set.docForParam(p);
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 		for (int32_t n = 0; n < kNodes; n++) {
-			const int32_t i = lane.nodes.insertSorted(n * 3).value_or(-1);
+			const int32_t i = lane.write_nodes().insertSorted(n * 3).value_or(-1);
 			if (i >= 0) {
 				deluge::test::set_value_of_node(lane, i, value + n);
 			}
@@ -847,7 +847,8 @@ void printLine() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		if (g_leg == Leg::SelfRepair) {
 			const deluge::project::DocAutoParam& lane = *volumeLane(memory)->doc();
-			const bool erased = lane.nodes.empty() || lane.nodes[std::ssize(lane.nodes) - 1].pos < g_clip->loopLength();
+			const bool erased =
+			    lane.nodes().empty() || lane.nodes()[std::ssize(lane.nodes()) - 1].pos < g_clip->loopLength();
 			used += snprintf(line + used, sizeof(line) - used, " render_writes=%u erased=%d", writes, erased ? 1 : 0);
 		}
 		else {

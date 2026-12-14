@@ -124,13 +124,13 @@ void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, 
 		return;
 	}
 	project::set_clip_value(*lane, project::baseline_for(song.project, address), clip_value);
-	lane->nodes.clear();
+	lane->write_nodes().clear();
 	for (const Node& node : nodes) {
-		const auto at = lane->nodes.insertSorted(node.pos);
+		const auto at = lane->write_nodes().insertSorted(node.pos);
 		if (!at) {
 			return;
 		}
-		project::RelativeParamNode& made = lane->nodes[*at];
+		project::RelativeParamNode& made = lane->write_nodes()[*at];
 		made.set_offset(node.offset);
 		made.set_interpolated(node.ramp);
 	}
@@ -149,7 +149,7 @@ std::optional<int64_t> clip_value_of(Song& song, const project::ParamAddress& ad
 std::vector<int64_t> offsets_of(Song& song, const project::ParamAddress& address) {
 	std::vector<int64_t> out;
 	if (const project::DocAutoParam* lane = lane_at(song, address)) {
-		for (const project::RelativeParamNode& node : lane->nodes) {
+		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
 		}
 	}

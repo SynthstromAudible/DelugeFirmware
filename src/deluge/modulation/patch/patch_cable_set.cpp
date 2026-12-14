@@ -871,7 +871,7 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 }
 
 bool PatchCableSet::isDormant(const deluge::project::DocCableDepth& lane) const {
-	if (lane.amount.nodes.empty()) {
+	if (lane.amount.nodes().empty()) {
 		return false;
 	}
 	// A usable cable's lane is the loop's; one past them (a controller of a route the clip lacks) plays nothing
@@ -1081,14 +1081,14 @@ void PatchCableSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			// it keeps the depth it plays, read before its nodes go; an unusable cable plays nothing, and keeps its
 			// lane's value
 			const int32_t key = getParamId(patchCables[c].destination, patchCables[c].from);
 			const int32_t baseline = baselineOf(key);
 			const int32_t playing = c < numUsablePatchCables ? deluge::players::shownValue(*this, key)
 			                                                 : deluge::project::base_value(baseline, lane);
-			lane.nodes.clear();
+			lane.write_nodes().clear();
 			deluge::project::set_base(lane, baseline, playing);
 		}
 	}

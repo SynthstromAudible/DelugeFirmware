@@ -235,7 +235,7 @@ bool follows_automation(::Song& song, const project::ParamAddress& address) {
 		return false;
 	}
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
-	if (lane == nullptr || lane->nodes.empty()) {
+	if (lane == nullptr || lane->nodes().empty()) {
 		return false;
 	}
 	const std::optional<bridge::LaneTarget> engine = bridge::lane_at(song, address);
@@ -249,12 +249,12 @@ bool follows_automation(::Song& song, const project::ParamAddress& address) {
 int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, int64_t sent) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
 	const std::optional<bridge::LaneTarget> engine = bridge::lane_at(song, address);
-	if (lane == nullptr || lane->nodes.empty() || lane->absolute_nodes || !engine) {
+	if (lane == nullptr || lane->nodes().empty() || lane->absolute_nodes || !engine) {
 		return sent;
 	}
 	const bridge::LaneTiming timing = bridge::lane_timing(*engine);
 	const project::LaneView offsets{
-	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes.begin(), lane->nodes.end())};
+	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes().begin(), lane->nodes().end())};
 	const int64_t offset =
 	    project::wide_value_at_pos(offsets, static_cast<uint32_t>(timing.live_pos),
 	                               timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);

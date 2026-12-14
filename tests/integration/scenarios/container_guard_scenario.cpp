@@ -1024,9 +1024,9 @@ void editLeg() {
 		if (doc == nullptr) {
 			break;
 		}
-		const int32_t i = doc->nodes.insertSorted(kNotePos).value_or(-1);
+		const int32_t i = doc->write_nodes().insertSorted(kNotePos).value_or(-1);
 		if (i >= 0) {
-			doc->nodes.erase(doc->nodes.begin() + i);
+			doc->write_nodes().erase(doc->write_nodes().begin() + i);
 		}
 		break;
 	}
@@ -1081,7 +1081,7 @@ void editLeg() {
 		playbackHandler.recording = RecordingMode::OFF;
 		auto* params = static_cast<ParamSet*>(g_clip->paramManager.getPatchedParamSetSummary()->paramCollection);
 		printf("CG-RECORDKNOB recorded=%d renderKernels=%u\n",
-		       params->docForParam(deluge::modulation::params::LOCAL_VOLUME)->nodes.empty() ? 0 : 1,
+		       params->docForParam(deluge::modulation::params::LOCAL_VOLUME)->nodes().empty() ? 0 : 1,
 		       static_cast<unsigned>(deluge::renderStructuralEdits(StructuralContainer::NODE_KERNEL)
 		                             - renderKernelsBefore));
 		fflush(stdout);
@@ -1102,7 +1102,7 @@ void editLeg() {
 		auto* params = static_cast<ParamSet*>(summary->paramCollection);
 		deluge::project::DocAutoParam* own = params->docForParam(kVolume);
 		for (const auto& [pos, value] : {std::pair{0, 0x20000000}, std::pair{g_clip->loopLength() / 2, -0x20000000}}) {
-			const int32_t i = own->nodes.insertSorted(pos).value_or(-1);
+			const int32_t i = own->write_nodes().insertSorted(pos).value_or(-1);
 			if (i >= 0) {
 				deluge::test::set_value_of_node(*own, i, value);
 			}

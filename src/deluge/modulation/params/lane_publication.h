@@ -29,7 +29,7 @@ class ParamCollection;
 class ParamManagerForTimeline;
 
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 }
 
 /// Lanes as the render plays them. Outside record mode the render reads each collection's lanes from an immutable

@@ -215,7 +215,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 				wrong.push_back(tick);
 			}
 		}
-		expect(std::pair{doc.nodes.size(), wrong}).to_equal(std::pair{std::size_t{2}, std::vector<int32_t>{}});
+		expect(std::pair{doc.nodes().size(), wrong}).to_equal(std::pair{std::size_t{2}, std::vector<int32_t>{}});
 	});
 
 	it("deletes time, the instances it would move before the position removed", _ {

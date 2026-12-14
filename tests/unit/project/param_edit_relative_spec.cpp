@@ -34,9 +34,9 @@ DocAutoParam lane_of(int64_t clip, std::initializer_list<NodeSpec> nodes, bool a
 	lane.absolute_nodes = absolute;
 	set_clip_value(lane, 0, clip);
 	for (const NodeSpec& spec : nodes) {
-		const int32_t i = lane.nodes.insertSorted(spec.pos).value_or(-1);
-		lane.nodes[i].set_interpolated(spec.interpolated);
-		lane.nodes[i].set_offset(spec.value - node_reference(0, lane));
+		const int32_t i = lane.write_nodes().insertSorted(spec.pos).value_or(-1);
+		lane.write_nodes()[i].set_interpolated(spec.interpolated);
+		lane.write_nodes()[i].set_offset(spec.value - node_reference(0, lane));
 	}
 	return lane;
 }
@@ -132,13 +132,13 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 			kernel(absolute, other_curve(true));
 			// The same clip value, the same nodes, and the same value at every third position of three loops
 			expect(clip_value(0, relative)).to_equal(clip_value(0, absolute), name + ": clip value");
-			expect(relative.nodes.size()).to_equal(absolute.nodes.size(), name + ": node count");
-			for (int32_t i = 0; i < static_cast<int32_t>(std::min(relative.nodes.size(), absolute.nodes.size())); i++) {
+			expect(relative.nodes().size()).to_equal(absolute.nodes().size(), name + ": node count");
+			for (int32_t i = 0; i < static_cast<int32_t>(std::min(relative.nodes().size(), absolute.nodes().size())); i++) {
 				const std::string at = name + ": node " + std::to_string(i);
-				expect(relative.nodes[i].pos).to_equal(absolute.nodes[i].pos, at + " pos");
-				expect(relative.nodes[i].interpolated()).to_equal(absolute.nodes[i].interpolated(), at + " interpolation");
-				expect(node_value(0, relative, relative.nodes[i]))
-				    .to_equal(node_value(0, absolute, absolute.nodes[i]), at + " value");
+				expect(relative.nodes()[i].pos).to_equal(absolute.nodes()[i].pos, at + " pos");
+				expect(relative.nodes()[i].interpolated()).to_equal(absolute.nodes()[i].interpolated(), at + " interpolation");
+				expect(node_value(0, relative, relative.nodes()[i]))
+				    .to_equal(node_value(0, absolute, absolute.nodes()[i]), at + " value");
 			}
 			for (uint32_t pos = 0; pos < 3 * kLoop; pos += 3) {
 				expect(getValueAtPos(LaneFrame{}, relative, pos, 3 * kLoop))
@@ -152,14 +152,14 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		DocAutoParam lane = curve(false);
 		std::vector<int64_t> offsets;
 		std::vector<int64_t> values;
-		for (const RelativeParamNode& node : lane.nodes) {
+		for (const RelativeParamNode& node : lane.nodes()) {
 			offsets.push_back(node.offset());
 			values.push_back(node_value(0, lane, node));
 		}
 		set_clip_value(lane, 0, 2 * kClip);
-		for (size_t i = 0; i < lane.nodes.size(); i++) {
-			expect(lane.nodes[static_cast<int32_t>(i)].offset()).to_equal(offsets[i]);
-			expect(node_value(0, lane, lane.nodes[static_cast<int32_t>(i)])).to_equal(values[i] + kClip);
+		for (size_t i = 0; i < lane.nodes().size(); i++) {
+			expect(lane.nodes()[static_cast<int32_t>(i)].offset()).to_equal(offsets[i]);
+			expect(node_value(0, lane, lane.nodes()[static_cast<int32_t>(i)])).to_equal(values[i] + kClip);
 		}
 	});
 
@@ -167,8 +167,8 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		DocAutoParam lane = curve(false);
 		set_base(lane, 0, 2 * kClip);
 		const DocAutoParam absolute = curve(true);
-		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes.size()); i++) {
-			expect(node_value(0, lane, lane.nodes[i])).to_equal(node_value(0, absolute, absolute.nodes[i]));
+		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes().size()); i++) {
+			expect(node_value(0, lane, lane.nodes()[i])).to_equal(node_value(0, absolute, absolute.nodes()[i]));
 		}
 		expect(clip_value(0, lane)).to_equal(int64_t{2 * kClip});
 	});
@@ -187,7 +187,7 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		expect(getValueAtPos(LaneFrame{}, lane, 64, kRampLoop)).to_equal(kInt32Max);
 		expect(getValueAtPos(LaneFrame{}, lane, 96, kRampLoop)).to_equal(kInt32Max);
 		expect(getValueAtPos(LaneFrame{}, lane, 112, kRampLoop)).to_equal(kInt32Max - (1 << 29));
-		expect(lane.nodes[1].offset()).to_equal(int64_t{1} << 31);
+		expect(lane.nodes()[1].offset()).to_equal(int64_t{1} << 31);
 	});
 
 	it("copies a cable lane's values whole, doubled into a param's, and pastes them back halved", _ {
@@ -200,7 +200,7 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		expect(copied.nodes[0].value).to_equal((int64_t{1} << 31) + 1800);
 		DocAutoParam into = lane_of(-5000, {}, false);
 		pasteRegion(cable, into, 0, kLoop, 1.0F, kLoop, true, copied);
-		expect(node_value(0, into, into.nodes[0])).to_equal((int64_t{1} << 30) + 900);
+		expect(node_value(0, into, into.nodes()[0])).to_equal((int64_t{1} << 30) + 900);
 		expect(getValueAtPos(cable, into, 0, kLoop)).to_equal(1 << 30);
 	});
 
@@ -215,10 +215,10 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 			DocAutoParam into = curve(false);
 			const DocAutoParam before = into;
 			pasteRegion(frame, into, start, start + 48, 1.0F, kLoop, false, copied);
-			expect(into.nodes.size()).to_equal(before.nodes.size());
-			for (int32_t i = 0; i < static_cast<int32_t>(into.nodes.size()); ++i) {
-				expect(std::pair{into.nodes[i].pos, into.nodes[i].offset()})
-				    .to_equal(std::pair{before.nodes[i].pos, before.nodes[i].offset()});
+			expect(into.nodes().size()).to_equal(before.nodes().size());
+			for (int32_t i = 0; i < static_cast<int32_t>(into.nodes().size()); ++i) {
+				expect(std::pair{into.nodes()[i].pos, into.nodes()[i].offset()})
+				    .to_equal(std::pair{before.nodes()[i].pos, before.nodes()[i].offset()});
 			}
 		}
 	});
@@ -232,11 +232,11 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		                            false);
 		StolenNodes stolen;
 		stealNodes(LaneFrame{}, lane, 0, 48, kLoop, &stolen);
-		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		expect(lane.nodes().size()).to_equal(std::size_t{0});
 		insertStolenNodes(LaneFrame{}, lane, 0, 48, kLoop, stolen);
-		expect(lane.nodes.size()).to_equal(std::size_t{3});
-		if (lane.nodes.size() == 3) {
-			expect(node_value(0, lane, lane.nodes[1])).to_equal(peak);
+		expect(lane.nodes().size()).to_equal(std::size_t{3});
+		if (lane.nodes().size() == 3) {
+			expect(node_value(0, lane, lane.nodes()[1])).to_equal(peak);
 		}
 		expect(getValueAtPos(LaneFrame{}, lane, 18, kLoop)).to_equal(kInt32Max);
 	});
@@ -252,36 +252,36 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		const DocAutoParam absolute = curve(true);
 		set_absolute_nodes(lane, 0, true);
 		expect(lane.absolute_nodes).to_equal(true);
-		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes.size()); i++) {
-			expect(lane.nodes[i].offset()).to_equal(absolute.nodes[i].offset());
+		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes().size()); i++) {
+			expect(lane.nodes()[i].offset()).to_equal(absolute.nodes()[i].offset());
 		}
 		set_absolute_nodes(lane, 0, false);
 		const DocAutoParam relative = curve(false);
-		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes.size()); i++) {
-			expect(lane.nodes[i].offset()).to_equal(relative.nodes[i].offset());
+		for (int32_t i = 0; i < static_cast<int32_t>(lane.nodes().size()); i++) {
+			expect(lane.nodes()[i].offset()).to_equal(relative.nodes()[i].offset());
 		}
 	});
 
 	it("keeps tempo's nodes absolute when its value changes", _ {
 		DocAutoParam tempo = curve(true);
 		std::vector<int64_t> values;
-		for (const RelativeParamNode& node : tempo.nodes) {
+		for (const RelativeParamNode& node : tempo.nodes()) {
 			values.push_back(node_value(0, tempo, node));
 		}
 		set_clip_value(tempo, 0, 7 * kClip);
-		for (size_t i = 0; i < tempo.nodes.size(); i++) {
-			expect(node_value(0, tempo, tempo.nodes[static_cast<int32_t>(i)])).to_equal(values[i]);
+		for (size_t i = 0; i < tempo.nodes().size(); i++) {
+			expect(node_value(0, tempo, tempo.nodes()[static_cast<int32_t>(i)])).to_equal(values[i]);
 		}
 	});
 
 	it("shortening past all but one node deletes the curve and keeps the playing value as the clip value", _ {
 		DocAutoParam lane = curve(false);
 		trimToLength(LaneFrame{}, lane, 20, kLoop, 5 << 24);
-		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		expect(lane.nodes().size()).to_equal(std::size_t{0});
 		expect(clip_value(0, lane)).to_equal(int64_t{5 << 24});
 		DocAutoParam kept = curve(false);
 		trimToLength(LaneFrame{}, kept, 50, kLoop, 5 << 24);
-		expect(kept.nodes.size()).to_equal(std::size_t{3});
+		expect(kept.nodes().size()).to_equal(std::size_t{3});
 		expect(clip_value(0, kept)).to_equal(int64_t{kClip});
 	});
 
@@ -291,9 +291,9 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		                             {.pos = kLoop - 1, .value = 7 << 24, .interpolated = false}},
 		                            false);
 		nudgeNonInterpolatingNodesAtPos(lane, kLoop - 1, 1, kLoop);
-		expect(lane.nodes.size()).to_equal(std::size_t{1});
-		if (lane.nodes.size() == 1) {
-			expect(lane.nodes[0].pos).to_equal(0);
+		expect(lane.nodes().size()).to_equal(std::size_t{1});
+		if (lane.nodes().size() == 1) {
+			expect(lane.nodes()[0].pos).to_equal(0);
 		}
 		expect(getValueAtPos(LaneFrame{}, lane, 40, kLoop, false)).to_equal(7 << 24);
 	});
@@ -306,7 +306,7 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		if (written) {
 			expect(written->automationChanged).to_be_true();
 		}
-		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		expect(lane.nodes().size()).to_equal(std::size_t{0});
 		expect(clip_value(0, lane)).to_equal(int64_t{77777});
 		DocAutoParam flat = lane_of(kClip, {}, false);
 		const std::optional<RegionWriteResult> unchanged =

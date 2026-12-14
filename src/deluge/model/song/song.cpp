@@ -2075,7 +2075,7 @@ loadOutput:
 	const deluge::project::DocAutoParam* tempoLane =
 	    masterStore ? masterStore->find(deluge::host::chains::param::kTempo) : nullptr;
 	const deluge::bridge::LayeredRead* layers = reader.layeredRead();
-	if ((tempoLane != nullptr && !tempoLane->nodes.empty())
+	if ((tempoLane != nullptr && !tempoLane->nodes().empty())
 	    || (layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute)) {
 		setBPMInner(calculateBPM(), false);
 	}

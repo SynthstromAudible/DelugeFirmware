@@ -2643,7 +2643,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
 			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes.empty()).to_be_false();
+			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			r.button(kShiftX, kShiftY, true, 10);
@@ -2651,7 +2651,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(30);
 			r.button(kShiftX, kShiftY, false, 40);
 			r.shell.tick(50);
-			expect(r.song.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
+			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf_freq);
 			expect(depth_of()).to_equal(0);
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
@@ -2661,7 +2661,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 				expect(action->nextAction).to_be_null();
 			}
 			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes.empty()).to_be_false();
+			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 			actionLogger.deleteAllLogs();
 			nullifyUIs();
 		}
@@ -2682,7 +2682,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(250);
 			r.button(kShiftX, kShiftY, false, 260);
 			r.shell.tick(270);
-			expect(r.song.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
+			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf); // not the source picker FREQ chains to
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
 		}

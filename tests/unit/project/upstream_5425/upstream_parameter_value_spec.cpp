@@ -43,8 +43,8 @@ DocAutoParam rebound(const DocAutoParam& lane, int32_t from, int32_t to) {
 /// An automation value: a lane whose one node is @p offset from its clip value.
 DocAutoParam automation(int64_t offset) {
 	DocAutoParam lane;
-	const int32_t i = lane.nodes.insertSorted(0).value_or(0);
-	lane.nodes[i].set_offset(offset);
+	const int32_t i = lane.write_nodes().insertSorted(0).value_or(0);
+	lane.write_nodes()[i].set_offset(offset);
 	return lane;
 }
 
@@ -126,7 +126,7 @@ describe upstream_parameter_value("#5425's ParameterValue and AutomationValue te
 	});
 
 	it("an automation offset spanning the whole range reads the far extreme", _ {
-		expect(automation(4294967295LL).nodes[0].offset()).to_equal(4294967295LL);
+		expect(automation(4294967295LL).nodes()[0].offset()).to_equal(4294967295LL);
 		expect(for_base(automation(4294967295LL), kMin)).to_equal(kMax);
 		expect(for_base(automation(-4294967295LL), kMax)).to_equal(kMin);
 	});
@@ -142,7 +142,7 @@ describe upstream_parameter_value("#5425's ParameterValue and AutomationValue te
 		const DocAutoParam value = automation(10);
 		DocAutoParam copy = value;
 		expect(for_base(copy, 200)).to_equal(210);
-		copy.nodes[0].set_offset(20);
+		copy.write_nodes()[0].set_offset(20);
 		expect(for_base(value, 125)).to_equal(135);
 		expect(for_base(copy, 200)).to_equal(220);
 	});
@@ -191,12 +191,12 @@ describe upstream_parameter_value("#5425's ParameterValue and AutomationValue te
 	it("an overshooting ramp plays as it reads, held at the limit until its line comes back", _ {
 		// A ramp from kMax + 1024 down to kMax - 1024 over 16 ticks: its line is above the range until tick 8.
 		DocAutoParam lane;
-		const int32_t first = lane.nodes.insertSorted(0).value_or(0);
-		lane.nodes[first].set_offset(int64_t{kMax} + 1024);
-		lane.nodes[first].set_interpolated(true);
-		const int32_t second = lane.nodes.insertSorted(16).value_or(0);
-		lane.nodes[second].set_offset(int64_t{kMax} - 1024);
-		lane.nodes[second].set_interpolated(true);
+		const int32_t first = lane.write_nodes().insertSorted(0).value_or(0);
+		lane.write_nodes()[first].set_offset(int64_t{kMax} + 1024);
+		lane.write_nodes()[first].set_interpolated(true);
+		const int32_t second = lane.write_nodes().insertSorted(16).value_or(0);
+		lane.write_nodes()[second].set_offset(int64_t{kMax} - 1024);
+		lane.write_nodes()[second].set_interpolated(true);
 		const LaneView view = LaneView::of(lane, 0, kFullRange);
 		lane_play::PlayState state;
 		(void)lane_play::seek(view, state, lane_play::Context{.pos = 0, .length = kLoop});

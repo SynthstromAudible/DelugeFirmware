@@ -39,13 +39,13 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
 
 	// Either steal the data...
 	if (stealData) {
-		state.nodes.swap(lane.nodes);
+		state.nodes.swap(lane.write_nodes());
 	}
 
 	// Or copy it...
 	else {
 		try {
-			state.nodes = lane.nodes;
+			state.nodes = lane.nodes();
 		} catch (deluge::exception&) {
 			// No room for the snapshot: a step holding this record would undo into a state that never existed
 			actionLogger.note_record_failed();

@@ -79,7 +79,7 @@ std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
 
 bool automated(Song& song, const project::ParamAddress& address) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
-	return lane != nullptr && !lane->nodes.empty();
+	return lane != nullptr && !lane->nodes().empty();
 }
 
 /// Fill @p clip's set with cables of no route, to a voice's limit.

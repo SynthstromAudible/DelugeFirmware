@@ -109,9 +109,9 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	}
 #if ALPHA_OR_BETA_VERSION
 	// A write here would reach every lane nothing holds: counted, and undone.
-	if (!g_unheldLane.nodes.empty() || g_unheldLane.clip_offset != 0) {
+	if (!g_unheldLane.nodes().empty() || g_unheldLane.clip_offset != 0) {
 		deluge::modulation::unheldLaneWrites++;
-		g_unheldLane.nodes.clear();
+		g_unheldLane.write_nodes().clear();
 		g_unheldLane.clip_offset = 0;
 	}
 #endif
@@ -185,7 +185,7 @@ bool isUnheldLane(const deluge::project::DocAutoParam& lane) {
 }
 
 void AutoParam::init(deluge::project::DocAutoParam& doc) {
-	doc.nodes.init();
+	doc.write_nodes().init();
 }
 
 void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
@@ -193,7 +193,7 @@ void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoPara
 }
 
 void AutoParam::writeRecordedValue(deluge::project::DocAutoParam& lane, const deluge::modulation::RecordEvent& event) {
-	auto& nodesRef = lane.nodes;
+	auto& nodesRef = lane.nodes();
 	const int32_t livePos = event.livePos;
 	const int32_t effectiveLength = event.effectiveLength;
 	const bool reversed = event.reversed;
@@ -293,7 +293,7 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 // Beware. As this will do no notifying, the caller must ensure that any required notification is done.
 // I.e. a ParamSet must be notified if automation is deleted.
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
-	doc.nodes.clear();
+	doc.write_nodes().clear();
 }
 
 void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length) {
@@ -358,8 +358,8 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 
 	if (writeAutomation) {
 
-		for (int32_t i = 0; i < std::ssize(doc.nodes); i++) {
-			const deluge::project::RelativeParamNode* thisNode = &doc.nodes[i];
+		for (int32_t i = 0; i < std::ssize(doc.nodes()); i++) {
+			const deluge::project::RelativeParamNode* thisNode = &doc.nodes()[i];
 			// Written outright: the node's value over its owner's baseline
 			intToHex(deluge::project::clamp_to(deluge::project::kFullRange,
 			                                   deluge::project::node_value(baseline, doc, *thisNode)),
@@ -401,15 +401,16 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 			const bool absolute = doc.absolute_nodes;
 			doc.absolute_nodes = false;
 			doc.clip_offset = read->clip_offset;
-			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
-			for (const deluge::project::RelativeParamNode& node : read->nodes) {
-				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+			(void)doc.write_nodes().reserveExtra(
+			    static_cast<int32_t>(read->write_nodes().size())); // a failure shows at the insert
+			for (const deluge::project::RelativeParamNode& node : read->nodes()) {
+				const int32_t i = doc.write_nodes().insertSorted(node.pos, true).value_or(-1);
 				if (i == -1) {
 					doc.absolute_nodes = absolute;
 					return Error::INSUFFICIENT_RAM;
 				}
-				doc.nodes[i].set_offset(node.offset());
-				doc.nodes[i].set_interpolated(node.interpolated());
+				doc.write_nodes()[i].set_offset(node.offset());
+				doc.write_nodes()[i].set_interpolated(node.interpolated());
 			}
 			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
@@ -432,7 +433,7 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 			const bool absolute = doc.absolute_nodes;
 			doc.absolute_nodes = false;
 			doc.clip_offset = deluge::project::add_saturating(layered->clip_value, -int64_t{baseline});
-			doc.nodes = std::move(layered->nodes);
+			doc.write_nodes() = std::move(layered->nodes);
 			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
 		}
@@ -444,14 +445,15 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 		}
 		// The read lane is over baseline 0; its values join this lane over its owner's
 		setBase(doc, baseline, deluge::project::base_value(0, *read));
-		(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
-		for (const deluge::project::RelativeParamNode& node : read->nodes) {
-			const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+		deluge::project::ParamNodeVector& nodes = doc.write_nodes();
+		(void)nodes.reserveExtra(static_cast<int32_t>(read->nodes().size())); // a failure shows at the insert
+		for (const deluge::project::RelativeParamNode& node : read->nodes()) {
+			const int32_t i = nodes.insertSorted(node.pos, true).value_or(-1);
 			if (i == -1) {
 				return Error::INSUFFICIENT_RAM;
 			}
-			doc.nodes[i].set_interpolated(node.interpolated());
-			deluge::project::set_node_value(baseline, doc, doc.nodes[i], deluge::project::node_value(0, *read, node));
+			nodes[i].set_interpolated(node.interpolated());
+			deluge::project::set_node_value(baseline, doc, nodes[i], deluge::project::node_value(0, *read, node));
 		}
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM;

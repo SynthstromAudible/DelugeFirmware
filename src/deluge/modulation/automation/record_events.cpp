@@ -78,7 +78,7 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, proje
 		break;
 	}
 	case LaneCommand::Kind::CLEAR:
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 		break;
 	case LaneCommand::Kind::PASTE:
 		project::pasteRegion(frame, lane, command.pos, command.endPos, command.scale, command.loopLength,
@@ -115,9 +115,9 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 	                  .command = g_commands.back().get()};
 	const std::optional<project::ParamAddress> address = bridge::address_of(lane);
 	AudioExcludedSection section;
-	reserveForRecordedWrite(copy->nodes);
-	if (copy->nodes.capacity() < copy->nodes.size() + room) {
-		(void)copy->nodes.reserveExtra(static_cast<int32_t>(room));
+	reserveForRecordedWrite(copy->write_nodes());
+	if (copy->nodes().capacity() < copy->nodes().size() + room) {
+		(void)copy->write_nodes().reserveExtra(static_cast<int32_t>(room));
 	}
 	if (!address || !postRecordEvent(event)) {
 		// The render is excluded: make what it has queued, then this, so the changes land in order
@@ -139,7 +139,7 @@ void applyRecordEvents(::Song& song) {
 			continue; // the take was released before the render reached the value
 		}
 #if ALPHA_OR_BETA_VERSION
-		const size_t capacity = lane->nodes.capacity();
+		const size_t capacity = lane->nodes().capacity();
 #endif
 		if (event.command != nullptr) {
 			applyCommand(*lane, *event.command, {.baseline = event.baseline});
@@ -149,7 +149,7 @@ void applyRecordEvents(::Song& song) {
 		}
 		noteWorkingCopyWritten(*lane);
 #if ALPHA_OR_BETA_VERSION
-		if (lane->nodes.capacity() != capacity) {
+		if (lane->nodes().capacity() != capacity) {
 			++renderNodeGrowths;
 		}
 #endif

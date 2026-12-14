@@ -51,7 +51,7 @@ class ModelStackWithParamId;
 class ModelStackWithParamCollection;
 class ParamCollectionSummary;
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 struct Baselines;
 } // namespace deluge::project
 namespace deluge::modulation {

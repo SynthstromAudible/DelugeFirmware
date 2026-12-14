@@ -224,7 +224,7 @@ void check_map(Song& song, const project::OwnerId& owner, std::optional<uint32_t
 		}
 		checked.params++;
 		if (lane == nullptr || lane->clip_offset != decoded->clip_value - baseline
-		    || nodes_of(lane->nodes) != nodes_of(decoded->nodes)) {
+		    || nodes_of(lane->nodes()) != nodes_of(decoded->nodes)) {
 			checked.mismatch += name + " ";
 		}
 	}
@@ -517,7 +517,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(clipless->clip_offset + song->project.baselines.param(owner_of(*kit),
 			                                                             deluge::host::chains::param::kLpfFrequency))
 			    .to_equal(int64_t{0x20000000});
-			expect(clipless->nodes.size()).to_equal(std::size_t{0});
+			expect(clipless->nodes().size()).to_equal(std::size_t{0});
 		}
 	});
 
@@ -581,7 +581,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		const project::DocAutoParam& pressure = *expression->docForParam(2);
 		expect(pressure.clip_offset).to_equal(int64_t{0x20000000});
 		const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0, true, 0}, {0x300, true, 0x10000000}};
-		expect(nodes_of(pressure.nodes)).to_equal(nodes);
+		expect(nodes_of(pressure.nodes())).to_equal(nodes);
 		// and its automation plays
 		ParamCollectionSummary* summary = note_row.paramManager.getExpressionParamSetSummary();
 		expect(summary).not_().to_be_null();
@@ -614,7 +614,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		std::vector<std::pair<int64_t, std::size_t>> lanes;
 		for (int32_t dimension = 0; dimension < 3; ++dimension) {
 			const project::DocAutoParam& lane = *expression->docForParam(dimension);
-			lanes.emplace_back(lane.clip_offset, lane.nodes.size());
+			lanes.emplace_back(lane.clip_offset, lane.nodes().size());
 		}
 		const std::vector<std::pair<int64_t, std::size_t>> expected{{0, 0}, {5, 0}, {77, 0}};
 		expect(lanes).to_equal(expected);
@@ -650,11 +650,11 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 					}
 					const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, info.id);
 					std::vector<std::pair<int32_t, int64_t>> engine_nodes;
-					for (const project::RelativeParamNode& node : engine->nodes) {
+					for (const project::RelativeParamNode& node : engine->nodes()) {
 						engine_nodes.emplace_back(node.pos, project::node_value(baseline, *engine, node));
 					}
 					std::vector<std::pair<int32_t, int64_t>> codec_nodes;
-					for (const project::RelativeParamNode& node : codec->nodes) {
+					for (const project::RelativeParamNode& node : codec->nodes()) {
 						codec_nodes.emplace_back(node.pos, project::node_value(0, *codec, node));
 					}
 					if (project::clip_value(baseline, *engine) != project::clip_value(0, *codec)
@@ -741,7 +741,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		expect(project::clip_value(tempo_baseline, *lane)).to_equal(decoded->clip_value);
 		std::vector<std::pair<int32_t, int64_t>> held;
 		std::vector<std::pair<int32_t, int64_t>> saved;
-		for (const project::RelativeParamNode& node : lane->nodes) {
+		for (const project::RelativeParamNode& node : lane->nodes()) {
 			held.emplace_back(node.pos, project::node_value(0, *lane, node));
 		}
 		for (const project::RelativeParamNode& node : decoded->nodes) {
@@ -759,7 +759,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			const project::DocAutoParam* lane = store ? store->find(deluge::host::chains::param::kTempo) : nullptr;
 			if (lane != nullptr) {
 				out.emplace_back(-1, lane->clip_offset);
-				for (const project::RelativeParamNode& node : lane->nodes) {
+				for (const project::RelativeParamNode& node : lane->nodes()) {
 					out.emplace_back(node.pos, project::node_value(0, *lane, node));
 				}
 			}
@@ -1046,14 +1046,14 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		for (const project::DocParamManager* set : {static_cast<const project::DocParamManager*>(store), &copy}) {
 			int held = 0;
 			for (const project::DocCableDepth& lane : set->cable_depths) {
-				if (lane.amount.nodes.empty()) {
+				if (lane.amount.nodes().empty()) {
 					continue;
 				}
 				held++;
 				const int64_t baseline = loaded.song->project.baselines.by_owner[loaded.owner].routes[lane.depth].amount;
 				expect(baseline + lane.amount.clip_offset).to_equal(int64_t{0x17FFFFFFF});
 				const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0x60, false, 0x10000000}};
-				expect(nodes_of(lane.amount.nodes)).to_equal(nodes);
+				expect(nodes_of(lane.amount.nodes())).to_equal(nodes);
 			}
 			expect(held).to_equal(1);
 		}

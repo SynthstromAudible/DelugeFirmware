@@ -165,7 +165,7 @@ bool automate_and_position(Song& song, const ParamAddress& address) {
 	}
 	deluge::automation::set_play_pos(*found, 4, deluge::automation::loop_length_of(*found), false);
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && !lane->nodes.empty()
+	return lane != nullptr && !lane->nodes().empty()
 	       && base_value(deluge::project::baseline_for(song.project, address), *lane) == kClip
 	       && engine_value(song, address) == kEarly;
 }
@@ -173,7 +173,7 @@ bool automate_and_position(Song& song, const ParamAddress& address) {
 /// Whether the lane at @p address is unautomated and both the model's base and the value shown are @p shown.
 bool shows_as_base(Song& song, const ParamAddress& address, int32_t shown) {
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && lane->nodes.empty()
+	return lane != nullptr && lane->nodes().empty()
 	       && base_value(deluge::project::baseline_for(song.project, address), *lane) == shown
 	       && engine_value(song, address) == shown;
 }
@@ -290,7 +290,7 @@ describe param_by_address("a param set by its address", ${
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
 	});
 
@@ -302,12 +302,12 @@ describe param_by_address("a param set by its address", ${
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::DeleteParamAutomation clear{lpf};
 		expect(deluge::edits::apply(ctx, clear)).to_equal(Error::NONE);
-		expect(f.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
+		expect(f.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
 	});
 
 	// #5425's layered editing: a clear reveals the clip value under the curve (here kClip, which the region writes over
@@ -394,7 +394,7 @@ describe param_by_address("a param set by its address", ${
 		const deluge::project::DocAutoParam* record = model_lane(*synth.song, lpf);
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
-			expect(record->nodes.empty()).to_be_false();
+			expect(record->nodes().empty()).to_be_false();
 			expect(base_value(0, *record)).to_equal(kClip);
 		}
 		expect(engine_value(*synth.song, lpf)).to_equal(std::optional{kEarly});

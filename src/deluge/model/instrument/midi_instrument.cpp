@@ -127,7 +127,7 @@ void MIDIInstrument::setOutputMPEY(CCNumber v) {
 
 bool MIDIInstrument::doesAutomationExistOnMIDIParam(::Song& song, const deluge::project::OwnerKey& key, int32_t cc) {
 	const std::optional<deluge::bridge::LaneTarget> lane = learnedLaneFor(song, key, cc, false);
-	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes.empty();
+	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes().empty();
 }
 
 std::optional<deluge::bridge::LaneTarget>

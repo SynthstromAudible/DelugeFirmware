@@ -509,7 +509,7 @@ std::pair<std::optional<int64_t>, std::vector<int64_t>> layers_of(const project:
 		return {};
 	}
 	std::vector<int64_t> offsets;
-	for (const project::RelativeParamNode& node : doc->nodes) {
+	for (const project::RelativeParamNode& node : doc->nodes()) {
 		offsets.push_back(node.offset());
 	}
 	return {project::clip_value(project::baseline_for(currentSong->project, address), *doc), offsets};
@@ -527,7 +527,7 @@ void put_clip_value(const project::ParamAddress& address, int64_t value) {
 std::vector<std::pair<int32_t, int64_t>> nodes_of(const project::ParamAddress& address) {
 	std::vector<std::pair<int32_t, int64_t>> out;
 	if (const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, address)) {
-		for (const project::RelativeParamNode& node : doc->nodes) {
+		for (const project::RelativeParamNode& node : doc->nodes()) {
 			out.emplace_back(node.pos, node.offset());
 		}
 	}
@@ -866,8 +866,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, lpf());
 		std::optional<int64_t> pinned;
 		const int32_t left = ClipColumns{}.pos(8) - deluge::gui::shell_host::automation::kParamNodeWidth;
-		for (std::size_t i = 0; doc != nullptr && clip && i < doc->nodes.size(); ++i) {
-			if (doc->nodes[i].pos == left) {
+		for (std::size_t i = 0; doc != nullptr && clip && i < doc->nodes().size(); ++i) {
+			if (doc->nodes()[i].pos == left) {
 				pinned = *clip + after[i];
 			}
 		}
@@ -1347,7 +1347,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, cable);
 		expect(doc).not_().to_be_null();
 		if (doc != nullptr) {
-			expect(doc->nodes.empty()).to_be_false();
+			expect(doc->nodes().empty()).to_be_false();
 		}
 		expect(undo_depth()).to_equal(before + 1);
 		(void)actionLogger.undo();
@@ -1385,7 +1385,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		   const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, cc74);
 		   expect(doc).not_().to_be_null();
 		   if (doc != nullptr) {
-			   expect(doc->nodes.empty()).to_be_false();
+			   expect(doc->nodes().empty()).to_be_false();
 		   }
 		   expect(undo_depth()).to_equal(before + 1);
 		   run.feed(Steps{}.tap(ButtonId::Back));
@@ -1471,7 +1471,7 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, *missing);
 		expect(doc).not_().to_be_null();
 		if (doc != nullptr) {
-			expect(doc->nodes.empty()).to_be_false();
+			expect(doc->nodes().empty()).to_be_false();
 		}
 		expect(undo_depth()).to_equal(before + 1);
 		(void)actionLogger.undo();

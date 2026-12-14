@@ -165,9 +165,9 @@ void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
 		deluge::project::DocAutoParam& lane = *docForParam(p);
-		if (!lane.nodes.empty()) {
+		if (!lane.nodes().empty()) {
 			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
-			lane.nodes.clear();
+			lane.write_nodes().clear();
 			deluge::project::set_base(lane, baselineOf(p), playing);
 		}
 	}

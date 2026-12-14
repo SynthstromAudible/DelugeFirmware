@@ -114,7 +114,7 @@ std::vector<uint32_t> curve_of(const Loaded& loaded, uint32_t clip_id) {
 	if (const project::DocParamManager* set = set_of(loaded, clip_id)) {
 		const auto lane = std::ranges::find(set->cable_depths, controller(), &project::DocCableDepth::depth);
 		if (lane != set->cable_depths.end()) {
-			for (const project::RelativeParamNode& node : lane->amount.nodes) {
+			for (const project::RelativeParamNode& node : lane->amount.nodes()) {
 				out.push_back(node.pos);
 			}
 		}
@@ -335,7 +335,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 			expect(a).not_().to_be_null();
 			expect(b).not_().to_be_null();
 			if (a != nullptr && b != nullptr) {
-				expect(b->nodes.size()).to_equal(a->nodes.size());
+				expect(b->nodes().size()).to_equal(a->nodes().size());
 			}
 			spec::make_current(nullptr);
 		});

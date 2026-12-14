@@ -172,7 +172,7 @@ int32_t valueForKnobPos(Song& song, const ParamAddress& address, int32_t pos) {
 /// @brief Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
-	return lane != nullptr && !lane->nodes.empty();
+	return lane != nullptr && !lane->nodes().empty();
 }
 
 /// @brief Every param the undo log holds a step for, in the order they were written.
@@ -443,11 +443,11 @@ int32_t expression(Clip& clip, int32_t dimension) {
 std::optional<int32_t> recordedExpression(Clip& clip, int32_t dimension) {
 	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
 	const project::DocAutoParam* lane = set != nullptr ? set->findDocParamForKey(dimension) : nullptr;
-	if (lane == nullptr || lane->nodes.empty()) {
+	if (lane == nullptr || lane->nodes().empty()) {
 		return std::nullopt;
 	}
 	return project::getValueAtPos(project::LaneView::of(*lane, set->baselineOf(dimension), set->paramRange()),
-	                              static_cast<uint32_t>(lane->nodes[0].pos), clip.loopLength(), false);
+	                              static_cast<uint32_t>(lane->nodes()[0].pos), clip.loopLength(), false);
 }
 
 /// @brief Hear MIDI on DIN channel 0 as @p output's own input, so it is offered what no knob consumes.

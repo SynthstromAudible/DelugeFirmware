@@ -117,7 +117,7 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 	const project::ParamRange range = route ? project::kCableDepthRange : project::kFullRange;
 	const int64_t old_offset = doc->clip_offset;
 	const int32_t before = players::shownValue(*lane);
-	const bool automated = !doc->nodes.empty();
+	const bool automated = !doc->nodes().empty();
 	if (is_offset_) {
 		doc->clip_offset = amount_;
 	}
@@ -152,7 +152,7 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 
 	// A route holding nothing — no strength, no automation, no baseline under it — goes, on the clip its output plays
 	if (route) {
-		const bool holds_nothing = doc->clip_offset == 0 && baseline == 0 && doc->nodes.empty();
+		const bool holds_nothing = doc->clip_offset == 0 && baseline == 0 && doc->nodes().empty();
 		const bool clip_active = lane->timeline == nullptr || static_cast<Clip*>(lane->timeline)->isActiveOnOutput();
 		if (removes_route_ || (holds_nothing && clip_active)) {
 			const auto [source, target] = ends_of(address_);
