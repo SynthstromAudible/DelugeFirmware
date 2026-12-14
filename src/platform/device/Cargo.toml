@@ -52,7 +52,6 @@ deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "
     # The USB host role: hosted MIDI devices (`peripherals::usb_host`).
     "usb-host-core",
 ] }
-deluge_midi_wire = { path = "../../midi/wire" }
 # The MIDI wire codecs and the connections that carry them (DIN, the computer, hosted devices).
 deluge-midi = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "f6d8164300349e35b34848cc6dbb9cecf58928ae" }
 # The USB-MIDI and USB Audio Class 2.0 device classes.

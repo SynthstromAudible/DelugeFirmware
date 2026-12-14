@@ -1,5 +1,5 @@
 //! Safe wrappers over the frozen legacy MIDI oracle (`oracle/legacy.h`), the differential's reference for
-//! `deluge_midi_wire`. A migration gate: retired once MIDI library phase 3 has shipped in a release.
+//! deluge-sdk's MIDI wire codecs (`deluge_midi::wire`). A migration gate: retired once MIDI library phase 3 has shipped in a release.
 
 use core::ffi::c_void;
 

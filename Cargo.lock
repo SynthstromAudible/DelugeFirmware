@@ -1356,10 +1356,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deluge_midi_wire"
-version = "0.1.0"
-
-[[package]]
 name = "deluge_platform_build_identity"
 version = "0.1.0"
 
@@ -1380,7 +1376,6 @@ dependencies = [
  "deluge-simulator",
  "deluge-usb-classes",
  "deluge_base_alloc",
- "deluge_midi_wire",
  "deluge_platform_build_identity",
  "deluge_platform_host_link",
  "deluge_storage_resource",
@@ -3313,7 +3308,7 @@ name = "midi-wire-differential"
 version = "0.1.0"
 dependencies = [
  "cc",
- "deluge_midi_wire",
+ "deluge-midi",
 ]
 
 [[package]]

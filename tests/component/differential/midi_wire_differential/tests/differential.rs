@@ -1,12 +1,12 @@
-//! `deluge_midi_wire` against the frozen legacy oracle: the same seeded streams through both, compared message for
+//! deluge-sdk's MIDI wire codecs (`deluge_midi::wire`) against the frozen legacy oracle: the same seeded streams through both, compared message for
 //! message, SysEx for SysEx, stamp for stamp and cable for cable. The oracle runs with every listed fix switched on;
 //! each fix must change the legacy outcome somewhere in the run, and the run must differ with any one switched off.
 //!
 //! A migration gate (the registry's midi-wire-differential, explained in the root Cargo.toml): retired, with the
-//! oracle, once MIDI library phase 3 has shipped in a release. The crate's conformance vectors
-//! (`tests/fixtures/midi/wire_conformance`) are the permanent tests.
+//! oracle, once MIDI library phase 3 has shipped in a release. The SDK's conformance vectors
+//! (deluge-sdk `crates/deluge-midi/tests/fixtures/wire_conformance`) are the permanent tests.
 
-use deluge_midi_wire::{
+use deluge_midi::wire::{
     DinDecoder, DinEncoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, message_to_ump,
     sysex7, sysex7_bytes, ump_to_message,
 };
@@ -61,7 +61,7 @@ fn voice_status(rng: &mut Rng) -> u8 {
 }
 
 fn bytes_per_status(status: u8) -> usize {
-    deluge_midi_wire::bytes_per_status(status)
+    deluge_midi::wire::bytes_per_status(status)
 }
 
 /// A DIN stream weighted toward what the fixes touch: running status, real-time inside messages and SysEx, SysEx
