@@ -413,6 +413,20 @@ describe velocity_edits("velocity editor ports", ${
 		expect(highest_on(ne::kKitRows[0])[14]).to_equal(60);
 	});
 
+	it("forgets the square a press read once its slot is let go", _ {
+		OnView rig{K::SYNTH};
+		namespace note_edit = deluge::gui::ui::note_edit;
+		const uint8_t y = ne::kNoteRows[0];
+		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const std::optional<uint8_t> slot = note_edit::press({.x = 3, .y = y});
+		expect(slot.has_value()).to_equal(true);
+		deluge::gui::shell_host::read_press_squares(*clip->getNoteRowOnScreen(y, currentSong), clip->loopLength(), y);
+		expect(deluge::gui::shell_host::press_square(*slot).has_note).to_equal(true);
+		(void)note_edit::release(*slot);
+		deluge::gui::shell_host::note_holds().release(y, true);
+		expect(deluge::gui::shell_host::press_square(*slot)).to_equal(deluge::gui::shell_host::PressSquare{});
+	});
+
 	// A pad strikes at 255, the instrument's default; the audition sounds that default, not a fixed velocity.
 	it("auditions a row at the instrument's default velocity for a default strike", _ {
 		OnView rig{K::SYNTH};

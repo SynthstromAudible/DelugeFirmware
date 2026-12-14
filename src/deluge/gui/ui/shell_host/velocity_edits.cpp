@@ -491,6 +491,7 @@ public:
 		// The probability editor's permanent popup goes with the press.
 		display->cancelPopup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
+		forget_ended_presses();
 		if (last) {
 			close_edit_presses_if_none();
 		}
@@ -498,6 +499,7 @@ public:
 	}
 
 	void end_press(uint8_t y) override {
+		forget_ended_presses();
 		close_edit_presses_if_none();
 		if (!playbackHandler.isEitherClockActive()) {
 			auditions().reassess(current_audition_clip(), y);

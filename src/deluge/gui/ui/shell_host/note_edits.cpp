@@ -726,6 +726,15 @@ void end_edit_press(uint8_t slot) {
 	}
 }
 
+void forget_ended_presses() {
+	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+		if (!note_edit::at(slot).has_value()) {
+			forget_press_square(slot);
+			forget_held_note_expression(slot);
+		}
+	}
+}
+
 void close_edit_presses_if_none() {
 	if (gui::ui::note_edit::count() == 0) {
 		view.setModRegion();

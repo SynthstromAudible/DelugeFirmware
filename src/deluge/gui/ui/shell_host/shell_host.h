@@ -415,6 +415,8 @@ void read_press_squares(::NoteRow& row, int32_t length, uint8_t y);
 void forget_press_square(uint8_t slot);
 /// @brief The edit press in @p slot let go, its square and its note's kept expression forgotten.
 void end_edit_press(uint8_t slot);
+/// @brief Every empty slot's square and kept expression forgotten: the presses a scene let go of itself.
+void forget_ended_presses();
 /// @brief Once no edit press is held: the notes-pressed mode left, the knobs back on the clip, the NOTE_EDIT step
 ///        closed.
 void close_edit_presses_if_none();
