@@ -782,7 +782,7 @@ bool openGuestBrowser() {
 	}
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                                              /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);

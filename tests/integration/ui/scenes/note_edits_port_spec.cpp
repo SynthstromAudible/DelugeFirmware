@@ -32,6 +32,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // setRootUILowLevel, openUI
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -106,16 +107,21 @@ uint32_t square() {
 ///        the velocity beside it.
 /// @return The row's address.
 project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pair<uint32_t, int32_t>> squares) {
+	InstrumentClip* const clip = getCurrentInstrumentClip();
+	const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+	    {.clip = project::ClipId{clip->id()},
+	     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-	ModelStackWithNoteRow* row = instrumentClipView.createNoteRowForYDisplay(stack, y);
+	ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
+	if (row == nullptr) {
+		return {};
+	}
 	for (const auto& [x, velocity] : squares) {
 		(void)row->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * square()), static_cast<int32_t>(square()),
 		                                        velocity, project::kProbabilityValueCount, project::Iterance{},
 		                                        std::to_underlying(project::FillMode::OFF), row);
 	}
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	return deluge::bridge::address_of(*clip, *row->getNoteRow()).value_or(project::NoteRowAddress{});
+	return made.value_or(project::NoteRowAddress{});
 }
 
 /// @brief The note on @p row at square @p x.
@@ -244,7 +250,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 			return;
 		}
 		row->notes.erase(row->notes.begin(), row->notes.end());
-		setRootUILowLevel(&instrumentClipView); // the clip view takes the turns, as when it is the current UI
+		setRootUILowLevel(&instrumentClipRootView()); // the clip view takes the turns, as when it is the current UI
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
@@ -281,7 +287,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Velocity: 90");
 		const int32_t steps = undo_steps();
@@ -311,7 +317,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress low = row_with_notes(0, {{0, 80}});
 		const project::NoteRowAddress high = row_with_notes(1, {{0, 100}});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Velocity: 80");
 		const std::array spans{project::NoteSpan{.row = low, .pos = 0, .length = 0},
@@ -334,7 +340,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
@@ -353,7 +359,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
 		const project::NoteParamChange down{.param = project::NoteParam::PROBABILITY, .offset = -1};
@@ -376,7 +382,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("Probability 100%", PopupType::PROBABILITY);
 		const int32_t steps = undo_steps();
@@ -425,7 +431,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}, {1, 90}});
 		NoteRow* row = deluge::bridge::row_at(*currentSong, one);
 		row->fillValue = std::to_underlying(project::FillMode::FILL);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::scenes::spec::PopupCapture popups;
 		display->popupText("FILL", PopupType::FILL);
 

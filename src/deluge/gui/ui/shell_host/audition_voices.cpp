@@ -6,6 +6,7 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -247,7 +248,7 @@ public:
 
 	void pressed(project::ClipAddress address, uint8_t y, bool row_changed) override {
 		if (row_changed) {
-			instrumentClipView.potentiallyRefreshNoteRowMenu();
+			refresh_row_direction_menu();
 		}
 		// RECORD held: the output's resampling begins.
 		if (Buttons::isButtonPressed(deluge::hid::button::RECORD)
@@ -404,6 +405,20 @@ project::RowAddress shown_row_address(uint8_t y) {
 
 void select_shown_row(uint8_t y) {
 	hold_row(y, RowHold::SELECT);
+}
+
+void refresh_row_direction_menu() {
+	if (deluge::gui::ui::activeNoteMode() != deluge::gui::ui::NoteModeKind::None) {
+		// `soundEditor.selectedNoteRow` needs no port here: an audition selects a non-kit clip's row only, and under
+		// the note-row editor on a non-kit clip the latch is always true (`ui/scenes/menu/bindings.cpp`'s note on
+		// `note_row_bridge_direction`); the note editor's tree has no Play Direction item.
+		if (deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::SequenceDirection)) {
+			deluge::gui::ui::noteModeReadValueAgain();
+		}
+	}
+	else if (deluge::gui::ui::portedMenuOnAuditionedRowDirection()) {
+		deluge::gui::ui::noteModeReadValueAgain();
+	}
 }
 
 void reselect_shown_row() {

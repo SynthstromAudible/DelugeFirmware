@@ -870,6 +870,17 @@ describe instrument_clip_modes("scenes/instrument_clip InstrumentClipScene mode 
 		expect(g.commands.calls).to_equal(Calls{"open_note_row_editor 0"});
 	});
 
+	it("refuses the note-row editor over two auditioned rows with main's popup, opening nothing", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ModeFixture f;
+		f.audition_row0(1000);
+		f.pad(ic::kAuditionColumn, true, 1005, {}, 1);
+		f.session.audition_press(1, deluge::project::RowAddress{OneRowClip::kRow});
+		(void)f.button(ButtonId::SelectEnc, true, 1010);
+		expect(f.commands.calls).to_equal(Calls{});
+		expect(popups.last_popup()).to_equal(std::string{"Please select only one row"});
+	});
+
 	it("opens the automation view's velocity editor from the shortcut pad over an audition", _ {
 		ModeFixture f;
 		f.audition_row0(1000);

@@ -14,6 +14,7 @@
 #include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -135,8 +136,8 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		expect(diff::describe_pads(dragged, {})).not_().to_equal(diff::describe_pads(before, {}), "the drag moves rows");
 		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
-		instrumentClipView.recalculateColours();
-		uiNeedsRendering(&instrumentClipView);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		uiNeedsRendering(&instrumentClipRootView());
 		const diff::Frame fresh = play(cn::Steps{}.idle(100));
 		expect(diff::describe_pads(undone, {})).to_equal(diff::describe_pads(fresh, {}));
 	});

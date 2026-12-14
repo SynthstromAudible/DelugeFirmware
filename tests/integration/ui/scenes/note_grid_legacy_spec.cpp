@@ -22,6 +22,7 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
@@ -346,7 +347,7 @@ struct Frames {
 		currentlyActioningSwungTickOrResettingPlayPos = true;
 		// Legacy draws its frames as the root
 		if (deluge::ui::scenes::spec::LegacyAnswers::recording()) {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 	}
 	Frames(const Frames&) = delete;

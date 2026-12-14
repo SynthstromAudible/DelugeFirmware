@@ -726,7 +726,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		(void)keyboardScreen.timerCallback();
 		expect(shellRuntime().shell().lowering().shift()).to_be_true();
 		// SHIFT goes up under the clip view, which feeds the shell nothing.
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, false);
 		setRootUILowLevel(&keyboardScreen);
 		expect(keyboardScreen.opened()).to_be_true();
@@ -782,7 +782,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(open_keyboard_root(r)).to_be_true();
 		(void)keyboardScreen.padAction(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		keyboardExitAuditionMode();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
 		setRootUILowLevel(&keyboardScreen);
@@ -838,7 +838,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)deluge::base::notify::dirty().drain();
 		deluge::gui::shell_host::highlight_incoming_note(60, 100);
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
@@ -908,7 +908,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(open_keyboard_root(r)).to_be_true();
 		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, true);
 		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
-		expect(address(getRootUI())).to_equal(address(&instrumentClipView));
+		expect(address(getRootUI())).to_equal(address(&instrumentClipRootView()));
 	});
 
 	it("refuses a preset step while ten pads are held, as legacy's audition mode does, and leaves nothing sounding", _ {
@@ -1020,7 +1020,6 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		expect(r.f.clip->onKeyboardScreen).to_be_false();
 		expect(r.f.clip->onAutomationClipView).to_be_false();
 		expect(instrumentClipIs(&clip_root())).to_be_true();
-		expect(instrumentClipIs(&instrumentClipView)).to_be_false();
 	});
 
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
@@ -2632,7 +2631,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		const std::optional<deluge::project::ClipAddress> clip = automation_scene().clip();
 		const std::optional<deluge::project::ParamAddress> lane = edit_then_leave(side);
 		expect(lane.has_value()).to_be_true("the editor opened");
-		expect(address(getRootUI())).to_equal(address(&instrumentClipView), "CLIP left the view");
+		expect(address(getRootUI())).to_equal(address(&instrumentClipRootView()), "CLIP left the view");
 		(void)actionLogger.undo();
 		(void)root().timerCallback();
 		expect(address(getRootUI())).to_equal(address(&automation_scene_root()), "the undo re-enters the view");
@@ -2650,11 +2649,11 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		am::ShimSide side{rig};
 		opened(side);
 		(void)edit_then_leave(side);
-		expect(address(getRootUI())).to_equal(address(&instrumentClipView), "CLIP left the view");
+		expect(address(getRootUI())).to_equal(address(&instrumentClipRootView()), "CLIP left the view");
 		// An entry asked for that no open took: the arranger's, its switch going elsewhere.
 		automation_scene().open_on({.from = deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT,
 		                            .mode = deluge::ui::scenes::bind::AutomationEntry::Mode::OVERVIEW},
-		                           [] { changeRootUI(&instrumentClipView); });
+		                           [] { changeRootUI(&instrumentClipRootView()); });
 		(void)actionLogger.undo();
 		(void)root().timerCallback();
 		expect(address(getRootUI())).to_equal(address(&automation_scene_root()), "the undo re-enters the view");

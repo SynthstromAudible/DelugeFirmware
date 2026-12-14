@@ -21,6 +21,7 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -455,7 +456,7 @@ describe automation_differential("scenes/automation the automation view against 
 		scene.enter();
 		expect(pin_colour()).to_be_true("the row pinned again");
 		auto& session = deluge::gui::ui::shared_note_edit_session();
-		session.audition_press(y, instrumentClipView.row_address_at(y));
+		session.audition_press(y, deluge::gui::shell_host::shown_row_address(y));
 		uint32_t at = diff::kFirstFrameMs;
 		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
 		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
@@ -638,7 +639,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		expect(static_cast<int>(am::ShimSide::scene().mode()))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the view resumed into the note editor");
-		const uint8_t selected = InstrumentClipView::selected_row_y();
+		const uint8_t selected = deluge::gui::ui::note_edit::selected_y().value_or(0);
 		expect(getCurrentInstrumentClip()->getNoteRowOnScreen(selected, currentSong))
 		    .not_()
 		    .to_be_null("the selected pad row's pitch has its row");
@@ -1295,7 +1296,7 @@ describe automation_differential("scenes/automation the automation view against 
 		// The instrument clip view's shortcut, through the host's `NOTE_VELOCITY` entry.
 		RootRun clip{K::KIT_AFFECT_ENTIRE};
 		clip.feed(Steps{}.tap(ButtonId::Clip));
-		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipView), "the instrument clip view");
+		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipRootView()), "the instrument clip view");
 		clip.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&automationView), "the clip view's shortcut opens the view");
 		expect(clip.last.model).to_contain(std::string{" mode=n "}, "on the note editor");

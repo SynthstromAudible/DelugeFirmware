@@ -32,7 +32,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -386,7 +386,7 @@ public:
 		nullifyUIs();
 		switch (spec_.root) {
 		case Root::Clip:
-			setRootUILowLevel(&instrumentClipView);
+			setRootUILowLevel(&instrumentClipRootView());
 			break;
 		case Root::Session:
 			setRootUILowLevel(&sessionView);

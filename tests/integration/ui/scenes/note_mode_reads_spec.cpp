@@ -2,12 +2,11 @@
 /// @brief Legacy's own "is a note editor open?" reads, and the note-mode handlers' own menu
 ///        calls, against the note mode.
 ///
-/// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the real `instrumentClipView`,
-/// the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
-/// `instrumentClipView` with `openUI` -- production's shape, which is what makes
-/// `ActionLogger::getNewAction`'s current-UI gate a real question. No recorder: the forwarded
-/// handlers run for real. Without that, every navigation-record example below would dereference
-/// `soundEditor`'s null record or run legacy's `exitCompletely`.
+/// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
+/// (`instrumentClipRootView()`), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over the
+/// clip's root with `openUI` -- production's shape, which is what makes `ActionLogger::getNewAction`'s current-UI gate
+/// a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record example
+/// below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
 ///
 /// **What is pinned:** `noteEditorOpen()`/`noteRowEditorOpen()` per root, closed and open; each gated
 /// pair's port observed through the menu's own state (its depth, its focused node, the value its edit
@@ -33,7 +32,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -47,6 +46,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
@@ -208,10 +208,10 @@ struct LegacyViewGuard {
 	~LegacyViewGuard() {
 		for (const Square& sq : pressed) {
 			if (deluge::gui::ui::note_edit::count() > 0) {
-				instrumentClipView.editPadAction(false, sq.y, sq.x, currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+				(void)instrumentClipRootView().padAction(sq.x, sq.y, 0);
 			}
 		}
-		instrumentClipView.exitNoteEditor(); // clears the note editor's remembered selection
+		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor(); // clears the note editor's remembered selection
 		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = UI_MODE_NONE;
 		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.
@@ -228,13 +228,14 @@ struct LegacyViewGuard {
 
 	/// @brief The note row at @p y, created if the clip has none there.
 	NoteRow* row_at(int32_t y) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		ModelStackWithNoteRow* with_row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, stack);
-		if (with_row->getNoteRowAllowNull() == nullptr) {
-			with_row = instrumentClipView.createNoteRowForYDisplay(stack, y);
+		InstrumentClip* const clip = getCurrentInstrumentClip();
+		if (NoteRow* const row = clip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
+			return row;
 		}
-		return with_row->getNoteRowAllowNull();
+		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+		    {.clip = deluge::project::ClipId{clip->id()},
+		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+		return made ? deluge::bridge::row_at(*currentSong, *made) : nullptr;
 	}
 
 	/// @brief One note at tick @p pos on row @p y, @p length ticks long.
@@ -256,9 +257,9 @@ struct LegacyViewGuard {
 		add_note(y, x * zoom, zoom, probability);
 	}
 
-	/// @brief Press (@p x, @p y) the way `InstrumentClipView` presses a pad, and remember to release it.
+	/// @brief Press (@p x, @p y) on the clip's root, and remember to release it.
 	void press(int32_t x, int32_t y) {
-		instrumentClipView.editPadAction(true, y, x, currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		(void)instrumentClipRootView().padAction(x, y, 64);
 		pressed.push_back({x, y});
 	}
 
@@ -317,7 +318,7 @@ describe note_mode_reads_predicates("util/note_editor_open.h -- legacy's questio
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(guest::noteEditorOpen()).to_be_false();
 		expect(guest::noteRowEditorOpen()).to_be_false();
 
@@ -670,7 +671,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 
 		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
-		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{1});
+		expect(deluge::gui::ui::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{legacy.row_at(1)->probabilityValue});
 		expect(menu_scene().state().edit_int).not_().to_equal(5);
 	});
@@ -694,7 +695,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		                              SequenceDirection::PINGPONG);
 		expect(static_cast<int32_t>(row->sequenceDirectionMode())).not_().to_equal(before);
 
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(row->sequenceDirectionMode()));
 	});
 
@@ -888,7 +889,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
 		expect(menu_on_guest_stack()).to_be_false();
@@ -912,14 +913,15 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		fx.clip->yScroll = 0;
 		auto* first = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		auto* second = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		Drum* const row_drum = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
 		Drum* const other = row_drum == first ? static_cast<Drum*>(second) : static_cast<Drum*>(first);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
 		kit->select_drum(other);
 		expect(menu_on_guest_stack()).to_be_false();
 
-		instrumentClipView.mutePadPress(1);
+		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 64);
+		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 0);
 		expect(kit->selected_drum()).to_equal(row_drum);
 	});
 
@@ -930,7 +932,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 
@@ -965,7 +967,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard legacy;
 		FeatureSetting fill(RuntimeFeatureSettingType::SyncScalingAction, RuntimeFeatureStateSyncScalingAction::Fill);
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 
@@ -1048,7 +1050,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 
 		(void)deluge::base::notify::dirty().drain();
 		deluge::gui::shell_host::select_shown_row(1);
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
 		// `Value::readValueAgain`'s `renderUIsForOled()` (`origin/main:src/deluge/gui/menu_item/value.h`): a re-read
 		// value is shown on the shell's next tick, which a pending fact asks for, whatever the legacy drain takes
@@ -1093,7 +1095,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		LegacyViewGuard::audition_row(1);
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		menu_scene().read_value_again();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
 	});

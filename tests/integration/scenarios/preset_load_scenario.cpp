@@ -46,7 +46,7 @@
 #include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -58,6 +58,7 @@
 #include "memory/fast_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -815,7 +816,7 @@ bool openLeg() {
 	if (g_leg == Leg::MidiDef) {
 		// The definition browser opens on a clip minder whose Output is the MIDI Instrument.
 		currentSong->setCurrentClip(g_synthClip);
-		changeRootUI(&instrumentClipView);
+		changeRootUI(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
@@ -830,7 +831,7 @@ bool openLeg() {
 		return setupFailed(leg, "the leg's clip is missing");
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 	auto* instrument = static_cast<Instrument*>(clip->output);
 	NoteRow* row = nullptr;
@@ -1562,7 +1563,7 @@ bool focusClip(Clip* clip) {
 		return false;
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	currentUIMode = UI_MODE_NONE;
 	return true;
 }
@@ -1846,21 +1847,22 @@ bool actAcquire() {
 		}
 		// shift+SYNTH on the clip view.
 		markSlotScan();
-		(void)instrumentClipView.createNewInstrument(OutputType::SYNTH, false);
+		(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
+		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
 		return true;
 	case Leg::AqChange:
 		if (!focusClip(g_aqClip)) {
 			return setupFailed(leg, "the new-track gesture made no clip");
 		}
-		(void)instrumentClipView.buttonAction(KIT, true);
-		(void)instrumentClipView.buttonAction(KIT, false);
+		(void)instrumentClipRootView().buttonAction(KIT, true);
+		(void)instrumentClipRootView().buttonAction(KIT, false);
 		return true;
 	case Leg::AqNavigate:
 		if (g_aqAct == 0) {
 			if (!focusClip(g_aqClip)) {
 				return setupFailed(leg, "the new-track gesture made no clip");
 			}
-			instrumentClipView.selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
 			return true;
 		}
 		if (g_aqAct == 1) {
@@ -1878,7 +1880,7 @@ bool actAcquire() {
 		g_aqLoadsBefore = markAcquireTier().sampleLoads;
 		g_aqTurned = false;
 		g_aqHeavySwapped = false;
-		instrumentClipView.selectEncoderAction(1);
+		instrumentClipRootView().selectEncoderAction(1);
 		return true;
 	case Leg::AqRefuse:
 		// A synth track, a kit track and a synth track: a third press that replaced the queued second would leave no
@@ -1928,7 +1930,7 @@ bool actAcquire() {
 		}
 		deluge_audio_load_set_latency_ms(kStallHoldMs);
 		g_aqNameBefore = g_synthClip->output->name;
-		instrumentClipView.selectEncoderAction(1);
+		instrumentClipRootView().selectEncoderAction(1);
 		return true;
 	case Leg::AqChangeCases: {
 		using namespace deluge::hid::button;
@@ -1936,8 +1938,8 @@ bool actAcquire() {
 			return setupFailed(leg, "the new-track gesture made no clip");
 		}
 		if ((g_aqAct % 2) == 0) {
-			(void)instrumentClipView.buttonAction(SYNTH, true);
-			(void)instrumentClipView.buttonAction(SYNTH, false);
+			(void)instrumentClipRootView().buttonAction(SYNTH, true);
+			(void)instrumentClipRootView().buttonAction(SYNTH, false);
 			return true;
 		}
 		auto* clip = static_cast<InstrumentClip*>(g_aqClip);
@@ -1954,8 +1956,8 @@ bool actAcquire() {
 			clip->backedUpInstrumentDirPath[kitIdx] = kChangeMissingDir;
 			clip->backedUpInstrumentName[kitIdx] = kChangeNamed;
 		}
-		(void)instrumentClipView.buttonAction(KIT, true);
-		(void)instrumentClipView.buttonAction(KIT, false);
+		(void)instrumentClipRootView().buttonAction(KIT, true);
+		(void)instrumentClipRootView().buttonAction(KIT, false);
 		return true;
 	}
 	case Leg::AqNavWrap: {
@@ -1971,18 +1973,18 @@ bool actAcquire() {
 		if (g_aqAct == 2) {
 			// A quick turn of three detents, each its own dispatch, as the encoder task hands them over one by one.
 			for (int32_t i = 0; i < 3; i++) {
-				instrumentClipView.selectEncoderAction(1);
+				instrumentClipRootView().selectEncoderAction(1);
 			}
 			return true;
 		}
 		if (g_aqAct == 3) {
-			instrumentClipView.selectEncoderAction(1);
-			instrumentClipView.selectEncoderAction(1);
-			instrumentClipView.selectEncoderAction(-1);
+			instrumentClipRootView().selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(-1);
 			return true;
 		}
 		if (g_aqAct == 4) {
-			instrumentClipView.selectEncoderAction(2);
+			instrumentClipRootView().selectEncoderAction(2);
 			return true;
 		}
 		if (g_aqAct == 5 || g_aqAct == 6) {
@@ -1991,12 +1993,12 @@ bool actAcquire() {
 			}
 			g_navOtherNameBefore = g_synthClip->output->name;
 			(void)focusClip(g_synthClip);
-			instrumentClipView.selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
 			if (g_aqAct == 5) {
-				instrumentClipView.selectEncoderAction(1);
+				instrumentClipRootView().selectEncoderAction(1);
 			}
 			(void)focusClip(g_aqClip);
-			instrumentClipView.selectEncoderAction(g_aqAct == 5 ? 1 : 2);
+			instrumentClipRootView().selectEncoderAction(g_aqAct == 5 ? 1 : 2);
 			return true;
 		}
 		if (g_aqAct == 10) {
@@ -2004,7 +2006,7 @@ bool actAcquire() {
 			kit->name = kNavHibernateName;
 			kit->editedByUser = true; // an edited Instrument hibernates when it is replaced
 			g_aqNameBefore = kNavHibernateName;
-			instrumentClipView.selectEncoderAction(-1);
+			instrumentClipRootView().selectEncoderAction(-1);
 			return true;
 		}
 		if (g_aqAct == 12 || g_aqAct == 13) {
@@ -2018,7 +2020,7 @@ bool actAcquire() {
 			g_navDocumentReadsBefore = deluge::gui::instrumentLoad.documentReads();
 			g_navSampleLoadsBefore = markAcquireTier().sampleLoads;
 			deluge_file_bytes_set_latency_ms(kDocumentHoldMs);
-			instrumentClipView.selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
 			return true; // the second turn waits for the first's load to begin (runAcquireTick)
 		}
 		if (g_aqAct == 14) {
@@ -2045,8 +2047,8 @@ bool actAcquire() {
 			g_navGoneThirdBehindWalk = false;
 			g_navGoneErrorShown = Error::NONE;
 			deluge_file_directory_set_latency_ms(kNavReadHoldMs);
-			instrumentClipView.selectEncoderAction(1);
-			instrumentClipView.selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(1);
 			return true; // the folder goes, and the third turn is made, once the first has landed (runAcquireTick)
 		}
 		if (g_aqAct == 11) {
@@ -2055,8 +2057,8 @@ bool actAcquire() {
 			g_aqTurned = false;
 			g_navThirdBehindWalk = false;
 			deluge_file_directory_set_latency_ms(kNavReadHoldMs);
-			instrumentClipView.selectEncoderAction(1);
-			instrumentClipView.selectEncoderAction(kNavInstrumentPile);
+			instrumentClipRootView().selectEncoderAction(1);
+			instrumentClipRootView().selectEncoderAction(kNavInstrumentPile);
 			return true; // the third turn waits for the first to land (runAcquireTick)
 		}
 		if (g_aqAct >= 7) {
@@ -2066,11 +2068,11 @@ bool actAcquire() {
 				g_aqNameBefore = from;
 			}
 			const int32_t way = g_aqAct == 9 ? -1 : 1;
-			instrumentClipView.selectEncoderAction(way);
-			instrumentClipView.selectEncoderAction(g_aqAct == 8 ? kNavLongPile : 3 * way);
+			instrumentClipRootView().selectEncoderAction(way);
+			instrumentClipRootView().selectEncoderAction(g_aqAct == 8 ? kNavLongPile : 3 * way);
 			return true;
 		}
-		instrumentClipView.selectEncoderAction(g_aqAct == 0 ? 1 : -1);
+		instrumentClipRootView().selectEncoderAction(g_aqAct == 0 ? 1 : -1);
 		return true;
 	}
 	case Leg::AqChangeStall: {
@@ -2086,8 +2088,8 @@ bool actAcquire() {
 		g_slotStallOutputBefore = g_aqClip->output;
 		g_aqNameBefore = g_aqClip->output->name;
 		deluge_file_directory_set_latency_ms(kStallHoldMs);
-		(void)instrumentClipView.buttonAction(KIT, true);
-		(void)instrumentClipView.buttonAction(KIT, false);
+		(void)instrumentClipRootView().buttonAction(KIT, true);
+		(void)instrumentClipRootView().buttonAction(KIT, false);
 		return true;
 	}
 	case Leg::AqNavStall: {
@@ -2105,7 +2107,7 @@ bool actAcquire() {
 		g_slotStallOutputBefore = g_aqClip->output;
 		g_aqNameBefore = synth->name;
 		deluge_file_directory_set_latency_ms(kStallHoldMs);
-		instrumentClipView.selectEncoderAction(1);
+		instrumentClipRootView().selectEncoderAction(1);
 		return true;
 	}
 	case Leg::AqSlotStall: {
@@ -2120,7 +2122,8 @@ bool actAcquire() {
 		g_aqNameBefore = g_aqClip->output->name;
 		deluge_file_directory_set_latency_ms(kStallHoldMs);
 		markSlotScan();
-		(void)instrumentClipView.createNewInstrument(OutputType::SYNTH, false);
+		(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
+		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
 		return true;
 	}
 	default:
@@ -2586,7 +2589,7 @@ void runAcquireTick() {
 			g_navThirdBehindWalk = deluge::gui::presetAcquirer.inFlight()
 			                       && static_cast<Instrument*>(g_aqClip->output)->name == kNavInstrumentFrom;
 			(void)focusClip(g_aqClip);
-			instrumentClipView.selectEncoderAction(kNavPastWindowPile);
+			instrumentClipRootView().selectEncoderAction(kNavPastWindowPile);
 			g_aqTurned = true;
 			break;
 		}
@@ -2607,7 +2610,7 @@ void runAcquireTick() {
 				    deluge::gui::presetAcquirer.inFlight() && g_aqClip->output->name == kNavGoneFrom;
 				g_navGoneAway = deluge::io::rename(kNavGoneDir, kNavGoneAway).has_value();
 				(void)focusClip(g_aqClip);
-				instrumentClipView.selectEncoderAction(1);
+				instrumentClipRootView().selectEncoderAction(1);
 				g_aqTurned = true;
 				break;
 			}
@@ -2624,7 +2627,7 @@ void runAcquireTick() {
 			// that load.
 			g_navSecondDuringLoad = deluge::gui::instrumentLoad.inFlight();
 			(void)focusClip(g_aqClip);
-			instrumentClipView.selectEncoderAction(g_aqAct == 12 ? 2 : 1);
+			instrumentClipRootView().selectEncoderAction(g_aqAct == 12 ? 2 : 1);
 			g_aqTurned = true;
 			break;
 		}
@@ -2635,7 +2638,7 @@ void runAcquireTick() {
 			if (!g_aqTurned && markAcquireTier().sampleLoads > g_aqLoadsBefore) {
 				// On past the heavy kit, once its sample load has begun.
 				(void)focusClip(g_aqClip);
-				instrumentClipView.selectEncoderAction(1);
+				instrumentClipRootView().selectEncoderAction(1);
 				g_aqTurned = true;
 				break;
 			}

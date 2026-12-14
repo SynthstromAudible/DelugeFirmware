@@ -11,7 +11,7 @@
 
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
@@ -141,7 +141,7 @@ inline void write_card() {
 	{
 		SongFixture synth = make_synth_song();
 		make_current(synth.song);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		const auto pattern = [&](std::string_view dir, std::string_view name, int32_t pos) {
 			clear_notes(synth.clip);
 			add_note(synth.clip, 60, pos, 24);
@@ -156,7 +156,7 @@ inline void write_card() {
 		SongFixture kit = make_kit_song();
 		SoundDrum* const drum = add_drum<SoundDrum>(kit);
 		make_current(kit.song);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		add_drum_note(kit.clip, drum, 0, 6);
 		add_drum_note(kit.clip, drum, 48, 6);
 		kit.clip->affectEntire = true;

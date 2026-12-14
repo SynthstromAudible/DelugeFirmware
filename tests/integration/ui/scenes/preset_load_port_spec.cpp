@@ -9,7 +9,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
@@ -51,7 +51,7 @@ struct Scope {
 		song.instrument->mightExistOnCard = true;
 		fx::activate(song);
 		fx::make_current(song.song);
-		setRootUILowLevel(&instrumentClipView); // the browser is opened over the clip's view
+		setRootUILowLevel(&instrumentClipRootView()); // the browser is opened over the clip's view
 		deluge::gui::shell_host::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
 		port.begin();
 		bind::Lister& lister = deluge::gui::shell_host::lister();

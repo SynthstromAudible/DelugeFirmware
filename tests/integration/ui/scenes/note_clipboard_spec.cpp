@@ -19,7 +19,7 @@
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -223,7 +223,7 @@ struct PatternScope {
 	InstrumentClip& fresh(uint32_t zoom) {
 		synth.emplace(fx::make_synth_song());
 		fx::make_current(synth->song);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
 		actionLogger.deleteAllLogs();
 		return *synth->clip;

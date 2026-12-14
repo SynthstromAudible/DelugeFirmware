@@ -34,7 +34,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -108,7 +108,7 @@ inline std::string view_digest() {
 	else if (root == &arrangerView) {
 		r = 'a';
 	}
-	else if (root == &instrumentClipView) {
+	else if (root == &instrumentClipRootView()) {
 		r = 'i';
 	}
 	else if (root == &audioClipView) {

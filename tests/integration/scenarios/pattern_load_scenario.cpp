@@ -40,7 +40,9 @@
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
 #include "io/file.hpp"
@@ -141,7 +143,8 @@ std::vector<std::string> notesOf(InstrumentClip* clip) {
 
 /// Put the fixture's notes on the clip, through the note-add entry point a pad press uses.
 bool addFixtureNotes() {
-	const int32_t length = instrumentClipView.getPosFromSquare(1) - instrumentClipView.getPosFromSquare(0);
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	const int32_t length = timeline.pos_from_square(1) - timeline.pos_from_square(0);
 	if (length <= 0) {
 		g_report.fail("the clip view shows no time: a square is zero ticks wide");
 		return false;
@@ -157,9 +160,8 @@ bool addFixtureNotes() {
 			return false;
 		}
 		for (int32_t square : kSquares) {
-			(void)row->attemptNoteAdd(instrumentClipView.getPosFromSquare(square), length, kVelocity,
-			                          row->getDefaultProbability(), row->getDefaultIterance(),
-			                          row->getDefaultFill(rowStack), rowStack);
+			(void)row->attemptNoteAdd(timeline.pos_from_square(square), length, kVelocity, row->getDefaultProbability(),
+			                          row->getDefaultIterance(), row->getDefaultFill(rowStack), rowStack);
 		}
 	}
 	return true;
@@ -379,7 +381,7 @@ void runTick() {
 		}
 		g_clip = static_cast<InstrumentClip*>(first);
 		currentSong->setCurrentClip(g_clip);
-		changeRootUI(&instrumentClipView);
+		changeRootUI(&instrumentClipRootView());
 		if (!addFixtureNotes() || !writePatternFile()) {
 			g_stage = Stage::Report;
 			break;

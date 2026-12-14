@@ -1,9 +1,9 @@
 /// @file
-/// @brief The legacy clip views' seam to the shell's one note-edit session (`gui/ui/note_edit_seam.h`), against the
-///        real session (`shared_note_edit_session()`) and the real `instrumentClipView`.
+/// @brief The clip views' seam to the shell's one note-edit session (`gui/ui/note_edit_seam.h`), against the real
+///        session (`shared_note_edit_session()`) and the clip's root (`instrumentClipRootView()`).
 ///
 /// **Covered:** a `Press` written through the seam reads back field for field from the session and from `at`;
-/// `count_on_row` and `leftmost` are the session's; `end_all` empties both; an `editPadAction` press on the real view
+/// `count_on_row` and `leftmost` are the session's; `end_all` empties both; a main pad's press on the clip's root
 /// puts its press, with the note's row address, in the session and its release takes it out; a session built over
 /// memory that is not zero starts empty (the value-initialisation a build whose static storage is not zeroed before
 /// the views' constructors run needs); the services letting go of the song empty the session, a refresh on the
@@ -23,7 +23,7 @@
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/randomize_drums.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -215,7 +215,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::first_press_ms().has_value()).to_be_false();
 	});
 
-	it("holds an editPadAction press of the real view in the session, with the note's row, until its release", _ {
+	it("holds a main pad's press on the clip's root in the session, with the note's row, until its release", _ {
 		EndAllPresses presses;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
@@ -235,9 +235,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(address.has_value()).to_be_true();
 		expect(held.row).to_equal(*address);
 
-		instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
-		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
-		guard.pressed = false;
+		guard.release();
 		expect(shared_note_edit_session().count()).to_equal(size_t{0});
 	});
 
@@ -286,18 +284,16 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		guard.select_note(80); // a row at pad row 0
-		instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
-		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
-		guard.pressed = false;
+		guard.release();
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const std::optional<deluge::project::NoteRowAddress> address =
 		    deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong));
 		expect(address.has_value()).to_be_true();
 
 		HeldButton y_encoder{deluge::hid::button::Y_ENC}; // a silent audition: no synth voice
-		(void)instrumentClipView.auditionPadAction(64, 0, false);
+		(void)instrumentClipRootView().padAction(kAuditionX, 0, 64);
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
@@ -305,19 +301,19 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::silent()).to_be_true();
 
 		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
-		(void)instrumentClipView.auditionPadAction(0, 0, false);
+		(void)instrumentClipRootView().padAction(kAuditionX, 0, 0);
 		expect(note_edit::row_auditioned(0)).to_be_false();
 		expect(note_edit::row_velocity(0).has_value()).to_be_false();
 		expect(note_edit::silent()).to_be_false();
 
-		(void)instrumentClipView.auditionPadAction(64, 2, false);
+		(void)instrumentClipRootView().padAction(kAuditionX, 2, 64);
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
 		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
 		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
 		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{pitch});
-		(void)instrumentClipView.auditionPadAction(0, 2, false);
+		(void)instrumentClipRootView().padAction(kAuditionX, 2, 0);
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
-		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{2}); // the selection outlives the audition
+		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2}); // the selection outlives the audition
 	});
 
 	it("keeps the selected row's target the row shown at its pad row across a scroll and a new row", _ {
@@ -328,16 +324,14 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 			(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		}
 		f.clip->yScroll = 0; // the drums' rows from the bottom of the screen
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		const auto address_at = [&f](int32_t index) {
 			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
 		deluge::gui::shell_host::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		(void)instrumentClipView.scrollVertical(1, false, stack);
+		(void)instrumentClipRootView().verticalEncoderAction(1);
 		expect(f.clip->yScroll).to_equal(int32_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{1});
 		expect(selected_target()).to_equal(address_at(2));
@@ -345,29 +339,12 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		auto synth = deluge::ui::scenes::spec::make_synth_song();
 		deluge::gui::shell_host::select_shown_row(2);
 		expect(std::holds_alternative<deluge::project::PitchRow>(*selected_target())).to_be_true();
-		ModelStackWithTimelineCounter* synth_stack = currentSong->setupModelStackWithCurrentClip(memory);
-		(void)instrumentClipView.createNoteRowForYDisplay(synth_stack, 2);
+		(void)deluge::gui::shell_host::create_note_row(
+		    {.clip = deluge::project::ClipId{synth.clip->id()},
+		     .pitch = static_cast<int16_t>(synth.clip->getYNoteFromYDisplay(2, currentSong))});
 		expect(selected_target())
 		    .to_equal(std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(
 		        *synth.clip, *synth.clip->getNoteRowOnScreen(2, currentSong))});
-	});
-
-	it("toggles the session's flash each beat of the view's row-blink timer and stops it with the flash off", _ {
-		RestoreSession restore;
-		auto f = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
-		instrumentClipView.blinkSelectedNoteRow();
-		expect(note_edit::blinking()).to_be_true();
-		expect(note_edit::flash_on()).to_be_true();
-		expect(uiTimerManager.isTimerSet(TimerName::NOTE_ROW_BLINK)).to_be_true();
-		deluge::ui::test::note_edit::run_timer(TimerName::NOTE_ROW_BLINK);
-		expect(note_edit::flash_on()).to_be_false();
-		expect(note_edit::blinking()).to_be_true();
-
-		instrumentClipView.resetSelectedNoteRowBlinking();
-		expect(note_edit::blinking()).to_be_false();
-		expect(note_edit::flash_on()).to_be_false();
-		expect(uiTimerManager.isTimerSet(TimerName::NOTE_ROW_BLINK)).to_be_false();
 	});
 
 	it("keeps one remembered target when a note held into the note editor is let go", _ {
@@ -400,7 +377,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
 		}
 
-		instrumentClipView.exitNoteEditor();
+		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 	});
 

@@ -476,7 +476,7 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 			shell_.tick(epoch_ms_ + at_ms);
 		}
-		if (getRootUI() != &instrumentClipView) {
+		if (getRootUI() != &instrumentClipRootView()) {
 			// The scene left for another root: its frame is that root's, blanked on both sides
 			diff::Frame away = inner_.frame(at_ms);
 			blank_ui_over_view(away, false);
@@ -530,7 +530,7 @@ private:
 	///         UI, no guest the shared shell holds over it, such as a menu a shortcut opened) and no pad animation
 	///         (SESSION's collapse) running from it, during which legacy takes no arm.
 	[[nodiscard]] static bool scene_in_front() {
-		return getRootUI() == &instrumentClipView && getCurrentUI() == getRootUI()
+		return getRootUI() == &instrumentClipRootView() && getCurrentUI() == getRootUI()
 		       && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()
 		       && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
 		       && !isUIModeActive(UI_MODE_EXPLODE_ANIMATION);

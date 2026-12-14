@@ -436,8 +436,8 @@ describe velocity_edits("velocity editor ports", ${
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			playbackHandler.recording = RecordingMode::NORMAL;
 			const bool recording = playbackHandler.shouldRecordNotesNow();
-			(void)instrumentClipView.auditionPadAction(90, y, false);
-			(void)instrumentClipView.auditionPadAction(0, y, false);
+			(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, 90);
+			(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, 0);
 			playbackHandler.recording = RecordingMode::OFF;
 			playbackHandler.playbackState = 0;
 			expect(recording).to_be_true("the song records notes");

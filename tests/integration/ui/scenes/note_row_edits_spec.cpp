@@ -418,7 +418,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(5));
+		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(5));
 
 		expect(ne::ui_digest()).to_contain(std::string{"drum=-"});
 	});
@@ -430,11 +430,12 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(row).not_().to_be_null();
 		expect(row->muted()).to_be_false();
 
-		instrumentClipView.mutePadPress(1);
+		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 64);
+		(void)instrumentClipRootView().padAction(kDisplayWidth, 1, 0);
 		expect(row->muted()).to_be_true();
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(1));
+		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(1));
 		expect(row->muted()).to_be_false();
 	});
 

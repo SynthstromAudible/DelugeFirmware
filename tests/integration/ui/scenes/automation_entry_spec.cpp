@@ -7,6 +7,7 @@
 /// pad rows 0 to 2.
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -101,7 +102,7 @@ Drum* drum_on_row(uint8_t y) {
 /// @brief @p drum selected on the current kit as a MIDI note's selection makes it (`Kit::possiblySetSelectedDrum…`):
 ///        not through either view's handlers.
 void select_drum_from_outside(Drum* drum) {
-	instrumentClipView.setSelectedDrum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
+	deluge::gui::shell_host::select_drum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
 }
 
 /// @brief The current clip's selected param: its table and its target, or "none".
@@ -232,11 +233,11 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		run.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false), Step::pad(kLpfX, kLpfY, true),
 		           Step::pad(kLpfX, kLpfY, false)});
 		expect(editor()).to_equal('p');
-		const uint8_t selected = InstrumentClipView::selected_row_y();
+		const uint8_t selected = deluge::gui::ui::note_edit::selected_y().value_or(0);
 		select_drum_from_outside(drum_on_row(2));
 		expect(editor()).to_equal('o');
 		// The session's selected row is the audition's, not the drum's.
-		expect(InstrumentClipView::selected_row_y()).to_equal(selected);
+		expect(deluge::gui::ui::note_edit::selected_y().value_or(0)).to_equal(selected);
 	});
 
 	it("keeps the param editor when the same drum is selected again, or with affect-entire on", _ {

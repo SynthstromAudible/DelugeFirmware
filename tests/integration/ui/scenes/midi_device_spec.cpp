@@ -28,7 +28,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -248,7 +248,7 @@ bool title_band_blank(const std::string& pbm) {
 /// @brief The per-device page on the GLOBAL guest over the clip view, as the device list opens it for @p ctx's cable.
 bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	install_song(f.song.song);
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});

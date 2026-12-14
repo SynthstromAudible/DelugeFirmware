@@ -8,7 +8,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/clip_view.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -164,8 +164,8 @@ inline RootUI& set_up(Case c) {
 		setRootUILowLevel(&audioClipView);
 		return audioClipView;
 	}
-	setRootUILowLevel(&instrumentClipView);
-	return instrumentClipView;
+	setRootUILowLevel(&instrumentClipRootView());
+	return instrumentClipRootView();
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.

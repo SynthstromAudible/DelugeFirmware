@@ -33,6 +33,9 @@ namespace deluge::gui::shell_host {
 [[nodiscard]] std::optional<int32_t> row_display_y(const project::RowAddress& row);
 /// @brief Pad row @p y selected, without an audition.
 void select_shown_row(uint8_t y);
+/// @brief The Play Direction a menu shows read again for the row now selected, as an audition on another row
+///        leaves it: the note-row editor's, or a sound menu's on the auditioned row's direction.
+void refresh_row_direction_menu();
 /// @brief The selection named again from what its pad row shows now: a pitch's row once it is made.
 void reselect_shown_row();
 /// @brief Pad row @p y's audition held on the row it shows, its drum held in the model.

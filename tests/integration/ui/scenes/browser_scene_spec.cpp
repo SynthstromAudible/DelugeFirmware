@@ -49,7 +49,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -3452,7 +3452,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		// `getNewAction` refuses unless the current UI is the root, so a root is set for the seed and taken down again.
 		{
 			struct RootGuard {
-				RootGuard() { setRootUILowLevel(&instrumentClipView); }
+				RootGuard() { setRootUILowLevel(&instrumentClipRootView()); }
 				~RootGuard() { nullifyUIs(); }
 				RootGuard(const RootGuard&) = delete;
 				RootGuard& operator=(const RootGuard&) = delete;

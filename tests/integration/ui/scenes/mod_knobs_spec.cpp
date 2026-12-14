@@ -34,6 +34,7 @@
 #include "board_controls.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
@@ -1141,7 +1142,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("leaves a MIDI CC select running when a mod button is pressed, and ends it on the release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView); // the select starts only from a clip minder
+		setRootUILowLevel(&instrumentClipRootView()); // the select starts only from a clip minder
 		spec::SongFixture f = spec::make_midi_song();
 		currentSong = f.song;
 		KnobRig rig;
@@ -1172,7 +1173,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("selects the CC its track's record names for the knob and mode, and ends on a release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		spec::SongFixture f = spec::make_midi_song();
 		currentSong = f.song;
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
@@ -1208,7 +1209,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("draws the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		using Cc = deluge::project::ModKnobCc;
 		struct Lane {
 			uint8_t mode;
@@ -1266,7 +1267,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("draws a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		using Cc = deluge::project::ModKnobCc;
 		spec::SongFixture f = spec::make_midi_song();
 		currentSong = f.song;
@@ -1308,7 +1309,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// `View::modEncoderButtonAction` refuses a LEARN-held press only (#5290): a release ends what its press began
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		spec::SongFixture f = spec::make_midi_song();
 		currentSong = f.song;
 		{

@@ -2814,24 +2814,6 @@ Drum* InstrumentClipView::getAuditionedDrum(int32_t velocity, int32_t yDisplay, 
 	return drum;
 }
 
-// sub-function of AuditionPadAction
-// if you're in the sequence direction menu,
-// pressing audition pad will change the note row selected in the menu
-void InstrumentClipView::potentiallyRefreshNoteRowMenu() {
-	if (deluge::gui::ui::activeNoteMode() != deluge::gui::ui::NoteModeKind::None) {
-		// See `gui/ui/shell_note_mode.h`. `soundEditor.selectedNoteRow` needs no port here: its
-		// one caller passes only a non-kit clip, and under the note-row editor on a non-kit clip the latch
-		// is always true (`ui/scenes/menu/bindings.cpp`'s note on `note_row_bridge_direction`); the note
-		// editor's tree has no Play Direction item, so the test below is false there.
-		if (deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::SequenceDirection)) {
-			deluge::gui::ui::noteModeReadValueAgain();
-		}
-	}
-	else if (deluge::gui::ui::portedMenuOnAuditionedRowDirection()) {
-		deluge::gui::ui::noteModeReadValueAgain();
-	}
-}
-
 void InstrumentClipView::cancelAllAuditioning() {
 	if (isUIModeActive(UI_MODE_AUDITIONING)) {
 		deluge::gui::shell_host::auditions().cancel_all(deluge::gui::shell_host::current_audition_clip());

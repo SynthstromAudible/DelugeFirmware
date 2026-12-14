@@ -12,6 +12,7 @@
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"

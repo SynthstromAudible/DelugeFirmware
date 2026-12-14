@@ -33,7 +33,7 @@
 #include "gui/ui/save/save_job.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -298,9 +298,9 @@ public:
 		offset_ms_ = 0;
 		nullifyUIs();
 		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		// The clip view has drawn its sidebar before a browser opens over it: the one the scene leaves to it.
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
+		(void)instrumentClipRootView().renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
 		// Legacy's LEDs start dark, as the legacy side's do.
 		for (const LedName& l : kLeds) {
 			indicator_leds::stopLedBlinking(l.led);

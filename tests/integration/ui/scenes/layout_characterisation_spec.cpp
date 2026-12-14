@@ -25,7 +25,7 @@
 
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "processing/players/playing_value.h"
 
@@ -363,7 +363,7 @@ int32_t record_mode(Song& song, Output& output) {
 void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params) {
 	deluge::ui::scenes::spec::PopupCapture popups;
 	deluge::ui::scenes::spec::make_current(f.song);
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	// Lit first, so zero is what the knobs' owner leaves them at.
 	indicator_leds::setKnobIndicatorLevel(0, 100, false);
 	indicator_leds::setKnobIndicatorLevel(1, 100, false);
@@ -377,8 +377,8 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	const std::vector<int32_t> row_before = param_snapshot(row_params);
 
 	for (int32_t knob = 0; knob < 2; knob++) {
-		instrumentClipView.modEncoderAction(knob, 5);
-		instrumentClipView.modEncoderAction(knob, -3);
+		instrumentClipRootView().modEncoderAction(knob, 5);
+		instrumentClipRootView().modEncoderAction(knob, -3);
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
 	deluge::gui::ui::root_knobs::mod_button(2, false);
@@ -421,7 +421,7 @@ T* kit_with_drum(spec::SongFixture& f) {
 /// @brief Turn knob @p knob of the clip view one value's worth up (`NonAudioDrum::modChange` steps once per four).
 void turn_one_step(int32_t knob) {
 	for (int32_t i = 0; i < 4; i++) {
-		instrumentClipView.modEncoderAction(knob, 1);
+		instrumentClipRootView().modEncoderAction(knob, 1);
 	}
 }
 
@@ -658,7 +658,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
-			setRootUILowLevel(&instrumentClipView);
+			setRootUILowLevel(&instrumentClipRootView());
 			view.setActiveModControllableTimelineCounter(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const uint8_t note = drum->note();
@@ -683,7 +683,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
-			setRootUILowLevel(&instrumentClipView);
+			setRootUILowLevel(&instrumentClipRootView());
 			view.setActiveModControllableTimelineCounter(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);

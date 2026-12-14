@@ -14,7 +14,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // currentUIMode, setRootUILowLevel
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -88,7 +88,7 @@ bool view_on(InstrumentClip* clip, params::Kind kind, int32_t id) {
 /// The automation view in menu view on the LPF frequency, entered from the instrument clip view as the menu's CLIP
 /// enters it.
 void menu_view_from_clip_view() {
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	automation_enter_menu_view(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ), true);
 }
 
@@ -217,7 +217,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		shellHostUI.refreshRootFacts();
 		const MenuContext& ctx = menu_scene().menu_context();
 		expect(ctx.root_is_automation).to_be_false();
@@ -293,7 +293,7 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 
 	it("does nothing over another root", _ {
 		Rig r;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		r.open(nodes::sound_filters);
 		r.shortcut(8, 7);
 		expect(r.song.clip->selectedParam).not_().to_have_value();
@@ -307,7 +307,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		automation_scene_root().scene().set_menu_view(false);
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true)).to_equal(ActionResult::DEALT_WITH);
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, false);
 		expect(getRootUI()).to_equal(&automationView);
@@ -315,7 +315,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(view_on(fx.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		expect(menu_scene().menu_context().root_is_automation).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true);
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		expect(automation_on_menu_view()).to_be_false();
 		expect(menu_scene().menu_context().root_is_automation).to_be_false();
 	});
@@ -326,9 +326,9 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		automation_scene_root().scene().set_menu_view(false);
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 5)).to_be_true(); // LPF MODE, a setting
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 5)).to_be_true(); // LPF MODE, a setting
 		expect(shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true)).to_equal(ActionResult::NOT_DEALT_WITH);
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 	});
 
 	it("gives X_ENC on a param to the view under it, and not over another root", _ {
@@ -339,7 +339,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::X_ENC, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(shellHostUI.buttonAction(deluge::hid::button::X_ENC, false)).to_equal(ActionResult::DEALT_WITH);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(shellHostUI.buttonAction(deluge::hid::button::X_ENC, true)).to_equal(ActionResult::NOT_DEALT_WITH);
 	});
 
@@ -366,10 +366,10 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		expect(deluge::gui::ui::forwardAutomationButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 	});
 
 	it("in menu view, swaps back on a shortcut and on a move to another param, and stays on BACK out", _ {
@@ -380,7 +380,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 			menu_view_from_clip_view();
 			r.open(nodes::sound_filters);
 			r.shortcut(8, 7);
-			expect(getRootUI()).to_equal(&instrumentClipView);
+			expect(getRootUI()).to_equal(&instrumentClipRootView());
 			expect(automation_on_menu_view()).to_be_false();
 		}
 		{
@@ -390,7 +390,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 			r.press(kSelectEncButtonX, kSelectEncButtonY); // onto MODE, no param: nothing
 			expect(automation_on_menu_view()).to_be_true();
 			r.press(kKitX, kKitY); // onto frequency
-			expect(getRootUI()).to_equal(&instrumentClipView);
+			expect(getRootUI()).to_equal(&instrumentClipRootView());
 		}
 		{
 			Rig r;
@@ -444,7 +444,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		currentUIMode = UI_MODE_NONE;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		const int32_t before = fx.clip->yScroll;
 		(void)shellHostUI.verticalEncoderAction(1);
 		expect(fx.clip->yScroll).not_().to_equal(before);

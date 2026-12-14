@@ -60,7 +60,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -1409,7 +1409,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		currentUIMode = UI_MODE_NONE;
-		expect(spec::open_shortcut_over(&instrumentClipView, r.song.clip, 0, 7)).to_be_true();
+		expect(spec::open_shortcut_over(&instrumentClipRootView(), r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();
 		}

@@ -32,6 +32,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/views/arranger_view.h"
 #include "hid/led/indicator_leds.h"
@@ -46,7 +47,7 @@
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -264,7 +265,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		// main's `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): `x == kDisplayWidth + 1`,
 		// nothing else.
 		UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64))
 		    .to_equal(PadForwardTarget::AuditionColumn);
@@ -284,7 +285,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 	it("swallows the marker's audition column on an audio clip", _ {
 		UiStackGuard ui_guard;
 		spec::AudioSongFixture fx = spec::make_audio_clip_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		deluge::gui::ui::forwardClipAuditionPad(kDisplayWidth + 1, 4, 64);
 		expect(seen).to_equal(PadForwardTarget::None);
 	});
@@ -297,7 +298,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		// behaviour: `instrumentClipView` matches no coordinate-gated arm above it for a plain main-grid pad, so both
 		// legacy and the port fall to the tail the same way -- no divergence in this example.
 		UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Exit);
 	});
@@ -395,7 +396,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(open_menu_on_global_guest(*fx.song)).to_be_true();
 		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u);
 
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		(void)deluge::gui::ui::forwardGridPad(3, 4, 64);
 		expect(shellHostUI.shell().stack().depth()).to_equal(0u);
@@ -415,7 +416,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
 		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::NoteEditorEdit);
@@ -441,7 +442,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
 		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::NoteRowEditor);
@@ -464,7 +465,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(MenuContext::Root::NoteEditor);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
 		expect(deluge::gui::ui::forwardGridPad(3, 4, 64)).to_equal(PadForwardTarget::Exit); // the tail
@@ -498,7 +499,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
 		(void)deluge::gui::ui::forwardGridPad(3, 4, 64);
@@ -526,7 +527,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 
 		g_row_pad_handled = true;
@@ -664,7 +665,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(0, 6, 64);
@@ -678,7 +679,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(kDisplayWidth, 2, 64);
@@ -714,7 +715,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		sound->sourceResources[0].ranges.getElement(2)->topNote = 32767;
 		deluge::edits::recordRanges(*sound, 0);
 		// BROWSE, OSC1's file selector: range-dependent, so on a source of several ranges the picker opens first.
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 0, 5)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 
 		currentUIMode = UI_MODE_AUDITIONING; // under a UI mode SAVE does nothing, and is still the menu's
@@ -752,7 +753,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.clip->onAutomationClipView = false;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&keyboardScreen);
@@ -761,7 +762,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, false); // the release changes nothing
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		expect(led_on(IndicatorLED::KEYBOARD)).to_be_false();
 		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u); // the menu stays open throughout
 	});
@@ -782,10 +783,10 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_AUDITIONING;
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 	});
 
@@ -795,7 +796,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		const bool open = openUI(&shellHostUI) || isUIOpen(&shellHostUI);
 		expect(open).to_be_true("shellHostUI neither opened nor was open");
 		currentUIMode = UI_MODE_NONE;
@@ -808,7 +809,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 
 		GlobalGuestGuard::empty_guest_stack();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = 0;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
 		expect(getRootUI()).to_equal(static_cast<RootUI*>(&arrangerView));
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
@@ -819,10 +820,10 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_AUDITIONING;
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 
 		GlobalGuestGuard::empty_guest_stack();
@@ -842,7 +843,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction);
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
@@ -865,11 +866,11 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::SESSION_VIEW, true).has_value()).to_be_false();
-		expect(getRootUI()).to_equal(&instrumentClipView);
+		expect(getRootUI()).to_equal(&instrumentClipRootView());
 	});
 
 	it("opens the shortcut gate on shift or on an audition over the clip view, and swallows outside its two modes", _ {
@@ -878,7 +879,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		using deluge::gui::ui::ShortcutPadGate;
 		using deluge::gui::ui::shortcutPadGate;
 		UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Shift);
@@ -899,7 +900,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 2, 0)).to_be_true(); // OSC1 level: any page but the filters
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true(); // OSC1 level: any page but the filters
 		shellHostUI.shell().tick(1);
 		currentUIMode = UI_MODE_AUDITIONING;
 		(void)shellHostUI.padAction(8, 7, 64);
@@ -914,7 +915,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 2, 0)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true();
 		shellHostUI.shell().tick(1);
 		const Node* before = menu_scene().focused_value();
 		currentUIMode = UI_MODE_NOTES_PRESSED;
@@ -933,7 +934,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		shellHostUI.shell().tick(1);
 		deluge::gui::ui::setPadForwardPerform(nullptr); // the audition is the clip view's, for real
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
@@ -954,7 +955,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		shellHostUI.shell().tick(1);
 		deluge::gui::ui::setPadForwardPerform(nullptr);
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
@@ -977,13 +978,13 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		auto* b = spec::add_drum<SoundDrum>(fx);
 		auto* kit = static_cast<Kit*>(fx.instrument);
 		kit->select_drum(a);
-		setRootUILowLevel(&instrumentClipView);
-		instrumentClipView.setSelectedDrum(b, false); // no menu: the selection moves
+		setRootUILowLevel(&instrumentClipRootView());
+		deluge::gui::shell_host::select_drum(b, false); // no menu: the selection moves
 		expect(kit->selected_drum()).to_equal(b);
 		kit->select_drum(a);
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_true();
-		instrumentClipView.setSelectedDrum(b, false);
+		deluge::gui::shell_host::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(a);
 	});
 
@@ -1017,14 +1018,14 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		auto* kit = static_cast<Kit*>(fx.instrument);
 		fx.clip->affectEntire = false;
 		kit->select_drum(a);
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		namespace rename = deluge::ui::scenes::rename;
 		rename::rename_scene().open(menu_scene().menu_context());
 		expect(shellHostUI.shell().stack().push(
 		           SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Drum)}))
 		    .to_be_true();
 		expect(deluge::gui::ui::menuCurrent()).to_be_false();
-		instrumentClipView.setSelectedDrum(b, false);
+		deluge::gui::shell_host::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(a);
 
 		shellHostUI.shell().stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -1032,7 +1033,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(shellHostUI.shell().stack().push(
 		           SceneId{rename::kRenameSceneKind, static_cast<uint16_t>(rename::TargetId::Clip)}))
 		    .to_be_true();
-		instrumentClipView.setSelectedDrum(b, false);
+		deluge::gui::shell_host::select_drum(b, false);
 		expect(kit->selected_drum()).to_equal(b);
 	});
 
@@ -1046,7 +1047,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		(void)spec::add_drum<SoundDrum>(fx);
 		static_cast<Kit*>(fx.instrument)->select_drum(a);
 		fx.clip->affectEntire = false;
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true(); // the row's FILTER page
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true(); // the row's FILTER page
 		shellHostUI.shell().tick(1);
 		currentUIMode = UI_MODE_NONE;
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
@@ -1065,7 +1066,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 
 		GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 2, 0)).to_be_true(); // the OSC page; walk up to the root
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true(); // the OSC page; walk up to the root
 		menu_scene().open(nodes::root_drum, menu_scene().menu_context());
 		shellHostUI.shell().tick(2);
 		expect(menu_scene().takes_affect_entire()).to_be_false();
@@ -1084,7 +1085,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 2, 0)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true();
 		shellHostUI.shell().tick(1);
 		deluge::gui::ui::refreshShellRangeDisplay();
 		whichSideRowsNeedRendering = 0;
@@ -1115,7 +1116,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		sound->sourceResources[0].ranges.getElement(2)->topNote = 32767;
 		deluge::edits::recordRanges(*sound, 0);
 		expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_false(); // no menu: legacy's own answer
-		expect(open_shortcut_over(&instrumentClipView, fx.clip, 0, 5)).to_be_true();
+		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 		shellHostUI.shell().tick(1);
 		expect(deluge::gui::ui::rangePickerOpen()).to_be_true();
@@ -1193,26 +1194,26 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 
 		// This spec records the forward rather than performing it (`seen`); what it performs is the clip view's pad.
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell);
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 5, 64); // an audition note in range 2
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 5, 64); // an audition note in range 2
 		// The note arrives between the guest's ticks: the picker asks for a frame of its own.
 		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell).has(deluge::base::notify::Dirty::Oled))
 		    .to_be_true();
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 5, 0);
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 5, 0);
 		shellHostUI.shell().tick(2);
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(2);
 		{
 			// `drawAuditionSquare`'s selecting-ranges arm: +30 on the audition squares whose notes are in the range.
 			RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)instrumentClipView.renderSidebar(0xFF, image, occupancy);
+			(void)instrumentClipRootView().renderSidebar(0xFF, image, occupancy);
 			expect(image[3][kDisplayWidth + 1]).to_equal(RGB{30, 30, 30}); // in range 2
 			expect(image[1][kDisplayWidth + 1]).to_equal(RGB{0, 0, 0});    // in range 1
 		}
 		expect(deluge::gui::ui::noteWithinCurrentRange(fx.clip->getYNoteFromYDisplay(6, fx.song))).to_be_true();
 		expect(deluge::gui::ui::noteWithinCurrentRange(fx.clip->getYNoteFromYDisplay(1, fx.song))).to_be_false();
 
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 0, 64); // and one in range 0
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 0, 0);
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 0, 64); // and one in range 0
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 0, 0);
 		shellHostUI.shell().tick(3);
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(0);
 		expect(deluge::gui::ui::noteWithinCurrentRange(fx.clip->getYNoteFromYDisplay(0, fx.song))).to_be_true();
@@ -1220,11 +1221,11 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 
 		// `scrollVertical_potentiallySwitchOnAuditionedNotes`: scrolling with row 0 held sounds its new note, which moves
 		// the picker too.
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 0, 64);
-		(void)instrumentClipView.verticalEncoderAction(4);
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 0, 64);
+		(void)instrumentClipRootView().verticalEncoderAction(4);
 		shellHostUI.shell().tick(4);
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(2);
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, 0, 0);
+		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, 0, 0);
 	});
 
 	it("selects a keyboard note's range under the picker and highlights the range on the isomorphic keyboard", _ {

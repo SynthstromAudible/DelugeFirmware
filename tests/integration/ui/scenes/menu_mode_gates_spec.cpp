@@ -12,7 +12,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -74,7 +74,7 @@ bool open_lpf_page_over(RootUI* root, InstrumentClip* clip) {
 
 /// @brief The Settings node @p node on the guest over the clip view, ticked once.
 bool open_settings_node(spec::SongFixture& fx, const menu::Node& node) {
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	shellHostUI.setInitialScene(
@@ -170,7 +170,7 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::FeatureSetting horizontal(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
-		expect(open_lpf_page_over(&instrumentClipView, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
 		currentUIMode = UI_MODE_AUDITIONING;
 		(void)shellHostUI.horizontalEncoderAction(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
@@ -185,7 +185,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
@@ -230,7 +230,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
@@ -257,7 +257,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
@@ -298,7 +298,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sound_root, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, 0});
@@ -318,7 +318,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		deluge::gui::ui::ShellHostUI::setCloseHook(saved);
 		expect(closes).to_equal(1);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(getCurrentUI()).to_equal(&instrumentClipView);
+		expect(getCurrentUI()).to_equal(&instrumentClipRootView());
 	});
 
 	it("a Shift + pad fed before a teardown that skips the close does not jump the next menu opened", _ {
@@ -326,7 +326,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
@@ -341,7 +341,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		(void)shellHostUI.timerCallback();
 		(void)shellHostUI.padAction(9, 7, 64); // HPF frequency's shortcut, queued
 		nullifyUIs();                          // a song load takes every UI down with no close
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 
 		expect(open_transpose()).to_be_true();
 		(void)shellHostUI.timerCallback();
@@ -358,7 +358,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
@@ -370,7 +370,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		(void)shellHostUI.timerCallback();
 		(void)shellHostUI.horizontalEncoderAction(1);
 		nullifyUIs(); // a song load takes every UI down with no close
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 
 		expect(open_transpose()).to_be_true();
 		(void)shellHostUI.timerCallback();
@@ -385,7 +385,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipView, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
 		currentUIMode = UI_MODE_AUDITIONING;
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
@@ -399,7 +399,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipView, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
@@ -413,7 +413,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipView, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		expect(target.has_value()).to_be_true();
 		if (!target) {
@@ -438,7 +438,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipView, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		expect(target.has_value()).to_be_true();
 		if (!target) {

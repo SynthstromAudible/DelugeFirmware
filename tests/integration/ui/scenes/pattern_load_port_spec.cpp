@@ -12,7 +12,7 @@
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -50,7 +50,7 @@ struct Scope {
 	explicit Scope(bind::PasteMode mode = bind::PasteMode::Plain) {
 		fx::write_card();
 		fx::make_current(song.song);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		fx::add_note(song.clip, 62, fx::kOwnNotePos, 12);
 		actionLogger.deleteAllLogs();
 		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Melodic, mode);
@@ -181,7 +181,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		Song* const saved = currentSong;
 		fx::write_card();
 		fx::make_current(kit.song);
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {

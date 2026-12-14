@@ -157,7 +157,6 @@ public:
 	int32_t getYVisualFromYDisplay(int32_t yDisplay);
 	int32_t getYVisualWithinOctaveFromYDisplay(int32_t yDisplay);
 	ActionResult auditionPadAction(int32_t velocity, int32_t yDisplay, bool shiftButtonDown);
-	void potentiallyRefreshNoteRowMenu();
 	/// @param animate Whether the rows slide to their new pad rows, when this view is the current UI; a scene that
 	///        draws the slide itself passes false.
 	void enterScaleMode(uint8_t yDisplay = 255, bool animate = true);

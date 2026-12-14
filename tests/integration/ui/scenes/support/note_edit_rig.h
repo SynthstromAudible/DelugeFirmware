@@ -18,6 +18,7 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_follow.h"
@@ -57,6 +58,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -69,6 +71,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -114,14 +117,14 @@ enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRAN
 ///        view.
 enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 
-/// @brief Seed the two legacy globals `InstrumentClipView::editPadAction`'s regular create-or-select press needs
-///        outside a booted UI, place and select one note through it, and undo all of it on scope exit.
+/// @brief Seed the two legacy globals a main pad's create-or-select press on the clip's root needs outside a booted
+///        UI, place and select one note through it, and undo all of it on scope exit.
 ///
-/// That press calls `reassessAuditionStatus`, which reaches `InstrumentClipMinder::makeCurrentClipActiveOnInstrument
+/// That press reassesses the auditions, which reaches `InstrumentClipMinder::makeCurrentClipActiveOnInstrument
 /// IfPossible`, which dereferences `currentPlaybackMode`: a global only `deluge_boot()` sets. The guard seeds it with
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
-/// global into the next. `instrumentClipView` is a process-wide singleton; releasing the press in the destructor (the
-/// call a real pad-up makes) puts its press buffer back as the next example expects it.
+/// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
+/// as the next example expects them.
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
@@ -134,30 +137,36 @@ struct RealNoteSelectionGuard {
 		display = &oled_display;
 	}
 
-	/// @brief Add one note to a fresh note row at `yDisplay` 0 on a non-kit clip, and select it the way
-	///        `InstrumentClipView::editPadAction` does on a regular create-or-select press.
+	/// @brief Add one note to a fresh note row at pad row 0 on a non-kit clip, and select it with a press of its pad on
+	///        the clip's root, as a regular create-or-select press does.
 	/// @param velocity The note's velocity.
 	void select_note(int32_t velocity) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-		ModelStackWithNoteRow* modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(modelStack, 0);
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-		(void)noteRow->attemptNoteAdd(
-		    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
-		    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
-		    std::to_underlying(deluge::project::FillMode::OFF), modelStackWithNoteRow);
-
-		// Square 0 at the clip's zoom, where the note above was placed, as the view's own callers pass it.
-		instrumentClipView.editPadAction(/*state=*/true, /*yDisplay=*/0, /*xDisplay=*/0,
-		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		InstrumentClip* const clip = getCurrentInstrumentClip();
+		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+		    {.clip = deluge::project::ClipId{clip->id()},
+		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
+		if (row != nullptr) {
+			(void)row->getNoteRow()->attemptNoteAdd(
+			    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
+			    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
+			    std::to_underlying(deluge::project::FillMode::OFF), row);
+		}
+		// Square 0, where the note above was placed
+		(void)instrumentClipRootView().padAction(0, 0, velocity);
 		pressed = true;
+	}
+
+	/// @brief The pressed note's pad let go.
+	void release() {
+		(void)instrumentClipRootView().padAction(0, 0, 0);
+		pressed = false;
 	}
 
 	~RealNoteSelectionGuard() {
 		if (pressed) {
-			instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
-			                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+			release();
 		}
 		currentPlaybackMode = saved_playback_mode;
 		display = saved_display;
@@ -196,7 +205,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (ui == &arrangerView) {
 		return 'a';
 	}
-	if (ui == &instrumentClipView || ui == &instrumentClipRootForTest()) {
+	if (ui == &instrumentClipRootView() || ui == &instrumentClipRootForTest()) {
 		return 'i';
 	}
 	if (automation_is(ui)) {
@@ -309,7 +318,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		mode |= kLegacyArrangerInstanceHold;
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
-	                   held, InstrumentClipView::selected_row_y(), drum, mode, ui_letter(getRootUI()),
+	                   held, deluge::gui::ui::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
 	                   current_ui_letter(), editor, current);
 }
 
@@ -368,7 +377,8 @@ inline void add_note(ModelStackWithNoteRow* row, int32_t x, int32_t velocity) {
 ///        if the clip has none: the fixture's clip need not be the one the view edits.
 inline ModelStackWithNoteRow* melodic_row_on_screen(ModelStackWithTimelineCounter* stack, InstrumentClip& clip,
                                                     int32_t y_display) {
-	const int32_t pitch = clip.getYNoteFromYVisual(instrumentClipView.getYVisualFromYDisplay(y_display), stack->song);
+	// The pad row's place at the current clip's scroll, as the clip's screen reads it
+	const int32_t pitch = clip.getYNoteFromYVisual(y_display + getCurrentInstrumentClip()->yScroll, stack->song);
 	NoteRow* row = clip.getNoteRowForYNote(pitch);
 	if (row == nullptr) {
 		row = clip.create_note_row_for_pitch(pitch);
@@ -592,10 +602,10 @@ inline void explode_frame() {
 			}
 		}
 		else if (clip->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 			zoomed = instrumentClipView.zoomToMax(true);
 			if (zoomed) {
-				uiNeedsRendering(&instrumentClipView, 0, 0xFFFFFFFF);
+				uiNeedsRendering(&instrumentClipRootView(), 0, 0xFFFFFFFF);
 			}
 		}
 		else {
@@ -811,6 +821,7 @@ public:
 		// the automation scene's editor and toggles): a fresh session, a fresh clip view and the automation scene as a
 		// boot finds it, on the host's ports.
 		deluge::gui::ui::shared_note_edit_session().reset();
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 		std::destroy_at(&instrumentClipView);
 		std::construct_at(&instrumentClipView);
 		deluge::ui::scenes::automation::automation_scene().reset();

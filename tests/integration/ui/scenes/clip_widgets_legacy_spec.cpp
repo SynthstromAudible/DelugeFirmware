@@ -14,6 +14,7 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/views/accidental_rows.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"

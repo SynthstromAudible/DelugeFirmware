@@ -71,6 +71,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -1289,7 +1290,7 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		expect(currentUIMode).not_().to_equal(UI_MODE_AUDITIONING);
 		expect(state.walk.pending_action.engaged()).to_be_false();
 
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState other{};
 		nodes::file0_selector.custom->on_focus(ctx, other);
@@ -1310,7 +1311,7 @@ describe menu_action_dispatch("gui::ui::dispatchShellActions over the real outbo
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(nodes::stem_export, ctx);
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(openUI(&shellHostUI)).to_be_true();
 		(void)shellHostUI.timerCallback(); // settle the first frame
 		(void)scene().take_action();
@@ -1702,7 +1703,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 		spec::SongFixture song = spec::make_kit_song();
 		expect(getCurrentOutputType()).to_equal(OutputType::KIT);
 
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 
 		expect(chosen_stem_export_type()).to_equal(static_cast<int>(StemExportType::DRUM)); // instrument clip, KIT
 	});
@@ -1716,7 +1717,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 		spec::SongFixture song = spec::make_synth_song();
 		expect(getCurrentOutputType()).to_equal(OutputType::SYNTH);
 
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 
 		expect(chosen_stem_export_type()).to_equal(-1);
 	});
@@ -1755,7 +1756,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 			// really files, so the subject's "nothing happened" is about the arm rather than about
 			// a press that never reached the item.
 			Rig control;
-			setRootUILowLevel(&instrumentClipView);
+			setRootUILowLevel(&instrumentClipRootView());
 			(void)control.open(nodes::stem_export);
 			control.shell.tick(5);
 			control.enter(10);
@@ -1765,7 +1766,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 
 		Rig r;
 		// `Rig` builds its own `make_synth_song()`, so this root is the instrument-clip arm's `&&` failing.
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(chosen_stem_export_type()).to_equal(-1);
 		stemExport.processStarted = false;
 
@@ -1814,7 +1815,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 			// request is really sitting in the outbox.
 			GlobalGuestGuard control_guard;
 			spec::SongFixture control_song = spec::make_synth_song();
-			setRootUILowLevel(&instrumentClipView);
+			setRootUILowLevel(&instrumentClipRootView());
 			expect(open_global_guest(nodes::stem_export, control_song)).to_be_true();
 			shellHostUI.shell().tick(5);
 			(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
@@ -1828,7 +1829,7 @@ describe menu_action_stem_export("gui::ui::dispatchShellActions -- StartStemExpo
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture song = spec::make_synth_song();
 		// The fall-through root again, so this example is about the close and nothing else.
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(chosen_stem_export_type()).to_equal(-1);
 
 		expect(open_global_guest(nodes::stem_export, song)).to_be_true();

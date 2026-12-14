@@ -40,12 +40,13 @@
 #include "gui/ui/browser/sample_preview.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/slice_core.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/randomize_drums.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -731,7 +732,7 @@ void frontClip(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum) {
 		// only the clip view open, as a user auditions a row before opening its file selector.
 		auto* kit = static_cast<Kit*>(clip->output);
 		static_cast<InstrumentClip*>(clip)->affectEntire = false;
-		instrumentClipView.setSelectedDrum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 		printf("SC-PROBE leg=%s rootOnTop=%d selected=%d\n", leg, getCurrentUI() == rootUI ? 1 : 0,
 		       kit->selected_drum() == drum ? 1 : 0);
 	}
@@ -817,13 +818,13 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	}
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
 	static_cast<InstrumentClip*>(g_kitClip)->affectEntire = false;
 	if (drum != nullptr) {
-		instrumentClipView.setSelectedDrum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 	}
-	const bool onTop = getCurrentUI() == &instrumentClipView;
+	const bool onTop = getCurrentUI() == &instrumentClipRootView();
 	printf("SC-SETUP leg=%s clipViewOnTop=%d selected=%d mode=%d\n", leg, onTop ? 1 : 0,
 	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0, (int)currentUIMode);
 	return onTop || setupFailed(leg, "the clip view could not be made current");
@@ -835,7 +836,7 @@ bool openBrowserOnKitDrum(const char* leg) {
 	if (drum == nullptr) {
 		return setupFailed(leg, "the kit clip has no sound drum");
 	}
-	return openBrowser(leg, g_kitClip, &instrumentClipView, drum);
+	return openBrowser(leg, g_kitClip, &instrumentClipRootView(), drum);
 }
 
 /// The boot song's synth clip current, its first oscillator set to @p osc, and the browser opened on it.
@@ -851,7 +852,7 @@ bool openBrowserOnSynth(const char* leg, OscType osc) {
 		return setupFailed(leg, "the boot song has no synth clip");
 	}
 	deluge::test::setOscType(*g_synth, 0, osc);
-	return openBrowser(leg, clip, &instrumentClipView);
+	return openBrowser(leg, clip, &instrumentClipRootView());
 }
 
 /// Oscillator 2's type before its legs, put back after them so the legs after see the boot synth as it was.
@@ -877,7 +878,7 @@ bool openOsc2Claim() {
 	if (clip == nullptr) {
 		return setupFailed(legName(g_leg), "the boot song has no synth clip");
 	}
-	frontClip(legName(g_leg), clip, &instrumentClipView, nullptr);
+	frontClip(legName(g_leg), clip, &instrumentClipRootView(), nullptr);
 	if (g_leg == Leg::WaveTableOsc2) {
 		g_osc2TypeBefore = std::string{deluge::instruments::classic::to_string(g_synth->oscType(1))};
 		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::makeScalar("sample"));
@@ -1274,7 +1275,7 @@ bool openLeg() {
 		if (drum == nullptr) {
 			return setupFailed(legName(g_leg), "the kit clip has no sound drum");
 		}
-		frontClip(legName(g_leg), g_kitClip, &instrumentClipView, drum);
+		frontClip(legName(g_leg), g_kitClip, &instrumentClipRootView(), drum);
 		return true;
 	}
 	case Leg::RandomizeOne:
@@ -1301,7 +1302,7 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-kit", "the import kit has no sound drum");
 		}
-		return openBrowser("import-kit", g_importKitClip, &instrumentClipView, static_cast<SoundDrum*>(drum));
+		return openBrowser("import-kit", g_importKitClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportGate: {
 		if (g_importGateClip == nullptr || g_importGateClip->output == nullptr
@@ -1312,7 +1313,7 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-gate", "the import gate kit has no sound drum");
 		}
-		return openBrowser("import-gate", g_importGateClip, &instrumentClipView, static_cast<SoundDrum*>(drum));
+		return openBrowser("import-gate", g_importGateClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportEmpty: {
 		if (g_importEmptyClip == nullptr || g_importEmptyClip->output == nullptr
@@ -1323,13 +1324,13 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-empty", "the empty import kit has no sound drum");
 		}
-		return openBrowser("import-empty", g_importEmptyClip, &instrumentClipView, static_cast<SoundDrum*>(drum));
+		return openBrowser("import-empty", g_importEmptyClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportStall:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
 			return setupFailed("import-stall", "the multisample leg's synth clip is missing");
 		}
-		return openBrowser("import-stall", g_importSynthClip, &instrumentClipView);
+		return openBrowser("import-stall", g_importSynthClip, &instrumentClipRootView());
 	case Leg::ImportMulti:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr
 		    || g_importSynthClip->output->type != OutputType::SYNTH) {
@@ -1337,7 +1338,7 @@ bool openLeg() {
 		}
 		// A wavetable oscillator: the import makes it a sample one, and finds the range it fills again.
 		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::Wavetable);
-		return openBrowser("import-multi", g_importSynthClip, &instrumentClipView);
+		return openBrowser("import-multi", g_importSynthClip, &instrumentClipRootView());
 	case Leg::AudioClip:
 		if (g_audioClip == nullptr || g_audioClip->type != ClipType::AUDIO) {
 			return setupFailed("audioclip", "no audio clip could be created");
@@ -1487,8 +1488,8 @@ bool pressGateEditPad() {
 		return false;
 	}
 	const int32_t before = kitClipNotes();
-	(void)instrumentClipView.padAction(kRandomizeGateEditX, y, 1);
-	(void)instrumentClipView.padAction(kRandomizeGateEditX, y, 0);
+	(void)instrumentClipRootView().padAction(kRandomizeGateEditX, y, 1);
+	(void)instrumentClipRootView().padAction(kRandomizeGateEditX, y, 0);
 	return kitClipNotes() != before;
 }
 
@@ -1507,8 +1508,8 @@ void tickRandomizeGate() {
 	// have scanned yet in this window.)
 	const int32_t requestsBefore = deluge::gui::randomizeDrums.requestsReceived();
 	(void)Buttons::buttonAction(LOAD, true);
-	(void)instrumentClipView.padAction(15, 2, 1);
-	(void)instrumentClipView.padAction(15, 2, 0);
+	(void)instrumentClipRootView().padAction(15, 2, 1);
+	(void)instrumentClipRootView().padAction(15, 2, 0);
 	(void)Buttons::buttonAction(LOAD, false);
 	g_rdGateSecondWalkRefused = deluge::gui::randomizeDrums.requestsReceived() == requestsBefore;
 	g_rdGateEditRefused = !pressGateEditPad();
@@ -1547,8 +1548,8 @@ void pressRandomize(bool affectEntire) {
 	if (affectEntire) {
 		(void)Buttons::buttonAction(AFFECT_ENTIRE, true);
 	}
-	(void)instrumentClipView.padAction(15, 2, 1);
-	(void)instrumentClipView.padAction(15, 2, 0);
+	(void)instrumentClipRootView().padAction(15, 2, 1);
+	(void)instrumentClipRootView().padAction(15, 2, 0);
 	if (affectEntire) {
 		(void)Buttons::buttonAction(AFFECT_ENTIRE, false);
 	}
@@ -2399,7 +2400,7 @@ void checkLeg() {
 			drums++;
 		}
 		const bool browserClosed = !browserOnTop();
-		const bool onClipView = getCurrentUI() == &instrumentClipView;
+		const bool onClipView = getCurrentUI() == &instrumentClipRootView();
 		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		printf("IM-EMPTY succeeded=%d drums=%d browserClosed=%d onClipView=%d released=%d listings=%d\n",
 		       g_imEmptySucceeded ? 1 : 0, drums, browserClosed ? 1 : 0, onClipView ? 1 : 0, released ? 1 : 0,
@@ -2733,7 +2734,7 @@ void tickRandomizeCancel() {
 		if (++g_rdCancelPasses < kRandomizeCancelPasses) {
 			return; // this round's open has not reached the channel yet
 		}
-		instrumentClipView.focusRegained();
+		instrumentClipRootView().focusRegained();
 		g_rdCancelCancelled = true;
 		return;
 	}
@@ -2980,10 +2981,10 @@ void runTick() {
 		if (g_leg == Leg::ImportGate) {
 			tickImportGate();
 		}
-		if (isRandomize() && getCurrentUI() == &instrumentClipView) {
+		if (isRandomize() && getCurrentUI() == &instrumentClipRootView()) {
 			// A randomize may walk on the clip view's graphics routine: ticked here, as the slice legs tick the
 			// slicer's.
-			instrumentClipView.graphicsRoutine();
+			instrumentClipRootView().graphicsRoutine();
 			if (g_leg == Leg::RandomizeGate) {
 				tickRandomizeGate();
 			}

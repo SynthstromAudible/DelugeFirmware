@@ -55,7 +55,8 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -328,7 +329,9 @@ public:
 	/// gesture (handleInstrumentChange() -> createNewInstrument()) does -- no clip parameter, to keep
 	/// this a faithful call of the production entry point rather than a reimplementation of it.
 	static bool createNewInstrument(OutputType newOutputType, bool isDx) {
-		return instrumentClipView.createNewInstrument(newOutputType, isDx);
+		(void)instrumentClipMinder().beginNewInstrumentAcquisition(newOutputType, isDx,
+		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+		return false;
 	}
 
 	/// The clip the Grid-layout gestures below act on, as the session scene names the held clip to the host.

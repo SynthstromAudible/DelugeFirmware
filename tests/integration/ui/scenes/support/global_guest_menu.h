@@ -12,7 +12,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // nullifyUIs, setRootUILowLevel, openUI
 #include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -136,7 +136,7 @@ inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Roo
 ///
 /// @return What `openUI` returned: false only if the guest refused to open.
 inline bool open_note_mode_over_clip_view(SongFixture& fx, menu::MenuContext::Root root) {
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	const menu::Node& node = menu_node_for_root(root);
 	const menu::Node* const roots[] = {&node};
 	(void)menu::assign_node_ids(roots);
