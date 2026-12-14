@@ -15,8 +15,11 @@
 #include "cppspec.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <format>
 #include <iterator>
+#include <string>
 
 #include "support/shortcut_layout.h"
 #include "support/spec_main.h"
@@ -60,6 +63,65 @@ void read_settings_with_byte(uint32_t at, uint8_t value) {
 	deluge_flash_erase(0);
 	deluge_flash_program(0, sector, sizeof(sector));
 	FlashStorage::readSettings();
+}
+
+/// @brief The settings at bytes 167, 198 and 255, put back however the example ends.
+struct MainBytesGuard {
+	SampleRepeatMode slice_mode = FlashStorage::defaultSliceMode;
+	bool usb_audio = FlashStorage::usbAudioEnabled;
+	DelugeUsbRole usb_role = FlashStorage::usbRole;
+	MainBytesGuard() = default;
+	~MainBytesGuard() {
+		FlashStorage::defaultSliceMode = slice_mode;
+		FlashStorage::usbAudioEnabled = usb_audio;
+		FlashStorage::usbRole = usb_role;
+	}
+	MainBytesGuard(const MainBytesGuard&) = delete;
+	MainBytesGuard& operator=(const MainBytesGuard&) = delete;
+};
+
+using Sector = std::array<uint8_t, 256>;
+
+/// @brief The settings sector as the last write left it.
+Sector saved_sector() {
+	Sector sector{};
+	deluge_flash_read(0, sector.data(), sector.size());
+	return sector;
+}
+
+/// @brief Put @p sector in flash and read the settings from it, as a boot does.
+void boot_from(const Sector& sector) {
+	deluge_flash_erase(0);
+	deluge_flash_program(0, sector.data(), sector.size());
+	FlashStorage::readSettings();
+}
+
+/// @brief The bytes where @p a and @p b differ, as "at:a/b" in hex; empty when they are the same.
+std::string sector_differences(const Sector& a, const Sector& b) {
+	std::string out;
+	for (size_t i = 0; i < a.size(); i++) {
+		if (a[i] != b[i]) {
+			out += std::format("{}:{:02x}/{:02x} ", i, a[i], b[i]);
+		}
+	}
+	return out;
+}
+
+/// @brief A sector main 2516a216c's writeSettings would write for these settings: next's own sector with main's
+///        bytes where the two differ -- 167 main's fifth slice mode (4), 198 USB audio mode multitrack (2), 201-204
+///        the gold and black acceleration caps (2.57x, 1.20x in hundredths, little endian), and nothing at 255.
+///        Gold's low byte, 1, is a USB role next knows, so a role read from 201 would show.
+Sector main_sector() {
+	FlashStorage::writeSettings();
+	Sector sector = saved_sector();
+	sector[167] = 4;
+	sector[198] = 2;
+	sector[201] = 257 & 0xff;
+	sector[202] = 257 >> 8;
+	sector[203] = 120;
+	sector[204] = 0;
+	sector[255] = 0;
+	return sector;
 }
 } // namespace
 
@@ -159,6 +221,61 @@ describe flash_default_draws("a new song's tempo, swing and key are drawn from t
 		expect(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_KEY)).to_equal(200);
 	});
 });
+
+describe flash_main_layout("the settings sector means what main's does (main #5391, #5309, #5307)", $ {
+	it("loads a sector main wrote and saves it back byte-identical when nothing changed", _ {
+		MainBytesGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		const Sector main = main_sector();
+		boot_from(main);
+		expect(FlashStorage::defaultSliceMode).to_equal(SampleRepeatMode::Stretch);
+		expect(FlashStorage::usbAudioEnabled).to_equal(true);
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(static_cast<int32_t>(DELUGE_USB_ROLE_AUTO));
+		FlashStorage::writeSettings();
+		expect(sector_differences(main, saved_sector())).to_equal(std::string{});
+	});
+
+	it("writes a changed slice mode or USB audio setting over main's value", _ {
+		MainBytesGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		boot_from(main_sector());
+		FlashStorage::defaultSliceMode = SampleRepeatMode::Loop;
+		FlashStorage::usbAudioEnabled = false;
+		FlashStorage::writeSettings();
+		const Sector saved = saved_sector();
+		expect(static_cast<int32_t>(saved[167])).to_equal(static_cast<int32_t>(SampleRepeatMode::Loop));
+		expect(static_cast<int32_t>(saved[198])).to_equal(1);
+	});
+
+	it("keeps next's USB role at byte 255, out of main's bytes", _ {
+		MainBytesGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		FlashStorage::usbRole = DELUGE_USB_ROLE_DEVICES;
+		FlashStorage::writeSettings();
+		Sector sector = saved_sector();
+		expect(static_cast<int32_t>(sector[255])).to_equal(static_cast<int32_t>(DELUGE_USB_ROLE_DEVICES));
+		sector[255] = DELUGE_USB_ROLE_COMPUTER;
+		boot_from(sector);
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(static_cast<int32_t>(DELUGE_USB_ROLE_COMPUTER));
+	});
+
+	it("reads a sector saved before these bytes (198 on zero) as every default, and writes main's default caps", _ {
+		MainBytesGuard guard;
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		FlashStorage::usbAudioEnabled = false;
+		FlashStorage::usbRole = DELUGE_USB_ROLE_DEVICES;
+		FlashStorage::writeSettings();
+		Sector sector = saved_sector();
+		std::fill(sector.begin() + 198, sector.end(), 0);
+		boot_from(sector);
+		expect(FlashStorage::usbAudioEnabled).to_equal(true);
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(static_cast<int32_t>(DELUGE_USB_ROLE_AUTO));
+		FlashStorage::writeSettings();
+		const Sector saved = saved_sector();
+		expect(saved[201] | (saved[202] << 8)).to_equal(200); // main's kDefaultGoldEncoderMultiplier: gold's 2.00x
+		expect(saved[203] | (saved[204] << 8)).to_equal(500); // main's kDefaultBlackEncoderMultiplier: the menu's 5.00x
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(flash_settings_spec, flash_shortcuts_byte, flash_pad_colours, flash_default_draws)
+DELUGE_SPEC(flash_settings_spec, flash_shortcuts_byte, flash_pad_colours, flash_default_draws, flash_main_layout)
