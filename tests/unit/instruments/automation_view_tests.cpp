@@ -2491,3 +2491,92 @@ TEST(AutomationViewTests, UndoInPadSelectionModeShowsTheSelectedPadsValue) {
 	LONGS_EQUAL(two_before + 6, editor.at(24));
 	STRCMP_EQUAL("", misrendered({2, 9}, {2, 9}).c_str());
 }
+
+namespace {
+// The arranger's row showing an output, on the tests' arrangement scrolled to its top.
+int32_t arrangerRowOf(Output* output) {
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		if (arrangerView.outputsOnScreen[y] == output) {
+			return y;
+		}
+	}
+	FAIL("the output has no row on the arranger");
+	return 0;
+}
+} // namespace
+
+// The arranger's automation view belongs to the arranger: an arranger edit undone or redone there goes back to the
+// arranger, as the clip button does. It went to the current clip's view, as if leaving a clip's automation view, and
+// with no current clip read the clip through null (E339 on the device).
+TEST(AutomationViewTests, AnArrangerEditUndoneAndRedoneInTheArrangementsEditorGoesBackToTheArranger) {
+	Instruments world;
+	const int32_t i = world.synth->clipInstances.insertAtKey(0);
+	ClipInstance* instance = world.synth->clipInstances.getElement(i);
+	instance->length = 384;
+	instance->clip = world.synth_clip;
+	world.song->setCurrentClip(nullptr);
+	world.song->xZoom[NAVIGATION_ARRANGEMENT] = 12;
+	world.song->xScroll[NAVIGATION_ARRANGEMENT] = 0;
+	world.song->arrangementYScroll = 0;
+	deluge::gui::setRootUILowLevel(&arrangerView);
+	arrangerView.opened();
+	struct Leave {
+		~Leave() {
+			view.setActiveModControllableTimelineCounter(nullptr);
+			automationView.initPadSelection();
+			automationView.onArrangerView = false;
+			firmware_host::showNoUI();
+		}
+	} leave;
+
+	// The instance's head tapped deletes it.
+	const int32_t y = arrangerRowOf(world.synth);
+	arrangerView.padAction(0, y, 127);
+	arrangerView.padAction(0, y, 0);
+	LONGS_EQUAL(0, world.synth->clipInstances.getNumElements());
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &automationView);
+	CHECK(automationView.onArrangerView);
+	undo();
+	LONGS_EQUAL(1, world.synth->clipInstances.getNumElements());
+	CHECK(getRootUI() == &arrangerView);
+	CHECK(!automationView.onArrangerView);
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &automationView);
+	redo();
+	LONGS_EQUAL(0, world.synth->clipInstances.getNumElements());
+	CHECK(getRootUI() == &arrangerView);
+}
+
+// An edit made in the arranger's automation view, undone and redone from the arranger, goes back to that view, on the
+// song's parameters. It went to a clip's automation view, reading the current clip through null with none entered.
+TEST(AutomationViewTests, AnEditInTheArrangementsEditorUndoneFromTheArrangerGoesBackToIt) {
+	Instruments world;
+	NoClipEntered shown(world);
+	tap(2, 7);
+	CHECK(NoClipEntered::automated(kDecimation));
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &arrangerView);
+	undo();
+	CHECK(!NoClipEntered::automated(kDecimation));
+	CHECK(getRootUI() == &automationView);
+	CHECK(automationView.onArrangerView);
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &arrangerView);
+	redo();
+	CHECK(NoClipEntered::automated(kDecimation));
+	CHECK(getRootUI() == &automationView);
+	CHECK(automationView.onArrangerView);
+}
