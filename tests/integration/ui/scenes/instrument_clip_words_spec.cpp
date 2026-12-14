@@ -15,7 +15,6 @@
 
 #include <cstdint>
 #include <cstdlib>
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -77,11 +76,6 @@ describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
 		expect(ic::nudge_popup(false, -5).text).to_equal(std::string{"Note nudge: -5"});
 		expect(static_cast<int32_t>(ic::nudge_popup(false, 0).popup_type))
 		    .to_equal(static_cast<int32_t>(PopupType::GENERAL));
-	});
-
-	it("pops up a drum's name, or NONE for a row with no drum, as drawDrumName does", _ {
-		expect(ic::drum_name_popup("KICK").text).to_equal(std::string{"KICK"});
-		expect(ic::drum_name_popup(std::nullopt).text).to_equal(std::string{"NONE"});
 	});
 });
 // clang-format on

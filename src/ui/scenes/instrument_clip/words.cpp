@@ -11,8 +11,4 @@ NotePopup nudge_popup(bool several, int32_t offset) {
 	return {.text = "Note nudge: " + std::to_string(offset)};
 }
 
-NotePopup drum_name_popup(std::optional<std::string_view> name) {
-	return {.text = std::string{name.value_or("NONE")}};
-}
-
 } // namespace deluge::ui::scenes::instrument_clip

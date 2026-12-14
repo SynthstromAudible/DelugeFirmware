@@ -433,25 +433,6 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
 	});
 
-	it("sends a held audition's release to the root that took it, with the note-row editor over that root", _ {
-		LiveViews views;
-		views.down(kAuditionX, kRowY);
-		views.down(kShortcutX, kShortcutY);
-		views.up(kShortcutX, kShortcutY);
-		views.up(kAuditionX, kRowY);
-		expect(note_edit::root_surface()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
-
-		note_edit::take(Surface::MENU_NOTE_ROW); // the note-row editor laid over the automation view
-		views.down(kAuditionX, kRowY);
-		expect(note_edit::owner()).to_equal(std::optional{Surface::MENU_NOTE_ROW});
-		expect(note_edit::audition_owner(kRowY)).to_equal(std::optional{Surface::AUTOMATION_NOTES});
-		expect(deluge::gui::ui::audition_release_on(*note_edit::audition_owner(kRowY), kRowY))
-		    .to_equal(ActionResult::DEALT_WITH);
-		expect(note_edit::row_auditioned(kRowY)).to_be_false();
-		note_edit::give_up(Surface::MENU_NOTE_ROW);
-		matrixDriver.padStates[kAuditionX][kRowY] = false;
-	});
-
 	it("sends a quantize audition taken by the clip grid back to the clip grid from under the automation view", _ {
 		const uint32_t quantize = runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,

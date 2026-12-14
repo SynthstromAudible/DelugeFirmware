@@ -261,24 +261,6 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	return ActionResult::DEALT_WITH;
 }
 
-ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
-	if (surface == note_edit::Surface::AUTOMATION_NOTES || surface == note_edit::Surface::AUTOMATION_PARAMS) {
-		// Taken now, whether or not a UI is over the view: the caller reads the audition ended.
-		ShellRuntime& rt = shellRuntime();
-		(void)rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-		                                                          .x = static_cast<uint8_t>(kDisplayWidth + 1),
-		                                                          .y = y,
-		                                                          .velocity = 0,
-		                                                          .on = false},
-		                               rt.nowMs());
-		return ActionResult::DEALT_WITH;
-	}
-	exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
-	(void)deluge::gui::shell_host::auditions().press(
-	    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = y, .on = false, .silent = true});
-	return ActionResult::DEALT_WITH;
-}
-
 bool automationEditorTakesKnobs() {
 	return automation_is(getRootUI()) && automation_in_automation_editor();
 }

@@ -8,6 +8,7 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
@@ -396,7 +397,9 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_true();
 
 		// the audition's own release is the caller's
-		(void)deluge::gui::ui::audition_release_on(deluge::gui::ui::note_edit::Surface::CLIP_GRID, kRow);
+		exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
+		(void)deluge::gui::shell_host::auditions().press(
+		    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = kRow, .on = false, .silent = true});
 		deluge::gui::shell_host::clip_commands().stop_quantize(current_clip());
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
