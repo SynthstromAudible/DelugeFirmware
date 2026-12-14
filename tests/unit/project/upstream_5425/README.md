@@ -17,8 +17,8 @@ Each upstream test is in one of these places:
 - **c-i**: preset saves moving the baselines, Reset Param Values and the song's baselines, plan (c)'s first half: the spec and leg that port it.
 - **c-ii**: Track Link, its linked edits, clears and undo, and what a control shows, plan (c)'s second half. Each of these is now ported (the spec and leg) or not ported (why); none is left here.
 - **#5459**: upstream main's automation view tests and fixes (`f5d832929`), which #5425's head is rebased on. Its rows
-  for pads past a clip's end are ported with #5425's; the rest land with next's sync to upstream main, which carries
-  #5459 itself.
+  for pads past a clip's end are ported with #5425's; the rest came with next's sync to upstream main 2516a216c, which
+  carries #5459 itself, under their own names (`automation_edits_spec` and the `upstream_5459` specs).
 - **not ported**: the model has no such mechanism, and why.
 
 ## parameter_value_tests.cpp (23)
@@ -476,13 +476,13 @@ hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a cl
 | APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored | ported (`automation_edits_spec`): "APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored" (#5459) |
 | APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone | ported (`automation_edits_spec`): "APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone" (#5459) |
 | APadPastAClipsEndPressedInPadSelectionModeIsIgnored | ported (`automation_edits_spec`): "APadPastAClipsEndPressedInPadSelectionModeIsIgnored" (#5459); and "a kit row longer than its clip takes pads to the row's end" |
-| ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone | #5459: with the main sync |
-| AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected | #5459: with the main sync |
-| ATurnThatScrollsNothingKeepsTwoSelectedPads | #5459: with the main sync |
-| ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues | #5459: with the main sync |
-| ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad | #5459: with the main sync |
-| ScrollingShowsTheStepUnderTheSelectedPad | #5459: with the main sync |
-| APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone | #5459: with the main sync |
+| ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone | ported (`automation_edits_spec`): "ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone" (#5459, with the main sync 2516a216c) |
+| AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected | ported (`automation_edits_spec`): "AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected" (#5459, with the main sync 2516a216c) |
+| ATurnThatScrollsNothingKeepsTwoSelectedPads | ported (`automation_edits_spec`): "ATurnThatScrollsNothingKeepsTwoSelectedPads" (#5459, with the main sync 2516a216c) |
+| ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues | ported (`automation_edits_spec`): "ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues" (#5459, with the main sync 2516a216c) |
+| ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad | ported (`automation_edits_spec`): "ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad" (#5459, with the main sync 2516a216c) |
+| ScrollingShowsTheStepUnderTheSelectedPad | ported (`automation_edits_spec`): "ScrollingShowsTheStepUnderTheSelectedPad" (#5459, with the main sync 2516a216c) |
+| APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone | ported (`automation_edits_spec`): "APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone" (#5459, with the main sync 2516a216c) |
 | TurningOneEndOfTwoSelectedPadsLeavesTheOther | ported (`automation_edits_spec`): "TurningOneEndOfTwoSelectedPadsLeavesTheOther" |
 | ADrumsStutterRateTurnIsUndoneAndRedone | ported (`mod_knobs_spec`): "ADrumsStutterRateTurnIsUndoneAndRedone" |
 | StutterRateTurnedWhileRecordingIsAutomated | ported (`mod_knobs_spec`): "records a stutter-rate turn while recording, as it does any param's"; the drum's: "records a drum's stutter-rate turn while recording" |
@@ -500,83 +500,83 @@ for paste past a clip's end.
 
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
-| AParameterWithoutAutomationShowsDimly | #5459: with the main sync |
-| APadSetsItsStepToItsRowsValue | #5459: with the main sync |
-| TwoPadsInAColumnSetItsStepBetweenThem | #5459: with the main sync |
-| ARoutesPadsRunFromMinusFiftyToFifty | #5459: with the main sync |
-| ALongPressRampsSmoothlyWithInterpolation | #5459: with the main sync |
-| ALongPressStepsWithoutInterpolation | #5459: with the main sync |
-| AGoldKnobTurnsAHeldPadsStep | #5459: with the main sync |
-| ALongPressesGoldKnobsTurnItsEnds | #5459: with the main sync |
-| AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation | #5459: with the main sync |
-| PadSelectionModesShortcutEntersAndLeavesIt | #5459: with the main sync |
-| APadInPadSelectionModeSelectsItsStep | #5459: with the main sync |
-| ALongPressInPadSelectionModeSelectsTwoPads | #5459: with the main sync |
-| ShiftingMovesOnlyTheShownParametersAutomation | #5459: with the main sync |
-| ShiftingTheSongsAutomationWrapsRoundTheArrangement | #5459: with the main sync |
-| LearnAndAGoldKnobsPressCopyAndPasteAutomation | #5459: with the main sync |
-| LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation | #5459: with the main sync |
-| ShiftAndAGoldKnobsPressDeleteAutomation | #5459: with the main sync |
-| TheHorizontalEncoderAndBackDeleteAutomation | #5459: with the main sync |
-| ShiftAndTheHorizontalEncoderChangeTheClipsLength | #5459: with the main sync |
-| ShiftAndTheHorizontalEncodersPressDoubleTheClip | #5459: with the main sync |
-| SelectAndShortcutPadsChooseTheParameter | #5459: with the main sync |
-| AnOverviewPadOpensItsParameter | #5459: with the main sync |
-| AGoldKnobTurnsAHeldRoutesStep | #5459: with the main sync |
-| AKitsEditorEditsItsRowOrTheKit | #5459: with the main sync |
-| AMidiClipsCCRunsToOneHundredAndTwentySeven | #5459: with the main sync |
-| TheArrangementsEditorEditsTheSongsParameters | #5459: with the main sync |
-| ShiftingInTheClipViewLeavesAutomation | #5459: with the main sync |
-| ClearingInTheClipViewLeavesAutomation | #5459: with the main sync |
-| NudgingANoteLeavesAutomation | #5459: with the main sync |
-| AutomationDrawnInTheViewSurvivesTheClipViewAndASave | #5459: with the main sync |
-| ATwoPageClipsPagesAreDrawnAndShownApart | #5459: with the main sync |
-| ZoomingOutShowsBothPagesOnOne | #5459: with the main sync |
-| PadSelectionsCursorStaysOnItsColumnThroughAScroll | #5459: with the main sync |
-| APageCopiedPastesOntoAnother | #5459: with the main sync |
+| AParameterWithoutAutomationShowsDimly | ported (`editor_basics_spec`): "AParameterWithoutAutomationShowsDimly" (#5459, with the main sync 2516a216c) |
+| APadSetsItsStepToItsRowsValue | ported (`editor_basics_spec`): "APadSetsItsStepToItsRowsValue" (#5459, with the main sync 2516a216c) |
+| TwoPadsInAColumnSetItsStepBetweenThem | ported (`editor_basics_spec`): "TwoPadsInAColumnSetItsStepBetweenThem" (#5459, with the main sync 2516a216c) |
+| ARoutesPadsRunFromMinusFiftyToFifty | ported (`editor_basics_spec`): "ARoutesPadsRunFromMinusFiftyToFifty" (#5459, with the main sync 2516a216c) |
+| ALongPressRampsSmoothlyWithInterpolation | ported (`editor_basics_spec`): "ALongPressRampsSmoothlyWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ALongPressStepsWithoutInterpolation | ported (`editor_basics_spec`): "ALongPressStepsWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AGoldKnobTurnsAHeldPadsStep | ported (`editor_basics_spec`): "AGoldKnobTurnsAHeldPadsStep" (#5459, with the main sync 2516a216c) |
+| ALongPressesGoldKnobsTurnItsEnds | ported (`editor_basics_spec`): "ALongPressesGoldKnobsTurnItsEnds" (#5459, with the main sync 2516a216c) |
+| AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation | ported (`editor_basics_spec`): "AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation" (#5459, with the main sync 2516a216c) |
+| PadSelectionModesShortcutEntersAndLeavesIt | ported (`editor_basics_spec`): "PadSelectionModesShortcutEntersAndLeavesIt" (#5459, with the main sync 2516a216c) |
+| APadInPadSelectionModeSelectsItsStep | ported (`editor_basics_spec`): "APadInPadSelectionModeSelectsItsStep" (#5459, with the main sync 2516a216c) |
+| ALongPressInPadSelectionModeSelectsTwoPads | ported (`editor_basics_spec`): "ALongPressInPadSelectionModeSelectsTwoPads" (#5459, with the main sync 2516a216c) |
+| ShiftingMovesOnlyTheShownParametersAutomation | ported (`editor_basics_spec`): "ShiftingMovesOnlyTheShownParametersAutomation" (#5459, with the main sync 2516a216c) |
+| ShiftingTheSongsAutomationWrapsRoundTheArrangement | ported (`editor_basics_spec`): "ShiftingTheSongsAutomationWrapsRoundTheArrangement" (#5459, with the main sync 2516a216c) |
+| LearnAndAGoldKnobsPressCopyAndPasteAutomation | ported (`editor_basics_spec`): "LearnAndAGoldKnobsPressCopyAndPasteAutomation" (#5459, with the main sync 2516a216c) |
+| LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation | ported (`editor_basics_spec`): "LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation" (#5459, with the main sync 2516a216c) |
+| ShiftAndAGoldKnobsPressDeleteAutomation | ported (`editor_basics_spec`): "ShiftAndAGoldKnobsPressDeleteAutomation" (#5459, with the main sync 2516a216c) |
+| TheHorizontalEncoderAndBackDeleteAutomation | ported (`editor_basics_spec`): "TheHorizontalEncoderAndBackDeleteAutomation" (#5459, with the main sync 2516a216c) |
+| ShiftAndTheHorizontalEncoderChangeTheClipsLength | ported (`editor_basics_spec`): "ShiftAndTheHorizontalEncoderChangeTheClipsLength" (#5459, with the main sync 2516a216c) |
+| ShiftAndTheHorizontalEncodersPressDoubleTheClip | ported (`editor_basics_spec`): "ShiftAndTheHorizontalEncodersPressDoubleTheClip" (#5459, with the main sync 2516a216c) |
+| SelectAndShortcutPadsChooseTheParameter | ported (`editor_basics_spec`): "SelectAndShortcutPadsChooseTheParameter" (#5459, with the main sync 2516a216c) |
+| AnOverviewPadOpensItsParameter | ported (`editor_basics_spec`): "AnOverviewPadOpensItsParameter" (#5459, with the main sync 2516a216c) |
+| AGoldKnobTurnsAHeldRoutesStep | ported (`editor_basics_spec`): "AGoldKnobTurnsAHeldRoutesStep" (#5459, with the main sync 2516a216c) |
+| AKitsEditorEditsItsRowOrTheKit | ported (`editor_basics_spec`): "AKitsEditorEditsItsRowOrTheKit" (#5459, with the main sync 2516a216c) |
+| AMidiClipsCCRunsToOneHundredAndTwentySeven | ported (`editor_basics_spec`): "AMidiClipsCCRunsToOneHundredAndTwentySeven" (#5459, with the main sync 2516a216c) |
+| TheArrangementsEditorEditsTheSongsParameters | ported (`editor_basics_spec`): "TheArrangementsEditorEditsTheSongsParameters" (#5459, with the main sync 2516a216c) |
+| ShiftingInTheClipViewLeavesAutomation | ported (`clip_view_defaults_spec`): "ShiftingInTheClipViewLeavesAutomation" (#5459, with the main sync 2516a216c) |
+| ClearingInTheClipViewLeavesAutomation | ported (`clip_view_defaults_spec`): "ClearingInTheClipViewLeavesAutomation" (#5459, with the main sync 2516a216c) |
+| NudgingANoteLeavesAutomation | ported (`clip_view_defaults_spec`): "NudgingANoteLeavesAutomation" (#5459, with the main sync 2516a216c) |
+| AutomationDrawnInTheViewSurvivesTheClipViewAndASave | ported (`save_reopen_spec`): "AutomationDrawnInTheViewSurvivesTheClipViewAndASave" (#5459, with the main sync 2516a216c) |
+| ATwoPageClipsPagesAreDrawnAndShownApart | ported (`paging_undo_spec`): "ATwoPageClipsPagesAreDrawnAndShownApart" (#5459, with the main sync 2516a216c) |
+| ZoomingOutShowsBothPagesOnOne | ported (`paging_undo_spec`): "ZoomingOutShowsBothPagesOnOne" (#5459, with the main sync 2516a216c) |
+| PadSelectionsCursorStaysOnItsColumnThroughAScroll | ported (`paging_undo_spec`): "PadSelectionsCursorStaysOnItsColumnThroughAScroll" (#5459, with the main sync 2516a216c) |
+| APageCopiedPastesOntoAnother | ported (`paging_undo_spec`): "APageCopiedPastesOntoAnother" (#5459, with the main sync 2516a216c) |
 | PastingOnAPagePastTheClipsEndPastesNothing | ported (`automation_edits_spec`): "PastingOnAPagePastTheClipsEndPastesNothing"; the engine's guard: "the engine pastes nothing at or past the lane's end" |
 | PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing | ported (`note_clipboard_spec`): "PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing" |
-| EachEditIsUndoneAndRedone | #5459: with the main sync |
-| LengthChangesAreUndoneAndRedone | #5459: with the main sync |
-| PlaybackPlaysEachDrawnStep | #5459: with the main sync |
+| EachEditIsUndoneAndRedone | ported (`paging_undo_spec`): "EachEditIsUndoneAndRedone" (#5459, with the main sync 2516a216c) |
+| LengthChangesAreUndoneAndRedone | ported (`paging_undo_spec`): "LengthChangesAreUndoneAndRedone" (#5459, with the main sync 2516a216c) |
+| PlaybackPlaysEachDrawnStep | ported (`playback_spec`): "PlaybackPlaysEachDrawnStep" (#5459, with the main sync 2516a216c) |
 | StoppingPlaybackShowsTheClipValueAgain | ported (`automation_edits_spec`): "StoppingPlaybackShowsTheClipValueAgain", with the arrangement's, a held pad's and the clip view return's legs beside it |
 | StartingPlaybackShowsTheValuePlaying | ported (`automation_edits_spec`): "StartingPlaybackShowsTheValuePlaying" |
-| PlaybackPlaysALongPresssRampSmoothly | #5459: with the main sync |
-| AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack | #5459: with the main sync |
-| ASynthsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AMidiClipsCCEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ASynthsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ASynthsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ASynthsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AMidiClipsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AMidiClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AMidiClipsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AMidiClipsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AMidiClipsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AMidiClipsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ACvClipsPitchBendEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ACvClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ACvClipsTimbreEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ACvClipsTimbreEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ACvClipsPressureEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ACvClipsPressureEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ASynthsRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AKitRowsRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AKitRowsRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| ASynthsDepthRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| ASynthsDepthRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AKitRowsDepthRouteEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AKitRowsDepthRouteEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| TheSongsFilterEnteredAsTheArrangementPlaysWithInterpolation | #5459: with the main sync |
-| TheSongsFilterEnteredAsTheArrangementPlaysWithoutInterpolation | #5459: with the main sync |
-| AnAudioClipsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AnAudioClipsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| AKitsFilterEnteredDuringPlaybackWithInterpolation | #5459: with the main sync |
-| AKitsFilterEnteredDuringPlaybackWithoutInterpolation | #5459: with the main sync |
-| UndoInPadSelectionModeShowsTheSelectedPadsValue | #5459: with the main sync |
+| PlaybackPlaysALongPresssRampSmoothly | ported (`playback_spec`): "PlaybackPlaysALongPresssRampSmoothly" (#5459, with the main sync 2516a216c) |
+| AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack | ported (`playback_spec`): "AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack" (#5459, with the main sync 2516a216c) |
+| ASynthsFilterEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsFilterEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsFilterEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsFilterEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsCCEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AMidiClipsCCEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsPitchBendEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsPitchBendEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsPitchBendEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsPitchBendEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsTimbreEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsTimbreEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsTimbreEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsTimbreEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsPressureEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsPressureEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsPressureEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsPressureEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsPitchBendEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AMidiClipsPitchBendEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AMidiClipsPitchBendEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsTimbreEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AMidiClipsTimbreEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsTimbreEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AMidiClipsTimbreEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsPressureEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AMidiClipsPressureEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AMidiClipsPressureEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AMidiClipsPressureEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsPitchBendEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ACvClipsPitchBendEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsPitchBendEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ACvClipsPitchBendEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsTimbreEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ACvClipsTimbreEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsTimbreEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ACvClipsTimbreEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsPressureEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ACvClipsPressureEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ACvClipsPressureEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ACvClipsPressureEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsRouteEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsRouteEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsRouteEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsRouteEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitRowsRouteEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AKitRowsRouteEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitRowsRouteEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AKitRowsRouteEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsDepthRouteEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "ASynthsDepthRouteEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| ASynthsDepthRouteEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "ASynthsDepthRouteEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitRowsDepthRouteEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AKitRowsDepthRouteEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitRowsDepthRouteEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AKitRowsDepthRouteEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| TheSongsFilterEnteredAsTheArrangementPlaysWithInterpolation | ported (`entering_spec`): "TheSongsFilterEnteredAsTheArrangementPlaysWithInterpolation" (#5459, with the main sync 2516a216c) |
+| TheSongsFilterEnteredAsTheArrangementPlaysWithoutInterpolation | ported (`entering_spec`): "TheSongsFilterEnteredAsTheArrangementPlaysWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AnAudioClipsFilterEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AnAudioClipsFilterEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AnAudioClipsFilterEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AnAudioClipsFilterEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitsFilterEnteredDuringPlaybackWithInterpolation | ported (`entering_spec`): "AKitsFilterEnteredDuringPlaybackWithInterpolation" (#5459, with the main sync 2516a216c) |
+| AKitsFilterEnteredDuringPlaybackWithoutInterpolation | ported (`entering_spec`): "AKitsFilterEnteredDuringPlaybackWithoutInterpolation" (#5459, with the main sync 2516a216c) |
+| UndoInPadSelectionModeShowsTheSelectedPadsValue | ported (`automation_edits_spec`) and (`paging_undo_spec`): "UndoInPadSelectionModeShowsTheSelectedPadsValue" (#5459, with the main sync 2516a216c) |
