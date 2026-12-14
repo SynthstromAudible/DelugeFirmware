@@ -21,9 +21,11 @@
 // Gate preset-parse:
 //     a JSON synth preset reads into a kit row as an XML one does; a synth or kit preset that cannot be read (XML or
 //     JSON) fails to load with an error and deletes the instrument it began, whole -- freeing it from its allocation's
-//     start, not from an interior base
+//     start, not from an interior base; a synth preset or kit row whose build runs out of memory fails with
+//     INSUFFICIENT_RAM, no throw escaping (main #4996)
 
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
@@ -71,6 +73,51 @@ void expectFailure(std::string_view text, bool isJson, OutputType type, const ch
 	    StorageManager::parseInstrumentDocument(document, currentSong, nullptr, type, false, &instrument, &name, &dir);
 	document.release();
 	check(error != Error::NONE && instrument == nullptr, what);
+}
+
+/// An allocation that throws when it fails while a preset's synth or kit row is built: the voice pool's reserve in
+/// the Sound constructor, 384 bytes. Found by failing each size from 1 to 8192 in turn on a full preset: every other
+/// allocation, the read's own included, fails without a throw or is caught where it is made. A build that stops making
+/// it fails the legs on `consumed`.
+constexpr size_t kThrowingAllocation = 384;
+
+/// Loads @p text as a synth preset, or into a kit row with @p drum, with kThrowingAllocation armed to fail: memory runs
+/// out while the instrument or drum is built, where `operator new` throws. It must fail with INSUFFICIENT_RAM, return
+/// nothing and let no throw out (main #4996).
+void expectOutOfMemory(const std::string& text, bool drum, const char* what) {
+	deluge::storage::TreeDocument document;
+	check(document.open(std::span{reinterpret_cast<const uint8_t*>(text.data()), text.size()}, false, "sound", "synth")
+	          == Error::NONE,
+	      what);
+	deluge::memory::failNextAllocationOfSize(kThrowingAllocation);
+	Error error = Error::NONE;
+	bool returned = false;
+	try {
+		if (drum) {
+			SoundDrum* made = nullptr;
+			error = StorageManager::parseSynthDrumDocument(document, currentSong, nullptr, &made);
+			returned = made != nullptr;
+		}
+		else {
+			Instrument* made = nullptr;
+			std::string name = "OOM";
+			std::string dir = "SYNTHS";
+			error = StorageManager::parseInstrumentDocument(document, currentSong, nullptr, OutputType::SYNTH, false,
+			                                                &made, &name, &dir);
+			returned = made != nullptr;
+		}
+	} catch (deluge::exception) {
+		std::fprintf(io.err, "PRESET-PARSE the out-of-memory throw left the load: %s\n", what);
+		error = Error::UNSPECIFIED;
+	}
+	const bool consumed = !deluge::memory::allocationFailurePending();
+	if (!consumed) {
+		(void)deluge::memory::injectedAllocationFailure(kThrowingAllocation);
+	}
+	document.release();
+	std::fprintf(io.out, "PRESET-PARSE oom %s error=%d returned=%d consumed=%d\n", what, static_cast<int>(error),
+	             returned ? 1 : 0, consumed ? 1 : 0);
+	check(consumed && error == Error::INSUFFICIENT_RAM && !returned, what);
 }
 
 /// A song for the preset to be loaded into, as a preset is always loaded into one.
@@ -130,6 +177,12 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			          && base_value(0, *patched->docForParam(deluge::modulation::params::LOCAL_LPF_RESONANCE)) == 0,
 			      "an unstamped synth's resonance reads as its file says");
 		}
+	}
+	{
+		const std::string synth = R"(<?xml version="1.0" encoding="UTF-8"?><sound mode="subtractive">)"
+		                          R"(<defaultParams volume="0x40000000"/></sound>)";
+		expectOutOfMemory(synth, false, "a synth preset that runs out of memory");
+		expectOutOfMemory(synth, true, "a kit row preset that runs out of memory");
 	}
 	if (failures == 0) {
 		std::fprintf(io.out, "preset_parse: OK\n");

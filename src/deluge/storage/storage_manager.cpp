@@ -44,6 +44,7 @@
 #include "storage/tree_document.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/exceptions.h"
 #include "util/notify.h"
 
 #include "etl/string.h"
@@ -465,39 +466,46 @@ Instrument* StorageManager::createNewInstrument(OutputType newOutputType, ParamM
 		return nullptr;
 	}
 
-	Instrument* newInstrument;
+	Instrument* newInstrument = nullptr;
 
 	Error error;
 
-	// Synth
-	if (newOutputType == OutputType::SYNTH) {
-		if (paramManager) {
-			error = paramManager->setupWithPatching();
-			if (error != Error::NONE) {
+	// A constructor's own reserves (the arpeggiator's notes, the voice pool) throw when memory runs out: the
+	// instrument is not made, as when its own allocation fails (main #4996)
+	try {
+		// Synth
+		if (newOutputType == OutputType::SYNTH) {
+			if (paramManager) {
+				error = paramManager->setupWithPatching();
+				if (error != Error::NONE) {
 paramManagerSetupError:
-				delugeDealloc(instrumentMemory);
-				return nullptr;
+					delugeDealloc(instrumentMemory);
+					return nullptr;
+				}
+				Sound::initParams(paramManager);
 			}
-			Sound::initParams(paramManager);
+			newInstrument = new (instrumentMemory) SoundInstrument();
 		}
-		newInstrument = new (instrumentMemory) SoundInstrument();
-	}
 
-	else if (newOutputType == OutputType::MIDI_OUT) {
-		newInstrument = new (instrumentMemory) MIDIInstrument();
-	}
+		else if (newOutputType == OutputType::MIDI_OUT) {
+			newInstrument = new (instrumentMemory) MIDIInstrument();
+		}
 
-	// Kit
-	else {
-		if (paramManager) {
-			error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
-			if (error != Error::NONE) {
-				goto paramManagerSetupError;
+		// Kit
+		else {
+			if (paramManager) {
+				error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
+				if (error != Error::NONE) {
+					goto paramManagerSetupError;
+				}
+
+				deluge::model::initGlobalParams(paramManager);
 			}
-
-			deluge::model::initGlobalParams(paramManager);
+			newInstrument = new (instrumentMemory) Kit();
 		}
-		newInstrument = new (instrumentMemory) Kit();
+	} catch (deluge::exception) {
+		delugeDealloc(instrumentMemory);
+		return nullptr;
 	}
 
 	return newInstrument;
@@ -543,12 +551,18 @@ Drum* StorageManager::createNewDrum(DrumType drumType) {
 	}
 
 	Drum* newDrum = nullptr;
-	if (drumType == DrumType::SOUND)
-		newDrum = new (drumMemory) SoundDrum();
-	else if (drumType == DrumType::MIDI)
-		newDrum = new (drumMemory) MIDIDrum();
-	else if (drumType == DrumType::GATE)
-		newDrum = new (drumMemory) GateDrum();
+	// A constructor's own reserves throw when memory runs out: the drum is not made (main #4996)
+	try {
+		if (drumType == DrumType::SOUND)
+			newDrum = new (drumMemory) SoundDrum();
+		else if (drumType == DrumType::MIDI)
+			newDrum = new (drumMemory) MIDIDrum();
+		else if (drumType == DrumType::GATE)
+			newDrum = new (drumMemory) GateDrum();
+	} catch (deluge::exception) {
+		deluge::memory::dealloc(drumMemory);
+		return nullptr;
+	}
 
 	return newDrum;
 }
