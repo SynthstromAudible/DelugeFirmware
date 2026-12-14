@@ -13,6 +13,7 @@
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_view.h"
@@ -2032,4 +2033,36 @@ TEST(InstrumentInputTests, TheSaveButtonLeavesAClipTheGridIsEntering) {
 	CHECK(view.activeModControllableModelStack.getTimelineCounterAllowNull() == world.synth_clip
 	      || view.activeModControllableModelStack.getTimelineCounterAllowNull() == currentSong);
 	sessionView.modEncoderAction(0, -1);
+}
+
+namespace {
+// The song's menu, opened with select from a view with no current clip, as once the clip last entered is deleted. A
+// kit's menu is the kit's or its drum's by AFFECT ENTIRE, which the menu asked the current clip about, though it has no
+// clip (SoundEditor::shouldEditKitAffectEntire()).
+void checkTheSongsMenuOpensWithNoClipEntered(RootUI& select_in) {
+	Instruments world;
+	world.song->setCurrentClip(nullptr);
+	deluge::gui::setRootUILowLevel(&select_in);
+	struct Leave {
+		~Leave() {
+			soundEditor.currentSound = nullptr;
+			soundEditor.currentModControllable = nullptr;
+			soundEditor.currentParamManager = nullptr;
+			firmware_host::showNoUI();
+		}
+	} leave;
+	Buttons::buttonAction(deluge::hid::button::SELECT_ENC, true, false);
+	Buttons::buttonAction(deluge::hid::button::SELECT_ENC, false, false);
+
+	CHECK(getCurrentUI() == &soundEditor);
+	POINTERS_EQUAL(&world.song->globalEffectable, soundEditor.currentModControllable);
+}
+} // namespace
+
+TEST(InstrumentInputTests, TheSongsMenuOpensInTheSongViewWithNoClipEntered) {
+	checkTheSongsMenuOpensWithNoClipEntered(sessionView);
+}
+
+TEST(InstrumentInputTests, TheSongsMenuOpensInTheArrangerWithNoClipEntered) {
+	checkTheSongsMenuOpensWithNoClipEntered(arrangerView);
 }
