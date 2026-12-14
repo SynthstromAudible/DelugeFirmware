@@ -29,6 +29,7 @@
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/param_address_for.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "util/exceptions.h"
 
 #include "model/model_stack.h"
@@ -162,6 +163,7 @@ Error Action::revert_refusal(Song& song) const {
 
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
 	Error error = Error::NONE;
 	// Records freeing what others need (a route's slot) go first, the rest after, each pass in the list's order. Which
 	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.

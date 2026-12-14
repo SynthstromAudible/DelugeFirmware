@@ -18,6 +18,7 @@
 #include "model/output.h"
 #include "model/project_bridge/param_held.h"
 #include "model/topology/topology_generation.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -406,6 +407,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 
 // Most classes inheriting from Output actually override this with their own version...
 Error Output::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	char const* tagName;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {

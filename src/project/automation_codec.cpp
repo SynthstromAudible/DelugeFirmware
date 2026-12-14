@@ -1,6 +1,7 @@
 #include "project/automation_codec.h"
 
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "serialization/tree.h"
 
 #include <bit>
@@ -169,6 +170,7 @@ std::expected<LayeredString, LayeredStringError> decode_layered_string(std::stri
 }
 
 std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view text, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	if (text.empty()) {
 		return std::unexpected(AutomationError::NoValue);
 	}
@@ -222,6 +224,7 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 }
 
 std::expected<DocAutoParam, AutomationError> decode_automation(const serialization::Value& leaf, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	const std::string* text = serialization::text_of(&leaf);
 	if (text == nullptr) {
 		return std::unexpected(AutomationError::NoValue);
@@ -268,6 +271,7 @@ std::optional<int64_t> int64_of(const serialization::Value& node) {
 } // namespace
 
 std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serialization::Value& map, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	if (!map.isMap()) {
 		return std::unexpected(AutomationError::NoValue);
 	}

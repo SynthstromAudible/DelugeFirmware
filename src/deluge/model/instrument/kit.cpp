@@ -68,6 +68,7 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/topology.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -417,6 +418,7 @@ void Kit::writeDrumToFile(Serializer& writer, Drum* thisDrum, ParamManager* para
 }
 
 Error Kit::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;

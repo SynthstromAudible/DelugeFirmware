@@ -28,6 +28,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/playback_handler.h"
+#include "project/lane_write_scope.h"
 #include "project/param_edit.h"
 #include "util/spsc_ring.h"
 #include <algorithm>
@@ -129,6 +130,8 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 
 // [audio], or [task] with the render excluded: then the interaction tier is the only consumer while it runs.
 void applyRecordEvents(::Song& song) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::RecordingCommit}; // the take's values landing
 	RecordEvent event;
 	for (std::size_t n = 0; n < kRecordEventCapacity && g_recordEvents.try_pop(event); n++) {
 		if (event.song != &song) {
@@ -157,6 +160,7 @@ void applyRecordEvents(::Song& song) {
 }
 
 void applyRecordQueue() {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	if (currentSong != nullptr) {
 		AudioExcludedSection section;
 		applyRecordEvents(*currentSong);
@@ -165,6 +169,7 @@ void applyRecordQueue() {
 }
 
 void commitRecording(::Song& song) {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// A take's arrangement instances: what the render made since the last commit, into the store
 	channel::commit_instance_copies(song);
 	// An arrangement take's repeats first: each of its lanes, or its working copy, holds every repeat counted
@@ -186,6 +191,7 @@ void commitRecording(::Song& song) {
 }
 
 void commitBeforeJob(::Song& song) {
+	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// A take's instances: copies armed while recording, ended once it stops (the commit below releases them)
 	channel::arm_or_end_instance_copies(song);
 	const bool recording = playbackHandler.recording != RecordingMode::OFF;

@@ -23,6 +23,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 #include "serialization/tree.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
@@ -79,6 +80,7 @@ bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAut
 
 void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos,
                 Error* failure) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::instruments::classic::DecodedCables decoded = deluge::instruments::classic::decode_cable_set(
 	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
 		    return containsSomething(leaf, readAutomationUpToPos);

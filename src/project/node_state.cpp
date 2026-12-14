@@ -13,7 +13,4 @@ NodeStateId next_node_state() noexcept {
 	return NodeStateId{id};
 }
 
-void note_lane_write() noexcept {
-}
-
 } // namespace deluge::project

@@ -23,6 +23,7 @@
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
+#include "project/lane_write_scope.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -2358,6 +2359,7 @@ bool Sound::hasFilters() {
 
 void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
                                int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	// Read the sound param block DOM-first into both the patched and unpatched DOM stores (initParams wrote each
 	// default straight into them via docForParam), then set the automated bits from it: the DOM holds
 	// the authoritative base, not just the nodes. <patchCables> is the Deluge
@@ -2405,6 +2407,7 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 // separate from Clips and won't store any arp stuff
 Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* modelStack,
                           int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	// The sound's settings are the Deluge instrument's: decoded from the element, onto the state this sound starts
 	// from, and applied once the reader below has read the params, the effects and the rest.
 	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();

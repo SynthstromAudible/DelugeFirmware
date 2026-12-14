@@ -23,6 +23,7 @@
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/engine_params.h"
 #include "model/preset_rebase.h"
+#include "project/lane_write_scope.h"
 
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
@@ -482,6 +483,7 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 }
 
 DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	// Reuse the engine's leaf parser (hex blob, node reading, back-compat) on a throwaway AutoParam, reading the
 	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile writes the base
 	// and the nodes into `result`.

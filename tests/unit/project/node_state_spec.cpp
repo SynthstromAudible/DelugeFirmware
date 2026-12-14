@@ -58,6 +58,26 @@ describe node_state_spec_body("a lane's node-state id", ${
 		expect(lane.node_state()).to_equal(before);
 	});
 
+	it("keeps the id when a lane with no nodes takes a new base", _ {
+		DocAutoParam lane;
+		deluge::project::set_base(lane, 0, 1000);
+		expect(lane.node_state()).to_equal(NodeStateId{});
+	});
+
+	it("keeps the id when a lane with no nodes changes reference", _ {
+		DocAutoParam lane;
+		lane.clip_offset = 500;
+		deluge::project::set_absolute_nodes(lane, 0, true);
+		expect(lane.node_state()).to_equal(NodeStateId{});
+	});
+
+	it("keeps the id when an empty lane takes an empty lane's values", _ {
+		DocAutoParam lane;
+		const DocAutoParam empty;
+		deluge::project::assign_values(lane, 0, empty, 0);
+		expect(lane.node_state()).to_equal(NodeStateId{});
+	});
+
 	it("saves the same text whatever the id", _ {
 		const DocAutoParam a = lane_with_node_at(12);
 		const DocAutoParam b = lane_with_node_at(12);

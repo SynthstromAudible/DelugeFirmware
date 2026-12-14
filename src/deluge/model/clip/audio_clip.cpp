@@ -29,6 +29,7 @@
 #include "model/sample/clip_increment.h"
 #include "modulation/params/staged_repeat.h"
 #include "project/doc_audio_clip.h"
+#include "project/lane_write_scope.h"
 // The one `gui/` include this file still needs after the scan/navigator moved down to
 // `model/sample/`: `AudioClip::renderAsSingleRow` below really does call
 // `waveformRenderer.renderAsSingleRow`, which writes into an `RGB*` and so stayed on the `gui/`
@@ -1377,6 +1378,7 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 }
 
 Error AudioClip::readFromFile(Deserializer& reader, Song* song) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	Error error;
 

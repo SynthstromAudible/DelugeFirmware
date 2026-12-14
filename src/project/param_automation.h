@@ -108,7 +108,7 @@ constexpr void set_clip_value(DocAutoParam& lane, int32_t baseline, int64_t valu
 constexpr void set_base(DocAutoParam& lane, int32_t baseline, int64_t value) {
 	if (!lane.absolute_nodes) {
 		const int64_t shift = add_saturating(value, -clip_value(baseline, lane));
-		if (shift != 0) {
+		if (shift != 0 && !lane.nodes().empty()) {
 			for (RelativeParamNode& node : lane.write_nodes()) {
 				node.set_offset(add_saturating(node.offset(), -shift));
 			}
@@ -126,6 +126,9 @@ constexpr void set_absolute_nodes(DocAutoParam& lane, int32_t baseline, bool abs
 	const int64_t old_reference = node_reference(baseline, lane);
 	lane.absolute_nodes = absolute;
 	const int64_t shift = add_saturating(old_reference, -node_reference(baseline, lane));
+	if (shift == 0 || lane.nodes().empty()) {
+		return; // no node moves: the lane's nodes, and their id, stay as they are
+	}
 	for (RelativeParamNode& node : lane.write_nodes()) {
 		node.set_offset(add_saturating(node.offset(), shift));
 	}
@@ -145,6 +148,9 @@ inline void assign_values(DocAutoParam& dest, int32_t dest_baseline, const DocAu
 	set_clip_value(dest, dest_baseline, clip_value(src_baseline, src));
 	// What turns a source offset into one of dest's: the two references' difference
 	const int64_t shift = add_saturating(node_reference(src_baseline, src), -node_reference(dest_baseline, dest));
+	if (src.nodes().empty() && dest.nodes().empty()) {
+		return; // no nodes either side: dest's nodes, and their id, stay as they are
+	}
 	ParamNodeVector& nodes = dest.write_nodes();
 	nodes.clear();
 	for (const RelativeParamNode& node : src.nodes()) {

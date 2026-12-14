@@ -19,6 +19,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -293,7 +294,9 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 // Beware. As this will do no notifying, the caller must ensure that any required notification is done.
 // I.e. a ParamSet must be notified if automation is deleted.
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
-	doc.write_nodes().clear();
+	if (!doc.nodes().empty()) {
+		doc.write_nodes().clear();
+	}
 }
 
 void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length) {
@@ -381,6 +384,7 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 // Or, to make things easier, you should just call the ParamSet instead, if possible.
 Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
                               int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	// Each read first deletes any automation the lane holds, because sometimes, due to that annoying support I have
 	// to do for late-2016 files, we'll be overwriting a cloned ParamManager, which might have had automation.
@@ -590,6 +594,8 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 }
 
 void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Undo}; // an undo record swapping its state in
 	deluge::automation::swap_state(lane, state);
 }
 

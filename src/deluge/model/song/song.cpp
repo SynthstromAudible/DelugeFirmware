@@ -107,6 +107,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
@@ -1625,6 +1626,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 } // namespace
 
 Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	D_PRINTLN("DEBUG: readFromFile");
 	// Outputs added while the file is read are adopted once ids are known (assignMissingIds), not as they are added.
 	struct ReadingFromFile {

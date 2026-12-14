@@ -17,6 +17,7 @@
 
 #include "modulation/automation/working_copies.h"
 #include "model/channel/instance_copy.h"
+#include "project/lane_write_scope.h"
 
 #include "model/channel/working_copy_table.h"
 
@@ -226,6 +227,7 @@ void WorkingCopies::count(ParamCollection& collection, int32_t delta) {
 }
 
 WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold hold) {
+	const deluge::project::LaneWriteScope lane_scope{deluge::project::LaneWrite::Fresh}; // a copy being built
 	ParamCollection& collection = *lane.collection;
 	if (WorkingCopy existing = find_working_copy(collection, lane.param_id); existing.copy != nullptr) {
 		if (hold == Hold::TAKE) {

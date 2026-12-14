@@ -24,6 +24,7 @@
 #include "modulation/params/tick_interpolation.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
+#include "project/lane_write_scope.h"
 #include <algorithm>
 
 namespace deluge::players {
@@ -73,13 +74,17 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	// loses it here
 	if (step.at_node && !plays_published) {
 		project::DocAutoParam* repaired = copy != nullptr ? copy : collection.findDocParamForKey(key);
-		if (repaired != nullptr) {
-			auto& nodes = repaired->write_nodes();
-			if (!nodes.empty() && nodes[std::ssize(nodes) - 1].pos >= where.length) {
+		if (repaired != nullptr && !repaired->nodes().empty()
+		    && repaired->nodes()[std::ssize(repaired->nodes()) - 1].pos >= where.length) {
+			{
+				// A copy is the take's; a model lane's lost node is a change no undo step holds
+				const project::LaneWriteScope scope{copy != nullptr ? project::LaneWrite::RecordingCommit
+				                                                    : project::LaneWrite::Unrecorded};
+				auto& nodes = repaired->write_nodes();
 				nodes.erase(nodes.begin() + (std::ssize(nodes) - 1));
-				if (copy != nullptr) {
-					modulation::noteWorkingCopyWritten(*copy);
-				}
+			}
+			if (copy != nullptr) {
+				modulation::noteWorkingCopyWritten(*copy);
 			}
 		}
 	}

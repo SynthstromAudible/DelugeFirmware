@@ -76,6 +76,7 @@
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/schema/values_schema.h"
 #include "serialization/release_version.h"
@@ -2851,6 +2852,7 @@ void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
 }
 
 Error InstrumentClip::readFromFile(Deserializer& reader, Song* song) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	Error error;
 
@@ -3339,6 +3341,7 @@ doReadBendRange:
 }
 
 Error InstrumentClip::readMIDIParamsFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	char const* tagName;
 

@@ -12,7 +12,7 @@ enum class NodeStateId : uint32_t {};
 /// @return An id no lane has held: a process-wide counter, never 0, never reused. Safe from any context.
 [[nodiscard]] NodeStateId next_node_state() noexcept;
 
-/// @brief Reports one write of a lane's nodes to the write-path check (lane_write_scope.h).
+/// @brief Reports one write of a lane's nodes to the write-path check (defined in lane_write_scope.cpp).
 void note_lane_write() noexcept;
 
 } // namespace deluge::project
