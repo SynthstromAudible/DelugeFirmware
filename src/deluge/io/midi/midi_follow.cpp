@@ -206,6 +206,14 @@ void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
 	if (cc < 0 || cc > kMaxMIDIValue) {
 		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
 	}
+	// The param the CC moves now loses it: one param per CC, so a CC's feedback reports only the param it moves
+	if (const std::optional<ParamTarget> displaced = ccToSoundTarget[cc]; displaced && *displaced != target) {
+		uint8_t& its = displaced->space == deluge::project::ParamSpace::ARP ? soundArpParamToCC[displaced->id.value]
+		                                                                    : soundParamToCC[displaced->id.value];
+		if (its == cc) {
+			its = MIDI_CC_NONE;
+		}
+	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		soundArpParamToCC[target.id.value] = cc;
 	}
@@ -218,6 +226,15 @@ void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
 void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
 	if (cc < 0 || cc > kMaxMIDIValue) {
 		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
+	}
+	// As mapSound: the param the CC moves now loses it
+	if (const std::optional<ParamTarget> displaced = ccToGlobalTarget[cc]; displaced && *displaced != target) {
+		uint8_t& its = displaced->space == deluge::project::ParamSpace::ARP
+		                   ? globalArpParamToCC[displaced->id.value]
+		                   : globalParamToCC[*deluge::host::chains::find_runtime_index(displaced->id)];
+		if (its == cc) {
+			its = MIDI_CC_NONE;
+		}
 	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		globalArpParamToCC[target.id.value] = cc;

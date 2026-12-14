@@ -347,6 +347,52 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		midiFollow.resetToDefaults();
 	});
 
+	it("a CC two params name moves the last and reports only it", _ {
+		FollowWorld follow;
+		constexpr uint8_t kShared = 20;
+		const auto read = [](const char* xml) {
+			std::optional<storage::Value> tree = parseDocument(xml, storage::DocumentFormat::XML);
+			if (tree) {
+				storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
+				(void)openTreeFile(reader, "defaults");
+				midiFollow.parseDefaults(reader);
+			}
+		};
+		read("<defaults><cc_mappings><lpfFrequency>20</lpfFrequency></cc_mappings></defaults>");
+		const project::ParamTarget lpf_sound = midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{});
+		const project::ParamTarget lpf_global = midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{});
+		read("<defaults><cc_mappings><hpfFrequency>20</hpfFrequency></cc_mappings></defaults>");
+		const project::ParamTarget hpf_sound = midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{});
+		const project::ParamTarget hpf_global = midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{});
+		read("<defaults><cc_mappings><lpfFrequency>20</lpfFrequency><hpfFrequency>20</hpfFrequency></cc_mappings>"
+		     "</defaults>");
+		expect(midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_sound, "the CC's sound param");
+		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf_sound)).to_equal(std::optional<uint8_t>{}, "the sound LPF's CC");
+		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, hpf_sound)).to_equal(std::optional<uint8_t>{kShared}, "the sound HPF's CC");
+		expect(midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_global, "the CC's global param");
+		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, lpf_global)).to_equal(std::optional<uint8_t>{}, "the global LPF's CC");
+		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, hpf_global)).to_equal(std::optional<uint8_t>{kShared}, "the global HPF's CC");
+		midiFollow.resetToDefaults();
+	});
+
+	it("one param on two CCs reports the last-written CC, and both CCs move it", _ {
+		FollowWorld follow;
+		std::optional<storage::Value> tree = parseDocument(
+		    "<defaults><cc_mappings><lpfFrequency>20</lpfFrequency><lpfFrequency>21</lpfFrequency></cc_mappings>"
+		    "</defaults>",
+		    storage::DocumentFormat::XML);
+		expect(tree.has_value()).to_equal(true, "the parsed follow file");
+		if (tree) {
+			storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
+			expect(openTreeFile(reader, "defaults")).to_equal(Error::NONE);
+			midiFollow.parseDefaults(reader);
+			const project::ParamTarget lpf = midiFollow.ccToSoundTarget[21].value_or(project::ParamTarget{});
+			expect(midiFollow.ccToSoundTarget[20].value_or(project::ParamTarget{})).to_equal(lpf, "CC 20's param");
+			expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf)).to_equal(std::optional<uint8_t>{21}, "the LPF's CC");
+		}
+		midiFollow.resetToDefaults();
+	});
+
 	it("moves the param a synth's CC names, in one undo step, and marks no instrument edited", _ {
 		FollowWorld follow;
 		Songs s;
