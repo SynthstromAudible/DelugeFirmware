@@ -9,8 +9,9 @@
 #include <vector>
 
 // The vactrol lowpass gate (dsp/filter/lpg_kernel.h): a lowpass of the right shape, the knob mappings, the cell's
-// dynamics, the combo knob, and the output loops (the same to the bit as the stages and the VCA one after the other,
-// stereo as mono per channel, no wraparound at full scale). Its mappings are tuned by ear, so the checks are loose.
+// dynamics and steepness, the VCA knob, the ring-out, and the output loops (the same to the bit as the stages and the
+// VCA one after the other, stereo as mono per channel, no wraparound at full scale). Its mappings are tuned by ear, so
+// the checks are loose.
 
 namespace {
 
@@ -100,8 +101,12 @@ describe lpg(
 		        const kernel::Speed slow = kernel::Speed::fromKnob(kernel::kOne);
 		        expect(samplesToReach(0.f, 0.9f, 1.f, fast)).to_equal(128); // within one render
 		        expect(samplesToReach(0.f, 0.9f, 1.f, slow)).to_be_less_than(1000);
-		        expect(samplesToReach(1.f, 0.001f, 0.f, fast)).to_be_less_than(2205); // 50 ms
+		        // dark (-60 dB) in a few tenths of a second at the fast end, a few seconds at the slow end
+		        expect(samplesToReach(1.f, 0.001f, 0.f, fast)).to_be_between(4410, 22050);
 		        expect(samplesToReach(1.f, 0.001f, 0.f, slow)).to_be_between(44100, 4 * 44100);
+		        // the slow time constant: 50 ms to 500 ms
+		        expect(1.f / (fast.slowDecay * 44100.f)).to_be_between(0.048f, 0.052f);
+		        expect(1.f / (slow.slowDecay * 44100.f)).to_be_between(0.48f, 0.52f);
 		        // a quick drop then a long tail: the second 20 dB takes longer than the first
 		        expect(samplesToReach(0.1f, 0.01f, 0.f, slow)).to_be_greater_than(samplesToReach(1.f, 0.1f, 0.f, slow));
 		        // a steady light: the cell settles on it exactly
@@ -113,7 +118,31 @@ describe lpg(
 	        });
 
 	    it(
-	        "hands the level to the cell and opens the filter across the combo knob, smoothly and never fully", _ {
+	        "closes the cutoff more steeply as the cell dims at the fast end than the slow", _ {
+		        const kernel::Speed fast = kernel::Speed::fromKnob(0);
+		        const kernel::Speed slow = kernel::Speed::fromKnob(kernel::kOne);
+		        expect(fast.steepness).to_equal(0.9f);
+		        expect(slow.steepness).to_be_between(0.099f, 0.101f);
+		        const float knob = paramForHz(2000.);
+		        // fully lit: the knob's cutoff either way
+		        expect(kernel::coefficientForCell(1.f, knob, fast.steepness))
+		            .to_equal(kernel::coefficientForCell(1.f, knob, slow.steepness));
+		        // dim: darker at the fast end, and darker than lit either way
+		        expect(kernel::coefficientForCell(0.2f, knob, fast.steepness))
+		            .to_be_less_than(kernel::coefficientForCell(0.2f, knob, slow.steepness));
+		        expect(kernel::coefficientForCell(0.2f, knob, slow.steepness))
+		            .to_be_less_than(kernel::coefficientForCell(1.f, knob, slow.steepness));
+		        // falling smoothly across the knob
+		        float last = fast.steepness;
+		        for (int step = 1; step <= 50; step++) {
+			        const float now = kernel::Speed::fromKnob(q31(step / 50.)).steepness;
+			        expect(now <= last && last - now < 0.017f).to_be_true();
+			        last = now;
+		        }
+	        });
+
+	    it(
+	        "hands the level to the cell across the VCA knob, smoothly and all of it at the top", _ {
 		        const kernel::Mode bottom = kernel::Mode::fromKnob(0);
 		        const kernel::Mode top = kernel::Mode::fromKnob(kernel::kOne);
 		        for (float cell : {0.f, 0.3f, 1.f, 4.f}) {
@@ -121,21 +150,62 @@ describe lpg(
 				        expect(kernel::levelForCell(cell, vca, bottom)).to_equal(vca); // filter only: the plain VCA
 			        }
 		        }
-		        expect(top.levelMix).to_be_between(0.85f, 0.95f);
-		        expect(top.openness).to_be_between(0.4f, 0.6f);
+		        expect(bottom.drivesLevel).to_be_false();
+		        expect(top.levelMix).to_be_between(0.999f, 1.f);
+		        // a full gate: the cell's level whatever the light
+		        for (q31_t vca : {0, 1 << 28}) {
+			        expect(kernel::levelForCell(0.5f, vca, top)).to_be_between((1 << 27) - 256, (1 << 27) + 256);
+		        }
 		        kernel::Mode last = bottom;
 		        for (int step = 1; step <= 50; step++) {
 			        const kernel::Mode mode = kernel::Mode::fromKnob(q31(step / 50.));
-			        expect(mode.levelMix > last.levelMix && mode.levelMix - last.levelMix < 0.03f).to_be_true();
-			        expect(mode.openness > last.openness && mode.openness - last.openness < 0.03f).to_be_true();
+			        expect(mode.drivesLevel).to_be_true();
+			        expect(mode.levelMix > last.levelMix && mode.levelMix - last.levelMix < 0.041f).to_be_true();
 			        last = mode;
 		        }
-		        // a dim cell is darker than a lit one, and still filtered at the top of the knob
-		        const float knob = paramForHz(2000.);
-		        expect(kernel::coefficientForCell(0.1f, knob, bottom))
-		            .to_be_less_than(kernel::coefficientForCell(1.f, knob, bottom));
-		        expect(kernel::coefficientForCell(0.01f, knob, top))
-		            .to_be_less_than(kernel::kOne - (kernel::kOne >> 3));
+	        });
+
+	    it(
+	        "rings out after envelope 1 only while it sets the level, until it's dark or cut short", _ {
+		        auto gate = [](q31_t speed, q31_t vca) {
+			        deluge::dsp::filter::LpgFilter filter;
+			        filter.resetFilter();
+			        filter.setConfig(2000000, speed >> 2, FilterMode::LPG, vca, 1 << 27);
+			        return filter;
+		        };
+		        // lit, then the light goes out (envelope 1 has ended): count the renders it rings for
+		        auto ringFor = [](deluge::dsp::filter::LpgFilter& filter) {
+			        for (int i = 0; i < 100; i++) {
+				        filter.control(1 << 28, 128, true);
+			        }
+			        int renders = 0;
+			        while (filter.keepRinging(filter.control(0, 128, true)) && renders < 10000) {
+				        renders++;
+			        }
+			        return renders;
+		        };
+		        auto filterOnly = gate(kernel::kOne, 0);
+		        expect(ringFor(filterOnly)).to_equal(0);
+		        auto fast = gate(0, kernel::kOne);
+		        auto slow = gate(kernel::kOne, kernel::kOne);
+		        const int fastRenders = ringFor(fast);
+		        const int slowRenders = ringFor(slow);
+		        expect(fastRenders).to_be_greater_than(0);
+		        expect(slowRenders).to_be_greater_than(fastRenders);
+		        expect(slowRenders * 128).to_be_less_than(6 * 44100); // ends: a few seconds at most
+		        // cut short (culled, stolen): no tail, until a new note
+		        auto cut = gate(kernel::kOne, kernel::kOne);
+		        for (int i = 0; i < 100; i++) {
+			        cut.control(1 << 28, 128, true);
+		        }
+		        expect(cut.keepRinging(cut.control(0, 128, true))).to_be_true();
+		        expect(cut.ringingOut()).to_be_true(); // a live voice to the voice limits
+		        cut.cutTail();
+		        expect(cut.ringingOut()).to_be_false(); // fading out: the limits look past it
+		        expect(cut.keepRinging(cut.control(0, 128, true))).to_be_false();
+		        cut.allowTail();
+		        expect(cut.ringingOut()).to_be_false(); // a new note isn't a tail until its envelope ends
+		        expect(cut.keepRinging(cut.control(0, 128, true))).to_be_true();
 	        });
 
 	    it(

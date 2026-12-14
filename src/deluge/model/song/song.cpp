@@ -2396,6 +2396,14 @@ skipInstance:
 	sortOutWhichClipsAreActiveWithoutSendingPGMs(modelStack, playbackWillStartInArrangerAtPos);
 	AudioEngine::logAction("aaa5.2");
 
+	// Loading adds note rows one at a time, so each clip's row array ends up with spare rows that can push it into
+	// the next allocator size class (8 kit rows in a 4 KB block). Give the spare back now all the rows are in.
+	for (Clip* clip : AllClips::everywhere(this)) {
+		if (clip->type == ClipType::INSTRUMENT) {
+			static_cast<InstrumentClip*>(clip)->noteRows.shrinkAllocationToFit();
+		}
+	}
+
 	AudioEngine::routineWithClusterLoading();
 
 	return Error::NONE;

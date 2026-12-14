@@ -413,6 +413,12 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 			lastSelectedParamID = clip->lastSelectedParamID;
 			lastSelectedPatchSource = clip->lastSelectedPatchSource;
 		}
+		// A CV clip's parameter is named without its mod controllable, which isn't audio. The song's, a synth's, a
+		// kit's and an audio clip's are.
+		ModControllableAudio* mod_controllable =
+		    (!getOnArrangerView() && outputType == OutputType::CV)
+		        ? nullptr
+		        : static_cast<ModControllableAudio*>(view.activeModControllableModelStack.modControllable);
 		if (lastSelectedParamKind == params::Kind::PATCH_CABLE) {
 			PatchSource source2 = PatchSource::NONE;
 			ParamDescriptor paramDescriptor;
@@ -435,13 +441,10 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 				parameterName.append(display->haveOLED() ? " -> " : " - ");
 			}
 
-			parameterName.append(params::getPatchedParamShortName(
-			    lastSelectedParamID, (ModControllableAudio*)view.activeModControllableModelStack.modControllable));
+			parameterName.append(params::getPatchedParamShortName(lastSelectedParamID, mod_controllable));
 		}
 		else {
-			parameterName.append(
-			    getParamDisplayName(lastSelectedParamKind, lastSelectedParamID,
-			                        (ModControllableAudio*)view.activeModControllableModelStack.modControllable));
+			parameterName.append(getParamDisplayName(lastSelectedParamKind, lastSelectedParamID, mod_controllable));
 		}
 	}
 	else {
@@ -504,6 +507,12 @@ void AutomationEditorLayoutModControllable::automationEditPadAction(ModelStackWi
                                                                     Clip* clip, int32_t xDisplay, int32_t yDisplay,
                                                                     int32_t velocity, int32_t effectiveLength,
                                                                     int32_t xScroll, int32_t xZoom) {
+	// a pad past the end has no step: pressing it, or releasing it once pressed there, changes nothing
+	bool past_end = getPosFromSquare(xDisplay, xScroll, xZoom) >= effectiveLength;
+	if (velocity != 0 && past_end) {
+		return;
+	}
+
 	// If button down
 	if (velocity) {
 		// If this is a automation-length-edit press...
@@ -593,6 +602,10 @@ singlePadPressAction:
 
 			instrumentClipView.checkIfAllEditPadPressesEnded();
 		}
+		// or if its press was ignored, past the end
+		else if (past_end) {
+			return;
+		}
 
 		// outside pad selection mode, exit multi pad press once you've let go of the first pad in the
 		// long press
@@ -608,6 +621,10 @@ singlePadPressAction:
 
 			getLeftPadSelectedX() = xDisplay;
 			getRightPadSelectedX() = kNoSelection;
+
+			// show the pad as one selected alone is shown: at its square's middle, not its edge
+			updateAutomationModPosition(modelStackWithParam,
+			                            getMiddlePosFromSquare(xDisplay, effectiveLength, xScroll, xZoom));
 
 			uiNeedsRendering(getAutomationView());
 		}
@@ -696,6 +713,12 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 
 		int32_t xScroll = currentSong->xScroll[getNavSysId()];
 		int32_t xZoom = currentSong->xZoom[getNavSysId()];
+
+		// A pad past the clip's end has no step to write, e.g. the right of two selected once the clip has been
+		// shortened past it: the clip's last step isn't its.
+		if (getPosFromSquare(xDisplay, xScroll, xZoom) >= effectiveLength) {
+			return false;
+		}
 
 		// for the second pad pressed in a long press, the square start position is set to the very last
 		// nodes position
@@ -1339,6 +1362,66 @@ void AutomationEditorLayoutModControllable::renderAutomationDisplayForMultiPadPr
 
 		// update position of mod controllable stack
 		updateAutomationModPosition(modelStackWithParam, squareStart, false, false);
+	}
+}
+
+// after a turn of the horizontal encoder, which can scroll, zoom or change the length: the multi pad press selection
+// exited for the turn is selected again, unless the turn moved its pads' steps or left the right pad past the end. In
+// pad selection mode, the pad left selected is shown (going back to the first pad if it's past the end) whenever the
+// selection or its step changed
+void AutomationEditorLayoutModControllable::updatePadSelectionAfterHorizontalTurn(
+    ModelStackWithAutoParam* modelStackWithParam, int32_t effectiveLength, int32_t rightPadWasSelectedX,
+    bool stepsMoved) {
+	int32_t x_scroll = currentSong->xScroll[getNavSysId()];
+	auto x_zoom = static_cast<int32_t>(currentSong->xZoom[getNavSysId()]);
+
+	if (rightPadWasSelectedX != kNoSelection && !stepsMoved
+	    && getPosFromSquare(rightPadWasSelectedX, x_scroll, x_zoom) < effectiveLength) {
+		getMultiPadPressSelected() = true;
+		getRightPadSelectedX() = rightPadWasSelectedX;
+		return;
+	}
+
+	if (!getPadSelectionOn()) {
+		return;
+	}
+
+	bool left_pad_past_end = getPosFromSquare(getLeftPadSelectedX(), x_scroll, x_zoom) >= effectiveLength;
+	if (left_pad_past_end) {
+		getLeftPadSelectedX() = 0;
+	}
+
+	if (stepsMoved || rightPadWasSelectedX != kNoSelection || left_pad_past_end) {
+		updateAutomationModPosition(modelStackWithParam,
+		                            getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, x_scroll, x_zoom));
+		uiNeedsRendering(getAutomationView());
+	}
+}
+
+// after a shift of the shown parameter's automation, which leaves the grid's steps where they are: a multi pad press
+// selection stays selected, as through a turn that scrolls nothing, and in pad selection mode the selection shows, and
+// the sound auditions, the values shifted under it
+void AutomationEditorLayoutModControllable::updatePadSelectionAfterShift(ModelStackWithAutoParam* modelStackWithParam,
+                                                                         Clip* clip, int32_t effectiveLength,
+                                                                         int32_t rightPadWasSelectedX) {
+	if (rightPadWasSelectedX != kNoSelection) {
+		getMultiPadPressSelected() = true;
+		getRightPadSelectedX() = rightPadWasSelectedX;
+	}
+
+	if (!getPadSelectionOn()) {
+		return;
+	}
+
+	int32_t x_scroll = currentSong->xScroll[getNavSysId()];
+	auto x_zoom = static_cast<int32_t>(currentSong->xZoom[getNavSysId()]);
+
+	if (getMultiPadPressSelected()) {
+		renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, x_scroll, x_zoom);
+	}
+	else if (getLeftPadSelectedX() != kNoSelection) {
+		updateAutomationModPosition(modelStackWithParam,
+		                            getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, x_scroll, x_zoom));
 	}
 }
 

@@ -2,6 +2,7 @@
 // pitchBendReceived() to the parameter is the firmware's: the dispatch, each instrument's way of passing the message
 // on (SoundInstrument, Kit and its SoundDrums, AudioOutput), the learned-knob handlers and MIDI Follow.
 #include "CppUTest/TestHarness.h"
+#include "automation_editor.h"
 #include "firmware_host.h"
 #include "gui/menu_item/horizontal_menu.h"
 #include "gui/menu_item/patch_cable_strength/fixed.h"
@@ -13,9 +14,15 @@
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
+#include "hid/buttons.h"
 #include "instruments.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
+#include <array>
+#include <limits>
+#include <string>
+#include <vector>
 
 TEST_GROUP(InstrumentInputTests){};
 
@@ -93,6 +100,427 @@ TEST(InstrumentInputTests, AKitPassesALearnedCCToItsOwnKnobsAndItsDrums) {
 	world.cc(23, 64);
 	LONGS_EQUAL(0, world.ofDrum(params::LOCAL_PAN));
 	LONGS_EQUAL(0, world.ofKit(params::UNPATCHED_PAN));
+}
+
+namespace {
+// The automation editor on the synth clip's pan, the clip two pads long: 24 ticks, twelve to a pad, so pads 0 and 1 are
+// in it and the grid shows the rest past its end.
+class PanEditor {
+public:
+	PanEditor(Instruments& world, bool pad_selection) : world_(world) {
+		world.song->setCurrentClip(world.synth_clip);
+		world.synth_clip->loopLength = 24;
+		world.song->xZoom[NAVIGATION_CLIP] = 12;
+		world.song->xScroll[NAVIGATION_CLIP] = 0;
+		world.synth_clip->lastSelectedParamID = params::LOCAL_PAN;
+		world.synth_clip->lastSelectedParamKind = params::Kind::PATCHED;
+		automationView.onArrangerView = false;
+		automationView.navSysId = NAVIGATION_CLIP;
+		automationView.initPadSelection();
+		automationView.padSelectionOn = pad_selection;
+		deluge::gui::setRootUILowLevel(&automationView);
+		// The clip's knobs are the ones the editor turns, as when it regains focus (AutomationView::focusRegained()).
+		view.setActiveModControllableTimelineCounter(world.synth_clip);
+	}
+	~PanEditor() {
+		view.setActiveModControllableTimelineCounter(nullptr);
+		automationView.initPadSelection();
+		automationView.padSelectionOn = false;
+		world_.song->setCurrentClip(nullptr);
+		showNoUI();
+	}
+	PanEditor(const PanEditor&) = delete;
+	PanEditor& operator=(const PanEditor&) = delete;
+	PanEditor(PanEditor&&) = delete;
+	PanEditor& operator=(PanEditor&&) = delete;
+
+	// Pan at a position in the clip, as its automation plays it.
+	[[nodiscard]] int32_t panAt(int32_t pos) const {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithAutoParam* lane =
+		    world_.stack(memory)
+		        ->addTimelineCounter(world_.synth_clip)
+		        ->addOtherTwoThingsButNoNoteRow(world_.synth, &world_.synth_clip->paramManager)
+		        ->getPatchedAutoParamFromId(params::LOCAL_PAN);
+		return lane->autoParam->getValuePossiblyAtPos(pos, lane);
+	}
+	// The pads held.
+	[[nodiscard]] static std::vector<int32_t> held() {
+		std::vector<int32_t> pads;
+		for (auto& press : instrumentClipView.editPadPresses) {
+			if (press.isActive) {
+				pads.push_back(press.xDisplay);
+			}
+		}
+		return pads;
+	}
+
+private:
+	Instruments& world_;
+};
+} // namespace
+
+// A pad past the clip's end has no step, so it isn't part of a two-pad selection: pressed while a pad in the clip is
+// held, it's ignored, and the held pad stays the one the encoder turns.
+TEST(InstrumentInputTests, APadPastAClipsEndPressedWhileOneInItIsHeldIsIgnored) {
+	Instruments world;
+	PanEditor editor(world, false);
+	automationView.padAction(1, 4, 127);
+	automationView.padAction(2, 6, 127);
+	// Held long enough for the encoder to turn its step, as on the device.
+	AudioEngine::audioSampleTimer += kEditPadHoldTime + 1;
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::vector<int32_t> held = PanEditor::held();
+	const int32_t before = editor.panAt(12);
+	const std::string held_misrendered = misrendered({1}, {});
+	automationView.modEncoderAction(0, 1);
+	const int32_t after = editor.panAt(12);
+	const std::string turned_misrendered = misrendered({1}, {});
+	automationView.padAction(2, 6, 0);
+	automationView.padAction(1, 4, 0);
+
+	CHECK_FALSE(two_selected);
+	CHECK(held == std::vector<int32_t>{1});
+	CHECK(after != before);
+	STRCMP_EQUAL("", held_misrendered.c_str());
+	STRCMP_EQUAL("", turned_misrendered.c_str());
+}
+
+// The other way round: a pad in the clip pressed while one past its end is held is selected alone, and is the one the
+// encoder turns.
+TEST(InstrumentInputTests, APadInAClipPressedWhileOnePastItsEndIsHeldIsSelectedAlone) {
+	Instruments world;
+	PanEditor editor(world, false);
+	automationView.padAction(2, 6, 127);
+	automationView.padAction(1, 4, 127);
+	// Held long enough for the encoder to turn its step, as on the device.
+	AudioEngine::audioSampleTimer += kEditPadHoldTime + 1;
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::vector<int32_t> held = PanEditor::held();
+	const int32_t before = editor.panAt(12);
+	const std::string held_misrendered = misrendered({1}, {});
+	automationView.modEncoderAction(0, 1);
+	const int32_t after = editor.panAt(12);
+	const std::string turned_misrendered = misrendered({1}, {});
+	automationView.padAction(1, 4, 0);
+	automationView.padAction(2, 6, 0);
+
+	CHECK_FALSE(two_selected);
+	CHECK(held == std::vector<int32_t>{1});
+	CHECK(after != before);
+	STRCMP_EQUAL("", held_misrendered.c_str());
+	STRCMP_EQUAL("", turned_misrendered.c_str());
+}
+
+// The right encoder turns the last step of two pads selected. A selection made in the clip, which then shortens so its
+// right pad lies past the end, has no step there to turn: the clip's last step, which the selection's end is clamped
+// to, isn't the pad's, so the turn leaves the clip's automation as it was.
+TEST(InstrumentInputTests, TheAutomationEditorsRightEncoderLeavesAClipAloneOnAPadPastItsEnd) {
+	Instruments world;
+	PanEditor editor(world, true);
+	AutoParam& pan = world.synth_clip->paramManager.getPatchedParamSet()->params[params::LOCAL_PAN];
+	const int32_t before = pan.getCurrentValue();
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(1, 4, 127);
+	const bool both_selected = automationView.multiPadPressSelected;
+	world.synth_clip->loopLength = 12;
+	automationView.modEncoderAction(1, 1);
+	const std::string turned_misrendered = misrendered({0, 1}, {0, 1});
+	automationView.padAction(1, 4, 0);
+	automationView.padAction(0, 4, 0);
+
+	CHECK(both_selected);
+	CHECK_FALSE(pan.isAutomated());
+	LONGS_EQUAL(before, pan.getCurrentValue());
+	STRCMP_EQUAL("", turned_misrendered.c_str());
+}
+
+// A pad past the clip's end pressed in pad selection mode has no step to select, so it's ignored: a pad selected
+// alone, or two selected, stay selected, for the gold knobs to turn.
+TEST(InstrumentInputTests, APadPastAClipsEndPressedInPadSelectionModeIsIgnored) {
+	Instruments world;
+	PanEditor editor(world, true);
+	// Eight pads of the grid's sixteen in the clip.
+	world.synth_clip->loopLength = 96;
+	automationView.padAction(3, 4, 127);
+	automationView.padAction(3, 4, 0);
+	automationView.padAction(10, 4, 127);
+	automationView.padAction(10, 4, 0);
+	const bool fourth_still_selected = !automationView.multiPadPressSelected && automationView.leftPadSelectedX == 3;
+	const int32_t before = editor.panAt(36);
+	const std::string fourth_misrendered = misrendered({3}, {3});
+	automationView.modEncoderAction(0, 8);
+	const bool fourth_turned = editor.panAt(36) != before;
+	const std::string turned_misrendered = misrendered({3}, {3});
+	// Two pads selected, then the pad past the end tapped.
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(5, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(5, 4, 0);
+	automationView.padAction(10, 4, 127);
+	automationView.padAction(10, 4, 0);
+
+	CHECK(fourth_still_selected);
+	CHECK(fourth_turned);
+	CHECK(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(5, automationView.rightPadSelectedX);
+	STRCMP_EQUAL("", fourth_misrendered.c_str());
+	STRCMP_EQUAL("", turned_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0, 5}, {0, 5}).c_str());
+}
+
+// A turn of the horizontal encoder, e.g. shortening the clip with shift held, ends a two-pad selection, and in pad
+// selection mode leaves its left pad selected alone: the display and both knob indicators then show that pad's value,
+// not the right pad's too.
+TEST(InstrumentInputTests, ShorteningAClipShowsTheLeftOfTwoSelectedPadsAlone) {
+	Instruments world;
+	PanEditor editor(world, true);
+	// All sixteen pads in the clip, so shortening it a pad keeps the zoom.
+	world.synth_clip->loopLength = 192;
+	// The last pad's pan turned up, so the first and last pads' values differ.
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(15, 4, 0);
+	for (int32_t turn = 0; turn < 8; ++turn) {
+		automationView.modEncoderAction(0, 1);
+	}
+	// The first pad let go of first, so the last pad's value is the one last taken up.
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(15, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	const uint8_t first_pads_level = indicator_leds::knobIndicatorLevels[0];
+	const bool levels_differed = first_pads_level != indicator_leds::knobIndicatorLevels[1];
+	const std::string two_misrendered = misrendered({0, 15}, {0, 15});
+	Buttons::commandToggleShift(true);
+	automationView.horizontalEncoderAction(-1);
+	Buttons::commandToggleShift(false);
+
+	CHECK(two_selected);
+	CHECK(levels_differed);
+	LONGS_EQUAL(180, world.synth_clip->loopLength);
+	CHECK_FALSE(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(first_pads_level, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(first_pads_level, indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", two_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
+// With pads held, a turn of the horizontal encoder neither scrolls, zooms nor changes the clip's length, so two held
+// stay selected through it, for the display and the gold knobs to keep showing and turning both.
+TEST(InstrumentInputTests, AHorizontalTurnWhileTwoPadsAreHeldKeepsThemSelected) {
+	Instruments world;
+	PanEditor editor(world, false);
+	world.synth_clip->loopLength = 192;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	const bool two_selected = automationView.multiPadPressSelected;
+	automationView.horizontalEncoderAction(1);
+	const bool still_selected = automationView.multiPadPressSelected && automationView.rightPadSelectedX == 15;
+	const std::string turned_misrendered = misrendered({0, 15}, {});
+	automationView.padAction(15, 4, 0);
+	automationView.padAction(0, 4, 0);
+
+	CHECK(two_selected);
+	CHECK(still_selected);
+	STRCMP_EQUAL("", turned_misrendered.c_str());
+}
+
+// A turn of the horizontal encoder which scrolls nothing, e.g. with all of a short clip on the grid, leaves two pads
+// selected in pad selection mode as they were: their steps haven't moved.
+TEST(InstrumentInputTests, ATurnThatScrollsNothingKeepsTwoSelectedPads) {
+	Instruments world;
+	PanEditor editor(world, true);
+	// Eight pads of the grid's sixteen in the clip, so there's nowhere to scroll.
+	world.synth_clip->loopLength = 96;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(5, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(5, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	automationView.horizontalEncoderAction(1);
+
+	CHECK(two_selected);
+	LONGS_EQUAL(0, world.song->xScroll[NAVIGATION_CLIP]);
+	CHECK(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(5, automationView.rightPadSelectedX);
+	STRCMP_EQUAL("", misrendered({0, 5}, {0, 5}).c_str());
+}
+
+// Shifting the automation, the vertical encoder held and the horizontal turned, leaves the grid's steps where they are,
+// so two pads selected in pad selection mode stay selected through it, as through a turn that scrolls nothing. The
+// display and the gold knobs' indicators then show the values shifted under them.
+TEST(InstrumentInputTests, ShiftingTheAutomationKeepsTwoSelectedPadsShowingTheirNewValues) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	// The last pad's pan turned up, so a shift a step right moves it under the first pad.
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(15, 4, 0);
+	for (int32_t turn = 0; turn < 8; ++turn) {
+		automationView.modEncoderAction(0, 1);
+	}
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(15, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::array<uint8_t, 2> before{indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]};
+	const std::string two_misrendered = misrendered({0, 15}, {0, 15});
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, true, false);
+	automationView.horizontalEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, false, false);
+
+	CHECK(two_selected);
+	CHECK(before[0] != before[1]);
+	STRCMP_EQUAL("", two_misrendered.c_str());
+	CHECK(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(15, automationView.rightPadSelectedX);
+	// The first pad now has the last's value, and the last its neighbour's, as the first had.
+	LONGS_EQUAL(before[1], indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(before[0], indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", misrendered({0, 15}, {0, 15}).c_str());
+}
+
+// And a pad selected alone shows the value shifted under it.
+TEST(InstrumentInputTests, ShiftingTheAutomationShowsTheValueShiftedUnderASelectedPad) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(15, 4, 0);
+	for (int32_t turn = 0; turn < 8; ++turn) {
+		automationView.modEncoderAction(0, 1);
+	}
+	const uint8_t last_pads_level = indicator_leds::knobIndicatorLevels[0];
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+	const uint8_t first_pads_level = indicator_leds::knobIndicatorLevels[0];
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, true, false);
+	automationView.horizontalEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::Y_ENC, false, false);
+
+	CHECK(last_pads_level != first_pads_level);
+	CHECK_FALSE(automationView.multiPadPressSelected);
+	LONGS_EQUAL(0, automationView.leftPadSelectedX);
+	LONGS_EQUAL(last_pads_level, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(last_pads_level, indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
+// A pad selected in pad selection mode stays on its column through a scroll to another page, where the column is
+// another step: the display and both knob indicators then show that step's value.
+TEST(InstrumentInputTests, ScrollingShowsTheStepUnderTheSelectedPad) {
+	Instruments world;
+	PanEditor editor(world, true);
+	// Two pages, the second panned hard right.
+	world.synth_clip->loopLength = 384;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithAutoParam* lane = world.stack(memory)
+	                                    ->addTimelineCounter(world.synth_clip)
+	                                    ->addOtherTwoThingsButNoNoteRow(world.synth, &world.synth_clip->paramManager)
+	                                    ->getPatchedAutoParamFromId(params::LOCAL_PAN);
+	CHECK(lane->autoParam->setNodeAtPos(0, 0, false) >= 0);
+	CHECK(lane->autoParam->setNodeAtPos(192, std::numeric_limits<int32_t>::max(), false) >= 0);
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+	const uint8_t first_pages_level = indicator_leds::knobIndicatorLevels[0];
+	const std::string first_page_misrendered = misrendered({0}, {0});
+	automationView.horizontalEncoderAction(1);
+	// The scroll's animation, which the tests don't run, would end its UI mode.
+	currentUIMode &= ~UI_MODE_HORIZONTAL_SCROLL;
+
+	LONGS_EQUAL(192, world.song->xScroll[NAVIGATION_CLIP]);
+	LONGS_EQUAL(64, first_pages_level);
+	LONGS_EQUAL(128, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(128, indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", first_page_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
+// A pad of two selected, tapped, is then selected alone, and shows its value as a pad selected alone does, at its
+// step's middle: not at its edge, where two selected show it from.
+TEST(InstrumentInputTests, APadOfTwoSelectedTappedShowsItsValueAsOneSelectedAlone) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 192;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(15, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(15, 4, 0);
+	// A ramp from the first pad's start, panned hard left, to the last pad's end, panned hard right.
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(0, -1);
+		automationView.modEncoderAction(1, 1);
+	}
+	const bool two_selected = automationView.multiPadPressSelected;
+	const std::string two_misrendered = misrendered({0, 15}, {0, 15});
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+	const bool one_selected = !automationView.multiPadPressSelected && automationView.rightPadSelectedX == kNoSelection;
+	const std::array<uint8_t, 2> tapped{indicator_leds::knobIndicatorLevels[0], indicator_leds::knobIndicatorLevels[1]};
+	const std::string tapped_misrendered = misrendered({0}, {0});
+	// Tapped again, it's a pad selected alone throughout.
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(0, 4, 0);
+
+	CHECK(two_selected);
+	CHECK(one_selected);
+	LONGS_EQUAL(indicator_leds::knobIndicatorLevels[0], tapped[0]);
+	LONGS_EQUAL(indicator_leds::knobIndicatorLevels[1], tapped[1]);
+	STRCMP_EQUAL("", two_misrendered.c_str());
+	STRCMP_EQUAL("", tapped_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0}, {0}).c_str());
+}
+
+// Turning one end of two pads selected in pad selection mode ramps the steps between them again, from the other end's
+// value, which stays as it was however far the turned end goes.
+TEST(InstrumentInputTests, TurningOneEndOfTwoSelectedPadsLeavesTheOther) {
+	Instruments world;
+	PanEditor editor(world, true);
+	world.synth_clip->loopLength = 144;
+	// The two ends' nodes: the first pad's first, and the sixth pad's last, a node (three ticks,
+	// kParamNodeWidth in mod_controllable.cpp) before the pad's end at 72.
+	constexpr int32_t left_end = 0;
+	constexpr int32_t right_end = 69;
+	automationView.padAction(0, 4, 127);
+	automationView.padAction(5, 4, 127);
+	automationView.padAction(0, 4, 0);
+	automationView.padAction(5, 4, 0);
+	const bool two_selected = automationView.multiPadPressSelected;
+	const int32_t left_value = editor.panAt(left_end);
+	const uint8_t left_level = indicator_leds::knobIndicatorLevels[0];
+	const std::string selected_misrendered = misrendered({0, 5}, {0, 5});
+	// The right end turned all the way up, then the left end all the way down.
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(1, 1);
+	}
+	const std::array<int32_t, 2> values_after_right{editor.panAt(left_end), editor.panAt(right_end)};
+	const std::array<uint8_t, 2> levels_after_right{indicator_leds::knobIndicatorLevels[0],
+	                                                indicator_leds::knobIndicatorLevels[1]};
+	const std::string right_misrendered = misrendered({0, 5}, {0, 5});
+	for (int32_t turn = 0; turn < 80; ++turn) {
+		automationView.modEncoderAction(0, -1);
+	}
+
+	CHECK(two_selected);
+	// The right end's turn left the left end's value, and its indicator, as they were.
+	LONGS_EQUAL(left_value, values_after_right[0]);
+	LONGS_EQUAL(left_level, levels_after_right[0]);
+	LONGS_EQUAL(std::numeric_limits<int32_t>::max(), values_after_right[1]);
+	LONGS_EQUAL(128, levels_after_right[1]);
+	// The left end's turn left the right end's value, and its indicator, as they were.
+	LONGS_EQUAL(std::numeric_limits<int32_t>::min(), editor.panAt(left_end));
+	LONGS_EQUAL(0, indicator_leds::knobIndicatorLevels[0]);
+	LONGS_EQUAL(values_after_right[1], editor.panAt(right_end));
+	LONGS_EQUAL(levels_after_right[1], indicator_leds::knobIndicatorLevels[1]);
+	STRCMP_EQUAL("", selected_misrendered.c_str());
+	STRCMP_EQUAL("", right_misrendered.c_str());
+	STRCMP_EQUAL("", misrendered({0, 5}, {0, 5}).c_str());
 }
 
 // An audio output passes a learned CC to its own knobs (AudioOutput::offerReceivedCCToLearnedParams()).

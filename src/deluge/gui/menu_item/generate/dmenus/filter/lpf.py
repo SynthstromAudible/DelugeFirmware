@@ -69,7 +69,7 @@ morph = MultiModeMenu(
             "STRING_FOR_MORPH", "LPF is in an SVF mode", "filter/lpf/morph.md"
         ),
         MultiModeMenuMode(
-            "STRING_FOR_COMBO", "LPF is a lowpass gate", "filter/lpf/combo.md"
+            "STRING_FOR_VCA", "LPF is a lowpass gate", "filter/lpf/vca.md"
         ),
     ],
     name="STRING_FOR_MORPH",
