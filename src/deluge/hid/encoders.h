@@ -136,15 +136,6 @@ public:
 	/// True if any runs are waiting to be actioned.
 	[[nodiscard]] bool pending() const { return count_ != 0; }
 
-	/// @brief Hand each queued run to \p action as `main`'s `interpretEncoders` hands each turn it takes, oldest
-	///        first, and empty the queue.
-	///
-	/// Every run goes out, as its edges times the gold acceleration at the run's own time, truncated to `int8_t` as
-	/// `main`'s `offset_accelerated` is. `main`'s wiggle test writes no turn off: it compares the turn against
-	/// `modEncoderInitialTurnDirection`, which nothing sets to anything but 0
-	/// (`origin/main:src/deluge/hid/encoder_input.cpp`).
-	/// @param action Called with each actioned turn's accelerated offset.
-	/// @return Whether any run was queued.
 	/// @brief Hold the knob at a centred param's middle: the next turn spends its first physical edge leaving it, and
 	///        starts the speed again (main #5391's `ContinuousEncoder::holdAtCenter`).
 	void holdAtCenter() {
@@ -155,6 +146,15 @@ public:
 	/// @brief Let the knob go from a centre it was held at: the next turn spends nothing.
 	void clearCenterHold() { hold_at_center_ = false; }
 
+	/// @brief Hand each queued run to \p action as `main`'s `interpretEncoders` hands each turn it takes, oldest
+	///        first, and empty the queue.
+	///
+	/// Every run goes out, as its edges times the gold acceleration at the run's own time, truncated to `int8_t` as
+	/// `main`'s `offset_accelerated` is. `main`'s wiggle test writes no turn off: it compares the turn against
+	/// `modEncoderInitialTurnDirection`, which nothing sets to anything but 0
+	/// (`origin/main:src/deluge/hid/encoder_input.cpp`).
+	/// @param action Called with each actioned turn's accelerated offset.
+	/// @return Whether any run was queued.
 	bool actionTurns(std::invocable<int8_t> auto&& action) {
 		const size_t count = count_;
 		count_ = 0;
