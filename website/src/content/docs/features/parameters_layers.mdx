@@ -1,5 +1,5 @@
 ---
-title: "Parameters: Tracks, Clips, Automation"
+title: "Parameters: Layers"
 ---
 
 import { Aside, Badge } from "@astrojs/starlight/components"
@@ -10,13 +10,13 @@ This page explains how the Deluge keeps a parameter's value, such as a filter's 
 
 In short, each parameter now has three parts, stacked on top of each other:
 
-| Part            | What it is                                                                                                                                 | Kept by                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| **Track value** | The value the track's instrument was loaded or saved with, for example the value in its preset. [Track Link](#track-link) edits change it. | The track (a synth, kit, kit row, audio track or MIDI instrument), or the song for the song's own parameters |
-| **Clip value**  | The clip's own value. It starts at the track value, and moves away from it when you turn a knob in that clip.                              | Each clip, or each kit row in a kit clip                                                                     |
-| **Automation**  | A curve drawn or recorded in the clip. It's stored as ups and downs from the clip value, not as fixed values.                              | Each clip                                                                                                    |
+| Part            | What it is                                                                                                                                 | For a track's parameters                                                 | For the song's parameters                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **Track value** | The value the track's instrument was loaded or saved with, for example the value in its preset. [Track Link](#track-link) edits change it. | Kept by the track: a synth, kit, kit row, audio track or MIDI instrument | Kept by the song, from when it was loaded or created                                                     |
+| **Clip value**  | The clip's own value. It starts at the track value, and moves away from it when you turn a knob in that clip.                              | Kept by each clip, or each kit row in a kit clip                         | The song's own value, which the song menu shows and edits                                                |
+| **Automation**  | A curve drawn or recorded in the clip. It's stored as ups and downs from the clip value, not as fixed values.                              | Kept by each clip                                                        | The arrangement's automation, drawn or recorded in Arranger View, except tempo, which keeps fixed tempos |
 
-What you hear is the clip value, plus the automation wherever the clip has a curve.
+What you hear is the clip value, plus the automation wherever the clip has a curve. The song's parameters work the same way, with the song's value in place of the clip value: see [Song Parameters and Arranger View](#song-parameters-and-arranger-view).
 
 The clip remembers how far it is from the track value, and its curve remembers how far each step is from the clip value. So when a layer underneath changes, everything on top moves with it and keeps its shape.
 
