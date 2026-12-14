@@ -287,6 +287,46 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		midiFollow.resetToDefaults();
 	});
 
+	it("installs the factory map as the defaults, binding for binding", _ {
+		FollowWorld follow;
+		midiFollow.resetToDefaults();
+		std::array<std::optional<project::ParamTarget>, 128> sound{};
+		std::array<std::optional<project::ParamTarget>, 128> global{};
+		for (const project::MidiBinding& b : factoryFollowMappings().bindings) {
+			const auto& target = std::get<project::ParamBindingTarget>(b.target);
+			(target.scope == project::ParamScope::Sound ? sound : global)[*b.control->number] = target.param;
+		}
+		std::string differ;
+		for (size_t cc = 0; cc < sound.size(); cc++) {
+			differ += sound[cc] == midiFollow.ccToSoundTarget[cc] ? "" : " sound " + std::to_string(cc);
+			differ += global[cc] == midiFollow.ccToGlobalTarget[cc] ? "" : " global " + std::to_string(cc);
+		}
+		expect(differ).to_equal(std::string{}, "the CCs whose param differs from the defaults'");
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
+		expect(sound[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param");
+		expect(global[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's global param");
+		midiFollow.resetToDefaults();
+	});
+
+	it("binds no CC twice in one half, and every binding is a CC on the follow channel", _ {
+		std::array<int32_t, 256> seen{};
+		std::string wrong;
+		for (const project::MidiBinding& b : factoryFollowMappings().bindings) {
+			const bool on_follow = b.control && b.control->type == project::MidiControlType::Cc
+			                       && b.control->channel == project::kFollowChannel && b.control->number;
+			if (!on_follow) {
+				wrong += " not a follow CC;";
+				continue;
+			}
+			const auto& target = std::get<project::ParamBindingTarget>(b.target);
+			const size_t half = target.scope == project::ParamScope::Sound ? 0 : 128;
+			if (++seen[half + *b.control->number] > 1) {
+				wrong += " CC " + std::to_string(*b.control->number) + " twice;";
+			}
+		}
+		expect(wrong).to_equal(std::string{});
+	});
+
 	it("leaves a file's entry unmapped when its CC is outside 0 to 127 (main #5385)", _ {
 		FollowWorld follow;
 		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
