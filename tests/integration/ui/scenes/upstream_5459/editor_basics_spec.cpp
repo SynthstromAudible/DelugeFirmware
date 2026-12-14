@@ -476,6 +476,34 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 		expect(long_press).to_equal(std::string{});
 		expect(misrendered(run)).to_equal(std::string{});
 	});
+	it("ShiftingTheSongsAutomationWrapsRoundTheArrangement", _ {
+		RootRun run{K::ARRANGEMENT, false, arrangement_of_192};
+		main_arrangement();
+		run.feed(deluge::ui::test::automation_ledger::editor(K::ARRANGEMENT));
+		run.settle();
+		Steps pads;
+		for (uint8_t x = 0; x < 16; ++x) {
+			pads.pad(x, x % 8);
+		}
+		run.feed(pads);
+		run.settle();
+		const int32_t past_end = Shown::at(192);
+		const std::array<int32_t, 16> before = Shown::steps();
+		run.feed(shift_lane(1));
+		const std::array<int32_t, 16> right = Shown::steps();
+		const int32_t past_end_right = Shown::at(192);
+		const std::string right_shown = misrendered(run);
+		run.feed(shift_lane(-1));
+
+		for (size_t x = 0; x < 16; ++x) {
+			expect(right.at(x)).to_equal(before.at((x + 15) % 16));
+		}
+		expect(past_end_right).to_equal(past_end);
+		expect(right_shown).to_equal(std::string{});
+		expect(Shown::steps()).to_equal(before);
+		expect(Shown::at(192)).to_equal(past_end);
+		expect(misrendered(run)).to_equal(std::string{});
+	});
 });
 // clang-format on
 

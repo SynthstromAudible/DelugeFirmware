@@ -254,6 +254,37 @@ describe upstream_5459_paging_undo("scenes/automation #5459's rows for a clip's 
 		expect(getCurrentClip()->loopLength()).to_equal(360);
 		expect(misrendered(run)).to_equal(std::string{});
 	});
+	it("UndoInPadSelectionModeShowsTheSelectedPadsValue", _ {
+		RootRun run{K::SYNTH};
+		on_lpf(run);
+		run.feed(pad_selection_toggle());
+		run.feed(Steps{}.pad(5, 0));
+		const int32_t before = Shown::at(60);
+		run.feed(turns(EncoderRole::GoldLower, 7));
+		(void)back(run, false);
+		const int32_t undone = Shown::at(60);
+		const std::string undone_shown = misrendered(run, {5}, {5});
+		(void)back(run, true);
+		const int32_t redone = Shown::at(60);
+		const std::string redone_shown = misrendered(run, {5}, {5});
+		run.feed(Steps{}.down(2, 0).down(9, 0).up(9, 0).up(2, 0));
+		run.settle();
+		const int32_t two_before = Shown::at(24);
+		run.feed(turns(EncoderRole::GoldLower, 6));
+		(void)back(run, false);
+		const int32_t two_undone = Shown::at(24);
+		const std::string two_undone_shown = misrendered(run, {2, 9}, {2, 9});
+		(void)back(run, true);
+
+		expect(undone).to_equal(before);
+		expect(undone_shown).to_equal(std::string{});
+		expect(redone).to_equal(before + 7);
+		expect(redone_shown).to_equal(std::string{});
+		expect(two_undone).to_equal(two_before);
+		expect(two_undone_shown).to_equal(std::string{});
+		expect(Shown::at(24)).to_equal(two_before + 6);
+		expect(misrendered(run, {2, 9}, {2, 9})).to_equal(std::string{});
+	});
 });
 // clang-format on
 
