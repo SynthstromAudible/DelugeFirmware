@@ -1246,6 +1246,11 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("inputTickMagnitude", getInputTickMagnitude());
 	writer.writeAttribute("swingAmount", swingAmount);
 	writer.writeAbsoluteSyncLevelToFile(this, "swingInterval", (SyncLevel)swingInterval, true);
+	if (!timeSignature.isDefault()) {
+		std::array<char, 64> text{};
+		timeSignature.toString(text.data(), text.size());
+		writer.writeAttribute("timeSignature", text.data());
+	}
 
 	if (tripletsOn) {
 		writer.writeAttribute("tripletsLevel", tripletsLevel);
@@ -1333,9 +1338,9 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeAttribute("numRepeats", sections[s].num_repetitions, false);
 		// Persist the colour independently of the section ID so reordering survives a reload.
 		writer.writeAttribute("colour", sections[s].colour_index, false);
-		if (!sections[s].timeSignature.isDefault()) {
+		if (sections[s].timeSignature.has_value()) {
 			std::array<char, 64> text{};
-			sections[s].timeSignature.toString(text.data(), text.size());
+			sections[s].timeSignature->toString(text.data(), text.size());
 			writer.writeAttribute("timeSignature", text.data(), false);
 		}
 		if (sections[s].launchMIDICommand.containsSomething()) {
@@ -1747,6 +1752,12 @@ unknownTag:
 				reader.exitTag("swingInterval");
 			}
 
+			else if (!strcmp(tagName, "timeSignature")) {
+				// An invalid one is ignored: the song is 4/4.
+				timeSignature = TimeSignature::parse(reader.readTagOrAttributeValue()).value_or(TimeSignature{});
+				reader.exitTag("timeSignature");
+			}
+
 			else if (!strcmp(tagName, "tripletsLevel")) {
 				tripletsLevel = reader.readTagOrAttributeValueInt();
 				reader.exitTag("tripletsLevel");
@@ -1975,7 +1986,7 @@ unknownTag:
 						int16_t numRepeats = 0;
 						// Missing colour attributes in older songs leave the default mapping intact.
 						int32_t colour_index = -1;
-						// Missing or invalid in a song: the section is 4/4.
+						// Missing or invalid in a song: the section follows the song's.
 						std::optional<TimeSignature> timeSignature;
 						reader.match('{');
 						while (*(tagName = reader.readNextTagOrAttributeName())) {
@@ -2028,7 +2039,7 @@ unknownTag:
 							if (colour_index >= 0 && colour_index < kMaxNumSections) {
 								sections[id].colour_index = static_cast<uint8_t>(colour_index);
 							}
-							sections[id].timeSignature = timeSignature.value_or(TimeSignature{});
+							sections[id].timeSignature = timeSignature;
 						}
 						reader.match('}');               // leave values object
 						reader.exitTag("section", true); // leave box.

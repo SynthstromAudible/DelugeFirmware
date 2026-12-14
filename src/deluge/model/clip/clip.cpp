@@ -113,20 +113,20 @@ void Clip::copyBasicsFrom(Clip const* otherClip) {
 }
 
 const TimeSignature& Clip::getEffectiveTimeSignature(const Song& song) const {
-	static const TimeSignature fourFour{};
 	if (timeSignatureOverride.has_value()) {
 		return *timeSignatureOverride;
 	}
-	if (section < kMaxNumSections) {
-		return song.sections[section].timeSignature;
+	if (section < kMaxNumSections && song.sections[section].timeSignature.has_value()) {
+		return *song.sections[section].timeSignature;
 	}
-	return fourFour;
+	return song.timeSignature;
 }
 
 void Clip::detachFromSection(Song& song) {
 	if (!timeSignatureOverride.has_value()) {
 		const TimeSignature& signature = getEffectiveTimeSignature(song);
-		if (!signature.isDefault()) {
+		// Outside a section it would follow the song's
+		if (signature != song.timeSignature) {
 			timeSignatureOverride = signature;
 		}
 	}

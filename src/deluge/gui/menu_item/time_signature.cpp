@@ -35,13 +35,38 @@ void timeSignatureChanged() {
 	uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 }
 
+bool inSection(const Clip* clip) {
+	return clip != nullptr && clip->section < kMaxNumSections;
+}
+
+const TimeSignature* shownFor(Scope scope) {
+	return scope == Scope::SONG ? &currentSong->timeSignature : EditTarget::shown();
+}
+
+TimeSignature* editedFor(Scope scope) {
+	return scope == Scope::SONG ? &currentSong->timeSignature : EditTarget::edited();
+}
+
 } // namespace
 
 int32_t EditTarget::section_ = -1;
 
-TimeSignature* EditTarget::get() {
+const TimeSignature* EditTarget::shown() {
 	if (section_ >= 0 && section_ < kMaxNumSections) {
-		return &currentSong->sections[section_].timeSignature;
+		const auto& signature = currentSong->sections[section_].timeSignature;
+		return signature.has_value() ? &*signature : &currentSong->timeSignature;
+	}
+	Clip* clip = getCurrentClip();
+	return clip != nullptr ? &clip->getEffectiveTimeSignature(*currentSong) : nullptr;
+}
+
+TimeSignature* EditTarget::edited() {
+	if (section_ >= 0 && section_ < kMaxNumSections) {
+		auto& signature = currentSong->sections[section_].timeSignature;
+		if (!signature.has_value()) {
+			signature = currentSong->timeSignature;
+		}
+		return &*signature;
 	}
 	Clip* clip = getCurrentClip();
 	if (clip == nullptr) {
@@ -50,16 +75,30 @@ TimeSignature* EditTarget::get() {
 	if (clip->timeSignatureOverride.has_value()) {
 		return &*clip->timeSignatureOverride;
 	}
-	if (clip->section < kMaxNumSections) {
-		return &currentSong->sections[clip->section].timeSignature;
+	if (inSection(clip) && currentSong->sections[clip->section].timeSignature.has_value()) {
+		return &*currentSong->sections[clip->section].timeSignature;
 	}
-	clip->timeSignatureOverride = TimeSignature{};
-	return &*clip->timeSignatureOverride;
+	return &currentSong->timeSignature;
+}
+
+Follows::Option Follows::getOption() const {
+	const Clip* clip = getCurrentClip();
+	if (clip == nullptr) {
+		return SONG;
+	}
+	if (clip->timeSignatureOverride.has_value()) {
+		return THIS_CLIP;
+	}
+	if (inSection(clip) && currentSong->sections[clip->section].timeSignature.has_value()) {
+		return SECTION;
+	}
+	return SONG;
 }
 
 void Follows::readCurrentValue() {
-	Clip* clip = getCurrentClip();
-	setValue(clip != nullptr && clip->timeSignatureOverride.has_value() ? THIS_CLIP : SECTION);
+	const Option option = getOption();
+	// Without a section, the options are the song and this clip
+	setValue(!inSection(getCurrentClip()) && option == THIS_CLIP ? 1 : static_cast<int32_t>(option));
 }
 
 void Follows::writeCurrentValue() {
@@ -67,13 +106,28 @@ void Follows::writeCurrentValue() {
 	if (clip == nullptr) {
 		return;
 	}
-	if (getValue() == THIS_CLIP) {
+	const bool hasSection = inSection(clip);
+	const auto option = static_cast<Option>(!hasSection && getValue() == 1 ? THIS_CLIP : getValue());
+	switch (option) {
+	case THIS_CLIP:
 		if (!clip->timeSignatureOverride.has_value()) {
 			clip->timeSignatureOverride = clip->getEffectiveTimeSignature(*currentSong);
 		}
-	}
-	else {
+		break;
+	case SECTION: {
+		auto& section = currentSong->sections[clip->section].timeSignature;
+		if (!section.has_value()) {
+			section = currentSong->timeSignature;
+		}
 		clip->timeSignatureOverride.reset();
+		break;
+	}
+	case SONG:
+		clip->timeSignatureOverride.reset();
+		if (hasSection) {
+			currentSong->sections[clip->section].timeSignature.reset();
+		}
+		break;
 	}
 	timeSignatureChanged();
 }
@@ -81,25 +135,28 @@ void Follows::writeCurrentValue() {
 deluge::vector<std::string_view> Follows::getOptions(OptType optType) {
 	(void)optType;
 	Clip* clip = getCurrentClip();
-	int32_t section = clip != nullptr && clip->section < kMaxNumSections ? clip->section + 1 : 0;
-	snprintf(sectionName_.data(), sectionName_.size(), "%s %d", l10n::get(l10n::String::STRING_FOR_SECTION), section);
-	return {sectionName_.data(), l10n::getView(l10n::String::STRING_FOR_THIS_CLIP)};
+	if (!inSection(clip)) {
+		return {l10n::getView(l10n::String::STRING_FOR_SONG), l10n::getView(l10n::String::STRING_FOR_THIS_CLIP)};
+	}
+	snprintf(sectionName_.data(), sectionName_.size(), "%s %d", l10n::get(l10n::String::STRING_FOR_SECTION),
+	         clip->section + 1);
+	return {l10n::getView(l10n::String::STRING_FOR_SONG), sectionName_.data(),
+	        l10n::getView(l10n::String::STRING_FOR_THIS_CLIP)};
 }
 
 bool Follows::isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const {
 	(void)modControllable;
 	(void)whichThing;
-	Clip* clip = getCurrentClip();
-	return EditTarget::section() < 0 && clip != nullptr && clip->section < kMaxNumSections;
+	return EditTarget::section() < 0 && getCurrentClip() != nullptr;
 }
 
 void Beats::readCurrentValue() {
-	TimeSignature* signature = EditTarget::get();
+	const TimeSignature* signature = shownFor(scope_);
 	setValue(signature != nullptr ? signature->beats : 4);
 }
 
 void Beats::writeCurrentValue() {
-	TimeSignature* signature = EditTarget::get();
+	TimeSignature* signature = editedFor(scope_);
 	if (signature == nullptr) {
 		return;
 	}
@@ -113,7 +170,7 @@ void Beats::writeCurrentValue() {
 }
 
 void Unit::readCurrentValue() {
-	TimeSignature* signature = EditTarget::get();
+	const TimeSignature* signature = shownFor(scope_);
 	int32_t index = 1; // 4
 	for (int32_t i = 0; i < static_cast<int32_t>(kUnits.size()); i++) {
 		if (signature != nullptr && kUnits[i] == signature->unit) {
@@ -124,7 +181,7 @@ void Unit::readCurrentValue() {
 }
 
 void Unit::writeCurrentValue() {
-	TimeSignature* signature = EditTarget::get();
+	TimeSignature* signature = editedFor(scope_);
 	if (signature == nullptr) {
 		return;
 	}
@@ -140,5 +197,7 @@ deluge::vector<std::string_view> Unit::getOptions(OptType optType) {
 Follows followsMenu{l10n::String::STRING_FOR_FOLLOWS};
 Beats beatsMenu{l10n::String::STRING_FOR_BEATS};
 Unit unitMenu{l10n::String::STRING_FOR_BEAT_UNIT};
+Beats songBeatsMenu{l10n::String::STRING_FOR_BEATS, Scope::SONG};
+Unit songUnitMenu{l10n::String::STRING_FOR_BEAT_UNIT, Scope::SONG};
 
 } // namespace deluge::gui::menu_item::time_signature

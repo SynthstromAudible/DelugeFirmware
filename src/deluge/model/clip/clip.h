@@ -178,7 +178,8 @@ public:
 	/// This clip's own time signature, which it has instead of its section's. Kept by clones and by a clip copied
 	/// into the arrangement, which has no section.
 	std::optional<TimeSignature> timeSignatureOverride;
-	/// The time signature the grid lays this clip out by: its own, else its section's, else 4/4.
+	/// The time signature the grid lays this clip out by: its own, else its section's if the section has one, else the
+	/// song's.
 	[[nodiscard]] const TimeSignature& getEffectiveTimeSignature(const Song& song) const;
 	/// Takes the clip out of its section, as a clip only in the arrangement is, keeping the time signature it had.
 	void detachFromSection(Song& song);

@@ -82,8 +82,9 @@ public:
 	int16_t num_repetitions = 0;
 	// Index into defaultClipSectionColours, so the colour can travel with the section when it's moved
 	uint8_t colour_index = 0;
-	// The time signature of this section's clips, unless a clip has its own (Clip::timeSignatureOverride).
-	TimeSignature timeSignature;
+	// The time signature of this section's clips, unless a clip has its own (Clip::timeSignatureOverride). Unset, the
+	// section follows the song's (Song::timeSignature).
+	std::optional<TimeSignature> timeSignature;
 
 	// Resolve this section's colour independently of its current position in the song.
 	[[nodiscard]] RGB getColour() const;
@@ -258,6 +259,8 @@ public:
 	uint8_t swingInterval;
 
 	Section sections[kMaxNumSections];
+	// The song's time signature, which a section without its own, and a clip without its own outside a section, have.
+	TimeSignature timeSignature;
 
 	MusicalKey key;
 	std::bitset<NUM_PRESET_SCALES> disabledPresetScales;

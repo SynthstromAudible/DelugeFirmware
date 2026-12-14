@@ -247,17 +247,22 @@ void TimelineView::displayScrollPos() {
 void TimelineView::displayNumberOfBarsAndBeats(uint32_t number, uint32_t quantization, bool countFromOne,
                                                char const* tooLongText) {
 
-	uint32_t oneBar = currentSong->getBarLength();
+	// Bars and beats of the view's time signature, if it has one, and sixteenths (or the beat, if shorter).
+	const uint32_t fourFourBar = currentSong->getBarLength();
+	const TimeSignature* signature = getLayoutTimeSignature();
+	const uint32_t oneBar = (signature != nullptr) ? signature->barLength(fourFourBar) : fourFourBar;
+	const uint32_t oneBeat = (signature != nullptr) ? fourFourBar / signature->unit : fourFourBar >> 2;
+	const uint32_t oneSubBeat = std::min(oneBeat, fourFourBar >> 4);
 
 	uint32_t whichBar = number / oneBar;
 
 	uint32_t posWithinBar = number - whichBar * oneBar;
 
-	uint32_t whichBeat = posWithinBar / (oneBar >> 2);
+	uint32_t whichBeat = posWithinBar / oneBeat;
 
-	uint32_t posWithinBeat = posWithinBar - whichBeat * (oneBar >> 2);
+	uint32_t posWithinBeat = posWithinBar - whichBeat * oneBeat;
 
-	uint32_t whichSubBeat = posWithinBeat / (oneBar >> 4);
+	uint32_t whichSubBeat = posWithinBeat / oneSubBeat;
 
 	if (countFromOne) {
 		whichBar++;
@@ -292,21 +297,31 @@ void TimelineView::displayNumberOfBarsAndBeats(uint32_t number, uint32_t quantiz
 			if (whichBar < 100) {
 				dotMask |= 1 << 2;
 
-				if (quantization >= (oneBar >> 2)) {
-					text[2] = ' ';
-					goto putBeatCountOnFarRight;
+				// A beat of two digits (up to 32 in a bar) takes both digits after the bar
+				if (whichBeat >= 10) {
+					intToString(whichBeat, &text[2]);
 				}
+				else if (quantization >= oneBeat) {
+					text[2] = ' ';
+					intToString(whichBeat, &text[3]);
+				}
+				else {
+					intToString(whichBeat, &text[2]);
+					dotMask |= 1 << 1;
 
-				intToString(whichBeat, &text[2]);
-				dotMask |= 1 << 1;
-
-				intToString(whichSubBeat, &text[3]);
+					intToString(whichSubBeat, &text[3]);
+				}
 			}
 			else if (whichBar < 1000) {
 				dotMask |= 1 << 1;
 
-putBeatCountOnFarRight:
-				intToString(whichBeat, &text[3]);
+				// Only a beat of one digit fits after the bar
+				if (whichBeat < 10) {
+					intToString(whichBeat, &text[3]);
+				}
+				else {
+					text[3] = ' ';
+				}
 			}
 		}
 

@@ -761,10 +761,15 @@ submenu::PolyMonoConversion midiMPEMenu{STRING_FOR_MPE_MONO, {&midiAftertouchCol
 // Clip-level stuff --------------------------------------------------------------------------
 
 sequence::Direction sequenceDirectionMenu{STRING_FOR_PLAY_DIRECTION};
-// The clip's time signature: its section's, or its own (gui/menu_item/time_signature.h).
+// The clip's time signature: the song's, its section's, or its own (gui/menu_item/time_signature.h).
 Submenu timeSignatureMenu{
     STRING_FOR_TIME_SIGNATURE,
     {&time_signature::followsMenu, &time_signature::beatsMenu, &time_signature::unitMenu},
+};
+// The song's time signature, which sections and clips without their own follow.
+Submenu songTimeSignatureMenu{
+    STRING_FOR_TIME_SIGNATURE,
+    {&time_signature::songBeatsMenu, &time_signature::songUnitMenu},
 };
 
 // Global FX Menu
@@ -1937,6 +1942,7 @@ menu_item::Submenu soundEditorRootMenuSongView{
         &globalFiltersMenu,
         &globalFXMenu,
         &swingIntervalMenu,
+        &songTimeSignatureMenu,
         &activeScaleMenu,
         &songThresholdRecordingSubmenu,
         &configureSongMacrosMenu,

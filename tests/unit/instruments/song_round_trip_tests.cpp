@@ -270,7 +270,7 @@ TEST(SongRoundTripTests, TimeSignaturesLoadBackAsSaved) {
 	Clip* synth = clipFor(*loaded, OutputType::SYNTH);
 	Clip* kit = clipFor(*loaded, OutputType::KIT);
 	const bool sectionsLoaded =
-	    loaded->sections[1].timeSignature == signatureOf("7/8:2+2+3") && loaded->sections[0].timeSignature.isDefault();
+	    loaded->sections[1].timeSignature == signatureOf("7/8:2+2+3") && !loaded->sections[0].timeSignature.has_value();
 	const bool synthLoaded = synth->timeSignatureOverride == signatureOf("5/4");
 	const bool kitLoaded =
 	    !kit->timeSignatureOverride.has_value() && kit->getEffectiveTimeSignature(*loaded) == signatureOf("7/8:2+2+3");
@@ -282,7 +282,33 @@ TEST(SongRoundTripTests, TimeSignaturesLoadBackAsSaved) {
 	CHECK_TRUE(kitLoaded);
 }
 
-// 4/4 sections and clips that follow them write nothing, so a song that doesn't use time signatures saves as before.
+// The song's time signature loads back, and a section set to 4/4 in a song that isn't stays 4/4, not following the
+// song's.
+TEST(SongRoundTripTests, TheSongsTimeSignatureLoadsBack) {
+	Instruments world;
+	world.song->timeSignature = signatureOf("3/4");
+	world.song->sections[1].timeSignature = TimeSignature{};
+	world.kit_clip->section = 1;
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	Clip* synth = clipFor(*loaded, OutputType::SYNTH);
+	Clip* kit = clipFor(*loaded, OutputType::KIT);
+	const bool songLoaded = loaded->timeSignature == signatureOf("3/4");
+	const bool sectionsLoaded =
+	    loaded->sections[1].timeSignature == TimeSignature{} && !loaded->sections[0].timeSignature.has_value();
+	const bool clipsFollow = synth->getEffectiveTimeSignature(*loaded) == signatureOf("3/4")
+	                         && kit->getEffectiveTimeSignature(*loaded).isDefault();
+	loaded->~Song();
+	delugeDealloc(loaded);
+
+	CHECK_TRUE(songLoaded);
+	CHECK_TRUE(sectionsLoaded);
+	CHECK_TRUE(clipsFollow);
+}
+
+// A 4/4 song, with sections and clips that follow it, writes nothing, so a song that doesn't use time signatures saves
+// as before.
 TEST(SongRoundTripTests, DefaultsWriteNoTimeSignature) {
 	Instruments world;
 	CHECK_EQUAL(std::string::npos, save(*world.song).find("timeSignature"));

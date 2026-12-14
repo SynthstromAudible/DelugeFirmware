@@ -50,12 +50,19 @@ public:
 		display = this;
 	}
 	size_t getNumBrowserAndMenuLines() override { unexpectedDisplay("getNumBrowserAndMenuLines"); }
-	void displayPopup(char const* /*newText*/, int8_t /*numFlashes*/, bool /*alignRight*/, uint8_t /*drawDot*/,
+	void displayPopup(char const* newText, int8_t /*numFlashes*/, bool /*alignRight*/, uint8_t /*drawDot*/,
 	                  int32_t /*blinkSpeed*/, PopupType type) override {
 		popup = type;
+		popupText_ = (newText != nullptr) ? newText : "";
 	}
-	void popupText(char const* /*text*/, PopupType type) override { popup = type; }
-	void popupTextTemporary(char const* /*text*/, PopupType type) override { popup = type; }
+	void popupText(char const* text, PopupType type) override {
+		popup = type;
+		popupText_ = (text != nullptr) ? text : "";
+	}
+	void popupTextTemporary(char const* text, PopupType type) override {
+		popup = type;
+		popupText_ = (text != nullptr) ? text : "";
+	}
 	void cancelPopup() override { popup.reset(); }
 	void freezeWithError(char const* text) override { unexpectedDisplay(text); }
 	bool isLayerCurrentlyOnTop(NumericLayer* /*layer*/) override { unexpectedDisplay("isLayerCurrentlyOnTop"); }
@@ -77,6 +84,8 @@ public:
 	std::string console;
 	// The type of the popup showing, if any.
 	std::optional<PopupType> popup;
+	// The text of the last popup shown.
+	std::string popupText_;
 };
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 TestDisplay test_display;
@@ -96,4 +105,7 @@ int32_t& firmware_host::notificationsShown() {
 }
 std::string& firmware_host::consoleTextShown() {
 	return test_display.console;
+}
+std::string& firmware_host::popupTextShown() {
+	return test_display.popupText_;
 }

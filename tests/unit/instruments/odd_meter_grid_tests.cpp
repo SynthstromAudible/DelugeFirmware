@@ -1,6 +1,7 @@
 // Odd time signatures: each section's, a clip's own override, and the grid laid out bar by bar from them
 // (docs/superpowers/specs/2026-12-14-odd-time-signature-grid-design.md).
 #include "CppUTest/TestHarness.h"
+#include "firmware_host.h"
 #include "gui/colour/colour.h"
 #include "gui/menu_item/time_signature.h"
 #include "gui/ui/menus.h"
@@ -117,6 +118,33 @@ TEST(OddMeterGrid, AClipFollowsItsSection) {
 	CHECK_TRUE(clip.getEffectiveTimeSignature(song) == signatureOf("5/4"));
 }
 
+// The song's time signature is every clip's, unless its section has its own, unless the clip has its own.
+TEST(OddMeterGrid, ClipOverridesSectionOverridesSong) {
+	Instruments world;
+	Song& song = *world.song;
+	Clip& clip = *world.synth_clip;
+	song.timeSignature = signatureOf("3/4");
+	CHECK_TRUE(clip.getEffectiveTimeSignature(song) == signatureOf("3/4"));
+
+	song.sections[0].timeSignature = signatureOf("7/8");
+	CHECK_TRUE(clip.getEffectiveTimeSignature(song) == signatureOf("7/8"));
+	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(song) == signatureOf("7/8"));
+
+	clip.timeSignatureOverride = signatureOf("5/4");
+	CHECK_TRUE(clip.getEffectiveTimeSignature(song) == signatureOf("5/4"));
+	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(song) == signatureOf("7/8"));
+
+	// A section set to 4/4 is 4/4, not the song's
+	song.sections[0].timeSignature = TimeSignature{};
+	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(song).isDefault());
+
+	// A clip without a section follows the song
+	clip.timeSignatureOverride.reset();
+	clip.section = 255;
+	CHECK_TRUE(clip.getEffectiveTimeSignature(song) == signatureOf("3/4"));
+	clip.section = 0;
+}
+
 // Reordering sections carries each one's time signature with it, so its clips keep their meter.
 TEST(OddMeterGrid, SectionReorderCarriesTheSignature) {
 	Instruments world;
@@ -128,7 +156,7 @@ TEST(OddMeterGrid, SectionReorderCarriesTheSignature) {
 
 	CHECK_EQUAL(1, world.synth_clip->section);
 	CHECK_TRUE(world.synth_clip->getEffectiveTimeSignature(song) == signatureOf("7/8"));
-	CHECK_TRUE(song.sections[0].timeSignature.isDefault());
+	CHECK_FALSE(song.sections[0].timeSignature.has_value());
 }
 
 // A clip copied into the arrangement leaves its section but keeps the meter it had, as its own override; one which
@@ -158,6 +186,22 @@ TEST(OddMeterGrid, ADetachedFourFourClipTakesNoOverride) {
 	world.synth_clip->detachFromSection(*world.song);
 	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
 	world.synth_clip->section = 0;
+}
+
+// A clip following the song, detached, takes no override: outside a section it still follows the song. One in a
+// section with its own takes that, even 4/4 in a 7/4 song.
+TEST(OddMeterGrid, ADetachedClipFollowingTheSongTakesNoOverride) {
+	Instruments world;
+	Song& song = *world.song;
+	song.timeSignature = signatureOf("7/4");
+	world.synth_clip->detachFromSection(song);
+	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
+
+	song.sections[0].timeSignature = TimeSignature{};
+	world.kit_clip->detachFromSection(song);
+	CHECK_TRUE(world.kit_clip->timeSignatureOverride == TimeSignature{});
+	world.synth_clip->section = 0;
+	world.kit_clip->section = 0;
 }
 
 // Bar 1 of 7/4's second page has 12 live columns; the last 4 are greyed, and squares off the page carry on after it.
@@ -306,6 +350,41 @@ TEST(OddMeterGrid, ScrollingStepsThroughBarPages) {
 	CHECK_EQUAL(28 * z, scroll(song, -1));
 	CHECK_EQUAL(16 * z, scroll(song, -1));
 	CHECK_EQUAL(0, scroll(song, -1));
+}
+
+// Scrolling's popup counts the bars and beats of the time signature, not of 4/4: the second page of 7/4 is still bar 1.
+TEST(OddMeterGrid, TheScrollPopupCountsBarsNotPages) {
+	Instruments world;
+	Grid grid(world, "7/4");
+	Song& song = *world.song;
+	const auto scrollShows = [&](int32_t offset) {
+		firmware_host::popupTextShown().clear();
+		scroll(song, offset);
+		return firmware_host::popupTextShown();
+	};
+	STRCMP_EQUAL("1 : 5 : 1", scrollShows(1).c_str());
+	STRCMP_EQUAL("2 : 1 : 1", scrollShows(1).c_str());
+	STRCMP_EQUAL("2 : 5 : 1", scrollShows(1).c_str());
+	STRCMP_EQUAL("2 : 1 : 1", scrollShows(-1).c_str());
+}
+
+// A beat is the signature's beat unit; the count within it is in sixteenths. 4/4 counts as it always has.
+TEST(OddMeterGrid, BarsAndBeatsFollowTheBeatUnit) {
+	Instruments world;
+	Grid grid(world, "7/8");
+	const int32_t z = grid.z; // A sixteenth
+	const auto shows = [&](int32_t pos, bool countFromOne) {
+		instrumentClipView.displayNumberOfBarsAndBeats(pos, z, countFromOne, "FAR");
+		return firmware_host::popupTextShown();
+	};
+	STRCMP_EQUAL("2 : 1 : 2", shows(15 * z, true).c_str());
+	STRCMP_EQUAL("1 : 7 : 2", shows(13 * z, true).c_str());
+	STRCMP_EQUAL("1 : 3 : 0", shows(20 * z, false).c_str()); // A length: one bar and three eighths
+	world.song->sections[0].timeSignature = signatureOf("7/16");
+	STRCMP_EQUAL("2 : 2 : 1", shows(8 * z, true).c_str());
+	world.song->sections[0].timeSignature = TimeSignature{};
+	STRCMP_EQUAL("2 : 1 : 1", shows(16 * z, true).c_str());
+	STRCMP_EQUAL("1 : 1 : 0", shows(20 * z, false).c_str());
 }
 
 // Zooming in on bar 2 stays in bar 2.
@@ -575,13 +654,23 @@ private:
 
 } // namespace
 
-// Following its section, a clip's menu edits the section: every clip in it changes, and the clip takes no override.
-TEST(OddMeterGrid, EditingFollowsSectionChangesEveryClipInIt) {
+// A clip's menu edits what the clip follows: the song by default, changing every clip that follows it, and its section
+// once that has its own, changing every clip in it. The clip takes no override either way.
+TEST(OddMeterGrid, EditingChangesWhatTheClipFollows) {
 	Instruments world;
 	Menu menu(world);
+	time_signature::followsMenu.readCurrentValue();
+	CHECK_EQUAL(time_signature::Follows::SONG, time_signature::followsMenu.getValue());
+	Menu::set(time_signature::beatsMenu, 3);
+	CHECK_TRUE(world.song->timeSignature == signatureOf("3/4"));
+	CHECK_FALSE(world.song->sections[0].timeSignature.has_value());
+	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
+
+	world.song->sections[0].timeSignature = TimeSignature{};
 	Menu::set(time_signature::beatsMenu, 7);
 	Menu::set(time_signature::unitMenu, 2); // "8"
 	CHECK_TRUE(world.song->sections[0].timeSignature == signatureOf("7/8"));
+	CHECK_TRUE(world.song->timeSignature == signatureOf("3/4"));
 	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(*world.song) == signatureOf("7/8"));
 	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
 
@@ -594,34 +683,52 @@ TEST(OddMeterGrid, EditingFollowsSectionChangesEveryClipInIt) {
 }
 
 // "This clip" copies the section's time signature into the clip, which then changes alone; following the section
-// again drops it.
+// again drops it, and following the song drops the section's too.
 TEST(OddMeterGrid, ThisClipCopiesThenDiverges) {
 	Instruments world;
+	world.song->timeSignature = signatureOf("3/4");
 	world.song->sections[0].timeSignature = signatureOf("7/4");
 	Menu menu(world);
 	time_signature::followsMenu.readCurrentValue();
-	CHECK_EQUAL(0, time_signature::followsMenu.getValue()); // The section
+	CHECK_EQUAL(time_signature::Follows::SECTION, time_signature::followsMenu.getValue());
 
-	Menu::set(time_signature::followsMenu, 1); // This clip
+	Menu::set(time_signature::followsMenu, time_signature::Follows::THIS_CLIP);
 	CHECK_TRUE(world.synth_clip->timeSignatureOverride == signatureOf("7/4"));
 
 	Menu::set(time_signature::beatsMenu, 5);
 	CHECK_TRUE(world.synth_clip->getEffectiveTimeSignature(*world.song) == signatureOf("5/4"));
 	CHECK_TRUE(world.song->sections[0].timeSignature == signatureOf("7/4"));
 
-	Menu::set(time_signature::followsMenu, 0);
+	Menu::set(time_signature::followsMenu, time_signature::Follows::SECTION);
 	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
 	CHECK_TRUE(world.synth_clip->getEffectiveTimeSignature(*world.song) == signatureOf("7/4"));
+
+	Menu::set(time_signature::followsMenu, time_signature::Follows::SONG);
+	CHECK_FALSE(world.song->sections[0].timeSignature.has_value());
+	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(*world.song) == signatureOf("3/4"));
 }
 
-// The follow option names the clip's section, counted from 1.
+// Choosing the section, for a section following the song, starts it as a copy of the song's.
+TEST(OddMeterGrid, ChoosingTheSectionCopiesTheSongs) {
+	Instruments world;
+	world.song->timeSignature = signatureOf("6/8");
+	Menu menu(world);
+	Menu::set(time_signature::followsMenu, time_signature::Follows::SECTION);
+	CHECK_TRUE(world.song->sections[0].timeSignature == signatureOf("6/8"));
+	Menu::set(time_signature::beatsMenu, 5);
+	CHECK_TRUE(world.song->sections[0].timeSignature == signatureOf("5/8"));
+	CHECK_TRUE(world.song->timeSignature == signatureOf("6/8"));
+}
+
+// The follow options are the song, the clip's section, counted from 1, and the clip.
 TEST(OddMeterGrid, TheFollowOptionNamesTheSection) {
 	Instruments world;
 	world.synth_clip->section = 2;
 	Menu menu(world);
 	auto options = time_signature::followsMenu.getOptions();
-	CHECK_EQUAL(2, options.size());
-	STRCMP_EQUAL("Section 3", std::string(options[0]).c_str());
+	CHECK_EQUAL(3, options.size());
+	STRCMP_EQUAL("Song", std::string(options[0]).c_str());
+	STRCMP_EQUAL("Section 3", std::string(options[1]).c_str());
 	world.synth_clip->section = 0;
 }
 
@@ -636,26 +743,57 @@ TEST(OddMeterGrid, BeatsDropsGroupingThatNoLongerFits) {
 	CHECK_TRUE(world.song->sections[0].timeSignature == signatureOf("5/8"));
 }
 
-// A clip only in the arrangement has no section to follow: it edits its own.
-TEST(OddMeterGrid, AnArrangementOnlyClipEditsItsOwn) {
+// A clip only in the arrangement has no section to follow: it follows the song, or has its own.
+TEST(OddMeterGrid, AnArrangementOnlyClipFollowsTheSongOrItsOwn) {
 	Instruments world;
+	world.song->timeSignature = signatureOf("7/4");
 	Menu menu(world);
 	world.synth_clip->section = 255;
-	CHECK_FALSE(time_signature::followsMenu.isRelevant(nullptr, 0));
+	CHECK_TRUE(time_signature::followsMenu.isRelevant(nullptr, 0));
+	CHECK_EQUAL(2, time_signature::followsMenu.getOptions().size());
+	time_signature::followsMenu.readCurrentValue();
+	CHECK_EQUAL(0, time_signature::followsMenu.getValue()); // The song
+
+	Menu::set(time_signature::followsMenu, 1); // This clip
+	CHECK_TRUE(world.synth_clip->timeSignatureOverride == signatureOf("7/4"));
 	Menu::set(time_signature::beatsMenu, 9);
 	CHECK_TRUE(world.synth_clip->timeSignatureOverride == signatureOf("9/4"));
-	CHECK_TRUE(world.song->sections[0].timeSignature.isDefault());
+	CHECK_TRUE(world.song->timeSignature == signatureOf("7/4"));
+	time_signature::followsMenu.readCurrentValue();
+	CHECK_EQUAL(1, time_signature::followsMenu.getValue());
+
+	Menu::set(time_signature::followsMenu, 0); // The song
+	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
 	world.synth_clip->section = 0;
 }
 
-// Layer B's hook: pointed at a section, the items edit that section, whichever clip is current.
+// Layer B's hook: pointed at a section, the items edit that section, whichever clip is current. A section following
+// the song shows the song's, and takes its own on its first edit.
 TEST(OddMeterGrid, TheLayerBTargetEditsTheSection) {
 	Instruments world;
+	world.song->timeSignature = signatureOf("3/4");
 	Menu menu(world);
 	time_signature::EditTarget::setSection(3);
+	time_signature::beatsMenu.readCurrentValue();
+	CHECK_EQUAL(3, time_signature::beatsMenu.getValue());
+	CHECK_FALSE(world.song->sections[3].timeSignature.has_value());
 	Menu::set(time_signature::beatsMenu, 9);
 	CHECK_TRUE(world.song->sections[3].timeSignature == signatureOf("9/4"));
-	CHECK_TRUE(world.song->sections[0].timeSignature.isDefault());
+	CHECK_FALSE(world.song->sections[0].timeSignature.has_value());
+	CHECK_TRUE(world.song->timeSignature == signatureOf("3/4"));
 	CHECK_FALSE(world.synth_clip->timeSignatureOverride.has_value());
 	CHECK_FALSE(time_signature::followsMenu.isRelevant(nullptr, 0));
+}
+
+// The song's menu edits the song's time signature, which the clips following it take, whichever is current.
+TEST(OddMeterGrid, TheSongsMenuEditsTheSongs) {
+	Instruments world;
+	world.song->sections[0].timeSignature = signatureOf("7/4");
+	world.kit_clip->section = 1;
+	Menu::set(time_signature::songBeatsMenu, 5);
+	Menu::set(time_signature::songUnitMenu, 2); // "8"
+	CHECK_TRUE(world.song->timeSignature == signatureOf("5/8"));
+	CHECK_TRUE(world.kit_clip->getEffectiveTimeSignature(*world.song) == signatureOf("5/8"));
+	CHECK_TRUE(world.synth_clip->getEffectiveTimeSignature(*world.song) == signatureOf("7/4"));
+	world.kit_clip->section = 0;
 }
