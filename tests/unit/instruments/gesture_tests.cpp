@@ -854,6 +854,15 @@ ViewGestures arranger() {
 		                 pad(kDisplayWidth + 1, a[0], true);
 		                 pad(kDisplayWidth + 1, a[0], false);
 	                 }},
+	            // The clip button: the arranger's automation view, for the song's parameters, whether or not the song
+	            // has a current clip.
+	            {.name = "arAutomation",
+	             .make =
+	                 [](const Args&) {
+		                 press(button::CLIP_VIEW);
+		                 release(button::CLIP_VIEW);
+		                 finishAnimations();
+	                 }},
 	        },
 	};
 }
@@ -1036,6 +1045,8 @@ public:
 
 		sequence.addView(menus());
 		sequence.addView(arranger());
+		// The arranger's automation view, for the song's parameters (arAutomation).
+		sequence.addView(automationEditor());
 		sequence.addView(session());
 		sequence.addView(clipView(stage_));
 		for (Gesture& gesture : anywhere(stage_)) {
@@ -1154,8 +1165,10 @@ private:
 		                    : showing(sessionView)        ? "session"
 		                    : showing(automationView)     ? "automation view"
 		                                                  : "another view";
-		std::string s = std::string("  [") + shown + ", " + (stage_.playback ? "playing" : "stopped")
-		                + (playbackHandler.recording != RecordingMode::OFF ? " recording" : "") + "]";
+		const char* current = stage_.world.song->getCurrentClip() == nullptr ? ", no current clip" : "";
+		const char* editing = showing(automationView) && automationView.inAutomationEditor() ? " editor" : "";
+		std::string s = std::string("  [") + shown + editing + ", " + (stage_.playback ? "playing" : "stopped")
+		                + (playbackHandler.recording != RecordingMode::OFF ? " recording" : "") + current + "]";
 		for (Output* output = stage_.world.song->firstOutput; output != nullptr; output = output->next) {
 			s += " |";
 			for (int32_t i = 0; i < output->clipInstances.getNumElements(); ++i) {
