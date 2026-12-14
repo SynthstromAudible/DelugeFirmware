@@ -891,13 +891,13 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 }
 
 // Caller must call resumePlayback on this Clip, unless you have a good reason not to.
-void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action) {
+void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) {
 
 	if (loopLength() < oldLength) {
 		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-			paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, action);
+			paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr);
 		}
 
 		// If current pos is after the new length, have to wrap that!

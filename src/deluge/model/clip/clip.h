@@ -110,10 +110,11 @@ public:
 	}
 	virtual void increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
 	                                       IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-	                                       bool completelyRenderOutIterationDependence = false) {
+	                                       bool completelyRenderOutIterationDependence = false,
+	                                       bool repeatLanes = true) {
 	} // This is not implemented for AudioClips - because in the cases where we call this, we don't want it to happen
 	  // for AudioClips
-	virtual void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action = nullptr);
+	virtual void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength);
 	virtual void getSuggestedParamManager(Clip* newClip, ParamManagerForTimeline** suggestedParamManager, Sound* sound);
 	virtual ParamManagerForTimeline* getCurrentParamManager() { return nullptr; }
 

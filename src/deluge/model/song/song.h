@@ -304,9 +304,12 @@ public:
 	void loadNextSong();
 	void setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip = true);
 	/// @brief [interaction] The data part of a clip length change: the length (and the input tick scale for the clip
-	///        that scales it), then a shortening's trims, recording into @p action. The runtime follows separately
-	///        (edits::runtime::clip_length_changed).
-	void set_clip_length_data(Clip* clip, uint32_t new_length, Action* action);
+	///        that scales it), then a shortening's trims (the lanes' only where the edit has not trimmed them already).
+	///        The runtime follows separately (edits::runtime::clip_length_changed).
+	void set_clip_length_data(Clip* clip, uint32_t new_length);
+	/// @brief [interaction] @p clip's length doubled, its notes repeated into the new half; its lanes are the caller's
+	/// to
+	///        repeat (edits::MultiplyClip records them).
 	void doubleClipLength(InstrumentClip* clip);
 	Clip* getClipWithOutput(Output* output, bool mustBeActive = false, Clip* excludeClip = nullptr);
 	/// @brief Read the engine's part of a song document; the model's parts are decoded before (bridge::loadSong).

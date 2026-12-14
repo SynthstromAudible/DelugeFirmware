@@ -4,12 +4,16 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/address_index.h"
+#include "processing/players/playing_value.h"
+#include "project/baselines.h"
 #include "project/param_automation.h"
 
 #include <utility>
@@ -128,12 +132,21 @@ std::optional<LaneOwnerSpan> row_owner(::Song& song, ::InstrumentClip& clip, ::N
 	                     .length = length};
 }
 
+std::optional<LaneOwnerSpan> clip_owner(::Song& /*song*/, ::Clip& clip) {
+	if (clip.output == nullptr) {
+		return std::nullopt;
+	}
+	const std::optional<bridge::ParamOwnerKey> key = bridge::tree_key_for(clip.output, &clip);
+	if (!key) {
+		return std::nullopt;
+	}
+	return LaneOwnerSpan{.key = key_of(*key), .length = clip.loopLength()};
+}
+
 std::vector<LaneOwnerSpan> clip_wide_owners(::Song& song, ::Clip& clip) {
 	std::vector<LaneOwnerSpan> owners;
-	if (clip.output != nullptr) {
-		if (const std::optional<bridge::ParamOwnerKey> key = bridge::tree_key_for(clip.output, &clip)) {
-			owners.push_back({.key = key_of(*key), .length = clip.loopLength()});
-		}
+	if (std::optional<LaneOwnerSpan> own = clip_owner(song, clip)) {
+		owners.push_back(*own);
 	}
 	if (clip.type == ClipType::INSTRUMENT) {
 		auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
@@ -157,6 +170,22 @@ project::DocAutoParam* lane_at(::Song& song, const project::ParamAddress& addres
 		return nullptr;
 	}
 	return mpe->docForParam(static_cast<int32_t>(address.id.value));
+}
+
+LanePlay lane_play(::Song& song, const project::ParamAddress& address) {
+	if (address.owner.kind == OwnerId::Kind::NOTE_ROW) {
+		::NoteRow* row = melodic_row(song, address.owner);
+		ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+		if (mpe == nullptr) {
+			return {};
+		}
+		const auto id = static_cast<int32_t>(address.id.value);
+		return {.frame = mpe->frameOf(id), .playing = players::shownValue(*mpe, id)};
+	}
+	if (const std::optional<bridge::LaneTarget> lane = players::AddressIndex::instance().lane(song, address)) {
+		return {.frame = bridge::frame_of(*lane), .playing = players::shownValue(*lane)};
+	}
+	return {.frame = {.baseline = project::baseline_for(song.project, address)}};
 }
 
 void end_takes(::Song& song, const project::OwnerKey& owner) {

@@ -1554,7 +1554,7 @@ void AudioClip::quantizeLengthForArrangementRecording(ModelStackWithTimelineCoun
 	int32_t oldLength = loopLength();
 	setLoopLength(suggestedLength);
 	originalLength = loopLength();
-	lengthChanged(modelStack, oldLength, nullptr);
+	lengthChanged(modelStack, oldLength);
 }
 
 bool AudioClip::currentlyScrollableAndZoomable() {

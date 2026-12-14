@@ -164,8 +164,9 @@ public:
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
 	                              Note* note = nullptr);
+	/// @param repeatLanes Whether the row's lanes repeat too (false where the caller repeats them, recording).
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
-	                     int32_t numRepeatsRounded);
+	                     int32_t numRepeatsRounded, bool repeatLanes = true);
 	void toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAndPlaybackIsOn);
 	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
 	bool hasNoNotes() const;
@@ -341,7 +342,7 @@ public:
 	void calculateSquareAverages(SquareInfo& squareInfo);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
 	                bool actuallyExtendNoteAtStartOfArea = false);
-	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
+	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack);
 	void trimNoteDataToNewClipLength(uint32_t newLength);
 	/// @brief Where a live note-off at @p note_off_pos ends the note it ends, as the take's direction and the row's
 	///        sequence decide: nothing for an empty row or a length the whole loop long. Writes nothing.
@@ -396,7 +397,7 @@ public:
 	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed);
 	Error editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
 	                                     uint32_t wrapEditLevel, int32_t newNumNotes);
-	void setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Action* actionToRecordTo, int32_t oldPos,
+	void setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, int32_t oldPos,
 	               bool hadIndependentPlayPosBefore);
 	void getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues);
 	void clearMPEUpUntilNextNote(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t wrapEditLevel,

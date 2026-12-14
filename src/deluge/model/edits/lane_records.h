@@ -8,6 +8,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/lane_records.h"
 #include "project/param_address.h"
+#include "project/param_edit.h"
 
 #include <cstdint>
 #include <expected>
@@ -77,6 +78,19 @@ private:
 	RecordedLanes lanes_;
 };
 
+/// @brief Trims each lane of @p owners to @p length (a lane that would keep fewer than two nodes cleared, keeping what
+///        plays as its clip value), recording each lane it changed.
+/// @return The record, the way back; none where no lane changed.
+[[nodiscard]] std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
+                                                      uint32_t length);
+
+/// @brief Repeats each lane of @p owners from its owner's length to @p length_of(owner), pingponged where
+///        @p pingpong_of(owner) says, recording each lane it changed.
+/// @return The record, the way back; none where no lane changed.
+template <class LengthOf, class PingpongOf>
+[[nodiscard]] std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
+                                                        LengthOf&& length_of, PingpongOf&& pingpong_of);
+
 /// @brief A merge scope for the lane @p address names: mixed, not packed (an address is wider than 64 bits), so an
 ///        edit scoped by it tells apart two lanes that share one by same_target().
 [[nodiscard]] uint64_t lane_scope(const project::ParamAddress& address) noexcept;
@@ -98,6 +112,25 @@ template <class Kernel>
 		mark_lanes_changed(ctx.song, owner.key);
 	}
 	return entries;
+}
+
+template <class LengthOf, class PingpongOf>
+std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, LengthOf&& length_of,
+                                          PingpongOf&& pingpong_of) {
+	std::vector<LaneEntry> entries = record_lanes(
+	    ctx, owners,
+	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& /*address*/,
+	        project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		    const auto length = static_cast<uint32_t>(length_of(owner));
+		    if (length <= static_cast<uint32_t>(owner.length)) {
+			    return std::nullopt;
+		    }
+		    return project::repeats_recorded(lane, static_cast<uint32_t>(owner.length), length, pingpong_of(owner));
+	    });
+	if (entries.empty()) {
+		return std::nullopt;
+	}
+	return RecordedLanes{std::move(entries), LaneDirection::Undo};
 }
 
 } // namespace deluge::edits

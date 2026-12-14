@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/edits/lane_records.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"
 #include "project/clip_address.h"
@@ -63,8 +64,24 @@ public:
 	/// @return The row's notes (and length) before, as SetRowNotes; Error::BUG for a gone clip, a gone kit row, or a
 	///         gone melodic row whose y another row holds.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its own bytes and its notes'.
+	/// @return Its own bytes, its notes' and its lanes' records.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return Error::UNSPECIFIED where a lane it holds has changed since; else Error::NONE.
+	[[nodiscard]] Error refusal(Context& ctx) const override { return lanes_ ? lanes_->refusal(ctx) : Error::NONE; }
+	/// @return Whether it holds lanes.
+	[[nodiscard]] bool may_refuse() const noexcept override { return lanes_ && !lanes_->empty(); }
+	/// @brief Its lanes' offsets moved with a preset save's baselines.
+	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+	                 const project::DocBaselines& after) override {
+		if (lanes_) {
+			lanes_->keep_values(set, before, after);
+		}
+	}
+	/// @brief Holds @p lanes, the way back of the lanes the row's length change trimmed: they go before a length it
+	///        shortens and after one it lengthens, so the length's own trim never reaches them.
+	void hold_lanes(RecordedLanes&& lanes) { lanes_ = std::move(lanes); }
+	/// @brief Keeps the run's oldest snapshot, taking a later edit's lanes (undone before its own).
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	/// @return ROW_NOTES: a run of edits of one row keeps the oldest snapshot.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
 	/// @return The row, packed with its clip.
@@ -83,6 +100,7 @@ private:
 	NoteVector notes_;
 	std::optional<int32_t> length_;
 	uint32_t run_tag_;
+	std::optional<RecordedLanes> lanes_;
 };
 
 /// @brief [interaction] The row @p address names, made again at @p y under its id when it is gone and melodic and no

@@ -736,7 +736,7 @@ void move() {
 	case Leg::RowLength: {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = rowStack(memory);
-		g_row->setLength(stack, g_clip->loopLength() / 2, nullptr, stack->getLastProcessedPos(), false);
+		g_row->setLength(stack, g_clip->loopLength() / 2, stack->getLastProcessedPos(), false);
 		break;
 	}
 	case Leg::RowDirection: {

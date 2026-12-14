@@ -101,21 +101,49 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	before.swap(target->row->notes);
 	target->row->notes.swap(notes_);
 	std::optional<int32_t> length_before;
+	std::optional<RecordedLanes> lanes = std::exchange(lanes_, std::nullopt);
+	bool lanes_run = false;
 	if (length_) {
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 		if (stack != nullptr) {
 			length_before = stack->getLoopLength();
-			target->row->setLength(stack, *length_, nullptr, stack->getLastProcessedPos(),
-			                       target->row->hasIndependentPlayPos());
+			// A shortening's lanes first, so the length's own trim finds nothing past the end
+			if (lanes && *length_ < *length_before) {
+				if (!lanes->run(ctx)) {
+					return std::unexpected(Error::BUG);
+				}
+				lanes_run = true;
+			}
+			target->row->setLength(stack, *length_, stack->getLastProcessedPos(), target->row->hasIndependentPlayPos());
 		}
 	}
+	if (lanes && !lanes_run && !lanes->run(ctx)) {
+		return std::unexpected(Error::BUG);
+	}
 	target->clip->expectEvent();
-	return make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, run_tag_);
+	Inverse inverse = make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, run_tag_);
+	if (inverse && lanes) {
+		static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
+	}
+	return inverse;
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
-	return sizeof(*this) + notes_.capacity() * sizeof(Note);
+	return sizeof(*this) + notes_.capacity() * sizeof(Note) + (lanes_ ? lanes_->held_bytes() : 0);
+}
+
+bool SetRowNotes::absorb(ReversibleEdit& newer) {
+	auto& later = static_cast<SetRowNotes&>(newer);
+	if (later.lanes_) {
+		if (lanes_) {
+			lanes_->absorb_newer(std::move(*later.lanes_));
+		}
+		else {
+			lanes_ = std::move(later.lanes_);
+		}
+	}
+	return true;
 }
 
 Inverse SetRowsNotes::of(::InstrumentClip& clip, std::span<const project::NoteRowId> ids) {

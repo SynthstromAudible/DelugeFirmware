@@ -121,4 +121,23 @@ std::size_t RecordedLanes::held_bytes() const noexcept {
 	return bytes;
 }
 
+std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t length) {
+	const auto end = static_cast<int32_t>(length);
+	std::vector<LaneEntry> entries =
+	    record_lanes(ctx, owners,
+	                 [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
+	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		                 const auto& nodes = lane.nodes();
+		                 if (nodes.empty() || nodes[nodes.size() - 1].pos < end) {
+			                 return std::nullopt; // nothing past the end: what plays is not read
+		                 }
+		                 const LanePlay play = lane_play(ctx.song, address);
+		                 return project::trim_recorded(play.frame, lane, end, owner.length, play.playing);
+	                 });
+	if (entries.empty()) {
+		return std::nullopt;
+	}
+	return RecordedLanes{std::move(entries), LaneDirection::Undo};
+}
+
 } // namespace deluge::edits

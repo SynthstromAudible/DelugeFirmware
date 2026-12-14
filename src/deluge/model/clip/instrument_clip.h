@@ -77,7 +77,8 @@ public:
 	~InstrumentClip() override;
 	void increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
 	                               IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-	                               bool completelyRenderOutIterationDependence = false) override;
+	                               bool completelyRenderOutIterationDependence = false,
+	                               bool repeatLanes = true) override;
 	void halveNoteRowsWithIndependentLength(ModelStackWithTimelineCounter* modelStack);
 	void repeatOrChopToExactLength(ModelStackWithTimelineCounter* modelStack, int32_t newLength);
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t posIncrement) override;
@@ -207,7 +208,7 @@ public:
 
 	OutputType outputTypeWhileLoading; // For use only while loading song
 
-	void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action = nullptr) override;
+	void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) override;
 	NoteRow* createNewNoteRowForKit(ModelStackWithTimelineCounter* modelStack, bool atStart,
 	                                int32_t* getIndex = nullptr);
 	Error changeInstrument(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument,

@@ -704,21 +704,13 @@ void set_play_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t loop_len
 }
 
 void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, Action* action, int32_t loop_length) {
-	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
-
-	// If no nodes, nothing to do
-	if (nodesRef.empty()) {
+	// Nothing to do with no nodes, or with the final node within the new length: the lane is not written
+	const auto& held = bridge::doc_of(lane)->nodes();
+	if (held.empty() || held[held.size() - 1].pos < static_cast<int32_t>(newLength)) {
 		return;
 	}
-
-	// If final node is within new length, also nothing to do
-	const deluge::project::RelativeParamNode* lastNode = nodesRef.tryGetLast();
-	if (lastNode) { // Should always be one...
-		if (lastNode->pos < newLength) {
-			return;
-		}
-	}
+	// The lane's node store.
+	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 
 	// The trim, the snapshot swap and the node at 0 are one section: the render never sees the nodes stolen but not
 	// replaced, or a node at 0 not yet placed.

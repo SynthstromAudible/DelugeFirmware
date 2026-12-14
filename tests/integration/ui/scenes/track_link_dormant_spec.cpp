@@ -12,6 +12,7 @@
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/multiply_clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
@@ -249,7 +250,9 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 		for (const uint32_t pos : curve_of(loaded, loaded.clips[0]->id())) {
 			doubled.push_back(pos + length);
 		}
-		loaded.song->doubleClipLength(static_cast<InstrumentClip*>(loaded.clips[0]));
+		deluge::edits::Context ctx{*loaded.song, loaded.song->project};
+		deluge::edits::MultiplyClip multiply{{loaded.clips[0]->id()}};
+		expect(deluge::edits::apply(ctx, multiply, static_cast<Action*>(nullptr))).to_equal(Error::NONE);
 		expect(turn_route(loaded, loaded.clips[1], kStrength)).to_be_true();
 		expect(curve_of(loaded, loaded.clips[0]->id())).to_equal(doubled);
 		spec::make_current(nullptr);

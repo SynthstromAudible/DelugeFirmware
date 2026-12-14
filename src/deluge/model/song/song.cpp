@@ -1002,11 +1002,11 @@ void Song::loadNextSong() {
 // unless mayReSyncClip is false.
 void Song::setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip) {
 	const uint32_t oldLength = clip->loopLength();
-	set_clip_length_data(clip, newLength, nullptr);
+	set_clip_length_data(clip, newLength);
 	deluge::edits::runtime::clip_length_changed(*this, *clip, oldLength, mayReSyncClip);
 }
 
-void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action) {
+void Song::set_clip_length_data(Clip* clip, uint32_t new_length) {
 	const uint32_t old_length = clip->loopLength();
 	if (clip == live.sync_scaling_clip) {
 		const uint32_t old_scale = getInputTickScale();
@@ -1019,7 +1019,7 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	if (new_length < old_length) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, this)->addTimelineCounter(clip);
-		clip->lengthChanged(stack, static_cast<int32_t>(old_length), action);
+		clip->lengthChanged(stack, static_cast<int32_t>(old_length));
 	}
 }
 
@@ -1033,7 +1033,8 @@ void Song::doubleClipLength(InstrumentClip* clip) {
 
 	uint32_t oldScale = getInputTickScale();
 
-	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false);
+	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false,
+	                                /*repeatLanes=*/false);
 
 	if (clip == live.sync_scaling_clip) {
 		inputTickScalePotentiallyJustChanged(oldScale);

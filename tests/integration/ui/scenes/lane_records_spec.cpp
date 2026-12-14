@@ -9,8 +9,11 @@
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
+#include "model/edits/multiply_clip.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/shift_clip.h"
@@ -19,11 +22,16 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "support/song_fixture.h"
+#include "support/transport_ticks.h"
 
 #include "cppspec.hpp"
 
@@ -127,6 +135,72 @@ struct ViewUp {
 	ViewUp(ViewUp&&) = delete;
 	ViewUp& operator=(ViewUp&&) = delete;
 };
+
+/// Sets the clip's length as the clip-length gesture does, a turn of its run.
+Error set_clip_length(spec::SongFixture& f, uint32_t length) {
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::SetClipLength edit{{f.clip->id()}, length};
+	return deluge::edits::apply_clip_length(ctx, edit, project::ClipId{f.clip->id()}, length);
+}
+
+Error multiply(spec::SongFixture& f) {
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	deluge::edits::MultiplyClip edit{{f.clip->id()}};
+	return deluge::edits::apply(
+	    ctx, edit,
+	    deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// Automates @p address with two short regions that end before tick 24, outside any step.
+bool automate_early(Song& song, const project::ParamAddress& address) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetParamValue first{address, 0x10000000, 0, 6};
+	deluge::edits::SetParamValue second{address, 0x30000000, 8, 6};
+	const bool written =
+	    deluge::edits::apply(ctx, first) == Error::NONE && deluge::edits::apply(ctx, second) == Error::NONE;
+	actionLogger.deleteAllLogs();
+	return written;
+}
+
+project::ParamAddress drum_lpf(const spec::SongFixture& f, SoundDrum& drum) {
+	return project::ParamAddress::of(project::OwnerId::drum(*drum.id()),
+	                                 {project::ParamSpace::ENGINE, classic::param::kLpfFrequency}, f.clip->id());
+}
+
+/// The bytes the undo step of shortening a kit of 16 rows to 24 ticks holds: @p late rows automated past 24 and
+/// @p early rows automated before it.
+std::size_t kit_shortening_bytes(int late, int early) {
+	spec::SongFixture f = spec::make_kit_song();
+	spec::make_current(f.song);
+	const ViewUp view;
+	actionLogger.deleteAllLogs();
+	for (int i = 0; i < 16; i++) {
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		if (drum == nullptr) {
+			continue;
+		}
+		if (i < late) {
+			(void)automate(*f.song, drum_lpf(f, *drum), 0x10000000, 0x30000000);
+		}
+		else if (i < late + early) {
+			(void)automate_early(*f.song, drum_lpf(f, *drum));
+		}
+	}
+	const Error error = set_clip_length(f, 24);
+	const ::Action* step = actionLogger.firstAction[BEFORE];
+	const std::size_t bytes = error == Error::NONE && step != nullptr ? step->memory_bytes() : 0;
+	actionLogger.deleteAllLogs();
+	spec::make_current(nullptr);
+	return bytes;
+}
+
+/// The song played for @p ms milliseconds: each millisecond's due ticks, then a render block.
+void play_for(int ms) {
+	for (int at = 0; at < ms; ++at) {
+		deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
+		deluge::players::playBlock(*currentSong);
+	}
+}
 
 bool undo() {
 	return actionLogger.revert(BEFORE, false, false);
@@ -254,6 +328,140 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		}
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
+	});
+	it("restores every lane of a clip shortening undone and redone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const std::vector<LaneSeen> before = seen_all(*f.song, lanes);
+		expect(set_clip_length(f, 24)).to_equal(Error::NONE);
+		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
+		expect(after).not_().to_equal(before);
+		expect(undo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(before);
+		expect(redo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("restores every lane of a lengthening with repeats, pingponged and not", _ {
+		for (const bool pingpong : {false, true}) {
+			spec::SongFixture f = spec::make_synth_song();
+			spec::make_current(f.song);
+			const ViewUp view;
+			actionLogger.deleteAllLogs();
+			const std::vector<project::ParamAddress> lanes = automated_synth(f);
+			if (pingpong) {
+				f.clip->sequenceDirectionMode = SequenceDirection::PINGPONG;
+			}
+			const std::vector<LaneSeen> before = seen_all(*f.song, lanes);
+			expect(multiply(f)).to_equal(Error::NONE);
+			const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
+			expect(after).not_().to_equal(before);
+			expect(undo()).to_equal(true);
+			expect(seen_all(*f.song, lanes)).to_equal(before);
+			expect(redo()).to_equal(true);
+			expect(seen_all(*f.song, lanes)).to_equal(after);
+			actionLogger.deleteAllLogs();
+			spec::make_current(nullptr);
+		}
+	});
+
+	it("restores every lane of a run of length turns undone as one step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const uint32_t length = f.clip->loopLength();
+		const std::vector<LaneSeen> before = seen_all(*f.song, lanes);
+		expect(set_clip_length(f, 36)).to_equal(Error::NONE);
+		expect(set_clip_length(f, length)).to_equal(Error::NONE);
+		expect(set_clip_length(f, 24)).to_equal(Error::NONE);
+		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
+		expect(undo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(before);
+		expect(f.clip->loopLength()).to_equal(length);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(redo()).to_equal(true);
+		expect(seen_all(*f.song, lanes)).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("restores a row's lanes after its length change", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		NoteRow* row = f.clip->getNoteRowForDrum(drum);
+		const project::ParamAddress lpf = drum_lpf(f, *drum);
+		expect(automate(*f.song, lpf, 0x10000000, 0x30000000)).to_equal(true);
+		const LaneSeen before = seen(*f.song, lpf);
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*f.clip, *row);
+		expect(address.has_value()).to_equal(true);
+		if (address) {
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::SetNoteRowLength edit{*address, 24};
+			expect(deluge::edits::apply(ctx, edit,
+			                            deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+			                                                       .addition = ActionAddition::ALLOWED,
+			                                                       .join_same_scope_only = true}))
+			    .to_equal(Error::NONE);
+			const LaneSeen after = seen(*f.song, lpf);
+			expect(after).not_().to_equal(before);
+			expect(undo()).to_equal(true);
+			expect(seen(*f.song, lpf)).to_equal(before);
+			expect(redo()).to_equal(true);
+			expect(seen(*f.song, lpf)).to_equal(after);
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("redoes a trim that cleared a lane while playing to the base it set", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::vector<project::ParamAddress> lanes = automated_synth(f);
+		const LaneSeen automated = seen(*f.song, lanes[0]);
+		expect(automated.nodes.size()).not_().to_equal(std::size_t{0});
+		expect(automated.nodes.size()).not_().to_equal(std::size_t{1});
+		if (automated.nodes.size() >= 2) {
+			playbackHandler.playbackState = 0;
+			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.setupPlaybackUsingInternalClock(0, false);
+			play_for(5);
+			const int32_t at_trim = deluge::players::shownValue(*f.song, lanes[0]);
+			// Short enough that one node would remain: the trim clears the lane, keeping what plays as its base
+			expect(set_clip_length(f, static_cast<uint32_t>(automated.nodes[1].pos))).to_equal(Error::NONE);
+			const LaneSeen cleared = seen(*f.song, lanes[0]);
+			expect(cleared.nodes.size()).to_equal(std::size_t{0});
+			expect(undo()).to_equal(true);
+			for (int ms = 0; ms < 8000 && deluge::players::shownValue(*f.song, lanes[0]) == at_trim; ++ms) {
+				play_for(1);
+			}
+			expect(deluge::players::shownValue(*f.song, lanes[0])).not_().to_equal(at_trim);
+			expect(redo()).to_equal(true);
+			expect(seen(*f.song, lanes[0])).to_equal(cleared);
+			playbackHandler.endPlayback();
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("records only the lanes a kit's shortening changes", _ {
+		const std::size_t late = kit_shortening_bytes(4, 0);
+		const std::size_t late_and_early = kit_shortening_bytes(4, 8);
+		const std::size_t fewer = kit_shortening_bytes(3, 0);
+		expect(late).not_().to_equal(std::size_t{0});
+		expect(late_and_early).to_equal(late);
+		expect(fewer).not_().to_equal(late);
 	});
 });
 // clang-format on

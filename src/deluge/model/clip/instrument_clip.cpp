@@ -325,7 +325,7 @@ deleteClipAndGetOut:
 // NoteRows need lengthening. So, this function must allow for that case (Clip length staying the same).
 void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
                                                IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-                                               bool completelyRenderOutIterationDependence) {
+                                               bool completelyRenderOutIterationDependence, bool repeatLanes) {
 
 	int32_t numRepeatsRounded = completelyRenderOutIterationDependence
 	                                ? 0
@@ -367,7 +367,8 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 		if (newLengthHere > oldLengthHere) { // Or do nothing if length staying the same
 			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere);
+			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere,
+			                             repeatLanes);
 		}
 
 		if (thisNoteRow->loopLengthIfIndependent()) {
@@ -377,7 +378,7 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 	bool pingponging = (sequenceDirectionMode == SequenceDirection::PINGPONG);
 
-	if (newLength > loopLength()) {
+	if (repeatLanes && newLength > loopLength()) {
 		ModelStackWithThreeMainThings* modelStackWithParamManager =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
 		paramManager.generateRepeats(modelStackWithParamManager, loopLength(), newLength, pingponging);
@@ -394,7 +395,7 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 // If action is NULL, that means this is being called as part of an undo
 // Call this *after* you've set length to its new value (why did I do it this way?)
-void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action) {
+void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) {
 
 	if (loopLength() < oldLength) {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
@@ -404,7 +405,7 @@ void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, in
 			if (!thisNoteRow->loopLengthIfIndependent()) {
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-				thisNoteRow->trimToLength(loopLength(), modelStackWithNoteRow, action);
+				thisNoteRow->trimToLength(loopLength(), modelStackWithNoteRow);
 			}
 
 			// Or if it does have independent length, are we now the same length as it?
@@ -416,7 +417,7 @@ void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, in
 		}
 	}
 
-	Clip::lengthChanged(modelStack, oldLength, action);
+	Clip::lengthChanged(modelStack, oldLength);
 }
 
 // Does this individually for each NoteRow, because they might be different lengths, and some might need repeating while
@@ -439,7 +440,7 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 			}
 
 			else {
-				thisNoteRow->trimToLength(newLength, modelStackWithNoteRow, nullptr);
+				thisNoteRow->trimToLength(newLength, modelStackWithNoteRow);
 			}
 		}
 
@@ -465,9 +466,8 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 
 	setLoopLength(newLength);
 
-	Clip::lengthChanged(modelStack, oldLength,
-	                    nullptr); // Call this on Clip::, not us InstrumentClip, because we've done our own version
-	                              // above of what that call would do.
+	// Call this on Clip::, not us InstrumentClip, because we've done our own version above of what that call would do.
+	Clip::lengthChanged(modelStack, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
 		resumePlayback(modelStack);
@@ -482,7 +482,7 @@ void InstrumentClip::halveNoteRowsWithIndependentLength(ModelStackWithTimelineCo
 		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, i), noteRow);
 
 		if (noteRow->loopLengthIfIndependent()) {
-			noteRow->setLength(modelStackWithNoteRow, noteRow->loopLengthIfIndependent() >> 1, nullptr,
+			noteRow->setLength(modelStackWithNoteRow, noteRow->loopLengthIfIndependent() >> 1,
 			                   modelStackWithNoteRow->getLastProcessedPos(), true);
 		}
 	}

@@ -2373,7 +2373,7 @@ storePendingNoteOn:
 
 bool shouldResumePlaybackOnNoteRowLengthSet = true; // Ugly hack global prevention thing.
 
-void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Action* actionToRecordTo,
+void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength,
                         int32_t oldPos, // Sometimes needs to be overridden
                         bool hadIndependentPlayPosBefore) {
 	Clip* clip = (Clip*)modelStack->getTimelineCounter();
@@ -2381,7 +2381,7 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Ac
 	bool playingReversedBefore = modelStack->isCurrentlyPlayingReversed();
 
 	if (newLength < modelStack->getLoopLength()) {
-		trimToLength(newLength, modelStack, actionToRecordTo);
+		trimToLength(newLength, modelStack);
 		oldPos = (uint32_t)oldPos % (uint32_t)newLength;
 	}
 
@@ -2405,12 +2405,12 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Ac
 }
 
 // Action may be NULL
-void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action) {
+void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack) {
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, action);
+		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, nullptr);
 	}
 
 	trimNoteDataToNewClipLength(newLength);
@@ -2444,14 +2444,15 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength) {
 
 // Set numRepeatsRounded to 0 to completely flatten iteration dependence
 bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoopLength, uint32_t newLoopLength,
-                              int32_t numRepeatsRounded) {
+                              int32_t numRepeatsRounded, bool repeatLanes) {
 
 	bool pingponging = (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG);
 
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-
-	paramManager.generateRepeats(modelStackWithThreeMainThings, oldLoopLength, newLoopLength, pingponging);
+	if (repeatLanes) {
+		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
+		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
+		paramManager.generateRepeats(modelStackWithThreeMainThings, oldLoopLength, newLoopLength, pingponging);
+	}
 
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
 
