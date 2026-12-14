@@ -268,19 +268,19 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.snapshot().turn).to_equal(int8_t(5));
 	});
 
-	it("reproduces the legacy gold-knob acceleration curve", _ {
+	it("reproduces the gold-knob acceleration curve", _ {
 		InputLowering in(uitest::test_profile_input(), {});
-		// `EncoderAcceleration::advance`. First call: 1.0 s since the zero-initialised last time, past the
-		// 0.3 s reset threshold, so the speed resets and clamps up to min_speed.
+		// `EncoderAcceleration::advance` at the gold tuning (main #5391). First call: 1.0 s since the zero-initialised
+		// last time, past the 35 ms reset threshold, so the speed resets and clamps up to min_speed.
 		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1000)).to_be_within(1e-9).of(1.0);
-		// 10 ms later, same direction: speed = 0*0.9 + (1/0.01)*0.1 = 10; 10*0.15 = 1.5.
-		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1010)).to_be_within(1e-9).of(1.5);
-		// 10 ms later again: speed = 10*0.9 + 100*0.1 = 19; 19*0.15 = 2.85.
-		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1020)).to_be_within(1e-9).of(2.85);
+		// 5 ms later, same direction: speed = 0*0.9 + (1/0.005)*0.1 = 20; 20*0.07 = 1.4.
+		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1005)).to_be_within(1e-9).of(1.4);
+		// 5 ms later again: speed = 20*0.9 + 200*0.1 = 38; 38*0.07 = 2.66, at the 2x cap.
+		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1010)).to_be_within(1e-9).of(2.0);
 		// A direction change resets, and clamps back up to min_speed.
-		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, -1, 1030)).to_be_within(1e-9).of(1.0);
+		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, -1, 1015)).to_be_within(1e-9).of(1.0);
 		// The other gold knob keeps its own state, so it starts from the reset value too.
-		expect(in.calc_next_knob_speed(EncoderRole::GoldLower, 1, 1040)).to_be_within(1e-9).of(1.0);
+		expect(in.calc_next_knob_speed(EncoderRole::GoldLower, 1, 1020)).to_be_within(1e-9).of(1.0);
 	});
 
 	it("keeps the speed for two turns in the same millisecond, as legacy's EncoderAcceleration does", _ {
@@ -293,8 +293,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 	it("keeps accelerating through turns of different sizes in one direction", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 1, 1000)).to_be_within(1e-9).of(1.0);
-		// Only the sign of the turn counts: 10 ms later, speed = 0.1 / 0.01 = 10; 10 * 0.15 = 1.5.
-		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 2, 1010)).to_be_within(1e-9).of(1.5);
+		// Only the sign of the turn counts: 5 ms later, speed = 0.1 / 0.005 = 20; 20 * 0.07 = 1.4.
+		expect(in.calc_next_knob_speed(EncoderRole::GoldUpper, 2, 1005)).to_be_within(1e-9).of(1.4);
 	});
 
 	it("defers events while sd_busy and replays them in order; drops the oldest past its capacity", _ {

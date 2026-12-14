@@ -1858,7 +1858,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		seed_params(slow_clip->paramManager, 0);
 		seed_params(fast_clip->paramManager, 0);
 
-		// Slow: each turn is a second apart, past `reset_speed_time_threshold` (0.3s), so the ramp
+		// Slow: each turn is a second apart, past the gold tuning's reset (35 ms), so the ramp
 		// resets every time and the multiplier stays at its 1.0 floor.
 		{
 			KnobRig rig;
@@ -1870,14 +1870,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), c.ctx);
 			}
 		}
-		// Fast: the same four turns, 10ms apart, all in the same direction -- the ramp builds.
+		// Fast: the same four turns, 5 ms apart, all in the same direction -- the ramp builds to the 2x cap.
 		{
 			KnobRig rig;
 			rig.set_song(f.song);
 			rig.set_target_with_timeline(fast_clip, false);
 			rig.knobs.set_mod_region();
 			for (uint32_t i = 0; i < 4; i++) {
-				DirectCtx c{1000 + i * 10};
+				DirectCtx c{1000 + i * 5};
 				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), c.ctx);
 			}
 		}

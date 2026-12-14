@@ -71,14 +71,14 @@ struct EncoderAccelerationTest {
 		expect(acceleration.advance(1, 1.02)).to_be_within(0.000001).of(2.85);
 	}
 
-	// Gold encoders must retain their 3x cap while horizontal-menu editing retains its 5x cap.
+	// Gold encoders cap at 2x, two parameter steps per edge (main #5391), while horizontal-menu editing keeps its 5x.
 	void tuningProfilesPreserveDifferentMaximums(auto& self) {
 		EncoderAcceleration gold;
 		EncoderAcceleration horizontalMenu;
 		gold.advance(1, 1.0, kGoldEncoderAcceleration);
 		horizontalMenu.advance(1, 1.0, kHorizontalMenuAcceleration);
 
-		expect(gold.advance(1, 1.001, kGoldEncoderAcceleration)).to_be_within(0.000001).of(3.0);
+		expect(gold.advance(1, 1.001, kGoldEncoderAcceleration)).to_be_within(0.000001).of(2.0);
 		expect(horizontalMenu.advance(1, 1.001, kHorizontalMenuAcceleration)).to_be_within(0.000001).of(5.0);
 	}
 
@@ -98,6 +98,73 @@ struct EncoderAccelerationTest {
 		acceleration.reset();
 
 		expect(acceleration.advance(1, 1.02, kHorizontalMenuAcceleration)).to_be_within(0.000001).of(1.0);
+	}
+
+	// A deliberate gold turn, an edge every 40 ms, moves one step per edge all the way: the 35 ms reset keeps it at
+	// rest.
+	void goldKnobStaysPreciseAtFortyMillisecondIntervals(auto& self) {
+		for (const int32_t direction : {-1, 1}) {
+			EncoderAcceleration gold;
+			for (int32_t edge = 0; edge < 80; ++edge) {
+				expect(gold.advance(direction, 1.0 + edge * 0.040, kGoldEncoderAcceleration))
+				    .to_be_within(0.000001)
+				    .of(1.0);
+			}
+		}
+	}
+
+	// A fast gold turn builds to the 2x cap over several edges, and a pause past 35 ms brings it back to 1x.
+	void fastGoldTurnBuildsSpeedAndSlowingDownRestoresPrecision(auto& self) {
+		for (const int32_t direction : {-1, 1}) {
+			EncoderAcceleration gold;
+			double time = 1.0;
+			double multiplier = 0.0;
+			for (int32_t edge = 0; edge < 40; ++edge) {
+				time += 0.020;
+				multiplier = gold.advance(direction, time, kGoldEncoderAcceleration);
+				if (edge < 6) {
+					expect(multiplier).to_be_less_than(2.0);
+				}
+			}
+			expect(multiplier).to_be_within(0.000001).of(2.0);
+			expect(gold.advance(direction, time + 0.100, kGoldEncoderAcceleration)).to_be_within(0.000001).of(1.0);
+		}
+	}
+
+	// A cap in hundredths applies to either profile: 1.00x moves one step, 3.00x three.
+	void aCapInHundredthsAppliesToEitherProfile(auto& self) {
+		for (const auto profile : {kGoldEncoderAcceleration, kHorizontalMenuAcceleration}) {
+			for (const int32_t direction : {-1, 1}) {
+				EncoderAcceleration encoder;
+				(void)encoder.scaled_offset(direction, 1.0, profile, 100);
+				expect(encoder.scaled_offset(direction, 1.001, profile, 100)).to_equal(direction);
+				expect(encoder.scaled_offset(direction, 1.002, profile, 300)).to_equal(direction * 3);
+			}
+		}
+	}
+
+	// At a cap that is no whole number the hundredths carry across fast edges: a hundred at 1.01x travel 101 steps.
+	void aFractionalCapCarriesItsHundredthsAcrossFastEdges(auto& self) {
+		for (const int32_t direction : {-1, 1}) {
+			EncoderAcceleration encoder;
+			(void)encoder.scaled_offset(direction, 1.0, kGoldEncoderAcceleration, 101);
+			int32_t travel = 0;
+			for (int32_t edge = 1; edge <= 100; ++edge) {
+				travel += encoder.scaled_offset(direction, 1.0 + edge * 0.001, kGoldEncoderAcceleration, 101);
+			}
+			expect(travel).to_equal(direction * 101);
+		}
+	}
+
+	// The carried hundredths go on a reversal and on a pause, as the speed does.
+	void aFractionalCapForgetsItsCarryOnAReversalOrAPause(auto& self) {
+		(void)acceleration.scaled_offset(1, 1.0, kGoldEncoderAcceleration, 150);
+		expect(acceleration.scaled_offset(1, 1.001, kGoldEncoderAcceleration, 150)).to_equal(1);
+		expect(acceleration.scaled_offset(-1, 1.002, kGoldEncoderAcceleration, 150)).to_equal(-1);
+		expect(acceleration.scaled_offset(-1, 1.003, kGoldEncoderAcceleration, 150)).to_equal(-1);
+		expect(acceleration.scaled_offset(-1, 1.100, kGoldEncoderAcceleration, 150)).to_equal(-1);
+		expect(acceleration.scaled_offset(-1, 1.101, kGoldEncoderAcceleration, 150)).to_equal(-1);
+		expect(acceleration.scaled_offset(-1, 1.102, kGoldEncoderAcceleration, 150)).to_equal(-2);
 	}
 };
 
@@ -120,12 +187,12 @@ struct ContinuousEncoderTimedRunsTest {
 
 	// Edges the app takes in one batch, late, accelerate on the times the board decoded them: `main`'s encoder task
 	// takes each edge of a fast turn alone (`origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`), so
-	// eleven edges 3 ms apart give 1 and then ten at the 3x cap.
+	// eleven edges 3 ms apart give 1 and then ten at the 2x cap.
 	void batchedRunsAccelerateOnTheirOwnTimes(auto& self) {
 		for (int32_t i = 0; i < 11; i++) {
 			encoder.applyEdges(1, 1.0 + 0.003 * i);
 		}
-		expect(actioned()).to_equal(1 + 10 * 3);
+		expect(actioned()).to_equal(1 + 10 * 2);
 		expect(actioned()).to_equal(0);
 	}
 
@@ -137,7 +204,7 @@ struct ContinuousEncoderTimedRunsTest {
 		encoder.applyEdges(1, 1.006);
 		encoder.applyEdges(-1, 1.009);
 		encoder.applyEdges(-1, 1.012);
-		const std::vector<int32_t> want{1, 3, 3, -1, -3};
+		const std::vector<int32_t> want{1, 2, 2, -1, -2};
 		expect(turns()).to_equal(want);
 	}
 
@@ -151,7 +218,7 @@ struct ContinuousEncoderTimedRunsTest {
 		const std::vector<int32_t> got = turns();
 		expect(got.size()).to_equal(deluge::hid::encoders::ContinuousEncoder::kMaxRuns);
 		expect(got.front()).to_equal(1);
-		expect(got.back()).to_equal(3 * 3);
+		expect(got.back()).to_equal(3 * 2);
 	}
 
 	// A folded run whose edges add up to nothing is no turn: `main` acts on a gold knob only `if (offset != 0)`, so it
@@ -165,9 +232,17 @@ struct ContinuousEncoderTimedRunsTest {
 		encoder.applyEdges(-1, 2.0); // folds the newest run, +1, to 0
 		const std::vector<int32_t> got = turns();
 		expect(got.size()).to_equal(kRuns - 1);
-		// After 0.3 s the speed would reset; the zero run at 2.0 s must not have moved the clock it is measured from.
+		// After 35 ms the speed would reset; the zero run at 2.0 s must not have moved the clock it is measured from.
 		encoder.applyEdges(1, 1.0 + 0.003 * static_cast<double>(kRuns));
-		expect(actioned()).to_equal(3);
+		expect(actioned()).to_equal(2);
+	}
+
+	// One detent from rest is two edges about 5 ms apart: the first at 1x, the second at 1.4x, truncated, so the knob
+	// moves two steps (main #5391; it moved four at the old 3x tuning, against main's two).
+	void oneDetentFromRestMovesTwoSteps(auto& self) {
+		encoder.applyEdges(1, 1.000);
+		encoder.applyEdges(1, 1.005);
+		expect(actioned()).to_equal(2);
 	}
 };
 
@@ -228,6 +303,16 @@ describe encoder_acceleration_group("encoder acceleration", ${
 	it("horizontal menu profile uses its configured reset threshold", _ { EncoderAccelerationTest{}.horizontalMenuProfileUsesItsConfiguredResetThreshold(self); });
 
 	it("explicit reset clears horizontal menu acceleration", _ { EncoderAccelerationTest{}.explicitResetClearsHorizontalMenuAcceleration(self); });
+
+	it("gold knob stays precise at forty millisecond intervals", _ { EncoderAccelerationTest{}.goldKnobStaysPreciseAtFortyMillisecondIntervals(self); });
+
+	it("fast gold turn builds speed and slowing down restores precision", _ { EncoderAccelerationTest{}.fastGoldTurnBuildsSpeedAndSlowingDownRestoresPrecision(self); });
+
+	it("a cap in hundredths applies to either profile", _ { EncoderAccelerationTest{}.aCapInHundredthsAppliesToEitherProfile(self); });
+
+	it("a fractional cap carries its hundredths across fast edges", _ { EncoderAccelerationTest{}.aFractionalCapCarriesItsHundredthsAcrossFastEdges(self); });
+
+	it("a fractional cap forgets its carry on a reversal or a pause", _ { EncoderAccelerationTest{}.aFractionalCapForgetsItsCarryOnAReversalOrAPause(self); });
 });
 
 describe continuous_encoder_timed_runs_group("continuous encoder timed runs", ${
@@ -238,6 +323,8 @@ describe continuous_encoder_timed_runs_group("continuous encoder timed runs", ${
 	it("runs past the queue fold into the newest", _ { ContinuousEncoderTimedRunsTest{}.runsPastTheQueueFoldIntoTheNewest(self); });
 
 	it("a fold that adds up to nothing is no turn", _ { ContinuousEncoderTimedRunsTest{}.aFoldThatAddsUpToNothingIsNoTurn(self); });
+
+	it("one detent from rest moves two steps", _ { ContinuousEncoderTimedRunsTest{}.oneDetentFromRestMovesTwoSteps(self); });
 });
 
 describe split_into_turns_group("split into turns", ${
