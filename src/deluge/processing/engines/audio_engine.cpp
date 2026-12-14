@@ -1483,7 +1483,7 @@ void renderSongFX(size_t numSamples) { // LPF and stutter for song (must happen 
 		currentSong->globalEffectable.setupFilterSetConfig(&masterVolumeAdjustmentL, &currentSong->paramManager);
 		currentSong->globalEffectable.processFilters(renderingBuffer);
 		currentSong->globalEffectable.processSRRAndBitcrushing(
-		    renderingBuffer, &masterVolumeAdjustmentL, &currentSong->paramManager, ModControllableAudio::kClipUnit);
+		    renderingBuffer, &masterVolumeAdjustmentL, &currentSong->paramManager, ModControllableAudio::kMixUnit);
 
 		masterVolumeAdjustmentR = masterVolumeAdjustmentL; // This might have changed in the above function calls
 

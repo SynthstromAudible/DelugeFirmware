@@ -33,9 +33,9 @@
 ///
 /// - Saturation: a soft clip, a fixed polynomial curve after a gain that rises with the knob, its ceiling falling a
 ///   little as it does, so it goes from almost clean to dense without getting much louder or quieter.
-/// - Bitcrush: mu-law style. Each octave of level gets the same number of steps (the steps are the float's exponent
-///   and the top of its significand), so it crushes a quiet signal as much as a loud one. The knob takes the steps an
-///   octave from 256 down to 1, and raises the floor below which everything is one step, ending near a gate.
+/// - Bitcrush: mu-law style. Each octave of level gets the same number of steps (a float's bits rounded to a grid),
+///   so it crushes a quiet signal as much as a loud one. The knob takes the steps an octave from 16 down to 1, any
+///   number in between, and raises the floor below which everything is one step, ending near a gate.
 /// - Decimation: sample and hold at a rate from the full 44.1 kHz down to 172 Hz, any rate in between, so it aliases.
 namespace deluge::dsp::smooth {
 
@@ -295,62 +295,66 @@ private:
 
 namespace bitcrush {
 
-/// Steps an octave at the bottom of the knob, in bits: 2^8, near enough clean
-constexpr float kFinestBits = 8.f;
-/// The floor, below which everything is one step, at the bottom of the knob (2^-12 units, as mu-law's) and how many
-/// octaves it rises over the knob, faster towards the top (to 2^-1 units: a near gate, with 2 or 3 levels left)
-constexpr float kFloorOctaves = -12.f;
-constexpr float kFloorRise = 11.f;
+/// Steps an octave at the bottom of the knob, in bits: 2^4, about 37 dB signal to error, as 8 bit mu-law's (just
+/// audible). Finer than that sounds too clean
+constexpr float kFinestBits = 4.f;
+/// The floor, below which everything is one step, at the bottom of the knob (2^-9 units) and how many octaves it
+/// rises over the knob, faster towards the top (to 2^-1 units: a near gate, with 2 or 3 levels left). A note decaying
+/// to 20 dB down starts to lose its tail at about 40 of 50
+constexpr float kFloorOctaves = -9.f;
+constexpr float kFloorRise = 8.f;
+/// How far the knob's travel bends: the crush moves along its course 1 + kKnobBend times as fast at the bottom of the
+/// knob as an even knob would, and 1 - kKnobBend times as fast at the top. The course itself (the steps an octave and
+/// the floor) speeds up towards its end, the floor gating, so this evens that out and then some: each step of the
+/// menu crushes about 0.8 dB more at the bottom and 0.45 dB at the top, where there's most to hear
+constexpr float kKnobBend = 0.85f;
 
-/// A float's fields, as bits
+/// A float's sign, as bits
 constexpr uint32_t kSignBit = 0x80000000u;
-constexpr uint32_t kExponentBits = 0x7F800000u;
-constexpr uint32_t kSignificandBits = 0x007FFFFFu;
-constexpr uint32_t kOneBits = 0x3F800000u; ///< 1.f: its exponent with a significand of 0
+/// A positive float's bits, read as an integer, are a piecewise linear log2 of it: the exponent, then the significand
+/// counting 2^23 to an octave
+constexpr float kBitsPerOctave = 0x1p23f;
 
-/// What the knob sets
+/// What the knob sets. A magnitude (with the floor added) is quantised as its bits. The process is convert to float,
+/// add the floor, then convert the bit pattern to an int and subtract the floor's bit pattern. This value is then
+/// rounded to the nearest "delta" grid, floorBits are added to it, and it's then reinterpreted as a float again. This
+/// means we quantise (log2(magnitude)*2^23) which roughly results in the same number of steps per octave, but fast and
+/// smooth because we don't actually need to work by octave.
 struct Settings {
-	float step;        ///< step size, as a fraction of each octave's start
-	float inverseStep; ///< 1 / step
-	float floor;       ///< added to each magnitude before quantising, taken off after: the linear region near 0
-	float zero;        ///< what 0 quantises to, taken off so silence stays silent
+	float floor;        ///< added to each magnitude before quantising, taken off after: the linear region near 0
+	uint32_t floorBits; ///< the floor's bits, where the grid starts, so 0 comes out as exactly 0
+	int32_t delta;      ///< the grid's spacing, in bits
+	float inverseDelta; ///< 1 / delta
 };
-
-/// Quantises magnitudes a (all at least the floor): each octave [2^e, 2^(e+1)) cut into steps of 2^e * step, the
-/// nearest taken
-[[gnu::always_inline]] inline Argon<float> quantise(Argon<float> a, const Settings& settings) {
-	const Argon<uint32_t> bits = a.As<uint32_t>();
-	const Argon<float> octave = (bits & Argon<uint32_t>{kExponentBits}).As<float>();
-	const Argon<float> significand =
-	    ((bits & Argon<uint32_t>{kSignificandBits}) | Argon<uint32_t>{kOneBits}).As<float>();
-	// Rounded to nearest by converting with one fractional bit and a rounding shift (-ffast-math may fold the usual
-	// add-and-subtract trick away)
-	const Argon<float> steps =
-	    (significand * settings.inverseStep).ConvertTo<int32_t, 1>().ShiftRightRound<1>().ConvertTo<float>();
-	return steps * (octave * settings.step);
-}
 
 /// For an amount 0 to 1, and the q31 level normal signals peak at for this sound or clip
 [[nodiscard]] inline Settings settings(float amount, float unit) {
-	const float step = fast_exp2(-kFinestBits * (1.f - amount));
-	Settings s{step, 1.f / step, unit * fast_exp2(kFloorOctaves + kFloorRise * amount * amount), 0.f};
-	// Through the same vector code as the samples, so 0 comes out as exactly 0
-	s.zero = quantise(Argon<float>{s.floor}, s).GetLane<0>();
-	return s;
+	const float along = amount + kKnobBend * amount * (1.f - amount);
+	const float floor = unit * fast_exp2(kFloorOctaves + kFloorRise * along * along); // where the lowest step is
+	const auto delta =
+	    static_cast<int32_t>(kBitsPerOctave * fast_exp2(-kFinestBits * (1.f - along)) + 0.5f); // step size
+	return {floor, std::bit_cast<uint32_t>(floor), delta, 1.f / static_cast<float>(delta)};
 }
 
-/// Bitcrushes `count` samples in place (any number, though a multiple of 8 is fastest). About 8 cycles a sample on
-/// llvm-mca's Cortex-A9 model.
+/// Quantises magnitudes m (all at least the floor) and takes the floor back off
+[[gnu::always_inline]] inline Argon<float> quantise(Argon<float> m, const Settings& settings) {
+	const Argon<uint32_t> floorBits{settings.floorBits};
+	const Argon<uint32_t> above = m.As<uint32_t>() - floorBits;
+	// Rounded to nearest by converting with one fractional bit and a rounding shift (-ffast-math may fold the usual
+	// add-and-subtract trick away)
+	const Argon<uint32_t> steps =
+	    (above.ConvertTo<float>() * settings.inverseDelta).ConvertTo<int32_t, 1>().ShiftRightRound<1>().As<uint32_t>();
+	return floorBits.MultiplyAdd(steps, static_cast<uint32_t>(settings.delta)).As<float>() - settings.floor;
+}
+
+/// Bitcrushes `count` samples in place (any number, though a multiple of 8 is fastest).
 ///
-/// Written as saturation::detail describes: quantise() on two vectors side by side, holding fewer constants. The sign
-/// is what taking the absolute value changed, the significand is what the exponent mask clears, and the two step
-/// sizes are lanes of one half vector.
+/// Written as saturation::detail describes: quantise() on two vectors side by side, holding fewer constants
 [[gnu::noinline]] inline void process(int32_t* samples, size_t count, const Settings& settings) {
-	const Argon<uint32_t> exponentBits{kExponentBits};
-	const Argon<uint32_t> one{kOneBits};
 	const Argon<float> floor{settings.floor};
-	const Argon<float> zero{settings.zero};
-	ArgonHalf<float> steps{settings.inverseStep, settings.step};
+	const Argon<uint32_t> floorBits{settings.floorBits};
+	const float inverseDelta = settings.inverseDelta;
+	const auto delta = static_cast<uint32_t>(settings.delta);
 
 	const size_t pairEnd = count & ~size_t{7};
 	for (size_t i = 0; i < pairEnd; i += 8) {
@@ -360,16 +364,14 @@ struct Settings {
 		const Argon<float> absB = xb.Absolute();
 		const Argon<uint32_t> signA = xa.As<uint32_t>() ^ absA.As<uint32_t>();
 		const Argon<uint32_t> signB = xb.As<uint32_t>() ^ absB.As<uint32_t>();
-		const Argon<uint32_t> ba = (absA + floor).As<uint32_t>();
-		const Argon<uint32_t> bb = (absB + floor).As<uint32_t>();
-		const Argon<float> octaveA = (ba & exponentBits).As<float>().Multiply(steps.GetLane<1>());
-		const Argon<float> octaveB = (bb & exponentBits).As<float>().Multiply(steps.GetLane<1>());
-		Argon<float> nearestA = (ba.BitwiseClear(exponentBits) | one).As<float>().Multiply(steps.GetLane<0>());
-		Argon<float> nearestB = (bb.BitwiseClear(exponentBits) | one).As<float>().Multiply(steps.GetLane<0>());
-		nearestA = nearestA.ConvertTo<int32_t, 1>().ShiftRightRound<1>().ConvertTo<float>();
-		nearestB = nearestB.ConvertTo<int32_t, 1>().ShiftRightRound<1>().ConvertTo<float>();
-		const Argon<float> ma = nearestA * octaveA - zero;
-		const Argon<float> mb = nearestB * octaveB - zero;
+		const Argon<uint32_t> aboveA = (absA + floor).As<uint32_t>() - floorBits;
+		const Argon<uint32_t> aboveB = (absB + floor).As<uint32_t>() - floorBits;
+		const Argon<float> scaledA = aboveA.ConvertTo<float>() * inverseDelta;
+		const Argon<float> scaledB = aboveB.ConvertTo<float>() * inverseDelta;
+		const Argon<uint32_t> stepsA = scaledA.ConvertTo<int32_t, 1>().ShiftRightRound<1>().As<uint32_t>();
+		const Argon<uint32_t> stepsB = scaledB.ConvertTo<int32_t, 1>().ShiftRightRound<1>().As<uint32_t>();
+		const Argon<float> ma = floorBits.MultiplyAdd(stepsA, delta).As<float>() - floor;
+		const Argon<float> mb = floorBits.MultiplyAdd(stepsB, delta).As<float>() - floor;
 		(ma.As<uint32_t>() | signA).As<float>().ConvertTo<int32_t>().StoreTo(samples + i);
 		(mb.As<uint32_t>() | signB).As<float>().ConvertTo<int32_t>().StoreTo(samples + i + 4);
 	}
@@ -378,7 +380,7 @@ struct Settings {
 	const Argon<uint32_t> signBit{kSignBit};
 	for (size_t i = pairEnd; i < count; i++) {
 		const Argon<float> x{static_cast<float>(samples[i])};
-		const Argon<float> magnitude = quantise(x.Absolute() + floor, settings) - zero;
+		const Argon<float> magnitude = quantise(x.Absolute() + floor, settings);
 		samples[i] =
 		    (magnitude.As<uint32_t>() | (x.As<uint32_t>() & signBit)).As<float>().ConvertTo<int32_t>().GetLane<0>();
 	}

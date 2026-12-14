@@ -68,8 +68,8 @@ public:
 	void writeTagsToFile(Serializer& writer);
 	virtual Error readTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                              int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
-	/// @param unit The q31 level normal signals peak at here, for the smooth bitcrush's floor (kSoundUnit for a sound,
-	/// kClipUnit for a kit, audio clip or the song)
+	/// @param unit The q31 level normal signals peak at here, for the smooth bitcrush's floor (kSoundOutputUnit for a
+	/// sound, kMixUnit for a kit, audio clip or the song)
 	void processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume, ParamManager* paramManager,
 	                              float unit);
 	/// processSRRAndBitcrushing() for DistortionMode::SMOOTH
@@ -137,10 +137,16 @@ public:
 	/// The smooth saturation's drive as it ramps from one render to the next. A Sound's voices share their Sound's
 	deluge::dsp::smooth::saturation::Ramp saturationRamp;
 
-	/// The q31 levels normal signals peak at, for a sound and for a kit, audio clip or the song: where the smooth
-	/// saturation's knee and the smooth bitcrush's floor sit
+	/// The q31 levels normal signals peak at where the smooth saturation runs, for a sound (in each voice, before its
+	/// VCA) and for a kit, audio clip or the song: where its knee sits
 	static constexpr float kSoundUnit = 67108864.f; // 2^26
 	static constexpr float kClipUnit = 268435456.f; // 2^28
+	/// The same where the bitcrush runs, after the voices' VCAs and the volumes: where its floor sits. Measured in
+	/// delugemu: one default synth note reaches a sound's bitcrush at about 2^21.5, the loudest sounds in real songs
+	/// 2^22 to 2^24, and kits, audio clips and the song's mix 2^22 to 2^26. A floor set from the units above sat 4 to
+	/// 6 octaves too high and gated a plain note from about 40 of 50
+	static constexpr float kSoundOutputUnit = 4194304.f; // 2^22
+	static constexpr float kMixUnit = 33554432.f;        // 2^25
 	FilterMode lpfMode;
 	FilterMode hpfMode;
 	FilterRoute filterRoute;

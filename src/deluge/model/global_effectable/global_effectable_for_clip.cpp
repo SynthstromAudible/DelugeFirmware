@@ -163,7 +163,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 		processFilters(global_effectable_audio);
 
 		// Render FX
-		processSRRAndBitcrushing(global_effectable_audio, &volumePostFX, paramManagerForClip, kClipUnit);
+		processSRRAndBitcrushing(global_effectable_audio, &volumePostFX, paramManagerForClip, kMixUnit);
 	}
 
 	processFXForGlobalEffectable(global_effectable_audio, &volumePostFX, paramManagerForClip, delayWorkingState,
