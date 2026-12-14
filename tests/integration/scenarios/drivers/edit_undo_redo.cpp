@@ -23,6 +23,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
@@ -2768,7 +2769,8 @@ void padEntryTarget(Song* song) {
 	}
 	song->setCurrentClip(clip);
 	RootUI* const root = getRootUI();
-	setRootUILowLevel(&instrumentClipRootView());
+	// Opened as the firmware opens it, so its scene shows the clip
+	changeRootUI(&instrumentClipRootView());
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
 	// A shown row with notes, and two empty squares side by side after a gap
@@ -2805,7 +2807,17 @@ void padEntryTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target pad-entry\n");
-	const auto press = [&](int32_t at, bool on) { (void)instrumentClipRootView().padAction(at, y, on ? 64 : 0); };
+	// The clip root's scene takes what is fed to it on its tick, which the device's UI routine runs and this driver
+	// does
+	const auto tick = [] { (void)instrumentClipRootView().timerCallback(); };
+	const auto press = [&](int32_t at, bool on) {
+		(void)instrumentClipRootView().padAction(at, y, on ? 64 : 0);
+		tick();
+	};
+	const auto x_button = [&](bool on) {
+		(void)Buttons::buttonAction(deluge::hid::button::X_ENC, on);
+		tick();
+	};
 	const auto later = [] { AudioEngine::audioSampleTimer += 44100; }; // a second passes: a held press is held
 	const auto check_step = [&](const char* what, const std::map<int32_t, std::vector<int32_t>>& before) {
 		const auto after = notes_by_y(clip);
@@ -2855,9 +2867,9 @@ void padEntryTarget(Song* song) {
 
 	// X held on the empty square after it: the note extended into the square
 	actionLogger.deleteAllLogs();
-	enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	x_button(true);
 	press(x + 1, true);
-	exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	x_button(false);
 	press(x + 1, false);
 	check(lengths().size() == short_lengths.size(), "pad extend: no note added");
 	check(lengths() != short_lengths, "pad extend: the note's length changes");
