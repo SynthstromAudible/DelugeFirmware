@@ -1,18 +1,15 @@
 //! The hosted USB-MIDI slots' ports: a port for each device plugged into the Deluge.
 //!
 //! Port 0 is DIN and port 1 the computer the Deluge is plugged into (the USB peripheral); hosted slot `s` is port
-//! `2 + s`, so a hosted device never shares the computer's port. What the app writes to a slot is untimed: each UMP
-//! packet is encoded at once to USB-MIDI 1.0 event packets (its group the cable) and handed to the slot's device,
-//! the whole write or none of it. Each slot keeps its own encoder and decoder, started afresh whenever the slot's
-//! device changes (its generation), so a SysEx half-sent to or from one device never continues on the next.
+//! `2 + s`, so a hosted device never shares the computer's port. A port is served (read and written) while what is on
+//! it is the connection the app accepted. What the app writes to a slot goes through timed output, as the other ports'
+//! writes do; reads go through [`midi_read`](super::midi_read). Both start afresh whenever the slot's device changes
+//! (its generation), so a SysEx half-sent to or from one device never continues on the next.
 //!
 //! The transport behind a slot is the target's [`backend`]: the SDK's USB host on the device, the test seam
 //! ([`usb_midi_host`](super::usb_midi_host)) on the host.
 
-use core::cell::RefCell;
 use core::sync::atomic::{AtomicU32, Ordering};
-
-use deluge_midi_wire::{Ump, UsbEncoder};
 
 use crate::sys::{DelugeMidiEndpoint, DelugeMidiPort};
 
@@ -28,9 +25,6 @@ pub const SLOTS: usize = 6;
 const _: () = assert!(SLOTS == crate::sys::DELUGE_USB_HOST_MIDI_SLOTS as usize);
 /// Every port: DIN, the computer and the hosted slots.
 pub const PORT_COUNT: u8 = FIRST_HOSTED_PORT + SLOTS as u8;
-/// The most packets one write can encode to: a SysEx batch (the app's `SysexSender::kMaxBatch`, 8 UMP packets), whose
-/// packets carry six bytes each, two USB-MIDI packets' worth.
-const MAX_WRITE_PACKETS: usize = 16;
 
 #[cfg(target_os = "none")]
 use super::usb_host as backend;
@@ -76,9 +70,8 @@ pub fn served(port: DelugeMidiPort) -> bool {
 }
 
 /// The app has connected `generation` on `port` (0: nothing). From now on the port is served only while that
-/// connection is on it. Accepting a new one first drops what was queued or half-sent for any other: the computer's
-/// timed USB queue and encoder (a hosted slot's encoder already starts afresh with each generation; every port's reader
-/// does, at its link's identity). DIN, and ports past the board's, ignore it.
+/// connection is on it. What was queued or half-sent for any other is gone already: every port's sender and reader
+/// start afresh at its link's identity, the connection's generation. DIN, and ports past the board's, ignore it.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: u32) {
     if port == DIN_PORT {
@@ -90,65 +83,7 @@ pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: 
     if accepted.load(Ordering::Acquire) == generation {
         return;
     }
-    if port == PERIPHERAL_PORT {
-        #[cfg(has_app)]
-        crate::timed_output::forget_usb();
-    }
     accepted.store(generation, Ordering::Release);
-}
-
-/// Each slot's encoder and the generation it was started for (0: none yet).
-static ENCODERS: critical_section::Mutex<RefCell<[(u32, UsbEncoder); SLOTS]>> =
-    critical_section::Mutex::new(RefCell::new([(0, UsbEncoder::new()); SLOTS]));
-
-/// Write `packets` to `slot`'s device, all or none: false (and nothing sent) when the slot is empty or its device
-/// can't take every packet they encode to.
-///
-/// Called from the audio context too: it looks up only the slot's device, leaving the board's bookkeeping (devices
-/// that came and went, input to sort) to the app's reads.
-pub fn write(slot: usize, packets: &[Ump]) -> bool {
-    critical_section::with(|cs| {
-        // The device the packets are encoded for and sent to, the same one throughout
-        let generation = backend::current(slot);
-        if generation == 0 || !served(host_port(slot as u8)) {
-            return false;
-        }
-        let mut encoders = ENCODERS.borrow_ref_mut(cs);
-        let (seen, encoder) = &mut encoders[slot];
-        if *seen != generation {
-            *seen = generation;
-            *encoder = UsbEncoder::new();
-        }
-        let mut trial = *encoder;
-        let mut out = heapless::Vec::<[u8; 4], MAX_WRITE_PACKETS>::new();
-        for ump in packets {
-            for packet in trial.push(ump) {
-                if out.push(packet).is_err() {
-                    return false;
-                }
-            }
-        }
-        if out.len() > backend::free(slot, generation) {
-            return false;
-        }
-        for packet in out {
-            // Room was checked above, and the device can't change inside this critical section.
-            if !backend::send(slot, generation, packet) {
-                return false;
-            }
-        }
-        *encoder = trial;
-        true
-    })
-}
-
-/// Bytes of MIDI 1.0 stream `slot`'s device can take now: its free packets times three; 0 for an empty slot.
-pub fn room(slot: usize) -> u32 {
-    let generation = backend::current(slot);
-    if generation == 0 || !served(host_port(slot as u8)) {
-        return 0;
-    }
-    (backend::free(slot, generation) * 3) as u32
 }
 
 #[unsafe(no_mangle)]
