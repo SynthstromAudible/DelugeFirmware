@@ -62,6 +62,7 @@
 ///     order, and the clips one note toggles are toggled once each from the session's end, a clip an earlier toggle
 ///     deletes never (self-checking)
 
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -112,6 +113,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <random>
@@ -601,7 +603,11 @@ bool learn(Song& song, const Mapping& mapping) {
 /// The index's command hits for a note.
 std::vector<Hit> commandHits(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
-	deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(cable), channel, note,
+	const deluge::control::Control control{.kind = deluge::control::ControlKind::Note,
+	                                       .channel = static_cast<uint8_t>(channel),
+	                                       .zone = std::nullopt,
+	                                       .number = note};
+	deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(cable), control,
 	                                            [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
 	return hits;
 }
@@ -1682,6 +1688,67 @@ std::string ccClipToggleLeg(Stage& s) {
 	return {};
 }
 
+/// The input zones of a cable, put back as they were when it goes out of scope.
+class ZonesSet {
+public:
+	ZonesSet(deluge::midi::Device& cable, uint8_t lower_last)
+	    : port_{cable.group().expression(deluge::midi::Direction::In)}, saved_{port_.zones()} {
+		(void)port_.set_zones(deluge::midi::MpeZones::with_last_members(lower_last, saved_.upper_last_member()));
+	}
+	ZonesSet(const ZonesSet&) = delete;
+	ZonesSet& operator=(const ZonesSet&) = delete;
+	~ZonesSet() { (void)port_.set_zones(saved_); }
+
+private:
+	deluge::midi::ExpressionInput& port_;
+	deluge::midi::MpeZones saved_;
+};
+
+/// A section and a clip learned on the lower zone answer a note on the zone's master and on a member.
+std::string zoneMappingLeg(Stage& s) {
+	const std::optional<DispatchClips> c = dispatchClips(s);
+	if (!c) {
+		return "the song's session is not the fixture's";
+	}
+	SessionPlaying restore{s.song};
+	const ZonesSet zones{*s.cables[0], 4};
+	if (!learn(s.song, {.source = {.channel_or_zone = MIDI_CHANNEL_MPE_LOWER_ZONE, .note_or_cc = 74},
+	                    .target = deluge::project::SectionLaunchTarget{1}})
+	    || !learn(s.song, {.source = {.channel_or_zone = MIDI_CHANNEL_MPE_LOWER_ZONE, .note_or_cc = 75},
+	                       .target = deluge::project::ClipMuteTarget{c->x->id()}})) {
+		return "a learn was refused";
+	}
+	send(*s.cables[0], Message::note_on(0, 74, 100));
+	if (!c->s->activeIfNoSolo || !c->y->activeIfNoSolo) {
+		return "the zone's master did not launch the section";
+	}
+	c->x->activeIfNoSolo = false;
+	send(*s.cables[0], Message::note_on(2, 75, 100));
+	if (!c->x->activeIfNoSolo) {
+		return "a member's note did not start the clip";
+	}
+	return {};
+}
+
+/// A section learned on a CC on channel 0 still launches when channel 0 has become the lower zone's master.
+std::string plainCcJoinsZoneLeg(Stage& s) {
+	const std::optional<DispatchClips> c = dispatchClips(s);
+	if (!c) {
+		return "the song's session is not the fixture's";
+	}
+	SessionPlaying restore{s.song};
+	if (!learn(s.song, {.source = {.channel_or_zone = static_cast<uint8_t>(IS_A_CC), .note_or_cc = 34},
+	                    .target = deluge::project::SectionLaunchTarget{1}})) {
+		return "a learn was refused";
+	}
+	const ZonesSet zones{*s.cables[0], 4};
+	send(*s.cables[0], Message::control_change(0, 34, 100));
+	if (!c->s->activeIfNoSolo || !c->y->activeIfNoSolo) {
+		return "the CC on the now-master channel did not launch the section";
+	}
+	return {};
+}
+
 /// A note learned to a section and to a clip launches the section, then toggles the clip: the clip, of another section,
 /// plays.
 std::string sectionAndClipLeg(Stage& s) {
@@ -1801,8 +1868,10 @@ int32_t runLegs(const Fixture& f, std::array<deluge::midi::Device*, 2> cables, d
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
 	MIDIDeviceManager::differentiatingInputsByDevice = true;
 	Stage stage{song, *kit, *synth, cables};
-	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 25> kLegs{{
+	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 27> kLegs{{
 	    {"dispatch-clip-toggle", clipToggleLeg},
+	    {"dispatch-zone-mapping", zoneMappingLeg},
+	    {"dispatch-plain-cc-joins-zone", plainCcJoinsZoneLeg},
 	    {"dispatch-cc-clip-toggle", ccClipToggleLeg},
 	    {"dispatch-section-arm", sectionArmLeg},
 	    {"dispatch-program-change", programChangeLeg},
@@ -1964,21 +2033,38 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			const int32_t channel = kChannels[rng() % kChannels.size()];
 			const int32_t number = rng() % 8 == 0 ? 128 : static_cast<int32_t>(rng() % 4);
 			deluge::midi::ExpressionInput& port = cable.group().expression(deluge::midi::Direction::In);
-			// A note offers its channel, a CC its channel or zone as a CC, a program change its channel as one.
-			const std::array<int32_t, 3> encoded{channel, ::channelOrZone(port.zones(), channel) + IS_A_CC,
-			                                     channel + IS_A_PC};
-			const int32_t commandChannel = encoded[rng() % encoded.size()];
+			// A control of each kind on its raw channel, with its zone when the channel is in one: a mapping answers
+			// either code, each plus the kind's offset (a CC's +18, a program change's +36).
+			const auto kind = static_cast<deluge::control::ControlKind>(rng() % 3);
+			const int32_t offset = static_cast<int32_t>(kind) * 18;
+			const int32_t zoneCode = ::channelOrZone(port.zones(), channel);
+			const std::optional<uint8_t> zone =
+			    zoneCode != channel ? std::optional<uint8_t>{static_cast<uint8_t>(zoneCode)} : std::nullopt;
+			const deluge::control::Control control{
+			    .kind = kind, .channel = static_cast<uint8_t>(channel), .zone = zone, .number = number};
 			char message[96];
-			snprintf(message, sizeof message, "table=%d cable=%s diff=%d zones=%u/%u ch=%d cmdch=%d n=%d", t,
+			snprintf(message, sizeof message, "table=%d cable=%s diff=%d zones=%u/%u ch=%d kind=%d n=%d", t,
 			         &cable == cables[0] ? "din" : "usb1", MIDIDeviceManager::differentiatingInputsByDevice,
-			         port.zones().lower_last_member(), port.zones().upper_last_member(), channel, commandChannel,
-			         number);
+			         port.zones().lower_last_member(), port.zones().upper_last_member(), channel,
+			         static_cast<int>(kind), number);
 			cases++;
 
 			std::vector<Hit> fromIndex;
-			index.forEachCommand(deluge::midi::group_of(cable), commandChannel, number,
+			index.forEachCommand(deluge::midi::group_of(cable), control,
 			                     [&](const deluge::midi::IndexedEntry& e) { fromIndex.push_back(hitOf(e)); });
-			std::vector<Hit> expected = engineCommands(song, cable, commandChannel, number);
+			std::vector<Hit> expected = engineCommands(song, cable, channel + offset, number);
+			if (zone) {
+				const std::vector<Hit> onZone = engineCommands(song, cable, *zone + offset, number);
+				if (!onZone.empty()) {
+					seen["zone-command"]++;
+				}
+				std::ranges::copy(onZone, std::back_inserter(expected));
+				// sections by number, then clips by session index from the end, as the dispatch offers them
+				std::ranges::stable_sort(expected, {}, [](const Hit& h) {
+					const bool clip = std::holds_alternative<deluge::project::ClipMuteTarget>(h.target);
+					return std::pair{clip, clip ? -static_cast<int64_t>(h.ordinal) : static_cast<int64_t>(h.ordinal)};
+				});
+			}
 			if (fromIndex != expected) {
 				report("commands", message, fromIndex, expected);
 			}
@@ -2021,12 +2107,13 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	std::fprintf(io.out, "MAPPING-DISPATCH cases=%d mismatches=%d hits:%s\n", static_cast<int>(cases),
 	             static_cast<int>(mismatches), hits.c_str());
 	int32_t failures = mismatches + legFailures;
-	constexpr std::array<const char*, 10> kRequired{"knob",
+	constexpr std::array<const char*, 11> kRequired{"knob",
 	                                                "clip",
 	                                                "rowmute",
 	                                                "section",
 	                                                "rowinput",
 	                                                "zone-rowinput",
+	                                                "zone-command",
 	                                                "any-device",
 	                                                "absent-device",
 	                                                "unconnected-device",

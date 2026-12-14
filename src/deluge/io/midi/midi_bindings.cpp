@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -63,19 +64,6 @@ bool controlAnswers(const project::MidiControl& control, int32_t channel, int32_
 		return !control.number && project::answers(control, legacy_channel, 0);
 	}
 	return project::answers(control, legacy_channel, static_cast<uint8_t>(note));
-}
-
-/// What the legacy channel encoding adds to a channel or zone for a control of @p kind.
-int32_t kindOffset(deluge::control::ControlKind kind) {
-	switch (kind) {
-	case deluge::control::ControlKind::Cc:
-		return IS_A_CC;
-	case deluge::control::ControlKind::ProgramChange:
-		return IS_A_PC;
-	case deluge::control::ControlKind::Note:
-	default:
-		return 0;
-	}
 }
 
 } // namespace
@@ -185,7 +173,7 @@ bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::
 	if (!bound_control->has_value()) {
 		return false;
 	}
-	const int32_t offset = kindOffset(control.kind);
+	const int32_t offset = deluge::midi::legacyKindOffset(control.kind);
 	return controlAnswers(**bound_control, control.channel + offset, control.number)
 	       || (control.zone && controlAnswers(**bound_control, *control.zone + offset, control.number));
 }

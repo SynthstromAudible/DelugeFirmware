@@ -3335,20 +3335,6 @@ constexpr uint8_t kAllNotesOffCc = 123;
 /// The note number all notes off reaches follow and the outputs as.
 constexpr int32_t kAllNotes = -32768;
 
-/// @p control's channel as the command slots and the mapping index store it: a note's raw channel, a CC's channel
-/// or zone plus IS_A_CC, a program change's raw channel plus IS_A_PC.
-int32_t legacyChannel(const Control& control) {
-	switch (control.kind) {
-	case ControlKind::Cc:
-		return control.zone.value_or(control.channel) + IS_A_CC;
-	case ControlKind::ProgramChange:
-		return control.channel + IS_A_PC;
-	case ControlKind::Note:
-	default:
-		return control.channel;
-	}
-}
-
 /// A note message as the follow and output offers take it: all notes off is a note-off of kAllNotes.
 struct NoteEvent {
 	bool on;
@@ -3380,7 +3366,6 @@ public:
 	explicit FirmwareLookup(deluge::midi::GroupRef from) : from_{from} {}
 
 	void visit(const Control& control, deluge::base::function_ref<void(const Target&)> hit) const override {
-		const int32_t channel = legacyChannel(control);
 		const MidiBindings& bindings = midiBindings();
 		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
 		for (size_t c = 0; c < commands.size(); c++) {
@@ -3390,7 +3375,7 @@ public:
 		// that rebuilds the index.
 		deluge::midi::IndexedHits hits;
 		deluge::midi::mappingIndex().forEachCommand(
-		    from_, channel, control.number, [&](const deluge::midi::IndexedEntry& entry) { hits.push_back(entry); });
+		    from_, control, [&](const deluge::midi::IndexedEntry& entry) { hits.push_back(entry); });
 
 		for (size_t c = 0; c < commands.size(); c++) {
 			if (commands[c]) {

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -36,6 +37,20 @@
 class Song;
 
 namespace deluge::midi {
+
+/// @brief What the legacy channel encoding adds to a channel or a zone for a control of @p kind: a CC's
+/// `IS_A_CC`, a program change's `IS_A_PC`, a note's nothing.
+[[nodiscard]] constexpr int32_t legacyKindOffset(control::ControlKind kind) {
+	switch (kind) {
+	case control::ControlKind::Cc:
+		return IS_A_CC;
+	case control::ControlKind::ProgramChange:
+		return IS_A_PC;
+	case control::ControlKind::Note:
+	default:
+		return 0;
+	}
+}
 
 /// @brief A binding of the song's mapping table that incoming MIDI can trigger, its device resolved to a cable. A copy:
 /// the index never reads the table after a rebuild, so a table write before the next rebuild leaves it intact.
@@ -135,19 +150,35 @@ public:
 	void clear();
 
 	/// @brief Call @p fn with each section's launch command (by section, ascending) and then each session clip's mute
-	/// command (by session index, descending) that MIDI from @p from on @p channel with @p note triggers: the same
-	/// channel or zone (a CC's or a program change's encoded, as the dispatch offers them) and note, as
+	/// command (by session index, descending) that @p control from @p from triggers: a binding on its raw channel or,
+	/// when it has one, its zone (each in the legacy encoding for its kind) with its number, as
 	/// LearnedMIDI::equalsNoteOrCC matches them.
 	/// @param from    The cable the MIDI came from.
-	/// @param channel The channel as the dispatch offers it.
-	/// @param note    The note, CC or program.
+	/// @param control The control: a note, CC or program change on a raw channel, with its MPE zone if it has one.
 	/// @param fn      Called with each IndexedEntry hit, in that order.
 	template <class Fn>
-	void forEachCommand(deluge::midi::GroupRef from, int32_t channel, int32_t note, Fn&& fn) const {
-		const auto [first, last] = std::ranges::equal_range(commands_, channel, {}, &Command::channel);
-		for (auto it = first; it != last; ++it) {
-			if (it->entry.note_or_cc == note && fromDevice(it->entry, from.device())) {
+	void forEachCommand(deluge::midi::GroupRef from, const control::Control& control, Fn&& fn) const {
+		const int32_t offset = legacyKindOffset(control.kind);
+		const auto on = [&](int32_t code) {
+			return std::ranges::subrange{std::ranges::equal_range(commands_, code, {}, &Command::channel)};
+		};
+		const auto raw = on(control.channel + offset);
+		const auto zone = control.zone ? on(*control.zone + offset) : std::ranges::subrange{raw.end(), raw.end()};
+		// The two codes' bindings, each in rank order, merged: an entry sits under one code, so none is offered twice
+		auto a = raw.begin();
+		auto b = zone.begin();
+		const auto offer = [&](auto& it) {
+			if (it->entry.note_or_cc == control.number && fromDevice(it->entry, from.device())) {
 				fn(it->entry);
+			}
+			++it;
+		};
+		while (a != raw.end() || b != zone.end()) {
+			if (b == zone.end() || (a != raw.end() && a->rank < b->rank)) {
+				offer(a);
+			}
+			else {
+				offer(b);
 			}
 		}
 	}
