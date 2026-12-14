@@ -67,6 +67,16 @@ namespace bind = deluge::ui::scenes::bind;
 	return ic->output != nullptr && ic->output->type == OutputType::KIT ? ic : nullptr;
 }
 
+/// @return The current clip when @p address names it and it plays a synth; else null.
+[[nodiscard]] ::InstrumentClip* current_synth_clip(project::ClipAddress address) {
+	::Clip* clip = current_clip_at(address);
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
+		return nullptr;
+	}
+	auto* ic = static_cast<::InstrumentClip*>(clip);
+	return ic->output != nullptr && ic->output->type == OutputType::SYNTH ? ic : nullptr;
+}
+
 /// @return @p clip's kit's drum @p id is; null for none.
 [[nodiscard]] ::Drum* drum_of(::InstrumentClip& clip, std::optional<project::KitRowId> id) {
 	return id.has_value() ? static_cast<::Kit&>(*clip.output).drumWithId(std::to_underlying(*id)) : nullptr;
@@ -86,6 +96,21 @@ namespace bind = deluge::ui::scenes::bind;
 /// @return Whether a count-in is running, during which the creator's buttons do nothing.
 [[nodiscard]] bool counting_in() {
 	return playbackHandler.isEitherClockActive() && playbackHandler.ticksLeftInCountIn != 0u;
+}
+
+/// @brief A synth's auditions ended and its first oscillator's file selector opened, the menu's one site that names a
+///        node rather than a root.
+/// @return Whether the menu opened; false, with nothing done, during a count-in.
+bool open_synth_file(::InstrumentClip& clip) {
+	if (counting_in()) {
+		return false;
+	}
+	if (isUIModeActive(UI_MODE_AUDITIONING)) {
+		auditions().cancel_all(current_audition_clip());
+	}
+	return deluge::gui::ui::openMenu(&clip, /*sourceIndex=*/0, /*performanceView=*/false,
+	                                 /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
+	                                 /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);
 }
 
 class HostDrumCreator final : public bind::DrumCreator {
@@ -204,6 +229,11 @@ public:
 	}
 
 	bool open_on_audition(project::ClipAddress clip, bool record) override {
+		if (!record) {
+			if (::InstrumentClip* synth = current_synth_clip(clip); synth != nullptr) {
+				return open_synth_file(*synth);
+			}
+		}
 		::InstrumentClip* ic = current_kit_clip(clip);
 		if (ic == nullptr || counting_in() || (record && !may_record())) {
 			return false;

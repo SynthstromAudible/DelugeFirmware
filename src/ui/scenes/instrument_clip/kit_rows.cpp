@@ -237,8 +237,8 @@ bool InstrumentClipScene::creator_button(bind::DrumCreator& creator, project::Cl
 
 bool InstrumentClipScene::audition_kit_button(bind::DrumCreator& creator, project::ClipAddress clip, ButtonId button,
                                               bool on, const UiContext& ctx) {
-	// Legacy's "auditioning" mode exactly: a row auditioned and nothing else going on
-	if (!auditioning_only(ctx) || state_.x_mode) {
+	// Legacy's "auditioning" mode exactly: a row auditioned and nothing else going on but this press
+	if (!auditioning_only(ctx, button) || state_.x_mode) {
 		return false;
 	}
 	const std::optional<bind::ClipScreenFacts> screen =
@@ -249,10 +249,11 @@ bool InstrumentClipScene::audition_kit_button(bind::DrumCreator& creator, projec
 		return on && kit && creator.open_on_audition(clip, /*record=*/true);
 	case ButtonId::Load:
 	case ButtonId::Kit:
-		if (on && kit) {
+		// A kit's row opens the drum creator on it, a synth its first oscillator's file selector; any clip takes them
+		if (on) {
 			(void)creator.open_on_audition(clip, /*record=*/false);
 		}
-		return kit;
+		return true;
 	default:
 		break;
 	}

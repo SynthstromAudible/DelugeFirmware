@@ -43,10 +43,11 @@ Result repainted() {
 
 } // namespace
 
-bool InstrumentClipScene::auditioning_only(const UiContext& ctx) const {
+bool InstrumentClipScene::auditioning_only(const UiContext& ctx, std::optional<ButtonId> pressed) const {
 	const services::NoteEditSession* s = session();
-	return s != nullptr && s->auditioning() && s->count() == 0 && !state_.session_held && !ctx.held.has(ButtonId::Load)
-	       && !ctx.held.has(ButtonId::Save) && !quantize_.running();
+	const auto held = [&](ButtonId b) { return b != pressed && ctx.held.has(b); };
+	return s != nullptr && s->auditioning() && s->count() == 0 && !state_.session_held && !held(ButtonId::Load)
+	       && !held(ButtonId::Save) && !quantize_.running();
 }
 
 std::optional<project::RowAddress> InstrumentClipScene::auditioned_row() const {

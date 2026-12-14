@@ -452,6 +452,16 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		f.pad(ic::kMuteColumn, true, 1150);
 		expect(f.row_edits.calls.size()).to_equal(size_t{1});
 	});
+
+	it("takes LOAD and KIT over a synth's audition, opening its file selector through the creator", _ {
+		EditFixture f;
+		f.audition_row0(1000);
+		// The press is in the held set as the shell hands it over
+		expect(f.button(ButtonId::Load, true, 1050, holding(ButtonId::Load))).to_equal(true);
+		expect(f.button(ButtonId::Load, false, 1060)).to_equal(true);
+		expect(f.button(ButtonId::Kit, true, 1100, holding(ButtonId::Kit))).to_equal(true);
+		expect(f.creator.calls).to_equal(std::vector<std::string>{"open_on_audition", "open_on_audition"});
+	});
 });
 
 describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit rows", ${

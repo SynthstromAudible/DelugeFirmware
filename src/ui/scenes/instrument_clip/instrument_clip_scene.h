@@ -287,7 +287,9 @@ private:
 	[[nodiscard]] shell::Result audition(project::ClipAddress clip, uint8_t y, uint8_t velocity,
 	                                     const shell::UiContext& ctx);
 	/// @brief Legacy's "auditioning exclusively": a row auditioned, no notes, SESSION, LOAD or SAVE held.
-	[[nodiscard]] bool auditioning_only(const shell::UiContext& ctx) const;
+	/// @param pressed The button this event presses, which the held set already counts: not a hold of its own.
+	[[nodiscard]] bool auditioning_only(const shell::UiContext& ctx,
+	                                    std::optional<shell::ButtonId> pressed = std::nullopt) const;
 	[[nodiscard]] std::optional<project::RowAddress> auditioned_row() const;
 	/// @return Whether the turn or button was the auditioned row's.
 	bool audition_horizontal(int8_t offset, const shell::UiContext& ctx);

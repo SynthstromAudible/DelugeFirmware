@@ -53,8 +53,10 @@ public:
 	///        it. @p quiet (SHIFT held at the creator's press) keeps the browser from previewing samples.
 	virtual bool open(project::ClipAddress clip, int16_t y, bool record, bool quiet) = 0;
 	/// @brief The same with kit rows auditioned, on the selected row: every audition ended, its drum silenced first.
+	///        With a synth's rows auditioned, LOAD or KIT (not RECORD) ends every audition and opens the synth's first
+	///        oscillator's file selector.
 	/// @return Whether the guest opens; false, with nothing done, for RECORD while a take records or audio is
-	///         recorded, or during a count-in.
+	///         recorded, during a count-in, or for a clip that is neither a kit nor (without @p record) a synth.
 	virtual bool open_on_audition(project::ClipAddress clip, bool record) = 0;
 	/// @brief SELECT held with a turn while kit rows are auditioned: every audition but the selected row's ended, the
 	///        row's sounding note and audition stopped, its drum flipped to the next (@p offset > 0) or previous
