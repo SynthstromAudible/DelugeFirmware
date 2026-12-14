@@ -145,6 +145,11 @@ void InstrumentClipRootHooks::focus_regained() {
 	}
 }
 
+bool InstrumentClipRootHooks::pad_taken(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
+	return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)
+	       && (getCurrentUI() == &instrumentClipRootView() || deluge::gui::randomizeDrums.inFlight());
+}
+
 bool InstrumentClipRootHooks::affect_entire() {
 	const InstrumentClip* const clip = getCurrentInstrumentClip();
 	return clip != nullptr && clip->affectEntire;

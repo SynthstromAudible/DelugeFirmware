@@ -122,7 +122,8 @@ void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
 	const bool auditioning = s != nullptr && s->auditioning();
 	const bool other = (s != nullptr && s->count() != 0) || state_.x_mode || state_.session_held
 	                   || state_.new_kit_row.has_value() || state_.dragging_kit_row
-	                   || state_.scale_pressed_ms.has_value() || quantize_.running() || collapsing(ctx.now_ms);
+	                   || state_.scale_pressed_ms.has_value() || quantize_.running() || collapsing(ctx.now_ms)
+	                   || (ports_ != nullptr && ports_->drum_creator != nullptr && ports_->drum_creator->loading());
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active((other || auditioning) && !learn_->active());
 	}

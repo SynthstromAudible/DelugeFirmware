@@ -80,6 +80,10 @@ public:
 		(void)mode;
 		(void)held;
 	}
+	/// @brief Whether a walk of loads holds the UI's gate (a drum randomize or a folder import:
+	///        `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`), in which the view's buttons, LOAD's among them, act on
+	///        nothing.
+	[[nodiscard]] virtual bool loading() const { return false; }
 };
 
 } // namespace deluge::ui::scenes::bind

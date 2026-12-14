@@ -260,6 +260,8 @@ public:
 		return true;
 	}
 
+	[[nodiscard]] bool loading() const override { return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES); }
+
 	bool randomize(project::ClipAddress clip) override {
 		if (current_kit_clip(clip) == nullptr || currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
 			return false;

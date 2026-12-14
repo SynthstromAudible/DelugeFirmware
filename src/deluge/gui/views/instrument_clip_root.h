@@ -46,7 +46,7 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::TempoEncoder,
 	    deluge::gui::ui::root_hook::ButtonTaken, deluge::gui::ui::root_hook::ModEncoderClaimed,
 	    deluge::gui::ui::root_hook::ModEncoderTurned, deluge::gui::ui::root_hook::ModEncoderPushed,
-	    deluge::gui::ui::root_hook::AffectEntire>;
+	    deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken>;
 	/// @brief `main`'s `openedInBackground` model writes: the clip comes back to this view, off the keyboard and the
 	///        automation view.
 	static void opening();
@@ -58,6 +58,11 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 	static void graphics_routine();
 	/// @brief A tempo turn over an audition quantizes (the scene's), as `main`'s view takes it from the tempo.
 	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
+	/// @brief In `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` every pad the view would take is refused, as `main`'s view
+	///        acts in none of its pad arms in that mode: no edit, mute, audition or second randomize. That is a pad
+	///        while the view is current, or one handed down during a drum randomize's walk; an import's browser over
+	///        the view keeps its own.
+	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
 	/// @brief The tempo press over an audition is the scene's quantize-all hint: the tempo's own popup does not show.
 	static bool button_taken(deluge::hid::Button b, bool on);
 	/// @brief A gold knob's turn while a kit's MIDI or gate drum auditions: the drum's own channel or note turns, and
