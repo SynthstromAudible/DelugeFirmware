@@ -564,7 +564,7 @@ namespace {
 void registeredParameterReceived(deluge::midi::GroupRef from, const Message& message) {
 	const auto release = [&from](uint8_t channel, uint8_t note) {
 		bool noThru = false;
-		playbackHandler.noteMessageReceived(from, false, channel, note, kDefaultLiftValue, &noThru);
+		playbackHandler.dispatchReceivedMidi(from, Message::note_off(channel, note, kDefaultLiftValue), &noThru);
 	};
 	const std::optional<deluge::midi::Effects> received = from.group().control_change(message, release);
 	if (!received) {
@@ -597,19 +597,9 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 
 } // namespace
 
-#define MISSING_MESSAGE_CHECK 0
-
-#if MISSING_MESSAGE_CHECK
-bool lastWasNoteOn = false;
-#endif
-
 void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message& message, uint32_t* timer) {
 
 	bool shouldDoMidiThruNow = from.device().settings().thru;
-
-	const uint8_t channel = message.channel;
-	const uint8_t data1 = message.data1;
-	const uint8_t data2 = message.data2;
 
 	if (message.is_system() && from.device().settings().receive_clock) {
 		// The protocol decodes the timing message; what it does to playback is PlaybackHandler's policy
@@ -643,65 +633,14 @@ void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message&
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
-			switch (message.kind) {
-
-			case Kind::NoteOn:
-			case Kind::NoteOff: {
-				// A note-on of velocity 0 is a note-off, at the default lift velocity
-				const bool on = message.kind == Kind::NoteOn && data2 != 0;
-				const uint8_t velocity = (message.kind == Kind::NoteOn && data2 == 0) ? kDefaultLiftValue : data2;
-				playbackHandler.noteMessageReceived(from, on, channel, data1, velocity, &shouldDoMidiThruNow);
-#if MISSING_MESSAGE_CHECK
-				if (lastWasNoteOn == on)
-					FREEZE_WITH_ERROR("MISSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-				lastWasNoteOn = on;
-#endif
-				break;
+			// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it means
+			// something different to the user.
+			if (message.kind == Kind::ControlChange && message.data1 < 120) {
+				registeredParameterReceived(from, message);
 			}
-
-			case Kind::PolyAftertouch:
-				playbackHandler.aftertouchReceived(from, channel, data2, data1, &shouldDoMidiThruNow);
-				break;
-
-			case Kind::ControlChange: // CC or channel mode message
-				// CC
-				if (data1 < 120) {
-
-					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
-					// means something different to the user.
-					registeredParameterReceived(from, message);
-
-					playbackHandler.midiCCReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
-				}
-
-				// Channel mode
-				else {
-
-					// All notes off
-					if (data1 == 123) {
-						if (data2 == 0) {
-							playbackHandler.noteMessageReceived(from, false, channel, -32768, kDefaultLiftValue,
-							                                    nullptr);
-						}
-					}
-				}
-				break;
-
-			case Kind::ProgramChange:
-				playbackHandler.programChangeReceived(from, channel, data1);
-				break;
-
-			case Kind::ChannelAftertouch:
-				playbackHandler.aftertouchReceived(from, channel, data1, -1, &shouldDoMidiThruNow);
-				break;
-
-			case Kind::PitchBend:
-				playbackHandler.pitchBendReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
-				break;
-
-			default: // system messages, when this device does not receive clock
-				break;
-			}
+			// The control layer decides what hears it (system messages, when this device does not receive clock, reach
+			// nothing)
+			playbackHandler.dispatchReceivedMidi(from, message, &shouldDoMidiThruNow);
 		}
 	}
 

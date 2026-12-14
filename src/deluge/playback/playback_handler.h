@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "util/c_string.h"
@@ -227,19 +228,45 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	void pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
-	                       bool* doingMidiThru);
+	/// @brief Hand a received channel-voice message to the control layer's dispatcher (deluge::control::dispatch),
+	/// which decides what hears it: MIDI learn, MPE expression, the global commands and the song's section and clip
+	/// mappings (as MidiBindings and the mapping index match them), MIDI follow, the song's learned knobs and the
+	/// outputs.
+	/// @param from          The group the message arrived on.
+	/// @param message       The message; a CC 123 at 0 is all notes off, other channel-mode CCs reach nothing.
+	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
+	///                      none).
+	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
+	/// @brief A received note, through dispatchReceivedMidi (the old call shape, kept for its callers): a note of
+	/// -32768 is all notes off.
+	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
+	                         bool* doingMidiThru);
+	/// @brief A received CC (below the channel-mode CCs), through dispatchReceivedMidi.
 	void midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
 	                    bool* doingMidiThru);
+	/// @brief A received program change, through dispatchReceivedMidi.
 	void programChangeReceived(deluge::midi::GroupRef from, int32_t channel, int32_t program);
+	/// @brief A received pitch bend, through dispatchReceivedMidi.
+	void pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
+	                       bool* doingMidiThru);
+	/// @brief Received aftertouch, through dispatchReceivedMidi: @p noteCode -1 is channel aftertouch.
 	void aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
-	                        bool* doingMidiThru); // noteCode -1 means channel-wide
+	                        bool* doingMidiThru);
+	/// @brief A global command pressed by received MIDI (deluge::control::dispatch decides when).
+	/// @param command The command.
+	/// @param note    The note or CC that pressed it (TRANSPOSE reads it).
+	void midiCommandPressed(GlobalMIDICommand command, int32_t note);
+	/// @brief A momentary global command (TRANSPOSE, FILL, SHIFT) let go by received MIDI; any other does nothing.
+	/// @param command The command.
+	/// @param note    The note or CC that let it go (TRANSPOSE reads it).
+	void midiCommandReleased(GlobalMIDICommand command, int32_t note);
+	/// @brief A section's launch or a session clip's mute pressed by received MIDI.
+	/// @param target The section or clip (a command target does nothing).
+	void midiMappingPressed(const deluge::control::Target& target);
 	void loopCommand(OverDubType overdubNature);
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
-	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
-	                         bool* doingMidiThru);
 	bool subModeAllowsRecording();
 
 	float calculateBPM(float timePerInternalTick);
@@ -341,9 +368,6 @@ private:
 	// void scheduleNextTimerTick();
 	bool startIgnoringMidiClockInputIfNecessary();
 	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action);
-	bool offerNoteToLearnedThings(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommands(deluge::midi::GroupRef from, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommandsOff(deluge::midi::GroupRef from, int32_t channel, int32_t note);
 	void decideOnCurrentPlaybackMode();
 	float getCurrentInternalTickFloatFollowingExternalClock();
 	void scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutTicksPer, uint64_t fractionLastTimerTick,
