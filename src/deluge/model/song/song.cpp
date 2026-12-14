@@ -1399,6 +1399,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		d.channel = 2;
 	}
 	drum->bindDocDrum(&d);
+	drum->take_unbound_name(); // a preset read before the song held it
 	if (drum->type == DrumType::SOUND) {
 		static_cast<SoundDrum*>(drum)->take_unbound_path(); // a preset read before the song held it
 	}
