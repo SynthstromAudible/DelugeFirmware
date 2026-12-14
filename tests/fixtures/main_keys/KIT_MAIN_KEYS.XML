@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A kit preset as upstream main 2516a216c saves it, holding every kit key next keeps without reading
+     (src/project/main_keys.h). tests/integration/corpus/main_keys_run.py checks each survives next's load and save. -->
+<kit firmwareVersion="c1.4.0" earliestCompatibleFirmware="4.1.0-alpha" lpfMode="24dB" modFXType="trio" distortionMode="1">
+	<soundSources>
+		<sound name="D1" chokeGroup="3" polyphonic="choke" voicePriority="1" mode="subtractive" lpfMode="24dB" modFXType="none">
+			<osc1 type="square" transpose="0" cents="0" retrigPhase="-1" />
+			<osc2 type="square" transpose="0" cents="0" retrigPhase="-1" />
+			<defaultParams volume="0x3504F334" />
+		</sound>
+	</soundSources>
+	<defaultParams volume="0x3504F334" saturation="0x30000000" />
+</kit>

@@ -58,6 +58,11 @@ struct BackedParams {
 		auto it = by_owner.find(BackedParamKey{owner, clipSerial});
 		return it == by_owner.end() ? nullptr : &it->second;
 	}
+	/// @copydoc find
+	[[nodiscard]] const DocParamManager* find(const OwnerId& owner, std::optional<uint32_t> clip_id) const {
+		const auto found = by_owner.find(BackedParamKey{.owner = owner, .clip_id = clip_id});
+		return found == by_owner.end() ? nullptr : &found->second;
+	}
 
 	/// @brief Get the store for (owner, clipSerial), creating an empty one if absent.
 	/// @param owner The owning instrument or drum.

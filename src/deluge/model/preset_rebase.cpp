@@ -135,7 +135,7 @@ project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& 
 }
 
 /// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the
-/// set's offsets).
+/// set's offsets), and what it holds of each moved owner's baselines the owner's move.
 void keep_edit(const project::Song& model, const project::PresetRebase& rebase, std::span<const project::OwnerKey> kept,
                ConsequenceEdit& record) {
 	deluge::edits::ReversibleEdit* edit = record.inverse();
@@ -148,6 +148,10 @@ void keep_edit(const project::Song& model, const project::PresetRebase& rebase, 
 		if (owner && move != rebase.moves.end()) {
 			edit->keep_values(key, move->before, move->after);
 		}
+	}
+	// A baseline the record holds moves with its owner's, whichever of the owner's sets the save kept
+	for (const project::OwnerMove& move : rebase.moves) {
+		edit->keep_baselines(move.owner, move.before, move.after);
 	}
 }
 

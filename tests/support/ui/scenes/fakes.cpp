@@ -337,8 +337,8 @@ void FakeMidiDevices::connect(midi::DeviceId device, std::string_view device_nam
 	list.push_back(device);
 	names.insert_or_assign(device.value, std::string{device_name});
 	kept.insert_or_assign(device.value, MidiDeviceSettings{});
-	refs.insert_or_assign(device.value, project::MidiDeviceRef{.port = project::MidiDeviceRef::Port::HOSTED,
-	                                                           .name = std::string{device_name}});
+	refs.insert_or_assign(device.value,
+	                      project::MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = std::string{device_name}}});
 }
 
 std::optional<uint8_t> RecordingMidiFeedback::cc_of(project::OwnerPlugin owner, project::ParamTarget target) const {

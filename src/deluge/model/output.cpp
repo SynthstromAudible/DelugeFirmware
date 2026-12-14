@@ -41,6 +41,8 @@
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 
+#include <utility>
+
 Output::Output(OutputType newType) : type(newType) {
 	mutedInArrangementMode = false;
 	mutedInArrangementModeBeforeStemExport = mutedInArrangementMode;
@@ -84,6 +86,17 @@ void Output::seedDocOutputIdentity() {
 	docOutput_->muted_in_arrangement = mutedInArrangementMode;
 	docOutput_->soloing_in_arrangement = soloingInArrangementMode;
 	docOutput_->armed_for_recording = armedForRecording;
+}
+
+void Output::takeTrackLink(Output& replaced) {
+	const bool linked = replaced.docOutput_ != nullptr ? std::exchange(replaced.docOutput_->track_link, false)
+	                                                   : std::exchange(replaced.trackLinkPending, false);
+	if (docOutput_ != nullptr) {
+		docOutput_->track_link = linked;
+	}
+	else {
+		trackLinkPending = linked;
+	}
 }
 
 void Output::setName(std::string_view newName) {
@@ -346,6 +359,9 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		writer.writeAttribute("isArmedForRecording",
 		                      docOutput_ != nullptr ? docOutput_->armed_for_recording : armedForRecording);
 		writer.writeAttribute("activeModFunction", docOutput_ != nullptr ? docOutput_->mod_knob_mode : modKnobMode);
+		if (docOutput_ != nullptr && docOutput_->track_link) { // a song's track only: a preset holds no Track Link
+			writer.writeAttribute("trackLink", 1);
+		}
 
 		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
 		if (!instances.empty()) {
@@ -418,6 +434,10 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 		armedForRecording = reader.readTagOrAttributeValueInt();
 	}
 
+	else if (!strcmp(tagName, "trackLink")) {
+		trackLinkPending = reader.readTagOrAttributeValueInt() != 0;
+	}
+
 	else if (!strcmp(tagName, "activeModFunction")) {
 		modKnobMode = reader.readTagOrAttributeValueInt();
 	}
@@ -446,7 +466,7 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 		{
 			char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-			if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+			if (!firstChars || !starts_hex(firstChars)) {
 				goto getOut;
 			}
 		}

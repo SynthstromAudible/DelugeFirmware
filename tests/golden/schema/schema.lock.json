@@ -1,5 +1,5 @@
 {
- "revision": 6,
+ "revision": 10,
  "records": [
   {
    "name": "transport",
@@ -817,6 +817,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1040,6 +1045,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1144,6 +1154,11 @@
     },
     {
      "key": "armedForRecording",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "trackLink",
      "kind": "scalar",
      "form": "bool"
     },
@@ -1290,6 +1305,11 @@
      "form": "bool"
     },
     {
+     "key": "trackLink",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
      "key": "folder",
      "kind": "scalar",
      "form": "text"
@@ -1423,6 +1443,11 @@
     },
     {
      "key": "armedForRecording",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "trackLink",
      "kind": "scalar",
      "form": "bool"
     },
@@ -1922,21 +1947,27 @@
    ]
   },
   {
-   "name": "midiDevice",
+   "name": "midiDin",
+   "open": false,
+   "fields": []
+  },
+  {
+   "name": "midiUsbUpstream",
    "open": false,
    "fields": [
     {
      "key": "port",
      "kind": "scalar",
-     "form": "word",
-     "words": [
-      "din",
-      "upstreamUsb1",
-      "upstreamUsb2",
-      "upstreamUsb3",
-      "hosted"
-     ]
-    },
+     "form": "integer",
+     "min": 1,
+     "max": 3
+    }
+   ]
+  },
+  {
+   "name": "midiUsbDownstream",
+   "open": false,
+   "fields": [
     {
      "key": "name",
      "kind": "scalar",
@@ -1945,19 +1976,15 @@
     {
      "key": "vendorId",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 65535
+     "form": "usbId"
     },
     {
      "key": "productId",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 65535
+     "form": "usbId"
     },
     {
-     "key": "hostPort",
+     "key": "port",
      "kind": "optional",
      "value": {
       "kind": "scalar",
@@ -1990,8 +2017,21 @@
      "key": "device",
      "kind": "optional",
      "value": {
-      "kind": "record",
-      "record": "midiDevice"
+      "kind": "variant",
+      "alternatives": [
+       {
+        "word": "din",
+        "record": "midiDin"
+       },
+       {
+        "word": "usbUpstream",
+        "record": "midiUsbUpstream"
+       },
+       {
+        "word": "usbDownstream",
+        "record": "midiUsbDownstream"
+       }
+      ]
      }
     }
    ]
@@ -2236,6 +2276,7 @@
     {
      "key": "mappings",
      "kind": "list",
+     "skipsUnknownKinds": true,
      "element": {
       "kind": "record",
       "record": "mapping"
@@ -2289,10 +2330,533 @@
     {
      "key": "mappings",
      "kind": "list",
+     "skipsUnknownKinds": true,
      "element": {
       "kind": "record",
       "record": "mapping"
      }
+    }
+   ]
+  },
+  {
+   "name": "midiConnection",
+   "open": true,
+   "fields": [
+    {
+     "key": "sendClock",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "receiveClock",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "thru",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "relative",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "velocityToLevel",
+     "kind": "scalar",
+     "form": "integer",
+     "min": -2147483648,
+     "max": 2147483647
+    }
+   ]
+  },
+  {
+   "name": "midiZoneCounts",
+   "open": true,
+   "fields": [
+    {
+     "key": "lowerMembers",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 15
+    },
+    {
+     "key": "upperMembers",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 15
+    }
+   ]
+  },
+  {
+   "name": "midiZones",
+   "open": true,
+   "fields": [
+    {
+     "key": "in",
+     "kind": "record",
+     "record": "midiZoneCounts"
+    },
+    {
+     "key": "out",
+     "kind": "record",
+     "record": "midiZoneCounts"
+    }
+   ]
+  },
+  {
+   "name": "midiDevice",
+   "open": true,
+   "fields": [
+    {
+     "key": "device",
+     "kind": "variant",
+     "alternatives": [
+      {
+       "word": "din",
+       "record": "midiDin"
+      },
+      {
+       "word": "usbUpstream",
+       "record": "midiUsbUpstream"
+      },
+      {
+       "word": "usbDownstream",
+       "record": "midiUsbDownstream"
+      }
+     ]
+    },
+    {
+     "key": "connection",
+     "kind": "record",
+     "record": "midiConnection"
+    },
+    {
+     "key": "zones",
+     "kind": "record",
+     "record": "midiZones"
+    },
+    {
+     "key": "mappings",
+     "kind": "list",
+     "element": {
+      "kind": "scalar",
+      "form": "text"
+     }
+    }
+   ]
+  },
+  {
+   "name": "midiControl",
+   "open": true,
+   "fields": [
+    {
+     "key": "type",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "note",
+      "cc",
+      "programChange"
+     ]
+    },
+    {
+     "key": "channel",
+     "kind": "scalar",
+     "form": "channel"
+    },
+    {
+     "key": "number",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 127
+     }
+    }
+   ]
+  },
+  {
+   "name": "midiParamBinding",
+   "open": false,
+   "fields": [
+    {
+     "key": "param",
+     "kind": "record",
+     "record": "paramTarget"
+    },
+    {
+     "key": "scope",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "sound",
+      "global"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "midiCommandBinding",
+   "open": false,
+   "fields": [
+    {
+     "key": "command",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "restart",
+      "play",
+      "record",
+      "tap",
+      "loop",
+      "loopLayering",
+      "undo",
+      "redo",
+      "fill",
+      "transpose",
+      "nextSong",
+      "shift"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "midiBinding",
+   "open": true,
+   "fields": [
+    {
+     "key": "control",
+     "kind": "optional",
+     "value": {
+      "kind": "record",
+      "record": "midiControl"
+     }
+    },
+    {
+     "key": "target",
+     "kind": "variant",
+     "alternatives": [
+      {
+       "word": "param",
+       "record": "midiParamBinding"
+      },
+      {
+       "word": "command",
+       "record": "midiCommandBinding"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "midiMappings",
+   "open": true,
+   "fields": [
+    {
+     "key": "bindings",
+     "kind": "list",
+     "skipsUnknownKinds": true,
+     "element": {
+      "kind": "record",
+      "record": "midiBinding"
+     }
+    }
+   ]
+  },
+  {
+   "name": "midiFollowChannel",
+   "open": true,
+   "fields": [
+    {
+     "key": "channel",
+     "kind": "scalar",
+     "form": "channel"
+    },
+    {
+     "key": "device",
+     "kind": "optional",
+     "value": {
+      "kind": "variant",
+      "alternatives": [
+       {
+        "word": "din",
+        "record": "midiDin"
+       },
+       {
+        "word": "usbUpstream",
+        "record": "midiUsbUpstream"
+       },
+       {
+        "word": "usbDownstream",
+        "record": "midiUsbDownstream"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "midiFollowChannels",
+   "open": false,
+   "fields": [
+    {
+     "key": "a",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "b",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "c",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track1",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track2",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track3",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track4",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track5",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track6",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track7",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track8",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track9",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track10",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track11",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track12",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track13",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track14",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track15",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    },
+    {
+     "key": "track16",
+     "kind": "optional",
+     "skipsUnknownKinds": true,
+     "value": {
+      "kind": "record",
+      "record": "midiFollowChannel"
+     }
+    }
+   ]
+  },
+  {
+   "name": "midiFollowFeedback",
+   "open": true,
+   "fields": [
+    {
+     "key": "channel",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "none",
+      "a",
+      "b",
+      "c",
+      "track",
+      "trackAndA",
+      "trackAndB",
+      "trackAndC"
+     ]
+    },
+    {
+     "key": "automation",
+     "kind": "scalar",
+     "form": "word",
+     "words": [
+      "disabled",
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "key": "filter",
+     "kind": "scalar",
+     "form": "bool"
+    }
+   ]
+  },
+  {
+   "name": "midiFollow",
+   "open": true,
+   "fields": [
+    {
+     "key": "channels",
+     "kind": "record",
+     "record": "midiFollowChannels"
+    },
+    {
+     "key": "kitRootNote",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 127
+    },
+    {
+     "key": "feedback",
+     "kind": "record",
+     "record": "midiFollowFeedback"
+    },
+    {
+     "key": "displayParamPopup",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "mappings",
+     "kind": "list",
+     "element": {
+      "kind": "scalar",
+      "form": "text"
+     }
+    },
+    {
+     "key": "flashImported",
+     "kind": "scalar",
+     "form": "bool"
+    },
+    {
+     "key": "legacyNoticeShown",
+     "kind": "scalar",
+     "form": "bool"
     }
    ]
   }

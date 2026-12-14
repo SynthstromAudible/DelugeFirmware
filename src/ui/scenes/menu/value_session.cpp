@@ -151,8 +151,8 @@ void ValueSession::commit(MenuCore core, const Node& node) const {
 		// `CustomItem::commit` -- `writeCurrentValue` for an item whose value has no `Binding`
 		// behind it (the three patch-cable-strength pages). `bindings::write` would be a no-op for
 		// such a node, so the item performs its own write here, in the one place a write may happen.
-		if (node.custom != nullptr) {
-			node.custom->commit(ctx, st);
+		if (node.custom != nullptr && !node.custom->commit(ctx, st)) {
+			refused(ctx, st, node);
 		}
 		break;
 	case Kind::Enum:
@@ -193,6 +193,7 @@ void ValueSession::refused(MenuContext& ctx, MenuState& st, const Node& node) {
 	// The page shows what is stored, never a value that was not kept: the edit storage goes back to the stored value,
 	// and the screen is redrawn to show it. An accepted write reads nothing back, so its page draws as it did.
 	read_value_again(ctx, st, node);
+	st.tick.value_refused = true;
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 

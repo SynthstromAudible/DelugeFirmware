@@ -3,25 +3,22 @@ title: "7.5 Sound Editor - Synthesizer Parameters"
 description: "The commonly accessible parameters for clips are available from the eight ‘affect parameter’ controls."
 sidebar:
   order: 4
-banner:
-  content: "Based on the Deluge Manual – Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "7.5"
   chapter: 7
   pdfPages: [106, 107, 108, 109, 110]
   printedPages: [100, 101, 102, 103, 104]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_7_5_1 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--1.svg?raw"
 import fig_fig_7_5_2 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--2.svg?raw"
 import fig_fig_7_5_3 from "../../../../assets/guidebook/figs/07-synthesizers__05-sound-editor-synthesizer-parameters--3.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -42,10 +39,6 @@ Nested menus provide access to the full parameter set available.
 
 <StepFocus />
 
-{/* TODO(kate): PRs: #4881; Not confirmed in the changelog: confirm before writing. */}
-
-<VersionNote version="C1.3" label="Sound editor colours" />
-
 ## Sound editor: editing parameters in nested menus
 
 <Steps>
@@ -62,7 +55,7 @@ Nested menus provide access to the full parameter set available.
 10. :key[Turn Select] to change the parameter option or value in-focus. For oscillator, type this will be the available waveforms i.e. SAW, SINE etc.
 11. Use :key[BackUndo] to back out of the menu when the parameter has been changed.
 12. Continue to edit through the menu and set other parameters as desired.
-13. When preset parameters have all been changed to suit your requirements it is recommended to save the preset. Press :key[Save + Synth] to save the preset.
+13. When preset parameters have all been changed to suit your requirements it is recommended to save the preset. Press :key[Save + Synth] to save the preset, or press :key[Save] while still in the sound editor.
 
 </Steps>
 
@@ -91,13 +84,24 @@ Grid shortcuts are the quicker of the sound editing access options. Using these,
 6. Turning :key[Select] adjusts the parameter setting or value.
 7. Use :key[BackUndo] to exit when the parameter has been changed. The :key[BackUndo] button flashes red to indicate that the backup option is available.
 8. Continue to edit through other settings and parameters as desired.
-9. When the parameters have all been changed to suit your requirements it is recommended to save the preset. Pressing :key[Save + Synth] and :key[Save] again to confirm saves the preset.
+9. When the parameters have all been changed to suit your requirements it is recommended to save the preset. Pressing :key[Save + Synth] and :key[Save] again to confirm saves the preset. You can also press :key[Save] while still in the sound editor.
 
 </Steps>
 
 :::note
 If the display indicates ‘FEATURE NOT (YET?) IMPLEMENTED’ when selecting a parameter with the shortcut pads, then this means a function is not implemented in this firmware version and is reserved for potential future implementation. If ‘CANT’ is displayed then the parameter isn't available for editing in the current mode or configuration.
 :::
+
+<span id="sound-editor-colours"></span>
+
+<Badge text="c1.3" variant="tip" /> While you are in the sound editor, holding
+:key[Shift] lights the shortcut pads in colours by section, so you can find a
+shortcut without the printed legend. Shortcuts that don't apply to the current
+sound, such as FM settings in a subtractive synth, stay dark. If the parameter
+you're editing can be modulated, the mod source pads in the last two columns
+that can be patched to it light blue.
+
+This is the `SETTINGS > COMMUNITY FEATURES > SHORTCUT OVERLAY` setting. `ON - MENU ONLY` (the default) shows the colours only while you're in the sound editor. `ON - MENU + CLIP` also shows them when you hold :key[Shift] in clip view. `OFF` turns them off.
 
 ### Sound Editor: Parameter Editing
 

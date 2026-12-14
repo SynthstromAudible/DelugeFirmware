@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "effects/chain_core.h"
 #include "effects/state.h"
+#include "serialization/schema/extras.h"
 #include <cstddef>
 #include <optional>
 
@@ -74,6 +75,11 @@ public:
 	/// Set by a read whose element saves no delay type: the type is worked out once the owner's params are read
 	/// (deluge::model::resolvePendingDelayTypes), which clears it.
 	bool delay_type_pending{false};
+
+	/// A host chain's keys main writes that next does not read (project/main_keys.h): its effects keys, and its
+	/// default params' under "defaultParams" (the song's set under "songParams"). Read with the owner's element and
+	/// written back with it; a sound keeps its own on its routing record instead.
+	deluge::serialization::schema::Extras main_keys;
 
 private:
 	deluge::effects::EffectStates own_{};

@@ -142,9 +142,10 @@ public:
 	// Temporary flags
 	bool flagForceArpRestart{false};
 
-	/// The values the arp plays by this block: its owner's arp set's (arp/params.h), as the owner gives them each
-	/// block.
-	deluge::arp::Values values = deluge::arp::Values::defaults(deluge::arp::Owner::CLIP);
+	/// The arp's host values (rate, gate, rhythm, …: arp/params.h) as settings, for an owner whose host values are
+	/// settings (a MIDI or CV clip's arp, a MIDI or gate kit row's): what its file held or a setting edit wrote. They
+	/// seed the owner's arp set; what the arp plays each block is its arpeggiator's (ArpeggiatorBase::play_by()).
+	deluge::arp::Values host_values = deluge::arp::Values::defaults(deluge::arp::Owner::CLIP);
 };
 enum class ArpNoteStatus : uint8_t {
 	OFF,
@@ -261,6 +262,11 @@ public:
 	static bool arpIsOff(ArpeggiatorSettings* settings) {
 		return (settings == nullptr) || settings->mode == ArpMode::OFF;
 	}
+	/// @brief [render] Play by @p values from now on: its owner's arp set's, as the owner resolves them for this
+	///        block. The arp keeps them until the owner gives it new ones.
+	void play_by(const deluge::arp::Values& values) { values_ = values; }
+	/// @brief The values the arp plays by (see play_by()).
+	[[nodiscard]] const deluge::arp::Values& values() const { return values_; }
 	ArpNote active_note; // For the currently active note.
 
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeCurrentlyOnPostArp{};
@@ -269,6 +275,9 @@ public:
 	uint8_t lastVelocity = 0;
 
 protected:
+	/// What the arp plays by: the render's, given each block by play_by().
+	deluge::arp::Values values_ = deluge::arp::Values::defaults(deluge::arp::Owner::CLIP);
+
 	void calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void resetBase();

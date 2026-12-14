@@ -204,6 +204,25 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		expect(getValueAtPos(cable, into, 0, kLoop)).to_equal(1 << 30);
 	});
 
+	// #5425's f751ab258 (AutoParam::paste): nothing of a region at or past the loop's end lands in it, for the render's
+	// working copy as for the model
+	it("pastes nothing for a region starting at or past the loop's end", _ {
+		const LaneFrame frame{};
+		const DocAutoParam source = other_curve(false);
+		CopiedAutomation copied;
+		copyRegion(frame, source, 0, 48, kLoop, false, copied);
+		for (const int32_t start : {kLoop, kLoop + 24}) {
+			DocAutoParam into = curve(false);
+			const DocAutoParam before = into;
+			pasteRegion(frame, into, start, start + 48, 1.0F, kLoop, false, copied);
+			expect(into.nodes.size()).to_equal(before.nodes.size());
+			for (int32_t i = 0; i < static_cast<int32_t>(into.nodes.size()); ++i) {
+				expect(std::pair{into.nodes[i].pos, into.nodes[i].offset()})
+				    .to_equal(std::pair{before.nodes[i].pos, before.nodes[i].offset()});
+			}
+		}
+	});
+
 	it("puts an overshooting ramp's stolen nodes back whole, its peak where it was", _ {
 		const int64_t peak = int64_t{kInt32Max} + (int64_t{1} << 29);
 		DocAutoParam lane = lane_of(0,

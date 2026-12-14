@@ -1,0 +1,50 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): Track Link turned on from clip 1's Actions menu (its fifth
+# row, after Reset Param Values), then clip 1's upper gold knob turned: under the flag the turn moves the synth's
+# baseline, so clip 2, opened after, has moved with it; both then play. Run against #5425's own image, every snapshot,
+# its audio and its DIN MIDI must match: a linked turn does what #5425's does.
+# The turn is six detents at once, so it ends at the top on both images; one detent alone from rest lands one ring level
+# apart (101 on #5425, 100 here: acceleration timing over the detent's edges, TODO.md), the value shown the same.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load synth
+14000  snapshot loaded
+22000  pad 0 7 down
+22020  pad 0 7 up
+23000  snapshot clip
+31000  button SelectEnc down
+31020  button SelectEnc up
+32000  snapshot sound-menu
+40000  button SelectEnc down
+40020  button SelectEnc up
+41000  snapshot actions
+49000  encoder Select +4
+50000  snapshot track-link-row
+58000  button SelectEnc down
+58020  button SelectEnc up
+59000  snapshot track-link
+67000  encoder Select +1
+68000  snapshot track-link-on
+76000  button Back down
+76020  button Back up
+77000  button Back down
+77020  button Back up
+78000  button Back down
+78020  button Back up
+79000  snapshot clip-linked
+87000  encoder GoldUpper +6
+88000  snapshot turned
+96000  button Session down
+96020  button Session up
+97000  snapshot session
+105000 pad 0 6 down
+105020 pad 0 6 up
+106000 snapshot clip-2
+114000 button Play down
+114020 button Play up
+115000 snapshot playing
+123000 button Play down
+123020 button Play up
+124000 snapshot stopped

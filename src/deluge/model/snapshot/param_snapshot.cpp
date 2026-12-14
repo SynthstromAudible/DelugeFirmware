@@ -49,6 +49,12 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 	// is inside the edited region, or playback is stopped — the lane's base, and returns the engine's
 	// `automationChanged` (nullopt when pos is at/past effectiveLength).
 	const RegionContext& r = *region;
+	if (r.hold) {
+		return deluge::project::hold_value_for_region(
+		    frame, *doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length), r.effectiveLength,
+		    r.interpolation.ramp_in, r.interpolation.ramp_out, r.recordingLinearly, r.clockActive, r.livePos,
+		    r.currentlyPlayingReversed);
+	}
 	return deluge::project::setValueForRegion(frame, *doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length),
 	                                          value, r.effectiveLength, r.interpolation.ramp_in,
 	                                          r.interpolation.ramp_out, r.recordingLinearly, r.clockActive, r.livePos,

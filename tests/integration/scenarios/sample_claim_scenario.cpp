@@ -201,7 +201,8 @@ constexpr const char* kShellStallSample = "SAMPLES/SCSLCF.WAV";
 /// The kit leg's one-drum kit preset, which the new-kit-track gesture loads.
 constexpr const char* kKitPresetPath = "KITS/SCKIT.XML";
 /// The slicer scene's legs' one-drum kits, one each: every slice leaves its kit with the drums it made.
-constexpr const char* kShellKitPresetPaths[] = {"KITS/SCSKA.XML", "KITS/SCSKB.XML", "KITS/SCSKC.XML", "KITS/SCSKD.XML"};
+constexpr const char* kShellKitPresetPaths[] = {"KITS/SCSKA.XML", "KITS/SCSKB.XML", "KITS/SCSKC.XML", "KITS/SCSKD.XML",
+                                                "KITS/SCSKE.XML"};
 constexpr const char* kKitDrumName = "SCD1";
 
 /// The randomizer legs' kit preset, the third the new-kit-track gesture picks up, and the folder its drums name. The
@@ -271,6 +272,12 @@ constexpr int32_t kImportMultiTopNotes[] = {50, 62, 32767};
 /// The kit import leg's one-drum preset, the fourth the new-kit-track gesture picks up.
 constexpr const char* kImportKitPresetPath = "KITS/SCKIT4.XML";
 constexpr const char* kImportKitDrumName = "IMD1";
+/// The skipping import leg's folder: a silent file, whose pitch no detection finds, which the importer skips, and
+/// three files on one note, of which it keeps the first and the last. The silent one is first, where the browser
+/// lands, so no tone is previewed.
+constexpr const char* kImportSkipsFiles[] = {"SAMPLES/IMD/IMD_A.WAV", "SAMPLES/IMD/IMD_B.WAV", "SAMPLES/IMD/IMD_C.WAV",
+                                             "SAMPLES/IMD/IMD_D.WAV"};
+constexpr int32_t kImportSkipsCount = 4;
 /// The multisample import leg's blank synth preset, the one synth preset on the card.
 constexpr const char* kImportSynthPresetPath = "SYNTHS/SCSYN1.XML";
 /// Both context menus' first option: the kit menu's "Load All", the synth menu's "Multisamples".
@@ -295,6 +302,12 @@ constexpr const char* kImportStallKeptLast = "SAMPLES/IMS/IMS_C.WAV";
 
 /// How many regions the slice leg cuts the sample into.
 constexpr int32_t kSliceRegions = 4;
+/// The loop points the region slice leg's first drum holds before the slice, as a file's loop metadata sets them on
+/// its first range: a loop ending past where slice 1 ends.
+constexpr uint32_t kSliceFileLoopStart = 1000;
+constexpr uint32_t kSliceFileLoopEnd = 30000;
+/// The region slice leg's first drum: the slicer's target, which becomes slice 1.
+SoundDrum* g_sliceFirstDrum = nullptr;
 
 /// The manual slice leg's slices, each a start frame and a transpose, as pad presses on a playing voice would add them.
 constexpr SliceItem kManualSlices[] = {
@@ -333,12 +346,17 @@ enum class Leg : uint8_t {
 	// mode on a first drum that holds no file. Its held open is ShellSliceFail, with the other loader-hold legs.
 	ShellSlice,
 	ShellSliceManual,
+	// A region slice of a first drum whose oscillator 1 is a wavetable: the slicer makes it a sample oscillator before
+	// it claims the file (main #5452).
+	ShellSliceWavetable,
 	ShellSliceBack,
 	RandomizeOne,
 	RandomizeAll,
 	RandomizeGate,
 	ImportKit,
 	ImportMulti,
+	// A multisample import that skips files: one with no pitch, and one on the note before it (main #4996).
+	ImportSkips,
 	ImportGate,
 	ImportEmpty,
 	// Before the loader-hold legs: the audio loader is single-flight, and a claim asked for behind a held load stalls.
@@ -407,8 +425,8 @@ constexpr uint8_t kNextSongNote = 0x31;
 LearnedMIDI g_nextCommandBefore{};
 
 bool isShellSlice() {
-	return g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceManual || g_leg == Leg::ShellSliceBack
-	       || g_leg == Leg::ShellSliceFail;
+	return g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceManual || g_leg == Leg::ShellSliceWavetable
+	       || g_leg == Leg::ShellSliceBack || g_leg == Leg::ShellSliceFail;
 }
 
 size_t shellKitIndex() {
@@ -419,6 +437,8 @@ size_t shellKitIndex() {
 		return 2;
 	case Leg::ShellSliceFail:
 		return 3;
+	case Leg::ShellSliceWavetable:
+		return 4;
 	default:
 		return 0;
 	}
@@ -502,6 +522,8 @@ const char* legName(Leg leg) {
 		return "shell-slice";
 	case Leg::ShellSliceManual:
 		return "shell-slice-manual";
+	case Leg::ShellSliceWavetable:
+		return "shell-slice-wavetable";
 	case Leg::ShellSliceBack:
 		return "shell-slice-back";
 	case Leg::ShellSliceFail:
@@ -516,6 +538,8 @@ const char* legName(Leg leg) {
 		return "import-kit";
 	case Leg::ImportMulti:
 		return "import-multi";
+	case Leg::ImportSkips:
+		return "import-skips";
 	case Leg::ImportGate:
 		return "import-gate";
 	case Leg::ImportEmpty:
@@ -1209,6 +1233,7 @@ void prepareLeg() {
 		break;
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 	case Leg::ShellSliceFail:
 		buildFixture([] {
@@ -1268,6 +1293,7 @@ bool openLeg() {
 		return openBrowserOnKitDrum(legName(g_leg));
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 	case Leg::ShellSliceFail: {
 		// No browser: the slicer scene's host opens the slicer on the file itself, for the kit's first drum.
@@ -1326,6 +1352,11 @@ bool openLeg() {
 		}
 		return openBrowser("import-empty", g_importEmptyClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
 	}
+	case Leg::ImportSkips:
+		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
+			return setupFailed("import-skips", "the multisample leg's synth clip is missing");
+		}
+		return openBrowser("import-skips", g_importSynthClip, &instrumentClipView);
 	case Leg::ImportStall:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
 			return setupFailed("import-stall", "the multisample leg's synth clip is missing");
@@ -1385,6 +1416,8 @@ const char* legFile() {
 		return kImportKitFile;
 	case Leg::ImportMulti:
 		return kImportMultiFile;
+	case Leg::ImportSkips:
+		return kImportSkipsFiles[0];
 	case Leg::ImportGate:
 		return kImportGateFile;
 	case Leg::ImportEmpty:
@@ -1395,6 +1428,7 @@ const char* legFile() {
 		return kClipSample;
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 		return kSliceSample;
 	case Leg::ShellSliceFail:
@@ -1517,7 +1551,7 @@ void tickRandomizeGate() {
 
 /// Whether the current leg is one of the folder import legs.
 bool isImport() {
-	return g_leg == Leg::ImportKit || g_leg == Leg::ImportMulti || g_leg == Leg::ImportGate
+	return g_leg == Leg::ImportKit || g_leg == Leg::ImportMulti || g_leg == Leg::ImportSkips || g_leg == Leg::ImportGate
 	       || g_leg == Leg::ImportStall;
 }
 
@@ -1625,6 +1659,23 @@ void actShellSlice() {
 	}
 	if (g_leg == Leg::ShellSliceFail) {
 		deluge_audio_load_set_latency_ms(kStallHoldMs);
+	}
+	if (g_leg == Leg::ShellSliceWavetable) {
+		// The first drum's oscillator 1 a wavetable, as main's #5451 had it when the slice claimed its file.
+		SoundDrum* drum = kitDrum();
+		if (drum == nullptr) {
+			setupFailed(legName(g_leg), "the kit clip has no sound drum");
+			g_shellEnded = true;
+			return;
+		}
+		drum->killAllVoices();
+		deluge::edits::settingFor(*drum, deluge::edits::oscSettingPath(0, "type"),
+		                          deluge::serialization::Value::makeScalar("wavetable"));
+		if (drum->oscType(0) != OscType::Wavetable) {
+			setupFailed(legName(g_leg), "the first drum's oscillator 1 did not become a wavetable");
+			g_shellEnded = true;
+			return;
+		}
 	}
 	deluge::gui::ui::openShellSlice(legFile());
 	// The first slicer leg's open is a card load the host binds; the manual leg's finds that file in the preview
@@ -1767,6 +1818,18 @@ void tickShellSlice() {
 		commit.slice_count = commit.is_manual ? kManualSliceCount : kSliceRegions;
 		for (int32_t i = 0; i < kManualSliceCount; i++) {
 			commit.points[i] = {.start_pos = kManualSlices[i].startPos, .transpose = kManualSlices[i].transpose};
+		}
+		if (g_leg == Leg::ShellSlice) {
+			// The file's loop points, as picking a file with loop metadata leaves them on the first range.
+			g_sliceFirstDrum = kitDrum();
+			if (g_sliceFirstDrum != nullptr) {
+				// What `SampleHolderForVoice::sampleBeenSet` writes for a file with a loop, recorded as the claim
+				// records it.
+				auto* first = static_cast<MultisampleRange*>(g_sliceFirstDrum->sourceResources[0].ranges.getElement(0));
+				first->sampleHolder.loopStartPos = kSliceFileLoopStart;
+				first->sampleHolder.loopEndPos = kSliceFileLoopEnd;
+				deluge::edits::recordRanges(*g_sliceFirstDrum, 0);
+			}
 		}
 		g_shellCommitBegun = scene.ops() != nullptr && scene.ops()->begin_commit(commit);
 		if (!g_shellCommitBegun) {
@@ -2003,6 +2066,19 @@ void checkRegionSlice(const char* stage) {
 	if (drums != kSliceRegions || boundToSlice != kSliceRegions || rowsWithDrum < kSliceRegions) {
 		g_report.fail("%s the slice did not end with %d drums on the sliced sample, each with a NoteRow", stage,
 		              kSliceRegions);
+	}
+	if (g_leg == Leg::ShellSlice) {
+		// Slice 1 plays its own region: the file's loop points it held before are gone (main #5401).
+		const auto* range =
+		    g_sliceFirstDrum != nullptr
+		        ? static_cast<const MultisampleRange*>(g_sliceFirstDrum->sourceResources[0].ranges.getElement(0))
+		        : nullptr;
+		const uint32_t loopStart = range != nullptr ? range->sampleHolder.loopStartPos : 0;
+		const uint32_t loopEnd = range != nullptr ? range->sampleHolder.loopEndPos : 0;
+		printf("SC-%s slice1 loopStart=%u loopEnd=%u\n", stage, loopStart, loopEnd);
+		if (range == nullptr || loopStart != 0 || loopEnd != 0) {
+			g_report.fail("%s slice 1 kept the file's loop points", stage);
+		}
 	}
 }
 
@@ -2344,6 +2420,10 @@ void checkLeg() {
 		checkManualSlice("SHELL-SLICE-MANUAL");
 		checkSampleRows(*static_cast<Kit*>(g_kitClip->output));
 		break;
+	case Leg::ShellSliceWavetable:
+		checkRegionSlice("SHELL-SLICE-WAVETABLE");
+		checkSampleRows(*static_cast<Kit*>(g_kitClip->output));
+		break;
 	case Leg::ShellSliceBack:
 		printf("SC-SHELL-SLICE-BACK kept=%d noContextRefused=%d\n", g_shellBackKept ? 1 : 0,
 		       g_shellBackNoContextRefused ? 1 : 0);
@@ -2437,6 +2517,42 @@ void checkLeg() {
 			    "ranges and the loaded files' reasons must be as they were, just the menu closed, the browser open, "
 			    "and "
 			    "the gate released");
+		}
+		break;
+	}
+	case Leg::ImportSkips: {
+		// Every file the import read holds a reason only where a range binds it: a file it skipped holds none, so
+		// nothing keeps it loaded (main #4996 releases the duplicate's; the pitchless one's is the same leak).
+		auto* synth = static_cast<SoundInstrument*>(g_importSynthClip->output);
+		SourceResources& source = synth->sourceResources[0];
+		std::string held;
+		int32_t bound = 0;
+		for (const char* path : kImportSkipsFiles) {
+			std::string name{path};
+			Error error = Error::NONE;
+			auto* sample = static_cast<Sample*>(
+			    audioFileManager.getAudioFileFromFilename(name, false, &error, AudioFileType::SAMPLE));
+			int32_t ranges = 0;
+			for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
+				ranges += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.audioFile == sample
+				              ? 1
+				              : 0;
+			}
+			bound += ranges;
+			const uint32_t leases = sample != nullptr ? sample->leaseCount() : 0;
+			printf("SC-PROBE leg=import-skips file=%s inMemory=%d ranges=%d leases=%u\n", path,
+			       sample != nullptr ? 1 : 0, ranges, leases);
+			if (sample != nullptr && static_cast<int32_t>(leases) != ranges) {
+				held += std::string{" "} + path;
+			}
+		}
+		const bool browserClosed = !browserOnTop();
+		printf("IM-SKIPS ranges=%d bound=%d leaked=%s browserClosed=%d\n", static_cast<int>(std::ssize(source.ranges)),
+		       bound, held.empty() ? "none" : held.c_str(), browserClosed ? 1 : 0);
+		if (std::ssize(source.ranges) != 2 || bound != 2 || !held.empty() || !browserClosed) {
+			g_report.fail("IM-SKIPS the import that skips a pitchless file and a duplicate note did not end with "
+			              "two ranges, each skipped file holding no reason and each kept one the one its range "
+			              "holds, and the browser closed");
 		}
 		break;
 	}

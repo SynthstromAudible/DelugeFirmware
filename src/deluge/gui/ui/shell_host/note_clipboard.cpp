@@ -8,6 +8,7 @@
 
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/automation_lanes.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -218,7 +219,7 @@ void read_note_data(Deserializer& reader, std::span<Note> notes, size_t& filled)
 		return;
 	}
 	char const* first = reader.readNextCharsOfTagOrAttributeValue(2);
-	if (first == nullptr || *reinterpret_cast<const uint16_t*>(first) != charsToIntegerConstant('0', 'x')) {
+	if (first == nullptr || !starts_hex(first)) {
 		return;
 	}
 	// The whole value is consumed; notes past the count `numNotes` gave (or with none given) are dropped.
@@ -305,6 +306,12 @@ public:
 		}
 		// The knob's param, made where it is a cable not made yet, in the take while the arrangement records.
 		const std::optional<project::ParamAddress> address = gui::ui::root_knobs::knob_address(mod_encoder);
+		// A page past the clip's end, or its kit row's, which a longer row lets the grid scroll to, has nothing of the
+		// automation to paste onto (#5425's f751ab258)
+		if (address && window.start >= automation::effective_length(*address, automation::lane_shown(*address))) {
+			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+			return false;
+		}
 		if (!address || !paste_lane(knob_, *address, window.start, window.end, edits::SetParamValue::Resolve::WRITE)) {
 			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
 			return false;
@@ -622,8 +629,8 @@ private:
 	static bool copy_lane(AutomationClip& into, const std::optional<bridge::LaneTarget>& lane, int32_t start,
 	                      int32_t end) {
 		if (lane && lane->auto_param != nullptr) {
-			automation::copy(*lane, start, end, &into.copied(), bridge::isCableCollection(lane->collection),
-			                 automation::loop_length_of(*lane));
+			::deluge::automation::copy(*lane, start, end, &into.copied(), bridge::isCableCollection(lane->collection),
+			                           ::deluge::automation::loop_length_of(*lane));
 			if (into.holds()) {
 				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED));
 				return true;

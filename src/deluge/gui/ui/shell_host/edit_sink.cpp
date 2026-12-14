@@ -14,12 +14,16 @@
 #include "instruments/classic/words.h"
 #include "io/debug/log.h"
 #include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/control_layer.h"
+#include "model/control_write.h"
 #include "model/drum/drum.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/set_baseline.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -39,6 +43,7 @@
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -46,15 +51,22 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
+#include "project/baseline_address.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "util/notify.h"
 
+#include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -220,19 +232,15 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 		D_PRINTLN("menu write refused: param %u has no owner", static_cast<unsigned>(request.target.param.value));
 		return;
 	}
-	edits::Context ctx{*currentSong, currentSong->project};
-	Error error = Error::NONE;
 	const Addresses& where = request.where;
-	if (where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
-	    && where.slot->kind == project::SlotAddress::Kind::DRUM) {
-		// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit.
-		edits::SetKitParamValue edit{*where.kit_output, where.clip->clip_id, address->target(), request.param_value};
-		error = edits::apply(ctx, edit);
-	}
-	else {
-		edits::SetParamValue edit{*address, request.param_value};
-		error = edits::apply(ctx, edit);
-	}
+	const deluge::model::ControlWrite write{
+	    .address = *address, .value = request.param_value, .source = deluge::model::ControlSource::Menu};
+	// Legacy's affect-entire loop: every sound drum of the kit with a row in the clip, as one Edit
+	const Error error =
+	    where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
+	            && where.slot->kind == project::SlotAddress::Kind::DRUM
+	        ? deluge::model::control_write_kit(*currentSong, *where.kit_output, where.clip->clip_id, write, {})
+	        : deluge::model::control_write(*currentSong, write, {});
 	if (error != Error::NONE) {
 		refusals_++;
 		D_PRINTLN("menu write refused: param %u", static_cast<unsigned>(address->id.value));
@@ -254,14 +262,22 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 		return;
 	}
 	const instruments::classic::Polarity polarity = request.polarity;
+	// A polarity edit changes the clip's own cable, under Track Link too
 	if (request.polarity_only) {
 		edits::SetCablePolarity edit{*address, polarity};
 		counted_apply(edit);
 		return;
 	}
 	// No MIDI-follow feedback: legacy's strength page sends none, and no CC follows a cable.
-	edits::SetPatchCable edit{*address, request.param_value, polarity};
-	counted_apply(edit);
+	if (deluge::model::control_write(*currentSong,
+	                                 {.address = *address,
+	                                  .value = request.param_value,
+	                                  .source = deluge::model::ControlSource::CableMenu,
+	                                  .polarity = polarity},
+	                                 {})
+	    != Error::NONE) {
+		refusals_++;
+	}
 }
 
 bool HostEditSink::counted_apply(edits::Edit& edit) {
@@ -279,11 +295,19 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	}
 	// What the knob turns is made and a take recording the clip is written; a gold knob's write also marks the
 	// instrument edited, a learned knob's does not.
-	using Resolve = edits::SetParamValue::Resolve;
-	edits::SetParamValue edit{address, value, pos, length,
-	                          resolution == deluge::ui::controls::Resolution::Learned ? Resolve::LEARNED
-	                                                                                  : Resolve::WRITE};
-	return counted_apply(edit);
+	using deluge::ui::controls::Resolution;
+	const deluge::model::ControlSource source =
+	    resolution == Resolution::Learned  ? deluge::model::ControlSource::Learned
+	    : resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
+	                                       : deluge::model::ControlSource::Knob;
+	if (deluge::model::control_write(
+	        *currentSong, {.address = address, .value = value, .source = source},
+	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos})
+	    != Error::NONE) {
+		refusals_++;
+		return false;
+	}
+	return true;
 }
 
 void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
@@ -326,6 +350,10 @@ bool HostEditSink::make_param(const project::ParamAddress& address) {
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, address);
 		return found && found->auto_param != nullptr;
+	}
+	// Under Track Link a route is its track's baseline, which every clip plays: no clip's cable is made for it
+	if (deluge::model::control_layer(*currentSong, address, {}) == deluge::model::ControlLayer::Baseline) {
+		return true;
 	}
 	project::ParamAddress landed = address;
 	const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*currentSong, landed);
@@ -513,11 +541,21 @@ void HostEditSink::apply(const WriteRequest& request) {
 		return;
 	}
 	if (model) {
+		const bool track_link = model->group == project::SettingGroupId::TRACK && request.target.path == "trackLink";
+		if (track_link) {
+			// A turn after the toggle edits another layer: it starts a step of its own (#5425's TrackLink)
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		}
 		bridge::seedArpRecordAt(*currentSong, *model); // an arp's writers seed its record from the arp first
 		edits::Context ctx{*currentSong, currentSong->project};
 		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
 			return edits::SetSetting{*model, std::move(on), value};
 		});
+		if (track_link) {
+			// The knobs and the controllers show the layer a turn now edits
+			view.setKnobIndicatorLevels();
+			view.sendMidiFollowFeedback();
+		}
 		return;
 	}
 

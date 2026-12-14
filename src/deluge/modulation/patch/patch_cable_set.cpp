@@ -55,6 +55,7 @@
 #include <bitset>
 #include <libdeluge/system.h>
 #include <new>
+#include <span>
 #include <string.h>
 
 namespace params = deluge::modulation::params;
@@ -869,6 +870,31 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	FOR_EACH_PARAM_END
 }
 
+bool PatchCableSet::isDormant(const deluge::project::DocCableDepth& lane) const {
+	if (lane.amount.nodes.empty()) {
+		return false;
+	}
+	// A usable cable's lane is the loop's; one past them (a controller of a route the clip lacks) plays nothing
+	return std::ranges::none_of(std::span{patchCables, static_cast<std::size_t>(numUsablePatchCables)},
+	                            [&](const PatchCable& cable) {
+		                            return deluge::bridge::cable_depth(cable.from, cable.destination) == lane.depth;
+	                            });
+}
+
+template <class Visit>
+void PatchCableSet::forEachDormantDepth(Visit&& visit) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	for (deluge::project::DocCableDepth& lane : depths()) {
+		if (isDormant(lane)) {
+			visit(lane.amount);
+		}
+	}
+}
+
+bool PatchCableSet::holdsDormantAutomation() const {
+	return std::ranges::any_of(depths(), [&](const deluge::project::DocCableDepth& lane) { return isDormant(lane); });
+}
+
 void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
                                     bool shouldPingpong) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
@@ -878,6 +904,10 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 	patchCables[c].param.generateRepeats(*docForParam(c), oldLength, newLength, shouldPingpong);
 
 	FOR_EACH_PARAM_END
+
+	forEachDormantDepth([&](deluge::project::DocAutoParam& lane) {
+		deluge::project::generateRepeats(lane, oldLength, newLength, shouldPingpong);
+	});
 }
 
 void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
@@ -915,6 +945,9 @@ void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack,
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 	patchCables[c].param.shiftHorizontally(*docForParam(c), amount, effectiveLength);
 	FOR_EACH_PARAM_END
+	forEachDormantDepth([&](deluge::project::DocAutoParam& lane) {
+		deluge::project::shiftHorizontally(lane, amount, effectiveLength);
+	});
 }
 
 // Might return a ModelStack with NULL autoParam - check for that!

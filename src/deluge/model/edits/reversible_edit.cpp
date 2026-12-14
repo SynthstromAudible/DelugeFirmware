@@ -31,6 +31,27 @@ ReversibleEdit* merge_target(const Action& step, MergeKey key, uint64_t scope) {
 	return nullptr;
 }
 
+/// @return The inverse in @p step that @p edit (or an inverse) merges into: of its key and scope, and editing what it
+/// does; or null.
+ReversibleEdit* merge_target(const Action& step, const ReversibleEdit& edit) {
+	const std::optional<MergeKey> key = edit.merge_key();
+	if (!key) {
+		return nullptr;
+	}
+	const uint64_t scope = edit.merge_scope();
+	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
+		if (consequence->type == Consequence::CONSEQUENCE_EDIT) {
+			auto* record = static_cast<ConsequenceEdit*>(consequence);
+			ReversibleEdit* inverse = record->inverse();
+			if (record->merge_key() == *key && record->merge_scope() == scope && inverse != nullptr
+			    && inverse->same_target(edit)) {
+				return inverse;
+			}
+		}
+	}
+	return nullptr;
+}
+
 } // namespace
 
 ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope) {
@@ -57,13 +78,11 @@ void add_inverse(Action& step, Inverse inverse) {
 
 void record_inverse(Action& step, Inverse inverse) {
 	if (inverse) {
-		if (const std::optional<MergeKey> key = inverse->merge_key()) {
-			if (ReversibleEdit* target = merge_target(step, *key, inverse->merge_scope())) {
-				if (!target->absorb(*inverse)) {
-					actionLogger.note_record_failed();
-				}
-				return;
+		if (ReversibleEdit* target = merge_target(step, *inverse)) {
+			if (!target->absorb(*inverse)) {
+				actionLogger.note_record_failed();
 			}
+			return;
 		}
 	}
 	add_inverse(step, std::move(inverse));
@@ -83,14 +102,12 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	if (step == nullptr) {
 		return Error::NONE;
 	}
-	if (const std::optional<MergeKey> key = edit.merge_key()) {
-		if (ReversibleEdit* target = merge_target(*step, *key, edit.merge_scope())) {
-			// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
-			if (!*inverse || !target->absorb(**inverse)) {
-				actionLogger.note_record_failed();
-			}
-			return Error::NONE;
+	if (ReversibleEdit* target = merge_target(*step, edit)) {
+		// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
+		if (!*inverse || !target->absorb(**inverse)) {
+			actionLogger.note_record_failed();
 		}
+		return Error::NONE;
 	}
 	add_inverse(*step, std::move(*inverse));
 	return Error::NONE;

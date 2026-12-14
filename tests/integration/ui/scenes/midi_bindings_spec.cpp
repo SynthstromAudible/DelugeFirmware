@@ -1,0 +1,223 @@
+/// @file
+/// @brief MidiBindings: the resolver's answers over today's command slots and follow tables, through the stage-2
+///        adapter, equal to what the slots and tables answer themselves.
+#include "io/midi/learned_midi.h"
+#include "io/midi/midi_bindings.h"
+#include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_engine.h"
+#include "io/midi/midi_follow.h"
+#include "midi/device.h"
+#include "midi/endpoint.h"
+#include "project/device_settings.h"
+#include "support/spec_device.h"
+#include "util/functions.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+namespace project = deluge::project;
+
+namespace {
+
+/// @brief A hosted device of its own, one port, with the vendor and product ids of @p name's twin if it has one.
+struct BindingsDevice final : deluge::ui::test::SpecDevice {
+	BindingsDevice(const char* name, uint16_t vendor_id, uint16_t product_id)
+	    : SpecDevice(name, vendor_id, product_id) {}
+};
+
+/// @brief A hosted device with two ports, each its own `Device`.
+struct TwoPorts {
+	deluge::midi::Endpoint endpoint{deluge::midi::EndpointKind::UsbDownstream, "bindings two ports", 0x1209, 0x0003};
+	deluge::midi::Device first{deluge::midi::Device::hosted(endpoint, 0, false)};
+	deluge::midi::Device second{deluge::midi::Device::hosted(endpoint, 1, false)};
+	TwoPorts() {
+		endpoint.set_port(0, &first);
+		endpoint.set_port(1, &second);
+	}
+	TwoPorts(const TwoPorts&) = delete;
+	TwoPorts& operator=(const TwoPorts&) = delete;
+};
+
+/// The devices a message comes from, and a slot is learned from: a unit and its identical twin (same name and ids,
+/// another cable), another device, and the two ports of one device.
+std::array<deluge::midi::Device*, 5> devices() {
+	static BindingsDevice unit{"bindings unit", 0x1209, 0x0004};
+	static BindingsDevice twin{"bindings unit", 0x1209, 0x0004};
+	static BindingsDevice other{"bindings other", 0x1209, 0x0005};
+	static TwoPorts ports;
+	return {&unit, &twin, &other, &ports.first, &ports.second};
+}
+
+/// @brief Every global command slot and input differentiation put back after one example.
+struct Saved {
+	std::array<::LearnedMIDI, kNumGlobalMIDICommands> slots{};
+	bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+	std::array<std::optional<project::ParamTarget>, 128> sound = midiFollow.ccToSoundTarget;
+	std::array<std::optional<project::ParamTarget>, 128> global = midiFollow.ccToGlobalTarget;
+	Saved() {
+		for (size_t c = 0; c < kNumGlobalMIDICommands; c++) {
+			slots[c] = midiEngine.globalMIDICommands[c];
+		}
+	}
+	~Saved() {
+		for (size_t c = 0; c < kNumGlobalMIDICommands; c++) {
+			midiEngine.globalMIDICommands[c] = slots[c];
+		}
+		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
+		midiFollow.ccToSoundTarget = sound;
+		midiFollow.ccToGlobalTarget = global;
+	}
+	Saved(const Saved&) = delete;
+	Saved& operator=(const Saved&) = delete;
+};
+
+/// A small deterministic generator, so a failing seed reruns as it failed.
+struct Rng {
+	uint32_t state;
+	uint32_t next(uint32_t bound) {
+		state = state * 1664525u + 1013904223u;
+		return (state >> 8) % bound;
+	}
+};
+
+/// A channel or zone within a kind's 18: a few channels, and the lower and upper zones (16, 17).
+uint32_t channelOffset(Rng& rng) {
+	constexpr std::array<uint32_t, 5> kOffsets{0, 1, 2, 16, 17};
+	return kOffsets[rng.next(kOffsets.size())];
+}
+
+/// The CCs whose param MidiBindings follows differently from today's tables, empty when they agree.
+std::string followDiffers() {
+	const deluge::ui::controls::FollowTables tables = midiBindings().followTables();
+	std::string differ;
+	for (size_t cc = 0; cc < 128; cc++) {
+		differ += tables.sound[cc] == midiFollow.ccToSoundTarget[cc] ? "" : " sound " + std::to_string(cc);
+		differ += tables.global[cc] == midiFollow.ccToGlobalTarget[cc] ? "" : " global " + std::to_string(cc);
+	}
+	return differ;
+}
+
+project::ParamTarget lpfFreq() {
+	// whatever param the factory follows on CC 74 for a sound
+	for (const project::MidiBinding& b : factoryFollowMappings().bindings) {
+		const auto& target = std::get<project::ParamBindingTarget>(b.target);
+		if (target.scope == project::ParamScope::Sound && b.control->number == 74) {
+			return target.param;
+		}
+	}
+	return project::ParamTarget{};
+}
+
+} // namespace
+
+// clang-format off
+describe midi_bindings("MidiBindings over today's command slots and follow tables", $ {
+	it("answers every command as today's slots do, for seeded slots, devices, flags and messages", _ {
+		Saved saved;
+		const auto from = devices();
+		std::string mismatches;
+		for (uint32_t seed = 1; seed <= 200 && mismatches.size() < 400; seed++) {
+			Rng rng{seed};
+			for (size_t c = 0; c < kNumGlobalMIDICommands; c++) {
+				::LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
+				slot.clear();
+				if (c >= project::kGlobalCommandCount || rng.next(3) == 0) {
+					continue;
+				}
+				// mostly few channels and notes, so messages hit; now and then none, or past every message
+				slot.channelOrZone = rng.next(8) == 0 ? static_cast<uint8_t>(rng.next(256)) : rng.next(4) * 18 + channelOffset(rng);
+				slot.noteOrCC = rng.next(8) == 0 ? 255 : rng.next(3);
+				const uint32_t which = rng.next(from.size() + 1);
+				slot.cable = which == from.size() ? nullptr : from[which];
+				slot.any_port = rng.next(2) == 0;
+			}
+			MIDIDeviceManager::differentiatingInputsByDevice = rng.next(2) == 0;
+			for (int32_t m = 0; m < 50; m++) {
+				deluge::midi::Device& device = *from[rng.next(from.size())];
+				// a channel a message can be offered on: a note's or a zone's, a CC's (+18), a program change's (+36)
+				const int32_t channel = static_cast<int32_t>(rng.next(3) * 18 + channelOffset(rng));
+				const int32_t note = rng.next(10) == 0 ? -32768 : static_cast<int32_t>(rng.next(3));
+				for (size_t c = 0; c < project::kGlobalCommandCount; c++) {
+					const auto command = static_cast<project::GlobalCommand>(c);
+					const ::LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
+					const bool today = command == project::GlobalCommand::TRANSPOSE
+					                       ? slot.equalsChannelOrZone(&device, channel)
+					                       : slot.equalsNoteOrCC(&device, channel, note);
+					const bool now = midiBindings().commandAnswers(command, device, channel, note);
+					if (today != now) {
+						mismatches += "seed " + std::to_string(seed) + " command " + std::to_string(c) + " channel "
+						              + std::to_string(channel) + " note " + std::to_string(note) + " today "
+						              + std::to_string(today) + ";";
+					}
+				}
+			}
+		}
+		expect(mismatches).to_equal(std::string{});
+	});
+
+	it("answers no command before its first refresh", _ {
+		Saved saved;
+		const auto from = devices();
+		::LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+		play.clear();
+		play.channelOrZone = 3;
+		play.noteOrCC = 60;
+		const MidiBindings bare;
+		expect(bare.commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(false);
+	});
+
+	it("sees a slot written between two lookups", _ {
+		Saved saved;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
+		const auto from = devices();
+		::LearnedMIDI& play = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
+		play.clear();
+		play.cable = from[0];
+		play.channelOrZone = 3;
+		play.noteOrCC = 60;
+		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(true, "learned");
+		play.clear();
+		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(false, "cleared");
+	});
+
+	it("follows every CC as today's tables do, factory, read from a file, or edited", _ {
+		Saved saved;
+		midiFollow.resetToDefaults();
+		expect(followDiffers()).to_equal(std::string{}, "the defaults");
+		midiFollow.ccToSoundTarget[20] = lpfFreq();
+		expect(followDiffers()).to_equal(std::string{}, "after a write to CC 20");
+		midiFollow.ccToGlobalTarget.fill(std::nullopt);
+		midiFollow.ccToSoundTarget.fill(std::nullopt);
+		midiFollow.ccToSoundTarget[30] = project::ParamTarget{.space = project::ParamSpace::ARP, .id = deluge::arp::param::kRate};
+		midiFollow.ccToGlobalTarget[30] = project::ParamTarget{.space = project::ParamSpace::ARP, .id = deluge::arp::param::kRate};
+		expect(followDiffers()).to_equal(std::string{}, "a file's arpRate on CC 30 alone");
+		midiFollow.resetToDefaults();
+	});
+
+	it("follows one param on two CCs, as today's tables can", _ {
+		Saved saved;
+		midiFollow.ccToSoundTarget.fill(std::nullopt);
+		midiFollow.ccToGlobalTarget.fill(std::nullopt);
+		midiFollow.ccToSoundTarget[30] = lpfFreq();
+		midiFollow.ccToSoundTarget[31] = lpfFreq();
+		expect(followDiffers()).to_equal(std::string{});
+	});
+
+	it("keeps a factory param the file dropped unfollowed", _ {
+		Saved saved;
+		midiFollow.resetToDefaults();
+		midiFollow.ccToSoundTarget[74].reset();
+		expect(midiBindings().followTables().sound[74]).to_equal(std::optional<project::ParamTarget>{});
+		expect(followDiffers()).to_equal(std::string{});
+		midiFollow.resetToDefaults();
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(midi_bindings_spec, midi_bindings)

@@ -4,6 +4,7 @@
 //!
 //! The objects come from the CMake host tree `./dbt test` builds; this script never invokes CMake.
 
+use std::collections::HashSet;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,10 +12,11 @@ use std::process::Command;
 
 use crate::link::{
     EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, hash_objs_content,
+    live_outputs,
 };
 
 /// A closure with fewer objects than this is incomplete: an interrupted `ninja`, or a build tree
-/// whose sources the orphan filter could not find. Linking it would fail with a wall of undefined
+/// whose objects its build graph does not list. Linking it would fail with a wall of undefined
 /// symbols that says nothing about why.
 const MIN_SURVIVING_OBJECTS: usize = 300;
 
@@ -36,7 +38,8 @@ pub fn link(repo_root: &Path, out_dir: &Path) {
 
     let app_objs_dir = build_dir.join("app/CMakeFiles/deluge_app.dir");
     let scenario_objs_dir = build_dir.join("scenarios/CMakeFiles/deluge_scenarios.dir");
-    let objs = collect_closure(repo_root, &app_objs_dir, &scenario_objs_dir);
+    let live = live_outputs(&build_dir, "build.ninja");
+    let objs = collect_closure(&live, &app_objs_dir, &scenario_objs_dir);
     let archive = out_dir.join("libdeluge_app_objs.a");
     let hash = format!("{:016x}", hash_objs_content(&objs));
     let stamp = out_dir.join("host_app_objs_hash.txt");
@@ -88,9 +91,9 @@ fn resolve_build_dir(repo_root: &Path) -> PathBuf {
 
 /// Panics unless `build_dir` was configured from this checkout.
 ///
-/// The orphan filter resolves every object's source against this checkout, so a tree configured
-/// from another one (a stale `DELUGE_HOSTAPP_BUILD_DIR`, another worktree) would have its whole
-/// closure dropped as orphans. The host app's CMake root is `src/platform/host/`, not the repository root.
+/// A tree configured from another checkout (a stale `DELUGE_HOSTAPP_BUILD_DIR`, another worktree)
+/// holds that checkout's objects, and linking them would test code this checkout does not have.
+/// The host app's CMake root is `src/platform/host/`, not the repository root.
 fn assert_build_dir_matches_repo_root(build_dir: &Path, repo_root: &Path) {
     let cache_path = build_dir.join("CMakeCache.txt");
     let Ok(cache) = fs::read_to_string(&cache_path) else {
@@ -125,10 +128,10 @@ fn assert_build_dir_matches_repo_root(build_dir: &Path, repo_root: &Path) {
     );
 }
 
-/// The app's and the scenarios' objects whose sources still exist, sorted, each registered with
+/// The app's and the scenarios' objects the build still produces, sorted, each registered with
 /// `rerun-if-changed` (a directory watch only fires when an object is added or removed).
 fn collect_closure(
-    repo_root: &Path,
+    live: &HashSet<PathBuf>,
     app_objs_dir: &Path,
     scenario_objs_dir: &Path,
 ) -> Vec<PathBuf> {
@@ -142,26 +145,12 @@ fn collect_closure(
     }
     let mut objs = Vec::new();
     let mut skipped = Vec::new();
-    let app_src = repo_root.join("src/deluge");
-    collect_objs(
-        app_objs_dir,
-        app_objs_dir,
-        &app_src,
-        &mut objs,
-        &mut skipped,
-    );
-    let scenario_src = repo_root.join("tests/integration/scenarios");
-    collect_objs(
-        scenario_objs_dir,
-        scenario_objs_dir,
-        &scenario_src,
-        &mut objs,
-        &mut skipped,
-    );
+    collect_objs(app_objs_dir, live, &mut objs, &mut skipped);
+    collect_objs(scenario_objs_dir, live, &mut objs, &mut skipped);
     // Checked even with nothing skipped: a truncated tree has too few objects and no orphans.
     assert!(
         objs.len() >= MIN_SURVIVING_OBJECTS,
-        "only {} host objects survived the orphan filter ({} skipped): the build tree is \
+        "only {} host objects are live outputs of the build ({} skipped): the build tree is \
          incomplete, or was not built from this checkout. Skipped: {skipped:#?}",
         objs.len(),
         skipped.len(),

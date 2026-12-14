@@ -171,6 +171,11 @@ public:
 	void setReversed(bool reversed);
 	/// @}
 
+	/// @brief Claim the file's clusters from where playback starts (the start marker, or the end one reversed), queued
+	/// for the loader: a moved marker's new start is read ahead as it is when the file is claimed. Nothing without a
+	/// file.
+	void claimFromPlaybackStart();
+
 	/// @name sampleHolder / overdubs model setters
 	/// Each writes `docAudioClip_->*` AND the engine cache (sampleHolder / overdubsShouldCloneOutput) but does NOT
 	/// perform a reload: callers that need a reload (e.g. re-pointing the sample) do that themselves.

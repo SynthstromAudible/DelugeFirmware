@@ -122,15 +122,15 @@ void registerSectionDevices(MappingTable& mappings) {
 	std::vector<Mapping> registered;
 	for (const Mapping& entry : mappings.entries()) {
 		const std::optional<MidiDeviceRef>& device = entry.source.device;
-		if (!std::holds_alternative<SectionLaunchTarget>(entry.target) || !device
-		    || device->port != MidiDeviceRef::Port::HOSTED) {
+		const auto* downstream = device ? std::get_if<deluge::project::MidiUsbDownstream>(&*device) : nullptr;
+		if (!std::holds_alternative<SectionLaunchTarget>(entry.target) || downstream == nullptr) {
 			continue;
 		}
 		Mapping now = entry;
-		std::string name = device->name;
+		std::string name = downstream->name;
 		if (deluge::midi::Device* cable = MIDIDeviceManager::getOrCreateHostedPortFromDetails(
-		        &name, device->vendor_id, device->product_id, device->host_port)) {
-			now.source.device = reference_of(*cable, !device->host_port);
+		        &name, downstream->vendor_id, downstream->product_id, downstream->port)) {
+			now.source.device = reference_of(*cable, !downstream->port);
 		}
 		else {
 			now.source.device.reset();
@@ -187,7 +187,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 		(void)decode(*reverb, song.project.reverb, context);
 	}
 	for (Section& section : song.project.arrangement.sections) {
-		section.num_repetitions = 0;
+		section = Section{};
 	}
 	for (SessionMacro& macro : song.project.arrangement.session_macros) {
 		macro.kind = SessionMacroKind::NO_MACRO;

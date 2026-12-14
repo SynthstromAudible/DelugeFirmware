@@ -270,6 +270,12 @@ void SliceCore::begin_slice(const Target& target, std::string_view path, Preview
 
 	// The first drum names the file, set once here, and the load binds it.
 	deluge::gui::cutSound(target_);
+	// A sample oscillator before the claim: a retype rebuilds the ranges, which would leave out a file claimed before
+	// it (main #5452). The retype points the target at the rebuilt range.
+	if (target_.sound->oscType(target_.sourceIndex) != OscType::Sample) {
+		target_.sound->killAllVoices();
+		deluge::gui::setOscTypeFor(target_, OscType::Sample);
+	}
 	AudioFileHolder* holder = deluge::gui::audioFileHolderFor(target_);
 	holder->setAudioFile(nullptr);
 	holder->filePath = std::string{path};
@@ -330,12 +336,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 
 	// Do the first Drum
 
-	// Ensure osc type is "sample"
-	if (target_.sound->oscType(target_.sourceIndex) != OscType::Sample) {
-		target_.sound->killAllVoices();
-		deluge::edits::settingFor(*target_.sound, deluge::edits::oscSettingPath(target_.sourceIndex, "type"),
-		                          deluge::serialization::Value::makeScalar("sample"));
-	}
+	// The oscillator is a sample one since begin_slice made it so, before the file was claimed.
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	{
@@ -379,12 +380,16 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			FREEZE_WITH_ERROR("i032"); // Trying to narrow down E368 that Kevin F got
 		}
 
-		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here
+		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here. Slice 1 plays its
+		// own region, so the file's loop points the first range holds go (main #5401).
 		const bool zoneMoves =
-		    firstRange->sampleHolder.startPos != 0 || firstRange->sampleHolder.endPos != nextDrumStart;
+		    firstRange->sampleHolder.startPos != 0 || firstRange->sampleHolder.endPos != nextDrumStart
+		    || firstRange->sampleHolder.loopStartPos != 0 || firstRange->sampleHolder.loopEndPos != 0;
 		(void)deluge::edits::editRange(*firstDrum, 0, 0, [&](synth::SourceRange& range) {
 			range.zone.start = 0;
 			range.zone.end = nextDrumStart;
+			range.zone.loop_start = 0;
+			range.zone.loop_end = 0;
 		});
 		if (!zoneMoves) {
 			firstRange->sampleHolder.claimClusterReasons(firstDrum->playsReversed(0), CLUSTER_ENQUEUE);

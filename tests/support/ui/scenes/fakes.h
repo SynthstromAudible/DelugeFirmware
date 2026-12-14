@@ -155,10 +155,11 @@ public:
 	/// The value each param plays, by its address; a param absent here the song does not hold.
 	std::vector<std::pair<project::ParamAddress, int32_t>> param_values;
 	bool alternative_delay{false}; ///< what `alt_delay` answers: the alternative delay knobs are on
+	bool stuttering{false};        ///< what `stutter_active` answers: a stutter is held
 	[[nodiscard]] bool allows_note_tails(project::SlotAddress slot,
 	                                     std::optional<project::ClipAddress> clip) const override;
 	[[nodiscard]] std::optional<int32_t> param_value(const project::ParamAddress& address) const override;
-	[[nodiscard]] bool stutter_active() const override { return false; }
+	[[nodiscard]] bool stutter_active() const override { return stuttering; }
 	[[nodiscard]] bool alt_delay() const override { return alternative_delay; }
 	[[nodiscard]] std::span<const ui::controls::PlayingOutput> playing_outputs() const override { return {}; }
 	[[nodiscard]] std::span<const ui::controls::KitRow> sound_rows(uint32_t /*clip_id*/) const override { return {}; }
@@ -312,7 +313,7 @@ struct FakeMidiDevices final : MidiDevices {
 	std::map<project::GlobalCommand, LearnedBinding> globals;            ///< what `global_command` answers
 	std::map<project::FollowInput, LearnedBinding> follows;              ///< what `follow_input` answers
 	/// What `reference` answers, by handle.
-	std::map<uint32_t, project::MidiDeviceRef> refs{{midi::kDin.value, {.port = project::MidiDeviceRef::Port::DIN}}};
+	std::map<uint32_t, project::MidiDeviceRef> refs{{midi::kDin.value, {deluge::project::MidiDin{}}}};
 	[[nodiscard]] std::span<const midi::DeviceId> connected() const override { return list; }
 	[[nodiscard]] std::string_view name(midi::DeviceId device) const override;
 	[[nodiscard]] std::optional<MidiDeviceSettings> settings(midi::DeviceId device) const override;

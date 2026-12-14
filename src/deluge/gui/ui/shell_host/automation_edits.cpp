@@ -25,6 +25,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -223,30 +224,29 @@ public:
 	/// The effective length the lane spans.
 	[[nodiscard]] int32_t length() const { return effective_length(address_, lane_); }
 
-	/// @p region set to @p value, a node pinned on each side at the lane's value there; each pin joins as the lane's
-	/// own nodes around the region join, the region as @p interpolation says.
+	/// @p region set to @p value, a node pinned on each side at the lane's value there, whole, past the range where the
+	/// curve is (#5425's holdRegionValue); each pin joins as the lane's own nodes around the region join, the region as
+	/// @p interpolation says.
 	void write_pinned(bind::LaneRegion region, int32_t value, Interpolation interpolation) {
 		const Interpolation pins{.ramp_in = node_ramps(region.pos, true), .ramp_out = node_ramps(region.pos, false)};
+		using Write = edits::SetParamValue::Write;
 		if (const int32_t left = region.pos - kParamNodeWidth; left >= 0) {
-			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, left), pins);
+			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, left), pins,
+			      Write::HOLD);
 		}
 		if (const int32_t right = region.pos + kParamNodeWidth; right < length()) {
-			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, right), pins);
+			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, right), pins,
+			      Write::HOLD);
 		}
 		write(region, value, interpolation);
 	}
 
-	/// @p region set to @p value, joined as @p interpolation says.
-	void write(bind::LaneRegion region, int32_t value, Interpolation interpolation) const {
+	/// @p region set to @p value, joined as @p interpolation says; @p write HOLD holds the lane's own value there.
+	void write(bind::LaneRegion region, int32_t value, Interpolation interpolation,
+	           edits::SetParamValue::Write write = edits::SetParamValue::Write::USER) const {
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetParamValue edit{address_,
-		                          value,
-		                          region.pos,
-		                          region.length,
-		                          edits::SetParamValue::Resolve::EXACT,
-		                          true,
-		                          edits::SetParamValue::Write::USER,
-		                          interpolation};
+		edits::SetParamValue edit{address_, value, region.pos,   region.length, edits::SetParamValue::Resolve::EXACT,
+		                          true,     write, interpolation};
 		(void)edits::apply(ctx, edit);
 	}
 
@@ -351,15 +351,15 @@ public:
 		if (knobs_elsewhere(at)) {
 			return;
 		}
-		const bind::LaneRegion region{.pos = static_cast<int32_t>(view.modPos()),
-		                              .length = static_cast<int32_t>(view.modLength())};
-		const std::optional<bridge::LaneTarget> lane = lane_to_write(at, region.length == 0);
+		// What the knobs turn is made as a knob's scalar write makes it, then written as a gold knob writes it
+		const std::optional<bridge::LaneTarget> lane = lane_to_write(at, true);
 		if (!lane) {
 			return;
 		}
 		const LaneWriter writer{at, *lane};
-		writer.write(region, writer.value_of_knob(knob), Interpolation::step());
-		mark_edited(at);
+		(void)model::control_write(
+		    *currentSong, {.address = at, .value = writer.value_of_knob(knob), .source = model::ControlSource::Editor},
+		    {});
 	}
 
 	void make_lane(const ParamAddress& address) override {
@@ -479,6 +479,12 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
+		// A page past the lane's end, which a longer row lets the grid scroll to, has no step to paste onto, as a pad
+		// there has none to write (#5425's f751ab258): nothing is made or pasted
+		if (start >= effective_length(at, lane_shown(at))) {
+			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
+			return false;
+		}
 		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable or a CC the paste makes
 		const std::optional<EditLane> lane =
 		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});

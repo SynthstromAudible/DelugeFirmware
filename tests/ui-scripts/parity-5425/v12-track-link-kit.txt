@@ -1,0 +1,55 @@
+# SONGS/KIT_LAYERED.XML (tests/fixtures/upstream_5425): Track Link on from kit clip 1's Actions menu, then its first
+# row's upper gold knob turned (the row auditioned first): under the flag the turn moves that drum's baseline, so the
+# same row of kit clip 2, opened after, has moved with it; both then play. Run against #5425's own image, every
+# snapshot, its audio and its DIN MIDI must match.
+# Our image does not open KIT_LAYERED (v02's header says why: a position-named kit goes through tools/deluge-upgrade by
+# design), so against it every step from `loaded` on DIFFs for that alone; kit Track Link is covered by
+# track_link_params_spec's kit legs.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9000   load kit
+14000  snapshot loaded
+22000  pad 0 7 down
+22020  pad 0 7 up
+23000  snapshot clip
+31000  pad 16 0 down
+31020  pad 16 0 up
+32000  snapshot row
+40000  button SelectEnc down
+40020  button SelectEnc up
+41000  button SelectEnc down
+41020  button SelectEnc up
+42000  snapshot actions
+50000  encoder Select +4
+51000  snapshot track-link-row
+59000  button SelectEnc down
+59020  button SelectEnc up
+60000  encoder Select +1
+61000  snapshot track-link-on
+69000  button Back down
+69020  button Back up
+70000  button Back down
+70020  button Back up
+71000  button Back down
+71020  button Back up
+72000  snapshot clip-linked
+80000  encoder GoldUpper +6
+81000  snapshot turned
+89000  button Session down
+89020  button Session up
+90000  snapshot session
+98000  pad 0 6 down
+98020  pad 0 6 up
+99000  snapshot clip-2
+107000 pad 16 0 down
+107020 pad 16 0 up
+108000 snapshot clip-2-row
+116000 button Play down
+116020 button Play up
+117000 snapshot playing
+125000 button Play down
+125020 button Play up
+126000 snapshot stopped

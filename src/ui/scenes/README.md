@@ -917,7 +917,7 @@ row's mute and audition pads in the sidebar.
 
   A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
 * **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`).
-  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are D290
+  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are D290, D291
   and QI20-QI24 in `tests/ui-scripts/parity/DIFFERENCES.md`.
 
 ### The automation view (`automation/`)

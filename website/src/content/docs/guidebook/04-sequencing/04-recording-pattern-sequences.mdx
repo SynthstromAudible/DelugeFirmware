@@ -3,23 +3,18 @@ title: "4.4 Recording Pattern Sequences"
 description: "The recording of note events can be performed manually using the step sequencer or live recording using the audition pads."
 sidebar:
   order: 3
-banner:
-  content: "Based on the Deluge Manual – Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "4.4"
   chapter: 4
   pdfPages: [46, 47, 48, 49, 50]
   printedPages: [40, 41, 42, 43, 44]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -96,7 +91,7 @@ The recording of note events can be performed manually using the step sequencer 
 <Steps>
 
 1. Press :key[Clip] to select clip view. This is indicated by the clip button illuminated blue.
-2. Select SYNTH by pressing :key[Synth] if not already selected. The synth button illuminates red. Keyboard view is not available for kits.
+2. Select SYNTH by pressing :key[Synth] if not already selected. The synth button illuminates red.
 3. Press :key[Keyboard] to select keyboard view. Pads illuminate to represent keyboard scale to be played. Semitones horizontally and rows represent 4th intervals per row. This is similar to a guitar fret-board.
 4. Press :key[Record] to ‘arm’ the sequencer in record mode ready for a play request. Record button is lit red.
 5. Press :key[Play] to start the sequencer playing. Play is lit green and the red grid cursor steps through the sequence on the top row.
@@ -120,9 +115,9 @@ The recording of note events can be performed manually using the step sequencer 
 1. Press :key[Shift + Select] to access the settings menu.
 2. :key[Turn Select] to highlight RECORDING
 3. Press :key[Select]
-4. :key[Turn Select] to highlight COUNT-IN
+4. :key[Turn Select] to highlight `COUNT-IN BARS`
 5. Press :key[Select] to set the count-in option.
-6. :key[Turn Select] to choose OFF or ON. This will set the count-in for recording on or off.
+6. :key[Turn Select] to choose `OFF` or the number of bars to count in (see [Count-in bars](#count-in-bars) below).
 7. Count in will operate when set ON;-
    - With Deluge as leader, :key[Record] enabled, press :key[Play] to perform a count-in prior to recording.
    - Metronome and display counts down 4-3-2-1 prior to recording.
@@ -130,20 +125,16 @@ The recording of note events can be performed manually using the step sequencer 
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L555 */}
+<span id="metronome-during-count-in"></span>
 
-<VersionNote version="C1.2" label="Metronome during count-in" />
+<Badge text="c1.2" variant="tip" /> The count-in clicks come from the metronome.
+If you forgot to switch it on, or want the count-in silent, press :key[Shift +
+TapTempo] during the count-in to switch the metronome on or off.
 
-## Count-in bars <Badge text="C1.1" variant="tip" />
+## Count-in bars <Badge text="c1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.7; CHANGELOG.mdx: L788 */}
+The count-in can last from 1 to 4 bars, which gives you time to get to your instrument or find the first note. Set it in `SETTINGS > RECORDING > COUNT-IN BARS`. It's off by default. See [Global Interface](/features/community_features#37---global-interface) for the details.
 
-<Unwritten>
-  See [Global Interface](/features/community_features#37---global-interface).
-</Unwritten>
+## Drone notes in linear recording <Badge text="c1.3" variant="tip" />
 
-## Drone notes in linear recording <Badge text="C1.3" variant="tip" />
-
-{/* TODO(kate): CHANGELOG.mdx: L301, L302 */}
-
-<Unwritten />
+When you live-record into an empty clip (auto extend mode, with the red cursor), you can record a drone: a note that lasts for the whole recording. Hold an :key[Audition Pad], or a note on an external MIDI keyboard, until linear recording stops. The note fills the whole clip and plays as a continuous drone, carrying on without a new attack each time the clip loops.

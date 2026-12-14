@@ -3,10 +3,12 @@
 #include "effects/chain.h"
 #include "effects/settings.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/main_values.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound.h"
 
 #include <algorithm>
 
@@ -39,6 +41,9 @@ Error SetEffectSetting::apply(Context& ctx) {
 		    path_, value_, ctx.song.getInputTickMagnitude(), next);
 	}
 	deluge::model::storeEffects(*owner, next);
+	// The user's value, not main's, from now: a sound keeps main's on its routing record, a host chain on its binding
+	deluge::bridge::forgetMainValue(
+	    owner->sound != nullptr ? owner->sound->routingRecord().extras : owner->binding->main_keys, path_);
 	if (deluge::effects::shapes_reverb_sidechain(path_)) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}

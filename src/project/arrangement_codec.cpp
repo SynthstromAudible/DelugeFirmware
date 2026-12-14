@@ -17,6 +17,7 @@
 
 #include "project/arrangement_codec.h"
 
+#include "project/main_keys.h"
 #include "project/mapping_codec.h"
 
 #include "serialization/tree.h"
@@ -58,6 +59,7 @@ Value encode_sections(const Arrangement& arrangement, const MappingTable& mappin
 		map.set("id", Value::makeNumber(s));
 		map.set("numRepeats", Value::makeNumber(section.num_repetitions));
 		encode_section_command(mappings, static_cast<uint8_t>(s), map);
+		write_main_keys(section.extras, MainKeyHome::Section, map, map);
 		auto box = Value::makeMap();
 		box.set("section", std::move(map));
 		list.append(std::move(box));
@@ -124,6 +126,7 @@ std::expected<void, LoadError> decode(const Value& song, Arrangement& arrangemen
 			}
 			decode_section_command(*node, static_cast<uint8_t>(id), mappings);
 			arrangement.sections[id].num_repetitions = repeats;
+			keep_main_keys(*node, MainKeyHome::Section, arrangement.sections[id].extras);
 		}
 	}
 	if (const Value* macros = song.find("sessionMacros")) {

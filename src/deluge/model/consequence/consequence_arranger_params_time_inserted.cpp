@@ -37,8 +37,9 @@ Error ConsequenceArrangerParamsTimeInserted::revert(TimeType time, ModelStack* m
 	        ->addParamCollectionSummary(unpatchedParamsSummary);
 
 	if (time == BEFORE) {
+		// The insert taken back, not time cut out: a fade the insert stretched plays as before it (#5425)
 		((ParamSet*)modelStackWithParamCollection->paramCollection)
-		    ->deleteTime(modelStackWithParamCollection, pos, length);
+		    ->removeInsertedTime(*unpatchedParamsSummary, pos, length);
 	}
 	else {
 		((ParamSet*)modelStackWithParamCollection->paramCollection)

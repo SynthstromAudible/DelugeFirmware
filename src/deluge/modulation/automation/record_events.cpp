@@ -64,6 +64,13 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, proje
 		break;
 	case LaneCommand::Kind::REGION: {
 		const snapshot::RegionContext& r = command.region;
+		if (r.hold) {
+			(void)project::hold_value_for_region(frame, lane, static_cast<uint32_t>(command.pos),
+			                                     static_cast<uint32_t>(command.length), r.effectiveLength,
+			                                     r.interpolation.ramp_in, r.interpolation.ramp_out, r.recordingLinearly,
+			                                     r.clockActive, r.livePos, r.currentlyPlayingReversed);
+			break;
+		}
 		(void)project::setValueForRegion(frame, lane, static_cast<uint32_t>(command.pos),
 		                                 static_cast<uint32_t>(command.length), command.value, r.effectiveLength,
 		                                 r.interpolation.ramp_in, r.interpolation.ramp_out, r.recordingLinearly,

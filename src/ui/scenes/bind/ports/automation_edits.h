@@ -50,9 +50,9 @@ public:
 	///        @p interpolation. Nothing is written when the second column starts past the effective length.
 	virtual void fill_linear(const project::ParamAddress& address, LanePoint from, LanePoint to, LaneWindow window,
 	                         project::Interpolation interpolation) = 0;
-	/// @brief The knobs' region of the lane set to @p knob, as a gold knob turned with no pad held writes it: the
-	///        region the knobs act on (the playhead's while the song plays, else the whole clip), joined as a step,
-	///        the owner's instrument marked edited. Nothing is written where the knobs are on another owner.
+	/// @brief The lane set to @p knob as a gold knob writes it (#5425's encoders with no pad held): its clip value, the
+	///        curve moving with it, in the parameter-change step (the take while the song records), the owner's
+	///        instrument marked edited. Nothing is written where the knobs are on another owner.
 	virtual void write_at_knobs(const project::ParamAddress& address, int32_t knob) = 0;
 	/// @brief The cable a shortcut lane names made in its sound, its depth zero, as a pad of the param editor that
 	///        writes nothing makes it; recorded as a parameter change. Nothing happens where the lane is held already,

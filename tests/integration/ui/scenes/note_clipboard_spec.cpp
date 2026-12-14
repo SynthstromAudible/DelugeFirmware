@@ -49,6 +49,7 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -377,6 +378,22 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 
 		(void)actionLogger.undo();
 		expect(lane(0)).to_equal(std::string{"-"});
+	});
+
+	// #5425's f751ab258: the clip view scrolls past the clip's end to a longer row's page too; the knobs' paste there
+	// pastes nothing, leaving no node past the end, and says so
+	it("PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing", _ {
+		KnobRun run;
+		run.paint_frequency();
+		bind::NoteClipboard& clipboard = host::note_clipboard();
+		expect(clipboard.copy_automation(window(0, 384), 1)).to_be_true();
+		(void)run.popups();
+		getCurrentInstrumentClip()->setLoopLength(360);
+		const std::string before = lane(1);
+		const int32_t steps = ne::undo_steps();
+		expect(clipboard.paste_automation(window(384, 768), 1)).to_be_false();
+		expect(std::tuple{lane(1), ne::undo_steps()}).to_equal(std::tuple{before, steps});
+		expect(run.popups()).to_equal(std::vector<std::string>{"popup: Can't paste automation"});
 	});
 
 	it("keeps the automation editor's clipboard its own: the knobs' copy does not reach its paste", _ {

@@ -357,6 +357,7 @@ enum class Family : uint8_t {
 	CLIP,
 	INSTRUMENT_DEVICE,
 	AUDIO_INPUT,
+	TRACK, ///< a track's own: Track Link
 };
 
 /// Whether @p where is a kit row (a drum), whose scope is one kit lane.
@@ -430,6 +431,7 @@ inline SettingContext context_of(Where where, Family family) {
 		break;
 	case Family::INSTRUMENT_DEVICE:
 	case Family::AUDIO_INPUT:
+	case Family::TRACK:
 		shown.owner = Owner::Track;
 		break;
 	}
@@ -464,6 +466,8 @@ inline std::span<const SettingInfo> table_of(Family family) {
 		return deluge::project::table_of(deluge::project::SettingGroupId::INSTRUMENT_DEVICE);
 	case Family::AUDIO_INPUT:
 		return deluge::project::table_of(deluge::project::SettingGroupId::AUDIO_INPUT);
+	case Family::TRACK:
+		return deluge::project::table_of(deluge::project::SettingGroupId::TRACK);
 	case Family::SOUND_ROUTING:
 		return deluge::project::table_of(deluge::project::SettingGroupId::SOUND_ROUTING);
 	}
@@ -512,21 +516,24 @@ inline std::optional<int32_t> arp_field(const ArpeggiatorSettings& arp, std::str
 	    {"randomizerLock", arp.randomizerLock ? 1 : 0},
 	    {"kitArp", arp.includeInKitArp ? 1 : 0},
 	    {"preset", std::to_underlying(arp.preset)},
-	    {"gate", arp.values[deluge::arp::param::kGate]},
-	    {"rate", arp.values[deluge::arp::param::kRate]},
-	    {"rhythm", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kRhythm))},
-	    {"sequenceLength", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kSequenceLength))},
-	    {"chordPolyphony", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kChordPolyphony))},
-	    {"ratchetAmount", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kRatchetAmount))},
-	    {"noteProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kNoteProbability))},
-	    {"bassProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kBassProbability))},
-	    {"swapProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kSwapProbability))},
-	    {"glideProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kGlideProbability))},
-	    {"chordProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kChordProbability))},
-	    {"ratchetProbability", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kRatchetProbability))},
-	    {"spreadVelocity", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kSpreadVelocity))},
-	    {"spreadGate", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kSpreadGate))},
-	    {"spreadOctave", static_cast<int32_t>(arp.values.unsigned_word(deluge::arp::param::kSpreadOctave))},
+	    {"gate", arp.host_values[deluge::arp::param::kGate]},
+	    {"rate", arp.host_values[deluge::arp::param::kRate]},
+	    {"rhythm", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRhythm))},
+	    {"sequenceLength", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSequenceLength))},
+	    {"chordPolyphony", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordPolyphony))},
+	    {"ratchetAmount", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetAmount))},
+	    {"noteProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kNoteProbability))},
+	    {"bassProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kBassProbability))},
+	    {"swapProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSwapProbability))},
+	    {"glideProbability",
+	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kGlideProbability))},
+	    {"chordProbability",
+	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordProbability))},
+	    {"ratchetProbability",
+	     static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetProbability))},
+	    {"spreadVelocity", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadVelocity))},
+	    {"spreadGate", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadGate))},
+	    {"spreadOctave", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadOctave))},
 	};
 	for (const auto& [field, value] : fields) {
 		if (field == name) {
@@ -570,6 +577,7 @@ inline void set_stored(Family family, const MenuContext& ctx, Where where, const
 		deluge::edits::clipSettingFor(*spec::menu_engine(ctx, song_of(where)).clip, row.path, value);
 		return;
 	case Family::INSTRUMENT_DEVICE:
+	case Family::TRACK:
 		deluge::edits::trackSettingFor(*spec::menu_engine(ctx, song_of(where)).output, row.path, value);
 		return;
 	case Family::AUDIO_INPUT:
@@ -646,14 +654,16 @@ inline std::optional<int32_t> get_stored(Family family, const MenuContext& ctx, 
 		break;
 	}
 	case Family::INSTRUMENT_DEVICE:
-	case Family::AUDIO_INPUT: {
+	case Family::AUDIO_INPUT:
+	case Family::TRACK: {
 		const auto address =
 		    deluge::bridge::trackAddressOf(*spec::menu_engine(ctx, song_of(where)).output, song_of(where));
 		if (!address) {
 			return std::nullopt;
 		}
-		const auto group = family == Family::AUDIO_INPUT ? deluge::project::SettingGroupId::AUDIO_INPUT
-		                                                 : deluge::project::SettingGroupId::INSTRUMENT_DEVICE;
+		const auto group = family == Family::TRACK         ? deluge::project::SettingGroupId::TRACK
+		                   : family == Family::AUDIO_INPUT ? deluge::project::SettingGroupId::AUDIO_INPUT
+		                                                   : deluge::project::SettingGroupId::INSTRUMENT_DEVICE;
 		value = deluge::project::read_setting(song_of(where).project, {group, *address}, row.path);
 		break;
 	}
@@ -710,6 +720,8 @@ inline std::string_view name_of(Family family) {
 		return "INSTRUMENT_DEVICE";
 	case Family::AUDIO_INPUT:
 		return "AUDIO_INPUT";
+	case Family::TRACK:
+		return "TRACK";
 	case Family::SOUND_ROUTING:
 		return "SOUND_ROUTING";
 	}
@@ -1017,6 +1029,8 @@ inline std::vector<NamesOwner> owners_of(Family family) {
 		return {SettingGroupId::INSTRUMENT_DEVICE};
 	case Family::AUDIO_INPUT:
 		return {SettingGroupId::AUDIO_INPUT};
+	case Family::TRACK:
+		return {SettingGroupId::TRACK};
 	case Family::SOUND_ROUTING:
 		return {SettingGroupId::SOUND_ROUTING};
 	}
@@ -1733,6 +1747,7 @@ inline const std::vector<Case>& port_cases() {
 	static const std::vector<Case> cases{
 	    {.path = "dx7/transpose", .family = Family::INSTRUMENT, .where = Where::SYNTH_DX7, .pairs = kTransposePairs},
 	    {.path = "dx7/retrigPhase", .family = Family::INSTRUMENT, .where = Where::SYNTH_DX7, .stored = kPhases},
+	    {.path = "trackLink", .family = Family::TRACK, .where = Where::SYNTH},
 	};
 	return cases;
 }

@@ -1,0 +1,68 @@
+# SONGS/SYNTH_LAYERED.XML (tests/fixtures/upstream_5425): MIDI Follow on channel 1 (channel A, feedback on, the
+# param shown; set from song view as p21-midi-follow does), then the song's clip 1 playing its filter frequency's
+# automation: CC 74 at one value moves the curve by the controller's own movement, the same value again changes nothing,
+# and a second value moves it again. Run against #5425's own image, every snapshot, its audio and its DIN MIDI match
+# but the CC's while a ramp is in flight: ours plays the rest of the ramp moved with the curve, #5425 the value it
+# set; from the next node both play the same values.
+# Snapshots leave up to 8 s before the next step: a long name scrolls on the OLED, and the window takes its whole cycle.
+# card: tests/fixtures/card-upstream-5425-layered.card
+100    snapshot boot
+8200   button Session down
+8220   button Session up
+9470   button Shift down
+9720   button SelectEnc down
+9840   button SelectEnc up
+10090  button Shift up
+10340  encoder Select +5
+10590  button SelectEnc down
+10710  button SelectEnc up
+10960  encoder Select +1
+11210  button SelectEnc down
+11330  button SelectEnc up
+11580  encoder Select +3
+11830  button SelectEnc down
+11950  button SelectEnc up
+12200  encoder Select -4
+12450  button SelectEnc down
+12570  button SelectEnc up
+12820  button SelectEnc down
+12940  button SelectEnc up
+13190  encoder Select +2
+14440  button Back down
+14560  button Back up
+14810  button Back down
+14930  button Back up
+15180  encoder Select +2
+15430  button SelectEnc down
+15550  button SelectEnc up
+15800  button SelectEnc down
+15920  button SelectEnc up
+16170  encoder Select +1
+17420  button Back down
+17540  button Back up
+17790  button Back down
+17910  button Back up
+18160  button Back down
+18280  button Back up
+18530  button Back down
+18650  button Back up
+18900  button Back down
+19020  button Back up
+20000  snapshot follow-set
+28000  load synth
+33000  snapshot loaded
+41000  pad 0 7 down
+41020  pad 0 7 up
+42000  snapshot clip
+50000  button Play down
+50020  button Play up
+51000  snapshot playing
+59000  cc 1 74 90
+60000  snapshot cc90
+68000  cc 1 74 90
+69000  snapshot cc90-again
+77000  cc 1 74 40
+78000  snapshot cc40
+86000  button Play down
+86020  button Play up
+87000  snapshot stopped

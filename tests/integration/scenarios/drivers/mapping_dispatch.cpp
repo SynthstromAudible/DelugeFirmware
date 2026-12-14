@@ -451,7 +451,7 @@ Hit hitOf(const deluge::midi::IndexedEntry& entry) {
 /// The hosted device a section's command names: no binding that is projected names it, so the Deluge never knows it.
 MidiDeviceRef unknownToSections() {
 	return MidiDeviceRef{
-	    .port = MidiDeviceRef::Port::HOSTED, .name = "MAPPING DISPATCH NEVER", .vendor_id = 0x1209, .product_id = 2};
+	    deluge::project::MidiUsbDownstream{.name = "MAPPING DISPATCH NEVER", .vendor_id = 0x1209, .product_id = 2}};
 }
 
 /// A random source: a channel, MPE zone or their CC or program-change encodings, a small note or CC (pitch bend among
@@ -478,16 +478,14 @@ MidiCommand randomSource(std::mt19937& rng) {
 	case 0:
 		break;
 	case 1:
-		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		source.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		break;
 	case 2:
-		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_1};
+		source.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}};
 		break;
 	default:
-		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::HOSTED,
-		                              .name = "MAPPING DISPATCH ABSENT",
-		                              .vendor_id = 0x1209,
-		                              .product_id = 1};
+		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{
+		    .name = "MAPPING DISPATCH ABSENT", .vendor_id = 0x1209, .product_id = 1}};
 		break;
 	}
 	return source;
@@ -519,7 +517,8 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			break;
 		case 4:
 			mapping.target = deluge::project::SectionLaunchTarget{static_cast<uint8_t>(rng() % kMaxNumSections)};
-			if (mapping.source.device && mapping.source.device->port == MidiDeviceRef::Port::HOSTED) {
+			if (mapping.source.device
+			    && std::holds_alternative<deluge::project::MidiUsbDownstream>(*mapping.source.device)) {
 				mapping.source.device = unknownToSections();
 			}
 			break;
@@ -566,7 +565,7 @@ struct LateDevice {
 
 	[[nodiscard]] MidiDeviceRef ref() const {
 		return MidiDeviceRef{
-		    .port = MidiDeviceRef::Port::HOSTED, .name = name, .vendor_id = 0x1209, .product_id = product};
+		    deluge::project::MidiUsbDownstream{.name = name, .vendor_id = 0x1209, .product_id = product}};
 	}
 	void plugIn() const {
 		DelugeMidiEndpoint endpoint{};
@@ -762,12 +761,17 @@ std::string hosted_send_policy_leg(Stage& /*s*/) {
 	}
 	std::string what;
 	for (size_t i = 0; i < kDevices.size(); i++) {
-		// Sent to when the port's route on its slot may send
+		// Sent to when the port's policy sends everything; its route can carry output either way (it has a cable
+		// towards it), the policy alone deciding
 		const deluge::midi::Device* port = connectedUSBMIDIDevices[0][kDevices[i].slot].cable[0];
-		const bool sent =
+		const bool sent = port != nullptr && port->policy().sends == deluge::midi::Sends::Everything;
+		const bool routed =
 		    port != nullptr && !port->routes().entries().empty() && port->routes().entries().front().may_send;
 		if (sent != kSent[i] && what.empty()) {
 			what = std::string{kDevices[i].name} + (sent ? " is sent MIDI" : " is not sent MIDI");
+		}
+		if (!routed && what.empty()) {
+			what = std::string{kDevices[i].name} + "'s route cannot carry output";
 		}
 	}
 	for (const LateDevice& device : kDevices) {
@@ -862,7 +866,7 @@ std::string hibernationLeg(Stage& s) {
 	const uint32_t kitId = *kit->id();
 	const ControlsAddress knobs{ControlsAddress::Kind::OUTPUT, kitId};
 	const Mapping rowInput{
-	    .source = {.channel_or_zone = 10, .note_or_cc = 65, .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
+	    .source = {.channel_or_zone = 10, .note_or_cc = 65, .device = MidiDeviceRef{deluge::project::MidiDin{}}},
 	    .target = deluge::project::LaneInputTarget{*static_cast<Kit*>(kit)->drum_at(0)->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 11, .note_or_cc = 20},
 	                   .target = deluge::project::OwnerParamTarget{
@@ -938,7 +942,7 @@ std::string rowRemovedLeg(Stage& s) {
 	kit.addDrum(removed, &s.song);
 	kit.addDrum(kept, &s.song);
 	const Mapping input{
-	    .source = {.channel_or_zone = 13, .note_or_cc = 67, .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
+	    .source = {.channel_or_zone = 13, .note_or_cc = 67, .device = MidiDeviceRef{deluge::project::MidiDin{}}},
 	    .target = deluge::project::LaneInputTarget{*kept->id()}};
 	if (!learn(s.song, input)) {
 		return "a learn was refused";
@@ -992,13 +996,11 @@ std::string cloneLeg(Stage& s) {
 		return "no audio track to clone";
 	}
 	const ControlsAddress fromKnobs{ControlsAddress::Kind::OUTPUT, *from->id()};
-	const MidiDeviceRef unknown{.port = MidiDeviceRef::Port::HOSTED,
-	                            .name = "MAPPING DISPATCH CLONE",
-	                            .vendor_id = 0x1209,
-	                            .product_id = 0x0de3};
+	const MidiDeviceRef unknown{deluge::project::MidiUsbDownstream{
+	    .name = "MAPPING DISPATCH CLONE", .vendor_id = 0x1209, .product_id = 0x0de3}};
 	if (!learn(s.song, Mapping{.source = {.channel_or_zone = 14,
 	                                      .note_or_cc = 31,
-	                                      .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
+	                                      .device = MidiDeviceRef{deluge::project::MidiDin{}}},
 	                           .target = deluge::project::OwnerParamTarget{
 	                               fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}})) {
 		return "a learn was refused";
@@ -1425,10 +1427,9 @@ std::string rowMuteLeg(Stage& s) {
 /// A note learned to a kit row's input sounds the row, and its note-off stops it.
 std::string rowSoundLeg(Stage& s) {
 	Drum* drum = s.kit.drum_at(0);
-	if (!learn(s.song, {.source = {.channel_or_zone = 0,
-	                               .note_or_cc = 75,
-	                               .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
-	                    .target = deluge::project::LaneInputTarget{*drum->id()}})) {
+	if (!learn(s.song,
+	           {.source = {.channel_or_zone = 0, .note_or_cc = 75, .device = MidiDeviceRef{deluge::project::MidiDin{}}},
+	            .target = deluge::project::LaneInputTarget{*drum->id()}})) {
 		return "a learn was refused";
 	}
 	if (drum->auditioned) {

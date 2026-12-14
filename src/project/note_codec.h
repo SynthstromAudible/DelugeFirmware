@@ -8,6 +8,8 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
 namespace deluge::project {
@@ -29,5 +31,36 @@ namespace deluge::project {
 /// previous one ends, or that would end past the longest sequence, is dropped.
 /// @param notes The notes, in row order; normalised in place.
 void normalise_notes(std::vector<DocNote>& notes);
+
+/// @brief A fingerprint of a row's notes: it changes when a note is added, removed, moved, or has any of its values
+/// changed. A row's kept main keys that point at its notes (main_keys.h) are dropped when it changes.
+/// @param notes The notes, in row order.
+/// @return The fingerprint.
+[[nodiscard]] uint32_t notes_fingerprint(std::span<const DocNote> notes) noexcept;
+
+/// @brief notes_fingerprint built one note at a time, for notes held in another form: start it with the count, add each
+/// note in row order.
+class NotesFingerprint {
+public:
+	/// @param count The number of notes that will be added.
+	explicit NotesFingerprint(size_t count) noexcept { mix(static_cast<uint32_t>(count)); }
+	/// @brief Add the next note.
+	void add(const DocNote& note) noexcept {
+		mix(static_cast<uint32_t>(note.pos));
+		mix(static_cast<uint32_t>(note.length));
+		mix(note.velocity | (note.probability << 8) | (note.fill << 16) | (note.lift << 24));
+		mix(note.iterance);
+	}
+	/// @return The fingerprint of the notes added.
+	[[nodiscard]] uint32_t value() const noexcept { return hash_; }
+
+private:
+	void mix(uint32_t word) noexcept { // FNV-1a over the word's bytes
+		for (int32_t shift = 0; shift < 32; shift += 8) {
+			hash_ = (hash_ ^ ((word >> shift) & 0xFFU)) * 16777619U;
+		}
+	}
+	uint32_t hash_{2166136261U};
+};
 
 } // namespace deluge::project

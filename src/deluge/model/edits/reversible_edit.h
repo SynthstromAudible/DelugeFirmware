@@ -16,7 +16,9 @@
 class Action;
 
 namespace deluge::project {
+struct Baselines;
 struct DocBaselines;
+struct OwnerId;
 struct OwnerKey;
 } // namespace deluge::project
 enum class ActionAddition;
@@ -47,6 +49,9 @@ enum class MergeKey : uint8_t {
 	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
 	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
+	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
+	                   ///< baseline).
+	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -66,6 +71,20 @@ public:
 	///         it: the mutation is done, and there is no undo for it); or the error, with nothing changed.
 	[[nodiscard]] virtual std::expected<Inverse, Error> apply(Context& ctx) = 0;
 
+	/// @brief What apply() would refuse with in @p ctx as it stands, changing nothing: asked of each record of a step
+	/// before the step is undone or redone, so a refused one keeps the step where it was.
+	/// @return The refusal, or Error::NONE where apply() goes ahead.
+	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
+	/// @return Whether refusal() may refuse: a step none of whose records may is undone with no pre-check.
+	[[nodiscard]] virtual bool may_refuse() const noexcept { return false; }
+	/// @brief Writes into @p into what apply() leaves in its owner's baselines, an owner @p into lacks taken from
+	/// @p from first, so a step's pre-check can judge each record by the baselines the whole step leaves
+	/// (Context::step_end), holding only the owners its records touch. The default changes none.
+	virtual void end_baselines(const project::Baselines& /*from*/, project::Baselines& /*into*/) const {}
+	/// @return Whether apply() frees what another record of its step may need (a route's slot): a step reverts such
+	/// records before its others.
+	[[nodiscard]] virtual bool frees_slots() const noexcept { return false; }
+
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
 
@@ -77,11 +96,20 @@ public:
 	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
 	/// @return What the merge key is scoped to (a row or a clip, packed): edits merge only with the same key and scope.
 	[[nodiscard]] virtual uint64_t merge_scope() const noexcept { return 0; }
+	/// @return Whether @p other, of this one's merge key and scope, edits what this one does: a scope packing an
+	/// address into 64 bits may share it with another address, which must not merge.
+	[[nodiscard]] virtual bool same_target(const ReversibleEdit& /*other*/) const noexcept { return true; }
 	/// @brief A preset save moved the baselines of @p set's owner from @p before to @p after and kept @p set's values:
 	///        the offsets this edit holds of @p set take the same difference, so applying it gives back the values it
 	///        held. The default holds none.
 	virtual void keep_values(const project::OwnerKey& /*set*/, const project::DocBaselines& /*before*/,
 	                         const project::DocBaselines& /*after*/) {}
+	/// @brief A preset save moved @p owner's baselines from @p before to @p after, once per owner whatever sets it
+	/// kept:
+	///        the baselines this edit holds of @p owner take the same difference, so applying it moves values by what
+	///        it did. The default holds none.
+	virtual void keep_baselines(const project::OwnerId& /*owner*/, const project::DocBaselines& /*before*/,
+	                            const project::DocBaselines& /*after*/) {}
 };
 
 /// @brief Makes an inverse in SDRAM.

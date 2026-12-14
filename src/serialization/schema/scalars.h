@@ -63,7 +63,7 @@ std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule
 		}
 		const auto named = std::ranges::find(rule.words, *word);
 		if (named == rule.words.end()) {
-			context.note(LoadNote::Kind::UNKNOWN_WORD);
+			context.note(LoadNote::Kind::UnknownWord);
 			return {};
 		}
 		stored = named - rule.words.begin();
@@ -75,7 +75,7 @@ std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule
 		}
 		stored = std::clamp(*number, rule.min, rule.max);
 		if (stored != *number) {
-			context.note(LoadNote::Kind::CLAMPED);
+			context.note(LoadNote::Kind::Clamped);
 		}
 	}
 	*static_cast<T*>(member) = static_cast<T>(static_cast<Stored<T>>(stored));

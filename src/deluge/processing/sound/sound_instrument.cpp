@@ -374,7 +374,7 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	const deluge::players::ManagerReads managerReads{*modelStackWithThreeMainThings->paramManager};
-	arpSettings->values = reads(managerReads).arp_values();
+	arpeggiator.play_by(reads(managerReads).arp_values());
 
 	ArpReturnInstruction instruction;
 

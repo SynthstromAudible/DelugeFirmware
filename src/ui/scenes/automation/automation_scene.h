@@ -323,8 +323,19 @@ private:
 	void end_save_load_hold();
 	/// @brief BACK with the horizontal encoder held: the lane cleared, or every lane from the overview.
 	shell::Result clear_button(bool on);
-	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll.
+	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll;
+	///        then the pad selection kept or ended, and shown again (`keep_selection_after_turn`).
 	shell::Result editor_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The turn `editor_horizontal` makes, the selection left as it was.
+	shell::Result editor_horizontal_turn(int8_t offset, const shell::UiContext& ctx);
+	/// @brief After a horizontal turn (#5459's `updatePadSelectionAfterHorizontalTurn` and `...AfterShift`): a range
+	///        lasts unless the turn @p moved_steps (scrolled or zoomed) or left its right end past the lane's end, pad
+	///        selection then keeping its first column; a column past the end goes back to column 0; and, no pad held,
+	///        the selection shown again (`show_selection`).
+	void keep_selection_after_turn(bool moved_steps);
+	/// @brief Pad selection's selection shown on the rings and pointed at by the knobs: a range's ends each on its own
+	///        ring, a column's value from its middle.
+	void show_selection();
 	/// @brief A horizontal turn on an editor's timeline: the zoom with the horizontal encoder held, else the scroll
 	///        with nothing held, its position shown.
 	shell::Result timeline_horizontal(int8_t offset, const shell::UiContext& ctx);
@@ -351,6 +362,13 @@ private:
 	[[nodiscard]] int32_t column_width(uint8_t x, int32_t length) const;
 	/// @brief The value the screen shows: a range's two ends, else the lane's at the knobs' region.
 	[[nodiscard]] bind::ValueText shown_value(const project::ParamAddress& address) const;
+	/// @brief The knob position the screen and the rings show for @p address with no range shown: with no position
+	///        selected (no pad held, none selected in pad selection mode), the value playing while the lane's clip
+	///        plays its automation, else the clip value a gold knob's turn edits (#5425's `getValueToShow`, issue
+	///        #5460); otherwise the lane's value at the knobs' region.
+	[[nodiscard]] std::optional<int32_t> displayed_knob(const project::ParamAddress& address) const;
+	/// @brief Whether column @p x starts inside @p lane: a pad past its end has no step (#5459).
+	[[nodiscard]] bool column_in_lane(uint8_t x, const bind::LaneFacts& lane) const;
 	/// @brief The editor's state; null off the param editor.
 	[[nodiscard]] ParamEditor* param_editor() { return std::get_if<ParamEditor>(&editor_); }
 	[[nodiscard]] const ParamEditor* param_editor() const { return std::get_if<ParamEditor>(&editor_); }

@@ -131,13 +131,22 @@ std::vector<deluge::midi::Device*> endpoint_ports(const char* name, uint16_t pro
 	return made;
 }
 
-/// @brief A hosted reference to @p name, on its port @p host_port (1-based) or (none) any port.
+/// @brief A peripheral reference to @p name, on its port @p host_port (1-based) or (none) any port.
 MidiDeviceRef hosted_ref(const char* name, uint16_t product, std::optional<uint8_t> host_port) {
-	return MidiDeviceRef{.port = MidiDeviceRef::Port::HOSTED,
-	                     .name = name,
-	                     .vendor_id = 0x1209,
-	                     .product_id = product,
-	                     .host_port = host_port};
+	return MidiDeviceRef{deluge::project::MidiUsbDownstream{
+	    .name = name, .vendor_id = 0x1209, .product_id = product, .port = host_port}};
+}
+
+/// Which port of a downstream device @p command names: "port N", "any port", or what else it names.
+std::string port_of(const Command& command) {
+	if (!command.device) {
+		return "no device";
+	}
+	const auto* downstream = std::get_if<deluge::project::MidiUsbDownstream>(&*command.device);
+	if (downstream == nullptr) {
+		return "not a downstream device";
+	}
+	return downstream->port ? "port " + std::to_string(*downstream->port) : std::string{"any port"};
 }
 
 } // namespace
@@ -203,8 +212,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 	it("saves the name of a device that is not connected", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command mute = command(3, 40);
-		mute.device = MidiDeviceRef{
-		    .port = MidiDeviceRef::Port::HOSTED, .name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678};
+		mute.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678}};
 		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
 		f.clip->muteMIDICommand.clear();
 		std::optional<Value> saved = savedClip(*f.clip, *f.song);
@@ -256,13 +264,12 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		learned.cable = two[1];
 		learned.channelOrZone = 2;
 		const Command from_second = deluge::bridge::command_of(learned);
-		expect(from_second.device.has_value()).to_be_true();
-		expect(from_second.device->host_port).to_equal(std::optional<uint8_t>{2});
+		expect(port_of(from_second)).to_equal(std::string{"port 2"});
 		learned.cable = one[0];
-		expect(deluge::bridge::command_of(learned).device->host_port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(learned))).to_equal(std::string{"any port"});
 		learned.cable = two[1];
 		learned.any_port = true; // an old binding: it stays port-less
-		expect(deluge::bridge::command_of(learned).device->host_port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(learned))).to_equal(std::string{"any port"});
 	});
 
 	it("plays a saved port's binding from that port only, and a port-less one from any", _ {
@@ -277,7 +284,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		const LearnedMIDI any = deluge::bridge::field_of(bound);
 		expect(any.cable).to_equal(two[0]);
 		expect(any.any_port).to_be_true();
-		expect(deluge::bridge::command_of(any).device->host_port.has_value()).to_be_false();
+		expect(port_of(deluge::bridge::command_of(any))).to_equal(std::string{"any port"});
 	});
 
 	it("keeps a saved port past the device's connected cables (PORT-PAST-CABLES)", _ {
@@ -292,7 +299,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 			expect(static_cast<int32_t>(third.cable->port())).to_equal(2);
 			expect(static_cast<int32_t>(third.cable->connection().slots)).to_equal(0); // no input reaches it
 		}
-		expect(deluge::bridge::command_of(third).device->host_port).to_equal(std::optional<uint8_t>{3});
+		expect(port_of(deluge::bridge::command_of(third))).to_equal(std::string{"port 3"});
 	});
 
 	it("saves no clip mute the table does not hold", _ {
@@ -308,7 +315,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		Command input = command(4, 51);
-		input.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		input.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		f.song->project.mappings.learn(Mapping{.source = command(1, 50), .target = DrumMuteTarget{*drum->id()}});
 		f.song->project.mappings.learn(Mapping{.source = input, .target = LaneInputTarget{*drum->id()}});
 		f.song->project.mappings.learn(
@@ -395,10 +402,21 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		}
 	});
 
+	it("saves an input on the computer's SysEx port as that port", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);
+		input.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 3}};
+		f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		f.instrument->midiInput.clear();
+		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
+		expect(saved.has_value()).to_be_true();
+		expect(text(saved->find("inputMidiDevice"), "port")).to_equal(std::string{"upstreamUSB3"});
+	});
+
 	it("saves a synth's input zone and device", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);
-		input.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_2};
+		input.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}};
 		f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
 		f.instrument->midiInput.clear();
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);

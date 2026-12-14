@@ -1,0 +1,94 @@
+---
+title: Playback Start (Restart) Behaviour
+---
+
+import { Badge } from "@astrojs/starlight/components"
+
+This page explains where playback starts from when you press :key[Play], and what happens when you restart playback while the Deluge is already playing.
+
+Three settings affect this behaviour. The Deluge's 7-segment display shows the abbreviation in brackets:
+
+| Setting                                          | Where to find it                                               | What it changes                                                                                                                                  |
+| ------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Shortcuts (SHOR)` (Accessibility)               | `SETTINGS > DEFAULTS > UI > ACCESSIBILITY (ACCE) > SHORTCUTS`  | Which button you hold with :key[Play] for the **start / restart shortcut**.                                                                      |
+| `Alternative Playback Start Behaviour (STAR)`    | `SETTINGS > COMMUNITY FEATURES`                                | Swaps what :key[Play] and the shortcut do when playback is **off**.                                                                              |
+| Cross Screen (Auto Scroll) mode in Arranger View | Press :key[CrossScreen] in Arranger View (LED lit when active) | In Arranger View only, swaps what :key[Play] and the shortcut do when playback is **off** (same effect as Alternative Playback Start Behaviour). |
+
+## Terms Used on This Page
+
+- **Start / restart shortcut**: the button you hold while pressing :key[Play].
+  - `Shortcuts (SHOR)` **Off** (default): :key[Horizontal + Play] (hold down the :key[Horizontal] encoder and press :key[Play]).
+  - `Shortcuts (SHOR)` **On**: :key[CrossScreen + Play]. With this setting on, :key[Horizontal + Play] behaves like :key[Play] on its own.
+  - Using :key[CrossScreen] as part of the shortcut does not toggle Cross Screen mode.
+- **Arranger View**: on this page, this also includes Performance View and Automation View when you opened them from Arranger View.
+- **From the beginning**: the start of the song / arrangement (or of the clip).
+- **From the current screen**: the position at the left edge of the timeline you are currently looking at (the horizontal scroll position of the clip or arrangement).
+  - This matters most in Clip Views and Arranger View, which have a horizontal timeline.
+  - Song View has no timeline on screen, so the Deluge uses the scroll position of the clip you last had open. If you never scrolled that clip, this is the beginning.
+- **From the held pad**: in Arranger View, if you hold a clip pad and press :key[Play], playback starts from that clip instance <Badge text="c1.3" variant="tip" />. The pad must belong to a clip (it can't be an empty pad).
+
+## Starting Playback (Playback Off)
+
+When playback is off, the Deluge picks where to start in this order:
+
+1. **Holding a clip pad in Arranger View**: starts from the held pad. No other setting matters.
+2. **Recording armed in Arranger View** (:key[Record] lit, then :key[Play]): starts from the current screen, so new recording goes where you are looking. The shortcut and other settings have no effect.
+3. **Everything else**: depends on the table below.
+
+Alternative Playback Start Behaviour and Arranger Cross Screen mode each **flip** what plain :key[Play] does. The shortcut always does the **opposite** of plain :key[Play], so you can always reach both start positions.
+
+| View                     | Alternative Playback Start Behaviour | Cross Screen | :key[Play]          | Shortcut + :key[Play] |
+| ------------------------ | ------------------------------------ | ------------ | ------------------- | --------------------- |
+| Any view except Arranger | Off                                  | n/a          | From the beginning  | From current screen   |
+| Any view except Arranger | On                                   | n/a          | From current screen | From the beginning    |
+| Arranger View            | Off                                  | Off          | From the beginning  | From current screen   |
+| Arranger View            | Off                                  | On           | From current screen | From the beginning    |
+| Arranger View            | On                                   | Off          | From current screen | From the beginning    |
+| Arranger View            | On                                   | On           | From current screen | From the beginning    |
+
+Shortcut means :key[Horizontal + Play] by default, or :key[CrossScreen + Play] when accessibility `Shortcuts (SHOR)` is on.
+
+### Why It Works This Way
+
+- **Default (Alternative Playback Start Behaviour Off)**: :key[Play] always starts from the top, which matches the original Deluge behaviour. The shortcut lets you start from where you are looking when you want to.
+- **Alternative Playback Start Behaviour On**: Many users scroll to a part they are working on and expect :key[Play] to start there, like a DAW. This setting makes that the default, and the shortcut becomes the quick way back to the beginning.
+- **Arranger Cross Screen mode**: Cross Screen means "follow the playhead across the arrangement". With it on, you are usually looking at the part of the arrangement you want to hear, so :key[Play] starts from the current screen <Badge text="c1.2" variant="tip" />.
+- **Alternative Playback Start Behaviour and Cross Screen both on**: Both flip the default in the same direction, so they don't cancel each other out. :key[Play] still starts from the current screen, and the shortcut still starts from the beginning. (Before this was fixed, having both on made both buttons start from the same place.)
+- **Recording in Arranger View**: When you record into the arrangement you want to record where you are looking, so the current screen is always used.
+
+## Restarting Playback (Playback On)
+
+When playback is already running, :key[Play] on its own **stops** playback. To restart instead, use one of these:
+
+| Action (playback on)                          | Result                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| :key[Play]                                    | Stops playback.                                                                                                                             |
+| Shortcut + :key[Play]                         | Restarts playback **from the current screen**.                                                                                              |
+| Hold a clip pad in Arranger View + :key[Play] | Restarts playback **from the held pad**.                                                                                                    |
+| `RESTART` global MIDI command                 | Restarts playback **from the beginning**, whatever view you are in. See [Global MIDI Commands](/guidebook/18-midi/04-global-midi-commands). |
+
+Alternative Playback Start Behaviour and Cross Screen mode **do not** change restart behaviour. A restart from the shortcut always uses the current screen. If Cross Screen mode is following the playhead in Arranger View, the current screen is the page the playhead is on, so playback restarts from the start of that page.
+
+### Switching Between Song and Arranger Playback
+
+Restarting is also how you switch between Song (session) playback and Arranger playback without stopping:
+
+- **Song playback running, you are in Arranger View**: Shortcut + :key[Play] (or holding a clip pad + :key[Play]) arms a switch into arrangement playback. The arrangement starts from the current screen (or held pad) at the next launch point.
+- **Arranger playback running, you are in Song View**: Shortcut + :key[Play] restarts playback in Song mode.
+
+### When Restarting Isn't Possible
+
+- **Following an external clock**: The Deluge can't restart itself and shows `FOLLOWING EXTERNAL CLOCK`. Restart from the device sending the clock instead.
+- **Recording into the arrangement** (arrangement recording started from Song View): the restart shortcut and the `RESTART` MIDI command are ignored so the recording isn't broken. The shortcut also shows the `FOLLOWING EXTERNAL CLOCK` message in this case.
+
+## Quick Reference
+
+| You want to...                                              | Default settings           | With Alternative Playback Start Behaviour on, or Arranger Cross Screen on |
+| ----------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------- |
+| Start from the beginning                                    | :key[Play]                 | Shortcut + :key[Play]                                                     |
+| Start from the current screen                               | Shortcut + :key[Play]      | :key[Play]                                                                |
+| Start from a specific clip in Arranger View                 | Hold clip pad + :key[Play] | Hold clip pad + :key[Play]                                                |
+| Restart from the current screen while playing               | Shortcut + :key[Play]      | Shortcut + :key[Play]                                                     |
+| Restart from a specific clip in Arranger View while playing | Hold clip pad + :key[Play] | Hold clip pad + :key[Play]                                                |
+| Restart from the beginning while playing                    | `RESTART` MIDI command     | `RESTART` MIDI command                                                    |
+| Stop                                                        | :key[Play]                 | :key[Play]                                                                |

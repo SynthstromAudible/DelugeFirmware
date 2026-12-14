@@ -690,14 +690,20 @@ std::optional<uint32_t> InputLowering::last_press_ms(ButtonId b) const {
 }
 
 double InputLowering::calc_next_knob_speed(widgets::core::EncoderRole role, int8_t delta, uint32_t now_ms) {
-	// `ContinuousEncoder::calcNextKnobSpeed` (`origin/main:src/deluge/hid/encoders.cpp`): main's curve, one per role,
-	// on this clock.
+	// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`): main's curve, one per role, on
+	// this clock.
 	const size_t r = static_cast<size_t>(role);
 	if (r >= kEncoderCount) {
 		return ui::widgets::core::kGoldEncoderAcceleration.min_multiplier;
 	}
 	return knob_acceleration_[r].advance(delta, static_cast<double>(now_ms) / 1000.0,
 	                                     ui::widgets::core::kGoldEncoderAcceleration);
+}
+
+void InputLowering::reset_knob_acceleration(widgets::core::EncoderRole role) {
+	if (const auto r = static_cast<size_t>(role); r < kEncoderCount) {
+		knob_acceleration_[r].reset();
+	}
 }
 
 // -- UiContext's lowering-backed queries (declared in scene.h) --------------------------------

@@ -16,8 +16,8 @@ pub(crate) enum BusEvent {
     Enabled(bool),
 }
 
-/// The names of the Deluge's USB-MIDI ports, as a computer sees them: cable 0, then cable 1.
-pub(crate) const PORT_NAMES: [&str; 2] = ["Deluge MIDI", "Deluge MPE"];
+/// The names of the Deluge's USB-MIDI ports, as a computer sees them: cable 0, 1, then 2 (for tools: SysEx only).
+pub(crate) const PORT_NAMES: [&str; 3] = ["Deluge MIDI", "Deluge MPE", "Deluge SysEx"];
 
 /// The computer's connection: its generation while one is configured, 0 while none is.
 pub(crate) struct ComputerLink {
@@ -138,6 +138,11 @@ impl embassy_usb::Handler for ComputerHandler {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn port_names_end_with_the_sysex_port() {
+        assert_eq!(PORT_NAMES, ["Deluge MIDI", "Deluge MPE", "Deluge SysEx"]);
+    }
 
     fn queues_holding_one_each_way() -> usb_classes::midi_packets::PacketQueues {
         let queues = usb_classes::midi_packets::PacketQueues::new();

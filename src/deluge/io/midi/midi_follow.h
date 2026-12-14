@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "model/project_bridge/owner_plugin.h"
 #include "modulation/params/param.h"
+#include "project/midi_settings.h"
 #include "project/param_address.h"
 #include "storage/byte_channel.h"
 #include "storage/storage_manager.h"
@@ -45,6 +46,11 @@ class ModelStackWithAutoParam;
 enum class MIDIMatchType;
 
 namespace params = deluge::modulation::params;
+
+/// @brief MIDI follow's factory map: each CC a sound and a global effectable follow by default, as bindings on the
+///        follow channel (ParamScope::Sound for a sound's param, ParamScope::Global for a global effectable's).
+/// @return The map, built once.
+[[nodiscard]] const deluge::project::MidiMappings& factoryFollowMappings();
 
 class MidiFollow final {
 public:

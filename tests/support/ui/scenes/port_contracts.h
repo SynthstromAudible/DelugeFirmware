@@ -182,7 +182,7 @@ namespace deluge::ui::scenes::bind::contract {
 		}
 	}
 	const std::optional<project::MidiDeviceRef> din = midi.reference(midi::kDin);
-	return din.has_value() && din->port == project::MidiDeviceRef::Port::DIN
+	return din.has_value() && std::holds_alternative<project::MidiDin>(*din)
 	       && !midi.reference(midi::DeviceId{}).has_value();
 }
 

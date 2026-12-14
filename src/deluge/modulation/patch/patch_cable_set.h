@@ -94,6 +94,9 @@ public:
 	void adoptDerivedLane(PatchSource from, deluge::synth::CableTarget target) { (void)laneFor(from, target); }
 	/// @brief @p collection as a cable set, or null when it is none (or null).
 	[[nodiscard]] static PatchCableSet* of(ParamCollection* collection);
+	/// @brief Whether the set's list holds a dormant controller's curve (forEachDormantDepth): a clip's repeat visits
+	/// the set for it though no cable it plays is automated.
+	[[nodiscard]] bool holdsDormantAutomation() const;
 	/// @brief Take the owner's routes again after its baselines or the set's frame changed: each param a derived cable
 	/// was added to, dropped from or changed polarity on is marked (markListChanged()).
 	/// @return The params marked.
@@ -301,8 +304,17 @@ private:
 	std::vector<deluge::project::DocCableDepth>& depths() {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
 	}
+	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depths() const {
+		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
+	}
+	/// @brief Whether @p lane is automated and no usable cable plays it (forEachDormantDepth's).
+	[[nodiscard]] bool isDormant(const deluge::project::DocCableDepth& lane) const;
 	/// @brief The lane of the depth of the cable from @p from to @p target, created empty if there is none.
 	deluge::project::DocAutoParam& laneFor(PatchSource from, deluge::synth::CableTarget target);
+	/// @brief Call @p visit with each automated depth lane of the set's list no usable cable plays: a dormant
+	/// controller's, whose route a linked clear removed (#5425's), which a clip's repeat or shift still moves.
+	template <class Visit>
+	void forEachDormantDepth(Visit&& visit);
 	void eraseLane(PatchSource from, deluge::synth::CableTarget target);
 
 	/// Move the cables into storage for exactly @p count of them, default-initialising any new ones and destroying

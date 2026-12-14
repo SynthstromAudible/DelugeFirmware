@@ -27,6 +27,9 @@
 # - SAMPLES/RDS/S1.WAV..S3.WAV: the stall leg's second row, loaded by nothing, so its load is held past the stall bound.
 # - SAMPLES/IMK/IMK_HAT.WAV, IMK_KICK.WAV and IMK_SNARE.WAV: the kit folder import's folder, whose shared prefix the
 #   drum names drop.
+# - SAMPLES/IMD/IMD_A.WAV..IMD_D.WAV: the skipping multisample import's folder: a silent file, whose pitch no
+#   detection finds, first, where the browser lands (a tone it previews is detected an octave low), then three files
+#   on one note, of which the import skips the middle.
 # - SAMPLES/IMG/IMG_A.WAV..IMG_C.WAV: the import gate leg's folder, loaded by nothing before it.
 # - SAMPLES/IMS/IMS_A.WAV..IMS_C.WAV: the import stall leg's folder; the first and last are loaded in its preparation,
 #   and the middle one is held.
@@ -76,6 +79,11 @@ wav SAMPLES/IMK/IMK_SNARE.WAV ch=1 bits=16 bytes=3072 fill=0x83
 sine SAMPLES/IMM/IMM_A2.WAV ch=1 frames=44100 hz=110
 sine SAMPLES/IMM/IMM_A3.WAV ch=1 frames=44100 hz=220
 sine SAMPLES/IMM/IMM_A4.WAV ch=1 frames=44100 hz=440
+# The skipping import's folder: three sines half a semitone above A3 (226.45 Hz: a pitch the detection cannot round either way), one note, and a silent file, whose pitch no detection finds.
+wav SAMPLES/IMD/IMD_A.WAV ch=1 bits=16 bytes=88200 fill=0x00
+sine SAMPLES/IMD/IMD_B.WAV ch=1 frames=44100 hz=226.45
+sine SAMPLES/IMD/IMD_C.WAV ch=1 frames=44100 hz=226.45
+sine SAMPLES/IMD/IMD_D.WAV ch=1 frames=44100 hz=226.45
 wav SAMPLES/IMG/IMG_A.WAV ch=1 bits=16 bytes=2048 fill=0x84
 wav SAMPLES/IMG/IMG_B.WAV ch=1 bits=16 bytes=2560 fill=0x85
 wav SAMPLES/IMG/IMG_C.WAV ch=1 bits=16 bytes=3072 fill=0x86

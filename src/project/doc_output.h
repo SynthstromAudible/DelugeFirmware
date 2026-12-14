@@ -60,6 +60,9 @@ struct DocOutput {
 	bool muted_in_arrangement{false};
 	bool soloing_in_arrangement{false};
 	bool armed_for_recording{false};
+	/// Track Link: the track's controls edit its baselines, every clip following, instead of the clip's value. Saved
+	/// in songs, never in presets; carried to the instrument that replaces this one.
+	bool track_link{false};
 	// Per-instrument-type descriptors (populated only for the relevant OutputType; 0/empty otherwise).
 	std::string dir_path;                     ///< Instrument (non-AUDIO)
 	uint8_t default_velocity{0};              ///< Instrument
@@ -102,8 +105,8 @@ struct DocOutput {
 		return name == other.name && colour == other.colour && mod_knob_mode == other.mod_knob_mode
 		       && muted_in_arrangement == other.muted_in_arrangement
 		       && soloing_in_arrangement == other.soloing_in_arrangement
-		       && armed_for_recording == other.armed_for_recording && dir_path == other.dir_path
-		       && default_velocity == other.default_velocity && channel == other.channel
+		       && armed_for_recording == other.armed_for_recording && track_link == other.track_link
+		       && dir_path == other.dir_path && default_velocity == other.default_velocity && channel == other.channel
 		       && channel_suffix == other.channel_suffix
 		       && device_definition_file_name == other.device_definition_file_name
 		       && collapse_aftertouch == other.collapse_aftertouch && collapse_mpe == other.collapse_mpe

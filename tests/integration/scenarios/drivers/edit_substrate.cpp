@@ -455,8 +455,10 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/region: apply succeeds");
 	}
 	deluge::project::DocAutoParam* doc = ms->doc();
-	check(deluge::players::shownValue(*ms) == 0x20000000, "characterize/region: shows the value");
-	check(base_value(0, *doc) == 0x20000000, "characterize/region: model current_value synced");
+	// The lane is automated now: the clip value under the curve stays (#5425's setValueForRegion), and a lane no player
+	// plays shows it, unpositioned
+	check(deluge::players::shownValue(*ms) == 0x40000000, "characterize/region: an unplayed lane shows its clip value");
+	check(base_value(0, *doc) == 0x40000000, "characterize/region: the clip value kept under the curve");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
 	check(doc->nodes.size() == 2, "characterize/region: node count");
@@ -513,7 +515,7 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	      "applyPatch region: node0 == pinned");
 	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "applyPatch region: node1 == pinned");
-	check(base_value(0, *store) == 0x20000000, "applyPatch region: model current_value == pinned");
+	check(base_value(0, *store) == 0x40000000, "applyPatch region: the clip value kept under the curve");
 }
 
 // SetParamValue::apply writes the STOPPED-TRANSPORT region store model-first: it
@@ -550,8 +552,8 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	      "region-flip: node0 == value");
 	check(store->nodes[1].pos == 96 && deluge::test::value_of_node(*store, 1) == 0x40000000,
 	      "region-flip: node1 == pre-region value");
-	check(base_value(0, *store) == 0x20000000, "region-flip: model current_value synced");
-	check(deluge::players::shownValue(*ms) == 0x20000000, "region-flip: shows the value");
+	check(base_value(0, *store) == 0x40000000, "region-flip: the clip value kept under the curve");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: an unplayed lane shows its clip value");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
@@ -627,6 +629,16 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	const Value slotNow = *deluge::harness::encodedSlot(ctx.song, *slot);
 	const std::string* held = deluge::serialization::text_of(slotNow.find("voicePriority"));
 	check(held != nullptr && *held == "2", "setting: the slot holds the value");
+
+	// A value main added (project/main_keys.h) is the user's to change: setting the mode, even to the subtractive it
+	// was read as, forgets main's "va" for good
+	auto kept = Value::makeMap();
+	kept.set("main", Value::makeScalar("va"));
+	kept.set("as", Value::makeScalar("subtractive"));
+	sound.routingRecord().extras.keep("mode", std::move(kept));
+	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::makeScalar("subtractive")};
+	check(deluge::edits::apply(ctx, mode) == Error::NONE, "setting: the mode is set");
+	check(!sound.routingRecord().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
 
 	const Value before = (*deluge::harness::encodedSlot(ctx.song, *slot));
 	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::makeNumber(3)};

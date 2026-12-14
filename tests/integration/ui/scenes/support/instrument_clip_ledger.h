@@ -578,6 +578,12 @@ inline std::vector<LedgerCase> cases() {
 			out.back().c.mask.stop_d_row = 290;
 			out.back().c.mask.stop_at_step = 8;
 		}
+		// D291: a gold knob over the clip's automated filter edits the clip value in an undo step of its own (#5425's
+		// layered editing), where legacy's turn joined the step before or recorded none
+		if (const size_t layered = seed == 1 ? 75 : seed == 6 || seed == 7 ? 146 : 0; layered != 0) {
+			out.back().c.mask.stop_d_row = 291;
+			out.back().c.mask.stop_at_step = layered;
+		}
 	}
 	return out;
 }

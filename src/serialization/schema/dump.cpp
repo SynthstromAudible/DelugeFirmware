@@ -76,6 +76,9 @@ private:
 		               },
 		               [&](const OptionalShape& shape) {
 			               entry.set("kind", text("optional"));
+			               if (shape.skips_unknown_kinds) {
+				               entry.set("skipsUnknownKinds", literal(true));
+			               }
 			               entry.set("value", describe_field(*shape.value));
 		               },
 		               [&](const ListShape& shape) {
@@ -85,6 +88,9 @@ private:
 			               }
 			               if (!shape.id_key.empty()) {
 				               entry.set("idKey", text(shape.id_key));
+			               }
+			               if (shape.skips_unknown_kinds) {
+				               entry.set("skipsUnknownKinds", literal(true));
 			               }
 			               entry.set("element", describe_field(*shape.element));
 		               },

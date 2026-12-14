@@ -126,7 +126,8 @@ void set_follow_channel(const MenuContext& ctx, int32_t value) {
 }
 /// @}
 
-/// @brief `midi::FollowChannel::learnNoteOn` (`origin/main:src/deluge/gui/menu_item/midi/follow/follow_channel.h`) and
+/// @brief `midi::InputChannel::learnNoteOn` (`origin/main:src/deluge/gui/menu_item/midi/input_channel.h`),
+/// FollowChannel's, and
 ///        `learnCC`: a note-on or a CC learns the device it came on and its channel, through the learn port.
 /// @return Whether it learned: a note-on or a CC from a device the MIDI devices port knows.
 bool follow_channel_learn(const MenuContext& ctx, project::FollowInput input, const deluge::ui::shell::UiEvent& event);

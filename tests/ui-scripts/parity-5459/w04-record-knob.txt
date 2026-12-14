@@ -1,0 +1,24 @@
+# The automation view on a synth clip's LPF: RECORD armed, PLAY, the lower gold knob turned up and later down while
+# recording, RECORD off, playback stopped: the lane recorded, as the grid draws it.
+# card: content/bare.img
+100    snapshot boot
+600    button Clip down
+620    button Clip up
+1520   snapshot overview
+1820   pad 8 7 down
+1860   pad 8 7 up
+2760   snapshot lpf_editor
+3000   button Record down
+3050   button Record up
+3200   button Play down
+3250   button Play up
+3700   encoder GoldLower +16
+4300   snapshot turned_up
+4500   encoder GoldLower -32
+5200   snapshot turned_down
+5300   button Record down
+5350   button Record up
+6000   snapshot recording_off
+6500   button Play down
+6550   button Play up
+7500   snapshot stopped

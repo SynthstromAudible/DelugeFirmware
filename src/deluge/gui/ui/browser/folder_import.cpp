@@ -787,7 +787,7 @@ skipOctaveCorrection:
 
 		if (thisSample->midiNote == MIDI_NOTE_ERROR) {
 			D_PRINTLN("dismissing 1 sample for which pitch couldn't be detected");
-			// TODO: shouldn't we remove a reason here?
+			thisSample->removeReason("E394"); // the temporary reason added above: no range holds it
 			continue;
 		}
 
@@ -800,7 +800,7 @@ skipOctaveCorrection:
 			topNote = midPoint; // Round down
 			if (topNote <= lastTopNote) {
 				D_PRINTLN("skipping sample cos %d <= %d", topNote, lastTopNote);
-				// TODO: shouldn't we remove a reason here?
+				thisSample->removeReason("E394"); // the temporary reason added above: no range holds it (main #4996)
 				continue;
 			}
 		}

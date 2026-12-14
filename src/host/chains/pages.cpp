@@ -69,9 +69,10 @@ bool mod_fx_page_valid(effects::ModFXType type, uint32_t mod_fx_param) {
 	switch (mod_fx_param) {
 	case 0: // depth
 		return type != effects::ModFXType::FLANGER;
-	case 2: // offset
+	case 2: // offset: the types the sound editor's offset menu offers it for (main #5458)
 		return type == effects::ModFXType::CHORUS || type == effects::ModFXType::CHORUS_STEREO
-		       || type == effects::ModFXType::GRAIN;
+		       || type == effects::ModFXType::GRAIN || type == effects::ModFXType::WARBLE
+		       || type == effects::ModFXType::DIMENSION;
 	default:
 		return type != effects::ModFXType::CHORUS && type != effects::ModFXType::CHORUS_STEREO;
 	}

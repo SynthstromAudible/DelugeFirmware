@@ -133,6 +133,14 @@ std::optional<Result> handle_page_button(MenuCore core, MenuWalk& walk, ValueSes
 							// the range check, with no chain redirect.
 							walk.enter_horizontal_item(core, session, col_node);
 						}
+						else if (col_node.range_dependent
+						         && walk.enter_range_picker_if_needed(core, session, col_node,
+						                                              /*suppress_when_allowed=*/false)
+						                == RangeGate::Picker) {
+							// #4996's `handleItemAction`: a value column that needs a range, focused with none chosen
+							// (a page switch, or coming back to the page), asks for one as its first press does,
+							// rather than showing and editing the first range.
+						}
 						else {
 							// `MenuItem::selectButtonPress`'s overrides any other ported column kind reaches are
 							// `Toggle`'s flip (`origin/main:src/deluge/gui/menu_item/toggle.h`) and `Selection`'s

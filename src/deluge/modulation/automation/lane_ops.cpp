@@ -279,8 +279,8 @@ void set_current_value_from_user(const bridge::LaneTarget& lane, int32_t value, 
 					           : deluge::modulation::recordWritesWithoutAddress);
 #endif
 				}
-				// Played now, latched until the next node (MPE: for now), before the render can move it on. Its base
-				// is the kernel's to write, after it has read the old one for where the cleared stretch returns to.
+				// Played now, latched until the next node (MPE: for now), before the render can move it on. The clip
+				// value under the take's nodes stays (#5425's setLiveValue).
 				deluge::players::postPlayed(*lane.collection, lane.param_id,
 				                            doMPEMode ? deluge::players::PlayerCommand::Kind::TEMPORARY
 				                                      : deluge::players::PlayerCommand::Kind::LATCH,
@@ -364,8 +364,8 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
                                project::RegionWriteResult result) {
 	// The store (nodes + base) was already written model-first (ParamSnapshot::applyPatch's region
 	// kernel). Reproduce setValueForRegion's post-mutation tail from the branch
-	// the kernel took (result.currentValueEffect). Playing the base is uniform: the value-taking
-	// branches wrote the new value into the store; NotifyOnly left it unchanged.
+	// the kernel took (result.currentValueEffect): the value-taking branches play result.played, the
+	// value written (the clip value only where the write covered the whole loop); NotifyOnly plays on.
 	using deluge::project::RegionCurrentValueEffect;
 	if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
 		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
@@ -381,10 +381,10 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 		                                                     .automated_now = automatedNow});
 		return;
 	}
-	// the base the region kernel wrote
-	const int32_t written = project::base_value(deluge::bridge::frame_of(lane).baseline, *bridge::doc_of(lane));
+	// the value the region kernel wrote
+	const int32_t written = result.played;
 	const bool keeps = result.currentValueEffect == RegionCurrentValueEffect::Set;
-	// The base moved here, not by the snapshot: the player is told
+	// What plays moved here, not by the snapshot: the player is told
 	deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY,
 	                            written, 0, keeps);
 	bool automatedNow = is_automated(*bridge::doc_of(lane));
@@ -395,6 +395,18 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 	                                                     .automated_now = automatedNow,
 	                                                     .keeps_interpolation = keeps});
 }
+
+namespace {
+/// Whether deleting @p lane's automation reveals a clip value of its own: a lane of relative nodes in a space with clip
+/// values (engine params and MIDI CCs), not tempo's absolute lane or an expression or arp lane's live value.
+bool reveals_clip_value(const bridge::LaneTarget& lane) {
+	if (bridge::doc_of(lane)->absolute_nodes) {
+		return false;
+	}
+	const std::optional<project::ParamAddress> address = bridge::address_of(lane);
+	return address && address->space != project::ParamSpace::EXPRESSION && address->space != project::ParamSpace::ARP;
+}
+} // namespace
 
 // action is optional. If you don't supply it, consequences won't be recorded
 void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify) {
@@ -411,16 +423,20 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 		action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 	}
 	nodesRef.clear();
-	// The lane keeps the value it showed, as stripAutomationKeeping() does: it becomes the base, so the player that
-	// follows the cleared lane plays it and a set no player plays reads it, and the two agree
-	if (wasAutomated) {
-		project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, shownBefore);
+	// The lane reveals the clip value under its curve (#5425's layered editing): the nodes go, the clip value stays. A
+	// lane with no clip value apart from what it plays (tempo's absolute nodes, an expression or arp lane) keeps the
+	// value it showed, as stripAutomationKeeping() does. Either way the base is what the player that follows the
+	// cleared lane plays and what a set no player plays reads, so the two agree.
+	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
+	if (wasAutomated && !reveals_clip_value(lane)) {
+		project::set_base(*bridge::doc_of(lane), frame.baseline, shownBefore);
 	}
+	const int32_t base = project::base_value(frame.baseline, *bridge::doc_of(lane));
 	if (!deluge::memory::onRenderTier()) {
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
 		if (wasAutomated) {
 			deluge::modulation::postLaneCommand(
-			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = shownBefore}, 0);
+			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = base}, 0);
 		}
 	}
 
@@ -578,9 +594,18 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 		automationChanged = true;
 
 		if (!clockActive || inRegionNow) {
-			project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
 			after = value;
 			keeps = !clockActive;
+			if (reveals_clip_value(lane)) {
+				// The lane is automated now: the value written plays as the curve's, the clip value under it kept, as
+				// the region kernel does (#5425's setCurrentValueBasicForSetup); the player is told
+				deluge::players::postPlayed(*lane.collection, lane.param_id,
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY, value, 0, keeps);
+			}
+			else {
+				// A lane whose value is its base (tempo's absolute nodes, an expression or arp lane): it takes it
+				project::set_base(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, value);
+			}
 		}
 		else if (lane.address) {
 			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
@@ -816,6 +841,11 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	bool automatedBefore = is_automated(*bridge::doc_of(lane));
 	const int32_t shownBefore = shown(lane); // what showed, before the nodes land
 	int32_t effectiveLength = loop_length;
+	// Nothing of a region starting at or past the end lands within it, and the values kept at its edges would go past
+	// the end, at startPos - 1, or wrap round into automation the paste does not cover (#5425's f751ab258)
+	if (startPos >= effectiveLength) {
+		return;
+	}
 	int32_t wrappedEndPos = endPos % effectiveLength;
 	bool overwrittingEntireRegion = startPos == 0 && endPos >= effectiveLength;
 

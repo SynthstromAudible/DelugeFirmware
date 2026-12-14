@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   build-website:
+    if: github.repository == 'SynthstromAudible/DelugeFirmware'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -87,6 +88,7 @@ jobs:
           path: website/dist
 
   build-doxygen:
+    if: github.repository == 'SynthstromAudible/DelugeFirmware'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

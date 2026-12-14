@@ -461,6 +461,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 
 - (#2615) <Badge text="c1.3" variant="tip" /> Added ability to start / restart arrangement playback from the clip pad you're holding in arranger view.
   - Note: you need to select a pad of any clip in arranger in order for this to work (it cannot be an empty pad)
+  - See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for all the ways to start and restart playback.
 
 ### 3.31 - Added Song New Midi Learn Menu
 
@@ -1431,8 +1432,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Allow Insecure Develop Sysex Messages (SYSX)` <Badge text="c1.0" variant="tip" />
   - When On, the ability to load firmware over USB is enabled.
 - `Sync Scaling Action (SCAL)` <Badge text="c1.0" variant="tip" />
-  - When set to Fill, it changes the behaviour of the "SYNC-SCALING" button is changed to activate "FILL" mode. The
-    original Sync Scaling button function is moved to "SHIFT" + "SYNC-SCALING".
+  - When set to Fill, hold Sync Scaling to activate Fill mode. To use the button for sync scaling again, change this setting back to Sync Scaling.
 - `Highlight Incoming Notes (HIGH)` <Badge text="c1.0" variant="tip" />
   - When On, In-Key and Isometric Keyboard layouts display incoming MIDI notes with their velocity.
 - `Display Norns Layout (NORN)` <Badge text="c1.0" variant="tip" />
@@ -1465,6 +1465,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - When On, the behaviour of playback start shortcuts changes as follows:
     - With playback off, pressing :key[play] will start playback from the current grid scroll position
     - With playback off, pressing :key[horizontal + play] will start playback from the start of the arrangement or clip
+  - See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for how this interacts with Arranger Cross Screen mode and the accessibility shortcuts.
 - `Grid View Loop Pads (LOOP)` <Badge text="c1.2" variant="tip" />
   - When On, two pads (Red and Magenta) in the `GRID VIEW` sidebar will be illuminated and enable you to trigger the `LOOP` (Red) and `LAYERING LOOP` (Magenta) global MIDI commands to make it easier for you to loop in `GRID VIEW` without a MIDI controller.
 - `Alternative Tap Tempo Behaviour (TAPT)` <Badge text="c1.3" variant="tip" />

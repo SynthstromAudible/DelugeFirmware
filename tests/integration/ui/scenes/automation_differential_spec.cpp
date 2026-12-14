@@ -114,8 +114,12 @@ std::string nodes_text(const std::vector<project::ParamNode>& nodes) {
 
 /// @brief Whether any of @p after's nodes that @p before does not hold is ramped to.
 bool any_new_ramp(const std::vector<project::ParamNode>& before, const std::vector<project::ParamNode>& after) {
+	// A ramp is new where no node ramped at its position before: a write that moves the whole curve (#5425's layered
+	// editing) moves its ramps' values, and makes no ramp
 	return std::ranges::any_of(after, [&](const project::ParamNode& node) {
-		return node.interpolated && std::ranges::find(before, node) == before.end();
+		return node.interpolated && std::ranges::none_of(before, [&](const project::ParamNode& was) {
+			       return was.pos == node.pos && was.interpolated;
+		       });
 	});
 }
 
@@ -849,7 +853,8 @@ describe automation_differential("scenes/automation the automation view against 
 	});
 
 	// A range lasts while its first pad is held: the upper knob edits its second end after that pad is let go. Once
-	// the hold ends, the range is gone: a knob writes the knobs' region, and no end of the range is edited again.
+	// the hold ends, the range is gone: a knob edits the clip value as a gold knob does (#5425), and no end of the
+	// range is edited again.
 	it("keeps a range while its hold lasts and no end of it after, as main does", _ {
 		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH).down(2, 1).wait(600).down(10, 6).wait(600).up(10, 6));
@@ -870,7 +875,18 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
 		const std::vector<project::ParamNode> after = nodes_of(*lpf);
 		note_digest("range gone: the upper knob after the hold:" + new_nodes(released, after), run.last.model);
-		expect(nodes_text(after)).to_equal(nodes_text(released));
+		// No end of the range is edited: the turn moves the clip value, every node with it (#5425's layered editing)
+		std::vector<std::pair<int32_t, bool>> places_released;
+		std::vector<std::pair<int32_t, bool>> places_after;
+		std::vector<int64_t> moves;
+		for (size_t i = 0; i < std::min(released.size(), after.size()); ++i) {
+			places_released.emplace_back(released[i].pos, released[i].interpolated);
+			places_after.emplace_back(after[i].pos, after[i].interpolated);
+			moves.push_back(int64_t{after[i].value} - released[i].value);
+		}
+		expect(std::pair{places_after, after.size()}).to_equal(std::pair{places_released, released.size()});
+		expect(std::ranges::count(moves, moves.empty() ? 0 : moves.front())).to_equal(std::ranges::ssize(moves));
+		expect(moves.empty() ? int64_t{0} : moves.front()).not_().to_equal(int64_t{0});
 	});
 
 	// One pad's write is one undo step, and its lane is what one write of the same region makes: `main` writes the
@@ -945,23 +961,6 @@ describe automation_differential("scenes/automation the automation view against 
 		expect_one_step_for_cable_and_write(
 		    self, Steps{}.pad(4, 5).chord(ButtonId::Learn, ButtonId::XEnc),
 		    Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn));
-	});
-
-	it("makes a cable its lane's clear removed with a knob's write, the stopped write's own step taking back both", _ {
-		RootRun run{K::SYNTH};
-		run.feed(Steps{}.pad(kCableX, kCableY));
-		const project::ParamAddress cable = shortcut_cable();
-		expect(cable_held(cable)).to_be_true();
-		// SHIFT and the gold knob's push clear the lane: its zero-depth cable goes in the clear's step, which stays open
-		run.feed(Steps{}.chord(ButtonId::Shift, ButtonId::ModEnc1));
-		expect(cable_held(cable)).to_be_false();
-		const int32_t before = ne::undo_steps();
-		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3));
-		expect(cable_held(cable)).to_be_true();
-		expect(ne::undo_steps()).to_equal(before + 1);
-		run.feed(Steps{}.tap(ButtonId::Back));
-		expect(cable_held(cable)).to_be_false();
-		expect(ne::undo_steps()).to_equal(before);
 	});
 
 	it("opens no step and keeps the redo for a write whose cable the full mod matrix refuses", _ {

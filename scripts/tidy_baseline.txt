@@ -169,8 +169,6 @@ src/project/iterance.h	house-enumerator-case	2
 src/project/lane_play.cpp	house-enumerator-case	3
 src/project/launch_style.h	house-enumerator-case	3
 src/project/mapping_codec.cpp	readability-identifier-naming	1
-src/project/midi_command.h	house-enumerator-case	2
-src/project/midi_command.h	readability-identifier-naming	3
 src/project/midi_command_codec.cpp	modernize-avoid-c-arrays	1
 src/project/note_params.h	house-enumerator-case	7
 src/project/note_probability.h	house-enumerator-case	2
@@ -213,8 +211,7 @@ src/serialization/parse_xml.h	readability-identifier-naming	1
 src/serialization/schema/descriptor.h	house-enumerator-case	5
 src/serialization/schema/descriptor.h	readability-identifier-naming	1
 src/serialization/schema/reader.h	house-enumerator-case	8
-src/serialization/schema/report.h	house-enumerator-case	1
-src/serialization/schema/report.h	readability-identifier-naming	14
+src/serialization/schema/report.h	readability-identifier-naming	7
 src/serialization/schema/traversal.cpp	house-enumerator-case	2
 src/serialization/semver.h	readability-identifier-naming	6
 src/serialization/value.h	house-enumerator-case	3

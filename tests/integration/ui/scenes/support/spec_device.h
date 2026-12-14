@@ -19,7 +19,7 @@ struct SpecEndpoint {
 /// device it makes. It is its endpoint's port 0; register `own_endpoint` for the device manager to know it.
 struct SpecDevice : SpecEndpoint, midi::Device {
 	explicit SpecDevice(const char* name, uint16_t vendor_id = 0, uint16_t product_id = 0)
-	    : SpecEndpoint{midi::Endpoint{name, vendor_id, product_id}},
+	    : SpecEndpoint{midi::Endpoint{midi::EndpointKind::UsbDownstream, name, vendor_id, product_id}},
 	      midi::Device{midi::Device::hosted(own_endpoint, 0, midiEngine.midiThru)} {
 		own_endpoint.set_port(0, this);
 		refresh_name();

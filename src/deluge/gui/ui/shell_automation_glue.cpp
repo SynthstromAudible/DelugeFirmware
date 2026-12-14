@@ -510,9 +510,10 @@ void select_automation_param(const project::PluginParam& param, bool clip_minder
 		currentSong->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
 		currentSong->lastSelectedParamArrayPosition = position;
 	}
-	// The rings show the selected lane's value at the knobs' region, or the value its first write would start from.
+	// The rings show the selected lane's value as a control shows it with no position selected (#5425's
+	// displayAutomation): the value playing while its clip plays its automation, else the clip value a turn edits.
 	const project::ParamAddress address = project::ParamAddress::of(owner.owner, selected->target, owner.clip_id);
-	if (const std::optional<int32_t> knob = facts.shown_knob(address)) {
+	if (const std::optional<int32_t> knob = facts.followed_knob(address)) {
 		deluge::gui::shell_host::automation_selection().show_knobs(address, *knob, *knob, false);
 	}
 }

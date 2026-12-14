@@ -154,8 +154,12 @@ pub unsafe extern "C" fn deluge_display_freeze(pixels: *const u8) {
     unsafe {
         let src = core::slice::from_raw_parts(pixels, oled::FRAME_BYTES);
         fb.pages.as_flattened_mut().copy_from_slice(src);
-        // draw_blocking is a no-op until oled::init() has run (checks INITIALISED).
-        oled::draw_blocking(&fb);
+        // draw_blocking is a no-op until oled::init() has run (checks INITIALISED). It takes RSPI0
+        // without the bus lock, so it needs interrupts masked: a freeze from a task leaves them on,
+        // and the output timer's interrupt would find the lock free and clock a CV word into the
+        // selected panel (`cv_gate::try_cv_set_now`). Masked for the draw only; the wait below
+        // reads the receive ring, which its DMA fills with interrupts masked or not.
+        critical_section::with(|_| oled::draw_blocking(&fb));
     }
 
     // The PIC's receive DMA keeps filling its ring with no interrupt or task, so polling it works

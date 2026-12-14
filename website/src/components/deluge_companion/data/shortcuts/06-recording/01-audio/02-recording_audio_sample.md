@@ -41,7 +41,7 @@ To begin output-recording at the exact same instant that playback is begun, pres
 hold(RECORD) + press(PLAY), hold(RECORD) + press(PLAY)
 ```
 
-Repeat Record + Play before the end of the loop. If already playing, hold Record + Play to quantize recording to the loop start.
+Repeat Record + Play before the end of the loop.
 
 # Resample / record all audio output (begin with voice)
 

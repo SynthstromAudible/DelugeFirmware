@@ -40,6 +40,7 @@
 #include "io/debug/log.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -2966,16 +2967,18 @@ bool PlaybackHandler::tryGlobalMIDICommands(deluge::midi::GroupRef from, int32_t
 
 	bool foundAnything = false;
 
-	for (int32_t c = 0; c < kNumGlobalMIDICommands; c++) {
+	const MidiBindings& bindings = midiBindings();
+	for (size_t c = 0; c < deluge::project::kGlobalCommandCount; c++) {
 		GlobalMIDICommand command = static_cast<GlobalMIDICommand>(c);
+		const bool answers =
+		    bindings.commandAnswers(static_cast<deluge::project::GlobalCommand>(c), from.device(), channel, note);
 
-		if (midiEngine.globalMIDICommands[c].equalsChannelOrZone(&from.device(), channel)
-		    && command == GlobalMIDICommand::TRANSPOSE) {
+		if (answers && command == GlobalMIDICommand::TRANSPOSE) {
 			foundAnything = true;
 			MIDITranspose::doTranspose(true, note);
 		}
 
-		else if (midiEngine.globalMIDICommands[c].equalsNoteOrCC(&from.device(), channel, note)) {
+		else if (answers) {
 			switch (command) {
 			case GlobalMIDICommand::PLAYBACK_RESTART:
 				if (recording != RecordingMode::ARRANGEMENT) {
@@ -3055,20 +3058,18 @@ void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 bool PlaybackHandler::tryGlobalMIDICommandsOff(deluge::midi::GroupRef from, int32_t channel, int32_t note) {
 
 	bool foundAnything = false;
+	const MidiBindings& bindings = midiBindings();
 
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)].equalsChannelOrZone(
-	        &from.device(), channel)) {
+	if (bindings.commandAnswers(deluge::project::GlobalCommand::TRANSPOSE, from.device(), channel, note)) {
 		MIDITranspose::doTranspose(false, note);
 		foundAnything = true;
 	}
 	// Check for FILL command at index [8]
-	else if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::FILL)].equalsNoteOrCC(
-	             &from.device(), channel, note)) {
+	else if (bindings.commandAnswers(deluge::project::GlobalCommand::FILL, from.device(), channel, note)) {
 		currentSong->changeFillMode(false);
 		foundAnything = true;
 	}
-	else if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].equalsNoteOrCC(
-	             &from.device(), channel, note)) {
+	else if (bindings.commandAnswers(deluge::project::GlobalCommand::SHIFT, from.device(), channel, note)) {
 		Buttons::commandToggleShift(false);
 		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
 		foundAnything = true;

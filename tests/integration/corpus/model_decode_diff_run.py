@@ -24,6 +24,9 @@ import driver
 
 SYNTHETIC = os.path.join(driver.GOLDEN, "songs", "synthetic")
 LEGACY = os.path.join(driver.GOLDEN, "songs", "legacy")
+# Main-saved songs holding every key main writes that next keeps (project/main_keys.h): the loader keeps them on the
+# model's records, and the model's decode of the saved song must keep the same.
+MAIN_KEYS = os.path.join(driver.REPO, "tests/fixtures/main_keys")
 
 # What a case's driver exit must be: a synthetic song loads, a legacy song is refused, a corpus file may do either.
 LOAD, REFUSE, EITHER = "load", "refuse", "either"
@@ -42,6 +45,13 @@ def main(argv=None):
     # Each case: the file, its driver arguments, and what its exit must be.
     cases = [(song, [song], LOAD) for song in driver.find_songs(SYNTHETIC)]
     cases += [(song, [song], REFUSE) for song in driver.find_songs(LEGACY)]
+    for fixture in driver.find_songs(MAIN_KEYS):
+        name = os.path.basename(fixture)
+        if name.startswith("SONG_"):
+            cases.append((fixture, [fixture], LOAD))
+        else:  # SYNTH_… or KIT_…, a preset
+            kind = name.split("_", 1)[0]
+            cases.append((fixture, ["--preset", fixture, kind, "1"], LOAD))
     if os.path.isdir(args.corpus):
         cases += [(song, [song], EITHER) for song in driver.find_songs(args.corpus)]
         beside = os.path.dirname(os.path.normpath(args.corpus))

@@ -61,22 +61,24 @@ inline std::string_view name_of(Token token) {
 /// @return Its enumerator's name.
 inline std::string_view name_of(LoadNote::Kind kind) {
 	switch (kind) {
-	case LoadNote::Kind::CLAMPED:
-		return "CLAMPED";
-	case LoadNote::Kind::UNKNOWN_WORD:
-		return "UNKNOWN_WORD";
-	case LoadNote::Kind::UNKNOWN_KEY_KEPT:
-		return "UNKNOWN_KEY_KEPT";
-	case LoadNote::Kind::UNKNOWN_KEY_DROPPED:
-		return "UNKNOWN_KEY_DROPPED";
-	case LoadNote::Kind::PLUGIN_STATE_KEPT:
-		return "PLUGIN_STATE_KEPT";
-	case LoadNote::Kind::PLUGIN_VERSION_DIFFERS:
-		return "PLUGIN_VERSION_DIFFERS";
-	case LoadNote::Kind::SCHEMA_REVISION_DIFFERS:
-		return "SCHEMA_REVISION_DIFFERS";
-	case LoadNote::Kind::TOO_MANY_ITEMS:
-		return "TOO_MANY_ITEMS";
+	case LoadNote::Kind::Clamped:
+		return "Clamped";
+	case LoadNote::Kind::UnknownWord:
+		return "UnknownWord";
+	case LoadNote::Kind::UnknownKeyKept:
+		return "UnknownKeyKept";
+	case LoadNote::Kind::UnknownKeyDropped:
+		return "UnknownKeyDropped";
+	case LoadNote::Kind::PluginStateKept:
+		return "PluginStateKept";
+	case LoadNote::Kind::PluginVersionDiffers:
+		return "PluginVersionDiffers";
+	case LoadNote::Kind::SchemaRevisionDiffers:
+		return "SchemaRevisionDiffers";
+	case LoadNote::Kind::TooManyItems:
+		return "TooManyItems";
+	case LoadNote::Kind::UnknownKindDropped:
+		return "UnknownKindDropped";
 	}
 	return "?";
 }

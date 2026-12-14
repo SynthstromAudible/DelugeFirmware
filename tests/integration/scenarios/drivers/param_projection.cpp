@@ -2176,8 +2176,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			if (firstI == -1) {
 				return std::nullopt;
 			}
+			// #5425 (AutoParam::setValueForRegion, setCurrentValueBasicForSetup): the lane is automated now, so the
+			// value written plays as the curve's and the clip value under it is kept; only the whole loop sets it.
 			if (!clockActive) {
-				set_base(apDoc, 0, value);
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t mostRecentI = (&apDoc)->nodes.firstAtOrAfter(livePos + static_cast<int32_t>(!reversed)) - 1;
@@ -2185,7 +2186,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				mostRecentI = static_cast<int32_t>((&apDoc)->nodes.size()) - 1;
 			}
 			if (mostRecentI == firstI) {
-				set_base(apDoc, 0, value);
 				return RegionCurrentValueEffect::SetAndResetInterp;
 			}
 			return RegionCurrentValueEffect::NotifyOnly;
@@ -2261,6 +2261,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							      "setValueForRegion: currentValueEffect matches engine branch");
 							check(base_value(0, apDoc) == base_value(0, doc),
 							      "setValueForRegion: current_value matches engine oracle");
+							check(!domRet.has_value()
+							          || domRet->currentValueEffect
+							                 == deluge::project::RegionCurrentValueEffect::NotifyOnly
+							          || domRet->played == c.value,
+							      "setValueForRegion: a value-taking branch plays the value written");
 							expectDocMatchesEngine(apDoc, doc, "setValueForRegion: nodes match engine oracle");
 						}
 					}
@@ -2635,7 +2640,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					(&apDoc)->nodes[iFurtherRight].set_interpolated(true);
 				}
 			}
-			set_base(apDoc, 0, value);
+			// #5425's setLiveValue: the clip value takes the value only while the lane holds no automation
+			if (apDoc.nodes.empty()) {
+				set_base(apDoc, 0, value);
+			}
 			return leftI;
 		};
 

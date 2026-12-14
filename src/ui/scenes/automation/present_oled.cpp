@@ -104,10 +104,9 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		return;
 	}
 	const std::optional<bind::LaneFacts> lane = f->lane(*address, window());
-	if (!lane || (!lane->held && lane->shape == bind::LaneShape::CableDepth)) {
-		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum), or a cable its sound does not
-		// hold until a pad of the editor makes it. The screen stays clear. A lane only a write makes (a MIDI clip's
-		// CC) shows its starting value.
+	if (!lane) {
+		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum). The screen stays clear. A lane
+		// only a write makes (a MIDI clip's CC, a cable its sound does not hold, #5425) shows its starting value.
 		return;
 	}
 	// While a pad or range is held the screen and the rings stay as the scene's own input last left them, whatever
@@ -127,9 +126,12 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
 	else if (!held || !held_screen_ || held_screen_->address != *address) {
 		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
-		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so the knobs'
-		// value replaces a range's two ends. A held press's own gesture draws its screen straight instead, and leaves
-		// the rings as it set them. Under a menu its screen does not draw; the automation timer moves the rings there.
+		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate; a range in
+		// pad selection keeps each end on its own ring (#5459's `displaySelectedAutomation`), an undo included. Stopped
+		// with no position selected that value is the clip value
+		// (`displayed_knob`, #5425's 79a4fd966), so a return from the clip view shows what a turn edits. A held press's
+		// own gesture draws its screen straight instead, and leaves the rings as it set them. Under a menu its screen
+		// does not draw; the automation timer moves the rings there.
 		if (!held || !rings_by_input_) {
 			show_lane_knobs(true);
 		}

@@ -33,6 +33,8 @@ public:
 		USER,  ///< a knob turn: undone and recorded as automation as the engine's setter does
 		SETUP, ///< a default set up for the user: the value alone, as setCurrentValueWithNoReversionOrRecording sets
 		       ///< it (no undo step, no automation); found as EXACT
+		HOLD,  ///< a region holding the value the lane has at its start, whole, as the automation editor pins a pad's
+		       ///< neighbours (project::hold_value_for_region()); the clip value kept and the value given not used
 	};
 
 	/// @param address                   The param's address.
@@ -86,5 +88,13 @@ private:
 /// @return The lane, or none where the song holds no such param.
 std::optional<bridge::LaneTarget> lane_for(::Song& song, project::ParamAddress& address,
                                            SetParamValue::Resolve resolve);
+
+/// Whether the reverb's sidechain copies the param @p lane names: any owner's sidechain shape, the song's or a global
+/// effectable's sidechain volume, or a sound's cable from the sidechain to its reverb send.
+[[nodiscard]] bool copiedByReverbSidechain(const bridge::LaneTarget& lane);
+
+/// @brief Mark the instrument that owns @p address edited, as a gold knob's write does: an INSTRUMENT owner, or the
+/// kit holding a DRUM owner (an audio track is no instrument).
+void mark_owner_edited(::Song& song, const project::ParamAddress& address);
 
 } // namespace deluge::edits

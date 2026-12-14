@@ -1,5 +1,6 @@
-# The DSP library specs (tests/unit/dsp) built with UndefinedBehaviorSanitizer's signed-overflow, shift, float-to-int
-# conversion and array-bounds checks, any finding fatal.
+# The DSP library specs (tests/unit/dsp) and the base library's (tests/unit/base: number formatting, division) built
+# with UndefinedBehaviorSanitizer's signed-overflow, shift, float-to-int conversion and array-bounds checks, any
+# finding fatal.
 #
 # The host tree builds the same specs, and on the host a plain signed `+` gives the values wrapping_add gives, so an
 # overflow there passes unseen. Here the overflow itself fails the spec. A float-to-int conversion out of range is
@@ -13,7 +14,7 @@
 # added, so a finding names the DSP library code or a header it includes, never the test framework.
 #
 # Gate dsp-ubsan:
-#     the DSP library specs (tests/unit/dsp) must run without a signed overflow, an out-of-range shift, an
+#     the DSP library specs (tests/unit/dsp) and the base library's (tests/unit/base) must run without a signed overflow, an out-of-range shift, an
 #     out-of-range float-to-int conversion or an out-of-bounds array index under UndefinedBehaviorSanitizer, any
 #     finding fatal: on the host a plain signed + gives the values wrapping_add gives, so the host tree cannot see a
 #     kernel that overflows where it must wrap, an out-of-range conversion gives a host-only value where the A9

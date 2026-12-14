@@ -45,16 +45,39 @@ struct PortSeed {
 	MpeZones out;
 };
 
-/// @brief One hosted USB device: identity (name, then USB ids, as references find it), jack names and policy. Its
-/// ports are the `Device`s the app made for them, by port index; an endpoint known only from a file holds the ports
-/// references named.
+/// @brief Which connection an endpoint is: upstream, what the Deluge is plugged into over USB (a computer, a
+///        tablet); or downstream, a USB device plugged into the Deluge.
+enum class EndpointKind : uint8_t { UsbUpstream, UsbDownstream };
+
+/// @brief What the Deluge sends to a port: nothing (no music and no replies; only the SysEx the device's own driver
+/// addresses to it, as a LUMI's configuration), its SysEx replies only, or everything (broadcasts, sends addressed to
+/// the device, replies).
+enum class Sends : uint8_t { Nothing, RepliesOnly, Everything };
+
+/// @brief What the Deluge takes from a port: everything, or SysEx only (every other message dropped on arrival).
+enum class Hears : uint8_t { Everything, SysexOnly };
+
+/// @brief What the Deluge sends to one port of an endpoint and takes from it. Follows from the endpoint's kind, the
+/// port's role and the device's identity; not saved.
+struct PortPolicy {
+	Sends sends = Sends::Everything;
+	Hears hears = Hears::Everything;
+
+	constexpr bool operator==(const PortPolicy&) const = default;
+};
+
+/// @brief One USB connection: the computer's, or a hosted device's — identity (name, then USB ids, as references find
+/// a hosted one), jack names and each port's policy. Its ports are the `Device`s the app made for them, by port index;
+/// a hosted endpoint known only from a file holds the ports references named.
 class Endpoint {
 public:
 	/// @brief The most ports an endpoint has: USB-MIDI 1.0's cables.
 	static constexpr size_t kMaxPorts = 16;
 
-	Endpoint(std::string name, uint16_t vendor_id, uint16_t product_id)
-	    : name_{std::move(name)}, vendor_id_{vendor_id}, product_id_{product_id} {}
+	Endpoint(EndpointKind kind, std::string name, uint16_t vendor_id, uint16_t product_id)
+	    : kind_{kind}, name_{std::move(name)}, vendor_id_{vendor_id}, product_id_{product_id} {}
+
+	[[nodiscard]] constexpr EndpointKind kind() const { return kind_; }
 
 	[[nodiscard]] const std::string& name() const { return name_; }
 	[[nodiscard]] constexpr uint16_t vendor_id() const { return vendor_id_; }
@@ -104,9 +127,17 @@ public:
 		return joined(std::to_string(port + 1));
 	}
 
-	/// @brief Whether the Deluge sends this endpoint MIDI (not to devices that take none, by name).
-	[[nodiscard]] constexpr bool sends_midi() const { return sends_midi_; }
-	constexpr void set_sends_midi(bool sends) { sends_midi_ = sends; }
+	/// @brief What the Deluge sends to @p port and takes from it (the default past the last port).
+	[[nodiscard]] constexpr PortPolicy policy(uint8_t port) const {
+		return port < kMaxPorts ? policies_[port] : PortPolicy{};
+	}
+	constexpr void set_policy(uint8_t port, PortPolicy policy) {
+		if (port < kMaxPorts) {
+			policies_[port] = policy;
+		}
+	}
+	/// @brief @p policy for every port.
+	constexpr void set_policies(PortPolicy policy) { policies_.fill(policy); }
 
 	/// @brief Whether a reference to one of its ports must name the port: it has (or a saved reference said it has)
 	/// more than one.
@@ -143,13 +174,14 @@ private:
 		          });
 	}
 
+	EndpointKind kind_;
 	std::string name_;
 	uint16_t vendor_id_;
 	uint16_t product_id_;
 	std::array<Device*, kMaxPorts> ports_{};
 	std::array<std::string, kMaxPorts> jacks_{};
 	size_t jack_count_ = 0;
-	bool sends_midi_ = true;
+	std::array<PortPolicy, kMaxPorts> policies_{};
 	bool multi_port_ = false;
 	std::optional<PortSeed> seed_;
 };

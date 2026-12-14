@@ -37,11 +37,15 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/setting_edit.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "modulation/sync.h"
 #include "plugin/types/arp_rhythm.h"
 #include "processing/sound/sound_instrument.h"
@@ -50,6 +54,7 @@
 #include "util/functions.h"
 
 #include "fakes.h"
+#include "support/lane_stacks.h"
 #include "support/menu_engine.h"
 #include "support/no_notification_sink.h"
 #include "support/popup_capture.h"
@@ -740,6 +745,29 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(10);
 		expect(std::string(menu::column_notification(menu::nodes::stutter_rate, ctx, 31, std::span<char>{buf, sizeof(buf)})))
 		    .to_equal(std::string("31"));
+	});
+
+	it("a quantized stutter rate reads and turns as digits while a stutter is held", _ {
+		// `stutter::Rate::usesQuantizedDivisions` (main #5391): once a stutter starts, the rate is a plain 0-50 about
+		// the division it latched, so its column and banner show the number and a turn steps it by one.
+		select_language();
+		Rig r;
+		const MenuContext ctx = r.open(horiz_page);
+		char buf[32];
+		menu::nodes::set_stutter_direction(ctx, 1); // the sound's own stutter
+		menu::nodes::set_stutter_quantize(ctx, 1);
+		r.shell.tick(0);
+		deluge::ui::scenes::bind::test::FakeControlFacts held;
+		held.stuttering = true;
+		MenuContext stuttering = ctx;
+		stuttering.ports.controls = &held;
+		expect(std::string(menu::column_notification(menu::nodes::stutter_rate, stuttering, 31, std::span<char>{buf, sizeof(buf)})))
+		    .to_equal(std::string("31"));
+		expect(menu::nodes::stutter_rate_turn(stuttering, 25, 1).has_value()).to_equal(false);
+		held.stuttering = false;
+		expect(std::string(menu::column_notification(menu::nodes::stutter_rate, stuttering, 31, std::span<char>{buf, sizeof(buf)})))
+		    .to_equal(std::string("16ths"));
+		expect(menu::nodes::stutter_rate_turn(stuttering, 25, 1)).to_equal(std::optional<int32_t>{37});
 	});
 
 	it("a quantized stutter rate turns along its five option values, on its page and full-screen", _ {
@@ -1473,6 +1501,69 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(3120);
 		r.button(kShiftX, kShiftY, false, 3200);
 		expect(menu::bindings::read(menu::nodes::vibrato, ctx)).to_equal(before + 101);
+	});
+
+	it("AHorizontalMenuLeavesARefusedCableEditsErrorShowing", _ {
+		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): a turn on the VIBRATO column whose route a
+		// full set has no slot for shows TOO MANY PATCH CABLES and no value banner over it; with a slot, the turn makes
+		// the route and shows its value
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		PatchCableSet& cables = *r.song.clip->paramManager.getPatchCableSet();
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*r.song.instrument->id());
+		for (int32_t p = 0; cables.numPatchCables < kMaxNumPatchCables && p < deluge::modulation::params::kNumParams; ++p) {
+			const deluge::project::ParamAddress filler{
+			    .owner = owner,
+			    .space = deluge::project::ParamSpace::ENGINE,
+			    .id = deluge::bridge::cable_depth(PatchSource::Velocity, deluge::synth::CableTarget::param(p)),
+			    .clip_id = r.song.clip->id()};
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			(void)deluge::test::cable_stack_at(*r.song.song, filler, Polarity::Unipolar, memory);
+		}
+		expect(cables.numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
+		const MenuContext ctx = r.open_real(menu::nodes::sound_master);
+		r.shell.tick(0);
+		menu_scene().state_for_spec().columns[0].focused = 4; // VIBRATO
+		r.shell.tick(100);
+		const auto kinds = [](const PopupCapture& popups) {
+			std::vector<PopupKind> out;
+			for (const deluge::ui::scenes::spec::PopupEvent& event : popups.events()) {
+				out.push_back(event.kind);
+			}
+			return out;
+		};
+		const auto vibrato = [&] {
+			return cables.getPatchCableIndex(
+			    PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST)));
+		};
+		std::vector<PopupKind> refused;
+		{
+			PopupCapture popups;
+			r.turn(1, 1000);
+			r.shell.tick(1010);
+			r.shell.tick(1020);
+			refused = kinds(popups);
+			expect(popups.last(PopupKind::ERROR_CODE))
+			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
+		}
+		expect(std::ranges::count(refused, PopupKind::NOTIFICATION)).to_equal(0);
+		{
+			// a slot freed: the last filler taken out of the model's list, the set rebuilt from it
+			const deluge::project::ParamAddress sound{owner, deluge::project::ParamSpace::ENGINE, {}, r.song.clip->id()};
+			const std::size_t last = deluge::edits::cables::list_at(*r.song.song, sound).size() - 1;
+			expect(deluge::edits::cables::remove(*r.song.song, sound, last).has_value()).to_be_true();
+			(void)cables.rebuildFromList();
+		}
+		{
+			PopupCapture popups;
+			r.turn(1, 2000);
+			r.shell.tick(2010);
+			r.shell.tick(2020);
+			expect(popups.last(PopupKind::ERROR_CODE)).to_equal(std::optional<std::string>{});
+		}
+		expect(vibrato()).not_().to_equal(uint8_t{255});
+		(void)ctx;
 	});
 
 	it("a select turn with SELECT held moves a horizontal Decimal column 0.01, on the turn's own frame", _ {
@@ -2445,9 +2536,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(static_cast<int>(menu_scene().state().columns[0].page)).to_equal(1);
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
 
-		// Move off RANGE_COL first, so the SYNTH press below is a genuine new-focus transition --
-		// `handleItemAction`'s already-focused arm (tested above) does not run the range check at
-		// all, only `handleInstrumentButtonPress`'s new-focus tail does.
+		// Move off RANGE_COL first, so the SYNTH press below is a genuine new-focus transition, not
+		// `handleItemAction`'s already-focused arm (the leg below).
 		r.press(kKitX, kKitY, 500); // FILLER_COL, page 1 position 1
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(5);
 
@@ -2459,6 +2549,31 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// And the page's own focus was still assigned to RANGE_COL first, exactly as
 		// `handleInstrumentButtonPress` assigns `current_item_` before the range check.
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
+	});
+
+	it("an already-focused range-specific column pressed with no range chosen opens the range picker (main #4996)", _ {
+		// main's `HorizontalMenu::handleItemAction` (#4996): a value column that needs a range, focused with none
+		// chosen -- by a page switch, or coming back to the page -- asks for one when pressed again, as the first
+		// press does, instead of showing and editing the first range.
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		auto* sound = static_cast<SoundInstrument*>(r.song.instrument);
+		sound->sourceResources[0].ranges.insertMultiRange(0);
+		sound->sourceResources[0].ranges.insertMultiRange(1); // two ranges: MustSelectRange, not Yes
+		deluge::edits::recordRanges(*sound, 0);
+		(void)r.open(horiz_page);
+		r.shell.tick(0);
+
+		r.press(kCrossScreenX, kCrossScreenY, 200); // page forward: focus lands on RANGE_COL, no picker
+		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
+		expect(depth_of()).to_equal(0);
+
+		r.press(kSynthX, kSynthY, 500); // RANGE_COL again: already focused
+
+		expect(depth_of()).to_equal(1);
+		expect(menu_scene().state().walk.range_picker_pending).to_be_true();
+		expect(menu_scene().state().walk.pending_after_range).to_equal(&range_col);
 	});
 
 	it("a page switch landing on oscillator 2's file browser makes oscillator 2's first range, as main's "

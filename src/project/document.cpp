@@ -16,6 +16,7 @@
  */
 
 #include "project/document.h"
+#include "project/main_keys.h"
 
 #include "project/preset_document.h"
 
@@ -198,6 +199,7 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			const uint32_t id = drumIds.id_of(*drum.node);
 			DocDrum& drumRecord = document.drums[id];
 			(void)decode_identity(*drum.node, drum.name, drumRecord);
+			keep_main_keys(*drum.node, MainKeyHome::Drum, drumRecord.extras);
 			// Every kit row has an arp, a new row's when its element holds none.
 			drumRecord.arp = new_arp_record(magnitude);
 			if (const Value* arp = drum.node->find("arpeggiator")) {

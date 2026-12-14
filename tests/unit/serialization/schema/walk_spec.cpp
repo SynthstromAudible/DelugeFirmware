@@ -69,7 +69,7 @@ describe walk("the generic walk", ${
 		expect(back->value.level).to_equal(int8_t{10});
 		expect(back->value.pair[0]).to_equal(int8_t{-5});
 		expect(back->report.notes).to_equal(std::vector<LoadNote>{
-		    {LoadNote::Kind::CLAMPED, "level"}, {LoadNote::Kind::CLAMPED, "pair/0"}});
+		    {LoadNote::Kind::Clamped, "level"}, {LoadNote::Kind::Clamped, "pair/0"}});
 	});
 
 	it("keeps a field's value for an unknown word, and notes where", _ {
@@ -77,12 +77,12 @@ describe walk("the generic walk", ${
 		onto.colour = Colour::GREEN;
 		const auto back = decode(kPanelSchema, json(R"({"colour": "purple"})"), nullptr, onto);
 		expect(back->value.colour).to_equal(Colour::GREEN);
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UNKNOWN_WORD, "colour"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UnknownWord, "colour"}});
 	});
 
 	it("keeps an unknown key of an open record and writes it back after the known ones", _ {
 		const auto back = decode(kPanelSchema, json(R"({"future": {"a": [1]}, "level": 1})"));
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UNKNOWN_KEY_KEPT, "future"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UnknownKeyKept, "future"}});
 		const Value written = encode(kPanelSchema, back->value);
 		expect(keys(written).back()).to_equal(std::string{"future"});
 		expect(*written.find("future")).to_equal(*json(R"({"future": {"a": [1]}})").find("future"));
@@ -91,7 +91,7 @@ describe walk("the generic walk", ${
 	it("drops an unknown key of a closed record and notes where", _ {
 		const auto back = decode(kPanelSchema, json(R"({"origin": {"x": 1, "z": 2}})"));
 		expect(back->value.origin).to_equal(Point{.x = 1, .y = 0});
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UNKNOWN_KEY_DROPPED, "origin/z"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UnknownKeyDropped, "origin/z"}});
 	});
 
 	it("refuses a value of the wrong type, naming its path", _ {
@@ -110,7 +110,7 @@ describe walk("the generic walk", ${
 	it("drops the items past a fixed list's end and notes where", _ {
 		const auto back = decode(kPanelSchema, json(R"({"pair": [1, 2, 3]})"));
 		expect(back->value.pair).to_equal(std::array<int8_t, 2>{1, 2});
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::TOO_MANY_ITEMS, "pair/2"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::TooManyItems, "pair/2"}});
 	});
 
 	it("refuses two items of an id-keyed list with one id", _ {
@@ -121,7 +121,7 @@ describe walk("the generic walk", ${
 	it("keeps a plugin node its plugin cannot read, and writes it back once", _ {
 		const auto back = decode(kPanelSchema,
 		    json(R"({"plugin": {"version": 1, "tickMagnitude": 0, "entries": {"w": 5}}})"));
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PLUGIN_STATE_KEPT, "plugin"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PluginStateKept, "plugin"}});
 		const Value written = encode(kPanelSchema, back->value);
 		expect(std::ranges::count(keys(written), std::string{"plugin"})).to_equal(std::ptrdiff_t{1});
 		expect(*written.find("plugin")->find("entries")).to_equal(json(R"({"w": 5})"));
@@ -139,7 +139,7 @@ describe walk("the generic walk", ${
 		const auto back = decode(kPanelSchema,
 		    json(R"({"sparePlugin": {"version": 1, "tickMagnitude": 0, "entries": {"w": 1}}})"));
 		expect(back->value.spare_plugin).to_equal(std::optional<int32_t>{});
-		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PLUGIN_STATE_KEPT, "sparePlugin"}});
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::PluginStateKept, "sparePlugin"}});
 		const Value written = encode(kPanelSchema, back->value);
 		expect(std::ranges::count(keys(written), std::string{"sparePlugin"})).to_equal(std::ptrdiff_t{1});
 		expect(*written.find("sparePlugin")->find("entries")).to_equal(json(R"({"w": 1})"));

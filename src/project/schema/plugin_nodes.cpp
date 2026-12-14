@@ -39,7 +39,7 @@ sch::PluginRead read_chain(FxChain& chain, ChainHome home, const Value& node, sc
 		return sch::PluginRead::KEEP;
 	}
 	if (parsed->version != kChainStateVersion) {
-		context.note(sch::LoadNote::Kind::PLUGIN_VERSION_DIFFERS);
+		context.note(sch::LoadNote::Kind::PluginVersionDiffers);
 	}
 	chain = held.plugins->chains.decode(*parsed->entries, home, parsed->tick_magnitude);
 	return sch::PluginRead::DECODED;
@@ -82,7 +82,7 @@ sch::PluginRead read_instrument_state(void* member, const Value& node, sch::Walk
 		return sch::PluginRead::KEEP;
 	}
 	if (parsed->version != kInstrumentStateVersion) {
-		context.note(sch::LoadNote::Kind::PLUGIN_VERSION_DIFFERS);
+		context.note(sch::LoadNote::Kind::PluginVersionDiffers);
 	}
 	slot.tick_magnitude = parsed->tick_magnitude;
 	slot.state = held.plugins->instruments.decode(*parsed->entries, slot.tick_magnitude, kInstrumentStateFirmware);

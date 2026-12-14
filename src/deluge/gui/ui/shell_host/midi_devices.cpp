@@ -141,7 +141,7 @@ public:
 				                      settings.zones[dir].upper_last_member);
 			};
 			set(cable->group()); // the saved zones
-			if (cable->kind() == deluge::midi::DeviceKind::Hosted) {
+			if (cable->kind() == deluge::midi::DeviceKind::UsbDownstream) {
 				MIDIDeviceManager::forEachConnectedGroup(*cable, set); // and each connected unit's
 			}
 		}
@@ -172,8 +172,8 @@ public:
 	}
 
 	[[nodiscard]] std::optional<LearnedBinding> follow_input(FollowInput input) const override {
-		// `FollowChannel::drawInteger` (`origin/main:src/deluge/gui/menu_item/midi/follow/follow_channel.h`) names the
-		// cable whatever the channel, and the settings file can set either alone.
+		// `InputChannel::drawInteger` (`origin/main:src/deluge/gui/menu_item/midi/input_channel.h`), FollowChannel's,
+		// names the cable whatever the channel, and the settings file can set either alone.
 		const ::LearnedMIDI& learned = midiEngine.midiFollowChannelType[std::to_underlying(input)];
 		if (learned.cable == nullptr && !learned.containsSomething()) {
 			return std::nullopt;

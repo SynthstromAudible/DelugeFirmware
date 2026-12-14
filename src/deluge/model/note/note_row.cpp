@@ -54,6 +54,7 @@
 #include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
+#include "project/main_keys.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
 #include "storage/storage_manager.h"
@@ -112,7 +113,7 @@ NoteRow::NoteRow(NoteRow const& other)
       sequenceDirectionMode_(other.sequenceDirectionMode_), drum(other.drum), notes(other.notes),
       probabilityValue(other.probabilityValue), iteranceValue(other.iteranceValue), fillValue(other.fillValue),
       muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset_),
-      sequenced(other.sequenced), ignoreNoteOnsBefore_(0) {
+      sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
 	Error error = paramManager.cloneParamCollectionsFrom(&other.paramManager, true, true);
@@ -2834,6 +2835,10 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 		note.setFill(from.fill);
 		note.anchor = from.anchor;
 	}
+	if (docNoteRow_ != nullptr) {
+		deluge::project::keep_main_keys(node, deluge::project::MainKeyHome::NoteRow, docNoteRow_->extras);
+	}
+	loaded_notes_fingerprint_ = deluge::project::notes_fingerprint(read);
 
 	y_ = std::max(y_, (int16_t)*minY);
 	*minY = y_ + 1;
@@ -2910,18 +2915,21 @@ void NoteRow::rebuildDocNotes() {
 	pool.clear();
 	pool.reserve(notes.size());
 	for (int32_t n = 0; n < std::ssize(notes); n++) {
-		Note& note = notes[n];
-		pool.push_back(deluge::project::DocNote{
-		    .pos = note.pos,
-		    .length = note.getLength(),
-		    .velocity = static_cast<uint8_t>(note.getVelocity()),
-		    .probability = static_cast<uint8_t>(note.getProbability()),
-		    .iterance = note.getIterance().packed(),
-		    .fill = static_cast<uint8_t>(note.getFill()),
-		    .lift = static_cast<uint8_t>(note.getLift()),
-		    .anchor = note.anchor,
-		});
+		pool.push_back(docNoteOf(notes[n]));
 	}
+}
+
+deluge::project::DocNote NoteRow::docNoteOf(Note& note) {
+	return deluge::project::DocNote{
+	    .pos = note.pos,
+	    .length = note.getLength(),
+	    .velocity = static_cast<uint8_t>(note.getVelocity()),
+	    .probability = static_cast<uint8_t>(note.getProbability()),
+	    .iterance = note.getIterance().packed(),
+	    .fill = static_cast<uint8_t>(note.getFill()),
+	    .lift = static_cast<uint8_t>(note.getLift()),
+	    .anchor = note.anchor,
+	};
 }
 
 void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, InstrumentClip* clip) {
@@ -2946,6 +2954,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	if (sequenceDirectionMode() != SequenceDirection::OBEY_PARENT) {
 		writer.writeAttribute("sequenceDirection", deluge::project::to_string(sequenceDirectionMode()).data());
 	}
+	writeMainKeys(writer);
 
 	if (!notes.empty()) {
 		// Rebuild the DOM note pool from the engine vector, then write from it (the DOM is
@@ -3018,6 +3027,31 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	else {
 		writer.closeTag(true);
 	}
+}
+
+void NoteRow::forgetStaleMainKeys() {
+	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
+		return;
+	}
+	// Main's note locks point at the notes the row was read with: once its notes changed they are forgotten
+	deluge::project::NotesFingerprint fingerprint{static_cast<size_t>(notes.size())};
+	for (int32_t n = 0; n < std::ssize(notes); n++) {
+		fingerprint.add(docNoteOf(notes[n]));
+	}
+	if (fingerprint.value() != loaded_notes_fingerprint_) {
+		deluge::project::drop_positional(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow);
+	}
+}
+
+void NoteRow::writeMainKeys(Serializer& writer) {
+	forgetStaleMainKeys();
+	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
+		return;
+	}
+	auto attributes = deluge::serialization::Value::makeMap();
+	auto body = deluge::serialization::Value::makeMap();
+	deluge::project::write_main_keys(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow, attributes, body);
+	writer.writeValue(attributes);
 }
 
 int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
@@ -3170,7 +3204,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		if (paramManager.setupArpOnly(deluge::arp::Owner::ROW) != Error::NONE) {
 			FREEZE_WITH_ERROR("E010"); // If there was no RAM, we're really in trouble.
 		}
-		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.values);
+		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 
 	drum = newDrum;

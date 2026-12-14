@@ -66,6 +66,9 @@ public:
 	/// unassignAllClusterReasons().
 	DelugeSampleReservation* clustersForStart_ = nullptr;
 
+	/// @return The byte offset in the file the last claimClusterReasons() claimed playback from.
+	[[nodiscard]] uint32_t claimedStartByte() const { return startPlaybackAtByte_; }
+
 protected:
 	/// Byte offset of the start marker within the sample file, as last claimed by claimClusterReasons().
 	uint32_t startPlaybackAtByte_ = 0;

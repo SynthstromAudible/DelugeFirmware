@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use deluge_platform_host_link::link::{
-    EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots,
+    EFATFS_ROOTS, SAMPLE_STREAM_ROOTS, collect_objs, force_link_roots, live_outputs,
 };
 
 /// Emits everything the device link needs.
@@ -15,7 +15,7 @@ pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     emit_forced_link_roots();
     let (build_dir, cfg, ar) = resolve_build_dir(repo_root);
     emit_bench_cfg(&build_dir);
-    let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
+    let app_archives = archive_app_objects(&build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
     emit_runtime_link_args();
     emit_size_link_args();
@@ -137,13 +137,7 @@ fn cmake_true(value: &str) -> bool {
 /// If the app has not been built at `build_dir`/`cfg`; the message gives the CMake command.
 ///
 /// Each object gets its own `rerun-if-changed`, since the directory's fires only on add or remove.
-fn archive_app_objects(
-    repo_root: &Path,
-    build_dir: &Path,
-    cfg: &str,
-    ar: &Path,
-    out_dir: &Path,
-) -> [PathBuf; 2] {
+fn archive_app_objects(build_dir: &Path, cfg: &str, ar: &Path, out_dir: &Path) -> [PathBuf; 2] {
     let app_objs_dir = build_dir.join(format!("src/deluge/CMakeFiles/deluge_app.dir/{cfg}"));
     if !app_objs_dir.is_dir() {
         panic!(
@@ -159,13 +153,9 @@ fn archive_app_objects(
     }
 
     let mut objs = Vec::new();
-    collect_objs(
-        &app_objs_dir,
-        &app_objs_dir,
-        &repo_root.join("src/deluge"),
-        &mut objs,
-        &mut Vec::new(),
-    );
+    let ninja_file = format!("build-{cfg}.ninja");
+    let live = live_outputs(build_dir, &ninja_file);
+    collect_objs(&app_objs_dir, &live, &mut objs, &mut Vec::new());
     objs.sort();
     for o in &objs {
         println!("cargo:rerun-if-changed={}", o.display());

@@ -41,9 +41,9 @@ namespace {
 // livePos/reversed are consulted by the kernel only when the clock is active (auto_param.cpp routes to
 // yesChangeCurrentValue otherwise), so they are gathered lazily and stay safe on a stopped-transport stack.
 deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTarget& lane,
-                                                    project::Interpolation interpolation) {
+                                                    project::Interpolation interpolation, bool hold) {
 	const deluge::bridge::LaneTiming timing = deluge::bridge::lane_timing(lane);
-	deluge::snapshot::RegionContext r{};
+	deluge::snapshot::RegionContext r{.hold = hold};
 	r.effectiveLength = timing.loop_length;
 	r.interpolation = interpolation;
 	r.recordingLinearly = timing.recording_linearly;
@@ -54,6 +54,8 @@ deluge::snapshot::RegionContext gatherRegionContext(const deluge::bridge::LaneTa
 	}
 	return r;
 }
+} // namespace
+
 /// Whether the reverb's sidechain copies the param @p lane names: any owner's sidechain shape, the song's or a global
 /// effectable's sidechain volume, or a sound's cable from the sidechain to its reverb send.
 bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
@@ -74,7 +76,7 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 }
 
 /// Mark the instrument that owns @p address edited: an INSTRUMENT owner, or the kit holding a DRUM owner.
-void markOwnerEdited(::Song& song, const project::ParamAddress& address) {
+void mark_owner_edited(::Song& song, const project::ParamAddress& address) {
 	using Kind = project::OwnerId::Kind;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const bool owns = address.owner.kind == Kind::INSTRUMENT
@@ -89,7 +91,6 @@ void markOwnerEdited(::Song& song, const project::ParamAddress& address) {
 		}
 	}
 }
-} // namespace
 
 std::optional<bridge::LaneTarget> lane_for(::Song& song, project::ParamAddress& address,
                                            SetParamValue::Resolve resolve) {
@@ -121,7 +122,7 @@ Error SetParamValue::apply(Context& ctx) {
 	}
 	// A learned knob's write marks nothing edited: only a gold knob's does.
 	if (error == Error::NONE && resolve_ == Resolve::WRITE) {
-		markOwnerEdited(ctx.song, address_);
+		mark_owner_edited(ctx.song, address_);
 	}
 	return error;
 }
@@ -190,7 +191,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		if (action != nullptr) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane);
 		}
-		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_);
+		const deluge::snapshot::RegionContext region = gatherRegionContext(lane, interpolation_, write_ == Write::HOLD);
 		std::optional<deluge::project::RegionWriteResult> result =
 		    deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, pos_, length_, region);
 		if (result.has_value()) {

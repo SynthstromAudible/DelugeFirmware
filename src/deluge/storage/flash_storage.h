@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/usb.h"
 #include "music/preset_scales.h"
+#include "ui/widgets/core/encoder_acceleration.h"
 #include <bitset>
 #include <cstdint>
 #include <span>
@@ -164,6 +165,18 @@ extern bool usbAudioEnabled;
 /// What the USB port is for: Auto (host first, then the computer's if nothing connects), Computer or Devices. Passed to
 /// the USB start at power-on, and applied at once when the setting changes.
 extern DelugeUsbRole usbRole;
+
+/// main's encoder acceleration caps, in hundredths of a step per encoder edge (main #5391). Read and written at main's
+/// bytes so a sector main saved keeps them; next has no setting for them yet and its curves use the defaults.
+inline constexpr uint16_t kMinEncoderMultiplier = 100;
+inline constexpr uint16_t kMaxGoldEncoderMultiplier = 300;
+inline constexpr uint16_t kMaxBlackEncoderMultiplier = 500;
+inline constexpr uint16_t kDefaultGoldEncoderMultiplier =
+    deluge::ui::widgets::core::kGoldEncoderAcceleration.max_multiplier * 100;
+inline constexpr uint16_t kDefaultBlackEncoderMultiplier =
+    deluge::ui::widgets::core::kHorizontalMenuAcceleration.max_multiplier * 100;
+extern uint16_t gold_encoder_multiplier;
+extern uint16_t black_encoder_multiplier;
 
 void readSettings();
 void writeSettings();

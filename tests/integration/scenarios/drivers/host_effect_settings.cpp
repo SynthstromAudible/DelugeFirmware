@@ -364,10 +364,24 @@ void cloneLeg(Song& song) {
 		return;
 	}
 	const HostOwner from{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = *source->id()}, .name = "clone source"};
+	// A value main added (project/main_keys.h) is the user's to change: setting the mod FX type, even to the none it
+	// was read as, forgets main's "trio" for good
+	{
+		auto kept = Value::makeMap();
+		kept.set("main", Value::makeScalar("trio"));
+		kept.set("as", Value::makeScalar("none"));
+		source->effectsOwner()->binding->main_keys.keep("modFXType", std::move(kept));
+		if (setEffect(song, from, "modFXType", Value::makeScalar("none")) != Error::NONE
+		    || source->effectsOwner()->binding->main_keys.holds("modFXType")) {
+			fail(from, "modFXType", Value::makeScalar("none"), "setting it kept main's trio");
+		}
+	}
 	if (setEffect(song, from, "delay/pingPong", Value::makeNumber(0)) != Error::NONE) {
 		fail(from, "delay/pingPong", Value::makeNumber(0), "refused");
 		return;
 	}
+	// A main key the source keeps (its distortion mode, project/main_keys.h) goes with the clone
+	source->effectsOwner()->binding->main_keys.keep("distortionMode", Value::makeScalar("1"));
 	AudioOutput* clone = song.createNewAudioOutput();
 	if (clone == nullptr) {
 		fail(from, "-", Value::makeScalar("-"), "no new audio track");
@@ -375,6 +389,9 @@ void cloneLeg(Song& song) {
 	}
 	clone->cloneFrom(source);
 	deluge::bridge::cloneOutputMappings(*source, *clone, song);
+	if (!clone->effectsOwner()->binding->main_keys.holds("distortionMode")) {
+		fail(from, "distortionMode", Value::makeScalar("1"), "the clone lost main's kept distortion mode");
+	}
 	const HostOwner to{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = clone->id().value_or(0)}, .name = "clone"};
 	const deluge::project::FxChain* record = song.project.resolveChain(to.address);
 	const deluge::effects::EffectStates* held =

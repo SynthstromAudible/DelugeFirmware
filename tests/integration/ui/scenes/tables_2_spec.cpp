@@ -59,10 +59,12 @@
 #include "processing/sound/source_resources.h"
 #include "project/param_automation.h"
 
+#include "base/notify/notice_queue.h"
 #include "support/known_differences.h"
 #include "support/menu_engine.h"
 #include "support/oracle_table.h"
 #include "support/oracle_tree.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 #include "support/tables_2_fixtures.h"
 
@@ -1109,7 +1111,16 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
 		st.walk.patch_source = PatchSource::Aftertouch;
 		st.edit_int = 2000;
-		nodes::kPatchCableStrengthRegularItem.commit(ctx, st);
+		{
+			// #5425: the refusal says why, and the commit tells the session it was refused
+			deluge::ui::scenes::spec::PopupCapture popups;
+			expect(nodes::kPatchCableStrengthRegularItem.commit(ctx, st)).to_be_false();
+			expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE))
+			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
+		}
+		// the error's notice is the next render's otherwise
+		for (deluge::base::notify::Notice notice; deluge::base::notify::notices().pop(notice);) {
+		}
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
 		expect(set->getPatchCableIndex(PatchSource::Aftertouch, destination)).to_equal(kNoSelection);
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));

@@ -34,14 +34,18 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_view.h"
 #include "project/mapping_table.h"
+#include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/value_records.h"
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
@@ -176,8 +180,8 @@ std::vector<ParamAddress> writes() {
 	std::vector<ParamAddress> out;
 	for (const Action* action = actionLogger.firstAction[BEFORE]; action != nullptr; action = action->nextAction) {
 		for (const Consequence* step = action->firstConsequence; step != nullptr; step = step->next) {
-			if (step->type == Consequence::PARAM_CHANGE) {
-				out.push_back(static_cast<const ConsequenceParamChange*>(step)->address);
+			if (const std::optional<ParamAddress> address = spec::value_record_address(*step)) {
+				out.push_back(*address);
 			}
 		}
 	}
@@ -434,6 +438,18 @@ int32_t expression(Clip& clip, int32_t dimension) {
 	return set != nullptr ? deluge::players::shownValue(*set, dimension) : 0;
 }
 
+/// @brief The value @p clip's expression lane @p dimension records at its first node, or nullopt with no node: a take's
+/// value lands there, the clip value staying under it (#5425's setLiveValue).
+std::optional<int32_t> recordedExpression(Clip& clip, int32_t dimension) {
+	ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
+	const project::DocAutoParam* lane = set != nullptr ? set->findDocParamForKey(dimension) : nullptr;
+	if (lane == nullptr || lane->nodes.empty()) {
+		return std::nullopt;
+	}
+	return project::getValueAtPos(project::LaneView::of(*lane, set->baselineOf(dimension), set->paramRange()),
+	                              static_cast<uint32_t>(lane->nodes[0].pos), clip.loopLength(), false);
+}
+
 /// @brief Hear MIDI on DIN channel 0 as @p output's own input, so it is offered what no knob consumes.
 void listensOnDin(Output& output) {
 	static_cast<MelodicInstrument&>(output).midiInput.channelOrZone = kChannel;
@@ -647,6 +663,30 @@ describe learned_cc_takeover("a learned CC through takeover (ui::controls::knob_
 		expect(joined(steps)).to_equal(std::string{"0 0 1 1"});
 	});
 
+	it("ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp", _ {
+		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): LFO 1 -> pan, a route the clip lacks, learned
+		// absolute in PICKUP mode: a controller short of the route's value and one reaching it make no route; one
+		// moving it makes it
+		Takeover takeover{MIDITakeoverMode::PICKUP};
+		spec::SongFixture f = spec::make_synth_song();
+		activate(*f.song, *f.instrument, *f.clip);
+		const OwnerParamTarget target{{Kind::OUTPUT, *f.instrument->id()},
+		                              depthOf(params::LOCAL_PAN, PatchSource::LfoGlobal1)};
+		deluge::edits::learnMappingFor(source(kChannel, kCc), target);
+		if (const project::Mapping* entry = f.song->project.mappings.find(target)) {
+			// as #5425's leg sets it: no 64 first, which would read the route
+			f.song->project.mappings.learn(*entry).relative = false;
+		}
+		const PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		const int32_t before = cables.numPatchCables;
+		std::vector<int32_t> counts;
+		for (const uint8_t value : {25, 0, 10}) {
+			sendCc(kChannel, kCc, value);
+			counts.push_back(cables.numPatchCables);
+		}
+		expect(counts).to_equal(std::vector<int32_t>{before, before, before + 1});
+	});
+
 	it("scales the runway in SCALE mode, rounding the float", _ {
 		Takeover takeover{MIDITakeoverMode::SCALE};
 		Rig rig;
@@ -805,7 +845,7 @@ describe learned_writes("how a learned write lands", $ {
 		// The take holds the learned positions; the session clips stay where they were.
 		expect(moved).to_equal(std::string{"synth:36/0 kit:36/0 rowB:36/0 rowA:36/0 "});
 		// The offer that follows sees the take: the synth's mod wheel lands on it.
-		expect(expression(*synthTake, 1)).to_equal(100 << 24);
+		expect(recordedExpression(*synthTake, 1)).to_equal(std::optional<int32_t>{100 << 24});
 		expect(expression(w.synthClip(), 1)).to_equal(0);
 		// A second move writes the same takes.
 		sendCc(kChannel, kCc, 110);
@@ -909,7 +949,7 @@ describe learned_writes("how a learned write lands", $ {
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_false();
 	});
 
-	it("makes the cable depth a learned knob turns even when the message leaves it at 0, writing nothing", _ {
+	it("makes no cable for a learned knob whose message leaves its depth at 0, and opens no step (#5425)", _ {
 		Takeover takeover{MIDITakeoverMode::JUMP};
 		spec::SongFixture f = spec::make_synth_song();
 		activate(*f.song, *f.instrument, *f.clip);
@@ -921,13 +961,10 @@ describe learned_writes("how a learned write lands", $ {
 		expect(valueOf(*f.song, address).has_value()).to_be_false();
 		actionLogger.deleteAllLogs();
 		sendCc(kChannel, kCc, 0); // a fresh knob reads it as an offset of 0
-		const std::optional<int32_t> made = valueOf(*f.song, address);
-		expect(made.has_value()).to_be_true("the cable depth");
-		if (made.has_value()) {
-			expect(*made).to_equal(0, "the cable depth");
-		}
+		// #5425 (upstream-pr/5425 9bdd98940): a route is made by the write that moves it, not by the knob's read
+		expect(valueOf(*f.song, address).has_value()).to_be_false("the cable depth");
 		expect(writes().empty()).to_be_true();
-		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null("the cable's own undo step");
+		expect(actionLogger.firstAction[BEFORE]).to_be_null("no step");
 	});
 
 	it("marks no owner edited: a synth, a kit's own knob, or a kit's rows", _ {
@@ -963,7 +1000,50 @@ describe learned_writes("how a learned write lands", $ {
 		    "song:0 synth:0 kit:0 rowB:0 rowA:0 audio:0 idle:0 asleep:0"});
 	});
 });
+
+describe learned_shared_number("one engine number, portamento to a sound and the mod FX rate to a kit or audio track (main #5427)", $ {
+	// main's OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput: a CC learned to that number on each owner
+	// reaches each one's own param, at the value main recorded for CC 100, and writes nothing else; each knob shows its
+	// own name.
+	it("moves a synth's portamento and a kit's and an audio track's mod FX rate, and nothing else", _ {
+		static_assert(std::to_underlying(params::UNPATCHED_PORTAMENTO)
+		              == std::to_underlying(params::UNPATCHED_MOD_FX_RATE));
+		Takeover takeover{MIDITakeoverMode::JUMP};
+		World w = makeWorld();
+		const auto portamento = unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO);
+		const auto mod_fx_rate = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE);
+		const std::array<Lane, 3> lanes{
+		    Lane{"synth", {{Kind::OUTPUT, *w.synth.instrument->id()}, portamento},
+		         addressOf(OwnerId::instrument(*w.synth.instrument->id()), portamento, w.synth.clip), SYNTH},
+		    Lane{"kit", {{Kind::OUTPUT, *w.kit.instrument->id()}, mod_fx_rate},
+		         addressOf(OwnerId::instrument(*w.kit.instrument->id()), mod_fx_rate, w.kit.clip), KIT},
+		    Lane{"audio", {{Kind::OUTPUT, *w.audio->id()}, mod_fx_rate},
+		         addressOf(OwnerId::clip(w.audioClip->id()), mod_fx_rate, nullptr), AUDIO}};
+		for (const Lane& lane : lanes) {
+			deluge::edits::learnMappingFor(source(kChannel, 30), lane.target);
+		}
+		actionLogger.deleteAllLogs();
+		RootView root;
+		sendCc(kChannel, 30, 100);
+
+		// Recorded from main: the value CC 100 sets an unpatched param to.
+		constexpr int32_t kAtCc100 = 1207959552;
+		for (const Lane& lane : lanes) {
+			expect(valueOf(*w.song, lane.address)).to_equal(std::optional<int32_t>{kAtCc100}, lane.name);
+		}
+		std::string written_lanes;
+		for (const ParamAddress& address : writes()) {
+			const auto* lane = std::ranges::find_if(lanes, [&](const Lane& l) { return l.address == address; });
+			written_lanes += (written_lanes.empty() ? "" : " ") + (lane != lanes.end() ? lane->name : "other");
+		}
+		expect(written_lanes).to_equal(std::string{"synth kit audio"});
+		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO)})
+		    .to_equal(std::string{"Portamento"});
+		expect(std::string{params::getParamDisplayName(params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE)})
+		    .to_equal(std::string{"MOD FX rate"});
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(learned_dispatch_characterisation_spec, learned_cc_order, learned_cc_takeover, learned_pitch_bend,
-            learned_writes)
+            learned_writes, learned_shared_number)

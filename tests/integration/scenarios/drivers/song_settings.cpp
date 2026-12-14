@@ -319,8 +319,14 @@ std::string describeMapping(const deluge::project::Mapping& mapping) {
 	}
 	text += std::to_string(mapping.source.channel_or_zone) + "/" + std::to_string(mapping.source.note_or_cc);
 	if (const auto& device = mapping.source.device) {
-		text += " port=" + std::to_string(static_cast<int>(device->port)) + " name=" + device->name
-		        + " ids=" + std::to_string(device->vendor_id) + ":" + std::to_string(device->product_id);
+		// The numbers the record printed before it named its kind: DIN 0, the USB host's ports 1 to 3, a downstream 4
+		const auto* host = std::get_if<deluge::project::MidiUsbUpstream>(&*device);
+		const auto* downstream = std::get_if<deluge::project::MidiUsbDownstream>(&*device);
+		const int number = host != nullptr ? host->port : downstream != nullptr ? 4 : 0;
+		text += " port=" + std::to_string(number)
+		        + " name=" + (downstream != nullptr ? downstream->name : std::string{})
+		        + " ids=" + std::to_string(downstream != nullptr ? downstream->vendor_id : 0) + ":"
+		        + std::to_string(downstream != nullptr ? downstream->product_id : 0);
 	}
 	return text + (mapping.relative ? " relative" : "");
 }
@@ -372,7 +378,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 		return 0;
 	}
 	const MidiDeviceRef absent{
-	    .port = MidiDeviceRef::Port::HOSTED, .name = "SONG SETTINGS ABSENT", .vendor_id = 0x1209, .product_id = 0x5d1e};
+	    deluge::project::MidiUsbDownstream{.name = "SONG SETTINGS ABSENT", .vendor_id = 0x1209, .product_id = 0x5d1e}};
 	const uint32_t rowId = *row->id();
 	const Mapping absentInput{.source = {.channel_or_zone = 9, .note_or_cc = 37, .device = absent},
 	                          .target = deluge::project::LaneInputTarget{rowId}};
@@ -386,7 +392,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 	                                                           params::Kind::UnpatchedGlobal)}},
 	    {.source = {.channel_or_zone = 3,
 	                .note_or_cc = 36,
-	                .device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_2}},
+	                .device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}}},
 	     .target = deluge::project::TrackInputTarget{*kit->id()}},
 	    {.source = {.channel_or_zone = 2, .note_or_cc = 40}, .target = deluge::project::ClipMuteTarget{clip->id()}},
 	    {.source = {.channel_or_zone = 9, .note_or_cc = 36}, .target = deluge::project::DrumMuteTarget{rowId}},

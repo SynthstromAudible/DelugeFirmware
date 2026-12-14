@@ -85,6 +85,28 @@ std::vector<std::pair<std::string, std::function<void(DocAutoParam&, const DocAu
 	     }},
 	};
 }
+/// @brief A song lane over a @p length-tick arrangement: nodes at 0 and 24 inside it, and one at the arrangement's end,
+///        as a region entered on its last step leaves it; each node's offset names it (1, 2, 3).
+DocAutoParam lane_to_the_end(int32_t length) {
+	DocAutoParam p;
+	set_base(p, 0, 7);
+	int64_t name = 1;
+	for (const int32_t pos : {0, 24, length}) {
+		const int32_t i = p.nodes.insertSorted(pos).value_or(-1);
+		p.nodes[i].set_offset(name++);
+	}
+	return p;
+}
+
+/// @brief @p p's nodes as "pos:offset", in order.
+std::string nodes_of(const DocAutoParam& p) {
+	std::string out;
+	for (const auto& node : p.nodes) {
+		out += std::to_string(node.pos) + ":" + std::to_string(node.offset()) + " ";
+	}
+	return out;
+}
+
 } // namespace
 
 // clang-format off
@@ -133,6 +155,18 @@ describe param_edit_section("the automation edit kernels, against the render", $
 		expect(test::counts.unguarded_edits).to_equal(0);
 		expect(stores.find(drum, std::nullopt)).to_be_null();
 		expect(test::counts.depth).to_equal(0);
+	});
+
+	it("shifts a song lane round its arrangement and leaves a node at the end where it is (main #5459)", _ {
+		DocAutoParam right = lane_to_the_end(kLoop);
+		shiftHorizontally(right, 24, kLoop);
+		expect(nodes_of(right)).to_equal(std::string{"24:1 48:2 96:3 "});
+		DocAutoParam left = lane_to_the_end(kLoop);
+		shiftHorizontally(left, -24, kLoop);
+		expect(nodes_of(left)).to_equal(std::string{"0:2 72:1 96:3 "});
+		DocAutoParam whole = lane_to_the_end(kLoop);
+		shiftHorizontally(whole, kLoop + 24, kLoop);
+		expect(nodes_of(whole)).to_equal(std::string{"24:1 48:2 96:3 "});
 	});
 });
 

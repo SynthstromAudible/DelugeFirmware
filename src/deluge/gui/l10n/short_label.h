@@ -59,6 +59,7 @@ inline constexpr auto kShortLabels = [] {
 	    {STRING_FOR_SEQUENCE_LENGTH, "LENG"},
 	    {STRING_FOR_STEP_REPEAT, "REPE"},
 	    {STRING_FOR_SWAP_PROBABILITY, "SWAP"},
+	    {STRING_FOR_TRACK_LINK, "LINK"},
 	    {STRING_FOR_UP, "UP"},
 	    {STRING_FOR_UP_DOWN, "UPDN"},
 	    {STRING_FOR_WALK1, "WLK1"},

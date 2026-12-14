@@ -422,16 +422,17 @@ deluge::ui::widgets::core::Response SpecificOutputItem::draw(deluge::ui::widgets
 	return state.tick.render_resp;
 }
 
-void SpecificOutputItem::commit(const MenuContext& ctx, MenuState& state) const {
+bool SpecificOutputItem::commit(const MenuContext& ctx, MenuState& state) const {
 	// Main's `selectEncoderAction` write (`setOutputRecordingFrom`), in the one place a write may happen. The cursor
 	// cannot have moved between the render that set `value_changed` and this call -- `after_render` runs immediately
 	// after, with no input in between (`ActiveScalesItem::commit`'s note).
 	const std::optional<uint32_t> editing = editing_of(ctx);
 	if (!editing || ctx.ports.tracks == nullptr) {
-		return;
+		return true;
 	}
 	const std::vector<bind::TrackFact> tracks = ctx.ports.tracks->tracks();
 	write_recording_from(ctx, track_at(tracks, editing, state.list[depth_of(state)].cursor));
+	return true;
 }
 
 deluge::ui::shell::Result SpecificOutputItem::handle(const deluge::ui::shell::UiEvent& /*event*/,

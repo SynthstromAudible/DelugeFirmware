@@ -89,13 +89,9 @@ void move_knob(const LearnedHit& hit, const Owner& owner, Playing* playing, cons
 	if (!address) {
 		return;
 	}
-	std::optional<int32_t> value = value_for_move(facts, *address, region);
-	if (!value) {
-		if (!sink.make_param(*address)) {
-			return;
-		}
-		value = value_for_move(facts, *address, region);
-	}
+	// A route the clip lacks reads as its depth 0 and is made by the write that moves it, not by the read: a
+	// controller short of its value or at it makes none (#5425's getValueForControl over a missing route)
+	const std::optional<int32_t> value = value_for_move(facts, *address, region);
 	const CcMove move{.address = *address,
 	                  .info = facts.param_info(owner.plugin, hit.target.param),
 	                  .value = value.value_or(0),
@@ -158,8 +154,13 @@ std::optional<PlayingOutput> learnable(uint32_t output_id, const Facts& facts) {
 } // namespace
 
 std::optional<int32_t> value_for_move(const Facts& facts, const ParamAddress& address,
-                                      const std::optional<StepRegion>& region) {
-	return region ? facts.param_value_at(address, static_cast<uint32_t>(region->first)) : facts.param_value(address);
+                                      const std::optional<StepRegion>& region, bool follows_playing) {
+	if (region) {
+		return facts.param_value_at(address, static_cast<uint32_t>(region->first));
+	}
+	// MIDI Follow reads what its knob's indicator shows: the value playing, where automation plays
+	constexpr uint32_t kAtPlayhead = 0xFFFFFFFF;
+	return follows_playing ? facts.param_value_shown(address, kAtPlayhead) : facts.param_value(address);
 }
 
 std::optional<int32_t> move_by_cc(const CcMove& move, TakeoverState& state, const Facts& facts, Sink& sink) {
@@ -173,7 +174,7 @@ std::optional<int32_t> move_by_cc(const CcMove& move, TakeoverState& state, cons
 	}
 	const auto [pos, length] = move.region.value_or(StepRegion{0, 0});
 	(void)sink.write_param(move.address, value_of_knob(move.address, move.info, new_pos), pos, length,
-	                       Resolution::Learned);
+	                       move.follows_playing ? Resolution::Follow : Resolution::Learned);
 	return new_pos;
 }
 

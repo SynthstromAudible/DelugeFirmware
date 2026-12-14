@@ -1,8 +1,10 @@
 //! Link helpers shared by the device link and the host link, which `golden_vt_render`'s build script
 //! reaches through [`host_app`](crate::host_app).
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// The `deluge_sample_stream_*` C ABI, kept whole in the link whether or not the C++ app
 /// references each symbol (`deluge_sample_stream_get_asset_id` has no C++ caller).
@@ -31,36 +33,68 @@ pub fn force_link_roots(syms: &[&str]) {
     }
 }
 
-/// Collects every object under `dir` whose source still exists into `out`, and every other one
-/// into `skipped`.
+/// Every output the CMake tree at `build_dir` still builds, as paths under `build_dir`.
 ///
-/// Ninja never deletes the object of a source that was moved or deleted, and archiving one links a
-/// second definition of everything its source defined — or references to symbols that no longer
-/// exist. `base` is the target's object directory, whose layout mirrors `src_root`'s.
+/// `ninja_file` is the tree's build file: `build.ninja`, or `build-<config>.ninja` in a
+/// multi-config tree. The ninja run is the one CMake configured the tree with (its cache's
+/// `CMAKE_MAKE_PROGRAM`), so this needs no ninja on `PATH`.
+pub fn live_outputs(build_dir: &Path, ninja_file: &str) -> HashSet<PathBuf> {
+    let cache = build_dir.join("CMakeCache.txt");
+    let cache_text = fs::read_to_string(&cache)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", cache.display()));
+    let ninja = cache_text
+        .lines()
+        .find_map(|l| l.strip_prefix("CMAKE_MAKE_PROGRAM:FILEPATH="))
+        .unwrap_or_else(|| panic!("{} names no CMAKE_MAKE_PROGRAM", cache.display()));
+    let output = Command::new(ninja)
+        .arg("-C")
+        .arg(build_dir)
+        .args(["-f", ninja_file, "-t", "targets", "all"])
+        .output()
+        .unwrap_or_else(|e| panic!("failed to run {ninja}: {e}"));
+    assert!(
+        output.status.success(),
+        "`{ninja} -C {} -f {ninja_file} -t targets all` failed: {}",
+        build_dir.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        build_dir.join(ninja_file).display()
+    );
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|l| {
+            l.rsplit_once(": ")
+                .map(|(path, _rule)| build_dir.join(path))
+        })
+        .collect()
+}
+
+/// Collects every object under `dir` that the build still produces (is in `live`, from
+/// [`live_outputs`]) into `out`, and every other one into `skipped`.
 ///
-/// A source outside its target's own directory gets a `__/` per parent step in its object path,
-/// which never resolves here, so it reads as an orphan. No target compiles such a source; the host
-/// link's surviving-object floor catches it if one ever does.
+/// Ninja never deletes the object of a source that was deleted or moved to another target, and
+/// archiving one links a second definition of everything its source defined, or references to
+/// symbols that no longer exist. A moved source still exists, so only the build graph can tell its
+/// leftover object from a live one.
 pub fn collect_objs(
-    base: &Path,
     dir: &Path,
-    src_root: &Path,
+    live: &HashSet<PathBuf>,
     out: &mut Vec<PathBuf>,
     skipped: &mut Vec<PathBuf>,
 ) {
     for entry in fs::read_dir(dir).unwrap() {
         let p = entry.unwrap().path();
         if p.is_dir() {
-            collect_objs(base, &p, src_root, out, skipped);
+            collect_objs(&p, live, out, skipped);
         } else if p.extension().is_some_and(|e| e == "obj" || e == "o") {
-            let source = src_root.join(p.strip_prefix(base).unwrap().with_extension(""));
-            if source.is_file() {
+            if live.contains(&p) {
                 out.push(p);
             } else {
                 println!(
-                    "cargo:warning=skipping {}: its source {} no longer exists",
-                    p.display(),
-                    source.display()
+                    "cargo:warning=skipping {}: the build no longer produces it",
+                    p.display()
                 );
                 skipped.push(p);
             }

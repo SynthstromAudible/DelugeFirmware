@@ -209,6 +209,22 @@ layer is model-only.
 - The on-disk **key currency is the address** (ids + enums), because that is the one naming
   scheme that is meaningful as data and stable across reload.
 
+### Keys upstream main writes that next does not read yet
+
+A song or preset saved by upstream main can hold keys from features next has not ported. Until a
+port lands they are kept, not dropped: `src/project/main_keys.h` lists each one (its element, its
+form and the main PR that added it), the legacy load keeps the listed keys it finds in the owning
+record's `Extras` (a section, a note row, a drum, a clip's own param set, a sound's routing record,
+a host chain's effects binding), and the save writes them back at the same element, a scalar as an
+attribute before the element's children. A key that points at positions (a note row's note locks,
+a clip's timed lanes, a sample range's settings) is forgotten by the edit that moves what it points
+at. A **ValueOf** row is a key next reads, with a value main added (`mode="va"`, `lpfMode="LPG"`,
+`modFXType="trio"`, `loopMode="4"`): next reads it as its fallback and writes main's value back
+while it would still write the fallback; once the user changes the setting the kept value is gone
+for good. Only main's listed value is kept, never other text next does not recognise. A feature
+port deletes its rows; `main_keys_guard_spec` fails if next starts writing a listed key, and the
+`main-keys` gate checks each key survives a load and a save.
+
 ---
 
 ## How the in-flight work maps onto this (so it stops feeling lost)

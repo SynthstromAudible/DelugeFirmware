@@ -191,6 +191,10 @@ AudioFileHolder* deluge::gui::audioFileHolderFor(const SoundTarget&) {
 void deluge::gui::cutSound(const SoundTarget&) {
 }
 
+// The slicer's retype of a first drum that is not a sample oscillator: the audition specs never begin a slice.
+void deluge::gui::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType /*type*/) {
+}
+
 MultiRange* SourceResources::getOrCreateFirstRange() {
 	return g_range.get();
 }

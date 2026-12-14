@@ -37,8 +37,10 @@
 
 namespace deluge::midi {
 
-/// @brief What a device is attached through.
-enum class DeviceKind : uint8_t { Din, Upstream, Hosted };
+/// @brief What a device is attached through, named by the direction from the Deluge as USB hubs say it: DIN; upstream,
+///        a port of what the Deluge is plugged into over USB (a computer, a tablet); downstream, a USB device plugged
+///        into the Deluge. (The device ABI names the Deluge's own role instead: its usb_peripheral port is upstream.)
+enum class DeviceKind : uint8_t { Din, UsbUpstream, UsbDownstream };
 
 /// @brief Which of the Deluge's own USB ports an upstream device is: port 1 (cable 0), port 2 (cable 1, MPE) or port 3
 /// (cable 2, SysEx).
@@ -48,7 +50,8 @@ enum class UpstreamPort : uint8_t { Midi, Mpe, Sysex };
 struct Route {
 	uint8_t port = 0;
 	uint8_t group = 0;
-	bool may_send = true; ///< Channel and system messages go here (SysEx goes regardless).
+	/// The connection can carry output on this cable; whether the Deluge sends is the port's policy.
+	bool may_send = true;
 	constexpr bool operator==(const Route&) const = default;
 };
 
@@ -103,9 +106,12 @@ public:
 		Device device{DeviceKind::Din, thru};
 		return device;
 	}
-	[[nodiscard]] static Device upstream(UpstreamPort port, bool thru) {
-		Device device{DeviceKind::Upstream, thru};
+	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
+	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
+		Device device{DeviceKind::UsbUpstream, thru};
 		device.upstream_port_ = port;
+		device.endpoint_ = &computer;
+		device.port_ = static_cast<uint8_t>(port);
 		if (port == UpstreamPort::Mpe) {
 			for (const Direction direction : {Direction::In, Direction::Out}) {
 				(void)device.group_.set_zones(direction, 7, 8);
@@ -116,7 +122,7 @@ public:
 	}
 	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
 	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
-		Device device{DeviceKind::Hosted, thru};
+		Device device{DeviceKind::UsbDownstream, thru};
 		device.endpoint_ = &endpoint;
 		device.port_ = port;
 		// A port made after its device's settings were read (a port-less entry) starts from them
@@ -133,14 +139,20 @@ public:
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
 	/// @brief A hosted device's name as shown (its endpoint's name for a one-port endpoint, else per port).
 	[[nodiscard]] const std::string& name() const { return name_; }
-	/// @brief A hosted device's endpoint and which of its ports this is (0-based); null for the others.
+	/// @brief The endpoint (the computer's, or a hosted device's) and which of its ports this is (0-based, the cable);
+	/// null for DIN.
 	[[nodiscard]] constexpr const Endpoint* endpoint() const { return endpoint_; }
 	[[nodiscard]] constexpr uint8_t port() const { return port_; }
 	[[nodiscard]] uint16_t vendor_id() const { return endpoint_ != nullptr ? endpoint_->vendor_id() : 0; }
 	[[nodiscard]] uint16_t product_id() const { return endpoint_ != nullptr ? endpoint_->product_id() : 0; }
-	/// @brief Takes the name its endpoint gives its port now.
+	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port; the default
+	/// (everything both ways) for a device with no endpoint (DIN).
+	[[nodiscard]] constexpr PortPolicy policy() const {
+		return endpoint_ != nullptr ? endpoint_->policy(port_) : PortPolicy{};
+	}
+	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
 	void refresh_name() {
-		if (endpoint_ != nullptr) {
+		if (endpoint_ != nullptr && endpoint_->kind() == EndpointKind::UsbDownstream) {
 			name_ = endpoint_->port_display_name(port_);
 		}
 	}
@@ -185,7 +197,7 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	}
 }
 
-/// @brief Whether @p a and @p b are ports of one hosted endpoint.
+/// @brief Whether @p a and @p b are ports of one endpoint (the computer's, or one hosted device's).
 [[nodiscard]] constexpr bool same_endpoint(const Device& a, const Device& b) {
 	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
 }

@@ -106,6 +106,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/main_keys.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
 #include "serialization/release_version.h"
@@ -1251,6 +1252,8 @@ weAreInArrangementEditorOrInClipInstance:
 	// file. valuesForOverride still applies (writeDocAutoParam checks the store's nodes for automated-ness). A
 	// never-loaded song whose store is still empty falls back to projecting the engine (first save).
 	writer.writeOpeningTagBeginning("songParams");
+	deluge::model::writeMainKeys(writer, live.master_channel.effectsOwner()->binding->main_keys,
+	                             deluge::project::MainKeyHome::Params, "songParams");
 	if (const std::optional<deluge::project::DocParamSet>& songStore =
 	        deluge::bridge::globalEffectableStoreOf(project.master_params)) {
 		// The song's baselines are not saved (a load takes them again): each lane is written as its value
@@ -1392,6 +1395,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		d.channel = 2;
 	}
 	drum->bindDocDrum(&d);
+	drum->take_unbound_name(); // a preset read before the song held it
 	if (drum->type == DrumType::SOUND) {
 		static_cast<SoundDrum*>(drum)->take_unbound_path(); // a preset read before the song held it
 	}
@@ -1489,6 +1493,9 @@ void Song::adoptOutput(Output* output) {
 	}
 	deluge::project::DocOutput& d = project.output_structure.getOrCreate(*output->id());
 	output->bindDocOutput(&d);
+	if (std::exchange(output->trackLinkPending, false)) {
+		d.track_link = true;
+	}
 	// All 15 Output-hierarchy identity fields are DOM-owned, seeded here so the record is correct at save for a
 	// freshly-loaded, never-edited output.
 	output->seedDocOutputIdentity();
@@ -1647,11 +1654,11 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 	int32_t fileSelectedId = -1;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		// D_PRINTLN(tagName); delayMS(30);
-		switch (*(uint32_t*)tagName) {
+		switch (first_four_chars(tagName)) {
 
 		case charsToIntegerConstant('x', 'S', 'c', 'r'):
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (first_four_chars(tagName + 4)) {
 
 			// "oll\x00" ->xScroll
 			case 0x006c6c6f:
@@ -1712,7 +1719,7 @@ Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
 		// "yScr..."
 		case 0x72635379:
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (first_four_chars(tagName + 4)) {
 
 			// "ollS" -> yScrollSongView"
 			case 0x536c6c6f:
@@ -2049,6 +2056,10 @@ loadOutput:
 	}
 	selectedParam = deluge::bridge::songSelectionOfFile(fileSelectedKind, fileSelectedId);
 	deluge::model::readEffectsFromElement(*live.master_channel.effectsOwner(), *element, getInputTickMagnitude());
+	if (const deluge::serialization::Value* params = element->find("songParams")) {
+		deluge::project::keep_main_keys_at(*params, deluge::project::MainKeyHome::Params, "songParams",
+		                                   live.master_channel.effectsOwner()->binding->main_keys);
+	}
 
 	setTimePerTimerTick(timePerTimerTick);
 
@@ -3846,6 +3857,9 @@ traverseClips:
 	newOutput->armedForRecording = oldOutput->armedForRecording;
 	oldOutput->armedForRecording = false;
 
+	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
+	newOutput->takeTrackLink(*oldOutput);
+
 	// The field copies above (colour/mutedInArrangementMode/soloingInArrangementMode/armedForRecording) bypass the
 	// setters for a bulk cross-Output copy and reset, so reseed both records from their final native values so
 	// neither is stale at save (oldOutput may only be hibernated, not destroyed, below).
@@ -5424,6 +5438,9 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 
 	newOutput->armedForRecording = oldOutput->armedForRecording;
 	oldOutput->armedForRecording = false;
+
+	// Track Link is the track's setting, not the instrument's: the replacement takes it over (#5425).
+	newOutput->takeTrackLink(*oldOutput);
 
 	// Reseed both records from their final native values (see the matching comment in the sibling clone block
 	// above); oldOutput may only be hibernated, not destroyed.

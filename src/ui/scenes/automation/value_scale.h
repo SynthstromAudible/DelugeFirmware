@@ -9,9 +9,11 @@
 /// nothing divides: the two-row mean is an arithmetic shift of a signed sum.
 
 #include "project/interpolation.h"
+#include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -102,5 +104,21 @@ struct RowPress {
 	return std::nullopt;
 }
 /// @}
+
+/// @brief The knob position a gold turn of @p offset leaves a @p shape lane's knob at, from @p knob: clamped below at
+///        -64 (a cable's at -192), or at @p knob where that already lies lower, and above at @p knob_max; and stopped
+///        on the lane's middle on the way across when the lane @p shows_middle
+///        (`View::calculateKnobPosForModEncoderTurn`, main #5391).
+[[nodiscard]] constexpr int32_t turned_knob(LaneShape shape, int32_t knob_max, bool shows_middle, int32_t knob,
+                                            int32_t offset) {
+	const bool cable = shape == LaneShape::CableDepth;
+	const int32_t floor = std::min(cable ? -192 : -64, knob);
+	const int32_t target = std::clamp(knob + offset, floor, knob_max);
+	if (!shows_middle) {
+		return target;
+	}
+	return controls::stop_at_centre(knob, target,
+	                                controls::centre_of(cable ? controls::KnobKind::Cable : controls::KnobKind::Param));
+}
 
 } // namespace deluge::ui::scenes::automation

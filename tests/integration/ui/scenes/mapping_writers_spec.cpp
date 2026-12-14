@@ -80,7 +80,7 @@ Command knobCc(uint8_t channel, uint8_t number) {
 /// @brief @p command, only from a hosted device that is not connected.
 Command fromAbsentDevice(Command command) {
 	command.device = MidiDeviceRef{
-	    .port = MidiDeviceRef::Port::HOSTED, .name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678};
+	    deluge::project::MidiUsbDownstream{.name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678}};
 	return command;
 }
 
@@ -483,8 +483,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		SpecCable& cable = renamedController();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()}, patched(params::LOCAL_PAN)};
 		Command source = knobCc(2, 9);
-		source.device = MidiDeviceRef{
-		    .port = MidiDeviceRef::Port::HOSTED, .name = "MW", .vendor_id = 0x0001, .product_id = 0x0002};
+		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "MW", .vendor_id = 0x0001, .product_id = 0x0002}};
 		deluge::edits::learnMappingFor(source, knob);
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, knob.owner, 2, 9);
 		expect(played.size()).to_equal(size_t{1}, "the knobs on CC 9");
@@ -510,7 +509,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		expect(deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1)).to_be_true();
 		Command source = knobCc(1, 74);
-		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		source.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		expect(held(*f.song, knob)).to_equal(source);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_true();
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, knob.owner, 1, 74);
@@ -543,7 +542,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(learned).to_be_true();
 		const std::vector<Mapping> knobs = f.song->project.mappings.params_of(owner);
 		Command fromUsb = knobCc(1, 74);
-		fromUsb.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_1};
+		fromUsb.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}};
 		expect(static_cast<int>(knobs.size())).to_equal(2);
 		expect(knobs.size()).to_equal(size_t{2});
 		if (knobs.size() == 2) {
@@ -569,7 +568,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 		expect(learned).to_be_true();
 		Command fromDin = knobCc(1, 74);
-		fromDin.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		fromDin.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		const std::vector<Mapping> knobs =
 		    f.song->project.mappings.params_of({ControlsAddress::Kind::OUTPUT, *f.instrument->id()});
 		expect(static_cast<int>(knobs.size())).to_equal(1);
@@ -615,9 +614,9 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()}, patched(params::LOCAL_VOLUME)};
 		Command fromDin = knobCc(1, 74);
-		fromDin.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		fromDin.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		Command fromUsb = knobCc(1, 74);
-		fromUsb.device = MidiDeviceRef{.port = MidiDeviceRef::Port::UPSTREAM_USB_1};
+		fromUsb.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 1}};
 		bool learned = deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1);
 		if (learned) {
 			deluge::midi::takeoverStore().at(knob, fromDin).previous = 12345;
@@ -642,7 +641,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		expect(deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1)).to_be_true();
 		Command fromDin = knobCc(1, 74);
-		fromDin.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		fromDin.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		deluge::bridge::mappingNoLongerRelative(knob, fromDin, *f.song); // as an absolute controller's CC shows it
 		expect(f.song->project.mappings.find(knob)->relative).to_be_false();
 		deluge::midi::takeoverStore().at(knob, fromDin).previous = 777;
@@ -666,7 +665,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const OwnerParamTarget knob{owner, patched(params::LOCAL_VOLUME)};
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		Command fromDin = knobCc(1, 74);
-		fromDin.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		fromDin.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		deluge::edits::learnMappingFor(knobCc(1, 74), knob);
 		deluge::edits::learnMappingFor(fromDin, knob);
 		expect(static_cast<int>(f.song->project.mappings.params_of(owner).size())).to_equal(2);
@@ -690,8 +689,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		SpecCable& cable = renamedController();
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()}, patched(params::LOCAL_PAN)};
 		Command source = knobCc(2, 11);
-		source.device = MidiDeviceRef{
-		    .port = MidiDeviceRef::Port::HOSTED, .name = "mw", .vendor_id = 0x9999, .product_id = 0x8888};
+		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "mw", .vendor_id = 0x9999, .product_id = 0x8888}};
 		deluge::edits::learnMappingFor(source, knob);
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, knob.owner, 2, 11);
 		expect(played.size()).to_equal(size_t{1}, "the knobs on CC 11");
@@ -837,7 +835,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const OwnerParamTarget knob{{ControlsAddress::Kind::SONG, 0},
 		                       unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		Command source = knobCc(0, 7);
-		source.device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN};
+		source.device = MidiDeviceRef{deluge::project::MidiDin{}};
 		deluge::edits::learnMappingFor(source, knob);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_true();
 
@@ -976,8 +974,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const OwnerParamTarget knob{{ControlsAddress::Kind::OUTPUT, *f.output->id()},
 		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		Command source = knobCc(0, 7);
-		source.device = MidiDeviceRef{
-		    .port = MidiDeviceRef::Port::HOSTED, .name = "Gone Clone Device", .vendor_id = 0x4321, .product_id = 0x8765};
+		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Gone Clone Device", .vendor_id = 0x4321, .product_id = 0x8765}};
 		f.song->project.mappings.learn(Mapping{.source = source, .target = knob}); // no device entry made for it
 		deluge::midi::takeoverStore().at(knob, source).previous = 99;
 		AudioOutput* clone = f.song->createNewAudioOutput();

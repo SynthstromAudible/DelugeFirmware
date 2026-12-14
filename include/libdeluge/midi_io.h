@@ -50,9 +50,9 @@ typedef enum DelugeMidiPortKind : uint8_t {
 #define DELUGE_USB_NUM_CONTROLLERS 1
 
 /// The USB-MIDI ports a computer sees when the Deluge is its USB device: port 1 "Deluge MIDI" on cable 0, port 2
-/// "Deluge MPE" on cable 1. The board's USB descriptor declares exactly this many, and the app's upstream cables with
-/// a port behind them are the first this many.
-#define DELUGE_USB_MIDI_DEVICE_PORTS 2
+/// "Deluge MPE" on cable 1, port 3 "Deluge SysEx" on cable 2 (for tools: the app takes only SysEx from it and sends it
+/// only replies). The board's USB descriptor declares exactly this many, one per app upstream cable.
+#define DELUGE_USB_MIDI_DEVICE_PORTS 3
 
 /// The hosted USB-MIDI device slots the board keeps, each its own port after the computer's: deluge_midi_usb_host_port
 /// (0 .. this - 1). The app follows exactly this many.
