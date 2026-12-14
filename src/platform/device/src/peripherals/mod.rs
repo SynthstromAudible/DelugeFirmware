@@ -11,6 +11,8 @@ pub mod display;
 pub(crate) mod fault;
 pub(crate) mod flash;
 pub mod hosted_midi;
+// Also on host: which app slot holds which hosted device is pure logic, for the host tests.
+pub(crate) mod host_slots;
 #[cfg(target_os = "none")]
 pub(crate) mod midi;
 pub mod midi_read;
