@@ -44,7 +44,8 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
                the audio clip claim: the file bound, and the clip's loop length and attack.
     SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE
                the slicer opened on the file itself: a four-region slice, and a manual slice into three with the
-               points as they were at Select, each drum bound to the sliced sample with a NoteRow; the wavetable leg
+               points as they were at Select, each drum bound to the sliced sample with a NoteRow; the region slice's
+               first drum, which held a file's loop points, plays slice 1 with none (main #5401); the wavetable leg
                slices a first drum whose oscillator 1 is a wavetable.
     RD-ONE     the Drum Randomizer on one selected drum: it must end on a file from the folder its sample sat in,
                named after that file, with every other row untouched.
@@ -88,7 +89,8 @@ Gate sample-claim:
     into a kit drum (named after the file, a kick sent to side-chain), and into an audio clip (its loop length set from
     the sample). The slicer, opened on the file itself, must slice a one-drum kit into four regions, each drum bound to
     the one sample with a NoteRow, and into three in manual mode with the points as they were when Select was pressed
-    (SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL); before the region slice, a teardown of every UI, as a song load makes, must
+    (SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL), slice 1 dropping the file's loop points its first drum held; before the
+    region slice, a teardown of every UI, as a song load makes, must
     drop a held audition's load, which names the outgoing kit's first drum, and a learned MIDI next-song arriving while
     the slice is out must be held back until the slice is in, saying so with its Next song after slice notice, then let
     go (SC-SHELL-SLICE); a slicer whose open is held past the stall bound must give up without opening, the kit

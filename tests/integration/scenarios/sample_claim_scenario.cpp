@@ -301,6 +301,12 @@ constexpr const char* kImportStallKeptLast = "SAMPLES/IMS/IMS_C.WAV";
 
 /// How many regions the slice leg cuts the sample into.
 constexpr int32_t kSliceRegions = 4;
+/// The loop points the region slice leg's first drum holds before the slice, as a file's loop metadata sets them on
+/// its first range: a loop ending past where slice 1 ends.
+constexpr uint32_t kSliceFileLoopStart = 1000;
+constexpr uint32_t kSliceFileLoopEnd = 30000;
+/// The region slice leg's first drum: the slicer's target, which becomes slice 1.
+SoundDrum* g_sliceFirstDrum = nullptr;
 
 /// The manual slice leg's slices, each a start frame and a transpose, as pad presses on a playing voice would add them.
 constexpr SliceItem kManualSlices[] = {
@@ -1812,6 +1818,18 @@ void tickShellSlice() {
 		for (int32_t i = 0; i < kManualSliceCount; i++) {
 			commit.points[i] = {.start_pos = kManualSlices[i].startPos, .transpose = kManualSlices[i].transpose};
 		}
+		if (g_leg == Leg::ShellSlice) {
+			// The file's loop points, as picking a file with loop metadata leaves them on the first range.
+			g_sliceFirstDrum = kitDrum();
+			if (g_sliceFirstDrum != nullptr) {
+				// What `SampleHolderForVoice::sampleBeenSet` writes for a file with a loop, recorded as the claim
+				// records it.
+				auto* first = static_cast<MultisampleRange*>(g_sliceFirstDrum->sourceResources[0].ranges.getElement(0));
+				first->sampleHolder.loopStartPos = kSliceFileLoopStart;
+				first->sampleHolder.loopEndPos = kSliceFileLoopEnd;
+				deluge::edits::recordRanges(*g_sliceFirstDrum, 0);
+			}
+		}
 		g_shellCommitBegun = scene.ops() != nullptr && scene.ops()->begin_commit(commit);
 		if (!g_shellCommitBegun) {
 			setupFailed(legName(g_leg), "the host refused the slice");
@@ -2047,6 +2065,19 @@ void checkRegionSlice(const char* stage) {
 	if (drums != kSliceRegions || boundToSlice != kSliceRegions || rowsWithDrum < kSliceRegions) {
 		g_report.fail("%s the slice did not end with %d drums on the sliced sample, each with a NoteRow", stage,
 		              kSliceRegions);
+	}
+	if (g_leg == Leg::ShellSlice) {
+		// Slice 1 plays its own region: the file's loop points it held before are gone (main #5401).
+		const auto* range =
+		    g_sliceFirstDrum != nullptr
+		        ? static_cast<const MultisampleRange*>(g_sliceFirstDrum->sourceResources[0].ranges.getElement(0))
+		        : nullptr;
+		const uint32_t loopStart = range != nullptr ? range->sampleHolder.loopStartPos : 0;
+		const uint32_t loopEnd = range != nullptr ? range->sampleHolder.loopEndPos : 0;
+		printf("SC-%s slice1 loopStart=%u loopEnd=%u\n", stage, loopStart, loopEnd);
+		if (range == nullptr || loopStart != 0 || loopEnd != 0) {
+			g_report.fail("%s slice 1 kept the file's loop points", stage);
+		}
 	}
 }
 

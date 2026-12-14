@@ -372,12 +372,16 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			FREEZE_WITH_ERROR("i032"); // Trying to narrow down E368 that Kevin F got
 		}
 
-		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here
+		// The Edit claims the clusters of a zone it moves; a zone already in place is claimed here. Slice 1 plays its
+		// own region, so the file's loop points the first range holds go (main #5401).
 		const bool zoneMoves =
-		    firstRange->sampleHolder.startPos != 0 || firstRange->sampleHolder.endPos != nextDrumStart;
+		    firstRange->sampleHolder.startPos != 0 || firstRange->sampleHolder.endPos != nextDrumStart
+		    || firstRange->sampleHolder.loopStartPos != 0 || firstRange->sampleHolder.loopEndPos != 0;
 		(void)deluge::edits::editRange(*firstDrum, 0, 0, [&](synth::SourceRange& range) {
 			range.zone.start = 0;
 			range.zone.end = nextDrumStart;
+			range.zone.loop_start = 0;
+			range.zone.loop_end = 0;
 		});
 		if (!zoneMoves) {
 			firstRange->sampleHolder.claimClusterReasons(firstDrum->playsReversed(0), CLUSTER_ENQUEUE);
