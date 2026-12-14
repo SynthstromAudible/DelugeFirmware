@@ -10,6 +10,7 @@
 #include "firmware_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -866,6 +867,86 @@ TEST(AutomationViewTests, TheArrangementsEditorEditsTheSongsParameters) {
 	LONGS_EQUAL(128, editor.at(189));
 	STRCMP_EQUAL("", held.c_str());
 	STRCMP_EQUAL("", long_press.c_str());
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// Issue #5469: once the clip last entered is deleted, the song has no current clip. The arranger's automation view
+// edits the song's parameters, so it opens, chooses one, scrolls, zooms and edits without a clip, and goes back.
+TEST(AutomationViewTests, TheArrangementsEditorWorksWithNoClipEntered) {
+	Instruments world;
+	// An arrangement two pages long, of the synth's clip, and no clip entered.
+	const int32_t i = world.synth->clipInstances.insertAtKey(0);
+	ClipInstance* instance = world.synth->clipInstances.getElement(i);
+	instance->length = 384;
+	instance->clip = world.synth_clip;
+	world.song->setCurrentClip(nullptr);
+	world.song->xZoom[NAVIGATION_ARRANGEMENT] = 12;
+	world.song->xScroll[NAVIGATION_ARRANGEMENT] = 0;
+	deluge::gui::setRootUILowLevel(&arrangerView);
+	arrangerView.opened();
+	struct Leave {
+		~Leave() {
+			view.setActiveModControllableTimelineCounter(nullptr);
+			automationView.initPadSelection();
+			automationView.onArrangerView = false;
+			firmware_host::showNoUI();
+		}
+	} leave;
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &automationView);
+	CHECK(automationView.onArrangerView);
+	// Decimation, by its shortcut pad.
+	tap(6, 5);
+	CHECK(automationView.inAutomationEditor());
+	LONGS_EQUAL(params::UNPATCHED_SAMPLE_RATE_REDUCTION, world.song->lastSelectedParamID);
+	scroll(1);
+	LONGS_EQUAL(192, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	// The second page's third step, to the top.
+	tap(2, 7);
+	{
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory.data());
+		ModelStackWithAutoParam* param = currentSong->getModelStackWithParam(stack, currentSong->lastSelectedParamID);
+		CHECK(param->autoParam->isAutomated());
+		LONGS_EQUAL(128, param->paramCollection->paramValueToKnobPos(
+		                     param->autoParam->getValuePossiblyAtPos(192 + (2 * 12), param), param)
+		                     + kKnobPosOffset);
+	}
+	// Back undoes it.
+	undo();
+	{
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory.data());
+		CHECK(!currentSong->getModelStackWithParam(stack, currentSong->lastSelectedParamID)->autoParam->isAutomated());
+	}
+	scroll(-1);
+	LONGS_EQUAL(0, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	zoom(1);
+	LONGS_EQUAL(6, world.song->xZoom[NAVIGATION_ARRANGEMENT]);
+	// The next of the song's parameters, by the select encoder.
+	automationView.selectEncoderAction(1);
+	CHECK(world.song->lastSelectedParamID != params::UNPATCHED_SAMPLE_RATE_REDUCTION);
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	CHECK(getRootUI() == &arrangerView);
+}
+
+// Shift and the horizontal encoder change a clip's length in the clip's automation view. The arranger's edits the
+// song's parameters, so they leave the clip last entered as it is.
+TEST(AutomationViewTests, ShiftAndTheHorizontalEncoderLeaveTheClipLastEnteredAlone) {
+	Instruments world;
+	ParamEditor editor(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+	const int32_t length = world.synth_clip->loopLength;
+	press(button::SHIFT);
+	scroll(1);
+	release(button::SHIFT);
+	LONGS_EQUAL(length, world.synth_clip->loopLength);
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
