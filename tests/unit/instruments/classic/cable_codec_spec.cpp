@@ -137,6 +137,29 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		expect(decode_cables(many, [](const Value&) { return true; }).size()).to_equal(kMaxCables);
 	});
 
+	it("says whether a node held a cable past the 32 it keeps", _ {
+		const auto lfo_cables = [](size_t count) {
+			Value cables = Value::makeArray();
+			for (size_t i = 0; i < count; ++i) {
+				Value cable = Value::makeMap();
+				cable.set("source", Value::makeScalar("lfo1"));
+				cable.set("destination", Value::makeScalar(std::string(kParams[i].file_name)));
+				cable.set("amount", Value::makeScalar("0x10000000"));
+				Value box = Value::makeMap();
+				box.set("patchCable", std::move(cable));
+				cables.append(std::move(box));
+			}
+			return cables;
+		};
+		const auto all = [](const Value&) { return true; };
+		const DecodedCables over = decode_cable_set(lfo_cables(kMaxCables + 1), all);
+		expect(over.cables.size()).to_equal(kMaxCables);
+		expect(over.over_limit).to_equal(true);
+		const DecodedCables full = decode_cable_set(lfo_cables(kMaxCables), all);
+		expect(full.cables.size()).to_equal(kMaxCables);
+		expect(full.over_limit).to_equal(false);
+	});
+
 	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
 		const Value amount = Value::makeScalar(std::string{"0x10000000"});
 		const std::vector<CableState> cables{

@@ -91,70 +91,100 @@ void decode_depth_controllers(const Value& depth_controlled_by, size_t first, si
 } // namespace
 
 std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTest& contains_something) {
-	std::vector<CableState> cables;
-	for (const serialization::NamedChild& entry : serialization::children(patch_cables)) {
-		if (cables.size() >= kMaxCables) {
-			break;
-		}
-		if (entry.name != "patchCable" || !entry.node->isMap()) {
-			continue;
-		}
-		const size_t first = cables.size();
-		PatchSource source = PatchSource::None;
-		std::optional<plugin::ParamId> destination;
-		const Value* amount = nullptr;
-		bool layered = false;
-		bool absent = false;
-		Polarity polarity = Polarity::Bipolar;
-		for (const auto& [key, value] : entry.node->entries()) {
-			if (key == "source") {
-				source = parse_patch_source(text(&value));
-				if (source == PatchSource::Aftertouch) {
-					polarity = Polarity::Unipolar;
-				}
-			}
-			else if (key == "destination") {
-				destination = destination_of(text(&value));
-			}
-			else if (key == "amount" || key == kLayeredAmount) {
-				amount = &value;
-				layered = key == kLayeredAmount;
-			}
-			else if (key == "absent") {
-				absent = text(&value) == "1";
-			}
-			else if (key == "polarity") {
-				polarity = parse_polarity(text(&value));
-			}
-			else if (key == "depthControlledBy") {
-				// A route a clip lost (absent) takes no slot, so its controllers may fill the set
-				const bool lost = std::ranges::any_of(entry.node->entries(), [](const auto& field) {
-					return field.first == "absent" && text(&field.second) == "1";
-				});
-				decode_depth_controllers(value, first, lost ? kMaxCables : kMaxCables - 1, cables, contains_something);
+	return decode_cable_set(patch_cables, contains_something).cables;
+}
+
+namespace {
+
+/// @brief One `patchCable` entry's fields, as decode_cable_entry reads them.
+struct CableFields {
+	PatchSource source{PatchSource::None};
+	std::optional<plugin::ParamId> destination;
+	const Value* amount{nullptr};
+	bool layered{false};
+	bool absent{false};
+	Polarity polarity{Polarity::Bipolar};
+};
+
+/// @brief The fields of the `patchCable` entry @p node; the cables controlling its depth are appended to @p cables
+/// from @p first on.
+CableFields read_cable_fields(const Value& node, size_t first, std::vector<CableState>& cables,
+                              const AmountTest& contains_something) {
+	CableFields fields;
+	for (const auto& [key, value] : node.entries()) {
+		if (key == "source") {
+			fields.source = parse_patch_source(text(&value));
+			if (fields.source == PatchSource::Aftertouch) {
+				fields.polarity = Polarity::Unipolar;
 			}
 		}
-		const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
-		// A route a clip lost while cables still control its depth (#5425's absent="1") makes no cable of its own
-		const bool held = absent || (amount != nullptr && (layered || contains_something(*amount)));
-		const bool keep = source != PatchSource::None && destination.has_value() && held
-		                  && (source != PatchSource::X || *destination != param::kPitch)
-		                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
-			                     return kept.source == source && kept.destination == *destination;
-		                     });
-		if (!keep) {
-			cables.resize(first);
-			continue;
+		else if (key == "destination") {
+			fields.destination = destination_of(text(&value));
 		}
-		const plugin::ParamId cable_depth = cable_depth_id(source, *destination).value_or(plugin::ParamId{});
-		for (auto it = earlier; it != cables.end(); ++it) {
-			it->destination = cable_depth;
+		else if (key == "amount" || key == kLayeredAmount) {
+			fields.amount = &value;
+			fields.layered = key == kLayeredAmount;
 		}
-		if (!absent) {
-			cables.push_back({.source = source, .destination = *destination, .polarity = polarity, .amount = amount});
+		else if (key == "absent") {
+			fields.absent = text(&value) == "1";
+		}
+		else if (key == "polarity") {
+			fields.polarity = parse_polarity(text(&value));
+		}
+		else if (key == "depthControlledBy") {
+			// A route a clip lost (absent) takes no slot, so its controllers may fill the set
+			const bool lost = std::ranges::any_of(node.entries(), [](const auto& field) {
+				return field.first == "absent" && text(&field.second) == "1";
+			});
+			decode_depth_controllers(value, first, lost ? kMaxCables : kMaxCables - 1, cables, contains_something);
 		}
 	}
-	return cables;
+	return fields;
+}
+
+/// @brief Append the `patchCable` entry @p node to @p cables: the cables controlling its depth, then the cable, or
+/// none of them when the cable is not kept.
+void decode_cable_entry(const Value& node, std::vector<CableState>& cables, const AmountTest& contains_something) {
+	const size_t first = cables.size();
+	const CableFields f = read_cable_fields(node, first, cables, contains_something);
+	const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
+	// A route a clip lost while cables still control its depth (#5425's absent="1") makes no cable of its own
+	const bool held = f.absent || (f.amount != nullptr && (f.layered || contains_something(*f.amount)));
+	const bool keep = f.source != PatchSource::None && f.destination.has_value() && held
+	                  && (f.source != PatchSource::X || *f.destination != param::kPitch)
+	                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
+		                     return kept.source == f.source && kept.destination == *f.destination;
+	                     });
+	if (!keep) {
+		cables.resize(first);
+		return;
+	}
+	const plugin::ParamId cable_depth = cable_depth_id(f.source, *f.destination).value_or(plugin::ParamId{});
+	for (auto it = earlier; it != cables.end(); ++it) {
+		it->destination = cable_depth;
+	}
+	if (!f.absent) {
+		cables.push_back(
+		    {.source = f.source, .destination = *f.destination, .polarity = f.polarity, .amount = f.amount});
+	}
+}
+
+} // namespace
+
+DecodedCables decode_cable_set(const Value& patch_cables, const AmountTest& contains_something) {
+	DecodedCables decoded;
+	for (const serialization::NamedChild& entry : serialization::children(patch_cables)) {
+		const bool cable = entry.name == "patchCable" && entry.node->isMap();
+		if (decoded.cables.size() >= kMaxCables) {
+			// Full: a further cable is left out, and the load says so
+			decoded.over_limit = decoded.over_limit || cable;
+			continue;
+		}
+		if (cable) {
+			decode_cable_entry(*entry.node, decoded.cables, contains_something);
+		}
+	}
+	return decoded;
 }
 
 std::vector<EncodedCable> encode_cables(std::span<const CableState> records) {
