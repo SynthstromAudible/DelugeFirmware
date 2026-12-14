@@ -404,6 +404,10 @@ public:
 	/// @return A multiplier in [1.0, 3.0].
 	double calc_next_knob_speed(widgets::core::EncoderRole role, int8_t delta, uint32_t now_ms);
 
+	/// @brief Start encoder @p role's speed again from rest, as a centre hold does (main #5391's
+	///        `ContinuousEncoder::holdAtCenter`).
+	void reset_knob_acceleration(widgets::core::EncoderRole role);
+
 private:
 	/// @brief One board event waiting out the SD routine, with the clock it arrived at.
 	struct DeferredEvent {

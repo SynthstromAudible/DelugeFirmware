@@ -100,10 +100,11 @@ bool bipolar(const project::ParamAddress& address, const plugin::ParamInfo* info
 	return info != nullptr && info->flags.has(plugin::ParamFlag::Centred);
 }
 
-int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset) {
+int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset, bool shows_middle) {
 	const int32_t lower = std::min(kind == KnobKind::Cable ? -192 : -64, knob_pos);
 	const int32_t upper = kind == KnobKind::MidiCc ? 63 : 64;
-	return std::clamp(knob_pos + offset, lower, upper);
+	const int32_t target = std::clamp(knob_pos + offset, lower, upper);
+	return shows_middle ? stop_at_centre(knob_pos, target, centre_of(kind)) : target;
 }
 
 int32_t fold_cable(int32_t knob_pos) {

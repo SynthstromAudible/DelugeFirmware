@@ -169,4 +169,25 @@ describe value_scale_middle("automation column middle", ${
 });
 // clang-format on
 
-DELUGE_SPEC(value_scale_spec, value_scale_press, value_scale_rows, value_scale_velocity, value_scale_middle)
+describe value_scale_turn(
+    "automation gold-knob turn", $ {
+	    it(
+	        "clamps a param's lane to -64..its top and a cable's to -192, keeping a value already below", _ {
+		        expect(turned_knob(LaneShape::Unipolar, 64, false, 60, 10)).to_equal(64);
+		        expect(turned_knob(LaneShape::Unipolar, 63, false, 60, 10)).to_equal(63);
+		        expect(turned_knob(LaneShape::Unipolar, 64, false, -60, -10)).to_equal(-64);
+		        expect(turned_knob(LaneShape::CableDepth, 64, false, -190, -10)).to_equal(-192);
+		        expect(turned_knob(LaneShape::Unipolar, 64, false, -70, -2)).to_equal(-70);
+	        });
+	    it(
+	        "stops a turn across a lane's middle on it when the lane shows it, a cable's at -64 (main #5391)", _ {
+		        expect(turned_knob(LaneShape::Bipolar, 64, true, -2, 4)).to_equal(0);
+		        expect(turned_knob(LaneShape::Bipolar, 64, true, 2, -4)).to_equal(0);
+		        expect(turned_knob(LaneShape::Bipolar, 64, true, 0, 4)).to_equal(4);
+		        expect(turned_knob(LaneShape::Bipolar, 64, false, -2, 4)).to_equal(2);
+		        expect(turned_knob(LaneShape::CableDepth, 64, true, -66, 4)).to_equal(-64);
+	        });
+    });
+
+DELUGE_SPEC(value_scale_spec, value_scale_press, value_scale_rows, value_scale_velocity, value_scale_middle,
+            value_scale_turn)

@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/knob_holds.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -105,6 +106,7 @@ struct Ports {
 	const Waveforms* waveforms{nullptr};          ///< the waveforms the scenes draw, by address
 	TakeActions* take_actions{nullptr};           ///< an input take's lifecycle
 	Indicators* indicators{nullptr};              ///< the indicators a scene changes outside its frames
+	KnobHolds* knob_holds{nullptr};               ///< the gold knobs' encoders, as a centre holds them
 	ViewActions* view_actions{nullptr};           ///< the root view's actions
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros

@@ -47,8 +47,11 @@ public:
 	void value_written() override {}
 	void blink_indicator(int32_t knob, bool bipolar) override;
 	void stop_blink_indicator(int32_t knob) override;
-	void indicators_changed() override {}
-	void mode_changed() override {}
+	/// @brief Both indicators re-level, which ends a blink (`View::setKnobIndicatorLevels`; `indicator_leds`'
+	///        `actuallySetKnobIndicatorLevel` stops the blinking one); `ModKnobs::leds` declares the levels.
+	void indicators_changed() override { blink_.fill(false); }
+	/// @brief As `indicators_changed`: a mode change re-levels both indicators, ending a blink.
+	void mode_changed() override { blink_.fill(false); }
 	void vu_sidebar_changed() override {}
 	/// @brief Repaint every pad of the shell's, and the root view's under the menu (which the legacy UI draws) when
 	///        it is a timeline view.

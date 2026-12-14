@@ -16,6 +16,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/view.h"
@@ -28,6 +29,7 @@
 #include "model/control_write.h"
 #include "model/drum/drum.h"
 #include "model/fx/effects_owner.h"
+#include "model/fx/song_stutter.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -160,6 +162,17 @@ bool automated(const bridge::LaneTarget& lane) {
 /// @p lane's knob position at @p pos: its value there through the param's knob mapping.
 int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
 	return params::knob_pos_for(lane.kind, lane.param_id, players::valuePossiblyAtPos(lane, pos));
+}
+
+/// Whether @p lane's param shows its middle, so a gold turn across it stops there: the stutter rate's as its owner's
+/// stutter has it, every other param's as its table row says (as `View::potentiallyMakeItHarderToTurnKnob` asks).
+bool shows_middle(const bridge::LaneTarget& lane) {
+	if (params::detent_follows_stutter(lane.kind, lane.param_id)) {
+		const std::optional<model::EffectsOwner> fx = model::effects_owner_of(lane.owner);
+		return fx.has_value()
+		       && model::stutterRateIndicatesMiddle(fx->effects().stutter, isUIModeActive(UI_MODE_STUTTERING));
+	}
+	return params::indicates_middle(lane.kind, lane.param_id);
 }
 
 /// The sound @p owner's params are a sound's of: a synth, or a kit row's sound drum; null for any other owner.
@@ -303,6 +316,8 @@ public:
 		    // A MIDI CC's own lane stops a turn at 127; its pitch bend, Y and aftertouch are expression lanes.
 		    .knob_max = lane_address(address).space == ParamSpace::MIDI_CC ? 63 : 64,
 		    .held = lane.has_value(),
+		    // A cable its sound does not hold yet is still a cable: it shows its middle.
+		    .shows_middle = lane ? shows_middle(*lane) : bind::is_cable(param),
 		};
 		const Columns columns = Columns::over(window);
 		for (size_t x = 0; x < bind::kLaneColumns; ++x) {

@@ -145,11 +145,26 @@ public:
 	/// (`origin/main:src/deluge/hid/encoder_input.cpp`).
 	/// @param action Called with each actioned turn's accelerated offset.
 	/// @return Whether any run was queued.
+	/// @brief Hold the knob at a centred param's middle: the next turn spends its first physical edge leaving it, and
+	///        starts the speed again (main #5391's `ContinuousEncoder::holdAtCenter`).
+	void holdAtCenter() {
+		hold_at_center_ = true;
+		acceleration_.reset();
+	}
+
+	/// @brief Let the knob go from a centre it was held at: the next turn spends nothing.
+	void clearCenterHold() { hold_at_center_ = false; }
+
 	bool actionTurns(std::invocable<int8_t> auto&& action) {
 		const size_t count = count_;
 		count_ = 0;
 		for (size_t i = 0; i < count; i++) {
-			const Run run = runs_[i];
+			Run run = runs_[i];
+			if (run.edges != 0 && hold_at_center_) {
+				// Leaving a centre the knob was held at spends one physical edge, before acceleration
+				run.edges = static_cast<int8_t>(run.edges + (run.edges > 0 ? -1 : 1));
+				hold_at_center_ = false;
+			}
 			if (run.edges == 0) {
 				continue; // a fold that added up to nothing: `main` acts only `if (offset != 0)`
 			}
@@ -169,6 +184,7 @@ private:
 	std::array<Run, kMaxRuns> runs_{};
 	size_t count_ = 0;
 	EncoderAcceleration acceleration_;
+	bool hold_at_center_ = false;
 };
 
 // ── Named encoder globals ─────────────────────────────────────────────────

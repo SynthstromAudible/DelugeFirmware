@@ -60,9 +60,22 @@ enum class KnobKind : uint8_t { Param, Cable, MidiCc };
 /// @brief Whether the param at @p address is centred on zero: a bipolar row, a cable's depth, or pitch bend.
 [[nodiscard]] bool bipolar(const project::ParamAddress& address, const plugin::ParamInfo* info);
 
+/// @brief The knob position of a @p kind knob's centre: a cable's at -64, where its depth is 0; every other at 0.
+[[nodiscard]] constexpr int32_t centre_of(KnobKind kind) {
+	return kind == KnobKind::Cable ? -64 : 0;
+}
+
+/// @brief @p target, or @p centre when a turn from @p previous to @p target crosses or reaches it: an accelerated turn
+///        lands on a centred param's middle on the way across (main #5391's `ContinuousEncoder::stopAtCenter`).
+[[nodiscard]] constexpr int32_t stop_at_centre(int32_t previous, int32_t target, int32_t centre) {
+	const bool crosses = (previous < centre && target > centre) || (previous > centre && target < centre);
+	return crosses ? centre : target;
+}
+
 /// @brief The knob position after a turn of @p offset from @p knob_pos: clamped below at -64 (a cable's at -192),
-///        or wherever it already is lower, and above at 64 (a MIDI CC's at 63).
-[[nodiscard]] int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset);
+///        or wherever it already is lower, and above at 64 (a MIDI CC's at 63); stopped on the centre on the way
+///        across when the knob @p shows_middle (`indicates_middle`).
+[[nodiscard]] int32_t turn(KnobKind kind, int32_t knob_pos, int32_t offset, bool shows_middle = false);
 
 /// @brief A cable's knob position (-192..64) folded onto its indicator, centred on 64 and reaching it only at 0.
 [[nodiscard]] int32_t fold_cable(int32_t knob_pos);

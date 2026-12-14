@@ -237,6 +237,47 @@ struct ContinuousEncoderTimedRunsTest {
 		expect(actioned()).to_equal(2);
 	}
 
+	// A hold at a centre spends the next physical edge leaving it, before acceleration (main #5391's
+	// `CenterHoldConsumesOnePhysicalEdge`): a lone edge is no turn, the edge after it turns; three edges at once turn
+	// two; a hold cleared spends nothing.
+	void aCentreHoldSpendsOneEdge(auto& self) {
+		for (const int8_t direction : {int8_t{-1}, int8_t{1}}) {
+			deluge::hid::encoders::ContinuousEncoder knob;
+			const auto turned = [&] {
+				int32_t sum = 0;
+				knob.actionTurns([&](int8_t offset) { sum += offset; });
+				return sum;
+			};
+			knob.holdAtCenter();
+			expect(turned()).to_equal(0);
+			knob.applyEdges(direction, 1.0);
+			expect(turned()).to_equal(0);
+			knob.applyEdges(direction, 2.0);
+			expect(turned()).to_equal(int32_t{direction});
+
+			knob.holdAtCenter();
+			knob.applyEdges(static_cast<int8_t>(3 * direction), 3.0);
+			expect(turned()).to_equal(2 * direction);
+
+			knob.holdAtCenter();
+			knob.clearCenterHold();
+			knob.applyEdges(direction, 4.0);
+			expect(turned()).to_equal(int32_t{direction});
+		}
+	}
+
+	// The hold starts the speed again: the edge after the one it spends turns at 1x, however fast the turn came.
+	void aCentreHoldDropsAFastTurnsSpeed(auto& self) {
+		for (int32_t i = 0; i < 6; i++) {
+			encoder.applyEdges(1, 1.0 + 0.003 * i);
+		}
+		(void)actioned();
+		encoder.holdAtCenter();
+		encoder.applyEdges(1, 1.018);
+		encoder.applyEdges(1, 1.019);
+		expect(actioned()).to_equal(1);
+	}
+
 	// One detent from rest is two edges about 5 ms apart: the first at 1x, the second at 1.4x, truncated, so the knob
 	// moves two steps (main #5391; it moved four at the old 3x tuning, against main's two).
 	void oneDetentFromRestMovesTwoSteps(auto& self) {
@@ -325,6 +366,10 @@ describe continuous_encoder_timed_runs_group("continuous encoder timed runs", ${
 	it("a fold that adds up to nothing is no turn", _ { ContinuousEncoderTimedRunsTest{}.aFoldThatAddsUpToNothingIsNoTurn(self); });
 
 	it("one detent from rest moves two steps", _ { ContinuousEncoderTimedRunsTest{}.oneDetentFromRestMovesTwoSteps(self); });
+
+	it("a centre hold spends one edge", _ { ContinuousEncoderTimedRunsTest{}.aCentreHoldSpendsOneEdge(self); });
+
+	it("a centre hold drops a fast turn's speed", _ { ContinuousEncoderTimedRunsTest{}.aCentreHoldDropsAFastTurnsSpeed(self); });
 });
 
 describe split_into_turns_group("split into turns", ${

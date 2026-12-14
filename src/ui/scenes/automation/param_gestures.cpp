@@ -45,10 +45,6 @@ using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
 
-/// @brief The lowest knob position a gold turn reaches: a cable's depth swings to -192.
-constexpr int32_t kKnobMin = -64;
-constexpr int32_t kCableKnobMin = -192;
-
 Result handled() {
 	Result r;
 	r.handled = true;
@@ -67,13 +63,6 @@ Result& with_popup(Result& r, l10n::String id) {
 	                                        .surface = shell::SurfaceRole::Main,
 	                                        .popup_string = static_cast<uint16_t>(id)});
 	return r;
-}
-
-/// @brief The knob position a gold turn of @p offset leaves @p knob at: a lane's floor is its own value when that
-///        lies below the knob's range.
-constexpr int32_t turned_knob(const bind::LaneFacts& lane, int32_t knob, int32_t offset) {
-	const int32_t floor = std::min(lane.shape == LaneShape::CableDepth ? kCableKnobMin : kKnobMin, knob);
-	return std::clamp(knob + offset, floor, lane.knob_max);
 }
 
 /// @brief The held press on pad (@p x, @p y); none when that pad holds none.
@@ -515,7 +504,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		// No pad held: as a gold knob turns it, from the value it edits (#5425). A turn past the range's end writes
 		// nothing, keeping what lies past it.
 		if (const std::optional<int32_t> knob = f->control_knob(address)) {
-			const int32_t turned = turned_knob(*lane, *knob, offset);
+			const int32_t turned = turned_knob(lane->shape, lane->knob_max, lane->shows_middle, *knob, offset);
 			if (turned == *knob) {
 				return handled();
 			}
@@ -551,7 +540,8 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	if (start >= length) {
 		return repainted();
 	}
-	const int32_t knob = turned_knob(*lane, f->knob_at(address, start).value_or(0), offset);
+	const int32_t knob =
+	    turned_knob(lane->shape, lane->knob_max, lane->shows_middle, f->knob_at(address, start).value_or(0), offset);
 	edits->write_region(address, {.pos = start, .length = range != nullptr ? kNodeWidth : column_width(x, length)},
 	                    knob, Interpolation::step());
 	if (range == nullptr) {

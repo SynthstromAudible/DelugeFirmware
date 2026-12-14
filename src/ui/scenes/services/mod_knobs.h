@@ -77,6 +77,7 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -310,6 +311,9 @@ private:
 	/// @brief `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param that
 	///        shows its middle; stop the blink otherwise.
 	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn, KnobPresentation& out);
+	/// @brief Let both knobs go from any centre they are held at, here and on the board's encoders
+	///        (`View::clearModEncoderCenterHolds`).
+	void release_centres();
 	/// @brief Declare both knob indicator columns -- `View::setKnobIndicatorLevels`.
 	void declare_indicators(deluge::ui::widgets::core::LedFrame& frame);
 	/// @brief Is knob @p which_encoder inside its blink's flash? At most one knob blinks at a time.
@@ -351,6 +355,9 @@ private:
 	std::function<void()> focus_changed_;
 	/// A MIDI track's knob (@ref selecting_knob_) is choosing its CC, which the next mod button ends.
 	bool selecting_cc_ = false;
+	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a
+	/// lowered turn's encoder holds it; `bind::KnobHolds`).
+	std::array<bool, KnobPresentation::kKnobCount> centre_holds_{};
 	int32_t selecting_knob_ = 0;
 	/// The last clock `tick()` or `handle()` saw.
 	uint32_t now_ms_ = 0;

@@ -690,6 +690,12 @@ double InputLowering::calc_next_knob_speed(widgets::core::EncoderRole role, int8
 	                                     ui::widgets::core::kGoldEncoderAcceleration);
 }
 
+void InputLowering::reset_knob_acceleration(widgets::core::EncoderRole role) {
+	if (const auto r = static_cast<size_t>(role); r < kEncoderCount) {
+		knob_acceleration_[r].reset();
+	}
+}
+
 // -- UiContext's lowering-backed queries (declared in scene.h) --------------------------------
 
 bool UiContext::press_used_up(ButtonId b) const {
