@@ -45,7 +45,6 @@ allow = [
   '^deluge::gui::',
   '^\(anonymous namespace\)::EmptyStackUI$',
   '^(UI|RootUI|QwertyUI|Browser|SlotBrowser)$',
-  '^(TimelineView|ClipNavigationTimelineView|ClipView|InstrumentClipView|AudioClipView|ArrangerView|SessionView|PerformanceView|AutomationView)$',
   '^(Load|LoadInstrumentPreset|LoadMidiDeviceDefinition|LoadPattern|LoadSong)UI$',
   '^(Save|SaveInstrumentPreset|SaveKitRow|SaveMidiDeviceDefinition|SavePattern|SaveSong)UI$',
   '^(Rename|RenameOutput)UI$',
