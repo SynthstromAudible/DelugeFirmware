@@ -200,7 +200,8 @@ constexpr const char* kShellStallSample = "SAMPLES/SCSLCF.WAV";
 /// The kit leg's one-drum kit preset, which the new-kit-track gesture loads.
 constexpr const char* kKitPresetPath = "KITS/SCKIT.XML";
 /// The slicer scene's legs' one-drum kits, one each: every slice leaves its kit with the drums it made.
-constexpr const char* kShellKitPresetPaths[] = {"KITS/SCSKA.XML", "KITS/SCSKB.XML", "KITS/SCSKC.XML", "KITS/SCSKD.XML"};
+constexpr const char* kShellKitPresetPaths[] = {"KITS/SCSKA.XML", "KITS/SCSKB.XML", "KITS/SCSKC.XML", "KITS/SCSKD.XML",
+                                                "KITS/SCSKE.XML"};
 constexpr const char* kKitDrumName = "SCD1";
 
 /// The randomizer legs' kit preset, the third the new-kit-track gesture picks up, and the folder its drums name. The
@@ -332,6 +333,9 @@ enum class Leg : uint8_t {
 	// mode on a first drum that holds no file. Its held open is ShellSliceFail, with the other loader-hold legs.
 	ShellSlice,
 	ShellSliceManual,
+	// A region slice of a first drum whose oscillator 1 is a wavetable: the slicer makes it a sample oscillator before
+	// it claims the file (main #5452).
+	ShellSliceWavetable,
 	ShellSliceBack,
 	RandomizeOne,
 	RandomizeAll,
@@ -406,8 +410,8 @@ constexpr uint8_t kNextSongNote = 0x31;
 LearnedMIDI g_nextCommandBefore{};
 
 bool isShellSlice() {
-	return g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceManual || g_leg == Leg::ShellSliceBack
-	       || g_leg == Leg::ShellSliceFail;
+	return g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceManual || g_leg == Leg::ShellSliceWavetable
+	       || g_leg == Leg::ShellSliceBack || g_leg == Leg::ShellSliceFail;
 }
 
 size_t shellKitIndex() {
@@ -418,6 +422,8 @@ size_t shellKitIndex() {
 		return 2;
 	case Leg::ShellSliceFail:
 		return 3;
+	case Leg::ShellSliceWavetable:
+		return 4;
 	default:
 		return 0;
 	}
@@ -501,6 +507,8 @@ const char* legName(Leg leg) {
 		return "shell-slice";
 	case Leg::ShellSliceManual:
 		return "shell-slice-manual";
+	case Leg::ShellSliceWavetable:
+		return "shell-slice-wavetable";
 	case Leg::ShellSliceBack:
 		return "shell-slice-back";
 	case Leg::ShellSliceFail:
@@ -1208,6 +1216,7 @@ void prepareLeg() {
 		break;
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 	case Leg::ShellSliceFail:
 		buildFixture([] {
@@ -1267,6 +1276,7 @@ bool openLeg() {
 		return openBrowserOnKitDrum(legName(g_leg));
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 	case Leg::ShellSliceFail: {
 		// No browser: the slicer scene's host opens the slicer on the file itself, for the kit's first drum.
@@ -1394,6 +1404,7 @@ const char* legFile() {
 		return kClipSample;
 	case Leg::ShellSlice:
 	case Leg::ShellSliceManual:
+	case Leg::ShellSliceWavetable:
 	case Leg::ShellSliceBack:
 		return kSliceSample;
 	case Leg::ShellSliceFail:
@@ -1624,6 +1635,23 @@ void actShellSlice() {
 	}
 	if (g_leg == Leg::ShellSliceFail) {
 		deluge_audio_load_set_latency_ms(kStallHoldMs);
+	}
+	if (g_leg == Leg::ShellSliceWavetable) {
+		// The first drum's oscillator 1 a wavetable, as main's #5451 had it when the slice claimed its file.
+		SoundDrum* drum = kitDrum();
+		if (drum == nullptr) {
+			setupFailed(legName(g_leg), "the kit clip has no sound drum");
+			g_shellEnded = true;
+			return;
+		}
+		drum->killAllVoices();
+		deluge::edits::settingFor(*drum, deluge::edits::oscSettingPath(0, "type"),
+		                          deluge::serialization::Value::makeScalar("wavetable"));
+		if (drum->oscType(0) != OscType::Wavetable) {
+			setupFailed(legName(g_leg), "the first drum's oscillator 1 did not become a wavetable");
+			g_shellEnded = true;
+			return;
+		}
 	}
 	deluge::gui::ui::openShellSlice(legFile());
 	// The first slicer leg's open is a card load the host binds; the manual leg's finds that file in the preview
@@ -2341,6 +2369,10 @@ void checkLeg() {
 		break;
 	case Leg::ShellSliceManual:
 		checkManualSlice("SHELL-SLICE-MANUAL");
+		checkSampleRows(*static_cast<Kit*>(g_kitClip->output));
+		break;
+	case Leg::ShellSliceWavetable:
+		checkRegionSlice("SHELL-SLICE-WAVETABLE");
 		checkSampleRows(*static_cast<Kit*>(g_kitClip->output));
 		break;
 	case Leg::ShellSliceBack:

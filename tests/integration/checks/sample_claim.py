@@ -42,9 +42,10 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     SC-KIT     the kit drum claim: the file bound, the repeat mode, the drum's name and its side-chain send.
     SC-AUDIOCLIP
                the audio clip claim: the file bound, and the clip's loop length and attack.
-    SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL
+    SC-SHELL-SLICE, SC-SHELL-SLICE-MANUAL, SC-SHELL-SLICE-WAVETABLE
                the slicer opened on the file itself: a four-region slice, and a manual slice into three with the
-               points as they were at Select, each drum bound to the sliced sample with a NoteRow.
+               points as they were at Select, each drum bound to the sliced sample with a NoteRow; the wavetable leg
+               slices a first drum whose oscillator 1 is a wavetable.
     RD-ONE     the Drum Randomizer on one selected drum: it must end on a file from the folder its sample sat in,
                named after that file, with every other row untouched.
     RD-ALL     the same gesture with affect-entire held: every unmuted row that has notes must end on a file from
