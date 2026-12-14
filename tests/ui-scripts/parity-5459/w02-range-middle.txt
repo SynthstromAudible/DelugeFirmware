@@ -1,0 +1,30 @@
+# The automation view on a synth clip's LPF: a ramp drawn, pad selection on, a range of two pads selected, then a pad
+# between them pressed and held, and let go: what the screen shows of the pad held inside a selected range.
+# card: content/bare.img
+100    snapshot boot
+600    button Clip down
+620    button Clip up
+1520   snapshot overview
+1820   pad 8 7 down
+1860   pad 8 7 up
+2760   snapshot lpf_editor
+3000   pad 0 0 down
+3100   pad 15 7 down
+3200   pad 15 7 up
+3300   pad 0 0 up
+4300   snapshot ramp
+4500   button Shift down
+4550   pad 0 7 down
+4600   pad 0 7 up
+4650   button Shift up
+5650   snapshot pad_selection
+5900   pad 2 0 down
+6000   pad 9 0 down
+6100   pad 9 0 up
+6200   pad 2 0 up
+7200   snapshot range
+7500   pad 5 0 down
+7550   snapshot middle_pressed
+8600   snapshot middle_held
+8700   pad 5 0 up
+9700   snapshot middle_released

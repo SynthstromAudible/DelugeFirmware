@@ -1,0 +1,22 @@
+# The automation view on a synth clip, the cable shortcut (6,2: the first global LFO to pitch) and pads on its lane,
+# each held a second: what the screen shows of a held cable pad.
+# card: content/bare.img
+100    snapshot boot
+600    button Clip down
+620    button Clip up
+1520   snapshot overview
+1820   pad 6 2 down
+1860   pad 6 2 up
+2760   snapshot cable_editor
+3060   pad 0 0 down
+4060   snapshot held_0_0
+4100   pad 0 0 up
+5100   snapshot after_0_0
+5400   pad 4 5 down
+6400   snapshot held_4_5
+6440   pad 4 5 up
+7440   snapshot after_4_5
+7700   pad 7 2 down
+8700   snapshot held_7_2
+8740   pad 7 2 up
+9740   snapshot after_7_2

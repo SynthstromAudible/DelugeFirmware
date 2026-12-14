@@ -1,0 +1,18 @@
+# The automation view on a synth clip's LPF: RECORD tapped, stopped, then PLAY: does the view arm recording.
+# card: content/bare.img
+100    snapshot boot
+600    button Clip down
+620    button Clip up
+1520   snapshot overview
+1820   pad 8 7 down
+1860   pad 8 7 up
+2760   snapshot lpf_editor
+3000   button Record down
+3050   button Record up
+4000   snapshot record_tapped
+4200   button Play down
+4250   button Play up
+5250   snapshot playing
+5500   button Play down
+5550   button Play up
+6500   snapshot stopped
