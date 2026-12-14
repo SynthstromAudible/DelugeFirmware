@@ -21,7 +21,8 @@ impl<Id: Copy + Eq, const N: usize> HostSlots<Id, N> {
     }
 
     /// `id` attached: the lowest free slot takes it under a new generation. A device already in a slot keeps it; with
-    /// no slot free the device waits for a [`reconcile`](Self::reconcile) after one frees.
+    /// no slot free it is not given one until a [`reconcile`](Self::reconcile) finds it attached and a slot free, so
+    /// a caller sizes the slots for every device the host can hold.
     pub(crate) fn on_attached(&mut self, id: Id) {
         if self.slot_of(id).is_some() {
             return;

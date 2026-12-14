@@ -15,6 +15,9 @@ use super::host_slots::HostSlots;
 use super::hosted_midi::SLOTS;
 use crate::sys::DelugeMidiEndpoint;
 
+// A device that attaches finds a slot: the host holds at most MAX_MIDI_DEVICES at once.
+const _: () = assert!(SLOTS >= host::MAX_MIDI_DEVICES);
+
 static SLOTS_NOW: critical_section::Mutex<RefCell<HostSlots<DeviceId, SLOTS>>> =
     critical_section::Mutex::new(RefCell::new(HostSlots::new()));
 
