@@ -252,17 +252,18 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(shift()).to_equal(true, "shift");
 	});
 
-	it("rule: a note-off releases only the first of transpose, fill and shift that matches", _ {
+	it("rule: a note-off releases every momentary command it hits", _ {
 		World world;
 		Commands commands;
 		Differentiation differentiation{true};
-		Commands::learn(GlobalMIDICommand::TRANSPOSE, &deviceA(), kChannel, kNoNumber);
 		Commands::learn(GlobalMIDICommand::FILL, &deviceA(), kChannel, kNote);
+		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kChannel, kNote);
 		noteOn(deviceA(), kChannel, kNote);
 		expect(fill()).to_equal(true, "fill after the note-on");
-		expect(static_cast<bool>(world.song->hasBeenTransposed)).to_equal(true, "transposed by the note-on");
+		expect(shift()).to_equal(true, "shift after the note-on");
 		noteOff(deviceA(), kChannel, kNote);
-		expect(fill()).to_equal(true, "fill after the note-off: transpose took the release");
+		expect(fill()).to_equal(false, "fill after the note-off");
+		expect(shift()).to_equal(false, "shift after the note-off");
 	});
 
 	it("rule: transpose takes every note or CC number on its channel, and nothing after it sees the message", _ {

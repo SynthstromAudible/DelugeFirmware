@@ -99,16 +99,16 @@ describe midi_dispatch("the MIDI dispatcher", ${
 		    .to_equal(Calls{"learn", "command PLAY press"});
 	});
 
-	it("a note-off releases only the first of transpose, fill and shift", _ {
-		const Calls released{"command TRANSPOSE release"};
-		const std::vector<std::pair<Control, Target>> rows{{note, command(GlobalCommand::FILL)},
-		                                                  {note, command(GlobalCommand::TRANSPOSE)},
+	it("a note-off releases every momentary command it hits", _ {
+		const Calls released{"command TRANSPOSE release", "command FILL release", "command SHIFT release"};
+		const std::vector<std::pair<Control, Target>> rows{{note, command(GlobalCommand::TRANSPOSE)},
+		                                                  {note, command(GlobalCommand::FILL)},
 		                                                  {note, command(GlobalCommand::SHIFT)}};
 		expect(calls(plain(Message::note_off(kChannel, kNote, 64)), rows)).to_equal(released);
 		expect(calls(plain(Message::note_on(kChannel, kNote, 0)), rows)).to_equal(released, "a note-on at velocity 0");
 		expect(calls(plain(Message::note_off(kChannel, kNote, 64)),
 		             {{note, command(GlobalCommand::SHIFT)}, {note, command(GlobalCommand::FILL)}}))
-		    .to_equal(Calls{"command FILL release"}, "fill before shift");
+		    .to_equal(Calls{"command SHIFT release", "command FILL release"}, "in the order the lookup finds them");
 	});
 
 	it("a note-off hitting PLAY passes through to follow and the outputs", _ {

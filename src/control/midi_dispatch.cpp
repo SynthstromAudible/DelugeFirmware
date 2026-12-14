@@ -17,6 +17,7 @@
 
 #include "control/midi_dispatch.h"
 
+#include <algorithm>
 #include <array>
 
 namespace deluge::control {
@@ -32,7 +33,7 @@ constexpr uint8_t kFirstChannelModeCc = 120;
 /// The number a note-off for all notes carries.
 constexpr int32_t kAllNotes = -32768;
 
-/// The momentary commands, in the order a release looks for the one it lets go.
+/// The commands a release lets go of: the momentary ones.
 constexpr std::array kMomentary{GlobalCommand::TRANSPOSE, GlobalCommand::FILL, GlobalCommand::SHIFT};
 
 /// @p arrival's control of @p kind numbered @p number.
@@ -56,17 +57,15 @@ bool press(const Control& control, const Lookup& lookup, Receivers& receivers) {
 	return hit_any;
 }
 
-/// Let go what @p control hits: the first momentary command it hits, and every mapping (as each is found).
+/// Let go everything @p control hits, in the order the lookup finds it: every momentary command and every mapping.
 /// @return Whether a momentary command or a mapping took the release.
 bool release(const Control& control, const Lookup& lookup, Receivers& receivers) {
 	bool claimed = false;
-	std::array<bool, kMomentary.size()> momentary{};
 	lookup.visit(control, [&](const Target& target) {
 		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target)) {
-			for (size_t i = 0; i < kMomentary.size(); i++) {
-				if (command->command == kMomentary[i]) {
-					momentary[i] = true;
-				}
+			if (std::ranges::contains(kMomentary, command->command)) {
+				claimed = true;
+				receivers.command(command->command, Edge::Release, control);
 			}
 		}
 		else {
@@ -74,12 +73,6 @@ bool release(const Control& control, const Lookup& lookup, Receivers& receivers)
 			receivers.mapping(target, Edge::Release);
 		}
 	});
-	for (size_t i = 0; i < kMomentary.size(); i++) {
-		if (momentary[i]) {
-			receivers.command(kMomentary[i], Edge::Release, control);
-			return true;
-		}
-	}
 	return claimed;
 }
 
