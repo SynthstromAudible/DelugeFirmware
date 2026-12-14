@@ -60,8 +60,8 @@ public:
 
 	/// @brief Set the drum's name; the single write funnel for it.
 	///
-	/// Writes the authoritative `DocDrum::name`.
-	/// @pre The drum is bound to its DocDrum (adopt precedes tag reads at load; runtime drums bind on addDrum).
+	/// Writes the authoritative `DocDrum::name`. A drum not yet bound (a synth preset read into a kit row, before the
+	/// song adopts it) holds the name itself, and its record takes it at adoption (take_unbound_name).
 	/// @note Overloads mirror the call-site argument shapes: string literals / `.c_str()` (const char*),
 	///       `std::string_view` (rename UI), and `std::string` rvalues (move-preserving). Bodies live in drum.cpp so
 	///       they see the complete DocDrum type without pulling the doc header into this header.
@@ -76,10 +76,12 @@ public:
 	///
 	/// Returns a reference into stable DocDrum storage; callers that need a stable pointer/view
 	/// (SoundDrum::getName const char*, RenameDrumUI string_view) rely on this. Body lives in drum.cpp for the
-	/// complete DocDrum type.
-	/// @pre The drum is bound to its DocDrum.
+	/// complete DocDrum type. A drum not yet bound reads the name it holds (see setName), a reference that adoption
+	/// empties: hold it no longer than that.
 	/// @return The drum's name.
 	[[nodiscard]] const std::string& name() const;
+	/// @brief Hands the name this drum held while unbound to its just-bound record, unless the record has one.
+	void take_unbound_name();
 
 	const DrumType type;
 	bool noteRowAssignedTemp{};
@@ -155,6 +157,8 @@ public:
 	/// Bound via Song::adoptDrum once the drum has an id. Not carried across any drum copy path (drums aren't
 	/// value-copied).
 	deluge::project::DocDrum* docDrum_{nullptr};
+	/// The name a drum not yet bound holds (see setName); empty once its record has taken it.
+	std::string unbound_name_;
 	void bindDocDrum(deluge::project::DocDrum* d) { docDrum_ = d; }
 
 	void recordNoteOnEarly(int32_t velocity, bool noteTailsAllowed);

@@ -56,26 +56,27 @@ Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
 	memset(lastExpressionInputsReceived, 0, sizeof(lastExpressionInputsReceived));
 }
 
-// The single write funnel for the drum name — writes the authoritative `DocDrum::name`. The drum is always bound
-// before any name write (Kit::readDrumFromFile adopts before reading tags; runtime drums bind on addDrum).
+// The single write funnel for the drum name: the authoritative `DocDrum::name`, or, for a drum not yet bound (a synth
+// preset read into a kit row before the song adopts it), the name it holds until Song::adoptDrum binds it.
 void Drum::setName(const char* newName) {
-	docDrum_->name = newName;
+	(docDrum_ != nullptr ? docDrum_->name : unbound_name_) = newName;
 }
 void Drum::setName(std::string_view newName) {
-	docDrum_->name.assign(newName);
+	(docDrum_ != nullptr ? docDrum_->name : unbound_name_).assign(newName);
 }
 void Drum::setName(std::string&& newName) {
-	docDrum_->name = std::move(newName);
+	(docDrum_ != nullptr ? docDrum_->name : unbound_name_) = std::move(newName);
 }
 
-// Reads the drum name from the authoritative DOM record. The drum is bound before any read (adopt precedes tag reads
-// at load; runtime drums bind on addDrum) — the ALPHA guard makes any stray unbound read fail loudly rather than
-// deref null.
 const std::string& Drum::name() const {
-	if (ALPHA_OR_BETA_VERSION && docDrum_ == nullptr) {
-		FREEZE_WITH_ERROR("Dr3N");
+	return docDrum_ != nullptr ? docDrum_->name : unbound_name_;
+}
+
+void Drum::take_unbound_name() {
+	if (docDrum_ != nullptr && docDrum_->name.empty() && !unbound_name_.empty()) {
+		docDrum_->name = std::move(unbound_name_);
 	}
-	return docDrum_->name;
+	unbound_name_.clear();
 }
 
 void Drum::writeDrumTagsToFile(Serializer& writer, bool savingSong) {
@@ -108,7 +109,7 @@ bool Drum::readDrumTagFromFile(Deserializer& reader, char const* tagName) {
 	if (!strcmp(tagName, "name")) {
 		std::string name;
 		reader.readTagOrAttributeValueString(name);
-		setName(std::move(name)); // funnel the load write straight into the bound DocDrum (adoptDrum ran first)
+		setName(std::move(name)); // the bound DocDrum's, or held until the drum is adopted
 		reader.exitTag("name");
 	}
 	else if (!strcmp(tagName, "midiMuteCommand")) {

@@ -19,7 +19,8 @@
 // that cannot be read fails to load with an error, leaving nothing behind (the instrument it began is deleted whole).
 //
 // Gate preset-parse:
-//     a JSON synth preset reads into a kit row as an XML one does; a synth or kit preset that cannot be read (XML or
+//     a JSON synth preset reads into a kit row as an XML one does; a named synth preset read into a kit row keeps its
+//     name until the song adopts the drum, whose record takes it; a synth or kit preset that cannot be read (XML or
 //     JSON) fails to load with an error and deletes the instrument it began, whole -- freeing it from its allocation's
 //     start, not from an interior base; a synth preset or kit row whose build runs out of memory fails with
 //     INSUFFICIENT_RAM, no throw escaping, as does a kit preset whose read does (main #4996)
@@ -32,6 +33,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/doc_drum.h"
 #include "scenarios/drivers/driver.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
@@ -193,6 +195,28 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(error == Error::NONE && drum != nullptr, "a JSON synth preset reads into a kit row");
 		check(drum != nullptr && deluge::bridge::held_params(drum, nullptr) != nullptr,
 		      "a JSON synth preset read into a kit row has its params");
+	}
+	{
+		// A synth preset carries its name, and a kit row reads it before any song record holds the drum: the drum
+		// keeps the name until it is adopted, and its record takes it then.
+		constexpr std::string_view kNamedSynth =
+		    R"(<?xml version="1.0" encoding="UTF-8"?><sound name="BASS" mode="subtractive">)"
+		    R"(<defaultParams volume="0x40000000"/></sound>)";
+		deluge::storage::TreeDocument document;
+		check(document.open(std::span{reinterpret_cast<const uint8_t*>(kNamedSynth.data()), kNamedSynth.size()}, false,
+		                    "sound", "synth")
+		          == Error::NONE,
+		      "a named synth preset opens for a kit row");
+		SoundDrum* drum = nullptr;
+		const Error error = StorageManager::parseSynthDrumDocument(document, currentSong, nullptr, &drum);
+		document.release();
+		check(error == Error::NONE && drum != nullptr, "a named synth preset reads into a kit row");
+		if (drum != nullptr) {
+			check(drum->name() == "BASS", "a kit row read from a named preset keeps its name before it is adopted");
+			currentSong->adoptDrum(drum);
+			check(drum->docDrum_ != nullptr && drum->docDrum_->name == "BASS",
+			      "a kit row read from a named preset gives its name to its record");
+		}
 	}
 	{
 		// An unstamped synth with its filter open and half resonance: no old-file rule changes it (the upgrader
