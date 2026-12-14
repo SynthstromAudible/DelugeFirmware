@@ -882,6 +882,44 @@ across the main pads, and its status and audition pads beside them.
   `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
   D262 are its differences from `main`, proposed to Kate.
 
+### The instrument clip view (`instrument_clip/`)
+
+`InstrumentClipScene` is the instrument clip view, kind `FirstApp + 18`, rooted by `gui/views/instrument_clip_root.h`
+(`instrumentClipView`, a `ShellRootView`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
+row's mute and audition pads in the sidebar.
+
+* **The rows are facts.** `bind::ClipRowFacts` (`bind/ports/clip_rows.h`) answers a clip's rows by address: the pad
+  rows at a row scroll, each row's cells over the scene's window (`clip_row_cells`, `row_cells`), the rows just off
+  the screen (`off_screen_rows`), their colours and their sidebar pads. The model draws nothing. A change raises a
+  `Dirty` flag (`ClipContent`, `NoteRows`, `RowColours`, `ClipNavigation`), and the scene reads the facts again.
+* **The writes are ports.** Notes, rows and kit rows go through the hosts on P5's Edits: `NoteEdits`, `NoteRowEdits`,
+  `NoteWrites`, `ClipCommands`, `ClipEdits`, `NoteClipboard`, `DrumCreator`. Auditions go through
+  `services::Auditions` with `bind::AuditionVoices`, which sounds and records by address. The held notes and rows
+  are the shared `NoteEditSession`'s, so the automation view's note editor and the menu's editors see the same holds.
+* **The files:**
+  - `instrument_clip/rows.cpp`: the mute and audition pads.
+  - `edit_pads.cpp`: the edit pads.
+  - `kit_rows.cpp`: the kit rows' drag, flip and drum creator.
+  - `navigation.cpp`: scroll, zoom, transposes, colour, quantize, clipboard, double and triplets.
+  - `scale.cpp`: SCALE and the row collapse.
+  - `note_editors.cpp`: the menu's note and note-row editors.
+  - `clip_buttons.cpp`: the mode switches.
+  - `instrument_clip/present.cpp` and `instrument_clip/present_oled.cpp`: drawing.
+  - `instrument_clip_state.h`: the state the scene keeps between ticks.
+* **The tempo encoder's quantize** is `services::QuantizeGesture` (`services/quantize_gesture.h`), shared with the
+  automation view's note editor.
+* **The model never names a root view.** Five inversions made that true before the scene was written:
+  - the square edges went into `NoteRow`;
+  - audition holds went into `live_note`;
+  - a MIDI drum selection is posted to the drain;
+  - row colours and the MIDI-transpose scale exit became facts;
+  - the tempo encoder goes through the UI.
+
+  A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
+* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`).
+  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are D290
+  and QI20-QI24 in `tests/ui-scripts/parity/DIFFERENCES.md`.
+
 ### The automation view (`automation/`)
 
 `AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `gui/views/automation_root.h`. It edits one
