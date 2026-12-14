@@ -180,6 +180,10 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 		r.handled = true;
 		return r;
 	}
+	if (event.button == ButtonId::SyncScaling && sync_scaling_fill(event.on, ctx)) {
+		r.handled = true;
+		return r;
+	}
 	if (event.button == ButtonId::Triplets) {
 		if (event.on) {
 			triplets_button();

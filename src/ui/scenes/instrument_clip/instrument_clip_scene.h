@@ -398,6 +398,11 @@ private:
 	[[nodiscard]] bool quantize_feature() const;
 	bool tempo_turn(int8_t offset, const shell::UiContext& ctx);
 	bool tempo_button();
+	/// @brief SYNC_SCALING under the Fill setting (`main`'s `View::buttonAction` arm, which names the clip view): a
+	///        press with notes held steps their fill, over an audition alone its row's. Anything else, the menu's note
+	///        editors and every release included, is the fill mode's, which the global controls toggle.
+	/// @return Whether the press was the notes' or the row's.
+	bool sync_scaling_fill(bool on, const shell::UiContext& ctx);
 	/// @brief An audition let go while quantize runs: the host ends it once none is held.
 	void quantize_released(project::ClipAddress clip);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.

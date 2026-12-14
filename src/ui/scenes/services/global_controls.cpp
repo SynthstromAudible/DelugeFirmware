@@ -247,14 +247,9 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	        bind::port_of(ports_, &bind::Ports::device),
 	        project::device_path::feature(project::Feature::SYNC_SCALING_ACTION))
 	    == project::SyncScalingAction::FILL) {
-		// `View::buttonAction` (`gui/views/view.cpp`) (the note editor / note-row editor test) needs no port here: in a
-		// note mode the press never gets here -- `forwardNoteButton` takes it (`gui/ui/shell_host_ui.cpp`) and
-		// gives it to the mode's handler (`gui/ui/shell_note_mode.cpp`), which reaches that test. The fill adjustments
-		// (`View::buttonAction` in `gui/views/view.cpp`) name `instrumentClipView`, whose scene is unported.
-		//
-		// @warning **Not ported.** In this port the arm always takes legacy's "otherwise" branch,
-		//          so SYNC_SCALING under the Fill setting toggles fill mode even in the two cases
-		//          legacy redirects it to a note-fill adjustment.
+		// `main`'s arm first steps a held note's or an auditioned row's fill, which name the clip view: the
+		// instrument clip scene takes those presses (`InstrumentClipScene::sync_scaling_fill`), so what reaches here
+		// is the fill mode's, the menu's note editors included.
 		if (bind::TransportActions* a = actions(); a != nullptr) {
 			a->fill(on);
 		}

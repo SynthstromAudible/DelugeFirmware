@@ -26,6 +26,8 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
+#include "project/features.h"
+#include "project/note_params.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/instrument_clip/words.h"
@@ -369,6 +371,28 @@ bool InstrumentClipScene::tempo_button() {
 	}
 	base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_HUMANIZE_OR_QUANTIZE_ALL));
 	return true;
+}
+
+bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
+	const services::NoteEditSession* s = session();
+	if (!on || s == nullptr || ports_ == nullptr || ports_->note_edits == nullptr
+	    || s->owner() == services::NoteSurface::MENU_NOTE || s->owner() == services::NoteSurface::MENU_NOTE_ROW
+	    || bind::read_device<project::SyncScalingAction>(
+	           ports_->device, project::device_path::feature(project::Feature::SYNC_SCALING_ACTION))
+	           != project::SyncScalingAction::FILL) {
+		return false;
+	}
+	if (s->count() != 0) {
+		const auto held = s->note_targets();
+		ports_->note_edits->change_notes(std::span{held.begin(), held.end()},
+		                                 {.param = project::NoteParam::FILL, .offset = 1});
+		return true;
+	}
+	if (const std::optional<project::RowAddress> row = auditioning_only(ctx) ? auditioned_row() : std::nullopt) {
+		ports_->note_edits->change_row(*row, {.param = project::RowParam::FILL, .offset = 1});
+		return true;
+	}
+	return false;
 }
 
 void InstrumentClipScene::quantize_released(project::ClipAddress clip) {

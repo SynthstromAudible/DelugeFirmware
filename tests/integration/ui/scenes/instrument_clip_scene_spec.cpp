@@ -10,6 +10,7 @@
 #include "support/popup_capture.h"
 
 #include "project/device_settings.h"
+#include "project/features.h"
 
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -503,6 +504,41 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		shift_turn(menu, 1000);
 		expect(menu.row_edits.calls).to_equal(std::vector<std::string>{"scroll_rows 0 +1"});
 		expect(menu.clip_edits.calls).to_equal(std::vector<std::string>{});
+	});
+
+	it("steps a held note's or an auditioned row's fill with SYNC_SCALING under the Fill setting", _ {
+		const auto fill_setting = [](bind::test::FakeDeviceSettings& device, deluge::project::SyncScalingAction action) {
+			device.values.insert_or_assign(
+			    std::string{deluge::project::device_path::feature(deluge::project::Feature::SYNC_SCALING_ACTION)},
+			    deluge::serialization::Value::makeNumber(static_cast<int32_t>(action)));
+		};
+		const auto fill_steps = [](const EditFixture& f) {
+			return std::ranges::count_if(f.edits.calls, [](const std::string& c) {
+				return c.starts_with("change_notes FILL") || c.starts_with("change_row FILL");
+			});
+		};
+		bind::test::FakeDeviceSettings device;
+		fill_setting(device, deluge::project::SyncScalingAction::FILL);
+		EditFixture notes;
+		notes.ports.device = &device;
+		notes.hold_note(3, 1000);
+		expect(notes.button(ButtonId::SyncScaling, true, 1010)).to_equal(true);
+		expect(notes.button(ButtonId::SyncScaling, false, 1020)).to_equal(false); // the release is the fill mode's
+		expect(fill_steps(notes)).to_equal(std::ptrdiff_t{1});
+		EditFixture row;
+		row.ports.device = &device;
+		row.audition_row0(1000);
+		expect(row.button(ButtonId::SyncScaling, true, 1010)).to_equal(true);
+		expect(fill_steps(row)).to_equal(std::ptrdiff_t{1});
+		EditFixture none;
+		none.ports.device = &device;
+		expect(none.button(ButtonId::SyncScaling, true, 1010)).to_equal(false);
+		bind::test::FakeDeviceSettings scaling;
+		fill_setting(scaling, deluge::project::SyncScalingAction::SYNC_SCALING);
+		EditFixture off;
+		off.ports.device = &scaling;
+		off.hold_note(3, 1000);
+		expect(off.button(ButtonId::SyncScaling, true, 1010)).to_equal(false);
 	});
 
 	it("turns the auditioned row's length, and with X held its rotation", _ {
