@@ -109,8 +109,9 @@ int32_t get_stutter_direction(const MenuContext& ctx);
 void set_stutter_direction(const MenuContext& ctx, int32_t value);
 int32_t get_stutter_quantize(const MenuContext& ctx);
 void set_stutter_quantize(const MenuContext& ctx, int32_t value);
-/// `stutter::Rate::isStutterQuantized` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`).
-bool stutter_rate_quantized(const MenuContext& ctx);
+/// `stutter::Rate::usesQuantizedDivisions` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): whether the rate
+/// reads and turns as the five divisions, not as digits; never while a stutter is held.
+bool stutter_rate_uses_divisions(const MenuContext& ctx);
 /// `stutter::Rate`'s quantized label (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): its column, banner and
 /// full-screen value.
 ValueText stutter_rate_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);

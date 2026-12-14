@@ -680,8 +680,8 @@ std::optional<uint32_t> InputLowering::last_press_ms(ButtonId b) const {
 }
 
 double InputLowering::calc_next_knob_speed(widgets::core::EncoderRole role, int8_t delta, uint32_t now_ms) {
-	// `ContinuousEncoder::calcNextKnobSpeed` (`origin/main:src/deluge/hid/encoders.cpp`): main's curve, one per role,
-	// on this clock.
+	// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`): main's curve, one per role, on
+	// this clock.
 	const size_t r = static_cast<size_t>(role);
 	if (r >= kEncoderCount) {
 		return ui::widgets::core::kGoldEncoderAcceleration.min_multiplier;

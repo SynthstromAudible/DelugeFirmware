@@ -747,6 +747,29 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		    .to_equal(std::string("31"));
 	});
 
+	it("a quantized stutter rate reads and turns as digits while a stutter is held", _ {
+		// `stutter::Rate::usesQuantizedDivisions` (main #5391): once a stutter starts, the rate is a plain 0-50 about
+		// the division it latched, so its column and banner show the number and a turn steps it by one.
+		select_language();
+		Rig r;
+		const MenuContext ctx = r.open(horiz_page);
+		char buf[32];
+		menu::nodes::set_stutter_direction(ctx, 1); // the sound's own stutter
+		menu::nodes::set_stutter_quantize(ctx, 1);
+		r.shell.tick(0);
+		deluge::ui::scenes::bind::test::FakeControlFacts held;
+		held.stuttering = true;
+		MenuContext stuttering = ctx;
+		stuttering.ports.controls = &held;
+		expect(std::string(menu::column_notification(menu::nodes::stutter_rate, stuttering, 31, std::span<char>{buf, sizeof(buf)})))
+		    .to_equal(std::string("31"));
+		expect(menu::nodes::stutter_rate_turn(stuttering, 25, 1).has_value()).to_equal(false);
+		held.stuttering = false;
+		expect(std::string(menu::column_notification(menu::nodes::stutter_rate, stuttering, 31, std::span<char>{buf, sizeof(buf)})))
+		    .to_equal(std::string("16ths"));
+		expect(menu::nodes::stutter_rate_turn(stuttering, 25, 1)).to_equal(std::optional<int32_t>{37});
+	});
+
 	it("a quantized stutter rate turns along its five option values, on its page and full-screen", _ {
 		// `stutter::Rate::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/stutter/rate.cpp`): the nearest
 		// option's index moves by the offset, clamped, and the value becomes that option's 0 12 25 37 50.
