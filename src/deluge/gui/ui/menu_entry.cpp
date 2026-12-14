@@ -464,7 +464,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	}
 	// `[audition pad] + [sequence direction pad]`: the note-row editor on PLAY DIRECTION (the same shortcut as row 13
 	// of the table above).
-	// `instrumentClipView.getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
+	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
 	if (clip->type == ClipType::INSTRUMENT && padNode == &menu::nodes::sequence_direction
 	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
 	    && instrumentClipIs(getRootUI()) && deluge::gui::ui::note_edit::auditioned_count() == 1) {

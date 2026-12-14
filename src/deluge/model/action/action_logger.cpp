@@ -495,7 +495,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// We only want to display one animation
 
 		// A browser can undo its preview while still open. Restore the data underneath it without navigating
-		// away or treating the overlay as a TimelineView for scroll/zoom animations. A step whose clip the song does
+		// away or treating the overlay as a timeline screen for scroll/zoom animations. A step whose clip the song does
 		// not hold now (the revert may bring it back) takes no animation: they enter or change to that clip
 		const bool step_clip_held = !action->current_clip || step_clip != nullptr;
 		if (updateVisually && getCurrentUI() == getRootUI() && step_clip_held) {

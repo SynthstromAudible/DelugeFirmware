@@ -33,9 +33,10 @@
 
 namespace {
 
-/// @brief `AudioClipView::opened` and `focusRegained`'s statements on the shared legacy state: the clip is off the
-///        automation view, the shared `View` takes its focus and puts the knobs on the clip, and the TRIPLETS LED is
-///        off, which `View::focusRegained` sets only for a `TimelineView` (an audio clip is never in triplets view).
+/// @brief `main`'s `AudioClipView::opened` and `focusRegained` statements on the shared legacy state: the clip is off
+///        the automation view, the shared `View` takes its focus and puts the knobs on the clip, and the TRIPLETS LED
+///        is off, which `main`'s `View::focusRegained` sets only for a timeline view (an audio clip is never in
+///        triplets view).
 void audioClipFocusRegained() {
 	::Clip* clip = getCurrentClip();
 	if (clip != nullptr) {

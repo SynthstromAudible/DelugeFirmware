@@ -5558,7 +5558,7 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	};
 	const deluge::project::TrackId track{clip->output->id().value_or(0)};
 
-	// If this is the current Clip for the ClipView...
+	// If this is the clip the clip screens show...
 	if (runtimeView.currentClip == clip) {
 		runtimeView.currentClip = nullptr;
 	}

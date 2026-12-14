@@ -171,8 +171,8 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	return success;
 }
 
-// Called when we navigate between "root" UIs, like sessionView, instrumentClipView, automationView,
-// performanceView, etc.
+// Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
+// the keyboard.
 void changeRootUI(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();

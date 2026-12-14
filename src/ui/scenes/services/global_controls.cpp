@@ -598,7 +598,7 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	//
 	// **Gated on the input-taking scene being a ROOT scene**, because `View::buttonAction` is the
 	// root view's fallback and only the root view's -- see `Scene::is_root`'s doc for the two-line
-	// proof (`grep "public RootUI"` finds exactly `TimelineView` and `KeyboardScreen`, and both
+	// proof (in `main`, `grep "public RootUI"` finds exactly `TimelineView` and `KeyboardScreen`, and both
 	// forward). A non-root current UI returns `NOT_DEALT_WITH` from its own `buttonAction` and
 	// legacy goes straight to the tail, which is what `ViewArm::NotAnArm` means here. The tail
 	// itself is deliberately **not** gated: `Buttons::buttonAction` (`hid/buttons.cpp`) runs it for any current UI
