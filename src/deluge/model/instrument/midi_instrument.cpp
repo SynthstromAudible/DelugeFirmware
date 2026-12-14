@@ -173,63 +173,6 @@ bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
 	return false;
 }
 
-ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack,
-                                                        bool forEdit) {
-	// ensure that we are trying to create a param for a valid cc number
-	bool is_cc_valid = ((cc >= 0) && (cc < kNumCCExpression));
-
-	// if cc is not valid or param manager is null (which can happen if the user is holding down an audition pad in
-	// Arranger, and we have no clips)
-	if (!is_cc_valid || !modelStack->paramManager) {
-noParam:
-		return modelStack->addParamCollectionAndId(nullptr, nullptr, 0)->addAutoParam(nullptr); // "No param"
-	}
-
-	ParamCollectionSummary* summary;
-	int32_t paramId = cc;
-
-	switch (cc) {
-	case CC_NUMBER_PITCH_BEND:
-		paramId = 0;
-		goto expressionParam;
-	case CC_NUMBER_Y_AXIS:
-		paramId = 1;
-		goto expressionParam;
-
-	case CC_NUMBER_AFTERTOUCH:
-		paramId = 2;
-expressionParam:
-		modelStack->paramManager->ensureExpressionParamSetExists(); // Allowed to fail
-		summary = modelStack->paramManager->getExpressionParamSetSummary();
-		if (!summary->paramCollection) {
-			goto noParam;
-		}
-		break;
-
-	default:
-		summary = modelStack->paramManager->getMIDIParamCollectionSummary();
-		if (!forEdit && modelStack->song != nullptr && summary->paramCollection != nullptr
-		    && summary->paramCollection->findAutoParam(cc) == nullptr) {
-			// A display's lane (legacy makes it so the level indicator can update): the CC joins the model's list
-			// with no undo step, as legacy's took none. An edit's is made below, recorded in its undo step.
-			if (const std::optional<deluge::project::ParamAddress> owner =
-			        deluge::edits::ownerAddressFor(*modelStack)) {
-				(void)deluge::edits::midi_ccs::ensure(*modelStack->song, *owner, static_cast<uint8_t>(cc),
-				                                      deluge::edits::midi_ccs::Record::No);
-			}
-		}
-		break;
-	}
-
-	ModelStackWithParamId* modelStackWithParamId =
-	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
-
-	return summary->paramCollection->getAutoParamFromId(
-	    modelStackWithParamId,
-	    true); // Yes we do want to force creating it even if we're not recording - so the level indicator can update
-	           // for the user
-}
-
 void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
                                                     ModelStackWithTimelineCounter* modelStack) {
 
@@ -1402,28 +1345,6 @@ void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimensi
 			sendMonophonicExpressionEvent(expressionDimension);
 		}
 	}
-}
-
-ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                                deluge::project::ParamTarget target, bool affectEntire,
-                                                                bool useMenuStack, bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*this), &clip->paramManager);
-
-	if (modelStackWithThreeMainThings) {
-		ParamManager* paramManager = modelStackWithThreeMainThings->paramManager;
-
-		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
-
-			// A MIDI output names its lanes by number, whatever the target's space.
-			modelStackWithParam =
-			    ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings, forEdit);
-		}
-	}
-
-	return modelStackWithParam;
 }
 
 void MIDIInstrument::sendNoteToInternal(bool on, int32_t note, uint8_t velocity, uint8_t channel) {

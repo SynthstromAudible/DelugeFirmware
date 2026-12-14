@@ -558,23 +558,12 @@ void ParamManagerForTimeline::grabValuesFromPos(uint32_t pos, ModelStackWithThre
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 }
 
-void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack) {
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
-
-	summary->paramCollection->deleteAllAutomation(action, modelStackWithParamCollection);
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
-}
-
 void ParamManagerForTimeline::trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack,
-                                           Action* action, bool maySetupPatching) {
+                                           bool maySetupPatching) {
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START
 
-	summary->paramCollection->trimToLength(newLength, modelStackWithParamCollection, action, maySetupPatching);
+	summary->paramCollection->trimToLength(newLength, modelStackWithParamCollection, maySetupPatching);
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_END
 }

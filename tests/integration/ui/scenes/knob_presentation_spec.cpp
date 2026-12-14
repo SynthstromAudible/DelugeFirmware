@@ -9,6 +9,8 @@
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/lane_target.h"
+#include "modulation/automation/lane_ops.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -161,7 +163,7 @@ struct Rig {
 		if (at == nullptr) {
 			return false;
 		}
-		at->autoParam->setCurrentValueWithNoReversionOrRecording(at, value);
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*at, std::nullopt), value);
 		return true;
 	}
 };

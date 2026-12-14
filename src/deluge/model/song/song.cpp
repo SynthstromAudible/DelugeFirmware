@@ -55,6 +55,7 @@
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/shift_song_time.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/chain_params.h"
@@ -4838,10 +4839,9 @@ void Song::resumeClipsClonedForArrangementRecording() {
 }
 
 void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* modelStack = setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-	paramManager.trimToLength(pos, modelStack, action, false);
+	deluge::edits::Context ctx{*this, project};
+	deluge::edits::TrimSongLanes trim{pos};
+	(void)deluge::edits::apply(ctx, trim, action); // the song's lanes, recorded into the step
 
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		const int32_t i = deluge::model::instances_of(*this, *thisOutput).first_at_or_after(pos);
@@ -4851,7 +4851,6 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 		// the calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra instances don't
 		// exist at any instant in time, or else it'll look at those to pick the new activeClip, which might not
 		// exist anymore.
-		deluge::edits::Context ctx{*this, project};
 		for (int32_t j = deluge::model::instances_of(*this, *thisOutput).size() - 1; j >= i; j--) {
 			const deluge::project::InstanceId id = deluge::model::instances_of(*this, *thisOutput)[j].id;
 			(void)deluge::edits::remove_instance_and_its_clip(ctx, *thisOutput, id, action);
@@ -6389,11 +6388,6 @@ ModelStackWithTimelineCounter* Song::setupModelStackWithCurrentClip(void* memory
 
 ModelStackWithThreeMainThings* Song::addToModelStack(ModelStack* modelStack) {
 	return modelStack->addTimelineCounter(this)->addOtherTwoThingsButNoNoteRow(&live.master_channel, &paramManager);
-}
-
-ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThings* modelStack,
-                                                      deluge::project::ParamTarget target) {
-	return deluge::bridge::autoParamOf(modelStack, deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, target, false);
 }
 
 void Song::updateBPMFromAutomation() {

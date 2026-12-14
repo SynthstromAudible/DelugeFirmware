@@ -34,7 +34,9 @@
 #include "board_controls.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/playing_value.h"
@@ -1184,7 +1186,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(*f.song, env_param(id), memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		set_value(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::min());
@@ -1254,7 +1256,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		// Both clips hold no sustain and a decay above the release: tails. The other clip's release then goes above

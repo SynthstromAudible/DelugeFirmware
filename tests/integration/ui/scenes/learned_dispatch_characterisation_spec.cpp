@@ -26,9 +26,11 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
@@ -158,8 +160,9 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
 	if (stack != nullptr) {
-		stack->autoParam->setCurrentValueWithNoReversionOrRecording(
-		    stack, deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, pos));
+		deluge::automation::set_current_value_no_reversion(
+		    deluge::bridge::target_of(*stack, std::nullopt),
+		    deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, pos));
 	}
 }
 

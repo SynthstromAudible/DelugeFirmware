@@ -33,6 +33,7 @@
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
@@ -279,8 +280,7 @@ void ParamSet::generateRepeats(ModelStackWithParamCollection* modelStack, uint32
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                            bool maySetupPatching) {
+void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
@@ -288,7 +288,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	params[p].trimToLength(newLength, action, modelStackWithAutoParam);
+	params[p].trimToLength(newLength, modelStackWithAutoParam);
 	if (!params[p].isAutomated(*docForParam(p))) {
 		paramHasNoAutomationNow(modelStack->summary, p);
 	}
@@ -313,13 +313,13 @@ void ParamSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int3
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
+void ParamSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(p, &params[p]);
-	params[p].deleteAutomation(action, modelStackWithParam, false);
+	params[p].deleteAutomation(modelStackWithParam, false);
 
 	FOR_EACH_PARAM_END
 
@@ -503,7 +503,8 @@ void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelS
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		param->setCurrentValueWithNoReversionOrRecording(modelStackWithAutoParam, 0);
+		deluge::automation::set_current_value_no_reversion(
+		    deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), 0);
 	}
 }
 
@@ -514,8 +515,8 @@ void ExpressionParamSet::cancelAllOverriding() {
 	}
 }
 
-void ExpressionParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
-	ParamSet::deleteAllAutomation(action, modelStack);
+void ExpressionParamSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
+	ParamSet::deleteAllAutomation(modelStack);
 
 	clearValues(modelStack);
 }

@@ -40,6 +40,7 @@
 #include "model/project_bridge/param_tree.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_set.h"
@@ -2410,7 +2411,7 @@ void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, nullptr);
+		paramManager.trimToLength(newLength, modelStackWithThreeMainThings);
 	}
 
 	trimNoteDataToNewClipLength(newLength);
@@ -3515,15 +3516,14 @@ void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, boo
 			// Special case for MPE only - not even "mono" / Clip-level expression.
 			if (i == paramManager.getExpressionParamSetOffset()) {
 				if (clearSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->deleteAllAutomation(nullptr, modelStackWithParamCollection);
+					((ExpressionParamSet*)summary->paramCollection)->deleteAllAutomation(modelStackWithParamCollection);
 				}
 			}
 
 			// Normal case (non MPE automation)
 			else {
 				if (clearAutomation) {
-					summary->paramCollection->deleteAllAutomation(nullptr, modelStackWithParamCollection);
+					summary->paramCollection->deleteAllAutomation(modelStackWithParamCollection);
 				}
 			}
 			summary++;
@@ -3824,7 +3824,7 @@ void NoteRow::trimParamManager(ModelStackWithNoteRow* modelStack) {
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 	int32_t effectiveLength = modelStackWithThreeMainThings->getLoopLength();
-	paramManager.trimToLength(effectiveLength, modelStackWithThreeMainThings, nullptr, false);
+	paramManager.trimToLength(effectiveLength, modelStackWithThreeMainThings, false);
 }
 
 uint32_t NoteRow::getLivePos(ModelStackWithNoteRow const* modelStack) {
@@ -3909,7 +3909,9 @@ needToDoIt:
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStackWithParamCollection->addAutoParam(i, param);
 
 			if (shouldJustDeleteNodes) {
-				param->deleteNodesWithinRegion(modelStackWithAutoParam, pos, length);
+				deluge::automation::delete_nodes_within_region(
+				    deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), pos, length,
+				    modelStackWithAutoParam->getLoopLength());
 			}
 			else {
 				param->setValueForRegion(pos, length, 0,
@@ -3952,8 +3954,9 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 	if (!row.has_value() || !deluge::model::mpe_value(*row, expressionDimension, newValueBig)) {
 		int32_t distanceToNextNote =
 		    getDistanceToNextNote(livePos, modelStackWithAutoParam, modelStack->isCurrentlyPlayingReversed());
-		int32_t distanceToNextNode = param->getDistanceToNextNode(
-		    modelStackWithAutoParam, livePos, modelStackWithAutoParam->isCurrentlyPlayingReversed());
+		int32_t distanceToNextNode = deluge::automation::distance_to_next_node(
+		    deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), livePos,
+		    modelStackWithAutoParam->getLoopLength(), modelStackWithAutoParam->isCurrentlyPlayingReversed());
 
 		bool doMPEMode = (distanceToNextNode >= distanceToNextNote);
 

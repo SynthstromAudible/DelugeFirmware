@@ -93,11 +93,10 @@ public:
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override {}
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                  bool maySetupPatching) override {}
+	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) override {}
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                       int32_t effectiveLength) override {}
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override {}
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override {}
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 };
 

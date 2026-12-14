@@ -46,6 +46,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "playback/mode/session.h"
@@ -105,15 +106,13 @@ inline constexpr std::array<deluge::plugin::ParamId, 16> kDigestParams = [] {
 
 /// @brief The song's knob position for @p id at the play position, or none when the song has no such param.
 inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory);
-	ModelStackWithAutoParam* param = currentSong->getModelStackWithParam(
-	    stack, project::ParamTarget{.space = project::ParamSpace::ENGINE, .id = id});
-	if (param == nullptr || param->autoParam == nullptr) {
+	const std::optional<deluge::bridge::LaneTarget> param = deluge::bridge::lane_exact(
+	    *currentSong, {.owner = project::OwnerId::song(), .space = project::ParamSpace::ENGINE, .id = id});
+	if (!param || param->auto_param == nullptr) {
 		return std::nullopt;
 	}
 	const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
-	return deluge::modulation::params::knob_pos_for(param->kind, param->paramId, value);
+	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
 /// @brief How many steps the undo log holds. (Legacy's frozen frames left out the steps holding only its column-press

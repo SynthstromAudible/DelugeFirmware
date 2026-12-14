@@ -669,19 +669,3 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 
 	expressionValueChangesMustBeDoneSmoothly = false;
 }
-
-ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack,
-                                                                   Clip* clip, deluge::project::ParamTarget target,
-                                                                   bool affectEntire, bool useMenuStack, bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*this), &clip->paramManager);
-
-	if (modelStackWithThreeMainThings) {
-		modelStackWithParam = deluge::bridge::autoParamOf(modelStackWithThreeMainThings,
-		                                                  deluge::bridge::OwnerPlugin::INSTRUMENT, target, forEdit);
-	}
-
-	return modelStackWithParam;
-}

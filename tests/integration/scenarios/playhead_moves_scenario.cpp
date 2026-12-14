@@ -30,6 +30,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -634,7 +635,8 @@ void prepareMove() {
 	case Leg::ClipStop: {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* expression = expressionLane(memory);
-		expression->autoParam->setCurrentValueWithNoReversionOrRecording(expression, kExpressionBase);
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*expression, std::nullopt),
+		                                                   kExpressionBase);
 		break;
 	}
 	case Leg::ArrangerRecord:

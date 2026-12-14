@@ -15,7 +15,9 @@
 #include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -1078,7 +1080,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		// Turns the release up until it passes the decay, and answers how many turns asked for every main pad.

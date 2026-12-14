@@ -63,10 +63,9 @@ public:
 	void withdrawPresetValues(std::span<const std::pair<uint8_t, int32_t>> given);
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override;
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                  bool maySetupPatching) override;
+	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
 	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	/// @brief [interaction] CC @p cc's lane, made (and a player playing the collection told) where @p allowCreation.

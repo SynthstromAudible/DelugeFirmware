@@ -910,8 +910,7 @@ void PatchCableSet::generateRepeats(ModelStackWithParamCollection* modelStack, u
 	});
 }
 
-void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                                 bool maySetupPatching) {
+void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	bool anyStoppedBeingAutomated = false;
@@ -922,7 +921,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	AutoParam* param = &patchCables[c].param;
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	param->trimToLength(newLength, action, modelStackWithAutoParam);
+	param->trimToLength(newLength, modelStackWithAutoParam);
 
 	if (!param->isAutomated(*docForParam(c))) {
 		anyStoppedBeingAutomated = true;
@@ -1192,14 +1191,14 @@ void PatchCableSet::dissectParamId(uint32_t paramId, deluge::synth::CableTarget*
 }
 
 // Watch the heck out! This might delete the PatchCable, and AutoParam, in question.
-void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
+void PatchCableSet::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
 	AutoParam* autoParam = &patchCables[c].param;
 	ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(paramId, autoParam);
-	autoParam->deleteAutomation(action, modelStackWithParam, false);
+	autoParam->deleteAutomation(modelStackWithParam, false);
 
 	FOR_EACH_PARAM_END
 

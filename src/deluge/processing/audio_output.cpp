@@ -590,19 +590,3 @@ void AudioOutput::bindPlayer() {
 bool AudioOutput::isSkippingRendering() {
 	return mode == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
 }
-
-ModelStackWithAutoParam* AudioOutput::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-                                                             deluge::project::ParamTarget target, bool affectEntire,
-                                                             bool useMenuStack, bool forEdit) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*this), &clip->paramManager);
-
-	if (modelStackWithThreeMainThings) {
-		modelStackWithParam = deluge::bridge::autoParamOf(
-		    modelStackWithThreeMainThings, deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, target, forEdit);
-	}
-
-	return modelStackWithParam;
-}

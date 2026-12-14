@@ -186,8 +186,7 @@ public:
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override;
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                  bool maySetupPatching) override;
+	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	void stripAutomation() override;
@@ -195,7 +194,7 @@ public:
 	ParamManagerForTimeline* getParamManager();
 
 	void writePatchCablesToFile(Serializer& writer, bool writeAutomation);
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 
 	/// @brief The depth of the cable @p modelStack names. With @p allowCreation (the caller writes it) a missing cable
 	/// is added through the mod matrix and recorded; otherwise a missing cable gives a null autoParam.

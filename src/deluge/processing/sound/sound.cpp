@@ -72,6 +72,7 @@
 #include "model/voice/voice_part.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -2239,7 +2240,7 @@ void Sound::ensureParamPresetValueWithoutKnobIsZero(ModelStackWithAutoParam* mod
 
 	// No knobs were assigned to this param, so make it 0
 	if (!learnedKnobTurns(modelStack->song, modelStack->paramId)) {
-		modelStack->autoParam->setCurrentValueWithNoReversionOrRecording(modelStack, 0);
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*modelStack, std::nullopt), 0);
 	}
 }
 

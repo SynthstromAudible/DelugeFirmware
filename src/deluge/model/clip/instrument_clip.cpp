@@ -2523,7 +2523,7 @@ void InstrumentClip::takeParkedMidiLanes(ModelStackWithModControllable* modelSta
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addParamManager(&paramManager);
 
-	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr,
+	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 	                          false); // oldLength actually has no consequence anyway
 }
 
@@ -3274,7 +3274,7 @@ doReadBendRange:
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this,
 					                                                   &paramManager);
 
-					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr,
+					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 					                          false); // oldLength actually has no consequence anyway
 				}
 
@@ -4938,7 +4938,7 @@ doNormal: // Wrap it back to the start.
 		// Special case for MPE - in this case where we're setting the value for the whole length, we still do want to
 		// place one - just one - node at pos. It'll be for the start of a note.
 		if (effectiveLength == distanceToNextNote) {
-			param->deleteAutomation(nullptr, modelStackWithAutoParam, false);
+			param->deleteAutomation(modelStackWithAutoParam, false);
 
 			// The node is placed inside the insert's section: the render never sees it at pos 0 with no value.
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};

@@ -128,11 +128,10 @@ public:
 	virtual void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                             bool shouldPingpong) = 0;
-	virtual void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                          bool maySetupPatching) = 0;
+	virtual void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) = 0;
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
-	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
+	virtual void deleteAllAutomation(ModelStackWithParamCollection* modelStack) = 0;
 	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
 	///        heck out! This might delete the AutoParam in question.
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);

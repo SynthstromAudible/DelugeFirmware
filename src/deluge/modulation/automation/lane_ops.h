@@ -31,7 +31,6 @@
 class Action;
 class CopiedParamAutomation;
 class AutoParamState;
-struct StolenParamNodes;
 
 namespace deluge::bridge {
 struct LaneTarget;
@@ -98,7 +97,7 @@ void grab_value_from_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t l
 /// @brief Seek @p lane to @p pos of a @p loop_length loop: the player playing it plays from there.
 void set_play_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t loop_length, bool reversed);
 /// @brief Drop @p lane's nodes at or after @p newLength, recorded in @p action (optional).
-void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, Action* action, int32_t loop_length);
+void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t loop_length);
 /// @brief Swap @p state (an undo record's value, base and nodes) with @p lane's own, and notify.
 void swap_state(const bridge::LaneTarget& lane, AutoParamState* state);
 /// @brief Copy @p lane's nodes in [@p startPos, @p endPos) into @p copiedParamAutomation.
@@ -107,21 +106,6 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 /// @brief Paste @p copiedParamAutomation over [@p startPos, @p endPos) of @p lane, scaled by @p scaleFactor.
 void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, float scaleFactor,
            CopiedParamAutomation* copiedParamAutomation, bool isPatchCable, int32_t loop_length);
-/// @brief Delete [@p startPos, @p startPos + @p lengthToDelete) from @p lane's timeline (shift + <> in the arranger).
-void delete_time(const bridge::LaneTarget& lane, int32_t startPos, int32_t lengthToDelete, int32_t loop_length);
-/// @brief Move @p lane's nodes in [@p pos, @p pos + @p length) by @p offset (1 or -1), recorded in @p action.
-void move_region_horizontally(const bridge::LaneTarget& lane, int32_t pos, int32_t length, int32_t offset,
-                              int32_t lengthBeforeLoop, Action* action);
-/// @brief Move @p lane's non-interpolating node at @p pos by @p offset, recorded in @p action.
-void nudge_non_interpolating_nodes_at_pos(const bridge::LaneTarget& lane, int32_t pos, int32_t offset,
-                                          int32_t lengthBeforeLoop, Action* action);
-/// @brief Take @p lane's nodes in [@p pos, @p pos + @p regionLength) of a @p loopLength loop into
-/// @p stolenNodeRecord (when given), deleting them.
-void steal_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t regionLength, int32_t loopLength, Action* action,
-                 StolenParamNodes* stolenNodeRecord = nullptr);
-/// @brief Put @p stolenNodeRecord's nodes into @p lane at @p pos, over what is there.
-void insert_stolen_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t regionLength, int32_t loopLength,
-                         Action* action, StolenParamNodes* stolenNodeRecord);
 /// @brief Freeze the device (ALPHA/BETA) on a region deluge::project::homogenizeRegion() rejects, before it is asked.
 void freeze_on_rejected_region(const project::DocAutoParam& p, int32_t startPos, int32_t length, bool reversed,
                                int32_t posAtWhichClipWillCut);

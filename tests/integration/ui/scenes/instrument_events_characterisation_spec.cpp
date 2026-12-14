@@ -16,6 +16,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
@@ -66,12 +67,12 @@ ModelStackWithAutoParam* kitRowLane(spec::SongFixture& f, int32_t index, int32_t
 	    ->getExpressionAutoParamFromID(dim);
 }
 
-/// @brief A MIDI instrument's CC @p cc lane on its clip.
-ModelStackWithAutoParam* ccLane(spec::SongFixture& f, int32_t cc, void* memory) {
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
-	return static_cast<MIDIInstrument*>(f.instrument)
-	    ->getModelStackWithParam(stack, f.clip, deluge::project::midi_cc_param(cc).target, /*affectEntire=*/false,
-	                             /*useMenuStack=*/false, /*forEdit=*/true);
+/// @brief A MIDI instrument's CC @p cc lane on its clip, made where missing as a write makes it.
+std::optional<deluge::bridge::LaneTarget> ccLane(spec::SongFixture& f, int32_t cc) {
+	deluge::project::ParamAddress address{.owner = deluge::project::OwnerId::clip(f.clip->id()),
+	                                      .space = deluge::project::ParamSpace::MIDI_CC,
+	                                      .id = {static_cast<uint32_t>(cc)}};
+	return deluge::bridge::lane_for_write(*f.song, address);
 }
 
 /// @brief @p f with its clip made its output's active clip, as playing or selecting it does: only an active clip's
@@ -86,6 +87,11 @@ spec::SongFixture active(spec::SongFixture f) {
 void set(ModelStackWithAutoParam* lane, int32_t value) {
 	lane->autoParam->setCurrentValueInResponseToUserInput(value, deluge::bridge::target_of(*lane, std::nullopt),
 	                                                      /*shouldLogAction=*/false);
+}
+
+/// @copydoc set(ModelStackWithAutoParam*, int32_t)
+void set(const deluge::bridge::LaneTarget& lane, int32_t value) {
+	lane.auto_param->setCurrentValueInResponseToUserInput(value, lane, /*shouldLogAction=*/false);
 }
 
 /// @brief Hold @p note on @p f's instrument as an audition does, so per-note events find it.
@@ -174,19 +180,18 @@ describe instrument_events_characterisation("instrument events characterisation"
 		it("sends a CC lane's change only when its CC value moves", _ {
 			spec::SongFixture f = active(spec::make_midi_song());
 			static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* lane = ccLane(f, 74, memory);
-			expect(lane).not_().to_be_null();
-			if (lane == nullptr) {
+			const std::optional<deluge::bridge::LaneTarget> lane = ccLane(f, 74);
+			expect(lane.has_value()).to_equal(true);
+			if (!lane) {
 				return;
 			}
-			expect(lane->autoParam).not_().to_be_null();
-			if (lane->autoParam == nullptr) {
+			expect(lane->auto_param).not_().to_be_null();
+			if (lane->auto_param == nullptr) {
 				return;
 			}
-			set(lane, 0x20000000);
+			set(*lane, 0x20000000);
 			expect(midi_out::take()).to_equal(std::string{"b2 4a 50"});
-			set(lane, 0x20000001);
+			set(*lane, 0x20000001);
 			expect(midi_out::take()).to_equal(std::string{""});
 		});
 	});

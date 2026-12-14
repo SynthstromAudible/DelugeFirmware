@@ -304,14 +304,14 @@ void MIDIParamCollection::generateRepeats(ModelStackWithParamCollection* modelSt
 	}
 }
 
-void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
+void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack,
                                        bool maySetupPatching) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (MIDIParam& midiParam : params) {
 		AutoParam* param = &midiParam.param;
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
 
-		param->trimToLength(newLength, action, modelStackWithAutoParam);
+		param->trimToLength(newLength, modelStackWithAutoParam);
 	}
 }
 
@@ -323,13 +323,13 @@ void MIDIParamCollection::shiftHorizontally(ModelStackWithParamCollection* model
 	}
 }
 
-void MIDIParamCollection::deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) {
+void MIDIParamCollection::deleteAllAutomation(ModelStackWithParamCollection* modelStack) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		if (params[i].param.isAutomated(*docForParam(i))) {
 			ModelStackWithAutoParam* modelStackWithParam = modelStack->addAutoParam(params[i].cc, &params[i].param);
-			params[i].param.deleteAutomation(action, modelStackWithParam, false);
+			params[i].param.deleteAutomation(modelStackWithParam, false);
 		}
 	}
 }

@@ -687,12 +687,10 @@ void laneAddressWithoutStackTarget(Song* song) {
 	check(mismatches == 0, "lane-address-without-stack: a lane's address is the stack walk's");
 }
 
-// laneOpsMatchMembers: each AutoParam operation as a free function over the lane (deluge::automation, lane_ops.h)
-// gives what the member gives through the lane's engine stack. Every lane: its loop length, its value and the distance
-// to its next node at the loop's start, a third in and its end, each way. The first lanes with two nodes or more also
-// run the node edits (move a region, delete time, trim, steal and put back, copy and paste) as the member and as the
-// free function from the same nodes, and the nodes they leave must be equal; the lane is put back after each
-// (P5-4a2c3b1).
+// laneOpsMatchMembers: each AutoParam operation left as a member gives, as a free function over the lane
+// (deluge::automation, lane_ops.h), what the member gives through the lane's engine stack. Every lane: its loop
+// length. The first lanes with two nodes or more also run the trim as the member and as the free function from the
+// same nodes, and the nodes they leave must be equal; the lane is put back after each (P5-4a2c3b1).
 void laneOpsMatchMembersTarget(Song* song) {
 	namespace automation = deluge::automation;
 	std::fprintf(io.out, "# target lane-ops-match-members\n");
@@ -718,16 +716,6 @@ void laneOpsMatchMembersTarget(Song* song) {
 		if (length == 0 || stack->doc()->nodes().empty()) {
 			return;
 		}
-		for (const uint32_t pos : {0U, length / 3, length - 1}) {
-			for (const bool reversed : {false, true}) {
-				differ(automation::value_at_pos(lane, pos, length, reversed)
-				           == param.getValueAtPos(pos, stack, reversed),
-				       "value at pos");
-				differ(automation::distance_to_next_node(lane, static_cast<int32_t>(pos), length, reversed)
-				           == param.getDistanceToNextNode(stack, static_cast<int32_t>(pos), reversed),
-				       "distance to next node");
-			}
-		}
 		if (edited >= 6 || stack->doc()->nodes().size() < 2 || playbackHandler.isEitherClockActive()) {
 			return;
 		}
@@ -750,50 +738,9 @@ void laneOpsMatchMembersTarget(Song* song) {
 			differ(deluge::test::resolved_nodes(*stack->doc()) == byMember && base_of(*stack) == baseByMember, what);
 			restore();
 		};
-		const auto len = static_cast<int32_t>(length);
-		const int32_t third = len / 3;
 		both(
-		    "move region", [&] { param.moveRegionHorizontally(stack, third, third, 1, len, nullptr); },
-		    [&] { automation::move_region_horizontally(lane, third, third, 1, len, nullptr); });
-		both(
-		    "delete time", [&] { param.deleteTime(third, third, stack); },
-		    [&] { automation::delete_time(lane, third, third, length); });
-		both(
-		    "trim", [&] { param.trimToLength(length / 2, nullptr, stack); },
-		    [&] { automation::trim_to_length(lane, length / 2, nullptr, length); });
-		both(
-		    "steal and put back",
-		    [&] {
-			    StolenParamNodes stolen{};
-			    param.stealNodes(stack, 0, third, len, nullptr, &stolen);
-			    param.insertStolenNodes(stack, third, third, len, nullptr, &stolen);
-			    deluge::memory::dealloc(stolen.nodes);
-		    },
-		    [&] {
-			    StolenParamNodes stolen{};
-			    automation::steal_nodes(lane, 0, third, len, nullptr, &stolen);
-			    automation::insert_stolen_nodes(lane, third, third, len, nullptr, &stolen);
-			    deluge::memory::dealloc(stolen.nodes);
-		    });
-		both(
-		    "copy and paste",
-		    [&] {
-			    CopiedParamAutomation copied{};
-			    param.copy(0, third, &copied, lane.kind == params::Kind::PatchCable, stack);
-			    if (copied.nodes != nullptr) {
-				    param.paste(third, 2 * third, 1.0f, stack, &copied, lane.kind == params::Kind::PatchCable);
-				    deluge::memory::dealloc(copied.nodes);
-			    }
-		    },
-		    [&] {
-			    CopiedParamAutomation copied{};
-			    automation::copy(lane, 0, third, &copied, lane.kind == params::Kind::PatchCable, length);
-			    if (copied.nodes != nullptr) {
-				    automation::paste(lane, third, 2 * third, 1.0f, &copied, lane.kind == params::Kind::PatchCable,
-				                      length);
-				    deluge::memory::dealloc(copied.nodes);
-			    }
-		    });
+		    "trim", [&] { param.trimToLength(length / 2, stack); },
+		    [&] { automation::trim_to_length(lane, length / 2, length); });
 	});
 	std::fprintf(io.out, "LEG-RAN lane-ops-match-members lanes=%d edited=%d mismatches=%d\n", lanes, edited,
 	             mismatches);
@@ -8190,9 +8137,10 @@ void laneChangedTarget(Song* song) {
 			{
 				AudioExcludedSection section;
 				deluge::memory::noteRenderBlock(true);
-				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume,
-				                                                             std::numeric_limits<int32_t>::min());
-				volume->autoParam->setCurrentValueWithNoReversionOrRecording(volume, level);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*volume, std::nullopt),
+				                                                   std::numeric_limits<int32_t>::min());
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*volume, std::nullopt),
+				                                                   level);
 				deluge::memory::noteRenderBlock(false);
 			}
 			check(deluge::memory::audioTierAllocations() == allocations,
@@ -9041,7 +8989,8 @@ void deleteEmptiesLaneTarget(Song* song) {
 			continue;
 		}
 		std::fprintf(io.out, "LEG-RAN delete-empties-lane\n");
-		lane->autoParam->deleteNodesWithinRegion(lane, 0, length / 2);
+		deluge::automation::delete_nodes_within_region(deluge::bridge::target_of(*lane, std::nullopt), 0, length / 2,
+		                                               lane->getLoopLength());
 		check(lane->laneView().empty() && base_of(*lane) == 0,
 		      "delete-empties-lane: the emptied lane's base is zeroed");
 		check(synth.player().patched(kKey) == 0, "delete-empties-lane: the player plays the zeroed base from now");

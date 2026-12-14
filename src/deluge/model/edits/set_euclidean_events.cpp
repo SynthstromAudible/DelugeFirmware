@@ -73,8 +73,8 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 	// The dimensions the set does not automate go to 0 as well, as the set's own clear leaves them
 	ParamCollectionSummary* mpeParamsSummary = row->paramManager.getExpressionParamSetSummary();
 	if (auto* mpeParams = static_cast<ExpressionParamSet*>(mpeParamsSummary->paramCollection)) {
-		mpeParams->deleteAllAutomation(nullptr, stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(
-		                                            mpeParams, mpeParamsSummary));
+		mpeParams->deleteAllAutomation(
+		    stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary));
 	}
 	row->notes.swap(newNotes);
 #if ENABLE_SEQUENTIALITY_TESTS

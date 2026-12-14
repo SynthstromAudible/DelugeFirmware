@@ -138,15 +138,14 @@ public:
 	///        the set it was cloned from).
 	void stripAutomationKeeping(const ParamSet& playedFrom);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                  bool maySetupPatching) final;
+	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) final;
 	void paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
 
 	void shiftParamValues(int32_t p, int32_t offset);
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) final;
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 	void deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p);
 
 	int32_t getNumParams() { return numParams_; }
@@ -205,7 +204,7 @@ public:
 	void readFromFile(Deserializer& reader, ParamCollectionSummary* summary, int32_t readAutomationUpToPos);
 	void clearValues(ModelStackWithParamCollection const* modelStack);
 	void cancelAllOverriding();
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Expression; }
 
 	/// @brief Bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL), in semitones: the copy the players

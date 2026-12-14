@@ -173,10 +173,6 @@ public:
 	/// @return True if a user-defined custom name was appended rather than the bare CC number.
 	bool appendCCName(etl::istring& buf, int32_t cc);
 
-	ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                deluge::project::ParamTarget target, bool affectEntire,
-	                                                bool useMenuStack, bool forEdit) override;
-
 	/// @brief A CC lane of this instrument's clip moved from @p oldValue to @p newValue: sends CC @p cc on the
 	///        instrument's channel when its 7-bit value changed.
 	void ccValueChanged(int32_t cc, int32_t oldValue, int32_t newValue);
@@ -210,10 +206,6 @@ protected:
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) override;
 
 private:
-	/// The param CC @p cc names on @p modelStack's manager, made where missing, as the automation view's stack
-	/// lookup (getModelStackWithParam) reads it.
-	/// @param forEdit Whether an edit asks (its CC made in its undo step) or a display (made with no undo step).
-	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack, bool forEdit = true);
 	void sendMonophonicExpressionEvent(int32_t expressionDimension);
 	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
 	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);

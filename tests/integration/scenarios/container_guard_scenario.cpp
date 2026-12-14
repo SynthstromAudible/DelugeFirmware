@@ -30,6 +30,7 @@
 
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_behaviour.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
@@ -1195,7 +1196,8 @@ void editLeg() {
 		copied.nodes = nodes.data();
 		copied.numNodes = static_cast<int32_t>(nodes.size());
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		volume->autoParam->paste(loop / 4, loop / 2, 1.0f, volume, &copied, false);
+		deluge::automation::paste(deluge::bridge::target_of(*volume, std::nullopt), loop / 4, loop / 2, 1.0f, &copied,
+		                          false, volume->getLoopLength());
 		copied.nodes = nullptr; // not the copy's to free
 		copied.numNodes = 0;
 		break;
@@ -1204,7 +1206,7 @@ void editLeg() {
 		// A clip shortened to half its loop: the nodes past it go, and a node at 0 keeps the value there.
 		g_step = "trimToLength";
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		volume->autoParam->trimToLength(g_clip->loopLength() / 2, nullptr, volume);
+		volume->autoParam->trimToLength(g_clip->loopLength() / 2, volume);
 		break;
 	}
 	case Leg::Steal: {
@@ -1213,14 +1215,13 @@ void editLeg() {
 		g_step = "stealNodes";
 		const int32_t loop = g_clip->loopLength();
 		ModelStackWithAutoParam* volume = volumeParam(memory);
-		StolenParamNodes stolen{.num = 0, .nodes = nullptr};
-		volume->autoParam->stealNodes(volume, 0, loop / 4, loop, nullptr, &stolen);
+		const deluge::project::LaneFrame frame =
+		    deluge::bridge::frame_of(deluge::bridge::target_of(*volume, std::nullopt));
+		deluge::project::StolenNodes stolen;
+		deluge::project::stealNodes(frame, *volume->doc(), 0, loop / 4, loop, &stolen);
 		g_step = "insertStolenNodes";
-		volume->autoParam->insertStolenNodes(volume, loop / 4, loop / 4, loop, nullptr, &stolen);
-		if (stolen.nodes != nullptr) {
-			deluge::memory::dealloc(stolen.nodes);
-		}
-		if (stolen.num == 0) {
+		deluge::project::insertStolenNodes(frame, *volume->doc(), loop / 4, loop / 4, loop, stolen);
+		if (stolen.empty()) {
 			setupFailed("no nodes were stolen");
 		}
 		break;

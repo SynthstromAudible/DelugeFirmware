@@ -99,9 +99,9 @@ struct OracleOwner : public ParamCollection {
 	Error clone(ParamCollection*&, bool, int32_t) const override { return Error::NONE; }
 	void grabValuesFromPos(uint32_t, ModelStackWithParamCollection*) override {}
 	void generateRepeats(ModelStackWithParamCollection*, uint32_t, uint32_t, bool) override {}
-	void trimToLength(uint32_t, ModelStackWithParamCollection*, Action*, bool) override {}
+	void trimToLength(uint32_t, ModelStackWithParamCollection*, bool) override {}
 	void shiftHorizontally(ModelStackWithParamCollection*, int32_t, int32_t) override {}
-	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
+	void deleteAllAutomation(ModelStackWithParamCollection*) override {}
 	AutoParam* findAutoParam(int32_t) override { return nullptr; }
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
@@ -271,67 +271,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "getValueAtPos: linear ramp midpoint");
 	}
 
-	// Fidelity guard: the DOM getValueAtPos must be bit-identical to the engine AutoParam::getValueAtPos
-	// across the full position range and both directions, including the loop-wrap branches (which the engine
-	// reaches via ModelStack::getLoopLength). We build a live AutoParam with the same nodes and diff every
-	// position; getLoopLength is satisfied by a NoteRow with an independent loop length (no Song needed).
-	{
-		struct N {
-			int32_t pos;
-			int32_t value;
-			bool interpolated;
-		};
-		auto engineValueAt = [](AutoParam& ap, deluge::project::DocAutoParam& apDoc, uint32_t pos, int32_t loopLength,
-		                        bool reversed) -> int32_t {
-			// Only AutoParam::getValueAtPos's getLoopLength() call touches the ModelStack; a NoteRow with a
-			// non-zero loopLengthIfIndependent short-circuits it, so no Song/TimelineCounter is required.
-			alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
-			auto* ms = reinterpret_cast<ModelStackWithAutoParam*>(buf);
-			ms->song = nullptr;
-			ms->setTimelineCounter(nullptr);
-			NoteRow nr;
-			nr.setLoopLengthIfIndependent(loopLength);
-			ms->setNoteRow(&nr);
-			bindOracle(ms, &ap, &apDoc);
-			return ap.getValueAtPos(pos, ms, reversed);
-		};
-
-		const std::vector<std::vector<N>> configs = {
-		    {{0, 100, true}, {48, -200, true}, {96, 300, false}}, // interpolated spans + a stepped node
-		    {{10, -1000, true}, {80, 1000, true}},                // wrap before first / after last
-		    {{50, 777, true}},                                    // single node
-		    {{0, -1073741824, true}, {64, 1073741823, false}},    // patch-cable value range
-		};
-		// Realistic timeline inputs only: every node pos and every query pos is strictly within the loop
-		// ([0, loopLength)). Feeding a node at pos == loopLength makes the wrap span collapse to zero ticks,
-		// which divides by zero in BOTH the engine and this port (identically) — an out-of-range input the
-		// engine never sees at runtime, so probing it would test nothing about the port's fidelity.
-		const int32_t loopLengths[] = {128, 2147483647}; // finite (> every node pos) + infinite
-		const uint32_t positions[] = {0, 1, 5, 10, 24, 47, 48, 49, 50, 63, 64, 80, 95, 96, 120, 127};
-
-		for (const auto& cfg : configs) {
-			AutoParam ap;
-			deluge::project::DocAutoParam apDoc;
-			DocAutoParam doc{};
-			for (const N& n : cfg) {
-				setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-			}
-			for (int32_t loopLength : loopLengths) {
-				for (uint32_t pos : positions) {
-					for (bool reversed : {false, true}) {
-						int32_t want = engineValueAt(ap, apDoc, pos, loopLength, reversed);
-						int32_t got = deluge::project::getValueAtPos(deluge::project::LaneFrame{}, doc, pos, loopLength,
-						                                             reversed);
-						check(want == got, "getValueAtPos: matches engine oracle");
-					}
-				}
-			}
-		}
-	}
-
-	// getDistanceToNextNode (pure query) — functional + engine-oracle diff over the full position
-	// range and both directions (the engine reads the loop length from the ModelStack as effectiveLength).
+	// getDistanceToNextNode (pure query) — functional checks, both directions.
 	{
 		using deluge::project::DocAutoParam;
 		DocAutoParam p{};
@@ -344,49 +284,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(deluge::project::getDistanceToNextNode(p, 0, 96, true) == 16, "getDistanceToNextNode: rev wraps to last");
 		DocAutoParam none{};
 		check(deluge::project::getDistanceToNextNode(none, 5, 96, false) == 96, "getDistanceToNextNode: empty -> loop");
-
-		auto engineDistance = [](AutoParam& ap, deluge::project::DocAutoParam& apDoc, int32_t pos, int32_t loopLength,
-		                         bool reversed) -> int32_t {
-			alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
-			auto* ms = reinterpret_cast<ModelStackWithAutoParam*>(buf);
-			ms->song = nullptr;
-			ms->setTimelineCounter(nullptr);
-			NoteRow nr;
-			nr.setLoopLengthIfIndependent(loopLength);
-			ms->setNoteRow(&nr);
-			bindOracle(ms, &ap, &apDoc);
-			return ap.getDistanceToNextNode(ms, pos, reversed);
-		};
-
-		struct N {
-			int32_t pos;
-			bool interpolated;
-		};
-		const std::vector<std::vector<N>> configs = {
-		    {{0, true}, {48, true}, {96, false}},
-		    {{10, true}, {80, true}},
-		    {{50, true}},
-		};
-		const int32_t loopLengths[] = {128, 2147483647};
-		const int32_t positions[] = {0, 1, 5, 10, 24, 47, 48, 49, 50, 63, 64, 80, 95, 96, 120, 127};
-		for (const auto& cfg : configs) {
-			AutoParam ap;
-			deluge::project::DocAutoParam apDoc;
-			DocAutoParam doc{};
-			for (const N& n : cfg) {
-				setNodeIn(apDoc, n.pos, 0, n.interpolated);
-				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, 0, n.interpolated);
-			}
-			for (int32_t loopLength : loopLengths) {
-				for (int32_t pos : positions) {
-					for (bool reversed : {false, true}) {
-						int32_t want = engineDistance(ap, apDoc, pos, loopLength, reversed);
-						int32_t got = deluge::project::getDistanceToNextNode(doc, pos, loopLength, reversed);
-						check(want == got, "getDistanceToNextNode: matches engine oracle");
-					}
-				}
-			}
-		}
 	}
 
 	// insertTime + shiftHorizontally (pure structural ops) — functional + engine-oracle diff.
@@ -415,26 +312,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		    {{10, 1, true}, {80, 2, true}},
 		    {{50, 7, true}},
 		};
-
-		// insertTime oracle diff.
-		const struct {
-			int32_t pos;
-			int32_t len;
-		} insertCases[] = {{0, 16}, {48, 32}, {50, 1}, {96, 8}, {200, 4}};
-		for (const auto& cfg : configs) {
-			for (const auto& ic : insertCases) {
-				AutoParam ap;
-				deluge::project::DocAutoParam apDoc;
-				DocAutoParam doc{};
-				for (const N& n : cfg) {
-					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-				}
-				ap.insertTime(*(&apDoc), ic.pos, ic.len);
-				deluge::project::insertTime(doc, ic.pos, ic.len);
-				expectDocMatchesEngine(apDoc, doc, "insertTime: matches engine oracle");
-			}
-		}
 
 		// shiftHorizontally oracle diff (positive, negative, and > length amounts).
 		const struct {
@@ -665,82 +542,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			      "homogenizeRegion: fwd-linrec start node");
 			check(hasNodeAt(doc, 0), "homogenizeRegion: fwd-linrec end node at 0");
 			check(isSortedInLoop(doc, 128), "homogenizeRegion: fwd-linrec stays sorted/in-loop");
-		}
-	}
-
-	// deleteTime + moveRegionHorizontally (pure region kernels) — engine-oracle diff. Both are callable
-	// with the light NoteRow harness: deleteTime uses the model-stack only via getValueAtPos (→getLoopLength);
-	// moveRegionHorizontally touches it only through the guarded action snapshot, so action=nullptr keeps it away.
-	{
-		using deluge::project::DocAutoParam;
-		struct N {
-			int32_t pos;
-			int32_t value;
-			bool interpolated;
-		};
-		const std::vector<std::vector<N>> configs = {
-		    {},
-		    {{48, 7, false}},
-		    {{0, 10, true}, {32, 20, true}, {64, 30, false}, {96, -40, true}},
-		};
-		const int32_t loopLen = 128;
-
-		auto buildStack = [](char* buf, int32_t effLen, NoteRow& nr) -> ModelStackWithAutoParam* {
-			auto* ms = reinterpret_cast<ModelStackWithAutoParam*>(buf);
-			ms->song = nullptr;
-			ms->setTimelineCounter(nullptr);
-			nr.setLoopLengthIfIndependent(effLen);
-			ms->setNoteRow(&nr);
-			return ms;
-		};
-
-		// deleteTime oracle diff.
-		const struct {
-			int32_t startPos, len;
-		} deleteCases[] = {{32, 16}, {0, 64}, {60, 40}, {90, 40}, {16, 8}, {0, 128}};
-		for (const auto& cfg : configs) {
-			for (const auto& dc : deleteCases) {
-				AutoParam ap;
-				deluge::project::DocAutoParam apDoc;
-				DocAutoParam doc{};
-				for (const N& n : cfg) {
-					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-				}
-				(void)(&apDoc)->write_nodes().reserveExtra(4);
-				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
-				NoteRow nr;
-				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
-				bindOracle(ms, &ap, &apDoc);
-				ap.deleteTime(dc.startPos, dc.len, ms);
-				deluge::project::deleteTime(doc, dc.startPos, dc.len, loopLen);
-				expectDocMatchesEngine(apDoc, doc, "deleteTime: matches engine oracle");
-			}
-		}
-
-		// moveRegionHorizontally oracle diff.
-		const struct {
-			int32_t pos, length, offset;
-		} moveCases[] = {{32, 16, 1},   {32, 16, -1}, {0, 32, 1},  {0, 32, -1}, {100, 40, 1},
-		                 {100, 40, -1}, {60, 40, -1}, {60, 40, 1}, {0, 128, 1}, {96, 40, 1}};
-		for (const auto& cfg : configs) {
-			for (const auto& mc : moveCases) {
-				AutoParam ap;
-				deluge::project::DocAutoParam apDoc;
-				DocAutoParam doc{};
-				for (const N& n : cfg) {
-					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-				}
-				(void)(&apDoc)->write_nodes().reserveExtra(4);
-				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
-				NoteRow nr;
-				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
-				bindOracle(ms, &ap, &apDoc);
-				ap.moveRegionHorizontally(ms, mc.pos, mc.length, mc.offset, loopLen, nullptr);
-				deluge::project::moveRegionHorizontally(doc, mc.pos, mc.length, mc.offset, loopLen);
-				expectDocMatchesEngine(apDoc, doc, "moveRegionHorizontally: matches engine oracle");
-			}
 		}
 	}
 
@@ -2001,7 +1802,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				NoteRow nr;
 				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
 				bindOracle(ms, &ap, &apDoc);
-				ap.trimToLength(static_cast<uint32_t>(newLen), /*action=*/nullptr, ms);
+				ap.trimToLength(static_cast<uint32_t>(newLen), ms);
 				deluge::project::trimToLength(deluge::project::LaneFrame{}, doc, newLen, loopLen, /*playing=*/0);
 				expectDocMatchesEngine(apDoc, doc, "trimToLength: matches engine oracle");
 			}
@@ -2068,76 +1869,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 						expectDocMatchesEngine(apDoc, doc, "appendParam: matches engine oracle");
 					}
 				}
-			}
-		}
-	}
-
-	{
-		// nudgeNonInterpolatingNodesAtPos (single-node nudge, pure kernel) — engine-oracle diff. `action`
-		// is nullptr at every call, and the engine only touches `modelStack` inside `if (action)`, so `modelStack`
-		// is never dereferenced either — no ModelStack/NoteRow harness needed here, unlike deleteTime /
-		// moveRegionHorizontally.
-		using deluge::project::DocAutoParam;
-		struct N {
-			int32_t pos;
-			int32_t value;
-			bool interpolated;
-		};
-		const int32_t lengthBeforeLoop = 128;
-
-		const std::vector<std::vector<N>> configs = {
-		    {{48, 100, false}}, // lone node, interior — no-wrap moves only
-		    {{0, 77, false}},   // lone node at the loop edge — wrap cases below must hit the guard, not run
-		    {{0, 10, false}, {127, 99, false}}, // 2 nodes at the edges — wrap collapses the array to empty
-		    {{0, 10, false}, {1, 20, false}, {64, 30, true}, {126, 40, false}, {127, 50, false}}, // wrap->new-node,
-		                                                                                          // wrap->merge,
-		                                                                                          // no-wrap collide,
-		                                                                                          // interpolated no-op
-		    {{0, 10, false}, {32, 20, false}, {64, 30, false}, {96, -40, true}}, // spread + no-wrap moves +
-		                                                                         // interpolated no-op
-		};
-
-		const struct {
-			int32_t pos, offset;
-		} nudgeCases[] = {
-		    {48, 1}, {48, -1}, // plain no-wrap nudge, both directions
-		    {0, -1}, {127, 1}, // wrap at the loop edges
-		    {1, -1},           // no-wrap collision with the adjacent node at pos 0
-		    {32, 1}, {96, -1}, // no-wrap, no colliding neighbour
-		    {64, 1}, {64, -1}, // node at pos is interpolated -> must be a no-op
-		    {50, 1}, {50, -1}, // no node at pos -> no-op
-		};
-
-		for (const auto& cfg : configs) {
-			for (const auto& nc : nudgeCases) {
-				// Skip any case that would hit the engine's single-node FREEZE_WITH_ERROR("E335") (a wrap when the
-				// whole node array is down to just the node being nudged). ALPHA_OR_BETA_VERSION is on in this
-				// build, so the engine side would abort the test process rather than return a diffable result;
-				// the kernel instead safely no-ops (see risks), so there's nothing meaningful to diff anyway.
-				if (cfg.size() == 1 && cfg[0].pos == nc.pos && !cfg[0].interpolated) {
-					int32_t newPos = nc.pos + nc.offset;
-					if (newPos < 0 || newPos >= lengthBeforeLoop) {
-						continue;
-					}
-				}
-
-				AutoParam ap;
-				deluge::project::DocAutoParam apDoc;
-				DocAutoParam doc{};
-				for (const N& n : cfg) {
-					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-				}
-				(void)(&apDoc)->write_nodes().reserveExtra(4);
-
-				// Nudge resolves nodes via modelStack->doc(); with action=nullptr it uses no other
-				// modelStack field, so a minimal stack carrying only autoParam suffices.
-				alignas(ModelStackWithAutoParam) char nbuf[MODEL_STACK_MAX_SIZE]{};
-				auto* nms = reinterpret_cast<ModelStackWithAutoParam*>(nbuf);
-				bindOracle(nms, &ap, &apDoc);
-				ap.nudgeNonInterpolatingNodesAtPos(nc.pos, nc.offset, lengthBeforeLoop, nullptr, nms);
-				deluge::project::nudgeNonInterpolatingNodesAtPos(doc, nc.pos, nc.offset, lengthBeforeLoop);
-				expectDocMatchesEngine(apDoc, doc, "nudgeNonInterpolatingNodesAtPos: matches engine oracle");
 			}
 		}
 	}
@@ -2304,264 +2035,6 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			check(r.has_value() && r->automationChanged
 			          && r->currentValueEffect == deluge::project::RegionCurrentValueEffect::Set,
 			      "setValueForRegion: normal homogenize-region (stopped) reports automationChanged=true, effect Set");
-		}
-	}
-
-	// copyRegion + pasteRegion (automation copy/paste) — engine-oracle diff. AutoParam::copy only
-	// touches the ModelStack via getValueAtPos (→getLoopLength), so it's callable with the light NoteRow
-	// harness (like deleteTime/moveRegionHorizontally above); AutoParam::paste additionally ends in
-	// notifyParamModifiedInSomeWay, which walks up through paramCollection/paramManager, so its destination
-	// AutoParam has to be a real slot inside a real ParamManagerForTimeline (paste's automationChanged is
-	// always true, but playbackHandler is idle in this harness, so the notify is a safe no-op).
-	{
-		using deluge::project::CopiedAutomation;
-		using deluge::project::DocAutoParam;
-		struct N {
-			int32_t pos, value;
-			bool interpolated;
-		};
-		const std::vector<std::vector<N>> srcConfigs = {
-		    {},
-		    {{48, 7, false}},
-		    {{0, 10, true}, {32, 20, true}, {64, 30, false}, {96, -40, true}},
-		    {{0, -1073741824, true}, {40, 1073741823, false}, {90, 12345, true}},
-		};
-		const std::vector<std::vector<N>> dstConfigs = {
-		    {},
-		    {{20, -5, true}, {70, 15, false}},
-		};
-		const int32_t loopLen = 128;
-		constexpr int32_t kDstParamId = 2;
-
-		auto lightStack = [](char* buf, int32_t effLen, NoteRow& nr) -> ModelStackWithAutoParam* {
-			auto* ms = reinterpret_cast<ModelStackWithAutoParam*>(buf);
-			ms->song = nullptr;
-			ms->setTimelineCounter(nullptr);
-			nr.setLoopLengthIfIndependent(effLen);
-			ms->setNoteRow(&nr);
-			return ms;
-		};
-
-		// Unlike lightStack, this walks the real chain (addTimelineCounter/addNoteRow/addOtherTwoThings/
-		// getUnpatchedAutoParamFromId) so paramCollection/paramManager/autoParam all end up consistently set,
-		// which paste's trailing notifyParamModifiedInSomeWay needs.
-		auto fullStack = [](char* buf, int32_t effLen, NoteRow& nr,
-		                    ParamManagerForTimeline& pm) -> ModelStackWithAutoParam* {
-			auto* ms = reinterpret_cast<ModelStack*>(buf);
-			ms->song = nullptr;
-			auto* withTC = ms->addTimelineCounter(nullptr);
-			auto* withNR = withTC->addNoteRow(0, &nr);
-			nr.setLoopLengthIfIndependent(effLen);
-			auto* with3 = withNR->addOtherTwoThings(deluge::model::LaneOwner{}, &pm);
-			return with3->getUnpatchedAutoParamFromId(kDstParamId);
-		};
-
-		const struct {
-			int32_t startPos, endPos;
-		} copyCases[] = {{0, 32}, {16, 48}, {32, 96}, {64, 128}, {0, 128}};
-
-		const struct {
-			int32_t startPos, endPos;
-			float scaleFactor;
-		} pasteCases[] = {
-		    {0, 32, 1.0f},  {16, 48, 1.0f},   {32, 96, 1.0f},
-		    {0, 128, 1.0f}, {100, 170, 1.0f}, // wraps past loopLen (wrappedEndPos = 42)
-		    {20, 60, 2.0f}, {10, 90, 0.5f},
-		};
-
-		for (const auto& srcCfg : srcConfigs) {
-			for (bool isPatchCable : {false, true}) {
-				for (const auto& cc : copyCases) {
-					// Build matching engine + DOM source params.
-					AutoParam ap;
-					deluge::project::DocAutoParam apDoc;
-					DocAutoParam doc{};
-					for (const N& n : srcCfg) {
-						setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-						deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value,
-						                              n.interpolated);
-					}
-					(void)(&apDoc)->write_nodes().reserveExtra(4);
-
-					::CopiedParamAutomation ca; // engine automation clipboard carrier
-					CopiedAutomation domCopied;
-
-					alignas(ModelStackWithAutoParam) char cbuf[MODEL_STACK_MAX_SIZE]{};
-					NoteRow cnr;
-					ModelStackWithAutoParam* cms = lightStack(cbuf, loopLen, cnr);
-					bindOracle(cms, &ap, &apDoc);
-					ap.copy(cc.startPos, cc.endPos, &ca, isPatchCable, cms);
-					deluge::project::copyRegion(deluge::project::LaneFrame{}, doc, cc.startPos, cc.endPos, loopLen,
-					                            isPatchCable, domCopied);
-
-					check(ca.width == domCopied.width, "copyRegion: width matches engine oracle");
-					check(ca.numNodes == static_cast<int32_t>(domCopied.nodes.size()),
-					      "copyRegion: node count matches engine oracle");
-					for (int32_t i = 0; i < ca.numNodes && i < static_cast<int32_t>(domCopied.nodes.size()); i++) {
-						check(ca.nodes[i].pos == domCopied.nodes[i].pos, "copyRegion: node pos matches engine oracle");
-						check(ca.nodes[i].value == domCopied.nodes[i].value,
-						      "copyRegion: node value matches engine oracle");
-						check(ca.nodes[i].interpolated == domCopied.nodes[i].interpolated,
-						      "copyRegion: node interpolated matches engine oracle");
-					}
-
-					if (ca.numNodes == 0) {
-						if (ca.nodes) {
-							delugeDealloc(ca.nodes);
-						}
-						continue; // nothing copied — paste requires a non-empty clipboard (an ALPHA_OR_BETA_VERSION
-						          // FREEZE_WITH_ERROR precondition in the engine).
-					}
-
-					for (const auto& dstCfg : dstConfigs) {
-						for (const auto& pc : pasteCases) {
-							ParamManagerForTimeline pm;
-							check(pm.setupWithPatching() == Error::NONE, "copy_paste: pm setup");
-							AutoParam& ap2 = pm.getUnpatchedParamSet()->params[kDstParamId];
-							// ap2 lives in a ParamSet, so its nodes are owner-resolved (the paste op below runs
-							// on a real ModelStack). Author + inspect via the set's docForParam, not ap2's ownDoc_.
-							deluge::project::DocAutoParam* ap2Doc = pm.getUnpatchedParamSet()->docForParam(kDstParamId);
-							DocAutoParam doc2{};
-							for (const N& n : dstCfg) {
-								setNodeIn(*ap2Doc, n.pos, n.value, n.interpolated);
-								deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc2, n.pos, n.value,
-								                              n.interpolated);
-							}
-							(void)ap2Doc->write_nodes().reserveExtra(4);
-
-							alignas(ModelStackWithAutoParam) char pbuf[MODEL_STACK_MAX_SIZE]{};
-							NoteRow pnr;
-							ModelStackWithAutoParam* msap = fullStack(pbuf, loopLen, pnr, pm);
-							ap2.paste(pc.startPos, pc.endPos, pc.scaleFactor, msap, &ca, isPatchCable);
-							deluge::project::pasteRegion(deluge::project::LaneFrame{}, doc2, pc.startPos, pc.endPos,
-							                             pc.scaleFactor, loopLen, isPatchCable, domCopied);
-							expectSameDoc(*pm.getUnpatchedParamSet()->docForParam(kDstParamId), doc2,
-							              "pasteRegion: matches engine oracle");
-						}
-					}
-
-					if (ca.nodes) {
-						delugeDealloc(ca.nodes);
-					}
-				}
-			}
-		}
-	}
-
-	// stealNodes + insertStolenNodes (region steal-out/splice-back with loop wrap) — engine-oracle
-	// diff. stealNodes is invoked directly on the real AutoParam (action=nullptr keeps its undo-snapshot away,
-	// same as the deleteTime/moveRegionHorizontally block above). insertStolenNodes's real engine method ends in
-	// an UNCONDITIONAL notifyParamModifiedInSomeWay touching modelStack->paramCollection/paramManager, which the
-	// light NoteRow-based ModelStackWithAutoParam harness doesn't set up (would crash) — so, exactly like the
-	// deleteNodesWithinRegion block further below, we diff against a same-file replica that calls the SAME node
-	// primitives (ap.stealNodes / nodes().insertSorted) the real method does, minus that notify tail.
-	{
-		using deluge::project::DocAutoParam;
-		using deluge::project::StolenNodes;
-		struct N {
-			int32_t pos;
-			int32_t value;
-			bool interpolated;
-		};
-		const std::vector<std::vector<N>> configs = {
-		    {},
-		    {{48, 7, false}},
-		    {{0, 10, true}, {32, 20, true}, {64, 30, false}, {96, -40, true}},
-		    {{5, 1, false}, {40, 2, false}, {90, 3, false}, {110, 4, false}}, // spans a loop-wrap region
-		    {{5, 1, false}}, // a wrapping region whose only node lies past the wrap
-		};
-		const int32_t loopLen = 128;
-
-		auto buildStack = [](char* buf, int32_t effLen, NoteRow& nr) -> ModelStackWithAutoParam* {
-			auto* ms = reinterpret_cast<ModelStackWithAutoParam*>(buf);
-			ms->song = nullptr;
-			ms->setTimelineCounter(nullptr);
-			nr.setLoopLengthIfIndependent(effLen);
-			ms->setNoteRow(&nr);
-			return ms;
-		};
-
-		// Replica of AutoParam::insertStolenNodes, minus its unconditional notifyParamModifiedInSomeWay tail.
-		auto engineInsertStolen = [](AutoParam& ap, deluge::project::DocAutoParam& apDoc, ModelStackWithAutoParam* ms,
-		                             int32_t pos, int32_t regionLength, int32_t loopLength,
-		                             StolenParamNodes* stolenNodeRecord) {
-			ap.stealNodes(ms, pos, regionLength, loopLength, nullptr); // clear the destination area, unrecorded
-			for (int32_t sourceI = 0; sourceI < stolenNodeRecord->num; sourceI++) {
-				ParamNode* stolenNode = &stolenNodeRecord->nodes[sourceI];
-				if (stolenNode->pos >= regionLength) {
-					break;
-				}
-				int32_t destPos = stolenNode->pos + pos;
-				if (destPos >= loopLength) {
-					destPos -= loopLength;
-				}
-				int32_t destI = (&apDoc)->write_nodes().insertSorted(destPos).value_or(-1);
-				if (destI == -1) {
-					break;
-				}
-				deluge::project::RelativeParamNode& destNode = apDoc.write_nodes()[destI];
-				destNode.pos = destPos;
-				destNode.set_interpolated(stolenNode->interpolated);
-				set_node_value(0, apDoc, destNode, stolenNode->value);
-			}
-		};
-
-		const struct {
-			int32_t srcPos, srcLen, dstPos, dstLen;
-		} cases[] = {
-		    {32, 16, 64, 16},  // same length, no wrap either side
-		    {32, 16, 64, 8},   // destination shorter — trailing stolen nodes dropped
-		    {100, 40, 20, 40}, // source region wraps the loop
-		    {20, 20, 100, 40}, // destination region wraps the loop
-		    {0, 128, 0, 128},  // whole-loop steal + reinsert
-		    {90, 50, 90, 50},  // steal and reinsert at the same spot
-		};
-
-		for (const auto& cfg : configs) {
-			for (const auto& c : cases) {
-				AutoParam ap;
-				deluge::project::DocAutoParam apDoc;
-				DocAutoParam doc{};
-				for (const N& n : cfg) {
-					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
-					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
-				}
-				(void)(&apDoc)->write_nodes().reserveExtra(4);
-				alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
-				NoteRow nr;
-				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
-				bindOracle(ms, &ap, &apDoc);
-
-				// --- stealNodes: engine call direct vs. the DOM kernel; diff both the stolen record and the
-				// residual timeline.
-				StolenParamNodes engineRecord{};
-				ap.stealNodes(ms, c.srcPos, c.srcLen, loopLen, nullptr, &engineRecord);
-				StolenNodes domRecord;
-				deluge::project::stealNodes(deluge::project::LaneFrame{}, doc, c.srcPos, c.srcLen, loopLen, &domRecord);
-
-				check(engineRecord.num == static_cast<int32_t>(domRecord.size()),
-				      "stealNodes: stolen count matches engine oracle");
-				int32_t numToCompare = engineRecord.num < static_cast<int32_t>(domRecord.size())
-				                           ? engineRecord.num
-				                           : static_cast<int32_t>(domRecord.size());
-				for (int32_t i = 0; i < numToCompare; i++) {
-					check(engineRecord.nodes[i].pos == domRecord[i].pos,
-					      "stealNodes: stolen node pos matches engine oracle");
-					check(engineRecord.nodes[i].value == domRecord[i].value,
-					      "stealNodes: stolen node value matches engine oracle");
-					check(engineRecord.nodes[i].interpolated == domRecord[i].interpolated,
-					      "stealNodes: stolen node interpolated matches engine oracle");
-				}
-				expectDocMatchesEngine(apDoc, doc, "stealNodes: residual timeline matches engine oracle");
-
-				// --- insertStolenNodes: splice the stolen record back in at a (possibly different) destination.
-				engineInsertStolen(ap, apDoc, ms, c.dstPos, c.dstLen, loopLen, &engineRecord);
-				deluge::project::insertStolenNodes(deluge::project::LaneFrame{}, doc, c.dstPos, c.dstLen, loopLen,
-				                                   domRecord);
-				check(base_value(0, apDoc) == base_value(0, doc),
-				      "insertStolenNodes: current_value untouched, matches engine oracle");
-				expectDocMatchesEngine(apDoc, doc, "insertStolenNodes: matches engine oracle");
-			}
 		}
 	}
 

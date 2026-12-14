@@ -45,8 +45,7 @@ namespace deluge::project {
 /// @return The index of the touched node.
 int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate);
 
-/// @brief Value of the parameter at timeline position @p pos, interpolating between nodes as AutoParam::getValueAtPos
-/// does.
+/// @brief Value of the parameter at timeline position @p pos, interpolating between nodes.
 /// @param p          The automation.
 /// @param pos        Timeline position, in ticks.
 /// @param loopLength The timeline loop length; pass 2147483647 (INT32_MAX) for an infinite/non-looping timeline.
@@ -346,8 +345,7 @@ void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t end
 /// @brief The nodes captured by stealNodes(): a plain value-typed carrier (std::vector<ParamNode>).
 ///
 /// Each node's `pos` is rebased to be relative to the stolen region's start (0..regionLength, wrapped at the loop
-/// point). A value vector rather than the engine's StolenParamNodes: param_edit.cpp is self-contained and cannot call
-/// the engine's alloc_fast.
+/// point).
 using StolenNodes = std::vector<ParamNode>;
 
 /// @brief Cut the nodes inside the region [pos, pos+regionLength) out of @p p (wrapping at @p loopLength);

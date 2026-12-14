@@ -50,9 +50,8 @@ selection carries its plugin because it decides Affect Entire. The files keep th
 clip's CC is a MIDI_CC target and saves as kind MIDI; an older file's CC (kind none, or the kind an expression left
 behind, with an id past the expression dimensions) loads as that CC.
 
-The model's own API names params by target. `Output::getModelStackWithParam` and `Song::getModelStackWithParam` take a
-`ParamTarget`, each output knowing its plugin, and `bridge::autoParamOf` turns it into the lane on a model stack. The
-edits name instrument or chain ids, and ask `bridge::isCableCollection` whether a store is a sound's cables. A runtime
+The model's own API names params by address: `bridge::lane_exact` and `lane_for_write` turn a `ParamAddress` into the
+engine lane (`LaneTarget`). The edits name instrument or chain ids, and ask `bridge::isCableCollection` whether a store is a sound's cables. A runtime
 read outside the runtime's own files names the id and reads the set at `bridge::patchedIndex` or `unpatchedIndex`
 (`model/project_bridge/param_reads.h`). The legacy views keep their `(kind, index)` plumbing and cross at their edges:
 the automation view reads the selection's runtime pair through `bridge::runtimePairOf` and turns a pair back into a
@@ -545,9 +544,7 @@ from 1876 in 169), and what removes it:
 - note-row stacks (note editing, note input from MIDI and MIDI follow's notes): the `note-row-stacks` ratchet;
 - `Consequence::revert` and the undo records' address helpers: the new undo;
 - the mod matrix's cable work: off stacks in a2c3b2 ("Model-first cables" below);
-- the automation view's lane stacks (`getModelStackWithParamForClip` and the `getModelStackWithParam` family it calls,
-  the automation editor's layouts, performance view's song params): a2c3c, which takes the family P5-4a2c3b1's spec
-  named (its Goal 2);
+- the automation view's lane stacks (`getModelStackWithParamForClip`, the automation editor's layouts): a2c3c;
 - the `AutoParam` member forwarders and the resolver's own counted builds (making a take or a cable, the stutter's
   owner, grabbing a region's values): a2c3c.
 

@@ -9,6 +9,8 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clear_clip.h"
+#include "model/edits/clear_song_automation.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
@@ -368,16 +370,14 @@ describe param_by_address("a param set by its address", ${
 		    address_of(OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ, std::nullopt);
 		expect(automate_and_position(*synth.song, song_lpf)).to_be_true();
 
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* clip_stack = setupModelStackWithThreeMainThingsIncludingNoteRow(
-		    memory, synth.song, synth.clip, 0, nullptr, static_cast<SoundInstrument*>(synth.instrument),
-		    &synth.clip->paramManager);
-		synth.clip->paramManager.deleteAllAutomation(nullptr, clip_stack);
+		deluge::edits::Context ctx{*synth.song, synth.song->project};
+		deluge::edits::ClearClip clear_clip{{synth.clip->id()}, /*clearAutomation=*/true, /*clearSequenceAndMPE=*/false};
+		expect(deluge::edits::apply(ctx, clear_clip, static_cast<Action*>(nullptr))).to_equal(Error::NONE);
 		for (const ParamAddress& address : clip_lanes) {
 			expect(shows_as_base(*synth.song, address, kClip)).to_be_true();
 		}
-		ModelStackWithThreeMainThings* song_stack = synth.song->setupModelStackWithSongAsTimelineCounter(memory);
-		synth.song->paramManager.deleteAllAutomation(nullptr, song_stack);
+		deluge::edits::ClearSongAutomation clear_song;
+		expect(deluge::edits::apply(ctx, clear_song, static_cast<Action*>(nullptr))).to_equal(Error::NONE);
 		expect(shows_as_base(*synth.song, song_lpf, kClip)).to_be_true();
 	});
 
