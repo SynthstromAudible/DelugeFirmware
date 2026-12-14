@@ -30,6 +30,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/midi_follow.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/usb.h"
 #include "midi/message.h"
@@ -1009,6 +1010,72 @@ void leg_lumi_block_config() {
 	connect_routines();
 }
 
+/// MIDI follow's channel A on channel 0, its feedback to A, and input differentiation as a leg sets them, each put back
+/// when it goes out of scope.
+class FeedbackSetup {
+public:
+	FeedbackSetup(deluge::midi::Device* bound, bool differentiating)
+	    : saved_{midiEngine.midiFollowChannelType[0]}, saved_feedback_{midiEngine.midiFollowFeedbackChannelType},
+	      saved_differentiating_{MIDIDeviceManager::differentiatingInputsByDevice} {
+		LearnedMIDI& a = midiEngine.midiFollowChannelType[0];
+		a.clear();
+		a.channelOrZone = 0;
+		a.cable = bound;
+		midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::A;
+		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
+	}
+	FeedbackSetup(const FeedbackSetup&) = delete;
+	FeedbackSetup& operator=(const FeedbackSetup&) = delete;
+	~FeedbackSetup() {
+		midiEngine.midiFollowChannelType[0] = saved_;
+		midiEngine.midiFollowFeedbackChannelType = saved_feedback_;
+		MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating_;
+	}
+
+private:
+	LearnedMIDI saved_;
+	MIDIFollowFeedbackChannelType saved_feedback_;
+	bool saved_differentiating_;
+};
+
+/// The feedback CC the feedback legs send: CC 20 at knob position 0 (value 64), on channel 0.
+constexpr uint8_t kFeedbackCc = 20;
+const Bytes kFeedbackDin{0xB0, kFeedbackCc, 0x40};
+const Bytes kFeedbackUsb{0x0B, 0xB0, kFeedbackCc, 0x40};
+
+// MIDI follow's feedback, its channel bound to the computer's first cable and inputs told apart: it goes to that
+// device alone, not to DIN.
+void leg_feedback_bound() {
+	fresh();
+	const FeedbackSetup setup{&MIDIDeviceManager::upstreamUSBMIDICable1, true};
+	midiFollow.sendCCForMidiFollowFeedback(kFeedbackCc, 0);
+	check("FEEDBACK-BOUND-DIN", take_din(), {});
+	const std::vector<Packet> usb = take_usb();
+	check("FEEDBACK-BOUND-USB", flatten(on_cable(usb, 0)), kFeedbackUsb);
+	Bytes others = flatten(on_cable(usb, 1));
+	const Bytes third = flatten(on_cable(usb, 2));
+	others.insert(others.end(), third.begin(), third.end());
+	check("FEEDBACK-BOUND-OTHER-CABLES", others, {});
+}
+
+// MIDI follow's feedback with no device bound (inputs told apart), or bound with inputs not told apart: it goes to
+// every device, DIN and the computer alike.
+void leg_feedback_unbound() {
+	fresh();
+	{
+		const FeedbackSetup setup{nullptr, true};
+		midiFollow.sendCCForMidiFollowFeedback(kFeedbackCc, 0);
+		check("FEEDBACK-UNBOUND-DIN", take_din(), kFeedbackDin);
+		check("FEEDBACK-UNBOUND-USB", flatten(on_cable(take_usb(), 0)), kFeedbackUsb);
+	}
+	{
+		const FeedbackSetup setup{&MIDIDeviceManager::upstreamUSBMIDICable1, false};
+		midiFollow.sendCCForMidiFollowFeedback(kFeedbackCc, 0);
+		check("FEEDBACK-UNDIFFERENTIATED-DIN", take_din(), kFeedbackDin);
+		check("FEEDBACK-UNDIFFERENTIATED-USB", flatten(on_cable(take_usb(), 0)), kFeedbackUsb);
+	}
+}
+
 constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_usb_kinds,
                                leg_din_sysex,
@@ -1052,7 +1119,9 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_sysex_port_broadcast,
                                leg_sysex_port_announce,
                                leg_sysex_port_recount,
-                               leg_lumi_block_config};
+                               leg_lumi_block_config,
+                               leg_feedback_bound,
+                               leg_feedback_unbound};
 
 void run_tick() {
 	switch (g_stage) {

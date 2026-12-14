@@ -67,12 +67,20 @@ struct MIDISource {
 	bool operator==(MIDISource const& other) const { return source_ == other.source_; }
 };
 
+/// @brief The one device an output goes to, as an input binding names it, or every device.
+struct OutputDevice {
+	/// The device: nullptr for every device.
+	const deluge::midi::Device* device{nullptr};
+	/// Every port of @p device's endpoint, as a binding saved without a port hears them.
+	bool any_port{false};
+};
+
 class MidiEngine {
 public:
 	MidiEngine();
 
 	void sendNote(MIDISource source, bool on, int32_t note, uint8_t velocity, uint8_t channel, int32_t filter);
-	void sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter);
+	void sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter, OutputDevice only = {});
 	/// Reads the DIN port's received packets (at most 12 bytes' worth) and handles them.
 	void checkIncomingDinMidi();
 	static void check_incoming_usb();
@@ -83,14 +91,14 @@ public:
 	void receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet);
 
 	void sendMidi(MIDISource source, deluge::midi::Message message, int32_t filter = kMIDIOutputFilterNoMPE,
-	              bool sendUSB = true);
+	              bool sendUSB = true, OutputDevice only = {});
 	void sendClock(MIDISource source, bool sendUSB = true, int32_t howMany = 1);
 	void sendStart(MIDISource source);
 	void sendStop(MIDISource source);
 	void sendPositionPointer(MIDISource source, uint16_t positionPointer);
 	void sendContinue(MIDISource source);
 
-	void sendUsbMidi(deluge::midi::Message message, int32_t filter);
+	void sendUsbMidi(deluge::midi::Message message, int32_t filter, OutputDevice only = {});
 	void sendSerialMidi(deluge::midi::Message message);
 
 	/// @brief Queues @p message on @p port at the output stamp, as one UMP packet on @p group (the USB cable; DIN

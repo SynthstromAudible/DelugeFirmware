@@ -116,8 +116,17 @@ static uint8_t toDataByte(int32_t value) {
 	return static_cast<uint8_t>(std::clamp<int32_t>(value, 0, 127));
 }
 
-void MidiEngine::sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter) {
-	sendMidi(source, Message::control_change(channel, cc, toDataByte(value)), filter);
+namespace {
+/// Whether an output for @p only goes to @p device: every device when it names none.
+bool isOutputDevice(OutputDevice only, const deluge::midi::Device& device) {
+	return only.device == nullptr || deluge::midi::matches_input(only.device, only.any_port, device);
+}
+
+} // namespace
+
+void MidiEngine::sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter,
+                        OutputDevice only) {
+	sendMidi(source, Message::control_change(channel, cc, toDataByte(value)), filter, true, only);
 }
 
 void MidiEngine::sendClock(MIDISource source, bool sendUSB, int32_t howMany) {
@@ -169,7 +178,7 @@ void MidiEngine::sendPolyphonicAftertouch(MIDISource source, int32_t channel, in
 	sendMidi(source, Message::poly_aftertouch(channel, noteCode, toDataByte(value)), filter);
 }
 
-void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bool sendUSB) {
+void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bool sendUSB, OutputDevice only) {
 	if (eventStackTop_ == eventStack_.end()) {
 		// We're somehow 16 messages deep, reject this message.
 		return;
@@ -190,10 +199,11 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 	deluge::output_trace::noteMidi(kind >> 4, message.is_system() ? kind & 0x0F : message.channel, message.data1,
 	                               message.data2);
 
-	bool sendDIN = wants_output(MIDIDeviceManager::dinMIDIPorts, message, mpeZoneOf(filter));
+	bool sendDIN = wants_output(MIDIDeviceManager::dinMIDIPorts, message, mpeZoneOf(filter))
+	               && isOutputDevice(only, MIDIDeviceManager::dinMIDIPorts);
 	if (sendUSB || sendDIN) {
 		if (sendUSB) {
-			sendUsbMidi(message, filter);
+			sendUsbMidi(message, filter, only);
 		}
 		if (sendDIN) {
 			sendSerialMidi(message);
@@ -211,12 +221,12 @@ bool sendsEverything(const deluge::midi::Device& device) {
 
 } // namespace
 
-void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
+void MidiEngine::sendUsbMidi(Message message, int32_t filter, OutputDevice only) {
 	// Every USB device the Deluge sends music to that wants it, on each of its routes that can carry it: the computer's
 	// ports (not its SysEx port, which is for tools), then each hosted port, which a connected unit routes to its cable
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
 	const auto send_to = [&](const deluge::midi::Device& device) {
-		if (!sendsEverything(device) || !wants_output(device, message, zone)) {
+		if (!sendsEverything(device) || !wants_output(device, message, zone) || !isOutputDevice(only, device)) {
 			return;
 		}
 		for (const deluge::midi::Route& route : device.routes().entries()) {

@@ -1251,7 +1251,11 @@ void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChann
 
 	int32_t midiOutputFilter = midiInput.channelOrZone;
 
-	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter);
+	// Told apart by device, feedback goes to the device the follow channel is bound to; else (or bound to none) to all
+	const OutputDevice only = MIDIDeviceManager::differentiatingInputsByDevice
+	                              ? OutputDevice{.device = midiInput.cable, .any_port = midiInput.any_port}
+	                              : OutputDevice{};
+	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter, only);
 
 	timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
 }
