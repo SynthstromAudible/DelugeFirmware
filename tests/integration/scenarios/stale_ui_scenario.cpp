@@ -40,7 +40,9 @@
 ///     note-off when NEXT_SONG arrives; the render makes the armed swap and only asks the interaction tier for its side
 ///     of it, so at the first interaction-tier entry after the swap -- where any MIDI handler or other job would run --
 ///     no stored clip may name a clip outside the current song, the mode must be the load's new-song-playing mode, the
-///     loading animation must be up and the instrument load must have been told a song was made current, and a note an
+///     load's screen must be up (the loading animation, or as on `main` since #5456 the armed launch's own popup, which
+///     the animation no longer replaces), the instrument load
+///     must have been told a song was made current, and a note an
 ///     external MIDI keyboard auditioned on the outgoing song's synth while the load waited on the armed swap must no
 ///     longer be auditioning once the swap's interaction side has run (SU-SWAPWORK). held_audition: an audition pad
 ///     held on the clip view when NEXT_SONG arrives must be released, its pad no longer pressed and its instrument no
@@ -313,6 +315,8 @@ bool g_swapWorkChecked = false;
 int32_t g_staleFollowClips = 0;
 uint32_t g_modeAfterSwap = 0;
 bool g_animationAfterSwap = false;
+/// swap_work: whether the load's own popup was up at the first interaction-tier entry after the swap.
+bool g_loadPopupAfterSwap = false;
 int32_t g_madeCurrentAfterSwap = 0;
 /// swap_work, dropped_swap: a note an external MIDI keyboard auditions on the outgoing song's instrument while the load
 /// waits on its armed swap, and whether the outgoing song was still auditioning once the swap's interaction side ran.
@@ -619,6 +623,7 @@ void stepEditorRun() {
 			g_staleFollowClips = staleFollowClips();
 			g_modeAfterSwap = currentUIMode;
 			g_animationAfterSwap = deluge::hid::display::OLED::isWorkingAnimationPresent();
+			g_loadPopupAfterSwap = deluge::hid::display::OLED::isPopupPresentOfType(PopupType::LOADING);
 			g_madeCurrentAfterSwap =
 			    deluge::playback::interactionOwnedWrites(deluge::playback::InteractionOwned::InstrumentLoadNotified)
 			    - g_madeCurrentAtLegStart;
@@ -647,10 +652,10 @@ void stepEditorRun() {
 		g_report.fail("RETIRED the menu was left open on the song the load freed");
 	}
 	const bool loadingMode = g_modeAfterSwap == UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
-	printf("SU-SWAPWORK checked=%d staleFollowClips=%d loadingMode=%d animation=%d madeCurrent=%d "
-	       "externalAudition=%d outgoingAuditioning=%d\n",
+	printf("SU-SWAPWORK checked=%d staleFollowClips=%d loadingMode=%d animation=%d loadPopup=%d "
+	       "madeCurrent=%d externalAudition=%d outgoingAuditioning=%d\n",
 	       g_swapWorkChecked ? 1 : 0, g_staleFollowClips, loadingMode ? 1 : 0, g_animationAfterSwap ? 1 : 0,
-	       g_madeCurrentAfterSwap, g_externalAuditioned ? 1 : 0, g_outgoingAuditioning);
+	       g_loadPopupAfterSwap ? 1 : 0, g_madeCurrentAfterSwap, g_externalAuditioned ? 1 : 0, g_outgoingAuditioning);
 	if (!g_swapWorkChecked) {
 		g_report.fail("SWAPWORK no step saw the load in flight after the swap, so nothing was tested");
 	}
@@ -661,8 +666,8 @@ void stepEditorRun() {
 		if (!loadingMode) {
 			g_report.fail("SWAPWORK the swap did not put the load in its new-song-playing mode");
 		}
-		if (!g_animationAfterSwap) {
-			g_report.fail("SWAPWORK the swap did not show the loading animation");
+		if (!g_animationAfterSwap && !g_loadPopupAfterSwap) {
+			g_report.fail("SWAPWORK the swap left neither the loading animation nor the load's own popup up");
 		}
 		if (g_madeCurrentAfterSwap <= 0) {
 			g_report.fail("SWAPWORK the instrument load was not told a song was made current");
