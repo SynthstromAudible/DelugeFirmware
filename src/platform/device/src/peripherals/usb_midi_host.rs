@@ -69,8 +69,6 @@ impl Connection {
         self.current.load(Ordering::Acquire)
     }
 }
-/// Set by every attach or detach, so the next read starts its decoder afresh.
-static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
 static INPUT: Mutex<VecDeque<Vec<[u8; PACKET_BYTES]>>> = Mutex::new(VecDeque::new());
 /// The bytes of the packets the app sent while attached, oldest first.
@@ -129,11 +127,6 @@ pub fn take_packet() -> Option<[u8; PACKET_BYTES]> {
     Some(packet)
 }
 
-/// Whether an attach or detach happened since the last call, so the reader's decoder must start afresh.
-pub fn take_decoder_reset() -> bool {
-    DECODER_RESET.swap(false, Ordering::Relaxed)
-}
-
 /// Keeps a packet the app sent.
 pub fn record_sent(packet: [u8; PACKET_BYTES]) {
     lock(&OUTPUT).extend_from_slice(&packet);
@@ -149,7 +142,6 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     if ATTACHED.swap(attached, Ordering::Relaxed) != attached {
         reconnect();
     }
-    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// The host has no USB stack to start: the bench stays as it is.
@@ -172,9 +164,8 @@ pub extern "C" fn deluge_usb_set_role(role: DelugeUsbRole) {
     if ROLE.swap(next, Ordering::Relaxed) == next && session != Session::Window {
         return;
     }
-    // The computer's connection came or went: a new one if it is back, and its reader starts afresh.
+    // The computer's connection came or went: a new one if it is back (its reader starts afresh at the new identity).
     reconnect();
-    DECODER_RESET.store(true, Ordering::Relaxed);
     if next == HOST {
         endpoints::enumerate_again();
     }
@@ -190,7 +181,6 @@ pub extern "C" fn deluge_usb_is_host() -> bool {
 pub extern "C" fn deluge_host_usb_role_reset() {
     ROLE.store(BENCH, Ordering::Relaxed);
     reconnect();
-    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.

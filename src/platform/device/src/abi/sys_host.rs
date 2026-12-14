@@ -129,6 +129,14 @@ pub const DelugeMidiPortKind_DELUGE_MIDI_DIN: DelugeMidiPortKind = 0;
 pub const DelugeMidiPortKind_DELUGE_MIDI_USB_DEVICE: DelugeMidiPortKind = 1;
 pub const DelugeMidiPortKind_DELUGE_MIDI_USB_HOST: DelugeMidiPortKind = 2;
 
+/// `libdeluge/midi_io.h`'s `DelugeMidiUmp`: a received UMP packet and its capture stamp.
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DelugeMidiUmp {
+    pub words: [u32; 4],
+    pub stamp: u32,
+}
+
 /// `libdeluge/midi_io.h`'s `DelugeMidiEndpoint`: what is on a MIDI port.
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -170,6 +178,7 @@ abi_layout!(self::DelugeAudioPort => sys DelugeAudioPort { in_, out, in_pairs, o
 abi_layout!(self::DelugeAudioBlock => sys DelugeAudioBlock { frames, ports, platform_cycles });
 abi_layout!(type self::DelugeMidiPort => sys DelugeMidiPort);
 abi_layout!(type self::DelugeUsbRole => sys DelugeUsbRole);
+abi_layout!(self::DelugeMidiUmp => sys DelugeMidiUmp { words, stamp });
 abi_layout!(self::DelugeMidiEndpoint => sys DelugeMidiEndpoint { generation, vendor_id, product_id, cables_from_device,
     cables_to_device, kind, name, cable_names });
 abi_layout!(type self::DelugeMidiPortKind => sys DelugeMidiPortKind);

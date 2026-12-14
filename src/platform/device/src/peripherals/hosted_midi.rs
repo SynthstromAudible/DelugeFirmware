@@ -10,11 +10,10 @@
 //! ([`usb_midi_host`](super::usb_midi_host)) on the host.
 
 use core::cell::RefCell;
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, Ordering};
 
-use deluge_midi_wire::{Stamped, Ump, UsbDecoder, UsbEncoder};
+use deluge_midi_wire::{Ump, UsbEncoder};
 
-use super::midi_read::{ReaderState, read_usb};
 use crate::sys::{DelugeMidiEndpoint, DelugeMidiPort};
 
 /// DIN's port.
@@ -53,8 +52,6 @@ pub fn slot_of(port: DelugeMidiPort) -> Option<usize> {
 /// always served.
 static ACCEPTED: [AtomicU32; PORT_COUNT as usize] =
     [const { AtomicU32::new(0) }; PORT_COUNT as usize];
-/// Set when the app accepts a new computer connection: the computer's reader starts afresh.
-static PERIPHERAL_DECODER_RESET: AtomicBool = AtomicBool::new(false);
 
 /// The generation of what is on `port` now (0: nothing, or not a USB port).
 fn port_generation(port: DelugeMidiPort) -> u32 {
@@ -78,15 +75,10 @@ pub fn served(port: DelugeMidiPort) -> bool {
     accepted != 0 && accepted == port_generation(port)
 }
 
-/// Whether the app accepted a new computer connection since the last call: its reader must start afresh.
-pub fn take_peripheral_decoder_reset() -> bool {
-    PERIPHERAL_DECODER_RESET.swap(false, Ordering::AcqRel)
-}
-
 /// The app has connected `generation` on `port` (0: nothing). From now on the port is served only while that
 /// connection is on it. Accepting a new one first drops what was queued or half-sent for any other: the computer's
-/// timed USB queue and encoder (a hosted slot's encoder and decoder already start afresh with each generation), and
-/// the computer's reader starts afresh. DIN, and ports past the board's, ignore it.
+/// timed USB queue and encoder (a hosted slot's encoder already starts afresh with each generation; every port's reader
+/// does, at its link's identity). DIN, and ports past the board's, ignore it.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: u32) {
     if port == DIN_PORT {
@@ -101,7 +93,6 @@ pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: 
     if port == PERIPHERAL_PORT {
         #[cfg(has_app)]
         crate::timed_output::forget_usb();
-        PERIPHERAL_DECODER_RESET.store(true, Ordering::Release);
     }
     accepted.store(generation, Ordering::Release);
 }
@@ -109,10 +100,6 @@ pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: 
 /// Each slot's encoder and the generation it was started for (0: none yet).
 static ENCODERS: critical_section::Mutex<RefCell<[(u32, UsbEncoder); SLOTS]>> =
     critical_section::Mutex::new(RefCell::new([(0, UsbEncoder::new()); SLOTS]));
-
-/// Each slot's decoder and the generation it was started for; touched only by the reading task.
-static DECODERS: ReaderState<[(u32, UsbDecoder); SLOTS]> =
-    ReaderState::new([(0, UsbDecoder::new()); SLOTS]);
 
 /// Write `packets` to `slot`'s device, all or none: false (and nothing sent) when the slot is empty or its device
 /// can't take every packet they encode to.
@@ -162,25 +149,6 @@ pub fn room(slot: usize) -> u32 {
         return 0;
     }
     (backend::free(slot, generation) * 3) as u32
-}
-
-/// Read up to `max` UMP packets from `slot`'s device into `put`; returns how many.
-pub fn read(slot: usize, max: usize, put: impl FnMut(Stamped)) -> usize {
-    let generation = backend::generation(slot);
-    DECODERS
-        .with(|decoders| {
-            let (seen, decoder) = &mut decoders[slot];
-            if *seen != generation {
-                *seen = generation;
-                *decoder = UsbDecoder::new();
-            }
-            // Held, not read, until the app accepts the device
-            if generation == 0 || !served(host_port(slot as u8)) {
-                return 0;
-            }
-            read_usb(decoder, max, || backend::recv(slot), put)
-        })
-        .unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
