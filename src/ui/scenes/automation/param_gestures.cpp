@@ -276,6 +276,17 @@ bind::ValueText AutomationScene::shown_value(const project::ParamAddress& addres
 	const ParamEditor* editor = param_editor();
 	if (const Range* range = editor != nullptr ? std::get_if<Range>(&editor->selection) : nullptr) {
 		const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+		// A pad held between a selected range's ends shows its own value, the range kept (#5459's
+		// ALongPressInPadSelectionModeSelectsTwoPads).
+		const services::NoteEditSession* s = session();
+		const std::optional<services::EditPress> press = s != nullptr ? last_held(*s) : std::nullopt;
+		if (pad_selection_mode_ && press && press->x > range->first.x && press->x < range->second.x && lane
+		    && column_in_lane(press->x, *lane)) {
+			if (const std::optional<int32_t> knob =
+			        f->knob_at(address, column_middle(press->x, lane->effective_length))) {
+				return f->value_text(address, *knob, std::nullopt);
+			}
+		}
 		if (lane && lane->effective_length > 0 && timeline_.pos_from_square(range->second.x) < lane->effective_length) {
 			const std::optional<int32_t> left = f->knob_at(address, timeline_.pos_from_square(range->first.x));
 			const std::optional<int32_t> right = f->knob_at(address, range_end(*range, lane->effective_length));

@@ -4,12 +4,20 @@
 ///        pasting, deleting, the clip's length, choosing the param, cables, kits, MIDI and the arrangement), each a leg
 ///        named as `main`'s row, checking what the scene then shows (`automation_view::misrendered`) as the row does.
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
+#include "model/clip/instrument_clip.h"
+#include "project/interpolation.h"
 #include "upstream_5459/main_editor.h"
+
+#include "cppspec.hpp"
+
+#include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
+
+#include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;
 
@@ -114,6 +122,26 @@ describe upstream_5459_editor_basics("scenes/automation #5459's rows for the edi
 		expect(held).to_equal(std::string{});
 		expect(misrendered(run)).to_equal(std::string{});
 	});
+	it("ALongPressInPadSelectionModeSelectsTwoPads", _ {
+		RootRun run{K::SYNTH};
+		on_lpf(run);
+		run.feed(Steps{}.down(0, 0).down(15, 7).up(15, 7).up(0, 0).then(pad_selection_toggle()));
+		run.feed(Steps{}.down(2, 0).down(9, 0).up(9, 0).up(2, 0));
+		const std::string two = misrendered(run, {2, 9}, {2, 9});
+		run.feed(Steps{}.down(5, 0).wait(kHoldMs));
+		const std::string querying = misrendered(run, {5}, {2, 9});
+		run.feed(Steps{}.up(5, 0));
+		const std::string queried = misrendered(run, {2, 9}, {2, 9});
+		const bool still_two = std::holds_alternative<sa::Range>(selection());
+		run.feed(Steps{}.pad(7, 0));
+		expect(still_two).to_be_true();
+		expect(std::holds_alternative<sa::Range>(selection())).to_be_false();
+		expect(two).to_equal(std::string{});
+		expect(querying).to_equal(std::string{});
+		expect(queried).to_equal(std::string{});
+		expect(misrendered(run, {7}, {7})).to_equal(std::string{});
+	});
+
 });
 // clang-format on
 

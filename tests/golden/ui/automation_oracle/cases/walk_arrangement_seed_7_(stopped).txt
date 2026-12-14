@@ -315,9 +315,6 @@ pads 1008
 model 150
 lanes: | sel song=1:0:113@6,0 c0=- c1=- | type=P undo=0 redo=0 last=- | mode=p ctx=arr presses=0 held=00 root=t ui=t interp=0 padsel=1 menu=0 leds=b1 
 @ 23
-model 150
-lanes: | sel song=1:0:113@6,0 c0=- c1=- | type=P undo=0 redo=0 last=- | mode=p ctx=arr presses=1 held=00 root=t ui=t interp=0 padsel=1 menu=0 leds=b1 
-@ 24
 oled 1597
 P1hex 128 48
 00000000000000000000000000000000
@@ -369,6 +366,9 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
+model 150
+lanes: | sel song=1:0:113@6,0 c0=- c1=- | type=P undo=0 redo=0 last=- | mode=p ctx=arr presses=1 held=00 root=t ui=t interp=0 padsel=1 menu=0 leds=b1 
+@ 24
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000 000000 000000 000000 000000

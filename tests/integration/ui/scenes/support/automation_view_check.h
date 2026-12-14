@@ -287,4 +287,20 @@ inline std::string misrendered(const diff::Frame& frame, const std::vector<int32
 	       + screen_misrendered(*lane, values, shown.size() == 2);
 }
 
+/// @brief What the overview shows wrongly of which params hold automation: each of @p automated's pads, and no other,
+///        white (`main`'s `overviewMisrendered`).
+inline std::string overview_misrendered(const diff::Frame& frame,
+                                        const std::vector<std::array<int32_t, 2>>& automated) {
+	std::string wrong;
+	for (int32_t x = 0; x < 16; ++x) {
+		for (int32_t y = 0; y < 8; ++y) {
+			const bool listed = std::ranges::find(automated, std::array<int32_t, 2>{x, y}) != automated.end();
+			if ((look_of(frame.pads.at(y).at(x)) == PadLook::White) != listed) {
+				wrong += std::format("pad ({}, {}) {}white; ", x, y, listed ? "not " : "");
+			}
+		}
+	}
+	return wrong;
+}
+
 } // namespace deluge::ui::test::automation_view

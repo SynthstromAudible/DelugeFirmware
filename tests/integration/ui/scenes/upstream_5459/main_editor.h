@@ -11,8 +11,10 @@
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "project/edit_guard.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "support/automation_ledger.h"
@@ -59,7 +61,15 @@ inline constexpr uint16_t kHoldMs = 600;
 inline void main_clip(int32_t length = 192) {
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = 12;
 	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
-	getCurrentClip()->setLoopLength(length);
+	Clip* const clip = getCurrentClip();
+	// An instrument clip's notes past the new end go with it, as a length edit trims them.
+	if (const int32_t old = clip->loopLength(); clip->type == ClipType::INSTRUMENT && old > length) {
+		alignas(ModelStackWithTimelineCounter) std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		project::EditGuard guard{project::ModelEdit::NODES};
+		static_cast<InstrumentClip*>(clip)->clearArea(currentSong->setupModelStackWithCurrentClip(memory.data()),
+		                                              length, old);
+	}
+	clip->setLoopLength(length);
 }
 
 /// @brief The arrangement's navigation as `main`'s rows set it: @p zoom ticks a column from the start.

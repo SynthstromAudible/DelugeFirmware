@@ -1943,6 +1943,135 @@ constexpr std::string_view kRouteMadeByWriteThen5459 =
     "merge/main-2516a21): the held frames match main on both images, the host's stale value being a lane no player "
     "renders there";
 
+/// @brief kLayeredEditorStoppedThen5459, then a pad pressed inside a selected range showing its own value (#5459's row,
+/// the emulator).
+constexpr std::string_view kLayeredEditorStoppedThen5459ThenMidRange =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit the "
+    "clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
+/// @brief kHeldPlayingEditorThen5459, then a pad pressed inside a selected range showing its own value (#5459's row,
+/// the emulator).
+constexpr std::string_view kHeldPlayingEditorThen5459ThenMidRange =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
+/// @brief kLayeredEditingAndEditorStopped, then a pad pressed inside a selected range showing its own value (#5459's
+/// row, the emulator).
+constexpr std::string_view kLayeredEditingAndEditorStoppedThenMidRange =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: a control over automation edits the clip value and the "
+    "curve moves with it (ParamCollection::setValueFromControl, controlLayer CLIP); a stopped knob shows the clip "
+    "value "
+    "(View::setKnobIndicatorLevels); the automation editor's encoders with no pad held edit the clip value as a gold "
+    "knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
+/// @brief kHeldPlayingEditor, then a pad pressed inside a selected range showing its own value (#5459's row, the
+/// emulator).
+constexpr std::string_view kHeldPlayingEditorThenMidRange =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
+/// @brief kLayeredEditorRegionStoppedThen5459, then a pad pressed inside a selected range showing its own value
+/// (#5459's row, the emulator).
+constexpr std::string_view kLayeredEditorRegionStoppedThen5459ThenMidRange =
+    "#5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad "
+    "held edit the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, "
+    "setValueFromControl); then #5425 (upstream-pr/5425 9bdd98940): a region write leaving the lane "
+    "automated plays its value as the curve's and keeps the clip value under it "
+    "(AutoParam::setValueForRegion, setCurrentValueBasicForSetup), so a delete reveals the clip value and "
+    "a stopped knob reads it"
+    "; then "
+    "#5425 (upstream-pr/5425 fc11877e8: 79a4fd966, 84bb5bf7f): stopped, with no pad held or selected, the "
+    "editor shows the clip value a gold knob's turn edits, on the screen and the rings, not the automation at the "
+    "knobs' region nor the value last played (AutomationView::displayAutomation's show_control_value, issue #5460)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
+/// @brief kHeldPlayingEditorFollowedThen5459, then a pad pressed inside a selected range showing its own value (#5459's
+/// row, the emulator).
+constexpr std::string_view kHeldPlayingEditorFollowedThen5459ThenMidRange =
+    "ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings "
+    "with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows; "
+    "then #5425 (upstream-pr/5425 9bdd98940), layered editing: the automation editor's encoders with no pad held edit "
+    "the clip value as a gold knob, the curve moving with it "
+    "(AutomationEditorLayoutModControllable::automationModEncoderActionForUnselectedPad, setValueFromControl)"
+    "; then #5425 (upstream-pr/5425 fc11877e8: 7b9b75b53): with no position selected a control shows the value "
+    "playing only while the lane's clip plays its automation, else the clip value a turn edits, an unautomated "
+    "lane its value (ParamCollection::getValueToShow, getValueForFollow); a param chosen from a menu shows it too "
+    "(AutomationView::displayAutomation)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929): a horizontal turn keeps two selected pads, held or in pad selection, unless it "
+    "scrolls or zooms the steps or leaves the right pad past the clip's end; a shift keeps them and shows the values "
+    "shifted under them; pad selection shows a range's ends each on its own ring and a column from its middle, a "
+    "tapped pad of two included (updatePadSelectionAfterHorizontalTurn, updatePadSelectionAfterShift, "
+    "displaySelectedAutomation; its InstrumentInputTests and AutomationViewTests rows, ported to "
+    "automation_edits_spec)"
+    "; then "
+    "main 2516a216c (#5459 f5d832929's ALongPressInPadSelectionModeSelectsTwoPads, which passes on main): in pad "
+    "selection a pad pressed between a selected range's ends shows its own value at its middle, the range kept "
+    "(handleAutomationParameterChange's updateAutomationModPosition redraws the screen); emulator a01-range-middle "
+    "(main 2516a216c against merge/main-2516a21): the pressed and held frames match main with the fix";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
     ProbedRun{"clear_lane arrangement (stopped)", kRegionKeepsClipValueStopped},
@@ -1971,12 +2100,12 @@ constexpr std::array kProbedRuns{
     ProbedRun{"editor_gold_turns_show_the_knobs (stopped)", kLayeredEditorStopped},
     ProbedRun{"range_release_then_knob_leaves_no_stale_end (stopped)", kLayeredEditorStopped},
     ProbedRun{"menu_view_gold_turns_are_the_editors (playing)", kLayeredEditor},
-    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditorStoppedThen5459},
+    ProbedRun{"walk kit_entire seed 3 (stopped)", kLayeredEditorStoppedThen5459ThenMidRange},
     ProbedRun{"walk midi seed 4 (stopped)", kLayeredEditorStopped},
-    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegionStoppedThen5459},
+    ProbedRun{"walk arrangement seed 7 (stopped)", kLayeredEditorRegionStoppedThen5459ThenMidRange},
     ProbedRun{"menu_write_over_editor_steps (stopped)", kLayeredEditingRegionStopped},
     ProbedRun{"walk synth seed 1 (stopped)", kLayeredEditingEditorAndPinsRegionStopped},
-    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditorStopped},
+    ProbedRun{"walk audio seed 6 (stopped)", kLayeredEditingAndEditorStoppedThenMidRange},
     ProbedRun{"walk synth seed 8 (stopped)", kLayeredEditingStopped},
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
     ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
@@ -2194,10 +2323,10 @@ constexpr std::array kProbedRuns{
     ProbedRun{"undo_reentry kit_row (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry midi (playing)", kHeldPlaying},
     ProbedRun{"undo_reentry synth (playing)", kHeldPlaying},
-    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditorFollowedThen5459},
-    ProbedRun{"walk audio seed 6 (playing)", kHeldPlayingEditor},
+    ProbedRun{"walk arrangement seed 7 (playing)", kHeldPlayingEditorFollowedThen5459ThenMidRange},
+    ProbedRun{"walk audio seed 6 (playing)", kHeldPlayingEditorThenMidRange},
     ProbedRun{"walk cv seed 5 (playing)", kHeldPlaying},
-    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditorThen5459},
+    ProbedRun{"walk kit_entire seed 3 (playing)", kHeldPlayingEditorThen5459ThenMidRange},
     ProbedRun{"walk kit_row seed 2 (playing)", kHeldPlaying},
     ProbedRun{"walk midi seed 4 (playing)", kHeldPlayingEditor},
     ProbedRun{"walk synth seed 1 (playing)", kHeldPlayingLayeredEditor},
