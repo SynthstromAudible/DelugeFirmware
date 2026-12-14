@@ -1267,10 +1267,10 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	// get song tempo
 	int32_t tempo = std::round(playbackHandler.calculateBPMForDisplay());
 
-	// get song root note
-	char noteName[kNoteCodeStringBufferSize];
-	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural, true, songSpelling());
+	// The song's root note, as a file name can hold it (a flat as 'b', not the display's glyph)
+	const std::string rootNote =
+	    deluge::string::noteNameForFileName(currentSong->project.scale.key.rootNote, songSpelling(), true);
+	const char* noteName = rootNote.c_str();
 
 	// get song scale
 	const char* scaleName = getScaleName(currentSong->project.scale.key.getCurrentScale());
