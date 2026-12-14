@@ -749,7 +749,8 @@ currentClipSwitchedOver:
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
+				// the arranger's shows the song's parameters, with no clip's colours, and maybe no current clip
+				if (!automationView.onArrangerView && getCurrentClip()->type == ClipType::INSTRUMENT) {
 					instrumentClipView.recalculateColours();
 				}
 				if (whichAnimation == Animation::NONE) {
