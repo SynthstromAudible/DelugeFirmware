@@ -245,12 +245,95 @@ void instrumentClipDisplayZoomLevel() {
 	instrumentClipView.displayZoomLevel();
 }
 
-bool instrumentClipEnterNoteEditor() {
-	return instrumentClipView.enterNoteEditor();
+ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteEditorButtonAction(b, on);
+	}
+	return g_host->routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
 }
 
-bool instrumentClipEnterNoteRowEditor() {
-	return instrumentClipView.enterNoteRowEditor();
+ActionResult instrumentClipNoteRowEditorButton(deluge::hid::Button b, bool on) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteRowEditorButtonAction(b, on);
+	}
+	return g_host->routeButtonToScene(b, on) ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
+}
+
+ActionResult instrumentClipNoteEditorHorizontal(int32_t offset) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteEditorHorizontalEncoderAction(offset);
+	}
+	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
+	return ActionResult::DEALT_WITH;
+}
+
+ActionResult instrumentClipNoteRowEditorHorizontal(int32_t offset) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteRowEditorHorizontalEncoderAction(offset);
+	}
+	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
+	return ActionResult::DEALT_WITH;
+}
+
+ActionResult instrumentClipNoteEditorVertical(int32_t offset) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteEditorVerticalEncoderAction(offset);
+	}
+	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	return ActionResult::DEALT_WITH;
+}
+
+ActionResult instrumentClipNoteRowEditorVertical(int32_t offset) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteRowEditorVerticalEncoderAction(offset);
+	}
+	(void)g_host->routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	return ActionResult::DEALT_WITH;
+}
+
+void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity) {
+	if (!hosted()) {
+		instrumentClipView.handleNoteEditorEditPadAction(x, y, velocity);
+		return;
+	}
+	(void)g_host->routePadToScene(x, y, velocity);
+}
+
+bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity) {
+	if (!hosted()) {
+		return instrumentClipView.handleNoteRowEditorPadAction(x, y, velocity);
+	}
+	(void)g_host->routePadToScene(x, y, velocity);
+	return true;
+}
+
+void instrumentClipExitNoteEditor() {
+	if (!hosted()) {
+		instrumentClipView.exitNoteEditor();
+		return;
+	}
+	instrument_clip_scene().note_editor_closed();
+	redraw_scene();
+}
+
+void instrumentClipExitNoteRowEditor() {
+	if (!hosted()) {
+		instrumentClipView.exitNoteRowEditor();
+		return;
+	}
+	instrument_clip_scene().note_row_editor_closed();
+	redraw_scene();
+}
+
+bool instrumentClipOpenNoteRowEditor(bool play_direction) {
+	if (!hosted()) {
+		return instrumentClipView.enterNoteRowEditor(play_direction);
+	}
+	InstrumentClipScene& scene = instrument_clip_scene();
+	const std::optional<deluge::project::ClipAddress> clip = scene.clip();
+	const bool opened = clip && scene.open_note_row_editor(*clip, play_direction);
+	redraw_scene();
+	return opened;
 }
 
 bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],

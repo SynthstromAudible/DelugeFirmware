@@ -19,7 +19,12 @@ namespace deluge::ui::scenes::bind {
 /// A clip that is not the current one is left alone. Each command that edits the song is one undo step.
 /// @brief What the open note or note-row editor's menu does after a gesture under it.
 enum class NoteMenuRefresh : uint8_t {
-	ReadAgain, ///< the focused item reads its value again: the selection it edits changed
+	ReadAgain,    ///< the focused item reads its value again: the selection it edits changed
+	ParamMenuOn,  ///< a note now held under the note-row editor: the focused row param's note param opened
+	ParamMenuOff, ///< no note held any more: back up to the row param
+	/// the rows scrolled under the note-row editor: the focused item reads its value again, unless it is the
+	/// editor's root drawn as a list
+	ReadAgainOffRoot,
 };
 
 class ClipCommands {
@@ -46,12 +51,13 @@ public:
 	/// @brief @p clip's length doubled, its notes repeated (SHIFT + the length's shortcut).
 	/// @return Whether it doubled; false at the longest a clip may be, which shows the limit instead.
 	virtual bool double_length(project::ClipAddress clip) = 0;
-	/// @brief SELECT with notes held: the note editor on the left-most held note, or legacy's refusal popup.
-	/// @return Whether the editor opened.
+	/// @brief The menu opened at the note editor on @p clip; the scene does what goes with it.
+	/// @return Whether the menu opened.
 	virtual bool open_note_editor(project::ClipAddress clip) = 0;
-	/// @brief SELECT with one row auditioned: the note-row editor on it, or legacy's refusal popup.
-	/// @return Whether the editor opened.
-	virtual bool open_note_row_editor(project::ClipAddress clip) = 0;
+	/// @brief The menu opened at the note-row editor on @p clip (focused on the play direction with
+	///        @p play_direction), or the open menu re-rooted there; the scene does what goes with it.
+	/// @return Whether the menu opened.
+	virtual bool open_note_row_editor(project::ClipAddress clip, bool play_direction) = 0;
 	/// @brief The open note or note-row editor's menu follows a gesture under it (@p what); nothing with neither open.
 	virtual void refresh_note_menu(NoteMenuRefresh what) = 0;
 };

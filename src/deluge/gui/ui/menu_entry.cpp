@@ -28,7 +28,7 @@
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -467,7 +467,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	if (clip->type == ClipType::INSTRUMENT && padNode == &menu::nodes::sequence_direction
 	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
 	    && deluge::gui::ui::note_edit::auditioned_count() == 1) {
-		(void)instrumentClipView.enterNoteRowEditor(/*onPlayDirection=*/true);
+		(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
 		return ActionResult::DEALT_WITH;
 	}
 	// Opens, re-roots the open guest, or says its refusal; a kit row with no note row is refused silently, as

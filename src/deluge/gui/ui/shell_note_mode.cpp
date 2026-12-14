@@ -28,7 +28,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // uiNeedsRendering
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h" // menuCurrent
@@ -48,59 +48,18 @@ using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-// The real calls, one per `instrumentClipView` member `SoundEditor` names for the mode.
-
-ActionResult realNoteEditorButton(deluge::hid::Button b, bool on) {
-	return instrumentClipView.handleNoteEditorButtonAction(b, on);
-}
-
-ActionResult realNoteRowEditorButton(deluge::hid::Button b, bool on) {
-	return instrumentClipView.handleNoteRowEditorButtonAction(b, on);
-}
-
-ActionResult realNoteEditorHorizontal(int32_t offset) {
-	return instrumentClipView.handleNoteEditorHorizontalEncoderAction(offset);
-}
-
-ActionResult realNoteRowEditorHorizontal(int32_t offset) {
-	return instrumentClipView.handleNoteRowEditorHorizontalEncoderAction(offset);
-}
-
-ActionResult realNoteEditorVertical(int32_t offset) {
-	return instrumentClipView.handleNoteEditorVerticalEncoderAction(offset);
-}
-
-ActionResult realNoteRowEditorVertical(int32_t offset) {
-	return instrumentClipView.handleNoteRowEditorVerticalEncoderAction(offset);
-}
-
-void realNoteEditorEditPad(int32_t x, int32_t y, int32_t on) {
-	instrumentClipView.handleNoteEditorEditPadAction(x, y, on);
-}
-
-bool realNoteRowEditorPad(int32_t x, int32_t y, int32_t on) {
-	return instrumentClipView.handleNoteRowEditorPadAction(x, y, on);
-}
-
-void realExitNoteEditor() {
-	instrumentClipView.exitNoteEditor();
-}
-
-void realExitNoteRowEditor() {
-	instrumentClipView.exitNoteRowEditor();
-}
-
+// The real calls: the clip screen's, whichever view hosts it
 constexpr NoteModeLegacyCalls kRealCalls{
-    .noteEditorButton = realNoteEditorButton,
-    .noteRowEditorButton = realNoteRowEditorButton,
-    .noteEditorHorizontal = realNoteEditorHorizontal,
-    .noteRowEditorHorizontal = realNoteRowEditorHorizontal,
-    .noteEditorVertical = realNoteEditorVertical,
-    .noteRowEditorVertical = realNoteRowEditorVertical,
-    .noteEditorEditPad = realNoteEditorEditPad,
-    .noteRowEditorPad = realNoteRowEditorPad,
-    .exitNoteEditor = realExitNoteEditor,
-    .exitNoteRowEditor = realExitNoteRowEditor,
+    .noteEditorButton = instrumentClipNoteEditorButton,
+    .noteRowEditorButton = instrumentClipNoteRowEditorButton,
+    .noteEditorHorizontal = instrumentClipNoteEditorHorizontal,
+    .noteRowEditorHorizontal = instrumentClipNoteRowEditorHorizontal,
+    .noteEditorVertical = instrumentClipNoteEditorVertical,
+    .noteRowEditorVertical = instrumentClipNoteRowEditorVertical,
+    .noteEditorEditPad = instrumentClipNoteEditorPad,
+    .noteRowEditorPad = instrumentClipNoteRowEditorPad,
+    .exitNoteEditor = instrumentClipExitNoteEditor,
+    .exitNoteRowEditor = instrumentClipExitNoteRowEditor,
 };
 
 const NoteModeLegacyCalls* installed = &kRealCalls;

@@ -363,8 +363,9 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	void refresh_note_menu(bind::NoteMenuRefresh what) override {
 		calls.push_back(std::format("refresh_note_menu {}", std::to_underlying(what)));
 	}
-	bool open_note_row_editor(project::ClipAddress clip) override {
-		calls.push_back(std::format("open_note_row_editor {}", clip.clip_id));
+	bool open_note_row_editor(project::ClipAddress clip, bool play_direction) override {
+		calls.push_back(
+		    std::format("open_note_row_editor {}{}", clip.clip_id, play_direction ? " play_direction" : ""));
 		return done;
 	}
 	bool double_length(project::ClipAddress clip) override {

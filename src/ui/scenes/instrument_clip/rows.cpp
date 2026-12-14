@@ -158,14 +158,21 @@ bool InstrumentClipScene::audition_horizontal(int8_t offset, const UiContext& ct
 		ports_->note_row_edits->rotate(*row, offset);
 	}
 	else {
-		// The host scrolls the song's view to the row's end, or back from past it: the screen follows
-		const int32_t before_scroll = timeline_.x_scroll;
-		const uint32_t before_zoom = timeline_.x_zoom;
-		ports_->note_row_edits->change_length(*row, offset);
-		adopt_navigation();
-		(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
+		change_row_length(*row, offset);
 	}
 	return true;
+}
+
+void InstrumentClipScene::change_row_length(const project::RowAddress& row, int8_t offset) {
+	if (ports_->note_row_edits == nullptr) {
+		return;
+	}
+	// The host scrolls the song's view to the row's end, or back from past it: the screen follows
+	const int32_t before_scroll = timeline_.x_scroll;
+	const uint32_t before_zoom = timeline_.x_zoom;
+	ports_->note_row_edits->change_length(row, offset);
+	adopt_navigation();
+	(void)timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
 }
 
 bool InstrumentClipScene::audition_vertical(int8_t offset, const UiContext& ctx) {

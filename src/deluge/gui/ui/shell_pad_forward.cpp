@@ -30,7 +30,6 @@
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "memory/heaps.h"
@@ -182,7 +181,7 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 		// The automation arm, whose body is main's `SoundEditor::handleAutomationViewPadAction`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the sidebar half needs no param agreement, the main-grid
 		// half needs the menu to be showing the very param automation view is editing. The claim test is folded into
-		// THIS `else if`'s own condition, the same shape `instrumentClipView`'s arm above uses -- a bare
+		// THIS `else if`'s own condition, the same shape the clip screen's arms above use -- a bare
 		// `else if (root == &automationView) { if (claim) {...} }` would make this branch of the chain "taken" the
 		// moment the root matched, even when the inner claim failed, and the chain would never reach the tail below.
 		// `NOT_DEALT_WITH` from `handleAutomationViewPadAction` does not return in legacy either -- it falls to the
@@ -251,7 +250,7 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	if (item != &deluge::ui::scenes::menu::nodes::sequence_direction) {
 		return false;
 	}
-	(void)instrumentClipView.enterNoteRowEditor(/*onPlayDirection=*/true);
+	(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
 	return true;
 }
 

@@ -123,12 +123,28 @@ bool instrumentClipScrollLeftIfPastEnd(int32_t length);
 bool instrumentClipZoomToMax(bool in_only = false);
 /// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
 void instrumentClipDisplayZoomLevel();
-/// @brief SELECT with notes held: the note editor on the left-most held note, or "Select Note" (`enterNoteEditor`).
-/// @return Whether the editor opened.
-bool instrumentClipEnterNoteEditor();
-/// @brief SELECT with one row auditioned: the note-row editor on it, or the refusal popup (`enterNoteRowEditor`).
-/// @return Whether the editor opened.
-bool instrumentClipEnterNoteRowEditor();
+/// @name The menu's note and note-row editors over the clip screen
+/// The menu hands the screen these while it shows either editor; the scene takes them when it hosts the screen.
+/// @{
+/// @return The handler's answer: `NOT_DEALT_WITH` leaves the button to the menu.
+ActionResult instrumentClipNoteEditorButton(deluge::hid::Button b, bool on);
+ActionResult instrumentClipNoteRowEditorButton(deluge::hid::Button b, bool on);
+ActionResult instrumentClipNoteEditorHorizontal(int32_t offset);
+ActionResult instrumentClipNoteRowEditorHorizontal(int32_t offset);
+ActionResult instrumentClipNoteEditorVertical(int32_t offset);
+ActionResult instrumentClipNoteRowEditorVertical(int32_t offset);
+/// @brief A main pad under the note editor.
+void instrumentClipNoteEditorPad(int32_t x, int32_t y, int32_t velocity);
+/// @brief Any pad under the note-row editor. @return False to close the menu.
+bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity);
+/// @brief The note editor closed: its remembered notes forgotten, its presses ended, the grid drawn again.
+void instrumentClipExitNoteEditor();
+/// @brief The note-row editor closed: its silent audition let go, the row's blink stopped.
+void instrumentClipExitNoteRowEditor();
+/// @brief The note-row editor opened on the one auditioned row (focused on the play direction with
+///        @p play_direction), or its refusal popup. @return Whether it opened.
+bool instrumentClipOpenNoteRowEditor(bool play_direction);
+/// @}
 /// @brief Which parts of a clip's transition image to draw into the transition stores.
 struct TransitionParts {
 	bool pads = false;       ///< the main pads, store rows 1 to 8

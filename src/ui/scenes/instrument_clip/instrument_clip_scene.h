@@ -72,6 +72,20 @@ public:
 	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
 	/// @brief The song's scroll and zoom were put back (an undo's): the scene takes them.
 	void navigation_restored();
+	/// @name The menu's note and note-row editors (`note_editors.cpp`)
+	/// @{
+	/// @brief SELECT with notes held: the note editor opened on them, the held notes left undeleted; "Select Note"
+	///        when no held press is on a note. @return Whether it opened.
+	bool open_note_editor(project::ClipAddress clip);
+	/// @brief SELECT with one row auditioned (or the menu's play-direction shortcut, @p play_direction): the note-row
+	///        editor opened on it, the row auditioned again silently and blinking; a refusal popup for a pad row with
+	///        no row in a kit, or more than one row auditioned. @return Whether it opened.
+	bool open_note_row_editor(project::ClipAddress clip, bool play_direction);
+	/// @brief The note editor closed: the remembered notes forgotten and every edit press ended.
+	void note_editor_closed();
+	/// @brief The note-row editor closed: the selected row's audition let go, silently, and its blink stopped.
+	void note_row_editor_closed();
+	/// @}
 	void set_ports(const bind::Ports* ports);
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
@@ -183,8 +197,36 @@ private:
 	void hold_square(uint8_t x, uint8_t y, const HeldRow& at, const bind::SquareHold& hold, uint32_t now_ms);
 	void edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end);
 	void edit_pad_release(uint8_t x, uint8_t y, const shell::UiContext& ctx);
-	/// @brief A main pad under the menu's note editor (`note_editors.cpp`).
+	/// @name Under the menu's note editors (`note_editors.cpp`)
+	/// @{
+	/// @brief A main pad under the note editor.
 	[[nodiscard]] shell::Result note_editor_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief Any pad under the note-row editor.
+	[[nodiscard]] shell::Result note_row_editor_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief A button under either note editor. @return Its result when it was the editor's; none for the screen's
+	///        own arms (X and fill).
+	[[nodiscard]] std::optional<shell::Result> note_editor_button(const shell::UiEvent& event);
+	/// @brief A main pad pressed (@p on) or let go under the note-row editor.
+	void note_row_editor_main_pad(uint8_t x, uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief A turn under the note-row editor. @return Its result when it was the editor's; none for the screen's own
+	///        arms.
+	[[nodiscard]] std::optional<shell::Result> note_row_editor_turn(const shell::UiEvent& event,
+	                                                                const shell::UiContext& ctx);
+	[[nodiscard]] std::optional<shell::Result> note_row_editor_vertical(const shell::UiContext& ctx);
+	[[nodiscard]] std::optional<shell::Result> note_row_editor_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief Pad row @p y chosen under the note-row editor: its audition taken up silently in place of the selected
+	///        row's, which a pad row with no row in a kit refuses.
+	void note_row_editor_choose(uint8_t y);
+	/// @brief Row @p y's audition pressed (@p on) or let go silently, as the note-row editor holds a row.
+	void silent_audition(project::ClipAddress clip, uint8_t y, bool on);
+	/// @return Whether pad row @p y has a row the note-row editor can edit: a kit's needs a row, a melodic pitch with
+	///         none is edited as it is.
+	[[nodiscard]] bool editable_row_at(uint8_t y) const;
+	/// @brief The selected row blinks.
+	void blink_selected_row();
+	/// @brief Every edit press ended without deleting, as a scale change or a closing note editor ends them.
+	void end_all_presses();
+	/// @}
 	/// @brief X pressed or released: legacy's clip view arms, then the timeline's X mode.
 	void x_button(bool on, const shell::UiContext& ctx);
 	/// @brief X pressed with notes held: the nudge popup shown. @return Whether it acted.
@@ -214,6 +256,8 @@ private:
 	[[nodiscard]] std::optional<project::RowAddress> auditioned_row() const;
 	/// @return Whether the turn or button was the auditioned row's.
 	bool audition_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief @p row's length changed by @p offset, the screen following the song's view to its end.
+	void change_row_length(const project::RowAddress& row, int8_t offset);
 	bool audition_vertical(int8_t offset, const shell::UiContext& ctx);
 	bool audition_select(int8_t offset, const shell::UiContext& ctx);
 	bool audition_button(shell::ButtonId button, bool on, const shell::UiContext& ctx);
@@ -245,8 +289,6 @@ private:
 	bool scale_button(bool on, const shell::UiContext& ctx);
 	void scale_press(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
 	void scale_release(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
-	/// @brief Every held note let go as a scale change lets them go: no popup or nudge touched.
-	void end_presses_for_scale();
 	/// @return The one auditioned pad row, in the auditioning mode exactly; none otherwise.
 	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y(const shell::UiContext& ctx) const;
 	/// @brief The rows the scale-mode change just made moved, from where they were at @p scroll_before, start sliding.

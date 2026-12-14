@@ -790,7 +790,39 @@ public:
 		}
 	}
 
+	/// @name The root scene's own input, from a UI over the view that hands it on (the menu's note editors)
+	/// @{
+	/// @return Whether the root scene took the button's press (@p on) or release.
+	bool routeButtonToScene(deluge::hid::Button b, bool on) {
+		const Cartesian xy = deluge::hid::button::toXY(b);
+		return routeToScene(deluge::ui::shell::UiEvent{
+		    .kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = buttonAt(xy.x, xy.y)});
+	}
+	/// @return Whether the root scene took the turn.
+	bool routeTurnToScene(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
+		return routeToScene(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+		                               .encoder = role,
+		                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+	}
+	/// @return Whether the root scene took the pad.
+	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) {
+		return routeToScene(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+		                               .x = static_cast<uint8_t>(x),
+		                               .y = static_cast<uint8_t>(y),
+		                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+		                               .on = velocity != 0});
+	}
+	/// @}
+
 private:
+	bool routeToScene(const deluge::ui::shell::UiEvent& event) {
+		const bool handled = runtime_().shell().route_to_root(event, runtime_().nowMs());
+		ShellRuntime::armTickSoon();
+		return handled;
+	}
+
 	/// @return The profile's button at matrix cell (@p x, @p y), or `None`.
 	[[nodiscard]] deluge::ui::shell::ButtonId buttonAt(int32_t x, int32_t y) const {
 		const deluge::ui::shell::BoardProfile& p = runtime_().shell().lowering().profile();

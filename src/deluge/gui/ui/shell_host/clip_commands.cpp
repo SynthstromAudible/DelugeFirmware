@@ -37,11 +37,13 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "util/menu_entry.h"
 
 #include <cstdint>
 #include <optional>
@@ -153,11 +155,20 @@ public:
 	}
 
 	bool open_note_editor(project::ClipAddress clip) override {
-		return current_clip_at(clip) != nullptr && instrumentClipEnterNoteEditor();
+		::Clip* current = current_clip_at(clip);
+		// Site 12 of `gui/ui/menu_entry.cpp`'s table: the note editor named as `NoteMode::NoteEditor`, `openMenu`
+		// clearing a kit's affect-entire itself
+		return current != nullptr
+		       && deluge::gui::ui::openMenu(current, /*sourceIndex=*/0, /*performanceView=*/false,
+		                                    /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
+		                                    /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::ContextRoot,
+		                                    deluge::gui::ui::NoteMode::NoteEditor);
 	}
 
-	bool open_note_row_editor(project::ClipAddress clip) override {
-		return current_clip_at(clip) != nullptr && instrumentClipEnterNoteRowEditor();
+	bool open_note_row_editor(project::ClipAddress clip, bool play_direction) override {
+		::Clip* current = current_clip_at(clip);
+		// Site 13 of `gui/ui/menu_entry.cpp`'s table; with the guest open it re-roots the open menu
+		return current != nullptr && deluge::gui::ui::openShellNoteRowEditor(current, play_direction);
 	}
 
 	void refresh_note_menu(bind::NoteMenuRefresh what) override {
@@ -167,6 +178,18 @@ public:
 		switch (what) {
 		case bind::NoteMenuRefresh::ReadAgain:
 			deluge::gui::ui::noteModeReadValueAgain();
+			break;
+		case bind::NoteMenuRefresh::ParamMenuOn:
+			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(1);
+			break;
+		case bind::NoteMenuRefresh::ParamMenuOff:
+			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(0);
+			break;
+		case bind::NoteMenuRefresh::ReadAgainOffRoot:
+			if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
+			    || !deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)) {
+				deluge::gui::ui::noteModeReadValueAgain();
+			}
 			break;
 		}
 	}

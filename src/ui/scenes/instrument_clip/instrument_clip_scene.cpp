@@ -145,6 +145,13 @@ shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, con
 }
 
 shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	if (const services::NoteEditSession* s = session();
+	    s != nullptr
+	    && (s->owner() == services::NoteSurface::MENU_NOTE || s->owner() == services::NoteSurface::MENU_NOTE_ROW)) {
+		if (std::optional<shell::Result> taken = note_editor_button(event)) {
+			return *taken;
+		}
+	}
 	shell::Result r;
 	// No undo while the rows slide: legacy's collapse mode is not one a reversion runs in
 	if (event.button == ButtonId::Back && collapsing(ctx.now_ms)) {
@@ -183,6 +190,11 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 }
 
 shell::Result InstrumentClipScene::pad_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	// Under the note-row editor every pad is the editor's
+	if (const services::NoteEditSession* s = session();
+	    s != nullptr && s->owner() == services::NoteSurface::MENU_NOTE_ROW) {
+		return note_row_editor_pad(event, ctx);
+	}
 	shell::Result r;
 	// The rows sliding to their scale-mode places take no edit pad and no sidebar press, as legacy's pad modes
 	// exclude it; an audition's release still ends it
@@ -205,6 +217,13 @@ shell::Result InstrumentClipScene::pad_input(const shell::UiEvent& event, const 
 }
 
 shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
+	const services::NoteEditSession* editing = session();
+	const bool row_editor = editing != nullptr && editing->owner() == services::NoteSurface::MENU_NOTE_ROW;
+	if (row_editor) {
+		if (std::optional<shell::Result> taken = note_row_editor_turn(event, ctx)) {
+			return *taken;
+		}
+	}
 	shell::Result r;
 	bool held = false;
 	switch (event.encoder) {
@@ -230,6 +249,11 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		break;
 	default:
 		break;
+	}
+	// The rows scrolled under the note-row editor: the menu shows the row now selected
+	if (row_editor && event.encoder == widgets::core::EncoderRole::Vertical && !ctx.held.has(ButtonId::YEnc)
+	    && ports_->clip_commands != nullptr) {
+		ports_->clip_commands->refresh_note_menu(bind::NoteMenuRefresh::ReadAgainOffRoot);
 	}
 	if (held) {
 		r.handled = true;

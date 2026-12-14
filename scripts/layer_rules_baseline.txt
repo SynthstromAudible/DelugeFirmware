@@ -15,7 +15,7 @@ src/deluge/gui/ui/shell_host/audition_voices.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/audition_voices.cpp	interaction-model-stacks	8
 src/deluge/gui/ui/shell_host/automation_edits.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/automation_frame.cpp	host-drives-clip-root	2
-src/deluge/gui/ui/shell_host/clip_commands.cpp	host-drives-clip-root	4
+src/deluge/gui/ui/shell_host/clip_commands.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_edits.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/clip_edits.cpp	interaction-model-stacks	6
 src/deluge/gui/ui/shell_host/clip_notes.cpp	interaction-model-stacks	4

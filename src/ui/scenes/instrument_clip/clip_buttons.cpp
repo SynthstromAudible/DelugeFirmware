@@ -112,10 +112,10 @@ bool InstrumentClipScene::select_opens_editor(project::ClipAddress clip) {
 	// Notes held alone: the note editor; one or more rows auditioned alone: the note-row editor, which refuses more
 	// than one. Either refusal goes on to the clip screen's arm.
 	if (s->count() != 0 && !s->auditioning()) {
-		return ports_->clip_commands->open_note_editor(clip);
+		return open_note_editor(clip);
 	}
 	if (s->auditioning() && s->count() == 0) {
-		return ports_->clip_commands->open_note_row_editor(clip);
+		return open_note_row_editor(clip, /*play_direction=*/false);
 	}
 	return false;
 }

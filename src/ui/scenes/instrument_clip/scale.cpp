@@ -58,7 +58,7 @@ std::optional<uint8_t> InstrumentClipScene::sole_auditioned_y(const UiContext& c
 	return y;
 }
 
-void InstrumentClipScene::end_presses_for_scale() {
+void InstrumentClipScene::end_all_presses() {
 	services::NoteEditSession* s = session();
 	if (s == nullptr) {
 		return;
@@ -94,7 +94,7 @@ bool InstrumentClipScene::scale_button(bool on, const UiContext& ctx) {
 	}
 	// Held pads are tied to their notes by pad row, which a scale change moves notes across
 	if (on && session() != nullptr && session()->count() != 0) {
-		end_presses_for_scale();
+		end_all_presses();
 	}
 	// No undo reaches back past a scale change
 	if (ports_->device_actions != nullptr) {
