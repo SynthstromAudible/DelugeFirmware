@@ -30,6 +30,9 @@ pub const USB_PACKETS_PER_FIRE: usize = 32;
 pub const HOSTED_PORTS: usize = 6;
 /// The most packets one fire sends a hosted device: with every port busy, a fire stays short.
 pub const HOSTED_PACKETS_PER_FIRE: usize = 8;
+/// How soon to try a hosted port again when it could not take everything due: a USB frame, the most often a hosted
+/// device's queue drains, so a slow or stuck device does not fire the service every [`RETRY_MICROS`].
+pub const HOSTED_RETRY_MICROS: u64 = 1_000;
 /// CV channels; CV channel `n` gates gate channel `n`.
 pub const NUM_CV: usize = 2;
 pub const NUM_GATES: usize = 4;
@@ -326,8 +329,8 @@ where
     }
 
     /// Send everything due at `now`. Returns when to fire again, on `now.micros`'s clock: the earliest event still
-    /// queued, or [`RETRY_MICROS`] from now if something due couldn't go out or was past a port's share of a fire;
-    /// `None` when nothing is queued.
+    /// queued, or a retry from now if something due couldn't go out or was past a port's share of a fire
+    /// ([`RETRY_MICROS`]; [`HOSTED_RETRY_MICROS`] for a hosted device); `None` when nothing is queued.
     pub fn fire(&mut self, config: &Config, now: Clock, out: &mut impl Outputs) -> Option<u64> {
         let tolerance = config.tolerance_micros;
         let mut blocked = false;
@@ -378,20 +381,22 @@ where
         }
 
         let timeline = Timeline { config, now };
-        let pumped = [self.din.pump(&timeline), self.computer.pump(&timeline)]
-            .into_iter()
-            .chain(self.hosted.iter_mut().map(|h| h.pump(&timeline)));
-        for pump in pumped {
+        let pumped = [
+            (self.din.pump(&timeline), RETRY_MICROS),
+            (self.computer.pump(&timeline), RETRY_MICROS),
+        ]
+        .into_iter()
+        .chain(
+            self.hosted
+                .iter_mut()
+                .map(|h| (h.pump(&timeline), HOSTED_RETRY_MICROS)),
+        );
+        for (pump, retry) in pumped {
             match pump {
                 Next::Idle => {}
                 Next::In(wait) => next = next.min(wait),
                 // Room is short, a port's share of the fire is spent, or held messages were released
-                Next::Room(wait) => {
-                    blocked = true;
-                    if let Some(wait) = wait {
-                        next = next.min(wait);
-                    }
-                }
+                Next::Room(wait) => next = next.min(wait.map_or(retry, |wait| wait.min(retry))),
             }
         }
         if blocked {

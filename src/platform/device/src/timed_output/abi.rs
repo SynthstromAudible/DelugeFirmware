@@ -7,7 +7,9 @@ use super::host::service;
 
 use super::core::Port;
 use crate::peripherals::hosted_midi;
+use crate::peripherals::midi_ports::HostedPort;
 use crate::sys::{DelugeMidiPort, DelugeOutStats, DelugeUmpPacket};
+use deluge_midi::connection::Link;
 use deluge_midi::wire::Ump;
 
 /// `midi_io.h`'s DIN port.
@@ -25,7 +27,10 @@ fn port_of(port: DelugeMidiPort) -> Option<Port> {
     if port == hosted_midi::PERIPHERAL_PORT {
         return Some(Port::Computer);
     }
-    hosted_midi::slot_of(port).map(Port::Hosted)
+    // A device that has left, before the app has seen it go, is not written to either
+    hosted_midi::slot_of(port)
+        .filter(|&slot| HostedPort::writer(slot as u8).identity().is_some())
+        .map(Port::Hosted)
 }
 
 #[cfg(target_os = "none")]

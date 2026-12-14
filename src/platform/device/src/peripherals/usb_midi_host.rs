@@ -252,6 +252,9 @@ pub mod endpoints {
     }
 
     static SLOTS_NOW: Mutex<[Option<Endpoint>; SLOTS]> = Mutex::new([const { None }; SLOTS]);
+    /// Each slot's generation as last followed ([`generation`], [`endpoint`]): what writers see, as on the board, where
+    /// only the app's reads and endpoint looks follow the host's device events.
+    static FOLLOWED: [AtomicU32; SLOTS] = [const { AtomicU32::new(0) }; SLOTS];
     /// The last generation given; the next device gets the one after.
     static GENERATION: AtomicU32 = AtomicU32::new(0);
 
@@ -273,19 +276,36 @@ pub mod endpoints {
         }
     }
 
-    /// `slot`'s device's generation; 0 for an empty slot.
+    /// Notes `generation` as `slot`'s, followed.
+    fn follow(slot: usize, generation: u32) -> u32 {
+        if let Some(followed) = FOLLOWED.get(slot) {
+            followed.store(generation, Ordering::Relaxed);
+        }
+        generation
+    }
+
+    /// `slot`'s device's generation, followed; 0 for an empty slot.
     pub fn generation(slot: usize) -> u32 {
-        with(slot, |e| e.details.generation).unwrap_or(0)
+        follow(slot, with(slot, |e| e.details.generation).unwrap_or(0))
     }
 
-    /// [`generation`]: the seam has no bookkeeping to skip.
+    /// `slot`'s device's generation as last followed, without following: for writers.
     pub fn current(slot: usize) -> u32 {
-        generation(slot)
+        FOLLOWED
+            .get(slot)
+            .map_or(0, |followed| followed.load(Ordering::Relaxed))
     }
 
-    /// `slot`'s device's details.
+    /// `slot`'s device's details, followed.
     pub fn endpoint(slot: usize) -> Option<DelugeMidiEndpoint> {
-        with(slot, |e| e.details)
+        let details = with(slot, |e| e.details);
+        follow(slot, details.map_or(0, |d| d.generation));
+        details
+    }
+
+    /// Whether `slot` still holds the device given `generation`.
+    pub fn present(slot: usize, generation: u32) -> bool {
+        generation != 0 && with(slot, |e| e.details.generation == generation).unwrap_or(false)
     }
 
     /// Packets `slot`'s device takes now; 0 unless it is the device given `generation`.

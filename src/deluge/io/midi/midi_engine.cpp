@@ -308,15 +308,8 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 }
 
 void MidiEngine::abandon_peripheral_sysex() {
-	const DelugeMidiPort peripheral = usbPeripheralPort();
-	const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
-		return p.claimed && p.port == peripheral && p.sender.busy();
-	});
-	forget_port(peripheral);
-	if (abandoned) {
-		// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts clean.
-		(void)deluge_midi_write_ump(peripheral, nullptr, 0, outputStamp_);
-	}
+	// The board drops a SysEx it had half-sent with the connection itself: the next connection starts clean.
+	forget_port(usbPeripheralPort());
 }
 
 void MidiEngine::pumpOutgoingSysex() {

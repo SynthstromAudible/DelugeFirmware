@@ -46,6 +46,12 @@ pub fn slot_of(port: DelugeMidiPort) -> Option<usize> {
 /// always served.
 static ACCEPTED: [AtomicU32; PORT_COUNT as usize] =
     [const { AtomicU32::new(0) }; PORT_COUNT as usize];
+/// Each port's acceptance: a number no other acceptance on any port has had (until 2³² of them), taken each time the app accepts a
+/// connection. A port's links carry it as their identity, so a connection let go and taken back is a new one too.
+static ACCEPTANCE: [AtomicU32; PORT_COUNT as usize] =
+    [const { AtomicU32::new(0) }; PORT_COUNT as usize];
+/// The next acceptance's number.
+static NEXT_ACCEPTANCE: AtomicU32 = AtomicU32::new(1);
 
 /// The generation of what is on `port` now (0: nothing, or not a USB port).
 fn port_generation(port: DelugeMidiPort) -> u32 {
@@ -69,6 +75,20 @@ pub fn served(port: DelugeMidiPort) -> bool {
     accepted != 0 && accepted == port_generation(port)
 }
 
+/// `port`'s identity for its links: its acceptance while [`served`], `None` otherwise (DIN: always 0). Never follows
+/// the host's device events, so it is safe in the output service's interrupt.
+pub fn identity(port: DelugeMidiPort) -> Option<u32> {
+    if port == DIN_PORT {
+        return Some(0);
+    }
+    if !served(port) {
+        return None;
+    }
+    ACCEPTANCE
+        .get(usize::from(port))
+        .map(|acceptance| acceptance.load(Ordering::Acquire))
+}
+
 /// The app has connected `generation` on `port` (0: nothing). From now on the port is served only while that
 /// connection is on it. What was queued or half-sent for any other is gone already: every port's sender and reader
 /// start afresh at its link's identity, the connection's generation. DIN, and ports past the board's, ignore it.
@@ -82,6 +102,10 @@ pub extern "C" fn deluge_midi_endpoint_accept(port: DelugeMidiPort, generation: 
     };
     if accepted.load(Ordering::Acquire) == generation {
         return;
+    }
+    if generation != 0 {
+        let number = NEXT_ACCEPTANCE.fetch_add(1, Ordering::AcqRel);
+        ACCEPTANCE[usize::from(port)].store(number, Ordering::Release);
     }
     accepted.store(generation, Ordering::Release);
 }

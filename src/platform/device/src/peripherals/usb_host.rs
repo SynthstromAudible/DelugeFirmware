@@ -86,6 +86,13 @@ fn copy_name(to: &mut [core::ffi::c_char], name: &str) {
     }
 }
 
+/// Whether `slot` still holds the device given `generation`: false once it has left, even before the app follows.
+pub fn present(slot: usize, generation: u32) -> bool {
+    with(|s| s.id_of(slot, generation))
+        .and_then(host::device)
+        .is_some()
+}
+
 /// Packets `slot`'s device takes now; 0 unless it is the device given `generation` and still attached.
 pub fn free(slot: usize, generation: u32) -> usize {
     with(|s| s.id_of(slot, generation))

@@ -70,27 +70,26 @@ fn read_frames<L: Link>(
     written
 }
 
-/// Every port's receiver.
-struct Readers {
-    din: Receiver<DinPort>,
-    computer: Receiver<ComputerPort>,
-    hosted: [Receiver<HostedPort>; SLOTS],
+/// Each port's receiver, made on its first read; touched only by `deluge_midi_read_ump` on the app's task. One state a
+/// port, so a read of one port never finds another's busy.
+static DIN: ReaderState<Option<Receiver<DinPort>>> = ReaderState::new(None);
+static COMPUTER: ReaderState<Option<Receiver<ComputerPort>>> = ReaderState::new(None);
+static HOSTED: [ReaderState<Option<Receiver<HostedPort>>>; SLOTS] =
+    [const { ReaderState::new(None) }; SLOTS];
+
+/// Runs `read` on `state`'s receiver, made over `link` on first use; 0 while another reader holds it.
+fn read_port<L: Link>(
+    state: &ReaderState<Option<Receiver<L>>>,
+    link: impl FnOnce() -> L,
+    read: impl FnOnce(&mut Receiver<L>) -> usize,
+) -> usize {
+    state
+        .with(|rx| read(rx.get_or_insert_with(|| Receiver::new(link()))))
+        .unwrap_or(0)
 }
 
-impl Readers {
-    fn new() -> Self {
-        Self {
-            din: Receiver::new(DinPort),
-            computer: Receiver::new(ComputerPort),
-            hosted: core::array::from_fn(|slot| Receiver::new(HostedPort::reader(slot as u8))),
-        }
-    }
-}
-
-/// The receivers, made on the first read; touched only by `deluge_midi_read_ump` on the app's task.
-static READERS: ReaderState<Option<Readers>> = ReaderState::new(None);
-
-/// Reads up to `max` UMP packets from `port` into `dst`; returns how many.
+/// Reads up to `max` UMP packets from `port` into `dst`; returns how many. A USB port reads nothing until the app has
+/// accepted what is on it: until then its link has no identity, and what arrives waits.
 ///
 /// # Safety
 ///
@@ -115,30 +114,20 @@ pub unsafe extern "C" fn deluge_midi_read_ump(
         written += 1;
     };
     let room = max as usize;
-    READERS
-        .with(|readers| {
-            let readers = readers.get_or_insert_with(Readers::new);
-            if port == DIN_PORT {
-                return read_din(&mut readers.din, room, put);
-            }
-            if port == PERIPHERAL_PORT {
-                // Held, not read, until the app accepts the connection
-                if !hosted_midi::served(port) {
-                    return 0;
-                }
-                return read_usb(&mut readers.computer, room, put);
-            }
-            let Some(slot) = hosted_midi::slot_of(port) else {
-                return 0;
-            };
-            // Follows the host's device events first: what the app accepted is checked against the slot as it is now
-            let present = HostedPort::reader(slot as u8).identity().is_some();
-            if !present || !hosted_midi::served(port) {
-                return 0;
-            }
-            read_usb(&mut readers.hosted[slot], room, put)
-        })
-        .unwrap_or(0) as u32
+    let read = if port == DIN_PORT {
+        read_port(&DIN, || DinPort, |rx| read_din(rx, room, put))
+    } else if port == PERIPHERAL_PORT {
+        read_port(&COMPUTER, || ComputerPort, |rx| read_usb(rx, room, put))
+    } else if let Some(slot) = hosted_midi::slot_of(port) {
+        read_port(
+            &HOSTED[slot],
+            || HostedPort::reader(slot as u8),
+            |rx| read_usb(rx, room, put),
+        )
+    } else {
+        0
+    };
+    read as u32
 }
 
 abi_pin!(deluge_midi_read_ump);

@@ -923,3 +923,16 @@ fn stats_sum_every_port() {
     assert_eq!(s.stats().late, 1);
     assert_eq!(s.stats().dropped, 1);
 }
+
+#[test]
+fn a_hosted_device_short_of_room_retries_at_its_frame_rate() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    r.hosted[1].0.borrow_mut().room = 0;
+    assert!(push(&mut s, Port::Hosted(1), &[note(0)], STAMP_NOW));
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(HOSTED_RETRY_MICROS));
+    // The computer's own retry, when it is short too, comes first
+    r.usb_room(0);
+    assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
+}

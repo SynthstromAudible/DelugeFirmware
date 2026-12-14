@@ -63,9 +63,10 @@ typedef struct DelugeUmpPacket {
 /// packets can be written again, fewer, when the port has room. A message written while a SysEx is open on its wire
 /// (DIN: any; USB: its group's) waits, in order and with its stamp, until that SysEx ends; real-time messages do not
 /// wait. Returns false, queuing nothing, if the port lacks room, is not connected, or (a USB port) holds a connection
-/// the app has not accepted (midi_io.h's deluge_midi_endpoint_accept); a write to the USB peripheral port while no
-/// computer is connected also forgets every SysEx in progress there. A hosted USB-MIDI slot's port (midi_io.h's
-/// deluge_midi_usb_host_port) is untimed: its packets go to the device at once, `stamp` unused. [task] [audio]
+/// the app has not accepted (midi_io.h's deluge_midi_endpoint_accept). A USB port's queue and open SysExs belong to
+/// the connection the app accepted: when it ends, or the app accepts another (or lets it go), what was queued for it
+/// is dropped and the next SysEx starts clean. A hosted USB-MIDI slot's port (midi_io.h's deluge_midi_usb_host_port)
+/// is timed as the others are. [task] [audio]
 bool deluge_midi_write_ump(DelugeMidiPort port, const DelugeUmpPacket* packets, uint32_t count,
                            uint32_t stamp) DELUGE_NOEXCEPT;
 
@@ -88,8 +89,8 @@ bool deluge_out_gate_now(uint8_t channel, bool level) DELUGE_NOEXCEPT;
 
 /// The timed output service's counts since boot.
 typedef struct DelugeOutStats {
-	uint32_t late;             ///< events sent more than a sample after their stamp
-	uint32_t dropped;          ///< events refused because a queue was full
+	uint32_t late;             ///< events sent more than a sample after their stamp (a hosted device's included)
+	uint32_t dropped;          ///< events refused because a queue was full (a hosted device's included)
 	uint32_t cv_late;          ///< CV words among `late` (on the Deluge, held off by a display frame on the shared bus)
 	uint32_t display_deferred; ///< display frames that waited for a gap between CV writes
 	uint32_t display_forced;   ///< display frames sent without a gap after waiting their longest

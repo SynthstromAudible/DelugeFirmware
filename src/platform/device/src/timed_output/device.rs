@@ -67,7 +67,7 @@ fn clock() -> Clock {
 /// through here.
 pub(crate) fn service<R>(f: impl FnOnce(&mut BoardService) -> R) -> R {
     critical_section::with(|cs| {
-        debug_assert!(
+        assert!(
             READY.load(Ordering::Acquire),
             "timed output used before init"
         );

@@ -62,7 +62,9 @@ impl Link for DinPort {
     async fn wait_free(&mut self) {}
 }
 
-/// The computer the Deluge is plugged into: its identity is the connection's generation, none while there is none.
+/// The computer the Deluge is plugged into: its identity is the app's acceptance of the connection
+/// ([`hosted_midi::identity`]), none before it is accepted or while there is no connection. So a connection the app
+/// lets go and takes back is a new one to the port's halves, and nothing is queued or decoded for one not accepted.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ComputerPort;
 
@@ -72,8 +74,7 @@ impl Link for ComputerPort {
     type Encoder = UsbEncoder;
 
     fn identity(&self) -> Option<u32> {
-        let generation = hosted_midi::computer_generation();
-        (generation != 0).then_some(generation)
+        hosted_midi::identity(PERIPHERAL_PORT)
     }
     fn decoder(&self) -> UsbDecoder {
         UsbDecoder::new()
@@ -95,7 +96,8 @@ impl Link for ComputerPort {
     async fn wait_free(&mut self) {}
 }
 
-/// A hosted slot: its identity is the slot's device's generation, none while the slot is empty.
+/// A hosted slot: its identity is the app's acceptance of the slot's device ([`hosted_midi::identity`]), none before
+/// it is accepted or while the slot is empty.
 ///
 /// The reader's link follows the host's device events as it looks ([`HostedPort::reader`]); the writer's reads the
 /// slots as last followed ([`HostedPort::writer`]), since it runs where the events must not be followed: the audio
@@ -136,8 +138,13 @@ impl Link for HostedPort {
     type Encoder = UsbEncoder;
 
     fn identity(&self) -> Option<u32> {
+        // A reader follows the host's device events first (a writer doesn't), so the acceptance is checked against
+        // the slot as the app last saw it; a device that has left since has none, followed or not
         let generation = self.generation();
-        (generation != 0).then_some(generation)
+        if !slots::present(self.slot(), generation) {
+            return None;
+        }
+        hosted_midi::identity(hosted_midi::host_port(self.slot))
     }
     fn decoder(&self) -> UsbDecoder {
         UsbDecoder::new()
