@@ -338,6 +338,25 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 		expect(record.has_value()).to_equal(true);
 		expect(record_bytes(*record)).to_be_greater_than((2 * sizeof(RelativeParamNode)) - 1);
 	});
+	it("counts what a record holds beyond itself, by the room it keeps", _ {
+		LaneRecord record;
+		record.steps.reserve(8);
+		record.kept.reserve(3);
+		expect(record_bytes(record)).to_equal((8 * sizeof(NodeStep)) + (3 * sizeof(RelativeParamNode)));
+	});
+	it("keeps no spare room once recorded", _ {
+		DocAutoParam lane = lane_of({{.pos = 10, .offset = 1, .interpolated = false},
+		                             {.pos = 20, .offset = 2, .interpolated = false},
+		                             {.pos = 30, .offset = 3, .interpolated = false},
+		                             {.pos = 40, .offset = 4, .interpolated = false},
+		                             {.pos = 50, .offset = 5, .interpolated = false}});
+		std::optional<LaneRecord> record = shift_recorded(lane, 15, 60);
+		expect(record.has_value()).to_equal(true);
+		if (record) {
+			expect(record->steps.capacity()).to_equal(record->steps.size());
+			expect(record->kept.capacity()).to_equal(record->kept.size());
+		}
+	});
 });
 // clang-format on
 

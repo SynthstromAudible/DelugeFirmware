@@ -202,7 +202,7 @@ void keep_values(LaneRecord& record, int64_t clip_offset_shift) {
 }
 
 std::size_t record_bytes(const LaneRecord& record) {
-	return sizeof(record) + (record.steps.size() * sizeof(NodeStep)) + (record.kept.size() * sizeof(RelativeParamNode));
+	return (record.steps.capacity() * sizeof(NodeStep)) + (record.kept.capacity() * sizeof(RelativeParamNode));
 }
 
 } // namespace deluge::project

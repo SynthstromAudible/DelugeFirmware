@@ -1456,6 +1456,8 @@ std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
 		}
 	}
 	record.state_after = lane.node_state();
+	record.steps.shrink_to_fit(); // held for as long as the undo step is: no spare room
+	record.kept.shrink_to_fit();
 	return record;
 }
 

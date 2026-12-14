@@ -98,7 +98,7 @@ private:
 /// save keeps, so they stay.
 void keep_values(LaneRecord& record, int64_t clip_offset_shift);
 
-/// @return The bytes @p record holds, its steps and nodes with it.
+/// @return The bytes @p record holds beyond itself: the room its steps and kept nodes take.
 [[nodiscard]] std::size_t record_bytes(const LaneRecord& record);
 
 } // namespace deluge::project

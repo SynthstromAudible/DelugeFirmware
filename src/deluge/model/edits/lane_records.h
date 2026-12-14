@@ -36,8 +36,11 @@ enum class LaneDirection : uint8_t { Undo, Redo };
 class RecordedLanes {
 public:
 	RecordedLanes() = default;
+	/// @brief Holds @p entries, with no spare room: they are held for as long as the undo step is.
 	RecordedLanes(std::vector<LaneEntry> entries, LaneDirection direction)
-	    : entries_(std::move(entries)), direction_(direction) {}
+	    : entries_(std::move(entries)), direction_(direction) {
+		entries_.shrink_to_fit();
+	}
 
 	/// @return Error::UNSPECIFIED where a lane is gone or holds a state other than the one its record left.
 	[[nodiscard]] Error refusal(Context& ctx) const;
