@@ -253,10 +253,22 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		held = held_horizontal(event.delta, ctx) || audition_horizontal(event.delta, ctx)
 		       || nav_horizontal(event.delta, ctx);
 		break;
-	case widgets::core::EncoderRole::Vertical:
-		held = held_vertical(event.delta, ctx) || audition_vertical(event.delta, ctx) || nav_vertical(event.delta, ctx)
-		       || scroll_vertical(event.delta, ctx);
+	case widgets::core::EncoderRole::Vertical: {
+		// `main`'s SHIFT arm is the clip view's alone: in the note-row editor a SHIFT turn scrolls as any turn does
+		shell::ButtonSet held_buttons = ctx.held;
+		held_buttons.set(ButtonId::Shift, !row_editor && ctx.held.has(ButtonId::Shift));
+		const shell::UiContext vertical{.held = held_buttons,
+		                                .held_pads = ctx.held_pads,
+		                                .shift = ctx.shift && !row_editor,
+		                                .sticky = ctx.sticky && !row_editor,
+		                                .now_ms = ctx.now_ms,
+		                                .profile = ctx.profile,
+		                                .lowering = ctx.lowering,
+		                                .acceleration_clock_ms = ctx.acceleration_clock_ms};
+		held = held_vertical(event.delta, vertical) || audition_vertical(event.delta, vertical)
+		       || nav_vertical(event.delta, vertical) || scroll_vertical(event.delta, vertical);
 		break;
+	}
 	case widgets::core::EncoderRole::Tempo:
 		held = tempo_turn(event.delta, ctx);
 		break;

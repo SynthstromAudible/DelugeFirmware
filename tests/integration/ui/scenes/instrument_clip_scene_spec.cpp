@@ -487,6 +487,24 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		expect(menu.row_edits.calls).to_equal(std::vector<std::string>{"change_note_repeat 0.3 +1"});
 	});
 
+	it("scrolls with SHIFT held in the note-row editor, where the clip view shifts colour", _ {
+		const auto shift_turn = [](EditFixture& f, uint32_t ms) {
+			(void)f.scene.handle(
+			    UiEvent{.kind = UiEvent::Kind::Encoder,
+			            .encoder = deluge::ui::widgets::core::EncoderRole::Vertical,
+			            .delta = 1},
+			    UiContext{holding(ButtonId::Shift), {}, true, false, ms, deluge::ui::scenes::deluge_profile()});
+		};
+		EditFixture root;
+		shift_turn(root, 1000);
+		expect(std::ranges::contains(root.row_edits.calls, std::string{"scroll_rows 0 +1"})).to_equal(false);
+		EditFixture menu;
+		menu.session.take(deluge::ui::scenes::services::NoteSurface::MENU_NOTE_ROW);
+		shift_turn(menu, 1000);
+		expect(menu.row_edits.calls).to_equal(std::vector<std::string>{"scroll_rows 0 +1"});
+		expect(menu.clip_edits.calls).to_equal(std::vector<std::string>{});
+	});
+
 	it("turns the auditioned row's length, and with X held its rotation", _ {
 		EditFixture f;
 		f.audition_row0(1000);
