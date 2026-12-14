@@ -354,6 +354,10 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	if (root == nullptr || !root->is_root()) {
 		return false;
 	}
+	return route_to(*root, event, now_ms);
+}
+
+bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
 	screensaver_.note_activity(now_ms);
 	// The root reads what is held as the hardware has it, though the UI over it saw these first
 	if (event.kind == UiEvent::Kind::Button) {
@@ -363,7 +367,7 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 		lowering_.note_live_pad(event.x, event.y, event.velocity);
 	}
 	const UiContext ctx = make_context(now_ms);
-	const Result r = root->handle(event, ctx);
+	const Result r = scene.handle(event, ctx);
 	router_.apply(r);
 	if (r.handled) {
 		return true;

@@ -391,11 +391,11 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 	    || clip->type == ClipType::AUDIO) {
 		return ActionResult::DEALT_WITH;
 	}
-	const ActionResult result = instrumentClipRootView().verticalEncoderAction(offset);
+	instrumentClipVertical(offset);
 	if (getRootUI() == &keyboardScreen) {
 		uiNeedsRendering(&shellHostUI, 0, 0xFFFFFFFF);
 	}
-	return result;
+	return ActionResult::DEALT_WITH;
 }
 
 namespace {

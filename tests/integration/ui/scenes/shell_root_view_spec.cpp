@@ -694,6 +694,25 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		shellHostUI.closeNow();
 	});
 
+	it("hands the clip view's own audition pad and row scroll to the clip view's scene, as main's UIs drive it by name", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		expect(open_menu_over_keyboard(r)).to_be_true();
+		// `LoadInstrumentPresetUI::padAction`'s audition arm: `instrumentClipView.padAction`, over the keyboard too
+		instrumentClipAuditionPad(2, 64);
+		expect(deluge::gui::ui::note_edit::row_auditioned(2)).to_equal(true);
+		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
+		instrumentClipAuditionPad(2, 0);
+		expect(deluge::gui::ui::note_edit::row_auditioned(2)).to_equal(false);
+		// The marker editor's and the preset browser's `instrumentClipView.verticalEncoderAction`: the clip's rows
+		const int32_t y_scroll = r.f.clip->yScroll;
+		instrumentClipVertical(1);
+		expect(r.f.clip->yScroll).to_equal(y_scroll + 1);
+		expect(stack().root()->kind()).to_equal(kKeyboardSceneKind);
+		shellHostUI.closeNow();
+	});
+
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;

@@ -837,7 +837,7 @@ public:
 
 private:
 	bool routeToScene(const deluge::ui::shell::UiEvent& event) {
-		const bool handled = runtime_().shell().route_to_root(event, runtime_().nowMs());
+		const bool handled = deliverToScene(event);
 		ShellRuntime::armTickSoon();
 		return handled;
 	}
@@ -903,6 +903,27 @@ private:
 		}
 		runtime_().feedDetents(role, offset);
 		ShellRuntime::armTickSoon();
+	}
+
+	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view
+	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
+	///        view is the root (the preset browser's and the marker editor's clip view over the keyboard).
+	/// @return Whether the scene took it.
+	bool deliverToScene(const deluge::ui::shell::UiEvent& event) {
+		ShellRuntime& rt = runtime_();
+		if (getRootUI() == this) {
+			return rt.shell().route_to_root(event, rt.nowMs());
+		}
+		if (currentSong == nullptr) {
+			return false;
+		}
+		::Clip* clip = currentSong->getCurrentClip();
+		const std::optional<deluge::project::ClipAddress> at =
+		    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
+		if (at != scene().clip()) {
+			scene().open(at, &currentSong->project);
+		}
+		return rt.shell().route_to(scene(), event, rt.nowMs());
 	}
 
 	SceneT& (*scene_)();

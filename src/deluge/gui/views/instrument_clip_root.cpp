@@ -366,6 +366,14 @@ bool instrumentClipNoteRowEditorPad(int32_t x, int32_t y, int32_t velocity) {
 	return true;
 }
 
+void instrumentClipAuditionPad(int32_t y, int32_t velocity) {
+	(void)root().routePadToScene(kDisplayWidth + 1, y, velocity);
+}
+
+void instrumentClipVertical(int32_t offset) {
+	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+}
+
 void instrumentClipExitNoteEditor() {
 	instrument_clip_scene().note_editor_closed();
 	redraw_scene();

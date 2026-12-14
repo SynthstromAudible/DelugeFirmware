@@ -144,10 +144,8 @@ public:
 
 	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
 	[[nodiscard]] bool root_shows_audition() const override { return deluge::gui::rootShowsAuditionPads(); }
-	void audition(uint8_t y, int32_t velocity) override {
-		(void)instrumentClipRootView().padAction(kDisplayWidth + 1, y, velocity);
-	}
-	void vertical(int32_t offset) override { (void)instrumentClipRootView().verticalEncoderAction(offset); }
+	void audition(uint8_t y, int32_t velocity) override { instrumentClipAuditionPad(y, velocity); }
+	void vertical(int32_t offset) override { instrumentClipVertical(offset); }
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
 		// `LoadInstrumentPresetUI::renderSidebar`: over the keyboard, the clip view's sidebar.
 		if (getRootUI() != &keyboardScreen) {

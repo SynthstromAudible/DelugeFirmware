@@ -377,6 +377,11 @@ public:
 	/// @param event The event. @param now_ms The wall clock, for the `UiContext` and the screensaver.
 	/// @return True if the root scene reported `handled`; false with no root scene stacked.
 	bool route_to_root(const UiEvent& event, uint32_t now_ms);
+	/// @brief `route_to_root` for @p scene, a root scene that need not be the stack's: the input a host hands to a root
+	///        view by name while another view is the root (`main`'s UIs drive the clip view whichever view is root).
+	/// @param scene The scene. @param event The event. @param now_ms The wall clock.
+	/// @return True if @p scene reported `handled`.
+	bool route_to(Scene& scene, const UiEvent& event, uint32_t now_ms);
 	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
 	///
 	/// A press may when the root takes the input (no scene over it), claims the pad (`Scene::claims_live_pad`), and
