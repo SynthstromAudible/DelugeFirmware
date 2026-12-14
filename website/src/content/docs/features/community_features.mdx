@@ -1036,6 +1036,17 @@ For a detailed description of this feature, please refer to the feature document
 
 - (#3352) <Badge text="c1.3" variant="tip" /> Added ability to save / load Pattern-Files to Files. A Pattern represents all Notes of the actual Deluge Screen including Velocity, Probability, Lift, Iterance and Fill. The Patterns can be either of Type melodic Instrument (Synth, Midi, CV) or rhythmic Instrument (Kit, Drum). It's also possible to convert Midi-Files to patterns, which can then be used on the Deluge. See documentation at [Save / Load Patterns feature](/features/save_load_patterns) for more info.
 
+### 4.3.15 - Time Signatures
+
+- <Badge text="c1.4" variant="tip" /> Sections can have a time signature, and the clip grid lays itself out by bar so that every bar starts at the left edge of a page.
+  - Set it from the clip's menu: `TIME SIGNATURE` > `BEATS` and `BEAT UNIT` (2, 4, 8 or 16). `FOLLOWS` chooses whether the clip uses its section's signature (`SECTION N`, the default: editing it changes every clip in that section) or its own (`THIS CLIP`, which starts as a copy of the section's).
+  - A bar longer than a page is shown as full pages followed by its remainder, with the unused columns greyed. For example, 7/4 at sixteenth-note zoom shows a page of 16 steps, then a page of 12 steps with the last 4 greyed. A bar shorter than a page is repeated as many whole times as fit, and the rest of the page is greyed.
+  - Scrolling moves from page to page, and zooming keeps you on the same bar. Pressing a greyed pad does nothing.
+  - `CROSS SCREEN` editing repeats once per bar.
+  - Triplets view, and any zoom level at which a bar is not a whole number of columns, use the normal grid.
+  - 4/4 behaves exactly as before. A clip with no section in the arranger keeps the signature it had.
+  - The time signature is saved with the song. The file format can also describe how a bar is grouped (for example 7/4 as 3+4); there is no menu for grouping yet.
+
 ## 4.4 - Instrument Clip View - Synth/MIDI/CV Clip Features
 
 ### 4.4.1 - Keyboard View

@@ -975,7 +975,7 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		newClip->beingRecordedFromClip = beingRecordedFromClip;
 		beingRecordedFromClip = nullptr;
 
-		newClip->section = 255;
+		newClip->detachFromSection(*modelStack->song);
 
 		modelStack->song->arrangementOnlyClips.insertClipAtIndex(newClip, 0); // Can't fail - checked above
 

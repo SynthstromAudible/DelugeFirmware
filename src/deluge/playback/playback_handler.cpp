@@ -404,7 +404,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	// next is <> + play / cross screen + play, or recording into arranger - start from the current left edge scroll
 	// position this is good even for cross screen playback since the last cursor position isn't visible
 	else if (startFromCurrentScreen) {
-		newPos = currentSong->xScroll[navSys];
+		newPos = (rootUI && rootUI->toTimelineView()) ? ((TimelineView*)rootUI)->getShownScroll()
+		                                              : currentSong->xScroll[navSys];
 	}
 
 	// See if we're gonna do a tempoless record

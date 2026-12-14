@@ -952,7 +952,8 @@ void AutomationView::renderUndefinedArea(int32_t xScroll, uint32_t xZoom, int32_
 		}
 	}
 
-	if (tripletsOnHere && timelineView->supportsTriplets()) {
+	// Triplets view's undefined columns, or those past the bar on an odd time signature's page.
+	if ((tripletsOnHere && timelineView->supportsTriplets()) || timelineView->getBarPageLayout(xZoom).active()) {
 		for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 			if (!timelineView->isSquareDefined(xDisplay, xScroll, xZoom)) {
 				image[yDisplay][xDisplay] = colours::grey;
@@ -1485,7 +1486,7 @@ void AutomationView::handleCrossScreenButtonAction(bool on) {
 						clip->wrapEditing = false;
 					}
 					else {
-						clip->wrapEditLevel = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+						clip->wrapEditLevel = getCrossScreenEditLevel();
 						// Ensure that there are actually multiple screens to edit across
 						if (clip->wrapEditLevel < clip->loopLength) {
 							clip->wrapEditing = true;

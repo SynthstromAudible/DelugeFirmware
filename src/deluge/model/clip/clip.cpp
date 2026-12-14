@@ -109,6 +109,28 @@ void Clip::copyBasicsFrom(Clip const* otherClip) {
 	section = otherClip->section;
 	launchStyle = otherClip->launchStyle;
 	onAutomationClipView = otherClip->onAutomationClipView;
+	timeSignatureOverride = otherClip->timeSignatureOverride;
+}
+
+const TimeSignature& Clip::getEffectiveTimeSignature(const Song& song) const {
+	static const TimeSignature fourFour{};
+	if (timeSignatureOverride.has_value()) {
+		return *timeSignatureOverride;
+	}
+	if (section < kMaxNumSections) {
+		return song.sections[section].timeSignature;
+	}
+	return fourFour;
+}
+
+void Clip::detachFromSection(Song& song) {
+	if (!timeSignatureOverride.has_value()) {
+		const TimeSignature& signature = getEffectiveTimeSignature(song);
+		if (!signature.isDefault()) {
+			timeSignatureOverride = signature;
+		}
+	}
+	section = 255;
 }
 
 void Clip::setupForRecordingAsAutoOverdub(Clip* existingClip, Song* song, OverDubType newOverdubNature) {
@@ -678,6 +700,11 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	if (sequenceDirectionMode != SequenceDirection::FORWARD) {
 		writer.writeAttribute("sequenceDirection", sequenceDirectionModeToString(sequenceDirectionMode));
 	}
+	if (timeSignatureOverride.has_value()) {
+		std::array<char, 64> text{};
+		timeSignatureOverride->toString(text.data(), text.size());
+		writer.writeAttribute("timeSignature", text.data());
+	}
 	writer.writeAttribute("colourOffset", colourOffset);
 	if (section != 255) {
 		writer.writeAttribute("section", section);
@@ -771,6 +798,11 @@ void Clip::readTagFromFile(Deserializer& reader, char const* tagName, Song* song
 
 	else if (!strcmp(tagName, "sequenceDirection")) {
 		sequenceDirectionMode = stringToSequenceDirectionMode(reader.readTagOrAttributeValue());
+	}
+
+	else if (!strcmp(tagName, "timeSignature")) {
+		// An invalid one is ignored: the clip follows its section.
+		timeSignatureOverride = TimeSignature::parse(reader.readTagOrAttributeValue());
 	}
 
 	else if (!strcmp(tagName, "launchStyle")) {
@@ -895,7 +927,8 @@ void Clip::drawUndefinedArea(int32_t xScroll, uint32_t xZoom, int32_t lengthToDi
 		}
 	}
 
-	if (tripletsOnHere && timelineView->supportsTriplets()) {
+	// Triplets view's undefined columns, or those past the bar on an odd time signature's page.
+	if ((tripletsOnHere && timelineView->supportsTriplets()) || timelineView->getBarPageLayout(xZoom).active()) {
 		for (int32_t xDisplay = 0; xDisplay < imageWidth; xDisplay++) {
 			if (!timelineView->isSquareDefined(xDisplay, xScroll, xZoom)) {
 				rowImage[xDisplay] = deluge::gui::colours::grey;
@@ -1130,7 +1163,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			Clip* newClip = (Clip*)modelStack->getTimelineCounter();
 
-			newClip->section = 255;
+			newClip->detachFromSection(*modelStack->song);
 
 			int32_t newLength = loopLength;
 

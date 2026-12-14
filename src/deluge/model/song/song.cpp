@@ -1333,6 +1333,11 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeAttribute("numRepeats", sections[s].num_repetitions, false);
 		// Persist the colour independently of the section ID so reordering survives a reload.
 		writer.writeAttribute("colour", sections[s].colour_index, false);
+		if (!sections[s].timeSignature.isDefault()) {
+			std::array<char, 64> text{};
+			sections[s].timeSignature.toString(text.data(), text.size());
+			writer.writeAttribute("timeSignature", text.data(), false);
+		}
 		if (sections[s].launchMIDICommand.containsSomething()) {
 			// Annoyingly, I used one-off tag names here, rather than it conforming to what the LearnedMIDI
 			// class now uses.
@@ -1970,6 +1975,8 @@ unknownTag:
 						int16_t numRepeats = 0;
 						// Missing colour attributes in older songs leave the default mapping intact.
 						int32_t colour_index = -1;
+						// Missing or invalid in a song: the section is 4/4.
+						std::optional<TimeSignature> timeSignature;
 						reader.match('{');
 						while (*(tagName = reader.readNextTagOrAttributeName())) {
 							if (!strcmp(tagName, "id")) {
@@ -1985,6 +1992,10 @@ unknownTag:
 
 							else if (strcmp(tagName, "colour") == 0) {
 								colour_index = reader.readTagOrAttributeValueInt();
+							}
+
+							else if (strcmp(tagName, "timeSignature") == 0) {
+								timeSignature = TimeSignature::parse(reader.readTagOrAttributeValue());
 							}
 
 							// Annoyingly, I used one-off tag names here, rather than it conforming to what the
@@ -2017,6 +2028,7 @@ unknownTag:
 							if (colour_index >= 0 && colour_index < kMaxNumSections) {
 								sections[id].colour_index = static_cast<uint8_t>(colour_index);
 							}
+							sections[id].timeSignature = timeSignature.value_or(TimeSignature{});
 						}
 						reader.match('}');               // leave values object
 						reader.exitTag("section", true); // leave box.
@@ -5606,7 +5618,7 @@ lookAtNextOne:
 	if (foundAtLeastOneInstanceInArranger) {
 
 		arrangementOnlyClips.insertClipAtIndex((InstrumentClip*)clip, 0);
-		clip->section = 255;
+		clip->detachFromSection(*this);
 	}
 
 	// Otherwise, delete as usual

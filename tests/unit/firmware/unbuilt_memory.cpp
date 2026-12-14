@@ -15,9 +15,6 @@ void* allocMaxSpeed(uint32_t /*requiredSize*/, void* /*thingNotToStealFrom*/) {
 void GeneralMemoryAllocator::checkStack(char const* /*caller*/) {
 	unbuiltFirmware();
 }
-void GeneralMemoryAllocator::deallocExternal(void* /*address*/) {
-	unbuiltFirmware();
-}
 void GeneralMemoryAllocator::putStealableInQueue(Stealable* /*stealable*/, StealableQueue /*q*/) {
 	unbuiltFirmware();
 }

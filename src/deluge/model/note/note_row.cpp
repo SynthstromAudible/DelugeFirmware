@@ -4186,7 +4186,7 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 }
 
 bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-                    int32_t screenEndPos, Action* action) {
+                    int32_t screenStartPos, int32_t screenEndPos, Action* action) {
 
 	int32_t minPos = 0;
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -4205,8 +4205,7 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 
 		Note* noteSource = &copiedNoteRow->notes[n];
 
-		int32_t newPos =
-		    modelStack->song->xScroll[NAVIGATION_CLIP] + (int32_t)roundf((float)noteSource->pos * scaleFactor);
+		int32_t newPos = screenStartPos + (int32_t)roundf((float)noteSource->pos * scaleFactor);
 
 		// Make sure that with dividing and rounding, we're not overlapping the previous note - or past the end
 		// of the screen / Clip

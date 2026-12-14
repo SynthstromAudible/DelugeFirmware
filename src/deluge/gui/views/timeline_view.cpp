@@ -193,7 +193,7 @@ ActionResult TimelineView::horizontalEncoderAction(int32_t offset) {
 			}
 
 			currentSong->xZoom[navSysId] = newZoom;
-			int32_t newScroll = currentSong->xScroll[navSysId] / (newZoom * kDisplayWidth) * (newZoom * kDisplayWidth);
+			int32_t newScroll = getScrollForZoom(oldXZoom, newZoom);
 
 			initiateXZoom(zoomMagnitude, newScroll, oldXZoom);
 			displayZoomLevel();
@@ -207,6 +207,11 @@ ActionResult TimelineView::horizontalEncoderAction(int32_t offset) {
 		if (!Buttons::isShiftButtonPressed() || inNoteRowEditor) {
 
 			int32_t newXScroll = currentSong->xScroll[navSysId] + offset * currentSong->xZoom[navSysId] * kDisplayWidth;
+			// Bar by bar, a page a detent, whatever its length.
+			BarPageLayout layout = getBarPageLayout(currentSong->xZoom[navSysId]);
+			if (layout.active()) {
+				newXScroll = layout.pageStartAfter(layout.pageStartContaining(currentSong->xScroll[navSysId]), offset);
+			}
 
 			// Make sure we don't scroll too far left
 			if (newXScroll < 0) {
@@ -336,7 +341,7 @@ bool TimelineView::zoomToMax(bool inOnly) {
 		// Zoom to view what's new
 		currentSong->xZoom[getNavSysId()] = maxZoom;
 
-		int32_t newScroll = currentSong->xScroll[getNavSysId()] / (maxZoom * kDisplayWidth) * (maxZoom * kDisplayWidth);
+		int32_t newScroll = getScrollForZoom(oldZoom, maxZoom);
 
 		initiateXZoom(howMuchMoreMagnitude(maxZoom, oldZoom), newScroll, oldZoom);
 		return true;
@@ -380,7 +385,13 @@ bool TimelineView::scrollRightToEndOfLengthIfNecessary(int32_t maxLength) {
 
 		uint32_t displayLength = currentSong->xZoom[getNavSysId()] * kDisplayWidth;
 
-		initiateXScroll((maxLength - 1) / displayLength * displayLength);
+		BarPageLayout layout = getBarPageLayout(currentSong->xZoom[getNavSysId()]);
+		if (layout.active()) {
+			initiateXScroll(layout.pageStartContaining(maxLength - 1));
+		}
+		else {
+			initiateXScroll((maxLength - 1) / displayLength * displayLength);
+		}
 		// displayScrollPos();
 		return true;
 	}
@@ -390,7 +401,13 @@ bool TimelineView::scrollRightToEndOfLengthIfNecessary(int32_t maxLength) {
 bool TimelineView::scrollLeftIfTooFarRight(int32_t maxLength) {
 
 	if (getPosFromSquare(0) >= maxLength) {
-		initiateXScroll(currentSong->xScroll[getNavSysId()] - currentSong->xZoom[getNavSysId()] * kDisplayWidth);
+		BarPageLayout layout = getBarPageLayout(currentSong->xZoom[getNavSysId()]);
+		if (layout.active()) {
+			initiateXScroll(layout.pageStartAfter(layout.pageStartContaining(currentSong->xScroll[getNavSysId()]), -1));
+		}
+		else {
+			initiateXScroll(currentSong->xScroll[getNavSysId()] - currentSong->xZoom[getNavSysId()] * kDisplayWidth);
+		}
 		// displayScrollPos();
 		return true;
 	}
@@ -437,6 +454,18 @@ int32_t TimelineView::getPosFromSquare(int32_t square, int32_t xScroll, uint32_t
 		else if (xZoom < currentSong->tripletsLevel * 2) {
 			return xScroll + square * xZoom + (square % 2) * currentSong->tripletsLevel / 2;
 		}
+	}
+
+	// Bar by bar: the page holding xScroll, its columns past the bar greyed and all at the page's end, and squares
+	// off the page carrying on from there.
+	BarPageLayout layout = getBarPageLayout(xZoom);
+	if (layout.active()) {
+		int32_t pageStart = layout.pageStartContaining(xScroll);
+		if (square < layout.liveColumns(pageStart)) {
+			return pageStart + square * static_cast<int32_t>(xZoom);
+		}
+		int32_t pageEnd = layout.pageEnd(pageStart);
+		return pageEnd + std::max<int32_t>(square - kDisplayWidth, 0) * static_cast<int32_t>(xZoom);
 	}
 
 	return xScroll + square * xZoom;
@@ -494,6 +523,24 @@ int32_t TimelineView::getSquareFromPos(int32_t pos, bool* rightOnSquare, int32_t
 		}
 	}
 
+	BarPageLayout layout = getBarPageLayout(xZoom);
+	if (layout.active()) {
+		const auto zoom = static_cast<int32_t>(xZoom);
+		int32_t pageStart = layout.pageStartContaining(xScroll);
+		int32_t pageEnd = layout.pageEnd(pageStart);
+		if (pos >= pageEnd) {
+			if (rightOnSquare) {
+				*rightOnSquare = ((pos - pageEnd) % zoom) == 0;
+			}
+			return kDisplayWidth + (pos - pageEnd) / zoom;
+		}
+		int32_t posRelativeToPage = pos - pageStart;
+		if (rightOnSquare) {
+			*rightOnSquare = (posRelativeToPage >= 0 && (posRelativeToPage % zoom) == 0);
+		}
+		return divide_round_negative(posRelativeToPage, zoom);
+	}
+
 	if (rightOnSquare) {
 		*rightOnSquare = (posRelativeToScroll >= 0
 		                  && (posRelativeToScroll % xZoom) == 0); // Will the % be ok if it's negative? No! :O
@@ -528,6 +575,11 @@ int32_t TimelineView::getSquareEndFromPos(int32_t pos, int32_t localScroll) {
 
 bool TimelineView::isSquareDefined(int32_t square, int32_t xScroll, uint32_t xZoom) {
 	if (!inTripletsView()) {
+		BarPageLayout layout = getBarPageLayout(xZoom);
+		if (layout.active()) {
+			// The columns past the bar on its page; squares off the page are another page's.
+			return square < layout.liveColumns(layout.pageStartContaining(xScroll)) || square >= kDisplayWidth;
+		}
 		return true;
 	}
 	if (xZoom > currentSong->tripletsLevel) {
@@ -538,19 +590,53 @@ bool TimelineView::isSquareDefined(int32_t square, int32_t xScroll, uint32_t xZo
 
 // Deprecate this.
 bool TimelineView::isSquareDefined(int32_t square, int32_t xScroll) {
-	if (!inTripletsView()) {
-		return true;
+	if (xScroll == -1) {
+		xScroll = currentSong->xScroll[getNavSysId()];
 	}
-	else {
-		if (currentSong->xZoom[getNavSysId()] > currentSong->tripletsLevel) {
-			return true;
-		}
-		return (getPosFromSquare(square + 1, xScroll) > getPosFromSquare(square, xScroll));
-	}
+	return isSquareDefined(square, xScroll, currentSong->xZoom[getNavSysId()]);
 }
 
 bool TimelineView::inTripletsView() const {
 	return (supportsTriplets() && currentSong->tripletsOn);
+}
+
+int32_t TimelineView::getShownScroll() const {
+	int32_t navSysId = getNavSysId();
+	int32_t xScroll = currentSong->xScroll[navSysId];
+	BarPageLayout layout = getBarPageLayout(currentSong->xZoom[navSysId]);
+	return layout.active() ? layout.pageStartContaining(xScroll) : xScroll;
+}
+
+int32_t TimelineView::getScrollForZoom(uint32_t oldZoom, uint32_t newZoom) const {
+	int32_t xScroll = currentSong->xScroll[getNavSysId()];
+	BarPageLayout newLayout = getBarPageLayout(newZoom);
+	if (newLayout.active()) {
+		// The page holding the one shown, so a zoom stays in the bar it was in.
+		BarPageLayout oldLayout = getBarPageLayout(oldZoom);
+		return newLayout.pageStartContaining(oldLayout.active() ? oldLayout.pageStartContaining(xScroll) : xScroll);
+	}
+	return xScroll / (newZoom * kDisplayWidth) * (newZoom * kDisplayWidth);
+}
+
+uint32_t TimelineView::getCrossScreenEditLevel() const {
+	// Cross-screen edit is the clip's, at the clip's zoom, as it has always been taken.
+	uint32_t xZoom = currentSong->xZoom[NAVIGATION_CLIP];
+	BarPageLayout layout = getBarPageLayout(xZoom);
+	if (layout.active()) {
+		return layout.period();
+	}
+	return xZoom * kDisplayWidth;
+}
+
+// BarPageLayout counts a page's columns itself, to stay free of the firmware's headers.
+static_assert(kDisplayWidth == 16, "BarPageLayout assumes 16 columns a page");
+
+BarPageLayout TimelineView::getBarPageLayout(uint32_t xZoom) const {
+	const TimeSignature* signature = getLayoutTimeSignature();
+	if (signature == nullptr || inTripletsView()) {
+		return BarPageLayout{PageSegments{}, xZoom};
+	}
+	return BarPageLayout{pageSegmentsFor(*signature, currentSong->getBarLength(), xZoom), xZoom};
 }
 
 void TimelineView::midiLearnFlash() {

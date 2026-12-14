@@ -344,7 +344,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 					getCurrentInstrumentClip()->wrapEditing = false;
 				}
 				else {
-					getCurrentInstrumentClip()->wrapEditLevel = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+					getCurrentInstrumentClip()->wrapEditLevel = getCrossScreenEditLevel();
 					// Ensure that there are actually multiple screens to edit across
 					if (getCurrentInstrumentClip()->wrapEditLevel < getCurrentClip()->loopLength) {
 						getCurrentInstrumentClip()->wrapEditing = true;
@@ -1453,6 +1453,8 @@ ramError:
 		endPos = getPosFromSquare(kDisplayWidth);
 		pastedScreenWidth = endPos - startPos;
 	}
+	// Where the notes go from: the page shown, which may have moved as it zoomed
+	int32_t pasteStartPos = getShownScroll();
 
 	Action* action;
 
@@ -1502,7 +1504,8 @@ ramError:
 				                       getCurrentInstrumentClip()->loopLength); // No cross-screen
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -1536,7 +1539,8 @@ ramError:
 				goto ramError;
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -6768,6 +6772,11 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	uint32_t xZoom = currentSong->xZoom[NAVIGATION_CLIP];
 	int32_t screenStartPos = xScroll;
 	int32_t screenEndPos = xScroll + (xZoom * kDisplayWidth);
+	if (getBarPageLayout(xZoom).active()) {
+		// Bar by bar, the screen is the page holding xScroll, up to the bar's end.
+		screenStartPos = getPosFromSquare(0);
+		screenEndPos = getPosFromSquare(kDisplayWidth);
+	}
 
 	auto num_note_rows = clip->getNumNoteRows();
 
