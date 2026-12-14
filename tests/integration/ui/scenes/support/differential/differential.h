@@ -151,6 +151,8 @@ struct Mask {
 	uint16_t oled_area_d_row = 0;
 	std::array<OledArea, 2> oled_areas{};
 	std::string_view oled_area_when{};
+	/// Non-empty: `oled_areas` are left out only in the frame after each step this names.
+	std::span<const size_t> oled_area_steps{};
 	/// Non-zero: `press_screen_area`'s pixels are left out, for this D-row, in the frames whose legacy model contains
 	/// `press_screen_when`, from the first of them to count an edit pad press (`presses=N`) until a frame without
 	/// `press_screen_when`: a press held, and after its release. An empty area leaves nothing out.
@@ -383,7 +385,8 @@ struct Divergence {
 
 /// @brief @p mask as it holds in the frame after step @p step: outside its step window (`masks_from_step`,
 ///        `masks_until_step`) its pads, model, `stale=` and popups masks are dropped, and its OLED mask is dropped
-///        while its press latch (`oled_latch_presses`) is not @p oled_latched; its press screen mask is dropped while
+///        while its press latch (`oled_latch_presses`) is not @p oled_latched, its OLED areas outside their steps
+///        (`oled_area_steps`); its press screen mask is dropped while
 ///        @p press_screen_latched is false.
 [[nodiscard]] inline Mask mask_at(const Mask& mask, size_t step, bool oled_latched, bool press_screen_latched = true) {
 	Mask out = mask;
@@ -396,6 +399,9 @@ struct Divergence {
 	}
 	if (mask.oled_latch_presses != 0 && !oled_latched) {
 		out.oled_d_row = 0;
+	}
+	if (!mask.oled_area_steps.empty() && !std::ranges::contains(mask.oled_area_steps, step)) {
+		out.oled_area_d_row = 0;
 	}
 	if (!press_screen_latched) {
 		out.press_screen_d_row = 0;
