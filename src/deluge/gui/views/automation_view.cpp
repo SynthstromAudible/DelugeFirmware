@@ -1608,7 +1608,6 @@ bool AutomationView::handleHorizontalEncoderButtonAction(bool on, bool isAudioCl
 	if (Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
 		if (inAutomationEditor()) {
 			Clip* clip = getEditedClip();
-			OutputType outputType = getEditedOutputType(getEditedOutput(clip));
 
 			char modelStackMemory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
@@ -2754,7 +2753,6 @@ void AutomationView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	// now we need to setup the model stack with param for the selected parameter in the selected context
 
 	Clip* clip = getEditedClip();
-	OutputType outputType = getEditedOutputType(getEditedOutput(clip));
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
