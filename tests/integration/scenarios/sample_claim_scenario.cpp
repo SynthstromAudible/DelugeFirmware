@@ -271,6 +271,12 @@ constexpr int32_t kImportMultiTopNotes[] = {50, 62, 32767};
 /// The kit import leg's one-drum preset, the fourth the new-kit-track gesture picks up.
 constexpr const char* kImportKitPresetPath = "KITS/SCKIT4.XML";
 constexpr const char* kImportKitDrumName = "IMD1";
+/// The skipping import leg's folder: a silent file, whose pitch no detection finds, which the importer skips, and
+/// three files on one note, of which it keeps the first and the last. The silent one is first, where the browser
+/// lands, so no tone is previewed.
+constexpr const char* kImportSkipsFiles[] = {"SAMPLES/IMD/IMD_A.WAV", "SAMPLES/IMD/IMD_B.WAV", "SAMPLES/IMD/IMD_C.WAV",
+                                             "SAMPLES/IMD/IMD_D.WAV"};
+constexpr int32_t kImportSkipsCount = 4;
 /// The multisample import leg's blank synth preset, the one synth preset on the card.
 constexpr const char* kImportSynthPresetPath = "SYNTHS/SCSYN1.XML";
 /// Both context menus' first option: the kit menu's "Load All", the synth menu's "Multisamples".
@@ -342,6 +348,8 @@ enum class Leg : uint8_t {
 	RandomizeGate,
 	ImportKit,
 	ImportMulti,
+	// A multisample import that skips files: one with no pitch, and one on the note before it (main #4996).
+	ImportSkips,
 	ImportGate,
 	ImportEmpty,
 	// Before the loader-hold legs: the audio loader is single-flight, and a claim asked for behind a held load stalls.
@@ -523,6 +531,8 @@ const char* legName(Leg leg) {
 		return "import-kit";
 	case Leg::ImportMulti:
 		return "import-multi";
+	case Leg::ImportSkips:
+		return "import-skips";
 	case Leg::ImportGate:
 		return "import-gate";
 	case Leg::ImportEmpty:
@@ -1335,6 +1345,11 @@ bool openLeg() {
 		}
 		return openBrowser("import-empty", g_importEmptyClip, &instrumentClipView, static_cast<SoundDrum*>(drum));
 	}
+	case Leg::ImportSkips:
+		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
+			return setupFailed("import-skips", "the multisample leg's synth clip is missing");
+		}
+		return openBrowser("import-skips", g_importSynthClip, &instrumentClipView);
 	case Leg::ImportStall:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
 			return setupFailed("import-stall", "the multisample leg's synth clip is missing");
@@ -1394,6 +1409,8 @@ const char* legFile() {
 		return kImportKitFile;
 	case Leg::ImportMulti:
 		return kImportMultiFile;
+	case Leg::ImportSkips:
+		return kImportSkipsFiles[0];
 	case Leg::ImportGate:
 		return kImportGateFile;
 	case Leg::ImportEmpty:
@@ -1527,7 +1544,7 @@ void tickRandomizeGate() {
 
 /// Whether the current leg is one of the folder import legs.
 bool isImport() {
-	return g_leg == Leg::ImportKit || g_leg == Leg::ImportMulti || g_leg == Leg::ImportGate
+	return g_leg == Leg::ImportKit || g_leg == Leg::ImportMulti || g_leg == Leg::ImportSkips || g_leg == Leg::ImportGate
 	       || g_leg == Leg::ImportStall;
 }
 
@@ -2468,6 +2485,42 @@ void checkLeg() {
 			    "ranges and the loaded files' reasons must be as they were, just the menu closed, the browser open, "
 			    "and "
 			    "the gate released");
+		}
+		break;
+	}
+	case Leg::ImportSkips: {
+		// Every file the import read holds a reason only where a range binds it: a file it skipped holds none, so
+		// nothing keeps it loaded (main #4996 releases the duplicate's; the pitchless one's is the same leak).
+		auto* synth = static_cast<SoundInstrument*>(g_importSynthClip->output);
+		SourceResources& source = synth->sourceResources[0];
+		std::string held;
+		int32_t bound = 0;
+		for (const char* path : kImportSkipsFiles) {
+			std::string name{path};
+			Error error = Error::NONE;
+			auto* sample = static_cast<Sample*>(
+			    audioFileManager.getAudioFileFromFilename(name, false, &error, AudioFileType::SAMPLE));
+			int32_t ranges = 0;
+			for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
+				ranges += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.audioFile == sample
+				              ? 1
+				              : 0;
+			}
+			bound += ranges;
+			const uint32_t leases = sample != nullptr ? sample->leaseCount() : 0;
+			printf("SC-PROBE leg=import-skips file=%s inMemory=%d ranges=%d leases=%u\n", path,
+			       sample != nullptr ? 1 : 0, ranges, leases);
+			if (sample != nullptr && static_cast<int32_t>(leases) != ranges) {
+				held += std::string{" "} + path;
+			}
+		}
+		const bool browserClosed = !browserOnTop();
+		printf("IM-SKIPS ranges=%d bound=%d leaked=%s browserClosed=%d\n", static_cast<int>(std::ssize(source.ranges)),
+		       bound, held.empty() ? "none" : held.c_str(), browserClosed ? 1 : 0);
+		if (std::ssize(source.ranges) != 2 || bound != 2 || !held.empty() || !browserClosed) {
+			g_report.fail("IM-SKIPS the import that skips a pitchless file and a duplicate note did not end with "
+			              "two ranges, each skipped file holding no reason and each kept one the one its range "
+			              "holds, and the browser closed");
 		}
 		break;
 	}

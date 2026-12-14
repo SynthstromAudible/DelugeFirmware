@@ -66,6 +66,8 @@ What the checks cover (tests/integration/scenarios/sample_claim_scenario.cpp wri
     IM-MULTI   the synth context menu's "Multisamples" over three sines an octave apart, into a wavetable oscillator:
                a sample oscillator with one range per file in pitch order, each bound to its file with the transpose
                its detection gives it, the browser closed, and the menu left on the middle range.
+    IM-SKIPS   "Multisamples" over a folder of three files on one note and one whose pitch no detection finds: two
+               ranges, and each file the import skipped holding no reason, so nothing keeps it loaded (main #4996).
     IM-TIER    per folder import: a listing ran, and no sample was read from the card on the interaction tier.
     IM-GATE    a kit import whose loads the loader holds: while it is out, BACK and a second Select on the menu must be
                refused; once it ends, the gate released and the kit holding its drums.
@@ -101,7 +103,8 @@ Gate sample-claim:
     second unbound, the third untouched, and the gate released. The kit context menu's Load All option over a folder of
     its own must end with one drum per file in filename order, named after its file without the shared prefix, bound,
     with a NoteRow; the synth context menu's Multisamples option over three sines an octave apart must end with one
-    range per file in pitch order, each bound to its file; IM-TIER requires a folder listing to have run and no sample
+    range per file in pitch order, each bound to its file; IM-SKIPS requires an import that skips a pitchless file and a
+    duplicate note to leave each skipped file holding no reason; IM-TIER requires a folder listing to have run and no sample
     read from the card on the interaction tier; IM-GATE requires BACK and a second Select on the menu refused while a
     kit import whose loads the loader holds is out, and once it ends the gate released and the kit holding its drums;
     IM-EMPTY requires Load All on a folder holding a subfolder and no audio file of its own to land as main's, an import

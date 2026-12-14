@@ -594,7 +594,7 @@ kind = "property"
 gates = "files claimed from the sample browser, the menu's file selector and a favourite's by-path listing are bound by the Select encoder's claim"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "sample_claim"
-markers = ["SC-SETUP", "SC-SELECT", "SC-SYNTH", "SC-WAVETABLE", "SC-WAVETABLE-RESIDENT", "SC-WAVETABLE-CONVERTED", "SC-FALLBACK", "SC-GATE", "SC-STALL", "SC-SUPERSEDE", "SC-PITCH", "SC-PITCH-STALL", "SC-TIER", "SC-LISTING-TIER", "SC-KIT", "SC-AUDIOCLIP", "SC-SHELL-SLICE", "SC-SHELL-SLICE-MANUAL", "SC-SHELL-SLICE-BACK", "SC-SHELL-SLICE-FAIL", "SC-OSC2", "SC-LAYOUT", "RD-ONE", "RD-ALL", "RD-TIER", "RD-GATE", "RD-STALL", "RD-CANCELSCAN", "IM-KIT", "IM-MULTI", "IM-TIER", "IM-GATE", "IM-EMPTY", "IM-STALL"]
+markers = ["SC-SETUP", "SC-SELECT", "SC-SYNTH", "SC-WAVETABLE", "SC-WAVETABLE-RESIDENT", "SC-WAVETABLE-CONVERTED", "SC-FALLBACK", "SC-GATE", "SC-STALL", "SC-SUPERSEDE", "SC-PITCH", "SC-PITCH-STALL", "SC-TIER", "SC-LISTING-TIER", "SC-KIT", "SC-AUDIOCLIP", "SC-SHELL-SLICE", "SC-SHELL-SLICE-MANUAL", "SC-SHELL-SLICE-BACK", "SC-SHELL-SLICE-FAIL", "SC-OSC2", "SC-LAYOUT", "RD-ONE", "RD-ALL", "RD-TIER", "RD-GATE", "RD-STALL", "RD-CANCELSCAN", "IM-KIT", "IM-MULTI", "IM-SKIPS", "IM-TIER", "IM-GATE", "IM-EMPTY", "IM-STALL"]
 result = "SC-RESULT failures=0"
 check = "tests/integration/checks/sample_claim.py"
 env = { GOLDEN_VIRTUAL_BUDGET_MS = "180000" }
