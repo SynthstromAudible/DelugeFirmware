@@ -299,8 +299,9 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 	}
 }
 
-void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                          Action* action, ModelStackWithParamCollection* modelStack) {
+PLACE_SDRAM_TEXT void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
+                                                                           int32_t lengthBeforeLoop, Action* action,
+                                                                           ModelStackWithParamCollection* modelStack) {
 
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);

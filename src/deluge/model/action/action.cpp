@@ -227,6 +227,7 @@ void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam co
 	recordParamChangeDefinitely(modelStack, stealData);
 }
 
+// Recording automation while a song plays snapshots curves through this, so it stays in internal RAM.
 void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData) {
 
 	void* consMemory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceParamChange));

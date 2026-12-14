@@ -65,7 +65,7 @@ void ParamSet::bindAutomationValues() const {
 	}
 }
 
-void ParamSet::bindPresetValues(const int32_t* values) const {
+PLACE_SDRAM_TEXT void ParamSet::bindPresetValues(const int32_t* values) const {
 	for (int32_t p = 0; p < numParams_; ++p) {
 		clip_values_[p].bindPreset(values != nullptr ? &values[p] : nullptr);
 	}
@@ -97,6 +97,8 @@ void ParamSet::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
 	modelStack->autoParam->clipValueChangedLocally(resolvedValueSlot(modelStack->paramId));
 }
 
+// An overdub's clone calls this at a loop point (ParamManager::cloneParamCollectionsFrom()), so it stays in
+// internal RAM.
 void ParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	// The source's ramps stay with it.
 	forgetRampSteps();
@@ -456,8 +458,9 @@ PLACE_SDRAM_TEXT void ParamSet::deleteTime(ModelStackWithParamCollection* modelS
 	FOR_EACH_PARAM_END
 }
 
-void ParamSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-                                               ModelStackWithParamCollection* modelStack) {
+PLACE_SDRAM_TEXT void ParamSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
+                                                                Action* action,
+                                                                ModelStackWithParamCollection* modelStack) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
@@ -531,6 +534,7 @@ UnpatchedParamSet::~UnpatchedParamSet() {
 	}
 }
 
+// An overdub's clone calls this at a loop point, so it stays in internal RAM.
 void UnpatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	// A clone sharing a block has its values after it, copied with it. One owning them was given its own block.
 	if (!owns_resolved_) {
@@ -616,6 +620,7 @@ PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(siz
 	bindAutomationValues();
 }
 
+// An overdub's clone calls this at a loop point, so it stays in internal RAM.
 void PatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	params = params_.data();
 	setValueStorage(clipValues_.data(), resolvedValues_.data());
@@ -757,6 +762,7 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 	    forDrum ? bendRanges[BEND_RANGE_MAIN] : FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
 }
 
+// An overdub's clone calls this at a loop point, so it stays in internal RAM.
 void ExpressionParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	params = params_.data();
 	setValueStorage(clipValues_.data(), resolvedValues_.data());

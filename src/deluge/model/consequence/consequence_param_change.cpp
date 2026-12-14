@@ -39,7 +39,7 @@ ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* mo
 	modelStack->autoParam->captureState(state, stealData);
 }
 
-bool ConsequenceParamChange::isBackedUp(Song* song, ParamCollection const* collection) {
+PLACE_SDRAM_TEXT bool ConsequenceParamChange::isBackedUp(Song* song, ParamCollection const* collection) {
 	for (int32_t i = 0; i < song->backedUpParamManagers.getNumElements(); ++i) {
 		auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
 		for (auto* summary = backup->paramManager.summaries; summary->paramCollection != nullptr; ++summary) {
@@ -51,8 +51,8 @@ bool ConsequenceParamChange::isBackedUp(Song* song, ParamCollection const* colle
 	return false;
 }
 
-Error ConsequenceParamChange::reservePatching(TimeType /*time*/, ModelStack* modelStackWithSong,
-                                              PatchingReservation& reservation) {
+PLACE_SDRAM_TEXT Error ConsequenceParamChange::reservePatching(TimeType /*time*/, ModelStack* modelStackWithSong,
+                                                               PatchingReservation& reservation) {
 	// The stack is the union's active member.
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
 	ModelStackWithParamId& stack = modelStack;
@@ -93,7 +93,7 @@ Error ConsequenceParamChange::revert(TimeType time, ModelStack* modelStackWithSo
 // NoteRows are stored by value in the Clip's NoteRowVector, which moves them when rows are added or removed, so the
 // NoteRow, ParamManager and summary pointers copied when this was recorded can be stale by now. The ParamCollection
 // itself is allocated separately and doesn't move, so find the NoteRow whose ParamManager holds it now.
-bool ConsequenceParamChange::refreshNoteRowPointers(ModelStackWithParamId& modelStack) {
+PLACE_SDRAM_TEXT bool ConsequenceParamChange::refreshNoteRowPointers(ModelStackWithParamId& modelStack) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack.getTimelineCounter());
 	for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
 		NoteRow* noteRow = clip->noteRows.getElement(i);

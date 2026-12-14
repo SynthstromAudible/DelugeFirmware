@@ -116,7 +116,7 @@ void PatchCableSet::storeHeldRamps() {
 	}
 }
 
-void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
+PLACE_SDRAM_TEXT void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 	// Ramps are held by cable index.
 	patchCables[c1].param.storeHeldRamp();
 	patchCables[c2].param.storeHeldRamp();
@@ -314,7 +314,8 @@ std::optional<Polarity> PatchCableSet::routePolarity(int32_t paramId) {
 	return c != 255 ? std::optional(patchCables[c].polarity) : std::nullopt;
 }
 
-bool PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStack, bool keepPatchingOnFailure) {
+PLACE_SDRAM_TEXT bool PatchCableSet::setupPatching(ModelStackWithParamCollection const* modelStack,
+                                                   bool keepPatchingOnFailure) {
 	std::array<Destination*, 2> tables{};
 	// A reserved set takes its reserved tables, then rebuilds into them in place.
 	PatchingReservation::Entry* reserved = PatchingReservation::find(this);
@@ -732,7 +733,7 @@ PLACE_SDRAM_TEXT bool PatchCableSet::deleteRoute(ModelStackWithParamCollection c
 	return true;
 }
 
-bool PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c) {
+PLACE_SDRAM_TEXT bool PatchCableSet::deletePatchCable(ModelStackWithParamCollection const* modelStack, uint8_t c) {
 	if (c >= numPatchCables) {
 		return true; // Could probably happen. (Still?)
 	}
@@ -1014,8 +1015,8 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	ticksTilNextEvent = 0;
 }
 
-void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
-                                      int32_t effectiveLength) {
+PLACE_SDRAM_TEXT void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
+                                                       int32_t effectiveLength) {
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)
 	patchCables[c].param.shiftHorizontally(amount, effectiveLength);
 	FOR_EACH_PARAM_END
@@ -1072,6 +1073,8 @@ void PatchCableSet::processCurrentPos(ModelStackWithParamCollection* modelStack,
 	}
 }
 
+// An overdub's clone calls this at a loop point (ParamManager::cloneParamCollectionsFrom()), so it stays in
+// internal RAM.
 void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
 	resolvedVersion_ = 0;
 	// The source's ramps stay with it.
@@ -1676,8 +1679,9 @@ void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamColle
 	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
-void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                    Action* action, ModelStackWithParamCollection* modelStack) {
+PLACE_SDRAM_TEXT void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
+                                                                     int32_t lengthBeforeLoop, Action* action,
+                                                                     ModelStackWithParamCollection* modelStack) {
 
 	bool anyStoppedBeingAutomated = false;
 

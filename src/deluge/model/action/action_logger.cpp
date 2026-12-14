@@ -87,6 +87,8 @@ void ActionLogger::deleteLastAction() {
 	delugeDealloc(toDelete);
 }
 
+// Recording a note while a song plays calls this, as do linear recording and a clip reaching its end, so it stays
+// in internal RAM.
 Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible,
                                    ActionOrigin origin) {
 
@@ -313,7 +315,8 @@ void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
 	}
 }
 
-void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter, const int64_t* scalarBefore) {
+PLACE_SDRAM_TEXT void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter,
+                                                      const int64_t* scalarBefore) {
 	// getNewAction() returns null without a current song, so read the scalar afterwards.
 	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
 	if (!action) {

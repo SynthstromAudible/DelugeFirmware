@@ -104,7 +104,7 @@ ModControllableAudio::~ModControllableAudio() {
 	freePresets();
 }
 
-void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
+PLACE_SDRAM_TEXT void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
 	clonePresetsFrom(*other);
 	lpfMode = other->lpfMode;
 	hpfMode = other->hpfMode;
@@ -121,7 +121,7 @@ void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
 	stutterConfig = other->stutterConfig;
 }
 
-void ModControllableAudio::initParams(ParamManager* paramManager) {
+PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManager) {
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 

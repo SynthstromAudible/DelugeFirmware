@@ -4268,7 +4268,7 @@ void Song::deleteBackedUpParamManagersForModControllable(ModControllableAudio* m
 #if ALPHA_OR_BETA_VERSION
 namespace {
 // Whether any of a manager's parameters is bound to one of an owner's baselines.
-bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner) {
+PLACE_SDRAM_TEXT bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner) {
 	for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
@@ -4296,8 +4296,8 @@ bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner
 } // namespace
 #endif
 
-void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] ModControllableAudio* owner,
-                                          [[maybe_unused]] Output* output) {
+PLACE_SDRAM_TEXT void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] ModControllableAudio* owner,
+                                                           [[maybe_unused]] Output* output) {
 #if ALPHA_OR_BETA_VERSION
 	auto check = [&](ParamManager& manager) {
 		if (boundToBaselinesOf(manager, *owner)) {
@@ -4323,7 +4323,7 @@ void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] ModControllableAudio*
 #endif
 }
 
-void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] Output* output) {
+PLACE_SDRAM_TEXT void Song::checkNothingBoundToBaselinesOf([[maybe_unused]] Output* output) {
 #if ALPHA_OR_BETA_VERSION
 	// Only these outputs' owners, and a kit's sound drums, hold baselines (ModControllableAudio).
 	if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::AUDIO) {

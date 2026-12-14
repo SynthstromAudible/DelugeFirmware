@@ -190,7 +190,7 @@ PLACE_SDRAM_TEXT Sound::Sound() : patcher(kPatcherConfigForSound, globalSourceVa
 	AudioEngine::sounds.push_back(this);
 }
 
-void Sound::initParams(ParamManager* paramManager) {
+PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 
 	ModControllableAudio::initParams(paramManager);
 

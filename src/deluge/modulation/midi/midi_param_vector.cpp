@@ -85,6 +85,8 @@ MIDIParam* MIDIParamVector::getElement(int32_t i) {
 	return (MIDIParam*)getElementAddress(i);
 }
 
+// The first message of a CC creates its parameter, which moves the others (getOrCreateParamFromCC()), so this
+// stays in internal RAM.
 void MIDIParamVector::rebindAfterMove() {
 	for (int32_t i = 0; i < getNumElements(); ++i) {
 		auto* entry = getElement(i);

@@ -96,7 +96,9 @@ fail with its fix removed.
 | A deleted route's slot reading a baseline it no longer has | The slot a deleted route left past the set's cables kept a pointer to its baseline, which resolving the set's strengths read, including after its output freed it | `ADeletedRoutesSlotLetsGoOfItsBaseline` |
 | A loaded curve keeping room it doesn't use | A curve of wide offsets kept half as much memory again as its nodes, and one read up to a limit the room of every node in the file | `LayeredStringOfWideOffsetsKeepsOnlyItsNodes`<br>`LayeredStringCutShortKeepsOnlyTheNodesItRead` |
 | Playback reading baselines | A playing curve read its clip value, and through it the baseline in SDRAM, at every node and change of play position | `ANodeEventLeavesTheBaselineUnread` |
-| Allocating while rendering | A collection's first tick to hold a ramp, which runs inside the render, allocated its step array | `AHeldRampFollowsTheCurveThroughEditsWithoutAllocating`<br>`ACloneOfAnAutomatedSetTicksWithoutAllocating` |
+| Allocating while rendering | A collection's first tick to hold a ramp, which runs inside the render, allocated its step array, and still did for a collection which gained automation without the hooks that allocate it | `AHeldRampFollowsTheCurveThroughEditsWithoutAllocating`<br>`ACloneOfAnAutomatedSetTicksWithoutAllocating`<br>`ARampWithoutAStepArrayPlaysWithoutAllocating` |
+| A preset saved while automation played | The preset took the value the curve played at that moment as its baseline, so every other clip's value moved by the difference | `APresetSaveTakesAnAutomatedParametersClipValue`<br>`APresetSaveTakesAnAutomatedRoutesClipStrength`<br>`AMidiPresetSaveTakesAnAutomatedCcsClipValue`<br>`PresetSaveWritesTheClipValueUnderTheAutomation` |
+| A song swap leaving backups bound to freed baselines | Deleting the instruments the new song won't play left their backed-up parameters pointing into the baselines it freed | `DeletingHibernatingInstrumentsDeletesTheirBackups` |
 | Recording automation making every collection resolve its values again | Each node a recorded knob turn or MPE gesture inserted or deleted made every playing track resolve all its parameters on its next render | `RecordingAutomationLeavesOtherCollectionsResolved` |
 | Undo records copying state their change leaves alone | A reset or a knob edit of a clip value copied every automation node of its parameter, and a reset without memory for the copy was refused | `AResetRecordsAnAutomatedParametersClipValueAlone`<br>`AClipValueEditRecordsTheValueAlone`<br>`UndoingAResetOfTheAutomatedSongTempoKeepsItsTempos` |
 | A knob or MIDI CC reporting a value that isn't playing | A route's knob showed more than rendering plays; an external synth missed the first CC after loading | `ARoutesKnobShowsTheStrengthPlayed`<br>`AMidiCcLoadsAtItsClipValueSoItsFirstValueIsSent` |
@@ -443,7 +445,10 @@ from a value automation moved during the save; a song save changing a baseline.
 | Test | Group | What it checks |
 | --- | --- | --- |
 | `SavingPresetRebasesClipsWithoutChangingScalarOrCurve` | AutoParamTests | Saving preset rebases clips without changing scalar or curve. |
-| `PresetSaveRetainsSerializedValueWhileAutomationAdvances` | AutoParamTests | Preset save retains serialized value while automation advances. |
+| `PresetSaveWritesTheClipValueUnderTheAutomation` | AutoParamTests | A preset save writes an automated parameter's clip value, not the value its curve plays as the file is written, and records that value as its baseline. |
+| `APresetSaveTakesAnAutomatedParametersClipValue` | TrackLinkTests | Saving a preset while a clip's automation plays makes the clip value under the curve the baseline, so another clip of the instrument keeps its value. |
+| `APresetSaveTakesAnAutomatedRoutesClipStrength` | TrackLinkTests | The same for an automated route: the preset takes the route's clip strength, not the strength its curve plays. |
+| `AMidiPresetSaveTakesAnAutomatedCcsClipValue` | TrackLinkTests | The same for a MIDI instrument's automated CC. |
 | `SavingSongDoesNotCaptureOrChangePresetBaseline` | AutoParamTests | Saving song does not capture or change preset baseline. |
 | `PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue` | AutoParamTests | Preset save snapshot indexes multiple parameters and keeps last written value. |
 
@@ -528,6 +533,7 @@ them.
 | `AHeldRampFollowsTheCurveThroughEditsWithoutAllocating` | TrackLinkTests | An interpolating parameter played through ParamSet::tickSamples(), the path rendering uses, holds its ramp in the collection: each tick adds the step to the resolved render value. It follows the arithmetic the curve defines through a control's edit of the clip value and a linked edit of the baseline made mid-ramp, and no tick allocates: the step array came with the automation. |
 | `AVerifyBuildCatchesAHeldRampSteppingOffItsCurve` | TrackLinkTests | A build which verifies render reads leaves a held ramp held, so nothing resolves it from its layers. Each tick's check is then all that covers it, and it compares the step the collection holds with the curve's: a ramp advancing by another step is counted as a mismatch. |
 | `ACloneOfAnAutomatedSetTicksWithoutAllocating` | TrackLinkTests | A clone of an automated collection gets a step array of its own with the automation it copies, so its first tick doesn't allocate either. |
+| `ARampWithoutAStepArrayPlaysWithoutAllocating` | TrackLinkTests | A collection whose parameter became automated without the hooks that allocate its step array plays its ramp from the curve, with the same values, and no tick allocates the array. |
 | `ANodeEventLeavesTheBaselineUnread` | TrackLinkTests | Playback's node events work from the base the curve was last evaluated against while that's current, as its ticks do, so a playing curve doesn't read its clip value's baseline, which is in SDRAM, at every node. A baseline change is announced, which is when the curve takes it up. |
 | `ADeletedRoutesSlotLetsGoOfItsBaseline` | TrackLinkTests | Deleting a route leaves a slot past the set's cables, holding the deleted cable or a copy of the one moved out of it. Its clip value lets go of the baseline it followed, which its output can free, and the route left still plays its strength. |
 | `ALinkedEditOfAFixedParameterBindsNoBoundClip` | TrackLinkTests | A linked edit of a fixed parameter changes the shared baseline, which every clip bound to it follows. It binds no manager which is bound already: binding walks every parameter and route of a manager, and a knob turn or a controller makes a linked edit on every detent or CC. A route's edit still binds, as a route a clip created on its own follows a zero baseline until its baseline slot exists. |
@@ -863,3 +869,4 @@ build/parameter-verify/unit/parameters/ParameterTests
 ```
 
 The run prints the verifier's counters and fails if any read mismatched. The x86 PR workflow runs it.
+| `DeletingHibernatingInstrumentsDeletesTheirBackups` | TrackLinkTests | Deleting the instruments a song swap won't play deletes their backed-up parameters first, so no backup is left bound to the baselines they free. |

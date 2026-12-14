@@ -58,6 +58,8 @@ int32_t AutoParamData::evaluateValueForRender() const {
 	return value;
 }
 
+// Expression parameters are created, and so bound, as MPE input arrives, and an overdub's clone binds its copies at
+// a loop point, so this stays in internal RAM.
 void AutoParamData::bindClipValue(ClipParamValue* clip) {
 	int32_t old_base = getNodeBase();
 	rebindClipValueAfterMove(clip);
@@ -103,7 +105,7 @@ PLACE_SDRAM_TEXT void AutoParamData::cloneFrom(AutoParamData* otherParam, bool c
 
 // Beware. As this will do no notifying, the caller must ensure that any required notification is done.
 // I.e. a ParamSet must be notified if automation is deleted.
-void AutoParamData::deleteAutomationBasicForSetup() {
+PLACE_SDRAM_TEXT void AutoParamData::deleteAutomationBasicForSetup() {
 	nodes.empty();
 	clearAutomationOffset();
 	resetInterpolationIncrement();
@@ -221,6 +223,7 @@ bool AutoParamData::grabValueFromPos(uint32_t pos, int32_t loopLength) {
 	}
 }
 
+// Recording a note while a song plays calls this (InstrumentClip::recordNoteOn()), so it stays in internal RAM.
 void AutoParamData::setCurrentValueBasicForSetup(int32_t value) {
 	if (clipValue() == nullptr) {
 		setStandaloneValue(value);
@@ -235,7 +238,7 @@ void AutoParamData::setCurrentValueBasicForSetup(int32_t value) {
 		clearAutomationOffset();
 	}
 }
-void AutoParamData::restoreClipValue(int32_t value) {
+PLACE_SDRAM_TEXT void AutoParamData::restoreClipValue(int32_t value) {
 	if (clipValue() != nullptr) {
 		int32_t current = getCurrentValue();
 		clipValue()->setValue(value);

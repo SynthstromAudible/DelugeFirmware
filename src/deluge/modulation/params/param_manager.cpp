@@ -199,6 +199,8 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 	other->expressionParamSetOffset = 0;
 }
 
+// Making an overdub clip at a loop point calls this (InstrumentClip::cloneAsNewOverdub()), so it and the
+// beenCloned() functions it calls stay in internal RAM.
 Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool copyAutomation,
                                               bool cloneExpressionParams, int32_t reverseDirectionWithLength) {
 

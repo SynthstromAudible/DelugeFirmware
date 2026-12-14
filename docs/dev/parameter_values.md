@@ -754,10 +754,10 @@ advances it.
   holds the ramp: the parameter's resolved render value is its current value, and a step array, indexed like the
   render values, holds its step. Ticks then advance only the render value.
 - The step array is allocated when the collection first has automation: when a parameter gains its first node, when
-  automation is read from a file, and when a clone copies it. Ticks run while rendering, so they don't allocate it.
-  If the allocation fails it isn't tried again, and the collection's curves advance without held ramps. A tick
-  still allocates it for a collection which gained automation some other way, so no path has to be covered for
-  playback to be right.
+  automation is read from a file, and when a clone copies it. Ticks run while rendering, so they never allocate it
+  (`ParamCollection::allocatedRampSteps()`). Without one, because the allocation failed, which isn't tried again,
+  or because a collection gained automation some other way, the collection's curves advance without held ramps:
+  each tick advances the curve instead, which plays the same values a little more slowly.
 - The curve records where its ramp is held. Its offset is brought up to date (the held value minus the base it was
   evaluated against) whenever anything else obtains the curve through `LazyParamNodeVector::get()`. Node queries,
   which don't involve the value, leave the ramp held.
@@ -776,15 +776,28 @@ advances it.
 
 ### Code placement
 
-- Code that runs only on load, save, clone, undo/redo or a user edit runs from SDRAM, leaving internal RAM for the
-  audio path.
+- Code that runs only on load, save, a clip's copy, undo/redo or a user edit runs from SDRAM, leaving internal RAM
+  for the audio path.
 - The linker script places serialization there, as it does GUI code: any function named `*ToFile` or `*FromFile`,
   or taking a `Serializer` or `Deserializer`. Other such code is marked `PLACE_SDRAM_TEXT`.
-- `PLACE_SDRAM_TEXT` must never be used on code that can run while rendering.
+- `PLACE_SDRAM_TEXT` must never be used on code that can run while rendering, nor on code a playing song reaches
+  through the sequencer or live input: running it from SDRAM costs cache misses where timing matters.
 - Edit and undo code is marked so: the undo records and `ActionLogger::revert()`, automation copy and paste, the
   route keys of song files, Track Link's records, the sound template checks, and the arranger's deletion of time
-  and undo of its insert. Code the playback tick can call stays in internal RAM, e.g.
-  `Action::recordParamChangeDefinitely()` while recording, `trimToLength()` and `setValueForRegion()`.
+  and undo of its insert. After review, so is the edit and setup code the layers added to or grew: binding a
+  whole set to its baselines (`ParamSet::bindPresetValues()`), notes moving or nudging their automation, horizontal
+  shifts, deleting and swapping routes, `setupPatching()`, `initParams()`, `ConsequenceParamChange`'s helpers and
+  recording a tempo change for undo.
+- Code a playing song can reach stays in internal RAM, with a comment above it saying why:
+  - a clip launch, which can run in the audio routine, checking its clip is bound (`isBoundToPresetValues()`);
+  - recording: `ActionLogger::getNewAction()` for each recorded note, `AutoParamData::setCurrentValueBasicForSetup()`
+    from `InstrumentClip::recordNoteOn()`, and `Action::recordParamChangeDefinitely()` for recorded automation;
+  - live input: `setValueForRegion()` for a held region, `deleteAutomation()` from `setValueForLiveInput()`,
+    `AutoParamData::bindClipValue()` as MPE input creates expression parameters, and
+    `MIDIParamVector::rebindAfterMove()` as a CC's first message creates its parameter;
+  - an overdub's clone at a loop point: `ParamManager::cloneParamCollectionsFrom()`, every collection's
+    `beenCloned()` and `LazyParamNodeVector::cloneFrom()`;
+  - `trimToLength()`, `generateRepeats()` and `appendParam()`, which linear recording reaches.
 
 ## Performance compared with main
 
@@ -1039,6 +1052,7 @@ and at its most while playing as saved, `main` → branch.
 | Change | Saves | Where |
 | --- | --- | --- |
 | Edit, undo and file code marked `PLACE_SDRAM_TEXT` (see [Code placement](#code-placement)) | About 10 KB of internal code, moved to SDRAM | The static image |
+| The edit and setup code the layers added or grew, marked `PLACE_SDRAM_TEXT` after review (see [Code placement](#code-placement)) | About 11 KB of internal code, 27 functions, moved to SDRAM | The static image |
 | Deleting arranger time (`ParamSet::deleteTime()`) and undoing an insert of it (`ConsequenceArrangerParamsTimeInserted::revert()`) marked `PLACE_SDRAM_TEXT` | 530 bytes of internal code on `main`, and more with this series' versions, moved to SDRAM. Only the arranger's delete and the undo call them | The static image |
 | A standalone unpatched set's resolved values in a block of their own | 768 B of internal heap per audio clip, kit clip and song: 1 KB + 256 B rather than 2 KB. 29.4 KB on the audio-heavy Bnl song | The heap |
 

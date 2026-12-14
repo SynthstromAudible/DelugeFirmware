@@ -60,7 +60,7 @@ void GlobalEffectable::cloneFrom(ModControllableAudio* other) {
 	currentFilterType = ((GlobalEffectable*)other)->currentFilterType;
 }
 
-void GlobalEffectable::initParams(ParamManager* paramManager) {
+PLACE_SDRAM_TEXT void GlobalEffectable::initParams(ParamManager* paramManager) {
 	ModControllableAudio::initParams(paramManager);
 
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();

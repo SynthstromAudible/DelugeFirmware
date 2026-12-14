@@ -84,6 +84,7 @@ void LazyParamNodeVector::freeIfEmpty() {
 	}
 }
 
+// An overdub's clone copies curves at a loop point, so this stays in internal RAM.
 bool LazyParamNodeVector::cloneFrom(LazyParamNodeVector const* other) {
 	setVector(nullptr);
 	if (!other->getNumElements()) {

@@ -121,8 +121,8 @@ bool ParamCollection::setRegionValue(ModelStackWithAutoParam* modelStack, uint32
 	return findParamAgain(modelStack);
 }
 
-bool ParamCollection::holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length,
-                                      RegionInterpolation interpolation) {
+PLACE_SDRAM_TEXT bool ParamCollection::holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos,
+                                                       uint32_t length, RegionInterpolation interpolation) {
 	modelStack->autoParam->holdValueForRegion(pos, length, modelStack, interpolation);
 	return findParamAgain(modelStack);
 }

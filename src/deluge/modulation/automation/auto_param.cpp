@@ -381,7 +381,8 @@ removeMiddleNodeInRun:
 	return false;
 }
 
-// action is optional. If you don't supply it, consequences won't be recorded
+// action is optional. If you don't supply it, consequences won't be recorded.
+// Live input deletes automation through this (setValueForLiveInput()), so it stays in internal RAM.
 void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify) {
 
 	bool wasAutomated = isAutomated();
@@ -1206,6 +1207,7 @@ void AutoParam::holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWith
 	}
 }
 
+// Live input calls this for a held region (setLiveValuePossiblyForRegion()), so it stays in internal RAM.
 void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
                                   ModelStackWithAutoParam const* modelStack, ActionType actionType,
                                   int64_t const* liveOffset, RegionInterpolation interpolation) {
@@ -2106,7 +2108,7 @@ bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t value
 	return (wasAutomatedBefore || valueBefore != neutralValue);
 }
 
-void AutoParam::shiftValues(int32_t offset) {
+PLACE_SDRAM_TEXT void AutoParam::shiftValues(int32_t offset) {
 	int64_t new_value = (int64_t)getCurrentValue() + offset;
 	if (new_value >= (int64_t)2147483648u) {
 		setCurrentValueBasicForSetup(2147483647);
@@ -2140,7 +2142,7 @@ PLACE_SDRAM_TEXT void AutoParam::shiftParamVolumeByDB(float offset) {
 	}
 }
 
-void AutoParam::shiftHorizontally(int32_t amount, int32_t effectiveLength) {
+PLACE_SDRAM_TEXT void AutoParam::shiftHorizontally(int32_t amount, int32_t effectiveLength) {
 	int32_t num_within = nodes.search(effectiveLength, GREATER_OR_EQUAL);
 	if (num_within == nodes.getNumElements()) {
 		nodes.shiftHorizontal(amount, effectiveLength);
@@ -2833,8 +2835,9 @@ justShiftEverything:
 	}
 }
 
-void AutoParam::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-                                                ModelStackWithAutoParam const* modelStack) {
+PLACE_SDRAM_TEXT void AutoParam::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
+                                                                 Action* action,
+                                                                 ModelStackWithAutoParam const* modelStack) {
 	int32_t nodeI = nodes.searchExact(pos);
 	if (nodeI != -1) {
 
@@ -2948,8 +2951,9 @@ void AutoParam::notifyPingpongOccurred(bool use_float_interpolation) {
 	reverseInterpolationIncrement(use_float_interpolation);
 }
 
-void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
-                           int32_t loopLength, Action* action, StolenParamNodes* stolenNodeRecord) {
+PLACE_SDRAM_TEXT void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos,
+                                            int32_t regionLength, int32_t loopLength, Action* action,
+                                            StolenParamNodes* stolenNodeRecord) {
 
 	int32_t stopAt = pos + regionLength;
 	int32_t durationAfterWrap = (stopAt - loopLength);
@@ -3030,8 +3034,9 @@ goAgain:
 	nodes.testSequentiality("E424");
 }
 
-void AutoParam::insertStolenNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
-                                  int32_t loopLength, Action* action, StolenParamNodes* stolenNodeRecord) {
+PLACE_SDRAM_TEXT void AutoParam::insertStolenNodes(ModelStackWithAutoParam const* modelStack, int32_t pos,
+                                                   int32_t regionLength, int32_t loopLength, Action* action,
+                                                   StolenParamNodes* stolenNodeRecord) {
 
 	bool wasAutomatedBefore = isAutomated();
 
