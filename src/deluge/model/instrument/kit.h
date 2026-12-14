@@ -219,7 +219,8 @@ public:
 	}
 	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
 	[[nodiscard]] Drum* drum_at(int32_t index) const;
-	/// @brief Whether @p drum is one of the kit's.
+	/// @brief Whether @p drum is one of the kit's. Compares the pointer alone, never reading through it: a drum freed
+	///        since a MIDI post named it may be asked about.
 	[[nodiscard]] bool holds(const Drum* drum) const noexcept;
 	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
 	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;

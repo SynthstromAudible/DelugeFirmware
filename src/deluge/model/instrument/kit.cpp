@@ -76,6 +76,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 #include "util/structural_edit_probe.h"
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <variant>
@@ -147,7 +148,7 @@ void deluge::model::RowDrums::iterator::skip() {
 }
 
 bool Kit::holds(const Drum* drum) const noexcept {
-	return drum != nullptr && drum->id() && pool_.find(deluge::project::KitRowId{*drum->id()}) == drum;
+	return drum != nullptr && std::ranges::contains(pool_.unordered(), drum);
 }
 
 Drum* Kit::drum_at(int32_t index) const {
