@@ -126,7 +126,7 @@ static HOST_DECODERS: crate::peripherals::midi_read::ReaderState<(
 
 /// The next host DIN input byte: a scenario's note script, then a UI script's queued input, else (under `sim`) the
 /// simulator's MIDI input.
-fn host_din_next() -> Option<u8> {
+pub(crate) fn host_din_next() -> Option<u8> {
     let next =
         crate::audio::host::din_script_read().or_else(crate::peripherals::ui_harness::midi_in_pop);
     #[cfg(feature = "sim")]

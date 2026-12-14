@@ -108,7 +108,7 @@ pub fn recv(slot: usize) -> Option<([u8; 4], u32)> {
     let (packet, ticks) = host::device(id)?.try_recv().ok().flatten()?;
     Some((
         packet,
-        crate::audio::capture_stamp::now_for(super::midi::widen_ticks(ticks)),
+        crate::audio::capture_stamp::now_for(super::midi_ports::widen_ticks(ticks)),
     ))
 }
 

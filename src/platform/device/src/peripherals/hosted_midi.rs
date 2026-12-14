@@ -193,17 +193,17 @@ pub extern "C" fn deluge_midi_usb_host_port(slot: u8) -> DelugeMidiPort {
     host_port(slot)
 }
 
-/// The computer's connection's generation, 0 while none is (or the port is a host).
+/// The computer's connection's generation, 0 while none is (or the port is a host): the USB-MIDI class's session.
 #[cfg(target_os = "none")]
-fn computer_generation() -> u32 {
+pub(crate) fn computer_generation() -> u32 {
     if super::usb::is_host() {
         0
     } else {
-        super::usb_computer::COMPUTER.generation()
+        usb_classes::midi::session().map_or(0, |session| session.get())
     }
 }
 #[cfg(not(target_os = "none"))]
-fn computer_generation() -> u32 {
+pub(crate) fn computer_generation() -> u32 {
     super::usb_midi_host::peripheral_generation()
 }
 

@@ -11,9 +11,8 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use super::usb_computer::ComputerLink;
 use super::usb_role::{Session, role_from_c, session_for};
 use crate::sys::DelugeUsbRole;
 
@@ -31,7 +30,45 @@ const HOST: u8 = 1;
 const DEVICE: u8 = 2;
 /// The computer's connection, numbered as the board numbers it: a new generation for each attach, and for each role
 /// change that brings the computer back (the board's new device session enumerates afresh).
-static LINK: ComputerLink = ComputerLink::new();
+static LINK: Connection = Connection::new();
+
+/// The computer's connection: its generation while one is up, 0 while none is.
+struct Connection {
+    /// The current connection's generation; 0 for none.
+    current: AtomicU32,
+    /// The last generation given; the next connection's is one more, skipping 0.
+    last: AtomicU32,
+}
+
+impl Connection {
+    const fn new() -> Self {
+        Self {
+            current: AtomicU32::new(0),
+            last: AtomicU32::new(0),
+        }
+    }
+
+    /// A new connection, unless one is up.
+    fn start(&self) {
+        if self.current.load(Ordering::Acquire) != 0 {
+            return;
+        }
+        let mut next = self.last.load(Ordering::Relaxed).wrapping_add(1);
+        if next == 0 {
+            next = 1;
+        }
+        self.last.store(next, Ordering::Relaxed);
+        self.current.store(next, Ordering::Release);
+    }
+
+    fn end(&self) {
+        self.current.store(0, Ordering::Release);
+    }
+
+    fn generation(&self) -> u32 {
+        self.current.load(Ordering::Acquire)
+    }
+}
 /// Set by every attach or detach, so the next read starts its decoder afresh.
 static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
@@ -67,7 +104,7 @@ pub fn peripheral_generation() -> u32 {
 fn reconnect() {
     LINK.end();
     if attached() && ROLE.load(Ordering::Relaxed) != HOST {
-        LINK.configured(true);
+        LINK.start();
     }
 }
 

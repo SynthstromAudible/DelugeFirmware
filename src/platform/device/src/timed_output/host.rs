@@ -6,10 +6,10 @@
 //! text for specs (`deluge_host_out_take`).
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::core::{Clock, Config, Outputs, Service, USB_HELD, USB_PACKETS, USB_PACKETS_PER_FIRE};
-use crate::sys::DelugeMidiPort;
+use crate::peripherals::midi_ports::{ComputerPort, DinPort};
+use deluge_midi::connection::Link;
 
 const CONFIG: Config = Config {
     max_ahead_frames: crate::audio::capture_stamp::INPUT_LATENCY_FRAMES,
@@ -27,22 +27,19 @@ static SERVICE: Mutex<Service> = Mutex::new(Service::new());
 /// CV and gate writes, one per line, oldest first.
 static LOG: Mutex<String> = Mutex::new(String::new());
 
-/// Whether a test has stalled DIN or USB output (`deluge_host_midi_out_stall`).
-static DIN_STALLED: AtomicBool = AtomicBool::new(false);
-static USB_STALLED: AtomicBool = AtomicBool::new(false);
-
 struct Host;
 
 impl Outputs for Host {
     fn din_write(&mut self, bytes: &[u8]) -> usize {
-        if DIN_STALLED.load(Ordering::Relaxed) {
+        // Stalled (`deluge_host_midi_out_stall`): no room
+        if DinPort.free() == 0 {
             return 0;
         }
         crate::host_link_stubs::host_din_write(bytes);
         bytes.len()
     }
     fn usb_send(&mut self, packet: [u8; 4]) -> bool {
-        if USB_STALLED.load(Ordering::Relaxed) {
+        if ComputerPort.free() == 0 {
             return false;
         }
         // For a connection the app hasn't accepted (one that came since): dropped, as on the board
@@ -119,16 +116,3 @@ pub extern "C" fn deluge_host_out_take(dst: *mut u8, cap: u32) -> u32 {
     log.drain(..n);
     n as u32
 }
-
-/// Stalls (true) or releases (false) `port`'s output: while stalled, nothing leaves its queue, so the queue fills.
-/// Port 0 is DIN, 1 the USB peripheral; other ports are ignored.
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_host_midi_out_stall(port: DelugeMidiPort, stalled: bool) {
-    match port {
-        0 => DIN_STALLED.store(stalled, Ordering::Relaxed),
-        1 => USB_STALLED.store(stalled, Ordering::Relaxed),
-        _ => {}
-    }
-}
-
-abi_pin!(deluge_host_midi_out_stall);

@@ -15,6 +15,7 @@ pub mod hosted_midi;
 pub(crate) mod host_slots;
 #[cfg(target_os = "none")]
 pub(crate) mod midi;
+pub mod midi_ports;
 pub mod midi_read;
 pub mod rig_harness;
 #[cfg(target_os = "none")]

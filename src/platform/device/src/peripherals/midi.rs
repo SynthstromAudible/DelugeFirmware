@@ -32,13 +32,6 @@ const DIN_PORT: u8 = 0;
 const USB_PERIPHERAL_PORT: u8 = hosted_midi::PERIPHERAL_PORT;
 const PORT_COUNT: u8 = hosted_midi::PORT_COUNT;
 
-/// The Embassy tick whose low 32 bits are `low`, the latest such tick not after now: a packet's
-/// tick is a recent past one.
-pub(crate) fn widen_ticks(low: u32) -> u64 {
-    let now = embassy_time::Instant::now().as_ticks();
-    now - u64::from((now as u32).wrapping_sub(low))
-}
-
 /// The DIN and USB peripheral decoders, touched only by `deluge_midi_read_ump` on the app's task.
 static DECODERS: ReaderState<(DinDecoder, UsbDecoder)> =
     ReaderState::new((DinDecoder::new(), UsbDecoder::new()));
@@ -91,8 +84,12 @@ pub extern "C" fn deluge_midi_read_ump(
                         usb,
                         max as usize,
                         || {
-                            usb_midi::try_recv_stamped_packet_from_host()
-                                .map(|(p, ticks)| (p, capture_stamp::now_for(widen_ticks(ticks))))
+                            usb_midi::try_recv_stamped_packet_from_host().map(|(p, ticks)| {
+                                (
+                                    p,
+                                    capture_stamp::now_for(super::midi_ports::widen_ticks(ticks)),
+                                )
+                            })
                         },
                         put,
                     )
