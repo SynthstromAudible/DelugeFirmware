@@ -22,7 +22,7 @@
 //     a JSON synth preset reads into a kit row as an XML one does; a synth or kit preset that cannot be read (XML or
 //     JSON) fails to load with an error and deletes the instrument it began, whole -- freeing it from its allocation's
 //     start, not from an interior base; a synth preset or kit row whose build runs out of memory fails with
-//     INSUFFICIENT_RAM, no throw escaping (main #4996)
+//     INSUFFICIENT_RAM, no throw escaping, as does a kit preset whose read does (main #4996)
 
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -80,6 +80,49 @@ void expectFailure(std::string_view text, bool isJson, OutputType type, const ch
 /// allocation, the read's own included, fails without a throw or is caught where it is made. A build that stops making
 /// it fails the legs on `consumed`.
 constexpr size_t kThrowingAllocation = 384;
+
+/// An allocation that throws when it fails while a kit preset is read: the song's drum record a drum's adoption makes
+/// (`Song::adoptDrum`), 336 bytes. Found as kThrowingAllocation was, on kTwoDrumKit; a read that stops making it fails
+/// the leg on `consumed`.
+constexpr size_t kThrowingKitReadAllocation = 336;
+
+/// A kit preset of two subtractive drums, in JSON.
+constexpr std::string_view kTwoDrumKit =
+    R"({"firmwareVersion": "c1.4.0", "kit": {"soundSources": [)"
+    R"({"sound": {"name": "KICK", "mode": "subtractive", "defaultParams": {"volume": "0x40000000"}}}, )"
+    R"({"sound": {"name": "SNARE", "mode": "subtractive", "defaultParams": {"volume": "0x40000000"}}}], )"
+    R"("defaultParams": {"volume": "0x40000000"}}})";
+
+/// Loads kTwoDrumKit with kThrowingKitReadAllocation armed to fail: memory runs out while the kit's drums are read,
+/// where `operator new` throws. It must fail with INSUFFICIENT_RAM, return nothing and let no throw out (main #4996).
+void expectKitReadOutOfMemory() {
+	constexpr const char* kWhat = "a kit preset whose read runs out of memory";
+	deluge::storage::TreeDocument document;
+	check(document.open(std::span{reinterpret_cast<const uint8_t*>(kTwoDrumKit.data()), kTwoDrumKit.size()}, true,
+	                    "kit", "")
+	          == Error::NONE,
+	      kWhat);
+	deluge::memory::failNextAllocationOfSize(kThrowingKitReadAllocation);
+	Error error = Error::NONE;
+	Instrument* made = nullptr;
+	try {
+		std::string name = "OOM";
+		std::string dir = "KITS";
+		error = StorageManager::parseInstrumentDocument(document, currentSong, nullptr, OutputType::KIT, false, &made,
+		                                                &name, &dir);
+	} catch (deluge::exception) {
+		std::fprintf(io.err, "PRESET-PARSE the out-of-memory throw left the load: %s\n", kWhat);
+		error = Error::UNSPECIFIED;
+	}
+	const bool consumed = !deluge::memory::allocationFailurePending();
+	if (!consumed) {
+		(void)deluge::memory::injectedAllocationFailure(kThrowingKitReadAllocation);
+	}
+	document.release();
+	std::fprintf(io.out, "PRESET-PARSE oom %s error=%d returned=%d consumed=%d\n", kWhat, static_cast<int>(error),
+	             made != nullptr ? 1 : 0, consumed ? 1 : 0);
+	check(consumed && error == Error::INSUFFICIENT_RAM && made == nullptr, kWhat);
+}
 
 /// Loads @p text as a synth preset, or into a kit row with @p drum, with kThrowingAllocation armed to fail: memory runs
 /// out while the instrument or drum is built, where `operator new` throws. It must fail with INSUFFICIENT_RAM, return
@@ -183,6 +226,7 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		                          R"(<defaultParams volume="0x40000000"/></sound>)";
 		expectOutOfMemory(synth, false, "a synth preset that runs out of memory");
 		expectOutOfMemory(synth, true, "a kit row preset that runs out of memory");
+		expectKitReadOutOfMemory();
 	}
 	if (failures == 0) {
 		std::fprintf(io.out, "preset_parse: OK\n");

@@ -324,7 +324,14 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 	}
 
 	document.reader().match('{'); // into the instrument's object: needed for JSON, a no-op in XML
-	Error error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+	Error error = Error::NONE;
+	try {
+		error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+	} catch (deluge::exception) {
+		// operator new throws when memory runs out as the read grows a list (a kit's drums, their records): the read
+		// failed, and its instrument is deleted below (main #4996)
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
@@ -427,7 +434,14 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	AudioEngine::logAction("loadInstrumentFromFile");
 
 	document.reader().match('{'); // into the preset's object: needed for JSON, a no-op in XML
-	Error error = newDrum->readFromFile(document.reader(), song, clip, 0);
+	Error error = Error::NONE;
+	try {
+		error = newDrum->readFromFile(document.reader(), song, clip, 0);
+	} catch (deluge::exception) {
+		// operator new throws when memory runs out as the read grows a list: the read failed, and its drum is deleted
+		// below (main #4996)
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
