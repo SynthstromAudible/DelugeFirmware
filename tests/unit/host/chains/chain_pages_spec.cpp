@@ -7,6 +7,7 @@
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/remote_controls_printer.h"
 #include <cppspec.hpp>
+#include <vector>
 
 using namespace deluge;
 namespace hc = deluge::host::chains::param;
@@ -83,6 +84,18 @@ describe chain_pages("the host chains' pages", ${
 		expect(pages[1].page_id).to_equal(2u);
 		expect(host::chains::mod_fx_page_valid(effects::ModFXType::GRAIN, 2)).to_be_true();
 		expect(host::chains::mod_fx_page_valid(effects::ModFXType::FLANGER, 0)).to_be_false();
+	});
+	it("gives Warble and Dimension their Offset page, as the sound editor's offset menu does (main #5458)", _{
+		for (const effects::ModFXType type : {effects::ModFXType::WARBLE, effects::ModFXType::DIMENSION}) {
+			const auto pages = section_pages(5, {.mod_fx_type = type});
+			std::vector<uint32_t> ids;
+			for (const auto& page : pages) {
+				ids.push_back(page.page_id);
+			}
+			expect(ids).to_equal(std::vector<uint32_t>{0, 1, 2});
+			expect(host::chains::mod_fx_page_valid(type, 2)).to_equal(true);
+		}
+		expect(host::chains::mod_fx_page_valid(effects::ModFXType::PHASER, 2)).to_equal(false);
 	});
 	it("holds the stutter from the upper knob, and the clip's chain has the pitch below it", _{
 		expect(section_pages(6, {})[0].slots[1].press).to_equal(PressAction::HoldStutter);
