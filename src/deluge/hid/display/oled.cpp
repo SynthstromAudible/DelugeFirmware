@@ -780,6 +780,12 @@ void updateWorkingAnimation() {
 
 void OLED::displayWorkingAnimation(char const* word) {
 	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::LoadingAnimation);
+	// A popup showing, such as an error a load showed as it read its file, stays: the animation, a popup itself, would
+	// replace it, and removing the animation would remove it. The load goes on without the animation, and raises none,
+	// so a raiser that ends it removes only a notification (main #5456).
+	if (isPopupPresent() && popupType != PopupType::NOTIFICATION) {
+		return;
+	}
 	loading = !strcmp(word, "Loading");
 	++g_workingAnimationRaises;
 	if (working_animation_count) {
