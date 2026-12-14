@@ -34,7 +34,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -803,12 +802,7 @@ private:
 			exitUIMode(UI_MODE_HORIZONTAL_ZOOM);
 		}
 		if (isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)) {
-			if (TimelineView* const timeline = getRootUI() != nullptr ? getRootUI()->toTimelineView() : nullptr) {
-				timeline->scrollFinished();
-			}
-			else {
-				exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
-			}
+			exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		}
 	}
 

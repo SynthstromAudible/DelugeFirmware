@@ -28,7 +28,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -451,11 +450,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	if (arrangerRoot) {
 		navSys = NAVIGATION_ARRANGEMENT;
 	}
-	else if (rootUI && rootUI->toTimelineView()) {
-		navSys = ((TimelineView*)rootUI)->getNavSysId();
-	}
 	else {
-		navSys = NAVIGATION_CLIP; // Keyboard view will cause this case
+		navSys = NAVIGATION_CLIP;
 	}
 
 	// playback restart command - restart should always restart, regardless of what else you're doing. playback

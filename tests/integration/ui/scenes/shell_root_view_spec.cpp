@@ -21,6 +21,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -317,7 +318,7 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(audio_clip_scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeNone);
 	});
 
-	it("answers the legacy view's own traits: a clip screen with the clip's knobs, no triplets, no timeline view", _ {
+	it("answers the legacy view's own traits: a clip screen with the clip's knobs, no triplets", _ {
 		Guard guard;
 		Rig r;
 		expect(open_root(r)).to_be_true();
@@ -325,7 +326,6 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(rootUIIsClipMinderScreen()).to_be_true();
 		expect(testAudioClipRoot.getUIModControllableContext() == UIModControllableContext::CLIP).to_equal(true);
 		expect(testAudioClipRoot.supportsTriplets()).to_be_false();
-		expect(testAudioClipRoot.toTimelineView() == nullptr).to_equal(true);
 		expect(testAudioClipRoot.getUIType() == UIType::AUDIO_CLIP).to_equal(true);
 	});
 
@@ -1009,7 +1009,7 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		expect(clip_root().toClipMinder()).not_().to_be_null();
 		expect(clip_root().getUIModControllableContext()).to_equal(UIModControllableContext::CLIP);
 		expect(clip_root().supportsTriplets()).to_be_true();
-		expect(clip_root().toTimelineView()).to_be_null();
+		expect(deluge::gui::ui::rootIsTimelineView()).to_equal(true);
 		expect(clip_root().getUIType()).to_equal(UIType::INSTRUMENT_CLIP);
 		// The song, keyboard and automation views come back here for the clip.
 		expect(r.f.clip->onKeyboardScreen).to_be_false();

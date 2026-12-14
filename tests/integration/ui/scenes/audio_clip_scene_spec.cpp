@@ -746,7 +746,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		currentUIMode = UI_MODE_NONE;
 
 		// Press: both sides reach `TimelineView::buttonAction`'s X_ENC arm
-		// (`gui/views/timeline_view.cpp`) and enter the mode.
+		// (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and enter the mode.
 		(void)in.press(ButtonId::XEnc, true);
 		expect(int64_t{r.scene().ui_mode()}).to_equal(number_answer("x_enc_mode", "pressed"));
 		expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeHoldingHorizontalEncoder);
@@ -904,7 +904,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// Legacy clears
 		// `xScrollBeforeFollowingAutoExtendingLinearRecording` as the FIRST statement of
 		// `ClipNavigationTimelineView::horizontalEncoderAction`
-		// (`clip_navigation_timeline_view.cpp`), above `TimelineView`'s gates -- so a turn
+		// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), above `TimelineView`'s gates -- so a turn
 		// those gates refuse still forgets it. With `UI_MODE_HOLDING_SONG_BUTTON` set, neither
 		// `TimelineView::horizontalEncoderAction`'s arm that wants the
 		// horizontal-encoder flag nor its arm that wants no mode at all matches, so nothing moves.
@@ -938,7 +938,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// The other half of the placement, and the reason the clear is not the first statement of
 		// `AudioClipView::horizontalEncoderAction`: legacy's clear lives in `ClipNavigationTimelineView`,
 		// reached only through `ClipView`'s THIRD arm (`ClipView::horizontalEncoderAction` in
-		// `gui/views/clip_view.cpp`). A shift length edit takes the FIRST (`clip_view.cpp`) and never reaches
+		// `origin/main:src/deluge/gui/views/clip_view.cpp`). A shift length edit takes the FIRST (`origin/main:src/deluge/gui/views/clip_view.cpp`) and never reaches
 		// it.
 		Rig r;
 		Input in;
@@ -1388,7 +1388,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		Input in;
 
-		// --- scroll: no mode, no shift (`TimelineView::horizontalEncoderAction` in `timeline_view.cpp`) ---
+		// --- scroll: no mode, no shift (`TimelineView::horizontalEncoderAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
 		// A 4096-tick clip, so one screen right (48 * 16 = 768 ticks) is genuinely inside
 		// `getMaxLength()` and the turn is ALLOWED. At the sentinel's own 768 it would be
 		// refused, which is the other example's subject rather than this one's.
@@ -1401,7 +1401,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(r.scene().timeline().x_scroll).to_equal(48 * kDisplayWidth); // one screen
 
 		// --- zoom: the horizontal encoder's button held (`TimelineView::horizontalEncoderAction` in
-		// `timeline_view.cpp`) ---
+		// `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
 		const int64_t legacy_zoom = number_answer("plain_turn", "zoom");
 		expect(legacy_zoom).to_equal(int64_t{96}); // zoomed OUT one step
 

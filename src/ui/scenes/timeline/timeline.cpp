@@ -15,27 +15,29 @@
 ///
 /// @par Two things legacy does here that are dead, and are transcribed anyway
 ///
-///   * `horizontalEncoderAction`'s `&& delayHorizontalZoomUntil == 0` (`timeline_view.cpp`) can never be false:
+///   * `horizontalEncoderAction`'s `&& delayHorizontalZoomUntil == 0`
+///   (`origin/main:src/deluge/gui/views/timeline_view.cpp`) can never be false:
 ///     the block above it either returns early or leaves the field
 ///     zero, and if that block was skipped the field was already zero. Kept as-is so the two sides
 ///     read the same.
-///   * `displayNumberOfBarsAndBeats` (`timeline_view.cpp`) declares `quantization` and `tooLongText` and
+///   * `displayNumberOfBarsAndBeats` (`origin/main:src/deluge/gui/views/timeline_view.cpp`) declares `quantization` and
+///   `tooLongText` and
 ///     **reads neither** -- the body uses `Song::getBarLength()` for the quantum and never mentions
 ///     the "too long" text. Every one of its five call sites passes both
-///     (in `timeline_view.cpp`, `clip_view.cpp`, `origin/main:src/deluge/gui/views/audio_clip_view.cpp` (two)
-///     and `origin/main:src/deluge/gui/views/arranger_view.cpp`). `bars_and_beats` takes
-///     neither; the caller keeps `Song::getBarLength()`, which is the one input that mattered.
+///     (in `origin/main:src/deluge/gui/views/timeline_view.cpp`, `origin/main:src/deluge/gui/views/clip_view.cpp`,
+///     `origin/main:src/deluge/gui/views/audio_clip_view.cpp` (two) and
+///     `origin/main:src/deluge/gui/views/arranger_view.cpp`). `bars_and_beats` takes neither; the caller keeps
+///     `Song::getBarLength()`, which is the one input that mattered.
 ///
 /// @par A legacy bug, ported rather than fixed
 ///
 /// `ClipView::getTickSquare`'s "stop following and go back" arm compares the *scroll* it is about
 /// to restore against the *zoom*: `if (newXScroll != currentSong->xZoom[NAVIGATION_CLIP])`
-/// (`clip_view.cpp`). Every neighbouring line reads `xScroll[NAVIGATION_CLIP]`; this one reads
-/// `xZoom`. The effect is that the restore is skipped exactly when the remembered scroll happens to
-/// equal the current zoom, and performed when it equals the current scroll (where legacy plainly
-/// meant to skip it). `tick_square` reproduces it, because a port whose job is to agree with legacy
-/// cannot quietly disagree with it. It is the sixth entry in `src/ui/scenes/README.md`'s "Defects this
-/// port found in shipping firmware", and carries a `@warning` on
+/// (`origin/main:src/deluge/gui/views/clip_view.cpp`). Every neighbouring line reads `xScroll[NAVIGATION_CLIP]`; this
+/// one reads `xZoom`. The effect is that the restore is skipped exactly when the remembered scroll happens to equal the
+/// current zoom, and performed when it equals the current scroll (where legacy plainly meant to skip it). `tick_square`
+/// reproduces it, because a port whose job is to agree with legacy cannot quietly disagree with it. It is the sixth
+/// entry in `src/ui/scenes/README.md`'s "Defects this port found in shipping firmware", and carries a `@warning` on
 /// `TimelineState::tick_square` in `timeline.h`. Fixing it means one change against both sides and
 /// both spec expectations at once.
 
@@ -68,12 +70,12 @@ void TimelineState::adopt(const bind::ClipNavigation& navigation) {
 // --- pure arithmetic --------------------------------------------------------------------------
 
 bool TimelineState::in_triplets_view() const {
-	// `TimelineView::inTripletsView` (`timeline_view.cpp`).
+	// `TimelineView::inTripletsView` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	return supports_triplets && triplets_on;
 }
 
 int32_t TimelineState::pos_from_square(int32_t square, int32_t scroll, uint32_t zoom) const {
-	// `TimelineView::getPosFromSquare(square, xScroll, xZoom)` (`timeline_view.cpp`).
+	// `TimelineView::getPosFromSquare(square, xScroll, xZoom)` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	if (in_triplets_view()) {
 		// If zoomed in just a normal amount...
 		if (zoom < triplets_level) {
@@ -105,8 +107,8 @@ int32_t TimelineState::pos_from_square(int32_t square, int32_t scroll, uint32_t 
 }
 
 int32_t TimelineState::pos_from_square(int32_t square) const {
-	// `TimelineView::getPosFromSquare(square, localScroll)` (`timeline_view.cpp`), whose
-	// `localScroll == -1` default and `getNavSysId()` lookup both resolve to this state's own pair.
+	// `TimelineView::getPosFromSquare(square, localScroll)` (`origin/main:src/deluge/gui/views/timeline_view.cpp`),
+	// whose `localScroll == -1` default and `getNavSysId()` lookup both resolve to this state's own pair.
 	return pos_from_square(square, x_scroll, x_zoom);
 }
 
@@ -151,7 +153,8 @@ SquareEdges TimelineState::square_edges() const {
 }
 
 int32_t TimelineState::square_from_pos(int32_t pos, bool* right_on_square, int32_t scroll, uint32_t zoom) const {
-	// `TimelineView::getSquareFromPos(pos, rightOnSquare, xScroll, xZoom)` (`timeline_view.cpp`).
+	// `TimelineView::getSquareFromPos(pos, rightOnSquare, xScroll, xZoom)`
+	// (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	int32_t posRelativeToScroll = pos - scroll;
 
 	if (in_triplets_view()) {
@@ -195,12 +198,13 @@ int32_t TimelineState::square_from_pos(int32_t pos, bool* right_on_square, int32
 }
 
 int32_t TimelineState::square_from_pos(int32_t pos, bool* right_on_square) const {
-	// `TimelineView::getSquareFromPos(pos, rightOnSquare, localScroll)` (`timeline_view.cpp`).
+	// `TimelineView::getSquareFromPos(pos, rightOnSquare, localScroll)`
+	// (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	return square_from_pos(pos, right_on_square, x_scroll, x_zoom);
 }
 
 int32_t TimelineState::square_end_from_pos(int32_t pos) const {
-	// `TimelineView::getSquareEndFromPos` (`timeline_view.cpp`).
+	// `TimelineView::getSquareEndFromPos` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	bool rightOnSquare = false;
 	int32_t square = square_from_pos(pos, &rightOnSquare);
 	if (!rightOnSquare) {
@@ -210,7 +214,7 @@ int32_t TimelineState::square_end_from_pos(int32_t pos) const {
 }
 
 bool TimelineState::square_defined(int32_t square, int32_t scroll, uint32_t zoom) const {
-	// `TimelineView::isSquareDefined(square, xScroll, xZoom)` (`timeline_view.cpp`).
+	// `TimelineView::isSquareDefined(square, xScroll, xZoom)` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	if (!in_triplets_view()) {
 		return true;
 	}
@@ -221,14 +225,14 @@ bool TimelineState::square_defined(int32_t square, int32_t scroll, uint32_t zoom
 }
 
 bool TimelineState::square_defined(int32_t square) const {
-	// `TimelineView::isSquareDefined(square, xScroll)` (`timeline_view.cpp`), the one
+	// `TimelineView::isSquareDefined(square, xScroll)` (`origin/main:src/deluge/gui/views/timeline_view.cpp`), the one
 	// legacy's own comment marks "Deprecate this". It differs from the overload above only in
 	// where it gets the zoom, which here is the same field either way.
 	return square_defined(square, x_scroll, x_zoom);
 }
 
 int32_t TimelineState::length_chop_amount(int32_t square) const {
-	// `ClipView::getLengthChopAmount` (`clip_view.cpp`).
+	// `ClipView::getLengthChopAmount` (`origin/main:src/deluge/gui/views/clip_view.cpp`).
 	square--; // We want the width of the square before
 	while (!square_defined(square)) {
 		square--;
@@ -246,8 +250,8 @@ int32_t TimelineState::length_chop_amount(int32_t square) const {
 }
 
 int32_t TimelineState::length_extend_amount(int32_t square) const {
-	// `ClipView::getLengthExtendAmount` (`clip_view.cpp`). Same body as the chop, minus the
-	// initial decrement and searching forwards rather than back.
+	// `ClipView::getLengthExtendAmount` (`origin/main:src/deluge/gui/views/clip_view.cpp`). Same body as the chop,
+	// minus the initial decrement and searching forwards rather than back.
 	while (!square_defined(square)) {
 		square++;
 	}
@@ -264,8 +268,8 @@ int32_t TimelineState::length_extend_amount(int32_t square) const {
 }
 
 BarsBeats TimelineState::bars_and_beats(uint32_t number, uint32_t one_bar, bool count_from_one) {
-	// `TimelineView::displayNumberOfBarsAndBeats` (`timeline_view.cpp`), minus its `sprintf`
-	// and its popup.
+	// `TimelineView::displayNumberOfBarsAndBeats` (`origin/main:src/deluge/gui/views/timeline_view.cpp`), minus its
+	// `sprintf` and its popup.
 	uint32_t whichBar = number / one_bar;
 	uint32_t posWithinBar = number - whichBar * one_bar;
 	uint32_t whichBeat = posWithinBar / (one_bar >> 2);
@@ -285,23 +289,24 @@ BarsBeats TimelineState::bars_and_beats(uint32_t number, uint32_t one_bar, bool 
 
 void TimelineState::stop_following() {
 	// `ClipNavigationTimelineView::horizontalEncoderAction`'s first statement
-	// (`clip_navigation_timeline_view.cpp`), which runs on every horizontal turn before the
-	// delegate to `TimelineView::horizontalEncoderAction`.
+	// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), which runs on every horizontal turn
+	// before the delegate to `TimelineView::horizontalEncoderAction`.
 	scroll_before_following = kNotFollowing;
 }
 
 void TimelineState::focus_regained() {
-	// `ClipNavigationTimelineView::focusRegained` (`clip_navigation_timeline_view.cpp`), whose
-	// whole body is this one line. `ClipView::focusRegained` (`clip_view.cpp`) calls it first, then
-	// clears its shortcut-overview latch and asks for a redraw, which this state does not hold.
+	// `ClipNavigationTimelineView::focusRegained`
+	// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), whose whole body is this one line.
+	// `ClipView::focusRegained` (`origin/main:src/deluge/gui/views/clip_view.cpp`) calls it first, then clears its
+	// shortcut-overview latch and asks for a redraw, which this state does not hold.
 	scroll_before_following = kNotFollowing;
 }
 
 ZoomOutcome TimelineState::zoom(int32_t offset, uint32_t max_zoom, uint32_t now_ms) {
-	// `TimelineView::horizontalEncoderAction`'s zoom arm (`timeline_view.cpp`). The two
-	// enclosing gates -- `isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` and
+	// `TimelineView::horizontalEncoderAction`'s zoom arm (`origin/main:src/deluge/gui/views/timeline_view.cpp`). The
+	// two enclosing gates -- `isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` and
 	// `isUIModeActiveExclusively(...) || inNoteRowEditor` -- are the scene's, as is the
-	// `currentlyScrollableAndZoomable()` refusal one level up (`clip_view.cpp`).
+	// `currentlyScrollableAndZoomable()` refusal one level up (`origin/main:src/deluge/gui/views/clip_view.cpp`).
 	//
 	// `ClipNavigationTimelineView::horizontalEncoderAction` resets the follow state as its first statement,
 	// before all of that, on every horizontal turn, and unconditionally.
@@ -349,9 +354,10 @@ ZoomOutcome TimelineState::zoom(int32_t offset, uint32_t max_zoom, uint32_t now_
 }
 
 bool TimelineState::scroll(int32_t offset, uint32_t max_length) {
-	// `TimelineView::horizontalEncoderAction`'s scroll arm (`timeline_view.cpp`). The gates (the UI-mode `else if` and
-	// the shift `if`) are the scene's, and so is `displayScrollPos()` -- which sits outside the
-	// `if (newXScroll < getMaxLength() || offset < 0)`, so legacy shows the position even when nothing moved.
+	// `TimelineView::horizontalEncoderAction`'s scroll arm (`origin/main:src/deluge/gui/views/timeline_view.cpp`). The
+	// gates (the UI-mode `else if` and the shift `if`) are the scene's, and so is `displayScrollPos()` -- which sits
+	// outside the `if (newXScroll < getMaxLength() || offset < 0)`, so legacy shows the position even when nothing
+	// moved.
 	//
 	// `ClipNavigationTimelineView::horizontalEncoderAction`'s first statement runs before all of that, on every
 	// horizontal turn, and is unconditional.
@@ -376,9 +382,9 @@ bool TimelineState::scroll(int32_t offset, uint32_t max_length) {
 }
 
 bool TimelineState::zoom_to_max(uint32_t max_zoom, bool in_only) {
-	// `TimelineView::zoomToMax` (`timeline_view.cpp`), with `initiateXZoom`'s scroll store
-	// folded in and its animation dropped. `howMuchMoreMagnitude` is not
-	// transcribed: its only consumer is `PadLEDs::zoomMagnitude`, which is the animation.
+	// `TimelineView::zoomToMax` (`origin/main:src/deluge/gui/views/timeline_view.cpp`), with `initiateXZoom`'s scroll
+	// store folded in and its animation dropped. `howMuchMoreMagnitude` is not transcribed: its only consumer is
+	// `PadLEDs::zoomMagnitude`, which is the animation.
 	uint32_t maxZoom = max_zoom;
 	uint32_t oldZoom = x_zoom;
 	if (maxZoom != oldZoom && (!in_only || maxZoom < oldZoom)) {
@@ -391,7 +397,7 @@ bool TimelineState::zoom_to_max(uint32_t max_zoom, bool in_only) {
 }
 
 bool TimelineState::scroll_right_to_end_of_length_if_necessary(int32_t max_length) {
-	// `TimelineView::scrollRightToEndOfLengthIfNecessary` (`timeline_view.cpp`).
+	// `TimelineView::scrollRightToEndOfLengthIfNecessary` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	if (pos_from_square(kMainCols) < max_length) {
 		uint32_t displayLength = x_zoom * kMainCols;
 		x_scroll = (max_length - 1) / displayLength * displayLength;
@@ -401,7 +407,7 @@ bool TimelineState::scroll_right_to_end_of_length_if_necessary(int32_t max_lengt
 }
 
 bool TimelineState::scroll_left_if_too_far_right(int32_t max_length) {
-	// `TimelineView::scrollLeftIfTooFarRight` (`timeline_view.cpp`).
+	// `TimelineView::scrollLeftIfTooFarRight` (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 	if (pos_from_square(0) >= max_length) {
 		x_scroll = x_scroll - x_zoom * kMainCols;
 		return true;
@@ -411,12 +417,12 @@ bool TimelineState::scroll_left_if_too_far_right(int32_t max_length) {
 
 bool TimelineState::scroll_for_linear_recording(int32_t new_scroll, uint32_t max_length) {
 	// `ClipNavigationTimelineView::horizontalScrollForLinearRecording`
-	// (`clip_navigation_timeline_view.cpp`). Both of legacy's arms (the `initiateXScroll` one and the `else`) store
-	// the same scroll; only the animation and the redraw request differ, and neither is this
-	// layer's. The `displayScrollPos()` is inside the length guard and outside the arm
-	// choice -- but it is ALSO inside `if (!display->hasPopup())`, so a true return means
-	// "legacy would have CONSIDERED showing the scroll position", not "legacy showed it". A caller
-	// that shows one unconditionally will show a popup legacy suppresses.
+	// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`). Both of legacy's arms (the
+	// `initiateXScroll` one and the `else`) store the same scroll; only the animation and the redraw request differ,
+	// and neither is this layer's. The `displayScrollPos()` is inside the length guard and outside the arm choice --
+	// but it is ALSO inside `if (!display->hasPopup())`, so a true return means "legacy would have CONSIDERED showing
+	// the scroll position", not "legacy showed it". A caller that shows one unconditionally will show a popup legacy
+	// suppresses.
 	if (new_scroll < max_length) {
 		x_scroll = new_scroll;
 		return true;
@@ -425,8 +431,8 @@ bool TimelineState::scroll_for_linear_recording(int32_t new_scroll, uint32_t max
 }
 
 void TimelineState::toggle_triplets() {
-	// `TimelineView::tripletsButtonPressed` (`timeline_view.cpp`), minus `uiNeedsRendering`
-	// and `setTripletsLEDState()`.
+	// `TimelineView::tripletsButtonPressed` (`origin/main:src/deluge/gui/views/timeline_view.cpp`), minus
+	// `uiNeedsRendering` and `setTripletsLEDState()`.
 	triplets_on = !triplets_on;
 	if (triplets_on) {
 		triplets_level = x_zoom * 4 / 3;
@@ -436,7 +442,7 @@ void TimelineState::toggle_triplets() {
 // --- tick square ------------------------------------------------------------------------------
 
 TimelineState::TickSquare TimelineState::tick_square(int32_t live_pos, const TickSquareGates& gates) {
-	// `ClipView::getTickSquare` (`clip_view.cpp`).
+	// `ClipView::getTickSquare` (`origin/main:src/deluge/gui/views/clip_view.cpp`).
 	TickSquare out;
 	out.square = square_from_pos(live_pos);
 

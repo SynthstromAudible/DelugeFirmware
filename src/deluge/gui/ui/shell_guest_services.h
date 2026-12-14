@@ -104,6 +104,10 @@ void mirrorLearnUiMode(bool active, bool& was_active);
 ///        reads them: `currentSong` and `currentUIMode` move between events, with no menu open to re-read them.
 void refreshKnobsForRoot();
 
+/// @brief Whether the root is one of `main`'s timeline views: the instrument clip, automation, audio clip or arranger
+///        view, each hosted by the shell.
+[[nodiscard]] bool rootIsTimelineView();
+
 /// @brief After a guest tick, re-render the root's audition column (or the keyboard) when the menu's selected
 ///        range or the source's number of ranges changed (`SoundEditor::possibleChangeToCurrentRangeDisplay`, which
 ///        legacy's picker calls after every pick, insert and delete), or when the range highlight turned on or off, as

@@ -98,20 +98,11 @@ public:
 		if (getRootUI() == &sessionView) {
 			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
-		else if (getRootUI() != nullptr && (getRootUI()->toTimelineView() != nullptr || hosted_timeline_root())) {
+		else if (rootIsTimelineView()) {
 			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 		}
 	}
 
-private:
-	/// @brief Whether the root is one of main's timeline views that the shell hosts, whose `toTimelineView()` answers
-	///        null: the instrument clip, automation, audio clip and arranger views.
-	static bool hosted_timeline_root() {
-		UI* const root = getRootUI();
-		return instrumentClipIs(root) || automation_is(root) || arrangerIs(root) || root == &audioClipView;
-	}
-
-public:
 	/// @brief A mod button's popup, or a push's with its button held (main's
 	/// `ModControllableAudio::displayFilterSettings`
 	///        and its siblings): up until the release cancels it.

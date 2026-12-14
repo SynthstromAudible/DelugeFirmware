@@ -19,13 +19,15 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
+#include "model/song/song.h"
 #include "util/misc.h"
 #include <utility>
 
@@ -325,8 +327,10 @@ bool openUI(UI* newUI) {
 }
 
 void refreshTripletsLed(UI& ui) {
-	if (TimelineView* timeline = ui.toTimelineView(); timeline != nullptr) {
-		timeline->setTripletsLEDState();
+	RootUI* const root = getRootUI();
+	if (&ui == root && deluge::gui::ui::rootIsTimelineView()) {
+		indicator_leds::setLedState(IndicatorLED::TRIPLETS,
+		                            root->supportsTriplets() && currentSong->persistentView.tripletsOn);
 	}
 }
 

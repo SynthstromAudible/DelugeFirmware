@@ -311,8 +311,7 @@ concept RootSceneMembers =
 /// is open over it, the input the guest passes down to the root view (the menu's vertical turns, a button it hands on)
 /// reaches the root scene alone; a pad the menu leaves closes the menu, as `main`'s does. The gold
 /// knobs and the mod buttons are `root_knobs`' (the `UI` defaults), as under every legacy root view.
-/// It is not a `TimelineView`: `toTimelineView()` answers null, so legacy's timeline arms (undo's scroll animation,
-/// the triplets LED) are told apart and answered by the scene instead.
+/// Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline views, are the scene's.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the

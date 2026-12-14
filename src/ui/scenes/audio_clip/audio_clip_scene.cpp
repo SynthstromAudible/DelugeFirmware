@@ -244,9 +244,10 @@ void AudioClipScene::focus_regained() {
 	// declaration for the four statements that have no counterpart in this layer.
 	//
 	// `ClipView::focusRegained` calls
-	// `ClipNavigationTimelineView::focusRegained` (`clip_navigation_timeline_view.cpp`),
-	// whose whole body is the restore-point clear -- `TimelineState::focus_regained()` -- and then resets the
-	// shortcut-overview latch and asks for a redraw, which the shell owns.
+	// `ClipNavigationTimelineView::focusRegained`
+	// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), whose whole body is the restore-point
+	// clear -- `TimelineState::focus_regained()` -- and then resets the shortcut-overview latch and asks for a redraw,
+	// which the shell owns.
 	timeline_.focus_regained();
 	// `ClipView::focusRegained`: returning from a shortcut's menu starts a fresh overview if SHIFT is still active.
 	overview_exited_ = false;
@@ -581,10 +582,10 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// ---- PLAY / RECORD / SHIFT ----
 	if (b == ButtonId::Play || b == ButtonId::Record || b == ButtonId::Shift) {
 		// `goto dontDeactivateMarker` -> `return ClipView::buttonAction(...)`, which for these three resolves through
-		// `TimelineView::buttonAction`'s `else` (`timeline_view.cpp`) to `view.buttonAction` --
-		// `services::GlobalControls`. Unhandled is exactly that hand-off, **and the marker is deliberately not
-		// deactivated**: that is what the `dontDeactivateMarker` label buys, since these three return before
-		// `AudioClipView::buttonAction`'s `deactivateMarkerIfNecessary` tail.
+		// `TimelineView::buttonAction`'s `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`) to
+		// `view.buttonAction` -- `services::GlobalControls`. Unhandled is exactly that hand-off, **and the marker is
+		// deliberately not deactivated**: that is what the `dontDeactivateMarker` label buys, since these three return
+		// before `AudioClipView::buttonAction`'s `deactivateMarkerIfNecessary` tail.
 		return Result::unhandled();
 	}
 
@@ -608,13 +609,13 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 		}
 		// The `X_ENC` arm's `goto dontDeactivateMarker` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) leads
 		// to `ClipView::buttonAction`
-		// (`clip_view.cpp`).
+		// (`origin/main:src/deluge/gui/views/clip_view.cpp`).
 		if (on && !scrollable_and_zoomable()) {
 			// Its first arm is an empty block, then DEALT_WITH -- so a clip that cannot be
 			// zoomed does not enter the mode at all.
 			return r;
 		}
-		// `TimelineView::buttonAction`'s X_ENC arm (`gui/views/timeline_view.cpp`).
+		// `TimelineView::buttonAction`'s X_ENC arm (`origin/main:src/deluge/gui/views/timeline_view.cpp`).
 		if (on) {
 			if (no_ui_mode_active()) {
 				show_zoom_level();
@@ -665,8 +666,9 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// and nothing else, so this reduces to `ClipView::buttonAction` -> (no override) ->
 	// `TimelineView::buttonAction`, whose only remaining arm is TRIPLETS.
 	if (b == ButtonId::Triplets && on) {
-		// The `TRIPLETS` arm of the `TimelineView::buttonAction` above (`timeline_view.cpp`).
-		// `TimelineView::setTripletsLEDState` leaves TRIPLETS off for an audio clip, which the root view's focus does.
+		// The `TRIPLETS` arm of the `TimelineView::buttonAction` above
+		// (`origin/main:src/deluge/gui/views/timeline_view.cpp`). `TimelineView::setTripletsLEDState` leaves TRIPLETS
+		// off for an audio clip, which the root view's focus does.
 		timeline_.toggle_triplets();
 		if (deluge::ui::scenes::bind::ClipWrites* w = clip_writes(); w != nullptr) {
 			w->set_triplets(timeline_.triplets_on, timeline_.triplets_level);
@@ -861,12 +863,12 @@ Result AudioClipScene::horizontal_encoder_action(int32_t offset, const UiContext
 }
 
 Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiContext& ctx) {
-	// `ClipView::horizontalEncoderAction` (`gui/views/clip_view.cpp`), three arms.
+	// `ClipView::horizontalEncoderAction` (`origin/main:src/deluge/gui/views/clip_view.cpp`), three arms.
 	Result r;
 	r.handled = true; // every arm ends in DEALT_WITH
 
 	// ---- shift: edit the length, WITH timestretching (`ClipView::horizontalEncoderAction`'s first arm, in
-	// `clip_view.cpp`) ----
+	// `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if (no_ui_mode_active() && !ctx.held.has(ButtonId::YEnc) && ctx.shift) {
 		if (!scrollable_and_zoomable()) {
 			(void)r.actions.push_back(
@@ -889,7 +891,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 	}
 
 	// ---- Y_ENC (or X_ENC held + CLIP): shift the clip's contents (`ClipView::horizontalEncoderAction`'s second arm,
-	// in `clip_view.cpp`) ----
+	// in `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if ((no_ui_mode_active() && ctx.held.has(ButtonId::YEnc))
 	    || (ui_mode_ == kUiModeHoldingHorizontalEncoder && ctx.held.has(ButtonId::Clip))) {
 		// The clip's contents by whole squares at the current zoom, through the clip port, which applies legacy's
@@ -904,7 +906,8 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 		return r;
 	}
 
-	// ---- otherwise, scroll and zoom (`ClipView::horizontalEncoderAction`'s last arm, in `clip_view.cpp`) ----
+	// ---- otherwise, scroll and zoom (`ClipView::horizontalEncoderAction`'s last arm, in
+	// `origin/main:src/deluge/gui/views/clip_view.cpp`) ----
 	if (!scrollable_and_zoomable()) {
 		return r;
 	}
@@ -913,7 +916,7 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 
 Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiContext& ctx) {
 	// `ClipNavigationTimelineView::horizontalEncoderAction`
-	// (`gui/views/clip_navigation_timeline_view.cpp`).
+	// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`).
 	//
 	// **First statement, above every gate below it** -- `xScrollBeforeFollowingAutoExtendingLinearRecording = -1` --
 	// which is the whole reason `TimelineState::stop_following()` is public. `zoom()` and `scroll()` call it too, so on
@@ -923,8 +926,8 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 	timeline_.stop_following();
 
 	Result r;
-	// `TimelineView::horizontalEncoderAction`'s last `return` (`timeline_view.cpp`): DEALT_WITH on every path that
-	// is not a defer.
+	// `TimelineView::horizontalEncoderAction`'s last `return` (`origin/main:src/deluge/gui/views/timeline_view.cpp`):
+	// DEALT_WITH on every path that is not a defer.
 	r.handled = true;
 
 	// `TimelineView::horizontalEncoderAction`'s re-entry guards (`pendingUIRenderingLock`,
@@ -1246,9 +1249,9 @@ int32_t AudioClipScene::compute_tick_square() {
 		timeline::TimelineState::TickSquareGates gates{
 		    .recording_linearly = recording,
 		    // `(!currentUIMode || currentUIMode == UI_MODE_AUDITIONING) && getCurrentUI() == this`
-		    // (`ClipView::getTickSquare` in `clip_view.cpp`). The port carries no UI modes on this scene, so the first
-		    // half is true; the second has no counterpart -- a `Scene` cannot ask whether it is the
-		    // stack's input top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.h` records
+		    // (`ClipView::getTickSquare` in `origin/main:src/deluge/gui/views/clip_view.cpp`). The port carries no UI
+		    // modes on this scene, so the first half is true; the second has no counterpart -- a `Scene` cannot ask
+		    // whether it is the stack's input top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.h` records
 		    // that there is deliberately no `on_pause` dual to close the bracket). So this reads
 		    // true where legacy would read false with something open over the clip view, and the
 		    // difference is confined to the auto-extending-linear-recording follow.

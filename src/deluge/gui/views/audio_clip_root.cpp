@@ -26,7 +26,6 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
@@ -66,10 +65,7 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::A
                                                   .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
-	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {
-		timeline->initiateXScroll(scroll);
-	}
-	else if (getCurrentUI() == &audioClipView) {
+	if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
@@ -85,10 +81,7 @@ void undoClipScroll(int32_t scroll) {
 }
 
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
-	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {
-		timeline->initiateXZoom(zoomMagnitude, scroll, zoomBefore);
-	}
-	else if (getCurrentUI() == &audioClipView) {
+	if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}

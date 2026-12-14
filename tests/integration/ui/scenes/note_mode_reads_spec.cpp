@@ -14,9 +14,9 @@
 /// spec can reach, the legacy arm with the menu closed. The offset gate's note-mode arm is
 /// `note_edits_port_spec.cpp`'s.
 ///
-/// **Not reachable here, argued per site instead:** `timeline_view.cpp`'s zoom read (its
-/// arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a
-/// playback-state edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
+/// **Not reachable here, argued per site instead:** `origin/main:src/deluge/gui/views/timeline_view.cpp`'s zoom read
+/// (its arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a playback-state
+/// edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"

@@ -24,8 +24,8 @@
 /// and `TimelineView::initiateXZoom` sets `UI_MODE_HORIZONTAL_ZOOM`, and
 /// nothing in a spec process runs either animation to the frame that clears them -- so the *next*
 /// detent hits `TimelineView::horizontalEncoderAction`'s own `isNoUIModeActive()` or
-/// `isUIModeActiveExclusively(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` gate (`gui/views/timeline_view.cpp`) and does
-/// nothing. The marker editor has the same ceiling
+/// `isUIModeActiveExclusively(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` gate
+/// (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and does nothing. The marker editor has the same ceiling
 /// (`tests/integration/ui/scenes/marker_scene_spec.cpp`'s zoom example), but clearing the mode by hand did
 /// **not** buy a second detent there.
 ///
@@ -45,10 +45,10 @@
 /// @par What this spec does not cover
 ///
 ///   * **`TimelineState::tick_square`'s auto-scroll arm.** `ClipView::getTickSquare` is protected
-///     (`gui/views/clip_view.h`) and its follow arm is gated on `getCurrentlyRecordingLinearly()` and
-///     `getCurrentUI() == this` -- a live recorder and a real root UI, neither of which this
-///     fixture had. Its frozen answers come from the body, reached through a pointer-to-member handle; the arms
-///     it reaches from a non-recording clip are compared, the recording ones are named uncovered here.
+///     (`origin/main:src/deluge/gui/views/clip_view.h`) and its follow arm is gated on
+///     `getCurrentlyRecordingLinearly()` and `getCurrentUI() == this` -- a live recorder and a real root UI, neither of
+///     which this fixture had. Its frozen answers come from the body, reached through a pointer-to-member handle; the
+///     arms it reaches from a non-recording clip are compared, the recording ones are named uncovered here.
 ///
 /// @note The spec may include `gui/` and `hid/`; the library may not.
 ///       Same rule `marker_scene_spec.cpp` runs under.
@@ -288,9 +288,9 @@ describe timeline_spec_body(
 	    it(
 	        "agrees with TimelineView::getSquareFromPos on both sides of the scroll, exactness included", _ {
 		        // The rounding direction is the whole point: `getSquareFromPos` runs through
-		        // `divide_round_negative` (`timeline_view.cpp`) precisely so a position LEFT of the
-		        // scroll floors towards minus infinity instead of towards zero. Positions from three
-		        // columns before the scroll to three past the right edge cover both branches.
+		        // `divide_round_negative` (`origin/main:src/deluge/gui/views/timeline_view.cpp`) precisely so a
+		        // position LEFT of the scroll floors towards minus infinity instead of towards zero. Positions from
+		        // three columns before the scroll to three past the right edge cover both branches.
 		        Rig r;
 		        const Sentinel s{.x_scroll = 96, .x_zoom = 6};
 		        r.seed(s);
@@ -355,9 +355,9 @@ describe timeline_spec_body(
 
 	    it(
 	        "agrees with TimelineView::getPosFromSquare in triplets view, both zoom branches", _ {
-		        // `getPosFromSquare` has three arms (`timeline_view.cpp`): zoom below the triplets
-		        // level, zoom below twice it, and everything else. `instrumentClipView` supports triplets, so
-		        // `inTripletsView()` follows the song's `tripletsOn` here.
+		        // `getPosFromSquare` has three arms (`origin/main:src/deluge/gui/views/timeline_view.cpp`): zoom below
+		        // the triplets level, zoom below twice it, and everything else. `instrumentClipView` supports triplets,
+		        // so `inTripletsView()` follows the song's `tripletsOn` here.
 		        Rig r;
 		        for (uint32_t zoom : {3U, 6U, 12U, 24U}) {
 			        const Sentinel s{.x_scroll = 144, .x_zoom = zoom, .triplets_on = true, .triplets_level = 12};
@@ -446,7 +446,7 @@ describe timeline_spec_body(
 		        expect(port.triplets_on).to_equal(on_twice);
 		        expect(port.triplets_on).to_be_false();
 		        // Legacy leaves the level behind when switching off (`TimelineView::tripletsButtonPressed` in
-		        // `timeline_view.cpp`).
+		        // `origin/main:src/deluge/gui/views/timeline_view.cpp`).
 		        expect(port.triplets_level).to_equal(level_twice);
 	        });
 
@@ -470,8 +470,8 @@ describe timeline_spec_body(
 
 	    it(
 	        "clamps a left scroll at zero exactly as the left guard does", _ {
-		        // `TimelineView::horizontalEncoderAction` (`timeline_view.cpp`). From half a page in, one detent left
-		        // overshoots zero.
+		        // `TimelineView::horizontalEncoderAction` (`origin/main:src/deluge/gui/views/timeline_view.cpp`). From
+		        // half a page in, one detent left overshoots zero.
 		        spec_fixture::QuietAudio quiet;
 		        Rig r;
 		        const Sentinel s{.x_scroll = 48, .x_zoom = 6};
@@ -569,7 +569,7 @@ describe timeline_spec_body(
 
 	    it(
 	        "refuses to zoom in past the floor, exactly as the zoom limit does", _ {
-		        // `TimelineView::horizontalEncoderAction` (`timeline_view.cpp`):
+		        // `TimelineView::horizontalEncoderAction` (`origin/main:src/deluge/gui/views/timeline_view.cpp`):
 		        // `zoomMagnitude == -1 && oldXZoom <= 3`. Three is the floor of `Clip::getMaxZoom()`'s ladder
 		        // (`model/clip/clip.cpp`), so this is the real edge.
 		        spec_fixture::QuietAudio quiet;
@@ -608,10 +608,11 @@ describe timeline_spec_body(
 
 	    it(
 	        "holds the second detent back when a zoom lands on the clip's own max zoom", _ {
-		        // `TimelineView::horizontalEncoderAction` (`timeline_view.cpp`): landing exactly on `getMaxZoom()` arms
-		        // a `kShortPressTime` delay in that direction, and the next detent the same way is dropped. Legacy
-		        // measured it against `AudioEngine::audioSampleTimer`, which did not advance while it was frozen, so
-		        // its delay was "still running"; the port is driven at the same `now_ms` for both detents so it is too.
+		        // `TimelineView::horizontalEncoderAction` (`origin/main:src/deluge/gui/views/timeline_view.cpp`):
+		        // landing exactly on `getMaxZoom()` arms a `kShortPressTime` delay in that direction, and the next
+		        // detent the same way is dropped. Legacy measured it against `AudioEngine::audioSampleTimer`, which did
+		        // not advance while it was frozen, so its delay was "still running"; the port is driven at the same
+		        // `now_ms` for both detents so it is too.
 		        spec_fixture::QuietAudio quiet;
 		        Rig r;
 		        const Sentinel s{.x_scroll = 0, .x_zoom = 96};
@@ -671,10 +672,11 @@ describe timeline_spec_body(
 	    it(
 	        "forgets the linear-recording restore point on a manual scroll, as legacy does", _ {
 		        // `ClipNavigationTimelineView::horizontalEncoderAction` is two statements
-		        // (`clip_navigation_timeline_view.cpp`): clear `xScrollBeforeFollowingAutoExtendingLinearRecording`,
-		        // then delegate (`TimelineView::horizontalEncoderAction`). A port that skipped the clear would keep a
-		        // stale restore point and yank the scroll back when the recording stopped -- `getTickSquare`'s restore
-		        // arm (`clip_view.cpp`) reads exactly this field.
+		        // (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`): clear
+		        // `xScrollBeforeFollowingAutoExtendingLinearRecording`, then delegate
+		        // (`TimelineView::horizontalEncoderAction`). A port that skipped the clear would keep a stale restore
+		        // point and yank the scroll back when the recording stopped -- `getTickSquare`'s restore arm
+		        // (`origin/main:src/deluge/gui/views/clip_view.cpp`) reads exactly this field.
 		        spec_fixture::QuietAudio quiet;
 		        Rig r;
 		        const Sentinel s{.x_scroll = 0, .x_zoom = 6};
@@ -829,10 +831,10 @@ describe timeline_spec_body(
 	    it(
 	        "decomposes into the same bars, beats and sub-beats displayNumberOfBarsAndBeats shows", _ {
 		        // Legacy's decomposition never leaves the function -- it is `sprintf`ed straight into
-		        // `display->popupTextTemporary` (`TimelineView::displayNumberOfBarsAndBeats` in `timeline_view.cpp`).
-		        // So both sides are compared through that same popup: legacy's own call, and the port's three numbers
-		        // formatted the same way and pushed through the same `display`. Anything the port got wrong shows up as
-		        // different pixels.
+		        // `display->popupTextTemporary` (`TimelineView::displayNumberOfBarsAndBeats` in
+		        // `origin/main:src/deluge/gui/views/timeline_view.cpp`). So both sides are compared through that same
+		        // popup: legacy's own call, and the port's three numbers formatted the same way and pushed through the
+		        // same `display`. Anything the port got wrong shows up as different pixels.
 		        Rig r;
 		        const Sentinel s;
 		        r.seed(s);
@@ -888,10 +890,10 @@ describe timeline_spec_body(
 
 	    it(
 	        "restores the remembered scroll when the follow stops, legacy's xZoom comparison and all", _ {
-		        // `ClipView::getTickSquare` (`clip_view.cpp`), the arm that stops following. Its
-		        // `if (newXScroll != currentSong->persistentView.xZoom[NAVIGATION_CLIP])` compares a scroll against the
-		        // ZOOM -- see the note at the top of `timeline.cpp`. Both sides are given the same remembered scroll
-		        // (6, which is deliberately NOT the zoom) and both must restore it.
+		        // `ClipView::getTickSquare` (`origin/main:src/deluge/gui/views/clip_view.cpp`), the arm that stops
+		        // following. Its `if (newXScroll != currentSong->persistentView.xZoom[NAVIGATION_CLIP])` compares a
+		        // scroll against the ZOOM -- see the note at the top of `timeline.cpp`. Both sides are given the same
+		        // remembered scroll (6, which is deliberately NOT the zoom) and both must restore it.
 		        StoppedTransport stopped;
 		        spec_fixture::QuietAudio quiet;
 		        Rig r;

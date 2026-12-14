@@ -59,7 +59,7 @@
 /// implementation does not (`gui/ui/ui.h`, `return ActionResult::NOT_DEALT_WITH`). See
 /// `StubUI`'s own @warning: `View::buttonAction` has exactly two callers in the tree, and the one
 /// that matters is `TimelineView::buttonAction`'s final `else`
-/// (`gui/views/timeline_view.cpp`), which every root view inherits.
+/// (`origin/main:src/deluge/gui/views/timeline_view.cpp`), which every root view inherits.
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -167,9 +167,9 @@ spec::QuietAudio& quiet_audio() {
 /// @warning `UI::buttonAction`'s base implementation is `return ActionResult::NOT_DEALT_WITH`
 ///          (`gui/ui/ui.h`) -- it does **not** forward to `view`. `View::buttonAction` has
 ///          exactly two callers in the whole tree: `TimelineView::buttonAction`'s final `else`
-///          (`gui/views/timeline_view.cpp`) and `KeyboardScreen::buttonAction`
+///          (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and `KeyboardScreen::buttonAction`
 ///          (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and `grep "public RootUI"` finds exactly
-///          those two classes (`gui/views/timeline_view.h`,
+///          those two classes (`origin/main:src/deluge/gui/views/timeline_view.h`,
 ///          `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), so "the current UI is the root UI" IS the
 ///          reachability rule rather than an approximation of it. With a menu open,
 ///          main's `SoundEditor::buttonAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) ends by delegating to
@@ -721,7 +721,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("the root gate: View's arms need a root scene, and the Buttons tail never does", _ {
 		// The two fallbacks have two reachability rules, and the service holds both --
 		// `Scene::is_root()`'s doc has the proof. `View::buttonAction` is reached only from a
-		// `RootUI` (`TimelineView::buttonAction` in `gui/views/timeline_view.cpp`,
+		// `RootUI` (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 		// `KeyboardScreen::buttonAction`, and those two classes are the entire result of
 		// `grep "public RootUI"`); `Buttons::buttonAction`'s tail runs for any current UI that
 		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `hid/buttons.cpp`), root or not.

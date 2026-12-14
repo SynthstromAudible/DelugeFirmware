@@ -50,9 +50,9 @@
 /// `View::buttonAction` is the **root view's** fallback and only the root view's:
 /// `UI::buttonAction`'s base implementation is `return ActionResult::NOT_DEALT_WITH`
 /// (`gui/ui/ui.h`) and does not forward to `view`, and `View::buttonAction` has exactly two
-/// callers -- `TimelineView::buttonAction`'s final `else` (`gui/views/timeline_view.cpp`)
+/// callers -- `TimelineView::buttonAction`'s final `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`)
 /// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- which are
-/// exactly the two classes `grep "public RootUI"` finds (`gui/views/timeline_view.h`,
+/// exactly the two classes `grep "public RootUI"` finds (`origin/main:src/deluge/gui/views/timeline_view.h`,
 /// `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`). So `handle()` gates all four arms on
 /// `stack_.input_top().is_root()`.
 ///

@@ -137,7 +137,6 @@ void InstrumentClipRootHooks::focus_regained() {
 	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
-	// The shared `View` sets the triplets LED only for a `TimelineView`, which the root is not.
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 	// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.

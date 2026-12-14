@@ -18,7 +18,6 @@
 #include "gui/views/view.h"
 #include "base/notify/dirty_set.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/timeline_view.h"
 #include "model/edits/param_address_for.h"
 #include "model/fx/song_stutter.h"
 #include "model/project_bridge/lane_target.h"
@@ -131,9 +130,6 @@ View::View() {
 
 void View::focusRegained() {
 	uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
-	if (auto* timeline = getCurrentUI()->toTimelineView()) {
-		timeline->setTripletsLEDState();
-	}
 
 	indicator_leds::setLedState(IndicatorLED::LOAD, false);
 	indicator_leds::setLedState(IndicatorLED::SAVE, false);

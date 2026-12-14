@@ -28,7 +28,6 @@ class Device;
 class GroupRef;
 } // namespace deluge::midi
 class RootUI;
-class TimelineView;
 
 extern uint32_t currentUIMode;
 
@@ -148,11 +147,6 @@ public:
 	/// false for song level views
 	virtual ClipMinder* toClipMinder() { return nullptr; }
 
-	/// \brief Convert this view to a TimelineView
-	///
-	/// \return \c nullptr if the view is not a TimelineView, otherwise \c this cast to a TimelineView
-	virtual TimelineView* toTimelineView() { return nullptr; }
-
 	virtual void scrollFinished() {}
 	/// @name MIDI learn
 	/// `PlaybackHandler` offers each learnable message to the current UI before acting on it. The base answers are the
@@ -268,7 +262,8 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
-/// @brief The TRIPLETS LED as @p ui shows it, where @p ui is a timeline view; nothing otherwise.
+/// @brief The TRIPLETS LED as @p ui shows it, where @p ui is the root and one of `main`'s timeline views; nothing
+///        otherwise.
 void refreshTripletsLed(UI& ui);
 void setRootUILowLevel(UI* newUI);
 void swapOutRootUILowLevel(UI* newUI);

@@ -49,9 +49,9 @@
 /// `UI::modEncoderAction`/`modButtonAction`/`modEncoderButtonAction`, which hand every root view's
 /// gold knobs and mod buttons on (`gui/ui/root_knobs`), which is why `ModKnobs` really is a
 /// base-class fallback. `View::buttonAction` has exactly
-/// two callers, `TimelineView::buttonAction`'s final `else` (`gui/views/timeline_view.cpp`)
+/// two callers, `TimelineView::buttonAction`'s final `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`)
 /// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and
-/// `grep "public RootUI"` finds exactly those two classes (`gui/views/timeline_view.h`,
+/// `grep "public RootUI"` finds exactly those two classes (`origin/main:src/deluge/gui/views/timeline_view.h`,
 /// `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`). So "the current UI is the root UI" is not an
 /// approximation of the rule; it **is** the rule.
 ///
@@ -128,9 +128,9 @@
 ///     note-editor test needs no port here: it holds only in a note mode, and the note mode never lets this
 ///     service see the press -- `gui::ui::forwardNoteButton` hands it to the mode's own handler, whose
 ///     `return buttonAction(b, on, inCardRoutine)` reaches legacy's test itself, which asks
-///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()` . The two fill adjustments name `instrumentClipView`, on
-///     `scenes-no-root-ui`'s list, and `InstrumentClipScene` is not ported. What survives is the arm's "otherwise",
-///     fill mode, `bind::TransportActions::fill`.
+///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()`. The two fill adjustments stay with legacy's `View`, which
+///     writes them through `shell_host::change_notes` and `change_row`. What this service ports is the arm's
+///     "otherwise", fill mode, `bind::TransportActions::fill`.
 ///   * **`deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)`** (`PlaybackHandler::setLedStates`).
 ///     The external-clock LED is a board *signal*, not an `IndicatorLED`, so it has no `ButtonId`
 ///     and therefore no `ui::LedId` (`ui/shell/profiles/deluge.h`: "LedId values = ButtonId values").

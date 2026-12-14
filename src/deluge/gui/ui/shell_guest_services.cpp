@@ -40,6 +40,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -137,7 +138,7 @@ void setKnobViewState(GuestServices& services) {
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
-	knobView.root_is_timeline_view = getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr;
+	knobView.root_is_timeline_view = rootIsTimelineView();
 	services.knobs.set_view_state(knobView);
 }
 
@@ -198,6 +199,11 @@ deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
 	// it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros there.
 	PLACE_SDRAM_BSS static deluge::ui::scenes::services::NoteEditSession session;
 	return session;
+}
+
+bool rootIsTimelineView() {
+	UI* const root = getRootUI();
+	return instrumentClipIs(root) || automation_is(root) || arrangerIs(root) || root == &audioClipView;
 }
 
 void refreshKnobsForRoot() {
