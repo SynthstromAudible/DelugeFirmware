@@ -1515,6 +1515,24 @@ int32_t selectedDrumY() {
 	return -1;
 }
 
+/// The clip root's shell ticked: its scene takes what is fed to it on that tick, which the device's UI routine runs and
+/// the harness does not.
+void tickClipRoot() {
+	(void)instrumentClipRootView().timerCallback();
+}
+
+/// A pad on the clip root, ticked.
+void clipRootPad(int32_t x, int32_t y, int32_t velocity) {
+	(void)instrumentClipRootView().padAction(x, y, velocity);
+	tickClipRoot();
+}
+
+/// A button through the hardware's dispatch (which holds it for `Buttons::isButtonPressed`), the clip root ticked.
+void clipRootButton(deluge::hid::Button b, bool on) {
+	(void)Buttons::buttonAction(b, on);
+	tickClipRoot();
+}
+
 /// One press and release of the gate leg's edit pad; whether it changed the clip's notes.
 bool pressGateEditPad() {
 	const int32_t y = selectedDrumY();
@@ -1522,8 +1540,8 @@ bool pressGateEditPad() {
 		return false;
 	}
 	const int32_t before = kitClipNotes();
-	(void)instrumentClipRootView().padAction(kRandomizeGateEditX, y, 1);
-	(void)instrumentClipRootView().padAction(kRandomizeGateEditX, y, 0);
+	clipRootPad(kRandomizeGateEditX, y, 1);
+	clipRootPad(kRandomizeGateEditX, y, 0);
 	return kitClipNotes() != before;
 }
 
@@ -1541,10 +1559,10 @@ void tickRandomizeGate() {
 	// Requests that reached the randomizer: what the gate stops. (A scan count cannot tell -- a second walk would not
 	// have scanned yet in this window.)
 	const int32_t requestsBefore = deluge::gui::randomizeDrums.requestsReceived();
-	(void)Buttons::buttonAction(LOAD, true);
-	(void)instrumentClipRootView().padAction(15, 2, 1);
-	(void)instrumentClipRootView().padAction(15, 2, 0);
-	(void)Buttons::buttonAction(LOAD, false);
+	clipRootButton(LOAD, true);
+	clipRootPad(15, 2, 1);
+	clipRootPad(15, 2, 0);
+	clipRootButton(LOAD, false);
 	g_rdGateSecondWalkRefused = deluge::gui::randomizeDrums.requestsReceived() == requestsBefore;
 	g_rdGateEditRefused = !pressGateEditPad();
 }
@@ -1578,16 +1596,16 @@ void tickImportGate() {
 /// held too when @p affectEntire, then the pad. Buttons::buttonAction is what sets the held state a press reads.
 void pressRandomize(bool affectEntire) {
 	using namespace deluge::hid::button;
-	(void)Buttons::buttonAction(LOAD, true);
+	clipRootButton(LOAD, true);
 	if (affectEntire) {
-		(void)Buttons::buttonAction(AFFECT_ENTIRE, true);
+		clipRootButton(AFFECT_ENTIRE, true);
 	}
-	(void)instrumentClipRootView().padAction(15, 2, 1);
-	(void)instrumentClipRootView().padAction(15, 2, 0);
+	clipRootPad(15, 2, 1);
+	clipRootPad(15, 2, 0);
 	if (affectEntire) {
-		(void)Buttons::buttonAction(AFFECT_ENTIRE, false);
+		clipRootButton(AFFECT_ENTIRE, false);
 	}
-	(void)Buttons::buttonAction(LOAD, false);
+	clipRootButton(LOAD, false);
 }
 
 /// The completion the empty import leg's request came with, which the leg's own completion passes the end on to.
