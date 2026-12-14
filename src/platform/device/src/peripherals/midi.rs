@@ -34,7 +34,7 @@ const PORT_COUNT: u8 = hosted_midi::PORT_COUNT;
 
 /// The Embassy tick whose low 32 bits are `low`, the latest such tick not after now: a packet's
 /// tick is a recent past one.
-fn widen_ticks(low: u32) -> u64 {
+pub(crate) fn widen_ticks(low: u32) -> u64 {
     let now = embassy_time::Instant::now().as_ticks();
     now - u64::from((now as u32).wrapping_sub(low))
 }
