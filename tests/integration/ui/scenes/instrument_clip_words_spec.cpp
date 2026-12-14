@@ -6,6 +6,7 @@
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
 #include "ui/scenes/instrument_clip/words.h"
+#include "ui/scenes/services/quantize_gesture.h"
 #include "util/etl_string.h"
 
 #include "cppspec.hpp"
@@ -24,6 +25,7 @@
 void appendQuantizeMode(etl::istring& text, int8_t direction, NudgeMode mode);
 
 namespace ic = deluge::ui::scenes::instrument_clip;
+namespace services = deluge::ui::scenes::services;
 
 namespace {
 
@@ -49,15 +51,15 @@ std::string legacy_amount(int8_t amount, NudgeMode mode) {
 // clang-format off
 describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
 	it("words a quantize as it starts and at every amount, either reach, as the legacy view does", _ {
-		for (const auto& [mode, reach] : {std::pair{NudgeMode::QUANTIZE, ic::QuantizeReach::Held},
-		                                  std::pair{NudgeMode::QUANTIZE_ALL, ic::QuantizeReach::All}}) {
+		for (const auto& [mode, reach] : {std::pair{NudgeMode::QUANTIZE, services::QuantizeReach::Held},
+		                                  std::pair{NudgeMode::QUANTIZE_ALL, services::QuantizeReach::All}}) {
 			for (int8_t direction : {int8_t{-1}, int8_t{1}}) {
-				const ic::NotePopup start = ic::quantize_start_popup(direction, reach);
+				const services::QuantizeWords start = services::quantize_start_words(direction, reach);
 				expect(start.text).to_equal(legacy_start(direction, mode));
 				expect(static_cast<int32_t>(start.popup_type)).to_equal(static_cast<int32_t>(PopupType::QUANTIZE));
 			}
 			for (int8_t amount = -10; amount <= 10; ++amount) {
-				const ic::NotePopup p = ic::quantize_popup(amount, reach);
+				const services::QuantizeWords p = services::quantize_words(amount, reach);
 				expect(p.text).to_equal(legacy_amount(amount, mode));
 				expect(static_cast<int32_t>(p.popup_type)).to_equal(static_cast<int32_t>(PopupType::QUANTIZE));
 			}

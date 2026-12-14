@@ -347,39 +347,13 @@ bool InstrumentClipScene::takes_tempo_press() const {
 }
 
 bool InstrumentClipScene::tempo_turn(int8_t offset, const UiContext& ctx) {
-	if (!takes_tempo_turn()) {
+	const std::optional<project::ClipAddress> clip = clip_;
+	if (!clip || !takes_tempo_turn()) {
 		return false;
 	}
-	services::NoteEditSession* s = session();
-	const project::ClipAddress clip = *clip_;
-	const QuantizeReach reach = ctx.held.has(ButtonId::TempoEnc) ? QuantizeReach::All : QuantizeReach::Held;
-	if (quantize_.running()) {
-		s->block_turns(services::TurnAxis::HORIZONTAL);
-		std::vector<project::NoteRowAddress> held;
-		if (reach == QuantizeReach::Held) {
-			for (uint8_t y = 0; y < services::kNoteRowsOnScreen; ++y) {
-				const std::optional<project::RowAddress> row = s->auditioned_row(y);
-				if (const auto* named = row.has_value() ? std::get_if<project::NoteRowAddress>(&*row) : nullptr) {
-					held.push_back(*named);
-				}
-			}
-		}
-		const std::optional<std::span<const project::NoteRowAddress>> rows =
-		    reach == QuantizeReach::Held ? std::optional{std::span<const project::NoteRowAddress>{held}} : std::nullopt;
-		if (const std::optional<services::QuantizeGesture::Turn> t =
-		        quantize_.turn(offset, clip, rows, square_ticks(), *ports_->clip_edits)) {
-			const NotePopup p = quantize_popup(t->amount, reach);
-			base::notify::notice_text(p.text, base::notify::Notice::Kind::Text, p.popup_type);
-			s->mark_row_edited();
-		}
-		return true;
-	}
-	if (ports_->clip_commands != nullptr) {
-		ports_->clip_commands->start_quantize(clip);
-	}
-	quantize_.start();
-	const NotePopup p = quantize_start_popup(offset, reach);
-	base::notify::notice_text(p.text, base::notify::Notice::Kind::Text, p.popup_type);
+	quantize_.tempo_turn(
+	    offset, ctx.held.has(ButtonId::TempoEnc) ? services::QuantizeReach::All : services::QuantizeReach::Held, *clip,
+	    *session(), square_ticks(), *ports_->clip_edits, ports_->clip_commands);
 	return true;
 }
 

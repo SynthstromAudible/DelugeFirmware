@@ -1,7 +1,8 @@
 #pragma once
 /// @file
-/// @brief The words the instrument clip scene pops up itself, as main words them: quantize and humanize, a nudge, a
-///        drum's name. Pure functions of values; the edits the host makes raise their own words.
+/// @brief The words the instrument clip scene pops up itself, as main words them: a nudge, a drum's name. Pure
+///        functions of values; the edits the host makes raise their own words, and the quantize gesture its own
+///        (`services/quantize_gesture.h`).
 
 #include <cstdint>
 #include <optional>
@@ -10,23 +11,12 @@
 
 namespace deluge::ui::scenes::instrument_clip {
 
-/// @brief Which rows a quantize reaches: the held audition rows, or every row (legacy's `NudgeMode`).
-enum class QuantizeReach : uint8_t { Held, All };
-
 /// @brief A popup's words and its legacy `PopupType`, as a bare number (`shell/notices.h`).
 struct NotePopup {
 	std::string text;
 	uint8_t popup_type = 1;
 	bool operator==(const NotePopup&) const = default;
 };
-
-/// @brief The quantize popup as a quantize starts, before any amount: QUANTIZE (or QUANTIZE ALL) turning right,
-///        HUMANIZE (or HUMANIZE ALL) turning left.
-[[nodiscard]] NotePopup quantize_start_popup(int32_t direction, QuantizeReach reach);
-
-/// @brief The quantize popup at @p amount, -10..10 tenths: its words for the amount's sign, then the amount as a
-///        percentage ("QUANTIZE 30%").
-[[nodiscard]] NotePopup quantize_popup(int32_t amount, QuantizeReach reach);
 
 /// @brief The nudge popup: with several notes held, which way they moved; with one, its offset in ticks from where
 ///        it was ("Note nudge: 12").

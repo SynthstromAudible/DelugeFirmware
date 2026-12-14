@@ -119,6 +119,7 @@ void AutomationScene::reset() {
 	stop_toggle_blinks();
 	interpolation_blink_off_ = false;
 	row_blink_.stop();
+	quantize_.reset();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
 	probability_popup_until_ms_.reset();
@@ -1010,6 +1011,8 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		return vertical(event.delta, ctx);
 	case EncoderRole::Select:
 		return select_turn(event.delta, ctx);
+	case EncoderRole::Tempo:
+		return note_tempo(event.delta, ctx);
 	default:
 		return Result::unhandled();
 	}

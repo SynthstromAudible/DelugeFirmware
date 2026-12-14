@@ -22,6 +22,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -198,6 +199,9 @@ public:
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
 	/// @brief The slide asked for or running ends at once, as its last step would.
 	void finish_slides() { slides_.finish(); }
+	/// @brief Whether the tempo encoder's turn is the note editor's quantize: the feature on, and an audition held or
+	///        a quantize running.
+	[[nodiscard]] bool takes_tempo_turn() const;
 	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'), as `main`'s
 	///        `resetShortcutBlinking`: an undo's way out of the view, and the overview's selection reset.
 	void reset_shortcut_blinking() {
@@ -390,6 +394,8 @@ private:
 	/// @brief A horizontal turn in the note editor: the row rotated or its length changed under its audition, the
 	///        held notes' velocity nudged, else the timeline scrolled or zoomed.
 	shell::Result note_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief A tempo turn in the note editor: the held auditions' quantize (every row's with the encoder held).
+	shell::Result note_tempo(int8_t offset, const shell::UiContext& ctx);
 	/// @brief The row the note editor edits: the session's selected row.
 	[[nodiscard]] std::optional<services::SelectedRow> selected_row() const;
 	[[nodiscard]] NoteEditor* note_editor() { return std::get_if<NoteEditor>(&editor_); }
@@ -530,6 +536,7 @@ private:
 	/// The note editor's selected row's blink (legacy's `NOTE_ROW_BLINK` timer): stopped while the row does not blink,
 	/// the next note editor frame starting it, on.
 	services::RowBlink row_blink_{services::kRowBlinkMs};
+	services::QuantizeGesture quantize_;
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;

@@ -12,9 +12,12 @@
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "project/device_settings.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
@@ -208,7 +211,8 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
-		ports_->clip_commands->stop_quantize(*context_.clip);
+		const services::NoteEditSession* s = session();
+		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
 	auditions.show(press, done, /*again=*/true);
 	follow_model();
@@ -500,6 +504,28 @@ Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 	// The popup comes and goes over the screen: a press's velocity stays drawn beneath it, as the view draws nothing
 	// when it is taken down.
 	probability_popup_until_ms_ = ctx.now_ms + kProbabilityPopupMs;
+	return repainted();
+}
+
+bool AutomationScene::takes_tempo_turn() const {
+	if (mode() != Mode::Note || !context_.clip || ports_ == nullptr || ports_->clip_edits == nullptr
+	    || !bind::read_device_flag(ports_->device, project::device_path::feature(project::Feature::QUANTIZE))) {
+		return false;
+	}
+	const services::NoteEditSession* s = session();
+	return s != nullptr && (quantize_.running() || s->auditioning());
+}
+
+Result AutomationScene::note_tempo(int8_t offset, const UiContext& ctx) {
+	const std::optional<project::ClipAddress> clip = context_.clip;
+	if (!clip || !takes_tempo_turn()) {
+		return Result::unhandled();
+	}
+	quantize_.tempo_turn(
+	    offset, ctx.held.has(ButtonId::TempoEnc) ? services::QuantizeReach::All : services::QuantizeReach::Held, *clip,
+	    *edit_session(), timeline_.pos_from_square(1) - timeline_.pos_from_square(0), *ports_->clip_edits,
+	    ports_->clip_commands);
+	// The pads draw the notes the turn moved
 	return repainted();
 }
 

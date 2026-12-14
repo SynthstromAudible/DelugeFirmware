@@ -993,6 +993,15 @@ RULES = [
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",
     ),
+    (
+        # The automation root draws its instrument clip's tick squares, quantizes in its note editor and blinks without
+        # the instrument clip view: it names the clip's root (`instrument_clip_root.h`), never the legacy view.
+        "automation-root-no-clip-view",
+        ("src/deluge/gui/views/automation_root.cpp",),
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
+        "2026-12-13-instrument-clip-port.md",
+    ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.
 # A "symbol" row skips `#include` lines (`count_file`); a "symbol-or-include" row counts them too, for a row whose
