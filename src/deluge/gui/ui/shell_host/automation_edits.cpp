@@ -28,6 +28,7 @@
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
+#include "model/edits/clear_song_automation.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
@@ -428,11 +429,11 @@ public:
 			return;
 		}
 		if (owner.owner.kind == OwnerId::Kind::SONG) {
-			Action* const action =
-			    actionLogger.getNewAction(ActionType::ARRANGEMENT_CLEAR, ActionAddition::NOT_ALLOWED);
-			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			currentSong->paramManager.deleteAllAutomation(
-			    action, currentSong->setupModelStackWithSongAsTimelineCounter(memory));
+			edits::Context ctx{*currentSong, currentSong->project};
+			edits::ClearSongAutomation edit;
+			(void)edits::apply(
+			    ctx, edit,
+			    edits::StepOpening{.type = ActionType::ARRANGEMENT_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 		}
 		else {
 			::Clip* const clip = clip_of(owner);

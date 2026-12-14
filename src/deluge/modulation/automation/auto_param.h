@@ -25,6 +25,7 @@
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
 #include <cstdint>
+#include <optional>
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes
 // from the leaf modulation/action/action_type.h, while Action / Serializer / Deserializer appear only as
@@ -60,6 +61,9 @@ public:
 	ParamNodeVector nodes{};
 	int32_t value{};       ///< the played value
 	int64_t clip_offset{}; ///< the lane's offset from its owner's baseline (DocAutoParam::clip_offset)
+	/// The node-state id the nodes had, where an undo record holds them: a swap gives the lane back that id, so a later
+	/// record that left the lane at it still finds it (none: the lane keeps the fresh id the swap's write gives it).
+	std::optional<deluge::project::NodeStateId> node_state;
 };
 
 struct StolenParamNodes;

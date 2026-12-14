@@ -409,27 +409,40 @@ bool reveals_clip_value(const bridge::LaneTarget& lane) {
 } // namespace
 
 // action is optional. If you don't supply it, consequences won't be recorded
-void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify) {
+namespace {
+
+/// @brief delete_automation(): the nodes into @p action's record where given, or through the recording kernel into
+///        @p record where given.
+void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<project::LaneRecord>* record,
+                bool shouldNotify, std::optional<int32_t> value_after) {
 	if (lane.song != nullptr) {
 		deluge::modulation::commitRecording(*lane.song); // nothing recorded lands after the delete
 	}
-	// The lane's node store.
-	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
-
-	bool wasAutomated = is_automated(*bridge::doc_of(lane));
+	project::DocAutoParam& doc = *bridge::doc_of(lane);
+	const bool wasAutomated = is_automated(doc);
 	const int32_t shownBefore = shown(lane); // what showed, before the automation goes
-
-	if (action) {
-		action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
-	}
-	nodesRef.clear();
 	// The lane reveals the clip value under its curve (#5425's layered editing): the nodes go, the clip value stays. A
 	// lane with no clip value apart from what it plays (tempo's absolute nodes, an expression or arp lane) keeps the
 	// value it showed, as stripAutomationKeeping() does. Either way the base is what the player that follows the
 	// cleared lane plays and what a set no player plays reads, so the two agree.
 	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
-	if (wasAutomated && !reveals_clip_value(lane)) {
-		project::set_base(*bridge::doc_of(lane), frame.baseline, shownBefore);
+	const bool keeps_shown = wasAutomated && !reveals_clip_value(lane);
+	if (record != nullptr) {
+		const int64_t clip_after =
+		    value_after   ? project::add_saturating(int64_t{*value_after}, -int64_t{frame.baseline})
+		    : keeps_shown ? project::add_saturating(int64_t{shownBefore}, -int64_t{frame.baseline})
+		                  : doc.clip_offset;
+		*record = project::clear_recorded(doc, clip_after);
+	}
+	else {
+		auto& nodesRef = doc.write_nodes();
+		if (action) {
+			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
+		}
+		nodesRef.clear();
+		if (keeps_shown) {
+			project::set_base(doc, frame.baseline, shownBefore);
+		}
 	}
 	const int32_t base = project::base_value(frame.baseline, *bridge::doc_of(lane));
 	if (!deluge::memory::onRenderTier()) {
@@ -452,6 +465,19 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 		                                                                  .automated_before = true,
 		                                                                  .automated_now = false});
 	}
+}
+
+} // namespace
+
+void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify) {
+	clear_lane(lane, action, nullptr, shouldNotify, std::nullopt);
+}
+
+std::optional<project::LaneRecord> delete_automation_recorded(const bridge::LaneTarget& lane, bool shouldNotify,
+                                                              std::optional<int32_t> value_after) {
+	std::optional<project::LaneRecord> record;
+	clear_lane(lane, nullptr, &record, shouldNotify, value_after);
+	return record;
 }
 
 void override_from_now(const bridge::LaneTarget& lane) {
@@ -803,8 +829,12 @@ addNewNodeAt0IfNecessary:
 void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	// The lane's node store.
+	const project::NodeStateId held_state = bridge::doc_of(lane)->node_state();
 	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
 	bool automatedBefore = is_automated(*bridge::doc_of(lane));
+	if (state->node_state) {
+		bridge::doc_of(lane)->restore_node_state(*std::exchange(state->node_state, held_state));
+	}
 
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
 	const int32_t oldValueHere = shown(lane);

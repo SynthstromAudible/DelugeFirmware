@@ -13,6 +13,10 @@
 #include <optional>
 #include <vector>
 
+namespace deluge::bridge {
+struct LaneTarget;
+} // namespace deluge::bridge
+
 class Clip;
 class InstrumentClip;
 class NoteRow;
@@ -50,6 +54,10 @@ void for_each_lane(::Song& song, const project::OwnerKey& owner, const LaneVisit
 
 /// @brief The lane @p address names, never made: the model's, or a melodic row's MPE lane; null where there is none.
 [[nodiscard]] project::DocAutoParam* lane_at(::Song& song, const project::ParamAddress& address);
+
+/// @brief The engine's lane @p address names, never made: as the AddressIndex finds it, else as the resolver finds a
+///        melodic row's MPE lane; none where no set holds it.
+[[nodiscard]] std::optional<bridge::LaneTarget> lane_target(::Song& song, const project::ParamAddress& address);
 
 /// @brief What a lane plays against: its frame, and the value playing now.
 struct LanePlay {

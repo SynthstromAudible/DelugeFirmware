@@ -351,7 +351,7 @@ public:
 	int8_t getColourOffset(InstrumentClip* clip);
 	void rememberDrumName();
 	void shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftSequenceAndMPE);
-	void clear(Action* action, ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE);
+	void clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE);
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);
 	/// @brief @p notes added from @p screenStartPos, their positions and lengths scaled by @p scaleFactor, each cut at
 	///        @p screenEndPos and the clip's end; a note that would overlap the one before is skipped.

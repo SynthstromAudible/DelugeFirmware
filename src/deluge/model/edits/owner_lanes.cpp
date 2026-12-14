@@ -5,6 +5,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
@@ -170,6 +171,13 @@ project::DocAutoParam* lane_at(::Song& song, const project::ParamAddress& addres
 		return nullptr;
 	}
 	return mpe->docForParam(static_cast<int32_t>(address.id.value));
+}
+
+std::optional<bridge::LaneTarget> lane_target(::Song& song, const project::ParamAddress& address) {
+	if (std::optional<bridge::LaneTarget> lane = players::AddressIndex::instance().lane(song, address)) {
+		return lane;
+	}
+	return bridge::lane_exact_found(song, address);
 }
 
 LanePlay lane_play(::Song& song, const project::ParamAddress& address) {

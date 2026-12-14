@@ -36,6 +36,7 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
 
 	state.value = deluge::players::shownValue(song, address); // what plays: the player's, where one does
 	state.clip_offset = lane.clip_offset;
+	state.node_state = lane.node_state(); // the id the snapshot's nodes had, which their swap back restores
 
 	// Either steal the data...
 	if (stealData) {

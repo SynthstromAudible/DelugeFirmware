@@ -3918,7 +3918,7 @@ void InstrumentClip::clear(Action* action, ModelStackWithTimelineCounter* modelS
 		NoteRow* thisNoteRow = &noteRows[i];
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-		thisNoteRow->clear(action, modelStackWithNoteRow, clearAutomation, clearSequenceAndMPE);
+		thisNoteRow->clear(modelStackWithNoteRow, clearAutomation, clearSequenceAndMPE);
 	}
 
 	// Paul: Note rows were lingering, delete them immediately instead of relying they get deleted along the way

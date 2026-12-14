@@ -140,10 +140,27 @@ public:
 		scope_ = scope;
 	}
 
-	/// @return The rows' notes before, as SetRowsNotes; Error::BUG when a row cannot be had, with nothing changed.
+	/// @brief Holds @p lanes, the way back of the lanes the edit cleared: taken after the notes.
+	void hold_lanes(RecordedLanes&& lanes) { lanes_ = std::move(lanes); }
+
+	/// @return The rows' notes before, as SetRowsNotes; Error::BUG when a row cannot be had, with nothing changed, or
+	///         a lane its record cannot take.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its own bytes and its notes'.
+	/// @return Its own bytes, its notes' and its lanes' records.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	/// @return Error::UNSPECIFIED where a lane it holds has changed since; else Error::NONE.
+	[[nodiscard]] Error refusal(Context& ctx) const override { return lanes_ ? lanes_->refusal(ctx) : Error::NONE; }
+	/// @return Whether it holds lanes.
+	[[nodiscard]] bool may_refuse() const noexcept override { return lanes_ && !lanes_->empty(); }
+	/// @brief Its lanes' offsets moved with a preset save's baselines.
+	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
+	                 const project::DocBaselines& after) override {
+		if (lanes_) {
+			lanes_->keep_values(set, before, after);
+		}
+	}
+	/// @brief Keeps the run's oldest snapshot, taking a later edit's lanes (undone before its own).
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	/// @return The key it was given to merge under, if any.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return key_; }
 	/// @return Its scope under that key.
@@ -152,8 +169,12 @@ public:
 private:
 	project::ClipAddress clip_;
 	std::vector<Row> rows_;
+	/// @brief The rows' notes set, without the lanes.
+	[[nodiscard]] std::expected<Inverse, Error> set_rows(Context& ctx);
+
 	std::optional<MergeKey> key_;
 	uint64_t scope_ = 0;
+	std::optional<RecordedLanes> lanes_;
 };
 
 /// @return The merge scope of the clip @p clip: never a row's.

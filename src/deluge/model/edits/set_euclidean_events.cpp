@@ -60,13 +60,21 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 	}
 
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
-	// The MPE goes with the old notes; its records land in the step
+	// The MPE goes with the old notes, recorded
+	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
+		std::optional<RecordedLanes> lanes =
+		    clear_lanes(ctx, std::span{&*owner, 1}, [](const project::ParamAddress& address) {
+			    return address.space == project::ParamSpace::EXPRESSION;
+		    });
+		if (inverse && lanes) {
+			static_cast<SetRowNotes&>(*inverse).hold_lanes(std::move(*lanes));
+		}
+	}
+	// The dimensions the set does not automate go to 0 as well, as the set's own clear leaves them
 	ParamCollectionSummary* mpeParamsSummary = row->paramManager.getExpressionParamSetSummary();
-	auto* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
-	if (mpeParams) {
-		ModelStackWithParamCollection* modelStackWithParamCollection =
-		    stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary);
-		mpeParams->deleteAllAutomation(ctx.step, modelStackWithParamCollection);
+	if (auto* mpeParams = static_cast<ExpressionParamSet*>(mpeParamsSummary->paramCollection)) {
+		mpeParams->deleteAllAutomation(nullptr, stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(
+		                                            mpeParams, mpeParamsSummary));
 	}
 	row->notes.swap(newNotes);
 #if ENABLE_SEQUENTIALITY_TESTS

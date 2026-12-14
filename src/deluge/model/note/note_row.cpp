@@ -3495,7 +3495,7 @@ void NoteRow::shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStac
 	}
 }
 
-void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE) {
+void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE) {
 	// the following code iterates through all param collections and clears automation and MPE separately
 	// automation only gets cleared if clearAutomation is true
 	// MPE only gets cleared if clearSequenceAndMPE is true
@@ -3516,14 +3516,14 @@ void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clea
 			if (i == paramManager.getExpressionParamSetOffset()) {
 				if (clearSequenceAndMPE) {
 					((ExpressionParamSet*)summary->paramCollection)
-					    ->deleteAllAutomation(action, modelStackWithParamCollection);
+					    ->deleteAllAutomation(nullptr, modelStackWithParamCollection);
 				}
 			}
 
 			// Normal case (non MPE automation)
 			else {
 				if (clearAutomation) {
-					summary->paramCollection->deleteAllAutomation(action, modelStackWithParamCollection);
+					summary->paramCollection->deleteAllAutomation(nullptr, modelStackWithParamCollection);
 				}
 			}
 			summary++;

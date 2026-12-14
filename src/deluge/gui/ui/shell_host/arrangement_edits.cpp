@@ -17,6 +17,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence_arranger_params_time_inserted.h"
+#include "model/edits/clear_song_automation.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
@@ -490,11 +491,11 @@ public:
 		}
 		Action* const action = actionLogger.getNewAction(ActionType::ARRANGEMENT_CLEAR, ActionAddition::NOT_ALLOWED);
 
+		edits::Context ctx{*currentSong, currentSong->project};
 		// With this setting on, automation is cleared only in the automation view
 		if (!FlashStorage::automationClear) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* stack = currentSong->setupModelStackWithSongAsTimelineCounter(memory);
-			currentSong->paramManager.deleteAllAutomation(action, stack);
+			edits::ClearSongAutomation edit;
+			(void)edits::apply(ctx, edit, action);
 		}
 
 		// One structural operation: the render's lanes and topology are published once, after the whole clear
@@ -502,7 +503,6 @@ public:
 
 		// One instance at a time, last first: a clip's deletion has its track pick another active clip, so no
 		// instance may outlive its clip for a moment
-		edits::Context ctx{*currentSong, currentSong->project};
 		for (::Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 			for (int32_t i = model::instances_of(*currentSong, *output).size() - 1; i >= 0; i--) {
 				(void)edits::remove_instance_and_its_clip(ctx, *output,

@@ -76,6 +76,14 @@ int32_t homogenize_region(const bridge::LaneTarget& lane, int32_t startPos, int3
 /// automated lane keeps the value it showed (players::shownValue()) as its base, so its player and its unplayed readers
 /// agree on it.
 void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify = true);
+/// @brief As delete_automation(), the nodes erased through the recording kernel: the record of the clear, its clip
+///        value after it (the value shown, where the lane does not reveal its clip value) with it.
+/// @param value_after The lane's value after the clear, where the clear sets one (an expression set's clear leaves
+///                    each dimension at 0); none for the rule above.
+/// @return The record; none where the lane held no nodes and kept its clip value.
+[[nodiscard]] std::optional<project::LaneRecord>
+delete_automation_recorded(const bridge::LaneTarget& lane, bool shouldNotify = true,
+                           std::optional<int32_t> value_after = std::nullopt);
 /// @brief Delete @p lane's nodes in [@p pos, @p pos + @p length) of a @p loop_length loop (an MPE note deleted).
 void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int32_t length, int32_t loop_length);
 /// @brief While recording, an overridden lane drifts back: its working copy is made.

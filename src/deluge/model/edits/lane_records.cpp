@@ -1,6 +1,8 @@
 #include "model/edits/lane_records.h"
 
+#include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "project/baselines.h"
 #include "project/owner_key.h"
 
@@ -138,6 +140,17 @@ std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerS
 		return std::nullopt;
 	}
 	return RecordedLanes{std::move(entries), LaneDirection::Undo};
+}
+
+std::optional<project::LaneRecord> clear_lane(Context& ctx, const project::ParamAddress& address,
+                                              project::DocAutoParam& lane) {
+	// An expression set's clear leaves each dimension at 0 (ExpressionParamSet::deleteAllAutomation)
+	const std::optional<int32_t> value_after =
+	    address.space == project::ParamSpace::EXPRESSION ? std::optional{0} : std::nullopt;
+	if (const std::optional<bridge::LaneTarget> target = lane_target(ctx.song, address)) {
+		return automation::delete_automation_recorded(*target, /*shouldNotify=*/false, value_after);
+	}
+	return project::clear_recorded(lane, lane.clip_offset); // no set plays it: nothing to tell
 }
 
 } // namespace deluge::edits

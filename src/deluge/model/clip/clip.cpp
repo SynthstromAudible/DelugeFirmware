@@ -1063,14 +1063,14 @@ void Clip::clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool
 			if (i == paramManager.getExpressionParamSetOffset()) {
 				if (clearSequenceAndMPE) {
 					((ExpressionParamSet*)summary->paramCollection)
-					    ->deleteAllAutomation(action, modelStackWithParamCollection);
+					    ->deleteAllAutomation(nullptr, modelStackWithParamCollection);
 				}
 			}
 
 			// Normal case (non MPE automation)
 			else {
 				if (clearAutomation) {
-					summary->paramCollection->deleteAllAutomation(action, modelStackWithParamCollection);
+					summary->paramCollection->deleteAllAutomation(nullptr, modelStackWithParamCollection);
 				}
 			}
 			summary++;

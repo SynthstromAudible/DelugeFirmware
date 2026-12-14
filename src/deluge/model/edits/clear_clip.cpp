@@ -3,6 +3,8 @@
 #include "model/action/action.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -22,10 +24,18 @@ std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 	Inverse inverse = clip->type == ClipType::INSTRUMENT && clearSequenceAndMPE_
 	                      ? SetRowsNotes::of_all(*static_cast<::InstrumentClip*>(clip))
 	                      : make_inverse<SetRowsNotes>(address_);
+	// The lanes, recorded: the MPE (expression) lanes with the sequence, the rest with the automation
+	const std::vector<LaneOwnerSpan> owners = clip_wide_owners(ctx.song, *clip);
+	std::optional<RecordedLanes> lanes = clear_lanes(ctx, owners, [&](const project::ParamAddress& address) {
+		return address.space == project::ParamSpace::EXPRESSION ? clearSequenceAndMPE_ : clearAutomation_;
+	});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	// the snapshot restores the notes; automation, MPE and an audio sample record into ctx.step
+	// The snapshot restores the notes and the record the lanes; an audio sample records into ctx.step
 	clip->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
+	if (inverse && lanes) {
+		static_cast<SetRowsNotes&>(*inverse).hold_lanes(std::move(*lanes));
+	}
 	return inverse;
 }
 

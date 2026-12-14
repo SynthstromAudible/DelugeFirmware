@@ -176,6 +176,34 @@ Inverse SetRowsNotes::of_all(::InstrumentClip& clip) {
 }
 
 std::expected<Inverse, Error> SetRowsNotes::apply(Context& ctx) {
+	std::expected<Inverse, Error> inverse = set_rows(ctx);
+	if (!inverse || !lanes_) {
+		return inverse;
+	}
+	RecordedLanes lanes = std::move(*std::exchange(lanes_, std::nullopt));
+	if (!lanes.run(ctx)) {
+		return std::unexpected(Error::BUG);
+	}
+	if (*inverse) {
+		static_cast<SetRowsNotes&>(**inverse).hold_lanes(std::move(lanes));
+	}
+	return inverse;
+}
+
+bool SetRowsNotes::absorb(ReversibleEdit& newer) {
+	auto& later = static_cast<SetRowsNotes&>(newer);
+	if (later.lanes_) {
+		if (lanes_) {
+			lanes_->absorb_newer(std::move(*later.lanes_));
+		}
+		else {
+			lanes_ = std::move(later.lanes_);
+		}
+	}
+	return true;
+}
+
+std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
 	if (rows_.empty()) {
 		return make_inverse<SetRowsNotes>(clip_);
 	}
@@ -228,7 +256,7 @@ std::size_t SetRowsNotes::memory_bytes() const noexcept {
 	for (const Row& row : rows_) {
 		bytes += row.notes.capacity() * sizeof(Note);
 	}
-	return bytes;
+	return bytes + (lanes_ ? lanes_->held_bytes() : 0);
 }
 
 uint64_t SetRowNotes::merge_scope() const noexcept {

@@ -91,6 +91,18 @@ template <class LengthOf, class PingpongOf>
 [[nodiscard]] std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
                                                         LengthOf&& length_of, PingpongOf&& pingpong_of);
 
+/// @brief Clears each lane of @p owners that holds nodes and @p covers(address) takes, as the engine's set-wide clear
+///        does (its players told; an expression lane left at 0, an arp lane keeping the value it showed), recording
+///        each lane it changed.
+/// @return The record, the way back; none where no lane changed.
+template <class Covers>
+[[nodiscard]] std::optional<RecordedLanes> clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners,
+                                                       Covers&& covers);
+
+/// @brief The clear of one lane, as clear_lanes() clears each.
+[[nodiscard]] std::optional<project::LaneRecord> clear_lane(Context& ctx, const project::ParamAddress& address,
+                                                            project::DocAutoParam& lane);
+
 /// @brief A merge scope for the lane @p address names: mixed, not packed (an address is wider than 64 bits), so an
 ///        edit scoped by it tells apart two lanes that share one by same_target().
 [[nodiscard]] uint64_t lane_scope(const project::ParamAddress& address) noexcept;
@@ -112,6 +124,23 @@ template <class Kernel>
 		mark_lanes_changed(ctx.song, owner.key);
 	}
 	return entries;
+}
+
+template <class Covers>
+std::optional<RecordedLanes> clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Covers&& covers) {
+	std::vector<LaneEntry> entries =
+	    record_lanes(ctx, owners,
+	                 [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
+	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		                 if (lane.nodes().empty() || !covers(address)) {
+			                 return std::nullopt;
+		                 }
+		                 return clear_lane(ctx, address, lane);
+	                 });
+	if (entries.empty()) {
+		return std::nullopt;
+	}
+	return RecordedLanes{std::move(entries), LaneDirection::Undo};
 }
 
 template <class LengthOf, class PingpongOf>
