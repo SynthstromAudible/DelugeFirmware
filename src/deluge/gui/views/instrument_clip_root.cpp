@@ -394,12 +394,14 @@ bool instrumentClipOpenNoteRowEditor(bool play_direction) {
 
 bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]) {
-	InstrumentClipScene& scene = instrument_clip_scene();
-	const std::optional<deluge::project::ClipAddress> clip = scene.clip();
-	if (!clip || image == nullptr) {
+	// The current clip's, as `main`'s view draws it: the scene may be open on another, or on none under the keyboard
+	const InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip == nullptr || image == nullptr) {
 		return false;
 	}
-	const InstrumentClipScene::TransitionImage drawn = scene.transition_image(*clip, true, false);
+	static const deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	const InstrumentClipScene::TransitionImage drawn =
+	    instrument_clip_scene().transition_image_on(ports, currentSong->project, {.clip_id = clip->id()}, true, false);
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		if ((whichRows & (1u << y)) == 0) {
 			continue;

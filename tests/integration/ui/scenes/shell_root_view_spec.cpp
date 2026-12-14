@@ -713,6 +713,16 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		shellHostUI.closeNow();
 	});
 
+	it("draws the current clip's sidebar under the keyboard, whatever the clip view's scene was open on", _ {
+		Guard guard;
+		deluge::ui::test::keyboard::Rig r;
+		expect(open_keyboard_root(r)).to_be_true();
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().open(std::nullopt, nullptr);
+		static RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+		static uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+		expect(instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy)).to_equal(true);
+	});
+
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;

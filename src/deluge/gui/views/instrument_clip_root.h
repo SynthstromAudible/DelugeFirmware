@@ -171,8 +171,9 @@ struct TransitionParts {
 ///        where it is lit; the rest of the stores left as they are.
 void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts parts);
 
-/// @brief The view's mute and audition columns into rows @p whichRows of @p image (with their occupancy
-///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`).
+/// @brief The current clip's mute and audition columns into rows @p whichRows of @p image (with their occupancy
+///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`), whichever view is
+///        the root.
 /// @return Whether they were drawn.
 bool instrumentClipRenderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
