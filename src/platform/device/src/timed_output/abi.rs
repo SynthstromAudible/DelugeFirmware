@@ -43,7 +43,7 @@ fn display_stats() -> (u32, u32) {
 
 #[cfg(target_os = "none")]
 fn usb_connected() -> bool {
-    usb_classes::midi::connected()
+    usb_classes::midi::session().is_some()
 }
 
 /// The host's USB-MIDI is the test seam: connected while a test has it attached and the controller is no host.

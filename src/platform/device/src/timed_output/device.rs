@@ -33,7 +33,7 @@ impl Outputs for Hardware {
     fn usb_send(&mut self, packet: [u8; 4]) -> bool {
         // A packet for a host that has gone, or for a connection the app hasn't accepted (one that came since), is
         // dropped, not retried.
-        !usb_midi::connected()
+        !usb_midi::session().is_some()
             || !crate::peripherals::hosted_midi::served(
                 crate::peripherals::hosted_midi::PERIPHERAL_PORT,
             )

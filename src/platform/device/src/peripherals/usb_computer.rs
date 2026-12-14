@@ -146,7 +146,6 @@ mod tests {
 
     fn queues_holding_one_each_way() -> usb_classes::midi_packets::PacketQueues {
         let queues = usb_classes::midi_packets::PacketQueues::new();
-        queues.use_packets();
         assert!(queues.try_send_packet_to_host([0x09, 0x90, 0x3C, 0x40]));
         queues
     }

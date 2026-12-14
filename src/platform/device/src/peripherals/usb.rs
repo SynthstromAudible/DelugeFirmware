@@ -292,9 +292,6 @@ async fn run_device(
             builder.handler(handler_ref);
         }
 
-        // The app speaks whole USB-MIDI event packets (SysEx included), so the class passes them
-        // through instead of decoding them; selected before the endpoint pumps run.
-        midi::use_packets();
         // MIDI 1.0 alone: only its endpoints are served, and a host that supports MIDI 2.0 (Linux) would otherwise
         // pick the MIDI 2.0 alternate and get nothing. RUSB1 runs the bus at high speed: 512-byte bulk packets.
         let (handler, eps) = midi::build_midi1(&mut builder, midi::BusSpeed::High, &USB_MIDI_PORTS);

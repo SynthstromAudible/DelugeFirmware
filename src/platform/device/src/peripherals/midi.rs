@@ -84,7 +84,8 @@ pub extern "C" fn deluge_midi_read_ump(
                 // Each receive takes the class queue's own lock for one packet. Held, not read, until the app accepts the
                 // connection.
                 USB_PERIPHERAL_PORT
-                    if usb_midi::connected() && hosted_midi::served(USB_PERIPHERAL_PORT) =>
+                    if usb_midi::session().is_some()
+                        && hosted_midi::served(USB_PERIPHERAL_PORT) =>
                 {
                     read_usb(
                         usb,
