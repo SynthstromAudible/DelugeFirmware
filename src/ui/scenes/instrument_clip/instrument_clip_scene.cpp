@@ -349,7 +349,7 @@ bool InstrumentClipScene::frame_driven() const {
 	return screen && screen->playing;
 }
 
-void InstrumentClipScene::compute_tick_square() {
+void InstrumentClipScene::compute_tick_square(uint32_t now_ms) {
 	tick_square_ = widgets::grid::kNoTickSquare;
 	const bind::ClipRowFacts* facts = ports_ != nullptr ? ports_->clip_rows : nullptr;
 	const std::optional<bind::ClipScreenFacts> screen =
@@ -357,19 +357,39 @@ void InstrumentClipScene::compute_tick_square() {
 	if (flash_cursor() == project::FlashCursor::OFF || !screen || !screen->playing) {
 		return;
 	}
+	// `ClipView::getTickSquare`'s gates: no mode but an audition's, and nothing open over the view
+	const bool idle = idle_but_auditions(now_ms) && (ports_->ui == nullptr || ports_->ui->root_current());
+	const int32_t before_scroll = timeline_.x_scroll;
 	const timeline::TimelineState::TickSquare t =
 	    timeline_.tick_square(screen->live_pos, {.recording_linearly = screen->recording,
-	                                             .ui_idle = true,
-	                                             .clip_unarmed = true,
+	                                             .ui_idle = idle,
+	                                             .clip_unarmed = screen->unarmed,
 	                                             .max_length = screen->max_length});
+	if (t.scrolled) {
+		follow_linear_recording(before_scroll, idle);
+	}
 	if (t.square >= 0 && t.square < kMainColumns) {
 		tick_square_ = static_cast<uint8_t>(t.square);
 	}
 }
 
+void InstrumentClipScene::follow_linear_recording(int32_t before_scroll, bool idle) {
+	// `ClipNavigationTimelineView::horizontalScrollForLinearRecording`: the pads slide only with nothing else going
+	// on, and the scroll position shows unless a popup is up
+	if (idle) {
+		publish_timeline(before_scroll, timeline_.x_zoom);
+	}
+	else if (ports_->clip_writes != nullptr) {
+		ports_->clip_writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+	}
+	if (ports_->ui == nullptr || !ports_->ui->popup_showing()) {
+		show_bars_and_beats(static_cast<uint32_t>(timeline_.x_scroll), true);
+	}
+}
+
 void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 	// `graphicsRoutine` before the render, as the main loop runs it.
-	compute_tick_square();
+	compute_tick_square(frame.now_ms());
 	advance_timers(frame);
 	if (state_.collapse.active) {
 		if (!state_.moved_rows_drawn) {

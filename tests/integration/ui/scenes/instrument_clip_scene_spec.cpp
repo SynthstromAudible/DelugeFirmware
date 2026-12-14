@@ -44,7 +44,7 @@ using deluge::ui::test::Rig48;
 
 namespace {
 
-/// @brief A clip with no rows: a loop of sixteen squares at the spec's zoom.
+/// @brief A clip with no rows: a loop of sixteen squares at the spec's zoom, its screen facts as @ref facts says.
 struct EmptyClipRows final : bind::ClipRowFacts {
 	[[nodiscard]] std::array<std::optional<bind::RowFact>, 8> rows_on_screen(ClipAddress, int32_t) const override {
 		return {};
@@ -66,11 +66,10 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 	keyboard_gradient(ClipAddress) const override {
 		return std::nullopt;
 	}
-	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override {
-		return bind::ClipScreenFacts{.loop_length = 16 * kZoom, .max_length = 16 * kZoom};
-	}
+	[[nodiscard]] std::optional<bind::ClipScreenFacts> screen(ClipAddress) const override { return facts; }
 	[[nodiscard]] std::optional<std::string> drum_name(NoteRowAddress) const override { return std::nullopt; }
 	static constexpr uint32_t kZoom = 48;
+	bind::ClipScreenFacts facts{.loop_length = 16 * kZoom, .max_length = 16 * kZoom}; ///< what `screen` answers
 };
 
 /// @brief A clip screen that names the clip's output and does nothing else.
@@ -338,6 +337,52 @@ describe instrument_clip_open("scenes/instrument_clip InstrumentClipScene opened
 		oled.begin_tick(0);
 		scene.render_oled(deluge::ui::shell::SurfaceRole::Main, oled.frame);
 		expect(any_pixel_lit(oled)).to_be_true();
+	});
+
+	it("follows a linear recording past the screen's edge only with nothing open over the view", _ {
+		using Write = bind::test::RecordingClipWrites::Call;
+		constexpr uint32_t kZoom = EmptyClipRows::kZoom;
+		EmptyClipRows rows;
+		rows.facts.recording = true;
+		rows.facts.unarmed = true;
+		rows.facts.playing = true;
+		rows.facts.live_pos = 16 * kZoom;
+		rows.facts.max_length = 64 * kZoom;
+		NamingScreen screen;
+		bind::test::RecordingClipWrites clip_writes;
+		bind::test::FakeUiFacts ui;
+		ui.root_is_current = false;
+		bind::test::FakeDeviceSettings device;
+		device.values.insert_or_assign(std::string{deluge::project::device_path::kPlayCursor},
+		                               deluge::serialization::Value::makeNumber(
+		                                   static_cast<int32_t>(deluge::project::FlashCursor::SLOW)));
+		const deluge::project::Song song{};
+		bind::Ports ports{};
+		ports.clip_rows = &rows;
+		ports.clip_screen = &screen;
+		ports.clip_writes = &clip_writes;
+		ports.ui = &ui;
+		ports.device = &device;
+		deluge::ui::scenes::services::NoteEditSession session;
+		ports.note_session = &session;
+		ic::InstrumentClipScene scene;
+		scene.set_ports(&ports);
+		scene.open(ClipAddress{}, &song);
+		scene.timeline().x_zoom = kZoom;
+
+		GridRig grid;
+		grid.begin_tick(0);
+		scene.render_grid(grid.frame);
+		expect(clip_writes.calls.size()).to_equal(size_t{0});
+		expect(scene.timeline().x_scroll).to_equal(int32_t{0});
+
+		ui.root_is_current = true;
+		grid.begin_tick(10);
+		scene.render_grid(grid.frame);
+		expect(scene.timeline().x_scroll).to_equal(static_cast<int32_t>(16 * kZoom));
+		expect(clip_writes.calls.size()).to_equal(size_t{1});
+		expect(clip_writes.calls.at(0).kind).to_equal(Write::Kind::NAVIGATION);
+		expect(clip_writes.calls.at(0).value).to_equal(int64_t{16 * kZoom});
 	});
 
 	it("draws nothing with no clip open", _ {

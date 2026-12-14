@@ -44,6 +44,7 @@ public:
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
 		return matrixDriver.isPadPressed(x, y) && getCurrentUI() == getRootUI();
 	}
+	[[nodiscard]] bool root_current() const override { return getCurrentUI() == getRootUI(); }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override {
 		// `EditingMode::readCurrentValue`: the performance view's editing mode.
 		using deluge::ui::scenes::performance::EditingMode;

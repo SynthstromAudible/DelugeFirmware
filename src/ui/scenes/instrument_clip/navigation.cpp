@@ -49,9 +49,14 @@ using shell::UiContext;
 bool InstrumentClipScene::navigation_idle(const UiContext& ctx) const {
 	// Legacy's isNoUIModeActive, as this scene's holds stand for its modes
 	const services::NoteEditSession* s = session();
-	return s != nullptr && s->count() == 0 && !s->auditioning() && !state_.x_mode && !state_.session_held
-	       && !state_.new_kit_row && !state_.dragging_kit_row && !state_.scale_pressed_ms && !quantize_.running()
-	       && !collapsing(ctx.now_ms) && (learn_ == nullptr || !learn_->active())
+	return idle_but_auditions(ctx.now_ms) && !s->auditioning();
+}
+
+bool InstrumentClipScene::idle_but_auditions(uint32_t now_ms) const {
+	const services::NoteEditSession* s = session();
+	return s != nullptr && s->count() == 0 && !state_.x_mode && !state_.session_held && !state_.new_kit_row
+	       && !state_.dragging_kit_row && !state_.scale_pressed_ms && !quantize_.running() && !collapsing(now_ms)
+	       && (learn_ == nullptr || !learn_->active())
 	       && (controls_ == nullptr || (!controls_->holding_load() && !controls_->holding_save()));
 }
 

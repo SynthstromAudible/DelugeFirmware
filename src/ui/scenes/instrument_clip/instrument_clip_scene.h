@@ -177,7 +177,11 @@ private:
 	[[nodiscard]] project::FlashCursor flash_cursor() const;
 	/// @brief `graphicsRoutine`'s tick square: the clip's play position's column, the follow of a linear recording
 	///        moved along; none with no clock, the clip inactive or a count-in running.
-	void compute_tick_square();
+	/// @param now_ms The frame's clock, which a row collapse in progress is measured against.
+	void compute_tick_square(uint32_t now_ms);
+	/// @brief The play position's follow of a linear recording moved the view from @p before_scroll: the clip's
+	///        navigation written, the pads slid when @p idle, and the scroll position shown.
+	void follow_linear_recording(int32_t before_scroll, bool idle);
 	/// @brief @p pos's column, or none off the screen.
 	[[nodiscard]] uint8_t tick_column(int32_t pos) const;
 	/// @brief A row's tick square colour: muted, else red while recording linearly, else normal.
@@ -347,6 +351,9 @@ private:
 	// navigation.cpp
 	/// @brief Legacy's `isNoUIModeActive`: none of the scene's holds, presses, auditions, slides or gestures.
 	[[nodiscard]] bool navigation_idle(const shell::UiContext& ctx) const;
+	/// @brief No mode of the view's but an audition's: `!currentUIMode || currentUIMode == UI_MODE_AUDITIONING`.
+	/// @param now_ms The clock a row collapse is measured against.
+	[[nodiscard]] bool idle_but_auditions(uint32_t now_ms) const;
 	/// @brief The timeline written to the song, and the slide from @p before_scroll and @p before_zoom asked for.
 	void publish_timeline(int32_t before_scroll, uint32_t before_zoom);
 	void show_zoom_level() const;

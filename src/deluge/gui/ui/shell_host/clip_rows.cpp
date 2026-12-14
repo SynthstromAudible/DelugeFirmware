@@ -326,6 +326,7 @@ public:
 		    .kit_rows = kit ? clip->getNumNoteRows() : 0,
 		    .affect_entire = kit && clip->affectEntire,
 		    .recording = clip->getCurrentlyRecordingLinearly(),
+		    .unarmed = clip->armState == ArmState::OFF,
 		    .playing = playing,
 		    .live_pos = playing ? static_cast<int32_t>(clip->getLivePos()) : 0,
 		    .fill_mode = currentSong->isFillModeActive(),
