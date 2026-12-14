@@ -2536,9 +2536,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(static_cast<int>(menu_scene().state().columns[0].page)).to_equal(1);
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
 
-		// Move off RANGE_COL first, so the SYNTH press below is a genuine new-focus transition --
-		// `handleItemAction`'s already-focused arm (tested above) does not run the range check at
-		// all, only `handleInstrumentButtonPress`'s new-focus tail does.
+		// Move off RANGE_COL first, so the SYNTH press below is a genuine new-focus transition, not
+		// `handleItemAction`'s already-focused arm (the leg below).
 		r.press(kKitX, kKitY, 500); // FILLER_COL, page 1 position 1
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(5);
 
@@ -2550,6 +2549,31 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// And the page's own focus was still assigned to RANGE_COL first, exactly as
 		// `handleInstrumentButtonPress` assigns `current_item_` before the range check.
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
+	});
+
+	it("an already-focused range-specific column pressed with no range chosen opens the range picker (main #4996)", _ {
+		// main's `HorizontalMenu::handleItemAction` (#4996): a value column that needs a range, focused with none
+		// chosen -- by a page switch, or coming back to the page -- asks for one when pressed again, as the first
+		// press does, instead of showing and editing the first range.
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		auto* sound = static_cast<SoundInstrument*>(r.song.instrument);
+		sound->sourceResources[0].ranges.insertMultiRange(0);
+		sound->sourceResources[0].ranges.insertMultiRange(1); // two ranges: MustSelectRange, not Yes
+		deluge::edits::recordRanges(*sound, 0);
+		(void)r.open(horiz_page);
+		r.shell.tick(0);
+
+		r.press(kCrossScreenX, kCrossScreenY, 200); // page forward: focus lands on RANGE_COL, no picker
+		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(4);
+		expect(depth_of()).to_equal(0);
+
+		r.press(kSynthX, kSynthY, 500); // RANGE_COL again: already focused
+
+		expect(depth_of()).to_equal(1);
+		expect(menu_scene().state().walk.range_picker_pending).to_be_true();
+		expect(menu_scene().state().walk.pending_after_range).to_equal(&range_col);
 	});
 
 	it("a page switch landing on oscillator 2's file browser makes oscillator 2's first range, as main's "
