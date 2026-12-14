@@ -436,7 +436,50 @@ void pressWhileHolding(std::initializer_list<deluge::hid::Button> held, deluge::
 		Buttons::buttonAction(b, false, false);
 	}
 }
+// Shift and the horizontal encoder pressed, already zoomed out to the whole clip: doubles it.
+void pressDouble() {
+	pressWhileHolding({deluge::hid::button::SHIFT}, deluge::hid::button::X_ENC);
+	finishAnimations();
+}
 } // namespace
+
+// Doubling a 7/4 clip that isn't whole bars long first lengthens it to the next whole bar, leaving the new part empty,
+// and the next press doubles it, repeating whole bars.
+TEST(OddMeterGrid, DoublingFirstLengthensToAWholeBar) {
+	Instruments world;
+	Grid grid(world, "7/4");
+	const int32_t z = grid.z;
+	world.synth_clip->loopLength = 20 * z;
+	instrumentClipView.padAction(0, 3, 127);
+	instrumentClipView.padAction(0, 3, 0);
+	CHECK_TRUE((notePositions(*world.synth_clip) == std::vector<int32_t>{0}));
+
+	world.song->xZoom[NAVIGATION_CLIP] = instrumentClipView.getMaxZoom();
+	pressDouble();
+	CHECK_EQUAL(28 * z, world.synth_clip->loopLength);
+	CHECK_TRUE((notePositions(*world.synth_clip) == std::vector<int32_t>{0}));
+
+	world.song->xZoom[NAVIGATION_CLIP] = instrumentClipView.getMaxZoom();
+	pressDouble();
+	CHECK_EQUAL(56 * z, world.synth_clip->loopLength);
+	CHECK_TRUE((notePositions(*world.synth_clip) == std::vector<int32_t>{0, 28 * z}));
+}
+
+// A clip of whole bars doubles straight away, and in 4/4 a clip of part of a bar doubles as it always has.
+TEST(OddMeterGrid, WholeBarsAndFourFourDoubleStraightAway) {
+	Instruments world;
+	Grid grid(world, "7/4");
+	const int32_t z = grid.z;
+	world.song->xZoom[NAVIGATION_CLIP] = instrumentClipView.getMaxZoom();
+	pressDouble();
+	CHECK_EQUAL(112 * z, world.synth_clip->loopLength);
+
+	world.song->sections[0].timeSignature = TimeSignature{};
+	world.synth_clip->loopLength = 12 * z;
+	world.song->xZoom[NAVIGATION_CLIP] = instrumentClipView.getMaxZoom();
+	pressDouble();
+	CHECK_EQUAL(24 * z, world.synth_clip->loopLength);
+}
 
 // Pasting goes onto the page shown, even when the song's scroll, left by another clip, is part way into it.
 TEST(OddMeterGrid, PastingOnAMisalignedPageLandsOnTheShownColumns) {

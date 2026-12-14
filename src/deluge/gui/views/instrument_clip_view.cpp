@@ -1758,6 +1758,12 @@ getOut: {}
 
 void InstrumentClipView::doubleClipLengthAction() {
 
+	// In an odd time signature, a clip that isn't whole bars long is first lengthened to the next whole bar, so that
+	// doubling it then repeats whole bars. 4/4 doubles as it always has.
+	if (lengthenToWholeBars()) {
+		return;
+	}
+
 	// If too big...
 	if (getCurrentClip()->loopLength > (kMaxSequenceLength >> 1)) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
@@ -1793,6 +1799,43 @@ void InstrumentClipView::doubleClipLengthAction() {
 	if (display->haveOLED()) {
 		display->consoleText("Clip multiplied");
 	}
+}
+
+bool InstrumentClipView::lengthenToWholeBars() {
+	Clip* clip = getCurrentClip();
+	const TimeSignature& signature = clip->getEffectiveTimeSignature(*currentSong);
+	if (signature.isDefault()) {
+		return false;
+	}
+	const auto bar = static_cast<int32_t>(signature.barLength(currentSong->getBarLength()));
+	const int32_t remainder = clip->loopLength % bar;
+	if (remainder == 0) {
+		return false;
+	}
+
+	const int32_t newLength = clip->loopLength - remainder + bar;
+	if (newLength > kMaxSequenceLength) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
+		return true;
+	}
+
+	Action* action = lengthenClip(newLength);
+
+	if (!zoomToMax(false)) {
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+	}
+
+	if (action) {
+		action->xZoomClip[AFTER] = currentSong->xZoom[NAVIGATION_CLIP];
+		action->xScrollClip[AFTER] = currentSong->xScroll[NAVIGATION_CLIP];
+	}
+
+	displayZoomLevel();
+
+	if (display->haveOLED()) {
+		display->consoleText("Clip lengthened to whole bars");
+	}
+	return true;
 }
 
 bool InstrumentClipView::createNewInstrument(OutputType newOutputType, bool is_dx) {

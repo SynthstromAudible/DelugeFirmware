@@ -206,6 +206,9 @@ public:
 	void flashDefaultRootNote();
 	void selectEncoderAction(int8_t offset) override;
 	void doubleClipLengthAction();
+	/// In a time signature other than 4/4, lengthens a clip that isn't a whole number of bars long to the next whole
+	/// bar, leaving the new part empty. Returns whether it did (or would have, but for the maximum length).
+	bool lengthenToWholeBars();
 	void setSelectedDrum(Drum* drum, bool shouldRedrawStuff = true, Kit* selectedKit = nullptr,
 	                     bool shouldSendMidiFeedback = true);
 	bool isDrumAuditioned(Drum* drum);
