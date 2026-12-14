@@ -438,7 +438,9 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 		return false;
 	}
 	if (ctx.held.has(ButtonId::YEnc)) {
-		if (!s->auditioning() && !state_.session_held && ports_->note_row_edits != nullptr) {
+		// Notes held and nothing else, or in the note-row editor notes held whatever else is going on
+		const bool row_editor = s->owner() == services::NoteSurface::MENU_NOTE_ROW;
+		if ((row_editor || (!s->auditioning() && !state_.session_held)) && ports_->note_row_edits != nullptr) {
 			for (const std::optional<services::EditPress>& p : s->presses()) {
 				if (p) {
 					ports_->note_row_edits->change_note_repeat(project::RowAddress{p->row}, offset);

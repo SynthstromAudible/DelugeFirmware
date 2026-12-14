@@ -472,6 +472,21 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		    .to_equal(std::vector<std::string>{"sound y0 v100", "show y0", "show y0", "silence y0", "ended"});
 	});
 
+	it("turns a held note's repeat with Y over an audition only in the note-row editor", _ {
+		using deluge::ui::widgets::core::EncoderRole;
+		EditFixture root;
+		root.audition_row0(1000);
+		root.hold_note(3, 1010);
+		expect(root.turn(EncoderRole::Vertical, 1, 1020, holding(ButtonId::YEnc))).to_equal(true);
+		expect(root.row_edits.calls).to_equal(std::vector<std::string>{});
+		EditFixture menu;
+		menu.session.take(deluge::ui::scenes::services::NoteSurface::MENU_NOTE_ROW);
+		menu.audition_row0(1000);
+		menu.hold_note(3, 1010);
+		expect(menu.turn(EncoderRole::Vertical, 1, 1020, holding(ButtonId::YEnc))).to_equal(true);
+		expect(menu.row_edits.calls).to_equal(std::vector<std::string>{"change_note_repeat 0.3 +1"});
+	});
+
 	it("turns the auditioned row's length, and with X held its rotation", _ {
 		EditFixture f;
 		f.audition_row0(1000);
