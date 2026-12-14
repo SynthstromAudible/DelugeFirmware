@@ -119,7 +119,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// isAutomated() then reports true, so projectFromStoreAfterRead does its paramHasAutomationNow work).
 		for (int32_t p = 0; p < numParams; p++) {
 			deluge::project::DocAutoParam& dp = storeSet->params[p];
-			dp.nodes.erase(dp.nodes.begin(), dp.nodes.end());
+			dp.write_nodes().erase(dp.write_nodes().begin(), dp.write_nodes().end());
 			for (int32_t n = 0; n < nodeCount; n++) {
 				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, dp, n, n * 1000,
 				                              false); // positions 0..nodeCount-1 (< loop 128)

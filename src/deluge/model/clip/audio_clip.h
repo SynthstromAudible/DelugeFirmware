@@ -103,7 +103,7 @@ public:
 	int64_t getNumSamplesTilLoop(ModelStackWithTimelineCounter* modelStack);
 	void setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos, bool useActualPosForParamManagers) override;
 	/// Return true if successfully shifted, as clip cannot be shifted past beginning
-	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                       bool shiftSequenceAndMPE) override;
 
 	Error readFromFile(Deserializer& reader, Song* song) override;

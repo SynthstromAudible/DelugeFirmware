@@ -2,13 +2,20 @@
 
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
-#include "modulation/params/param_manager.h"
+#include "project/param_edit.h"
+
+#include <algorithm>
+#include <iterator>
+#include <span>
+#include <vector>
 
 namespace deluge::edits {
 
@@ -39,24 +46,35 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 		return std::unexpected(error);
 	}
 
-	// Nudge automation + MPE at the NoteRow level (extends the row's stack in place).
-	{
-		ModelStackWithThreeMainThings* modelStackForNoteRow = stack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		row->paramManager.nudgeAutomationHorizontallyAtPos(intendedPos_, offset_, modelStackForNoteRow->getLoopLength(),
-		                                                   ctx.step, modelStackForNoteRow, nudgeAutomation_, nudgeMPE_,
-		                                                   distanceTilNext);
+	// The row's lanes and the clip's, recorded. The row's MPE moves with the note's region (up to the next note), where
+	// there is a next note; every other lane moves its node at the note, where it does not interpolate into it
+	std::vector<LaneEntry> entries;
+	const auto nudge_lanes = [&](const LaneOwnerSpan& owner, bool row_level) {
+		std::vector<LaneEntry> recorded = record_lanes(
+		    ctx, std::span{&owner, 1},
+		    [&](const LaneOwnerSpan& span, const project::ParamAddress& address,
+		        project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+			    if (lane.nodes().empty()) {
+				    return std::nullopt;
+			    }
+			    if (row_level && distanceTilNext != 0 && address.space == project::ParamSpace::EXPRESSION) {
+				    return nudgeMPE_ ? project::region_move_recorded(lane, intendedPos_, distanceTilNext, offset_,
+				                                                     span.length)
+				                     : std::nullopt;
+			    }
+			    return nudgeAutomation_ ? project::nudge_recorded(lane, intendedPos_, offset_, span.length)
+			                            : std::nullopt;
+		    });
+		std::ranges::move(recorded, std::back_inserter(entries));
+	};
+	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
+		nudge_lanes(*owner, true);
 	}
-
-	// Nudge automation + MPE at the Clip level, on a stack of its own.
-	{
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, &ctx.song, clip);
-		const int32_t lengthBeforeLoop = clip->getLoopLength();
-		ModelStackWithThreeMainThings* modelStackForClip =
-		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*clip->output), &clip->paramManager);
-		clip->paramManager.nudgeAutomationHorizontallyAtPos(intendedPos_, offset_, lengthBeforeLoop, ctx.step,
-		                                                    modelStackForClip, nudgeAutomation_, nudgeMPE_);
+	if (const std::optional<LaneOwnerSpan> owner = clip_owner(ctx.song, *clip)) {
+		nudge_lanes(*owner, false);
+	}
+	if (inverse && !entries.empty()) {
+		static_cast<SetRowNotes&>(*inverse).hold_lanes(RecordedLanes{std::move(entries), LaneDirection::Undo});
 	}
 	return inverse;
 }

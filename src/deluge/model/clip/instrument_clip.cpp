@@ -76,6 +76,7 @@
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/iterance.h"
+#include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/schema/values_schema.h"
 #include "serialization/release_version.h"
@@ -324,7 +325,7 @@ deleteClipAndGetOut:
 // NoteRows need lengthening. So, this function must allow for that case (Clip length staying the same).
 void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
                                                IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-                                               bool completelyRenderOutIterationDependence) {
+                                               bool completelyRenderOutIterationDependence, bool repeatLanes) {
 
 	int32_t numRepeatsRounded = completelyRenderOutIterationDependence
 	                                ? 0
@@ -366,7 +367,8 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 		if (newLengthHere > oldLengthHere) { // Or do nothing if length staying the same
 			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere);
+			thisNoteRow->generateRepeats(modelStackWithNoteRow, oldLengthHere, newLengthHere, numRepeatsRoundedHere,
+			                             repeatLanes);
 		}
 
 		if (thisNoteRow->loopLengthIfIndependent()) {
@@ -376,7 +378,7 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 	bool pingponging = (sequenceDirectionMode == SequenceDirection::PINGPONG);
 
-	if (newLength > loopLength()) {
+	if (repeatLanes && newLength > loopLength()) {
 		ModelStackWithThreeMainThings* modelStackWithParamManager =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
 		paramManager.generateRepeats(modelStackWithParamManager, loopLength(), newLength, pingponging);
@@ -393,7 +395,7 @@ void InstrumentClip::increaseLengthWithRepeats(ModelStackWithTimelineCounter* mo
 
 // If action is NULL, that means this is being called as part of an undo
 // Call this *after* you've set length to its new value (why did I do it this way?)
-void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action) {
+void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) {
 
 	if (loopLength() < oldLength) {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
@@ -403,7 +405,7 @@ void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, in
 			if (!thisNoteRow->loopLengthIfIndependent()) {
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-				thisNoteRow->trimToLength(loopLength(), modelStackWithNoteRow, action);
+				thisNoteRow->trimToLength(loopLength(), modelStackWithNoteRow);
 			}
 
 			// Or if it does have independent length, are we now the same length as it?
@@ -415,7 +417,7 @@ void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, in
 		}
 	}
 
-	Clip::lengthChanged(modelStack, oldLength, action);
+	Clip::lengthChanged(modelStack, oldLength);
 }
 
 // Does this individually for each NoteRow, because they might be different lengths, and some might need repeating while
@@ -438,7 +440,7 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 			}
 
 			else {
-				thisNoteRow->trimToLength(newLength, modelStackWithNoteRow, nullptr);
+				thisNoteRow->trimToLength(newLength, modelStackWithNoteRow);
 			}
 		}
 
@@ -464,9 +466,8 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 
 	setLoopLength(newLength);
 
-	Clip::lengthChanged(modelStack, oldLength,
-	                    nullptr); // Call this on Clip::, not us InstrumentClip, because we've done our own version
-	                              // above of what that call would do.
+	// Call this on Clip::, not us InstrumentClip, because we've done our own version above of what that call would do.
+	Clip::lengthChanged(modelStack, oldLength);
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
 		resumePlayback(modelStack);
@@ -481,7 +482,7 @@ void InstrumentClip::halveNoteRowsWithIndependentLength(ModelStackWithTimelineCo
 		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, i), noteRow);
 
 		if (noteRow->loopLengthIfIndependent()) {
-			noteRow->setLength(modelStackWithNoteRow, noteRow->loopLengthIfIndependent() >> 1, nullptr,
+			noteRow->setLength(modelStackWithNoteRow, noteRow->loopLengthIfIndependent() >> 1,
 			                   modelStackWithNoteRow->getLastProcessedPos(), true);
 		}
 	}
@@ -2463,7 +2464,7 @@ void InstrumentClip::takeParkedMidiLanes(ModelStackWithModControllable* modelSta
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addParamManager(&paramManager);
 
-	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr,
+	paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 	                          false); // oldLength actually has no consequence anyway
 }
 
@@ -2792,6 +2793,7 @@ void InstrumentClip::readShellFromTree(const deluge::storage::Value& clipNode) {
 }
 
 Error InstrumentClip::readFromFile(Deserializer& reader, Song* song) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	Error error;
 
@@ -3213,7 +3215,7 @@ doReadBendRange:
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this,
 					                                                   &paramManager);
 
-					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings, nullptr,
+					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 					                          false); // oldLength actually has no consequence anyway
 				}
 
@@ -3280,6 +3282,7 @@ doReadBendRange:
 }
 
 Error InstrumentClip::readMIDIParamsFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	char const* tagName;
 
@@ -3790,49 +3793,16 @@ NoteRow* InstrumentClip::getNoteRowFromId(int32_t id) {
 	}
 }
 
-bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
                                        bool shiftSequenceAndMPE) {
-	// the following code iterates through all param collections and shifts automation and MPE separately
-	// automation only gets shifted if shiftAutomation is true
-	// MPE only gets shifted if shiftSequenceAndMPE is true
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager.summaries;
-
-		int32_t i = 0;
-
-		while (summary->paramCollection) {
-
-			ModelStackWithParamCollection* modelStackWithParamCollection =
-			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
-
-			// Special case for MPE only - not even "mono" / Clip-level expression.
-			if (i == paramManager.getExpressionParamSetOffset()) {
-				if (shiftSequenceAndMPE) {
-					((ExpressionParamSet*)summary->paramCollection)
-					    ->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-
-			// Normal case (non MPE automation)
-			else {
-				if (shiftAutomation) {
-					summary->paramCollection->shiftHorizontally(modelStackWithParamCollection, amount, loopLength());
-				}
-			}
-			summary++;
-			i++;
+	// Its lanes, MPE included, are the caller's: the rows' notes move here, and the automation is read again
+	if (shiftSequenceAndMPE) {
+		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+			NoteRow* thisNoteRow = &noteRows[i];
+			int32_t noteRowId = getNoteRowId(thisNoteRow, i);
+			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
+			thisNoteRow->shiftHorizontally(amount, modelStackWithNoteRow, true);
 		}
-	}
-
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		int32_t noteRowId = getNoteRowId(thisNoteRow, i);
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-		// Shifts NoteRow-level param automation too
-		thisNoteRow->shiftHorizontally(amount, modelStackWithNoteRow, shiftAutomation, shiftSequenceAndMPE);
 	}
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
@@ -3844,10 +3814,10 @@ bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack
 }
 
 void InstrumentClip::shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t shiftAmount,
-                                                     bool shiftAutomation, bool shiftSequenceAndMPE) {
+                                                     bool shiftSequenceAndMPE) {
 	NoteRow* noteRow = modelStack->getNoteRow();
 
-	noteRow->shiftHorizontally(shiftAmount, modelStack, shiftAutomation, shiftSequenceAndMPE);
+	noteRow->shiftHorizontally(shiftAmount, modelStack, shiftSequenceAndMPE);
 
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(this)) {
 		deluge::playback::MoveSection section{"InstrumentClip::shiftOnlyOneNoteRowHorizontally"};
@@ -3889,7 +3859,7 @@ void InstrumentClip::clear(Action* action, ModelStackWithTimelineCounter* modelS
 		NoteRow* thisNoteRow = &noteRows[i];
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-		thisNoteRow->clear(action, modelStackWithNoteRow, clearAutomation, clearSequenceAndMPE);
+		thisNoteRow->clear(modelStackWithNoteRow, clearAutomation, clearSequenceAndMPE);
 	}
 
 	// Paul: Note rows were lingering, delete them immediately instead of relying they get deleted along the way
@@ -4909,14 +4879,14 @@ doNormal: // Wrap it back to the start.
 		// Special case for MPE - in this case where we're setting the value for the whole length, we still do want to
 		// place one - just one - node at pos. It'll be for the start of a note.
 		if (effectiveLength == distanceToNextNote) {
-			param->deleteAutomation(nullptr, modelStackWithAutoParam, false);
+			param->deleteAutomation(modelStackWithAutoParam, false);
 
 			// The node is placed inside the insert's section: the render never sees it at pos 0 with no value.
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			Error error = deluge::error_of(mpeParams->docForParam(m)->nodes.insertAt(0));
+			Error error = deluge::error_of(mpeParams->docForParam(m)->write_nodes().insertAt(0));
 			if (error == Error::NONE) {
 				deluge::project::DocAutoParam& lane = *mpeParams->docForParam(m);
-				deluge::project::RelativeParamNode& firstNode = lane.nodes[0];
+				deluge::project::RelativeParamNode& firstNode = lane.write_nodes()[0];
 				firstNode.pos = quantizedPos;
 				deluge::project::set_node_value(0, lane, firstNode, value); // an expression lane: baseline 0
 				firstNode.set_interpolated(reversed);
@@ -4926,7 +4896,7 @@ doNormal: // Wrap it back to the start.
 		else if (reversed) {
 doHomogenize:
 #if ENABLE_SEQUENTIALITY_TESTS
-			mpeParams->docForParam(m)->nodes.testSequentiality(
+			mpeParams->docForParam(m)->nodes().testSequentiality(
 			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
 			             // trying to work out where that came from. March 2022.
 #endif

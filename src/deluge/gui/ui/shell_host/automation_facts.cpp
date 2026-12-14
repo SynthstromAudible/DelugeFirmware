@@ -791,7 +791,7 @@ public:
 		if ((!lane && !absent) || knobs_elsewhere(at)) {
 			return;
 		}
-		if (lane && unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes.empty()) {
+		if (lane && unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes().empty()) {
 			return;
 		}
 		if (indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1)) {

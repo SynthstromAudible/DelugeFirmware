@@ -51,7 +51,7 @@ class ModelStackWithParamId;
 class ModelStackWithParamCollection;
 class ParamCollectionSummary;
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 struct Baselines;
 } // namespace deluge::project
 namespace deluge::modulation {
@@ -116,6 +116,9 @@ public:
 
 	/// @brief Empty every owned automation node vector (for a "copy structure, drop automation" clone). Default: no-op.
 	virtual void stripAutomation() {}
+	/// @brief Which of its lanes @p summary flags automated, found again from the lanes: after an edit that wrote
+	///        their nodes directly (a lane record replayed). A set that flags nothing by lane keeps its flags.
+	virtual void refreshAutomationFlags(ParamCollectionSummary& /*summary*/) {}
 	/// @brief Reverse every owned param's automation in place (flatten-reversing on clone). Default: no-op.
 	/// @param reverseDirectionWithLength The loop length to reverse within.
 	virtual void flattenReverseAutomation(int32_t reverseDirectionWithLength) {}
@@ -125,13 +128,10 @@ public:
 	virtual void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                             bool shouldPingpong) = 0;
-	virtual void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                          bool maySetupPatching) = 0;
+	virtual void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) = 0;
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
-	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
-	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                             ModelStackWithParamCollection* modelStack) = 0;
+	virtual void deleteAllAutomation(ModelStackWithParamCollection* modelStack) = 0;
 	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
 	///        heck out! This might delete the AutoParam in question.
 	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);

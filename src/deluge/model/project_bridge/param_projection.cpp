@@ -28,6 +28,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
+#include "project/lane_write_scope.h"
 #include <algorithm>
 #include <cstdint>
 
@@ -58,6 +59,8 @@ std::vector<DocCableDepth> copiedDepths(PatchCableSet& cables, CopyFrame frame) 
 } // namespace
 
 DocParamSet toDocParamSet(ParamSet& paramSet) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Fresh}; // the lanes of a copy being built
 	// Owner-resolve each param's node store (docForParam) so a bound set serialises the DOM store's nodes. The
 	// scalar is what plays here; the save path uses toDocParamSetFromStore (below) to read the
 	// store's authoritative scalar instead.
@@ -77,6 +80,8 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 }
 
 DocParamSet toDocParamSetFromStore(ParamSet& paramSet, CopyFrame frame) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Fresh}; // the lanes of a copy being built
 	// Serialise both value and nodes from the owner-resolved DOM store, the authoritative record. Every persistent
 	// value-setter (initParams, the DOM-first reads, edits, the setupAs*/initAmount preset builders) writes
 	// docForParam's base, so the store holds the value to persist with no engine read.
@@ -161,6 +166,8 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 }
 
 DocParamManager toDocParamManagerFromStore(ParamManager& paramManager, CopyFrame frame) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Fresh}; // the lanes of a copy being built
 	// Patched/unpatched/expression scalars from the DOM store (toDocParamSetFromStore); the cable depths are the
 	// set's lanes either way. Used by the Sound save path so the persisted values come from the authoritative store,
 	// never what plays.
@@ -188,6 +195,8 @@ DocParamManager toDocParamManagerFromStore(ParamManager& paramManager, CopyFrame
 }
 
 std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi, CopyFrame frame) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Fresh}; // the lanes of a copy being built
 	// Copy each CC param's identity (cc) + value/nodes. Nodes come from the CC's CURRENT store via docForParam —
 	// the bound tree entry when bound (where runtime edits land), the inline nodes_ otherwise — NOT the inline
 	// store directly (which goes stale once bound, so reading it would drop edits on save).

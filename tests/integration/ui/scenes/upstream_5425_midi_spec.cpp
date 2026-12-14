@@ -215,9 +215,9 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 			return;
 		}
 		expect(lane->clip_offset).to_equal(int64_t{std::numeric_limits<int32_t>::max()} + 1000);
-		expect(lane->nodes.size()).to_equal(std::size_t{1});
-		if (lane->nodes.size() == 1) {
-			expect(lane->nodes[0].offset()).to_equal(int64_t{-1030});
+		expect(lane->nodes().size()).to_equal(std::size_t{1});
+		if (lane->nodes().size() == 1) {
+			expect(lane->nodes()[0].offset()).to_equal(int64_t{-1030});
 		}
 	});
 
@@ -234,7 +234,7 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 		const project::DocAutoParam* lane = cc_lane(clip, 74);
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
-			expect(lane->nodes.size()).to_equal(std::size_t{0});
+			expect(lane->nodes().size()).to_equal(std::size_t{0});
 			expect(lane->clip_offset).to_equal(int64_t{0});
 		}
 		// Only CC 1 has automation to send

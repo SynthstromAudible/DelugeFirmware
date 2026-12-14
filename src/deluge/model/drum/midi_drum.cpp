@@ -23,6 +23,7 @@
 #include "model/drum/non_audio_drum.h"
 #include "model/song/note_spelling.h"
 #include "project/doc_drum.h"
+#include "project/lane_write_scope.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/string.h"
@@ -119,6 +120,7 @@ void MIDIDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* pa
 }
 
 Error MIDIDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	char const* tagName;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {

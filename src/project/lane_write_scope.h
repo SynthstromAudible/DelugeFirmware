@@ -1,0 +1,61 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+namespace deluge::project {
+
+/// @brief How the history holds a write of a lane's nodes made inside a LaneWriteScope.
+enum class LaneWrite : uint8_t {
+	Edit,            ///< an Edit applied into an undo step: its record holds the write
+	Undo,            ///< an undo step's records reverting or reapplying what they hold
+	RecordingCommit, ///< a recording's values landing, recorded by the take's own step
+	Load,            ///< a song, preset or clipboard being read: no history holds it
+	Fresh,           ///< a lane nothing else holds yet (a clone, a copy being built)
+	Unrecorded,      ///< a user edit no step can hold: the history no longer matches the lanes, and is cleared
+	Runtime,         ///< a value the instrument sets as it plays (a setup default, a stop's reset, a base the render
+	                 ///< asked for): no step holds it and the history stays; one that moves nodes leaves an older
+	                 ///< record of that lane refused
+};
+
+/// @brief Says, for as long as it lives, how the history holds the lane writes made inside it. Scopes nest; the
+/// innermost says. A write made in none is counted (unscoped_lane_writes()) and is a bug in the caller.
+class LaneWriteScope {
+public:
+	explicit LaneWriteScope(LaneWrite kind) noexcept;
+	~LaneWriteScope();
+	LaneWriteScope(const LaneWriteScope&) = delete;
+	LaneWriteScope& operator=(const LaneWriteScope&) = delete;
+	LaneWriteScope(LaneWriteScope&&) = delete;
+	LaneWriteScope& operator=(LaneWriteScope&&) = delete;
+
+private:
+	LaneWrite kind_;
+	bool wrote_{false};
+	LaneWriteScope* outer_;
+
+	friend void note_lane_write() noexcept;
+	friend std::optional<LaneWrite> current_lane_write() noexcept;
+};
+
+/// @return The innermost scope's kind, or nullopt outside every scope.
+[[nodiscard]] std::optional<LaneWrite> current_lane_write() noexcept;
+
+/// @return How many lane writes were made in no scope (off the render tier) since the last reset.
+[[nodiscard]] uint32_t unscoped_lane_writes() noexcept;
+/// @brief Zeroes unscoped_lane_writes().
+void reset_unscoped_lane_writes() noexcept;
+
+/// @brief What runs on the first lane write inside each LaneWrite::Unrecorded scope (the shell clears the undo
+/// history). Null runs nothing.
+void set_unrecorded_write_hook(void (*hook)()) noexcept;
+
+/// @brief What runs on each lane write made in no scope, after it is counted: a host names the caller with it. Null
+/// runs nothing.
+void set_unscoped_write_hook(void (*hook)()) noexcept;
+
+/// @brief How the check tells the render tier, whose writes go to its own working copies and are not the history's:
+/// a query returning true on that tier. Null means every write is the interaction tier's.
+void set_render_tier_query(bool (*on_render_tier)()) noexcept;
+
+} // namespace deluge::project

@@ -15,7 +15,9 @@
 #include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -144,7 +146,7 @@ bool volumeAutomated(const spec::SongFixture& f) {
 	                                  .space = project::ParamSpace::ENGINE,
 	                                  .id = deluge::instruments::classic::param::kVolume,
 	                                  .clip_id = f.clip->id()});
-	return param != nullptr && !param->nodes.empty();
+	return param != nullptr && !param->nodes().empty();
 }
 
 /// @brief Knob @p knob's indicator column as the host's LEDs show it, four segment brightnesses.
@@ -664,7 +666,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		};
 		const auto automated = [&](const spec::SongFixture& f) {
 			const deluge::project::DocAutoParam* param = a.song->project.resolveParam(pan_of(f));
-			return param != nullptr && !param->nodes.empty();
+			return param != nullptr && !param->nodes().empty();
 		};
 		deluge::edits::Context ctx{*a.song, a.song->project};
 		deluge::edits::SetParamValue seed{pan_of(a), 1 << 28, 0, 48};
@@ -904,7 +906,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		     .id = deluge::instruments::classic::param::kVolume, .clip_id = f.clip->id()});
 		expect(param).not_().to_be_null();
 		if (param != nullptr) {
-			expect(param->nodes.empty()).to_be_false();
+			expect(param->nodes().empty()).to_be_false();
 		}
 		view.setModRegion();
 		view.releaseActiveModControllable();
@@ -919,7 +921,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 			    {.owner = project::OwnerId::clip(f.clip->id()), .space = project::ParamSpace::MIDI_CC,
 			     .id = deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
-			return param != nullptr && !param->nodes.empty();
+			return param != nullptr && !param->nodes().empty();
 		};
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		midi->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER);
@@ -1079,7 +1081,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");
 			if (stack != nullptr) {
-				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), value);
 			}
 		};
 		// Turns the release up until it passes the decay, and answers how many turns asked for every main pad.

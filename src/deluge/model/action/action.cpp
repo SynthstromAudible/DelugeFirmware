@@ -16,6 +16,7 @@
  */
 
 #include "model/action/action.h"
+
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -27,8 +28,10 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/consequence/consequence_param_change.h"
+#include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "util/exceptions.h"
 
 #include "model/model_stack.h"
@@ -149,9 +152,16 @@ Error Action::revert_refusal(Song& song) const {
 		for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 			c->revert_end_baselines(song.project.baselines, step_end);
 		}
-		for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
-			if (const Error error = c->revert_refusal(song, &step_end); error != Error::NONE) {
-				return error;
+		// Judged in the order revert() takes them, each lane as the records before leave it
+		deluge::edits::LaneStates lane_states;
+		for (const bool pass : {true, false}) {
+			for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
+				if (c->reverts_first() != pass) {
+					continue;
+				}
+				if (const Error error = c->revert_refusal(song, &step_end, &lane_states); error != Error::NONE) {
+					return error;
+				}
 			}
 		}
 	} catch (deluge::exception&) {
@@ -162,6 +172,7 @@ Error Action::revert_refusal(Song& song) const {
 
 // Returns error code
 Error Action::revert(TimeType time, ModelStack* modelStack) {
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
 	Error error = Error::NONE;
 	// Records freeing what others need (a route's slot) go first, the rest after, each pass in the list's order. Which
 	// pass a record is in is read before any reverts: a reverted record holds its way back, which may not free.
@@ -220,7 +231,7 @@ void Action::recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::Lane
 		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
 		// instead.
 		if (stealData) {
-			deluge::bridge::doc_of(lane)->nodes.clear();
+			deluge::bridge::doc_of(lane)->write_nodes().clear();
 		}
 		return;
 	}

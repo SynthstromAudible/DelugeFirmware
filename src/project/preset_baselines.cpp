@@ -53,7 +53,7 @@ int32_t param_value(const DocBaselines& table, plugin::ParamId id) {
 
 /// @brief Whether @p lane holds nothing of its own: offset 0, no automation.
 bool holds_nothing(const DocAutoParam& lane) {
-	return lane.clip_offset == 0 && lane.nodes.empty();
+	return lane.clip_offset == 0 && lane.nodes().empty();
 }
 
 /// @brief Drop each cable and CC of @p set holding nothing whose route or CC @p before has and @p after clears: it

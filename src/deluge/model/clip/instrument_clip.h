@@ -75,7 +75,8 @@ public:
 	~InstrumentClip() override;
 	void increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
 	                               IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-	                               bool completelyRenderOutIterationDependence = false) override;
+	                               bool completelyRenderOutIterationDependence = false,
+	                               bool repeatLanes = true) override;
 	void halveNoteRowsWithIndependentLength(ModelStackWithTimelineCounter* modelStack);
 	void repeatOrChopToExactLength(ModelStackWithTimelineCounter* modelStack, int32_t newLength);
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t posIncrement) override;
@@ -140,7 +141,7 @@ public:
 	[[nodiscard]] NoteRow* find_row(deluge::project::NoteRowId row_id, int32_t* place = nullptr);
 	NoteRow* getNoteRowFromId(int32_t id);
 	/// Return true if successfully shifted. Instrument clips always succeed
-	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+	bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                       bool shiftSequenceAndMPE) override;
 	bool isEmpty(bool displayPopup = true) override;
 	bool containsAnyNotes();
@@ -201,7 +202,7 @@ public:
 
 	OutputType outputTypeWhileLoading; // For use only while loading song
 
-	void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action = nullptr) override;
+	void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength) override;
 	NoteRow* createNewNoteRowForKit(ModelStackWithTimelineCounter* modelStack, bool atStart,
 	                                int32_t* getIndex = nullptr);
 	Error changeInstrument(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument,
@@ -346,7 +347,7 @@ public:
 	bool getCurrentlyRecordingLinearly() override;
 	void abortRecording() override;
 	void yDisplayNoLongerAuditioning(int32_t yDisplay, Song* song);
-	void shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t shiftAmount, bool shiftAutomation,
+	void shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t shiftAmount,
 	                                     bool shiftSequenceAndMPE);
 	int32_t getMaxLength() override;
 	bool hasAnyPitchExpressionAutomationOnNoteRows();

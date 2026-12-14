@@ -24,9 +24,9 @@ DocAutoParam lane_with(std::initializer_list<int32_t> positions, bool interpolat
 	DocAutoParam lane;
 	set_base(lane, 0, -7);
 	for (int32_t pos : positions) {
-		int32_t i = lane.nodes.insertSorted(pos).value_or(-1);
-		set_node_value(0, lane, lane.nodes[i], pos * 1000);
-		lane.nodes[i].set_interpolated(interpolated);
+		int32_t i = lane.write_nodes().insertSorted(pos).value_or(-1);
+		set_node_value(0, lane, lane.write_nodes()[i], pos * 1000);
+		lane.write_nodes()[i].set_interpolated(interpolated);
 	}
 	return lane;
 }
@@ -69,11 +69,11 @@ describe lane_view("a lane read through a view", ${
 			DocAutoParam lane;
 			const auto count = static_cast<int32_t>(random() % 12);
 			for (int32_t n = 0; n < count; n++) {
-				(void)lane.nodes.insertSorted(static_cast<int32_t>(random() % 192));
+				(void)lane.write_nodes().insertSorted(static_cast<int32_t>(random() % 192));
 			}
 			const LaneView view = LaneView::of(lane, 0, kFullRange);
 			for (int32_t key = -1; key <= 193; key++) {
-				expect(view.first_at_or_after(key)).to_equal(lane.nodes.firstAtOrAfter(key));
+				expect(view.first_at_or_after(key)).to_equal(lane.nodes().firstAtOrAfter(key));
 			}
 		}
 	});

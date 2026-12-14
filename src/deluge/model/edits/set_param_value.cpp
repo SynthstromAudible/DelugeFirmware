@@ -154,7 +154,8 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		                            && lane.timeline->armedForRecording;
 		recordingActive = isPlaying && recordingArmed;
 
-		if (newValue_ != playingNow(lane) && !recordingActive && (bridge::doc_of(lane)->nodes.empty() || !isPlaying)) {
+		if (newValue_ != playingNow(lane) && !recordingActive
+		    && (bridge::doc_of(lane)->nodes().empty() || !isPlaying)) {
 			actionLogger.recordUnautomatedParamChange(lane);
 		}
 	}
@@ -186,7 +187,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 			return Error::NONE;
 		}
 		const int32_t oldValue = playingNow(lane);
-		const bool automatedBefore = !bridge::doc_of(lane)->nodes.empty();
+		const bool automatedBefore = !bridge::doc_of(lane)->nodes().empty();
 		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (action != nullptr) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane);

@@ -31,6 +31,7 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -173,6 +174,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 }
 
 Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithModControllable* modelStack =
 	    setupModelStackWithSong(modelStackMemory, song)->addTimelineCounter(clip)->addModControllableButNoNoteRow(this);

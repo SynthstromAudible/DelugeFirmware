@@ -16,7 +16,7 @@ struct LaneTarget;
 }
 
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 struct DocParamManager;
 class Song;
 } // namespace deluge::project

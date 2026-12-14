@@ -1,4 +1,4 @@
-# UMP layout vectors, shared by the Rust crate deluge_midi_wire (src/midi/wire/tests/ump_vectors.rs) and the C++
+# UMP layout vectors, shared by deluge-sdk's deluge_midi (a copy in its crates/deluge-midi/tests/fixtures) and the C++
 # deluge::midi::Ump (tests/unit/midi/ump_spec.cpp). Both must pass every line, so the two layouts cannot drift.
 # Fields are hex. '#' starts a comment.
 #   to <kind> <channel> <data1> <data2> <group> => <word0>|none

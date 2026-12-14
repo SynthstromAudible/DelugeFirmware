@@ -1,12 +1,14 @@
 #include "project/automation_codec.h"
 
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "serialization/tree.h"
 
 #include <bit>
 #include <charconv>
 #include <optional>
 #include <span>
+#include <tuple>
 
 namespace deluge::project {
 namespace {
@@ -168,6 +170,7 @@ std::expected<LayeredString, LayeredStringError> decode_layered_string(std::stri
 }
 
 std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view text, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	if (text.empty()) {
 		return std::unexpected(AutomationError::NoValue);
 	}
@@ -185,7 +188,9 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 	if (up_to == 0) {
 		return lane;
 	}
-	(void)lane.nodes.reserveExtra(static_cast<int32_t>(text.size() / kNodeWidth)); // a failure shows at the insert
+	ParamNodeVector& lane_nodes = lane.write_nodes();
+	std::ignore =
+	    lane_nodes.reserveExtra(static_cast<int32_t>(text.size() / kNodeWidth)); // a failure shows at the insert
 	int32_t previous = -1;
 	for (; text.size() >= kNodeWidth; text.remove_prefix(kNodeWidth)) {
 		const auto value = static_cast<int32_t>(serialization::hex_value(text.substr(0, kBaseWidth)));
@@ -196,29 +201,30 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 			continue;
 		}
 		if (pos >= up_to) {
-			if (pos == up_to && (lane.nodes.empty() || lane.nodes[0].pos != 0)) {
+			if (pos == up_to && (lane_nodes.empty() || lane_nodes[0].pos != 0)) {
 				const EditGuard guard{ModelEdit::NODE_KERNEL}; // a node insert at an index is a section's
-				if (!lane.nodes.insertAt(0).has_value()) {
+				if (!lane_nodes.insertAt(0).has_value()) {
 					return std::unexpected(AutomationError::OutOfMemory);
 				}
-				lane.nodes[0] = RelativeParamNode{.pos = 0};
-				lane.nodes[0].set_interpolated(interpolated);
-				set_node_value(0, lane, lane.nodes[0], value);
+				lane_nodes[0] = RelativeParamNode{.pos = 0};
+				lane_nodes[0].set_interpolated(interpolated);
+				set_node_value(0, lane, lane_nodes[0], value);
 			}
 			break;
 		}
 		previous = pos;
-		const auto at = lane.nodes.insertSorted(pos, true);
+		const auto at = lane_nodes.insertSorted(pos, true);
 		if (!at) {
 			return std::unexpected(AutomationError::OutOfMemory);
 		}
-		set_node_value(0, lane, lane.nodes[*at], value);
-		lane.nodes[*at].set_interpolated(interpolated);
+		set_node_value(0, lane, lane_nodes[*at], value);
+		lane_nodes[*at].set_interpolated(interpolated);
 	}
 	return lane;
 }
 
 std::expected<DocAutoParam, AutomationError> decode_automation(const serialization::Value& leaf, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	const std::string* text = serialization::text_of(&leaf);
 	if (text == nullptr) {
 		return std::unexpected(AutomationError::NoValue);
@@ -229,12 +235,12 @@ std::expected<DocAutoParam, AutomationError> decode_automation(const serializati
 serialization::Value encode_layered_lane(const DocAutoParam& lane, bool with_nodes) {
 	serialization::Value map = serialization::Value::makeMap();
 	map.set("clipOffset", serialization::Value::makeNumber(lane.clip_offset));
-	if (with_nodes && !lane.nodes.empty()) {
+	if (with_nodes && !lane.nodes().empty()) {
 		serialization::Value nodes = serialization::Value::makeArray();
 		// A node is written as its offset from the clip value whatever the lane holds: an absolute lane (tempo's,
 		// which has no baseline) holds its nodes' values
 		const int64_t shift = lane.absolute_nodes ? -lane.clip_offset : 0;
-		for (const RelativeParamNode& node : lane.nodes) {
+		for (const RelativeParamNode& node : lane.nodes()) {
 			serialization::Value entry = serialization::Value::makeArray();
 			entry.append(serialization::Value::makeNumber(node.pos));
 			entry.append(serialization::Value::makeNumber(node.interpolated() ? 1 : 0));
@@ -265,6 +271,7 @@ std::optional<int64_t> int64_of(const serialization::Value& node) {
 } // namespace
 
 std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serialization::Value& map, int32_t up_to) {
+	const project::LaneWriteScope lane_scope{project::LaneWrite::Fresh}; // a lane the decode builds
 	if (!map.isMap()) {
 		return std::unexpected(AutomationError::NoValue);
 	}
@@ -279,7 +286,8 @@ std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serializa
 	if (up_to == 0 || nodes == nullptr || !nodes->isArray()) {
 		return lane;
 	}
-	if (!lane.nodes.reserveExtra(static_cast<int32_t>(nodes->items().size()))) {
+	ParamNodeVector& lane_nodes = lane.write_nodes();
+	if (!lane_nodes.reserveExtra(static_cast<int32_t>(nodes->items().size()))) {
 		return std::unexpected(AutomationError::OutOfMemory);
 	}
 	int32_t previous = -1;
@@ -303,19 +311,19 @@ std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serializa
 			break;
 		}
 		previous = static_cast<int32_t>(*pos);
-		const auto at = lane.nodes.insertSorted(previous, true);
+		const auto at = lane_nodes.insertSorted(previous, true);
 		if (!at) {
 			return std::unexpected(AutomationError::OutOfMemory);
 		}
-		lane.nodes[*at].set_offset(*node_offset);
-		lane.nodes[*at].set_interpolated(int64_of(fields[1]).value_or(0) != 0);
+		lane_nodes[*at].set_offset(*node_offset);
+		lane_nodes[*at].set_interpolated(int64_of(fields[1]).value_or(0) != 0);
 	}
 	return lane;
 }
 
 std::string encode_automation(LaneFrame frame, const DocAutoParam& lane, bool with_nodes, std::optional<int32_t> base) {
 	std::string out;
-	out.reserve(2 + kBaseWidth + (with_nodes ? lane.nodes.size() * kNodeWidth : 0));
+	out.reserve(2 + kBaseWidth + (with_nodes ? lane.nodes().size() * kNodeWidth : 0));
 	write_automation(frame, lane, with_nodes, base, [&](const char* piece) { out += piece; });
 	return out;
 }

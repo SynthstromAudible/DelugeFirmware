@@ -6,6 +6,7 @@
 #include "model/consequence/consequence_edit.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "project/lane_write_scope.h"
 
 namespace deluge::edits {
 
@@ -94,7 +95,12 @@ namespace {
 Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
-	std::expected<Inverse, Error> inverse = edit.apply(ctx);
+	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
+	std::expected<Inverse, Error> inverse = [&] {
+		const project::LaneWriteScope scope{step != nullptr ? project::LaneWrite::Edit
+		                                                    : project::LaneWrite::Unrecorded};
+		return edit.apply(ctx);
+	}();
 	ctx.step = outer_step;
 	if (!inverse) {
 		return inverse.error();

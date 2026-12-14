@@ -36,6 +36,7 @@
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -66,10 +67,12 @@ constexpr int32_t kNodeValue = 1 << 28;  ///< the automated lane's node value
 void automate_after_bind(ParamCollection& collection, int32_t key) {
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::LaneWriteScope scope{
+		    deluge::project::LaneWrite::Load}; // the spec's seed: no step holds it
 		const int32_t baseline = collection.baselineOf(key);
 		deluge::project::DocAutoParam& lane = *collection.findDocParamForKey(key);
-		const int32_t i = *lane.nodes.insertSorted(0);
-		deluge::project::set_node_value(baseline, lane, lane.nodes[i], kNodeValue);
+		const int32_t i = *lane.write_nodes().insertSorted(0);
+		deluge::project::set_node_value(baseline, lane, lane.write_nodes()[i], kNodeValue);
 		deluge::project::set_base(lane, baseline, kNewBase);
 	}
 	deluge::modulation::markLanesChanged(collection);
@@ -80,6 +83,8 @@ void automate_after_bind(ParamCollection& collection, int32_t key) {
 void set_base(ParamCollection& collection, int32_t key) {
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::LaneWriteScope scope{
+		    deluge::project::LaneWrite::Load}; // the spec's seed: no step holds it
 		const int32_t baseline = collection.baselineOf(key);
 		deluge::project::set_base(*collection.findDocParamForKey(key), baseline, kBase);
 	}

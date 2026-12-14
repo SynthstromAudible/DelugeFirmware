@@ -28,6 +28,7 @@
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
+#include "model/edits/clear_song_automation.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
@@ -38,6 +39,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/shift_lane.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -254,16 +256,16 @@ private:
 	/// Whether the lane's node before @p pos (@p before) or at or after it ramps; a lane with no nodes steps.
 	[[nodiscard]] bool node_ramps(int32_t pos, bool before) const {
 		const project::DocAutoParam* const doc = bridge::doc_of(lane_);
-		if (doc == nullptr || doc->nodes.empty()) {
+		if (doc == nullptr || doc->nodes().empty()) {
 			return false;
 		}
-		const auto count = static_cast<int32_t>(std::ssize(doc->nodes));
-		int32_t right = doc->nodes.firstAtOrAfter(pos + (before ? 0 : 1));
+		const auto count = static_cast<int32_t>(std::ssize(doc->nodes()));
+		int32_t right = doc->nodes().firstAtOrAfter(pos + (before ? 0 : 1));
 		if (right >= count) {
 			right = 0;
 		}
 		const int32_t left = right > 0 ? right - 1 : count - 1;
-		return doc->nodes[before ? left : right].interpolated();
+		return doc->nodes()[before ? left : right].interpolated();
 	}
 
 	ParamAddress address_;
@@ -396,9 +398,13 @@ public:
 		if (!lane) {
 			return;
 		}
-		if (project::DocAutoParam* const doc = bridge::doc_of(*lane)) {
-			lane->auto_param->shiftHorizontally(*doc, ticks, effective_length(at, lane));
-		}
+		// One step per run of the encoder: the run's shifts of the lane merge into one inverse
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::ShiftLane edit{at, ticks, effective_length(at, lane)};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 	}
 
 	void clear(const ParamAddress& address) override {
@@ -423,11 +429,11 @@ public:
 			return;
 		}
 		if (owner.owner.kind == OwnerId::Kind::SONG) {
-			Action* const action =
-			    actionLogger.getNewAction(ActionType::ARRANGEMENT_CLEAR, ActionAddition::NOT_ALLOWED);
-			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			currentSong->paramManager.deleteAllAutomation(
-			    action, currentSong->setupModelStackWithSongAsTimelineCounter(memory));
+			edits::Context ctx{*currentSong, currentSong->project};
+			edits::ClearSongAutomation edit;
+			(void)edits::apply(
+			    ctx, edit,
+			    edits::StepOpening{.type = ActionType::ARRANGEMENT_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
 		}
 		else {
 			::Clip* const clip = clip_of(owner);

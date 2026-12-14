@@ -109,10 +109,11 @@ public:
 	}
 	virtual void increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
 	                                       IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-	                                       bool completelyRenderOutIterationDependence = false) {
+	                                       bool completelyRenderOutIterationDependence = false,
+	                                       bool repeatLanes = true) {
 	} // This is not implemented for AudioClips - because in the cases where we call this, we don't want it to happen
 	  // for AudioClips
-	virtual void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength, Action* action = nullptr);
+	virtual void lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldLength);
 	virtual void getSuggestedParamManager(Clip* newClip, ParamManagerForTimeline** suggestedParamManager, Sound* sound);
 	virtual ParamManagerForTimeline* getCurrentParamManager() { return nullptr; }
 
@@ -168,8 +169,10 @@ public:
 	virtual bool willCloneOutputForOverdub() { return false; }
 	void setSequenceDirectionMode(ModelStackWithTimelineCounter* modelStack, SequenceDirection newSequenceDirection);
 	virtual void incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks);
-	/// Return true if successfully shifted
-	virtual bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount, bool shiftAutomation,
+	/// @brief Shift the clip's notes (an audio clip's sample) by @p amount, wrapping at its length, and re-read its
+	///        automation where it plays; its lanes are the caller's (edits::ShiftClip).
+	/// @return Whether anything shifted.
+	virtual bool shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int32_t amount,
 	                               bool shiftSequenceAndMPE) = 0;
 
 	// ----- TimelineCounter implementation -------

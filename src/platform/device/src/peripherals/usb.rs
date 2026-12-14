@@ -27,7 +27,7 @@ use rza1_hal::usb::{Rusb1Driver, init_device_mode, init_host_mode};
 use usb_classes::midi::{self, MidiClassHandler, MidiPort};
 
 use super::usb_audio::{self, AudioHandler};
-use super::usb_computer::{self, COMPUTER, ComputerHandler};
+use super::usb_computer;
 use super::usb_role::{Session, plan_first_session, role_from_c, session_for};
 
 /// The USB-MIDI ports a computer sees, one per cable: port 1 for MIDI, port 2 for MPE (an MPE zone's member channels
@@ -50,7 +50,6 @@ static mut CONTROL_BUF: [u8; 64] = [0; 64];
 /// The class handlers' `'static` homes (`Builder::handler` takes a `'static` reference).
 static mut MIDI_HANDLER: MaybeUninit<MidiClassHandler> = MaybeUninit::uninit();
 static mut AUDIO_HANDLER: MaybeUninit<AudioHandler> = MaybeUninit::uninit();
-static mut COMPUTER_HANDLER: ComputerHandler = ComputerHandler;
 
 // A development USB identity, not a product ID. TODO: replace with an owned VID/PID before
 // distribution (see `deluge_bsp::usb::ids`).
@@ -292,17 +291,13 @@ async fn run_device(
             builder.handler(handler_ref);
         }
 
-        // The app speaks whole USB-MIDI event packets (SysEx included), so the class passes them
-        // through instead of decoding them; selected before the endpoint pumps run.
-        midi::use_packets();
         // MIDI 1.0 alone: only its endpoints are served, and a host that supports MIDI 2.0 (Linux) would otherwise
         // pick the MIDI 2.0 alternate and get nothing. RUSB1 runs the bus at high speed: 512-byte bulk packets.
         let (handler, eps) = midi::build_midi1(&mut builder, midi::BusSpeed::High, &USB_MIDI_PORTS);
         // SAFETY: as above.
         let handler_ref = unsafe { (*addr_of_mut!(MIDI_HANDLER)).write(handler) };
+        // The class's handler also numbers each connection to a computer (its session), the app's endpoint.
         builder.handler(handler_ref);
-        // Numbers each connection to a computer, for the app's endpoint. SAFETY: as above.
-        builder.handler(unsafe { &mut *addr_of_mut!(COMPUTER_HANDLER) });
 
         let mut device = builder.build();
         log::info!(
@@ -331,7 +326,6 @@ async fn run_device(
     };
     // As an unplug: the computer's MIDI reads disconnected with its queues empty, the audio streams idle.
     midi::DEFAULT_STATE.end_session();
-    COMPUTER.end();
     if with_audio {
         usb_audio::end_session();
     }

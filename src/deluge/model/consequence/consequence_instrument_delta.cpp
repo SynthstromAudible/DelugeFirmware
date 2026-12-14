@@ -16,7 +16,9 @@
  */
 #include "model/consequence/consequence_instrument_delta.h"
 
+#include "model/edits/lane_states.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 
 #include <utility>
@@ -27,5 +29,23 @@ ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAdd
 
 Error ConsequenceInstrumentDelta::revert(TimeType time, ModelStack* modelStack) {
 	deluge::edits::cables::apply(*modelStack->song, owner_, edit_, time);
+	return Error::NONE;
+}
+
+Error ConsequenceInstrumentDelta::revert_refusal(Song& song, const deluge::project::Baselines* /*step_end*/,
+                                                 deluge::edits::LaneStates* lane_states) const {
+	using Op = deluge::instruments::classic::CableDelta::Op;
+	const deluge::instruments::classic::CableDelta& delta = edit_.delta;
+	if (lane_states == nullptr || (delta.op != Op::Add && delta.op != Op::Remove)) {
+		return Error::NONE;
+	}
+	const deluge::synth::CableRecord& cable = delta.cable();
+	const deluge::project::ParamAddress depth{owner_.owner, deluge::project::ParamSpace::ENGINE,
+	                                          deluge::bridge::cable_depth(cable.source, cable.target), owner_.clip_id};
+	// A cable in the clip now goes with its lane; one out of it comes back with the lane this record holds
+	const bool present =
+	    deluge::edits::cables::index_in(deluge::edits::cables::list_at(song, owner_), cable.source, cable.target)
+	        .has_value();
+	lane_states->set(depth, present ? std::nullopt : std::optional{edit_.lane.node_state()});
 	return Error::NONE;
 }

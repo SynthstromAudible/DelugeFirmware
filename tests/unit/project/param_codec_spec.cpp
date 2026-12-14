@@ -104,8 +104,8 @@ describe param_codec("a param element read into a store", ${
 		    .value();
 		const DocAutoParam& tempo = *store.findEngineParam(gp::kTempo);
 		expect(tempo.absolute_nodes).to_equal(true);
-		expect(tempo.nodes.size()).to_equal(std::size_t{1});
-		expect(tempo.nodes[0].offset()).to_equal(node_value(0, tempo, tempo.nodes[0]));
+		expect(tempo.nodes().size()).to_equal(std::size_t{1});
+		expect(tempo.nodes()[0].offset()).to_equal(node_value(0, tempo, tempo.nodes()[0]));
 	});
 
 	it("reads #5425's layered groups: each param's clip value and its nodes' offsets from it", _ {
@@ -115,11 +115,11 @@ describe param_codec("a param element read into a store", ${
 		                                    "soundParams", false);
 		const DocAutoParam& lpf = *store.findEngineParam(ip::kLpfFrequency);
 		expect(lpf.clip_offset).to_equal(int64_t{1} << 31); // wider than a word: kept whole
-		expect(lpf.nodes.size()).to_equal(std::size_t{1});
-		if (lpf.nodes.size() == 1) {
-			expect(lpf.nodes[0].pos).to_equal(16);
-			expect(lpf.nodes[0].offset()).to_equal(int64_t{10});
-			expect(lpf.nodes[0].interpolated()).to_equal(true);
+		expect(lpf.nodes().size()).to_equal(std::size_t{1});
+		if (lpf.nodes().size() == 1) {
+			expect(lpf.nodes()[0].pos).to_equal(16);
+			expect(lpf.nodes()[0].offset()).to_equal(int64_t{10});
+			expect(lpf.nodes()[0].interpolated()).to_equal(true);
 		}
 		expect(base_of(store, ip::kPortamento)).to_equal(9);
 	});
@@ -146,9 +146,9 @@ describe param_codec("a param element read into a store", ${
 		const DocAutoParam& tempo = *store.findEngineParam(gp::kTempo);
 		expect(tempo.absolute_nodes).to_equal(true);
 		expect(clip_value(0, tempo)).to_equal(int64_t{12000});
-		expect(tempo.nodes.size()).to_equal(std::size_t{1});
-		if (tempo.nodes.size() == 1) {
-			expect(node_value(0, tempo, tempo.nodes[0])).to_equal(int64_t{15000});
+		expect(tempo.nodes().size()).to_equal(std::size_t{1});
+		if (tempo.nodes().size() == 1) {
+			expect(node_value(0, tempo, tempo.nodes()[0])).to_equal(int64_t{15000});
 		}
 	});
 
@@ -183,9 +183,9 @@ describe param_codec("a param element read into a store", ${
 		(void)decode_params(element, read, json).value();
 		const DocAutoParam& lpf = *json.findEngineParam(ip::kLpfFrequency);
 		expect(lpf.clip_offset).to_equal(int64_t{1} << 40);
-		expect(lpf.nodes.size()).to_equal(std::size_t{1});
-		if (lpf.nodes.size() == 1) {
-			expect(lpf.nodes[0].offset()).to_equal(lane.nodes[0].offset());
+		expect(lpf.nodes().size()).to_equal(std::size_t{1});
+		if (lpf.nodes().size() == 1) {
+			expect(lpf.nodes()[0].offset()).to_equal(lane.nodes()[0].offset());
 		}
 	});
 
@@ -212,7 +212,7 @@ describe param_codec("a param element read into a store", ${
 		DocParamManager store = sound_store(
 		    R"(<soundParams volume="0x)" "00000000" "00000005" "00000010" "00000006" "00000200" R"("/>)", "soundParams",
 		    false, 0x100);
-		expect(store.findEngineParam(ip::kVolumePostFX)->nodes.size()).to_equal(std::size_t{1});
+		expect(store.findEngineParam(ip::kVolumePostFX)->nodes().size()).to_equal(std::size_t{1});
 	});
 
 	it("reads a clip's expression data, and its older flat names", _ {

@@ -48,7 +48,7 @@ class Song;
 class TimelineCounter;
 
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 } // namespace deluge::project
 
 namespace deluge::bridge {

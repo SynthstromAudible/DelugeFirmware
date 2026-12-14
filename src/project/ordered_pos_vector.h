@@ -271,6 +271,7 @@ public:
 	T& front() { return elements_.front(); }
 	T& back() { return elements_.back(); }
 	T* data() { return elements_.data(); }
+	const T* data() const { return elements_.data(); }
 
 	/// @brief Rotates all keys forward by `amount` (which may be negative) within a span of `effectiveLength`,
 	/// keeping the array sorted by rotating the elements correspondingly.

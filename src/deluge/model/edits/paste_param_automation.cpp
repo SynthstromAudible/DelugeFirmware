@@ -28,7 +28,7 @@ Error PasteParamAutomation::apply(Context& ctx) {
 	}
 	const bool isPatchCable = bridge::isCableCollection(lane->collection);
 	const int32_t loopLength = automation::loop_length_of(*lane);
-	// A region at or past the lane's end pastes nothing (#5425's AutoParam::paste): no undo step, nothing posted
+	// A region at or past the lane's end pastes nothing (#5425): no undo step, nothing posted
 	if (startPos_ >= loopLength) {
 		return Error::UNSPECIFIED;
 	}

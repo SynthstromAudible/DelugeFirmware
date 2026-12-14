@@ -52,8 +52,8 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 	it("nodes are stored as offsets from the clip value", _ {
 		Fixture f;
 		f.add_curve();
-		expect(f.lane.nodes[0].offset()).to_equal(int64_t{10});
-		expect(f.lane.nodes[1].offset()).to_equal(int64_t{30});
+		expect(f.lane.nodes()[0].offset()).to_equal(int64_t{10});
+		expect(f.lane.nodes()[1].offset()).to_equal(int64_t{30});
 	});
 
 	it("interpolating relative nodes gives the value between them, leaving the clip value", _ {
@@ -68,8 +68,8 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		f.add_curve();
 		set_clip_value(f.lane, f.preset, 145);
 		expect(f.at(8)).to_equal(165);
-		expect(f.lane.nodes[0].offset()).to_equal(int64_t{10});
-		expect(f.lane.nodes[1].offset()).to_equal(int64_t{30});
+		expect(f.lane.nodes()[0].offset()).to_equal(int64_t{10});
+		expect(f.lane.nodes()[1].offset()).to_equal(int64_t{30});
 	});
 
 	it("changing the baseline moves the clip value and curve without rewriting a node", _ {
@@ -78,7 +78,7 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		f.preset = 110;
 		expect(clip_value(f.preset, f.lane)).to_equal(int64_t{135});
 		expect(f.at(8)).to_equal(155);
-		expect(f.lane.nodes[0].offset()).to_equal(int64_t{10});
+		expect(f.lane.nodes()[0].offset()).to_equal(int64_t{10});
 	});
 
 	it("setting the clip value back to the baseline keeps the curve", _ {
@@ -86,14 +86,14 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		f.add_curve();
 		set_clip_value(f.lane, f.preset, f.preset);
 		expect(f.at(8)).to_equal(120);
-		expect(f.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(f.lane.nodes().size()).to_equal(std::size_t{2});
 	});
 
 	it("deleting the nodes returns the lane to its clip value", _ {
 		Fixture f;
 		f.add_curve();
 		expect(f.at(8)).to_equal(145);
-		f.lane.nodes.clear();
+		f.lane.write_nodes().clear();
 		expect(held(f.lane)).to_equal(true);
 		expect(f.at(8)).to_equal(125);
 	});
@@ -104,8 +104,8 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		assign_values(f.lane, f.preset, read, 0);
 		set_base(f.lane, f.preset, 125);
 		expect(clip_value(f.preset, f.lane)).to_equal(int64_t{125});
-		expect(f.lane.nodes[0].offset()).to_equal(int64_t{10});
-		expect(f.lane.nodes[1].offset()).to_equal(int64_t{30});
+		expect(f.lane.nodes()[0].offset()).to_equal(int64_t{10});
+		expect(f.lane.nodes()[1].offset()).to_equal(int64_t{30});
 		expect(f.at(8)).to_equal(145);
 	});
 
@@ -114,7 +114,7 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		f.add_curve();
 		assign_values(f.lane, f.preset, decode_automation("-12345", kLoop).value(), 0);
 		expect(clip_value(f.preset, f.lane)).to_equal(int64_t{-12345});
-		expect(f.lane.nodes.size()).to_equal(std::size_t{0});
+		expect(f.lane.nodes().size()).to_equal(std::size_t{0});
 	});
 
 	it("a copied lane owns its curve and clip value", _ {
@@ -125,9 +125,9 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		set_clip_value(copy.lane, copy.preset, 150);
 		expect(copy.at(8)).to_equal(170);
 		expect(original.at(8)).to_equal(145);
-		copy.lane.nodes.clear();
+		copy.lane.write_nodes().clear();
 		expect(copy.at(8)).to_equal(150);
-		expect(original.lane.nodes.size()).to_equal(std::size_t{2});
+		expect(original.lane.nodes().size()).to_equal(std::size_t{2});
 	});
 
 	it("a ramp from the last node to the first wraps across the loop end", _ {
@@ -158,13 +158,13 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 	it("a lane whose nodes are deleted follows its baseline, and a new curve is relative again", _ {
 		Fixture f;
 		f.add_curve();
-		f.lane.nodes.clear();
+		f.lane.write_nodes().clear();
 		f.preset = 110;
 		expect(f.at(8)).to_equal(135);
 		f.node(0, 155, false);
 		expect(f.at(0)).to_equal(155);
-		expect(f.lane.nodes[0].offset()).to_equal(int64_t{20});
-		f.lane.nodes.clear();
+		expect(f.lane.nodes()[0].offset()).to_equal(int64_t{20});
+		f.lane.write_nodes().clear();
 		expect(f.at(0)).to_equal(135);
 	});
 
@@ -172,10 +172,10 @@ describe upstream_auto_param("#5425's AutoParam tests over the model's lanes", $
 		DocAutoParam standalone;
 		set_base(standalone, kUnownedBaseline, std::numeric_limits<int32_t>::min());
 		expect(base_value(kUnownedBaseline, standalone)).to_equal(std::numeric_limits<int32_t>::min());
-		expect(standalone.nodes.capacity()).to_equal(std::size_t{0});
+		expect(standalone.nodes().capacity()).to_equal(std::size_t{0});
 		set_base(standalone, kUnownedBaseline, std::numeric_limits<int32_t>::max());
 		expect(base_value(kUnownedBaseline, standalone)).to_equal(std::numeric_limits<int32_t>::max());
-		expect(standalone.nodes.capacity()).to_equal(std::size_t{0});
+		expect(standalone.nodes().capacity()).to_equal(std::size_t{0});
 	});
 
 	it("a lane moved off its baseline keeps its nodes' values", _ {

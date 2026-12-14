@@ -38,16 +38,16 @@ describe upstream_param_manager("#5425's ParamManager tests over the model's lan
 	it("shifting an automated lane shifts its clip value too, which removing the nodes leaves", _ {
 		DocAutoParam lane = lane_with(100, 300);
 		shiftValues(lane, 50);
-		expect(node_value(0, lane, lane.nodes[0])).to_equal(int64_t{350});
-		lane.nodes.clear();
+		expect(node_value(0, lane, lane.nodes()[0])).to_equal(int64_t{350});
+		lane.write_nodes().clear();
 		expect(base_value(0, lane)).to_equal(150);
 	});
 
 	it("converting automated aftertouch to channel pressure converts the clip value too", _ {
 		DocAutoParam lane = lane_with(0, 1 << 29);
 		transposeCCValuesToChannelPressure(LaneFrame{}, lane);
-		expect(node_value(0, lane, lane.nodes[0])).to_equal(int64_t{(1 << 28) + (1 << 30)});
-		lane.nodes.clear();
+		expect(node_value(0, lane, lane.nodes()[0])).to_equal(int64_t{(1 << 28) + (1 << 30)});
+		lane.write_nodes().clear();
 		expect(base_value(0, lane)).to_equal(1 << 30);
 	});
 });

@@ -138,22 +138,15 @@ public:
 	///        the set it was cloned from).
 	void stripAutomationKeeping(const ParamSet& playedFrom);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                  bool maySetupPatching) final;
-	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-	                                     ModelStackWithParamCollection* modelStack) final;
+	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, bool maySetupPatching) final;
 	void paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p);
 	void paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p);
+	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
 
 	void shiftParamValues(int32_t p, int32_t offset);
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) final;
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 	void deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p);
-	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
-	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
-	/// Undo insertTime(): the nodes after the gap move back, adding none (project::remove_inserted_time()).
-	void removeInsertedTime(const ParamCollectionSummary& summary, int32_t pos, int32_t length);
-	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
 
 	int32_t getNumParams() { return numParams_; }
 
@@ -161,9 +154,6 @@ public:
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 
 	uint8_t topUintToRepParams;
-
-private:
-	void backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack);
 };
 
 /// @brief Sets each of @p paramIds in @p set to its default in @p kind's plugin table, in the order given.
@@ -212,11 +202,9 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::EXPRESSION; }
 	bool writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst = false);
 	void readFromFile(Deserializer& reader, ParamCollectionSummary* summary, int32_t readAutomationUpToPos);
-	void moveRegionHorizontally(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t length, int32_t offset,
-	                            int32_t lengthBeforeLoop, Action* action);
 	void clearValues(ModelStackWithParamCollection const* modelStack);
 	void cancelAllOverriding();
-	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
+	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Expression; }
 
 	/// @brief Bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL), in semitones: the copy the players

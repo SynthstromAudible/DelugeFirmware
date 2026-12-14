@@ -30,6 +30,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "model/project_bridge/param_held.h"
+#include "modulation/automation/lane_ops.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -386,9 +387,9 @@ bool selfTestPublishOutOfMemory() {
 	auto edit = [&](int32_t value) {
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 		deluge::project::DocAutoParam& lane = *set.docForParam(p);
-		lane.nodes.clear();
+		lane.write_nodes().clear();
 		for (int32_t n = 0; n < kNodes; n++) {
-			const int32_t i = lane.nodes.insertSorted(n * 3).value_or(-1);
+			const int32_t i = lane.write_nodes().insertSorted(n * 3).value_or(-1);
 			if (i >= 0) {
 				deluge::test::set_value_of_node(lane, i, value + n);
 			}
@@ -634,7 +635,8 @@ void prepareMove() {
 	case Leg::ClipStop: {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* expression = expressionLane(memory);
-		expression->autoParam->setCurrentValueWithNoReversionOrRecording(expression, kExpressionBase);
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*expression, std::nullopt),
+		                                                   kExpressionBase);
 		break;
 	}
 	case Leg::ArrangerRecord:
@@ -736,7 +738,7 @@ void move() {
 	case Leg::RowLength: {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = rowStack(memory);
-		g_row->setLength(stack, g_clip->loopLength() / 2, nullptr, stack->getLastProcessedPos(), false);
+		g_row->setLength(stack, g_clip->loopLength() / 2, stack->getLastProcessedPos(), false);
 		break;
 	}
 	case Leg::RowDirection: {
@@ -847,7 +849,8 @@ void printLine() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		if (g_leg == Leg::SelfRepair) {
 			const deluge::project::DocAutoParam& lane = *volumeLane(memory)->doc();
-			const bool erased = lane.nodes.empty() || lane.nodes[std::ssize(lane.nodes) - 1].pos < g_clip->loopLength();
+			const bool erased =
+			    lane.nodes().empty() || lane.nodes()[std::ssize(lane.nodes()) - 1].pos < g_clip->loopLength();
 			used += snprintf(line + used, sizeof(line) - used, " render_writes=%u erased=%d", writes, erased ? 1 : 0);
 		}
 		else {

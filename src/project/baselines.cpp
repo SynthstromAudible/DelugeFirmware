@@ -412,7 +412,7 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
 	// A cable or CC left unautomated that the owner holds nothing for plays nothing: it leaves the set
 	const auto plays_nothing = [&](plugin::ParamId depth) {
 		const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
-		return (lane == set.cable_depths.end() || lane->amount.nodes.empty())
+		return (lane == set.cable_depths.end() || lane->amount.nodes().empty())
 		       && (!owner || baselines.route(*owner, depth).amount == 0);
 	};
 	const std::size_t cables_before = set.cables.size();
@@ -423,7 +423,7 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
 	std::erase_if(set.cable_depths, [&](const DocCableDepth& depth) { return plays_nothing(depth.depth); });
 	const std::size_t ccs_before = set.midi_params.size();
 	std::erase_if(set.midi_params, [&](const DocMidiParam& cc) {
-		return cc.param.nodes.empty() && (!owner || baselines.cc(*owner, cc.cc) == 0);
+		return cc.param.nodes().empty() && (!owner || baselines.cc(*owner, cc.cc) == 0);
 	});
 	return changed || set.cables.size() != cables_before || set.cable_depths.size() != depths_before
 	       || set.midi_params.size() != ccs_before;
@@ -519,7 +519,7 @@ std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, p
 				continue;
 			}
 			const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
-			if (lane != set.cable_depths.end() && (lane->amount.clip_offset != 0 || !lane->amount.nodes.empty())) {
+			if (lane != set.cable_depths.end() && (lane->amount.clip_offset != 0 || !lane->amount.nodes().empty())) {
 				continue; // it holds a strength of its own: it plays that
 			}
 			ClearedCable entry{.set = set_key, .index = c, .cable = set.cables[c], .lane = std::nullopt};

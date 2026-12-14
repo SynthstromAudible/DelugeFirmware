@@ -631,7 +631,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				const int32_t key =
 				    PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
 				const deluge::project::DocAutoParam* lane = pcs->docForParam(c);
-				if (lane->nodes.empty()
+				if (lane->nodes().empty()
 				    && base_value(pcs->baselineOf(key), *lane, pcs->paramRange())
 				           != deluge::players::shownValue(*pcs, key)) {
 					return false;
@@ -652,7 +652,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				// The scalar is what plays where the lane has no nodes (a bound set's player's, else the model's); an
 				// automated lane plays its nodes at the clip's position instead
 				if (lane == nullptr
-				    || (lane->nodes.empty()
+				    || (lane->nodes().empty()
 				        && base_value(s->baselineOf(p), *lane, s->paramRange())
 				               != deluge::players::shownValue(*s, p))) {
 					return false;
@@ -896,10 +896,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	}
 	const int32_t engVal = deluge::players::shownValue(songUnpatched, pVal);
 	if (!song->track_player().plays(song->paramManager) || engVal != kSentinel
-	    || songUnpatched.docForParam(pAuto)->nodes.size() != 2) {
+	    || songUnpatched.docForParam(pAuto)->nodes().size() != 2) {
 		std::fprintf(io.err, "EDIT DID NOT LAND bound=%d engVal=%d autoNodes=%zu\n",
 		             static_cast<int>(song->track_player().plays(song->paramManager)), engVal,
-		             songUnpatched.docForParam(pAuto)->nodes.size());
+		             songUnpatched.docForParam(pAuto)->nodes().size());
 		return 3;
 	}
 
@@ -1549,12 +1549,12 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					continue;
 				}
 				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *midi->docForParam(0), 21, 0x0B0B0B, false);
-				if (midi->docForParam(0)->nodes.size() == 0) {
+				if (midi->docForParam(0)->nodes().size() == 0) {
 					std::fprintf(io.err, "S6-fix ops: planted node missing (setup error)\n");
 					return 3;
 				}
 				midi->stripAutomation();
-				if (midi->docForParam(0)->nodes.size() != 0) {
+				if (midi->docForParam(0)->nodes().size() != 0) {
 					std::fprintf(io.err, "S6-fix FAIL: MIDI stripAutomation did not clear the TREE lane (op read "
 					                     "stale inline nodes_)\n");
 					return 3;

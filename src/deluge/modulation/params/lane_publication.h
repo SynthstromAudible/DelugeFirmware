@@ -29,7 +29,7 @@ class ParamCollection;
 class ParamManagerForTimeline;
 
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 }
 
 /// Lanes as the render plays them. Outside record mode the render reads each collection's lanes from an immutable
@@ -112,6 +112,13 @@ void markLanesChanged(ParamCollection& collection);
 ///        (found through players::AddressIndex): an expression or arp space its one set, an engine or MIDI CC space
 ///        the owner's other sets. Nothing where @p song holds no such owner.
 void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space);
+/// @brief [interaction] As markLanesChanged() for every collection of @p owner in @p song the engine plays, each one's
+///        automated flags found again from its lanes: after an edit of its lanes all at once. Nothing where @p song
+///        holds no such owner.
+void markLanesChanged(::Song& song, const project::OwnerKey& owner);
+/// @brief [interaction] endTake() on every collection of @p owner in @p song the engine plays: before an edit of its
+///        lanes all at once. Nothing where @p song holds no such owner.
+void endTakes(::Song& song, const project::OwnerKey& owner);
 /// @brief [interaction] Republish every collection marked changed whose lanes differ from its snapshot. A publish
 ///        point: nothing happens on the render, while a section holds the render off (the build allocates), or inside
 ///        an operation.

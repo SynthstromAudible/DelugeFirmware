@@ -54,6 +54,7 @@
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/lane_write_hooks.h"
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -741,6 +742,7 @@ static void deluge_boot(const DelugeBoard* board) {
 // which runs the jobs registerJobs() added.
 extern "C" void deluge_app_init(const DelugeBoard* board) noexcept {
 	try {
+		deluge::bridge::install_lane_write_hooks();
 		deluge_boot(board);
 		registerJobs();
 		// The BSP's audio tier starts rendering once this returns.

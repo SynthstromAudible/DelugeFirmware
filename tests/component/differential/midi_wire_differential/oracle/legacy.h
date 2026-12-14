@@ -18,7 +18,7 @@
 #pragma once
 
 /// @file
-/// @brief The legacy MIDI receive and send paths, frozen: the oracle of the deluge_midi_wire differential.
+/// @brief The legacy MIDI receive and send paths, frozen: the oracle of the deluge-sdk MIDI wire codecs' differential.
 ///
 /// A copy of MidiEngine::checkIncomingSerialMidi, MidiEngine::checkIncomingUsbMidi's per-transfer loop,
 /// deluge::midi::decode_event, MidiEngine::checkIncomingUsbSysex, MidiEngine::sendSerialMidi and the packing loop of

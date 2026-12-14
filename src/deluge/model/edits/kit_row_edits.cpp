@@ -183,7 +183,7 @@ namespace {
 		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
 		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
 			for (const project::DocAutoParam& lane : store->params) {
-				bytes += sizeof(lane) + std::ranges::distance(lane.nodes) * sizeof(project::ParamNode);
+				bytes += sizeof(lane) + std::ranges::distance(lane.nodes()) * sizeof(project::ParamNode);
 			}
 		}
 	}

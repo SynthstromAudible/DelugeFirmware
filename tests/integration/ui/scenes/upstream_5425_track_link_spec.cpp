@@ -77,7 +77,7 @@ std::vector<int64_t> offsets_of(Song& song, const project::ParamAddress& address
 	std::vector<int64_t> out;
 	if (const project::DocAutoParam* lane = song.project.resolveParam(address)) {
 		out.push_back(lane->clip_offset);
-		for (const project::RelativeParamNode& node : lane->nodes) {
+		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
 		}
 	}

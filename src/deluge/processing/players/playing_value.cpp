@@ -102,7 +102,7 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 
 bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t neutral) {
 	const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key);
-	return (lane != nullptr && !lane->nodes.empty()) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
+	return (lane != nullptr && !lane->nodes().empty()) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
 }
 
 // Not in SDRAM: the render reaches both through ManagerReads

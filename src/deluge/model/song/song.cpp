@@ -49,7 +49,9 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/set_param_value.h"
@@ -106,6 +108,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
@@ -997,11 +1000,11 @@ void Song::loadNextSong() {
 // unless mayReSyncClip is false.
 void Song::setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip) {
 	const uint32_t oldLength = clip->loopLength();
-	set_clip_length_data(clip, newLength, nullptr);
+	set_clip_length_data(clip, newLength);
 	deluge::edits::runtime::clip_length_changed(*this, *clip, oldLength, mayReSyncClip);
 }
 
-void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action) {
+void Song::set_clip_length_data(Clip* clip, uint32_t new_length) {
 	const uint32_t old_length = clip->loopLength();
 	if (clip == live.sync_scaling_clip) {
 		const uint32_t old_scale = getInputTickScale();
@@ -1014,7 +1017,7 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	if (new_length < old_length) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, this)->addTimelineCounter(clip);
-		clip->lengthChanged(stack, static_cast<int32_t>(old_length), action);
+		clip->lengthChanged(stack, static_cast<int32_t>(old_length));
 	}
 }
 
@@ -1028,7 +1031,8 @@ void Song::doubleClipLength(InstrumentClip* clip) {
 
 	uint32_t oldScale = getInputTickScale();
 
-	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false);
+	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false,
+	                                /*repeatLanes=*/false);
 
 	if (clip == live.sync_scaling_clip) {
 		inputTickScalePotentiallyJustChanged(oldScale);
@@ -1621,6 +1625,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 } // namespace
 
 Error Song::readFromFile(Deserializer& reader, uint64_t timePerTimerTick) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	D_PRINTLN("DEBUG: readFromFile");
 	// Outputs added while the file is read are adopted once ids are known (assignMissingIds), not as they are added.
 	struct ReadingFromFile {
@@ -2071,7 +2076,7 @@ loadOutput:
 	const deluge::project::DocAutoParam* tempoLane =
 	    masterStore ? masterStore->find(deluge::host::chains::param::kTempo) : nullptr;
 	const deluge::bridge::LayeredRead* layers = reader.layeredRead();
-	if ((tempoLane != nullptr && !tempoLane->nodes.empty())
+	if ((tempoLane != nullptr && !tempoLane->nodes().empty())
 	    || (layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute)) {
 		setBPMInner(calculateBPM(), false);
 	}
@@ -4831,10 +4836,31 @@ void Song::resumeClipsClonedForArrangementRecording() {
 }
 
 void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* modelStack = setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-	paramManager.trimToLength(pos, modelStack, action, false);
+	deluge::edits::Context ctx{*this, project};
+	// Arrangement record's step keeps a snapshot of each song lane the trim cuts (its Action until P5-5): the take
+	// records over the song's lanes with no step of its own, so the undo puts back the lane whatever it lands on.
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+		if (action != nullptr) {
+			deluge::edits::for_each_lane(
+			    *this, {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
+			    [&](const deluge::project::ParamAddress& address, deluge::project::DocAutoParam& lane) {
+				    const auto& nodes = lane.nodes();
+				    if (nodes.empty() || nodes[nodes.size() - 1].pos < pos) {
+					    return; // the trim leaves it
+				    }
+				    if (const std::optional<deluge::bridge::LaneTarget> target =
+				            deluge::edits::lane_target(*this, address)) {
+					    action->recordParamChangeIfNotAlreadySnapshotted(*target, false);
+				    }
+			    });
+		}
+		// The snapshots hold the undo: the kernels' own records are not kept
+		const std::array owners{
+		    deluge::edits::LaneOwnerSpan{.key = {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
+		                                 .length = static_cast<int32_t>(getLoopLength())}};
+		(void)deluge::edits::trim_lanes(ctx, owners, static_cast<uint32_t>(std::max(pos, 0)));
+	}
 
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		const int32_t i = deluge::model::instances_of(*this, *thisOutput).first_at_or_after(pos);
@@ -4844,7 +4870,6 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 		// the calling of output->pickAnActiveClipIfPossible. So we have to ensure that extra instances don't
 		// exist at any instant in time, or else it'll look at those to pick the new activeClip, which might not
 		// exist anymore.
-		deluge::edits::Context ctx{*this, project};
 		for (int32_t j = deluge::model::instances_of(*this, *thisOutput).size() - 1; j >= i; j--) {
 			const deluge::project::InstanceId id = deluge::model::instances_of(*this, *thisOutput)[j].id;
 			(void)deluge::edits::remove_instance_and_its_clip(ctx, *thisOutput, id, action);
@@ -6382,11 +6407,6 @@ ModelStackWithTimelineCounter* Song::setupModelStackWithCurrentClip(void* memory
 
 ModelStackWithThreeMainThings* Song::addToModelStack(ModelStack* modelStack) {
 	return modelStack->addTimelineCounter(this)->addOtherTwoThingsButNoNoteRow(&live.master_channel, &paramManager);
-}
-
-ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThings* modelStack,
-                                                      deluge::project::ParamTarget target) {
-	return deluge::bridge::autoParamOf(modelStack, deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE, target, false);
 }
 
 void Song::updateBPMFromAutomation() {

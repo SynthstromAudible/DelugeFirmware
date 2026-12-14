@@ -528,7 +528,7 @@ void deleteWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lan
 	const bool applied = deluge::edits::apply(ctx, erase) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
-	const auto& nodes = lane->doc()->nodes;
+	const auto& nodes = lane->doc()->nodes();
 	const bool firstGone = std::ranges::none_of(
 	    nodes, [&](const deluge::project::RelativeParamNode& node) { return node.pos == len / 8; });
 	const bool kept = applied && firstGone && valueAt(lane, len * 7 / 8, len) == 600000000;
@@ -598,7 +598,7 @@ void halveWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	const bool applied = deluge::edits::apply(ctx, shorter, static_cast<Action*>(nullptr)) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len / 8);
-	const auto& nodes = lane->doc()->nodes;
+	const auto& nodes = lane->doc()->nodes();
 	const bool trimmed = std::ranges::none_of(
 	    nodes, [&](const deluge::project::RelativeParamNode& node) { return node.pos >= len / 2; });
 	const bool kept = applied && trimmed && valueAt(lane, len / 8, len / 2) == 600000000;
@@ -998,7 +998,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	std::fprintf(io.out, "case arranger-latch\n");
 	arrangement.playbackStartedAtPos = 0;
 	std::vector<int32_t> positions;
-	for (const deluge::project::RelativeParamNode& node : msap->doc()->nodes) {
+	for (const deluge::project::RelativeParamNode& node : msap->doc()->nodes()) {
 		if (node.pos != 0) {
 			positions.push_back(node.pos);
 		}

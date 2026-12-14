@@ -298,29 +298,13 @@ job = "storage"
 runtime_s = 60
 
 [[harness]]
-name = "midi-wire-fuzz"
-path = "src/midi/wire/fuzz"
-level = "component"
-runner = "script"
-kind = "property"
-status = "gate"
-gates = "no DIN or USB input makes deluge_midi_wire panic, emit a non-conforming packet, or lose a message in a round trip"
-areas = ["model"]
-build = []
-run = ["./run.sh"]
-requires = ["cargo-fuzz"]
-tier = "manual"
-job = "unit"
-runtime_s = 200
-
-[[harness]]
 name = "midi-wire-differential"
 path = "."
 level = "component"
 runner = "cargo"
 kind = "differential"
 status = "gate"
-gates = "deluge_midi_wire decodes and encodes as the frozen legacy MIDI paths do, the listed fixes aside"
+gates = "deluge-sdk's MIDI wire codecs decode and encode as the frozen legacy MIDI paths do, the listed fixes aside"
 areas = ["model"]
 build = ["cargo", "test", "--no-run", "-p", "midi-wire-differential"]
 run = ["cargo", "test", "-p", "midi-wire-differential"]
@@ -1775,9 +1759,9 @@ level = "unit"
 runner = "cargo"
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates, the build identity and the MIDI wire layer"
+gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_midi_wire", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest"]
 tier = "pr"

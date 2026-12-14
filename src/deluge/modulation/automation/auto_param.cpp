@@ -19,6 +19,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -109,9 +110,9 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	}
 #if ALPHA_OR_BETA_VERSION
 	// A write here would reach every lane nothing holds: counted, and undone.
-	if (!g_unheldLane.nodes.empty() || g_unheldLane.clip_offset != 0) {
+	if (!g_unheldLane.nodes().empty() || g_unheldLane.clip_offset != 0) {
 		deluge::modulation::unheldLaneWrites++;
-		g_unheldLane.nodes.clear();
+		g_unheldLane.write_nodes().clear();
 		g_unheldLane.clip_offset = 0;
 	}
 #endif
@@ -185,15 +186,11 @@ bool isUnheldLane(const deluge::project::DocAutoParam& lane) {
 }
 
 void AutoParam::init(deluge::project::DocAutoParam& doc) {
-	doc.nodes.init();
-}
-
-void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
-	deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*modelStack, std::nullopt), value);
+	doc.write_nodes().init();
 }
 
 void AutoParam::writeRecordedValue(deluge::project::DocAutoParam& lane, const deluge::modulation::RecordEvent& event) {
-	auto& nodesRef = lane.nodes;
+	auto& nodesRef = lane.nodes();
 	const int32_t livePos = event.livePos;
 	const int32_t effectiveLength = event.effectiveLength;
 	const bool reversed = event.reversed;
@@ -286,19 +283,16 @@ bool AutoParam::deleteRedundantNodeInLinearRun(deluge::project::LaneFrame frame,
 	                                                                       mayLoopAroundBackToEnd);
 }
 
-void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify) {
-	deluge::automation::delete_automation(deluge::bridge::target_of(*modelStack, std::nullopt), action, shouldNotify);
+void AutoParam::deleteAutomation(ModelStackWithAutoParam const* modelStack, bool shouldNotify) {
+	deluge::automation::delete_automation(deluge::bridge::target_of(*modelStack, std::nullopt), nullptr, shouldNotify);
 }
 
 // Beware. As this will do no notifying, the caller must ensure that any required notification is done.
 // I.e. a ParamSet must be notified if automation is deleted.
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
-	doc.nodes.clear();
-}
-
-void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length) {
-	deluge::automation::delete_nodes_within_region(deluge::bridge::target_of(*modelStack, std::nullopt), pos, length,
-	                                               modelStack->getLoopLength());
+	if (!doc.nodes().empty()) {
+		doc.write_nodes().clear();
+	}
 }
 
 int32_t AutoParam::setNodeAtPos(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc, int32_t pos,
@@ -306,11 +300,6 @@ int32_t AutoParam::setNodeAtPos(deluge::project::LaneFrame frame, deluge::projec
 	// Forward the node mutation to the DOM kernel. The kernel is infallible on this container (index-based insert),
 	// so it never returns -1.
 	return deluge::project::setNodeAtPos(frame, doc, pos, value, shouldInterpolate);
-}
-
-int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
-	return deluge::automation::value_at_pos(deluge::bridge::target_of(*modelStack, std::nullopt), pos,
-	                                        modelStack->getLoopLength(), reversed);
 }
 
 void AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before) {
@@ -340,8 +329,8 @@ void AutoParam::appendParam(deluge::project::LaneFrame frame, deluge::project::D
 	deluge::project::appendParam(frame, doc, srcDoc, oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
 }
 
-void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack) {
-	deluge::automation::trim_to_length(deluge::bridge::target_of(*modelStack, std::nullopt), newLength, action,
+void AutoParam::trimToLength(uint32_t newLength, ModelStackWithAutoParam const* modelStack) {
+	deluge::automation::trim_to_length(deluge::bridge::target_of(*modelStack, std::nullopt), newLength,
 	                                   modelStack->getLoopLength());
 }
 
@@ -358,8 +347,8 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 
 	if (writeAutomation) {
 
-		for (int32_t i = 0; i < std::ssize(doc.nodes); i++) {
-			const deluge::project::RelativeParamNode* thisNode = &doc.nodes[i];
+		for (int32_t i = 0; i < std::ssize(doc.nodes()); i++) {
+			const deluge::project::RelativeParamNode* thisNode = &doc.nodes()[i];
 			// Written outright: the node's value over its owner's baseline
 			intToHex(deluge::project::clamp_to(deluge::project::kFullRange,
 			                                   deluge::project::node_value(baseline, doc, *thisNode)),
@@ -381,6 +370,7 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 // Or, to make things easier, you should just call the ParamSet instead, if possible.
 Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
                               int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 
 	// Each read first deletes any automation the lane holds, because sometimes, due to that annoying support I have
 	// to do for late-2016 files, we'll be overwriting a cloned ParamManager, which might have had automation.
@@ -401,15 +391,16 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 			const bool absolute = doc.absolute_nodes;
 			doc.absolute_nodes = false;
 			doc.clip_offset = read->clip_offset;
-			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
-			for (const deluge::project::RelativeParamNode& node : read->nodes) {
-				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+			auto& nodes = doc.write_nodes();
+			(void)nodes.reserveExtra(static_cast<int32_t>(read->nodes().size())); // a failure shows at the insert
+			for (const deluge::project::RelativeParamNode& node : read->nodes()) {
+				const int32_t i = nodes.insertSorted(node.pos, true).value_or(-1);
 				if (i == -1) {
 					doc.absolute_nodes = absolute;
 					return Error::INSUFFICIENT_RAM;
 				}
-				doc.nodes[i].set_offset(node.offset());
-				doc.nodes[i].set_interpolated(node.interpolated());
+				nodes[i].set_offset(node.offset());
+				nodes[i].set_interpolated(node.interpolated());
 			}
 			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
@@ -432,7 +423,7 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 			const bool absolute = doc.absolute_nodes;
 			doc.absolute_nodes = false;
 			doc.clip_offset = deluge::project::add_saturating(layered->clip_value, -int64_t{baseline});
-			doc.nodes = std::move(layered->nodes);
+			doc.write_nodes() = std::move(layered->nodes);
 			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
 		}
@@ -444,14 +435,15 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 		}
 		// The read lane is over baseline 0; its values join this lane over its owner's
 		setBase(doc, baseline, deluge::project::base_value(0, *read));
-		(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
-		for (const deluge::project::RelativeParamNode& node : read->nodes) {
-			const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+		deluge::project::ParamNodeVector& nodes = doc.write_nodes();
+		(void)nodes.reserveExtra(static_cast<int32_t>(read->nodes().size())); // a failure shows at the insert
+		for (const deluge::project::RelativeParamNode& node : read->nodes()) {
+			const int32_t i = nodes.insertSorted(node.pos, true).value_or(-1);
 			if (i == -1) {
 				return Error::INSUFFICIENT_RAM;
 			}
-			doc.nodes[i].set_interpolated(node.interpolated());
-			deluge::project::set_node_value(baseline, doc, doc.nodes[i], deluge::project::node_value(0, *read, node));
+			nodes[i].set_interpolated(node.interpolated());
+			deluge::project::set_node_value(baseline, doc, nodes[i], deluge::project::node_value(0, *read, node));
 		}
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM;
@@ -474,18 +466,6 @@ void AutoParam::shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t am
 	deluge::project::shiftHorizontally(doc, amount, effectiveLength); // forwards to the DOM kernel
 }
 
-void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, ModelStackWithAutoParam const* modelStack,
-                      CopiedParamAutomation* copiedParamAutomation, bool isPatchCable) {
-	deluge::automation::paste(deluge::bridge::target_of(*modelStack, std::nullopt), startPos, endPos, scaleFactor,
-	                          copiedParamAutomation, isPatchCable, modelStack->getLoopLength());
-}
-
-void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* copiedParamAutomation, bool isPatchCable,
-                     ModelStackWithAutoParam const* modelStack) {
-	deluge::automation::copy(deluge::bridge::target_of(*modelStack, std::nullopt), startPos, endPos,
-	                         copiedParamAutomation, isPatchCable, modelStack->getLoopLength());
-}
-
 // For MIDI CCs, which prior to V2.0 did interpolation.
 // And MIDI pitch bend, which prior to V3.2 did interpolation.
 // Returns error code.
@@ -503,45 +483,6 @@ void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFr
                                                          deluge::project::DocAutoParam& doc) {
 	// just read: the base is what the file held
 	deluge::project::transposeCCValuesToChannelPressure(frame, doc);
-}
-
-void AutoParam::deleteTime(int32_t startPos, int32_t lengthToDelete, ModelStackWithAutoParam* modelStack) {
-	deluge::automation::delete_time(deluge::bridge::target_of(*modelStack, std::nullopt), startPos, lengthToDelete,
-	                                modelStack->getLoopLength());
-}
-
-/// this is used in arranger view to insert time between automation nodes (shift + <>)
-void AutoParam::insertTime(deluge::project::DocAutoParam& doc, int32_t pos, int32_t lengthToInsert) {
-	deluge::project::insertTime(doc, pos, lengthToInsert); // forwards to the DOM kernel
-}
-
-void AutoParam::moveRegionHorizontally(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length,
-                                       int32_t offset, int32_t lengthBeforeLoop, Action* action) {
-	deluge::automation::move_region_horizontally(deluge::bridge::target_of(*modelStack, std::nullopt), pos, length,
-	                                             offset, lengthBeforeLoop, action);
-}
-
-void AutoParam::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
-                                                ModelStackWithAutoParam const* modelStack) {
-	deluge::automation::nudge_non_interpolating_nodes_at_pos(deluge::bridge::target_of(*modelStack, std::nullopt), pos,
-	                                                         offset, lengthBeforeLoop, action);
-}
-
-void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
-                           int32_t loopLength, Action* action, StolenParamNodes* stolenNodeRecord) {
-	deluge::automation::steal_nodes(deluge::bridge::target_of(*modelStack, std::nullopt), pos, regionLength, loopLength,
-	                                action, stolenNodeRecord);
-}
-
-void AutoParam::insertStolenNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,
-                                  int32_t loopLength, Action* action, StolenParamNodes* stolenNodeRecord) {
-	deluge::automation::insert_stolen_nodes(deluge::bridge::target_of(*modelStack, std::nullopt), pos, regionLength,
-	                                        loopLength, action, stolenNodeRecord);
-}
-
-int32_t AutoParam::getDistanceToNextNode(ModelStackWithAutoParam const* modelStack, int32_t pos, bool reversed) {
-	return deluge::automation::distance_to_next_node(deluge::bridge::target_of(*modelStack, std::nullopt), pos,
-	                                                 modelStack->getLoopLength(), reversed);
 }
 
 /*
@@ -588,6 +529,8 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 }
 
 void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarget& lane) {
+	const deluge::project::LaneWriteScope lane_scope{
+	    deluge::project::LaneWrite::Undo}; // an undo record swapping its state in
 	deluge::automation::swap_state(lane, state);
 }
 

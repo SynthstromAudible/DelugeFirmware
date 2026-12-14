@@ -12,6 +12,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
+#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 
 #include <cstdint>
@@ -38,6 +39,7 @@ inline void set_expression(project::NoteRowAddress row, int32_t dimension, uint3
 	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
 	    params, summary, dimension, &params->params[dimension]);
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // a spec's seed: no step holds it
 	lane->autoParam->setValuePossiblyForRegion(value, deluge::bridge::target_of(*lane, std::nullopt),
 	                                           static_cast<int32_t>(pos), static_cast<int32_t>(length),
 	                                           deluge::project::Interpolation::step());

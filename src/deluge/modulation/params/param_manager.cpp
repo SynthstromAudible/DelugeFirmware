@@ -558,23 +558,12 @@ void ParamManagerForTimeline::grabValuesFromPos(uint32_t pos, ModelStackWithThre
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 }
 
-void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack) {
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
-
-	summary->paramCollection->deleteAllAutomation(action, modelStackWithParamCollection);
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
-}
-
 void ParamManagerForTimeline::trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack,
-                                           Action* action, bool maySetupPatching) {
+                                           bool maySetupPatching) {
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START
 
-	summary->paramCollection->trimToLength(newLength, modelStackWithParamCollection, action, maySetupPatching);
+	summary->paramCollection->trimToLength(newLength, modelStackWithParamCollection, maySetupPatching);
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_END
 }
@@ -589,42 +578,6 @@ void ParamManagerForTimeline::generateRepeats(ModelStackWithThreeMainThings* mod
 			summary->paramCollection->generateRepeats(modelStack->addParamCollectionSummary(summary), oldLength,
 			                                          newLength, shouldPingpong);
 		}
-	}
-}
-
-void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                                               Action* action,
-                                                               ModelStackWithThreeMainThings* modelStack,
-                                                               bool nudgeAutomation, bool nudgeMPE,
-                                                               int32_t moveMPEDataWithinRegionLength) {
-	// the following code iterates through all param collections and nudges automation and MPE separately
-	// automation only gets nudged if nudgeAutomation is true
-	// MPE only gets nudged if nudgeMPE is true
-
-	ParamCollectionSummary* summary = summaries;
-	int32_t i = 0;
-	while (summary->paramCollection) {
-		ModelStackWithParamCollection* modelStackWithParamCollection =
-		    modelStack->addParamCollection(summary->paramCollection, summary);
-
-		// Special case for MPE only - not even "mono" / Clip-level expression.
-		if (moveMPEDataWithinRegionLength && i == getExpressionParamSetOffset()) {
-			if (nudgeMPE) {
-				((ExpressionParamSet*)summary->paramCollection)
-				    ->moveRegionHorizontally(modelStackWithParamCollection, pos, moveMPEDataWithinRegionLength, offset,
-				                             lengthBeforeLoop, action);
-			}
-		}
-
-		// Normal case (non MPE automation)
-		else {
-			if (nudgeAutomation) {
-				summary->paramCollection->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action,
-				                                                          modelStackWithParamCollection);
-			}
-		}
-		summary++;
-		i++;
 	}
 }
 

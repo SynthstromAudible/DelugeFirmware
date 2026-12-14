@@ -229,16 +229,6 @@ public:
 
 	RenderingDrums renderingDrums; ///< the drums rendering now: the render walks them every block
 
-	ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                deluge::project::ParamTarget target, bool affectEntire,
-	                                                bool useMenuStack, bool forEdit) override;
-	ModelStackWithAutoParam* getModelStackWithParamForKit(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                      deluge::project::ParamTarget target, bool useMenuStack,
-	                                                      bool forEdit);
-	ModelStackWithAutoParam* getModelStackWithParamForKitRow(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                         deluge::project::ParamTarget target, bool useMenuStack,
-	                                                         bool forEdit);
-
 	Drum* getDrumFromNoteCode(InstrumentClip* clip, int32_t noteCode);
 
 	/// @brief Plays lane @p lane of @p clip through the kit's arpeggiator: a note from outside the engine (a pad, a

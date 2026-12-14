@@ -22,6 +22,14 @@ using deluge::project::OwnerId;
 using deluge::project::RouteBaseline;
 
 namespace {
+
+/// A lane with no nodes whose clip offset is @p offset.
+deluge::project::DocAutoParam offset_lane(int64_t offset) {
+	deluge::project::DocAutoParam lane;
+	lane.clip_offset = offset;
+	return lane;
+}
+
 constexpr ParamId kVolume{3};
 constexpr ParamId kOtherParam{4};
 constexpr ParamId kCableDepth{0x40000103};
@@ -43,8 +51,8 @@ std::vector<DocCable> cables_of(int count) {
 deluge::project::DocAutoParam automated(int64_t offset, int64_t node_offset) {
 	deluge::project::DocAutoParam lane;
 	lane.clip_offset = offset;
-	const int32_t i = lane.nodes.insertSorted(0).value_or(-1);
-	lane.nodes[i].set_offset(node_offset);
+	const int32_t i = lane.write_nodes().insertSorted(0).value_or(-1);
+	lane.write_nodes()[i].set_offset(node_offset);
 	return lane;
 }
 
@@ -159,12 +167,12 @@ describe baselines("an owner's baselines", ${
 
 		it("zeroes each clip offset, keeping nodes", _ {
 			Baselines baselines;
-			deluge::project::DocParamManager set = set_with(automated(0x1000, 0x40), deluge::project::DocAutoParam{.clip_offset = -5});
+			deluge::project::DocParamManager set = set_with(automated(0x1000, 0x40), offset_lane(-5));
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(true);
 			const deluge::project::DocParamSet& block = *set.engine_params[0];
 			expect(block.params[0].clip_offset).to_equal(int64_t{0});
-			expect(block.params[0].nodes.size()).to_equal(std::size_t{1});
-			expect(block.params[0].nodes[0].offset()).to_equal(int64_t{0x40});
+			expect(block.params[0].nodes().size()).to_equal(std::size_t{1});
+			expect(block.params[0].nodes()[0].offset()).to_equal(int64_t{0x40});
 			expect(block.params[1].clip_offset).to_equal(int64_t{0});
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(false);
 		});
@@ -173,8 +181,8 @@ describe baselines("an owner's baselines", ${
 			Baselines baselines;
 			deluge::project::DocParamManager set;
 			set.cables = {DocCable{.depth = kCableDepth, .polarity = 0}};
-			set.cable_depths = {deluge::project::DocCableDepth{.depth = kCableDepth, .amount = {.clip_offset = 0x2000}}};
-			set.midi_params = {deluge::project::DocMidiParam{.cc = kCc, .param = {.clip_offset = 9}}};
+			set.cable_depths = {deluge::project::DocCableDepth{.depth = kCableDepth, .amount = offset_lane(0x2000)}};
+			set.midi_params = {deluge::project::DocMidiParam{.cc = kCc, .param = offset_lane(9)}};
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(true);
 			expect(set.cables.size()).to_equal(std::size_t{0});
 			expect(set.cable_depths.size()).to_equal(std::size_t{0});
@@ -187,8 +195,8 @@ describe baselines("an owner's baselines", ${
 			baselines.by_owner[synth].ccs[kCc] = 64;
 			deluge::project::DocParamManager set;
 			set.cables = {DocCable{.depth = kCableDepth, .polarity = 0}};
-			set.cable_depths = {deluge::project::DocCableDepth{.depth = kCableDepth, .amount = {.clip_offset = 0x2000}}};
-			set.midi_params = {deluge::project::DocMidiParam{.cc = kCc, .param = {.clip_offset = 9}}};
+			set.cable_depths = {deluge::project::DocCableDepth{.depth = kCableDepth, .amount = offset_lane(0x2000)}};
+			set.midi_params = {deluge::project::DocMidiParam{.cc = kCc, .param = offset_lane(9)}};
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(true);
 			expect(set.cables.size()).to_equal(std::size_t{1});
 			expect(std::pair{set.cables.at(0).depth.value, set.cables.at(0).polarity})
@@ -208,14 +216,14 @@ describe baselines("an owner's baselines", ${
 			expect(set.cables.size()).to_equal(std::size_t{1});
 			expect(set.cable_depths.size()).to_equal(std::size_t{1});
 			expect(set.cable_depths.at(0).amount.clip_offset).to_equal(int64_t{0});
-			expect(set.cable_depths.at(0).amount.nodes[0].offset()).to_equal(int64_t{0x100});
+			expect(set.cable_depths.at(0).amount.nodes()[0].offset()).to_equal(int64_t{0x100});
 		});
 
 		it("leaves expression and arp alone", _ {
 			Baselines baselines;
 			deluge::project::DocParamManager set;
-			set.expression = deluge::project::DocParamSet{.first = ParamId{0}, .params = {deluge::project::DocAutoParam{.clip_offset = 7}}};
-			set.arp = deluge::project::DocParamSet{.first = ParamId{0}, .params = {deluge::project::DocAutoParam{.clip_offset = 8}}};
+			set.expression = deluge::project::DocParamSet{.first = ParamId{0}, .params = {offset_lane(7)}};
+			set.arp = deluge::project::DocParamSet{.first = ParamId{0}, .params = {offset_lane(8)}};
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(false);
 			expect(set.expression->params[0].clip_offset).to_equal(int64_t{7});
 			expect(set.arp->params[0].clip_offset).to_equal(int64_t{8});
@@ -224,7 +232,7 @@ describe baselines("an owner's baselines", ${
 		it("brings an overshooting offset to the baseline", _ {
 			Baselines baselines;
 			baselines.by_owner[synth].params[kVolume] = std::numeric_limits<int32_t>::max();
-			deluge::project::DocParamManager set = set_with(deluge::project::DocAutoParam{.clip_offset = int64_t{1} << 40}, {});
+			deluge::project::DocParamManager set = set_with(offset_lane(int64_t{1} << 40), {});
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(true);
 			expect(deluge::project::clip_value(baselines.param(synth, kVolume), set.engine_params[0]->params[0]))
 			    .to_equal(int64_t{std::numeric_limits<int32_t>::max()});
@@ -239,7 +247,7 @@ describe baselines("an owner's baselines", ${
 			expect(deluge::project::reset_offsets(set, baselines, OwnerId::song())).to_equal(true);
 			const deluge::project::DocAutoParam& lane = set.engine_params[0]->params[0];
 			expect(deluge::project::clip_value(0x5000, lane)).to_equal(int64_t{0x5000});
-			expect(deluge::project::node_value(0x5000, lane, lane.nodes[0])).to_equal(int64_t{0x9000});
+			expect(deluge::project::node_value(0x5000, lane, lane.nodes()[0])).to_equal(int64_t{0x9000});
 		});
 	});
 });

@@ -69,12 +69,12 @@ project::LaneView PublishedLane::view(project::LaneFrame frame) const {
 
 bool PublishedLane::equals(const project::DocAutoParam& lane) const {
 	if (clip_offset() != lane.clip_offset || absolute_nodes != lane.absolute_nodes
-	    || count != static_cast<uint32_t>(lane.nodes.size())) {
+	    || count != static_cast<uint32_t>(lane.nodes().size())) {
 		return false;
 	}
 	const project::RelativeParamNode* mine = nodesOf(this);
 	for (uint32_t i = 0; i < count; i++) {
-		if (mine[i] != lane.nodes[static_cast<int32_t>(i)]) {
+		if (mine[i] != lane.nodes()[static_cast<int32_t>(i)]) {
 			return false;
 		}
 	}
@@ -95,7 +95,7 @@ const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
 #if ALPHA_OR_BETA_VERSION
 	g_laneCopies++;
 #endif
-	const auto count = static_cast<uint32_t>(lane.nodes.size());
+	const auto count = static_cast<uint32_t>(lane.nodes().size());
 	void* memory = deluge::memory::alloc_sdram(laneBytes(count));
 	if (memory == nullptr) {
 		return nullptr;
@@ -107,7 +107,7 @@ const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
 	                                        .count = count,
 	                                        .absolute_nodes = lane.absolute_nodes};
 	if (count != 0) {
-		std::memcpy(static_cast<void*>(copy + 1), &*lane.nodes.begin(), count * sizeof(project::RelativeParamNode));
+		std::memcpy(static_cast<void*>(copy + 1), &*lane.nodes().begin(), count * sizeof(project::RelativeParamNode));
 	}
 	return copy;
 }

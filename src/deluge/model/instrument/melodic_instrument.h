@@ -123,10 +123,6 @@ public:
 	deluge::fast_map<int16_t, EarlyNoteInfo> earlyNotes{}; // note value, velocity, still_active
 	deluge::fast_map<int16_t, EarlyNoteInfo> notesAuditioned{};
 
-	ModelStackWithAutoParam* getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
-	                                                deluge::project::ParamTarget target, bool affectEntire,
-	                                                bool useMenuStack, bool forEdit) override;
-
 private:
 	void possiblyRefreshAutomationEditorGrid(int32_t ccNumber);
 	/// The clipless bend ranges the element read gave ("bendRange", "bendRangeMPE"), until the record takes them.

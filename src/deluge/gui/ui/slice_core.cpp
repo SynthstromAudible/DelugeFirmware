@@ -344,7 +344,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		// Reset osc volume, if it's not automated
 		if (const std::optional<deluge::bridge::LaneTarget> lane =
 		        deluge::gui::patchedLaneFor(target_, params::LOCAL_OSC_A_VOLUME + target_.sourceIndex);
-		    lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes.empty()) {
+		    lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes().empty()) {
 			setUpLane(*lane, 2147483647);
 		}
 

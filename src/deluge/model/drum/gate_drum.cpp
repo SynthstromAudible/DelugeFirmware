@@ -20,6 +20,7 @@
 #include "hid/display/display.h"
 #include "model/drum/non_audio_drum.h"
 #include "processing/engines/cv_engine.h"
+#include "project/lane_write_scope.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
 
@@ -89,6 +90,7 @@ void GateDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* pa
 }
 
 Error GateDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
 	char const* tagName;
 
 	while (*(tagName = reader.readNextTagOrAttributeName())) {

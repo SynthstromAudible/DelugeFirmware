@@ -28,7 +28,7 @@ class Song;
 struct RepeatArgs;
 
 namespace deluge::project {
-struct DocAutoParam;
+class DocAutoParam;
 }
 namespace deluge::bridge {
 struct LaneTarget;
