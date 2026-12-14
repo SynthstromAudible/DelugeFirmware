@@ -15,6 +15,8 @@
 #include "io/midi/midi_follow.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
+#include "model/clip/clip.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -53,6 +55,11 @@ constexpr uint8_t kNoNumber = 255;
 constexpr uint8_t kChannel = 3;
 constexpr uint8_t kNote = 60;
 constexpr uint8_t kCc = 20;
+/// MIDI follow's mute and solo CCs on a Track channel.
+constexpr uint8_t kMuteCc = 89;
+constexpr uint8_t kSoloCc = 90;
+/// A channel of its own for a Track follow channel.
+constexpr uint8_t kTrackChannel = 5;
 
 /// @brief A hosted device of its own, one port.
 struct RulesDevice final : deluge::ui::test::SpecDevice {
@@ -347,6 +354,62 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kLowerZone + kCcOffset, kCc);
 		cc(deviceA(), 2, kCc, 127);
 		expect(shift()).to_equal(false, "shift, by a CC on a member channel");
+	});
+
+	it("rule: whichever of follow channels A, B and C matches drives the clip", _ {
+		Followed followed{kCc};
+		const ::LearnedMIDI saved_b = midiEngine.midiFollowChannelType[1];
+		const ::LearnedMIDI saved_c = midiEngine.midiFollowChannelType[2];
+		midiEngine.midiFollowChannelType[0].channelOrZone = kChannel + 6;
+		for (const size_t which : {size_t{1}, size_t{2}}) {
+			midiEngine.midiFollowChannelType[1].clear();
+			midiEngine.midiFollowChannelType[2].clear();
+			midiEngine.midiFollowChannelType[which].cable = &din();
+			midiEngine.midiFollowChannelType[which].channelOrZone = kChannel;
+			followed.setLpf(0);
+			cc(din(), kChannel, kCc, 100);
+			expect(followed.lpfKnob()).to_equal(36, which == 1 ? "the LPF, B alone matching" : "the LPF, C alone matching");
+		}
+		midiEngine.midiFollowChannelType[1] = saved_b;
+		midiEngine.midiFollowChannelType[2] = saved_c;
+	});
+
+	it("rule: CC 89 and 90 on a Track channel mute and solo its clip and are swallowed at 0", _ {
+		Followed followed{kMuteCc};
+		const ::LearnedMIDI saved_track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		// Track 1 (the synth, the song's only track) on a channel of its own, A staying on kChannel; CC 89 follows the
+		// LPF, so a CC the track channel let through would move it
+		::LearnedMIDI& track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		track.clear();
+		track.cable = &din();
+		track.channelOrZone = kTrackChannel;
+		Clip& clip = *followed.synth.clip;
+		const bool was_active = clip.activeIfNoSolo;
+		followed.setLpf(10);
+		cc(din(), kTrackChannel, kMuteCc, 127);
+		expect(clip.activeIfNoSolo).to_equal(!was_active, "the clip after CC 89 at 127");
+		cc(din(), kTrackChannel, kMuteCc, 0);
+		expect(clip.activeIfNoSolo).to_equal(!was_active, "the clip after CC 89 at 0");
+		expect(followed.lpfKnob()).to_equal(10, "the LPF after CC 89 at 0");
+		cc(din(), kTrackChannel, kSoloCc, 127);
+		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 127");
+		cc(din(), kTrackChannel, kSoloCc, 0);
+		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 0");
+		clip.soloingInSessionMode = false;
+		clip.activeIfNoSolo = was_active;
+		midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes] = saved_track;
+	});
+
+	it("rule: a note-off on a command with no release passes through", _ {
+		Commands commands;
+		Differentiation differentiation{true};
+		Followed followed{kCc};
+		auto& synth = static_cast<MelodicInstrument&>(*followed.synth.instrument);
+		noteOn(din(), kChannel, kNote);
+		expect(synth.notesAuditioned.size()).to_equal(size_t{1}, "notes sounding after the note-on");
+		Commands::learn(GlobalMIDICommand::TAP, &din(), kChannel, kNote);
+		noteOff(din(), kChannel, kNote);
+		expect(synth.notesAuditioned.size()).to_equal(size_t{0}, "notes sounding after the note-off on TAP's note");
 	});
 
 	it("rule: with input differentiation off a command fires from any device; on, only from the one it was learned from", _ {
