@@ -7,6 +7,7 @@
 
 #include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_note_mode.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -157,6 +158,17 @@ public:
 
 	bool open_note_row_editor(project::ClipAddress clip) override {
 		return current_clip_at(clip) != nullptr && instrumentClipEnterNoteRowEditor();
+	}
+
+	void refresh_note_menu(bind::NoteMenuRefresh what) override {
+		if (deluge::gui::ui::activeNoteMode() == deluge::gui::ui::NoteModeKind::None) {
+			return;
+		}
+		switch (what) {
+		case bind::NoteMenuRefresh::ReadAgain:
+			deluge::gui::ui::noteModeReadValueAgain();
+			break;
+		}
 	}
 
 	bool double_length(project::ClipAddress clip) override {

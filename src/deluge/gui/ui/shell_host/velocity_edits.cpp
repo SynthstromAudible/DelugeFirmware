@@ -480,6 +480,12 @@ public:
 		}
 	}
 
+	[[nodiscard]] bool note_from(project::NoteRowAddress row, uint32_t pos) const override {
+		const std::optional<bridge::RowTarget> target = row_of(row);
+		return target
+		       && target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(pos))) != nullptr;
+	}
+
 	void release(uint8_t y, bool last) override {
 		// The probability editor's permanent popup goes with the press.
 		display->cancelPopup();

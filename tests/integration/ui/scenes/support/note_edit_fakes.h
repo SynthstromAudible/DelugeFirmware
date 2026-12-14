@@ -217,6 +217,10 @@ struct RecordingNoteHolds final : bind::NoteHolds {
 	void press_without_row(project::ClipAddress clip) override {
 		calls.push_back(std::format("press_without_row {}", clip.clip_id));
 	}
+	bool note_after = true; ///< what `note_from` answers
+	[[nodiscard]] bool note_from(project::NoteRowAddress /*row*/, uint32_t /*pos*/) const override {
+		return note_after;
+	}
 };
 
 /// @brief A recording `bind::AuditionVoices`: the sound and the screen are lines in `calls`; a hold and a selection
@@ -355,6 +359,9 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	bool open_note_editor(project::ClipAddress clip) override {
 		calls.push_back(std::format("open_note_editor {}", clip.clip_id));
 		return done;
+	}
+	void refresh_note_menu(bind::NoteMenuRefresh what) override {
+		calls.push_back(std::format("refresh_note_menu {}", std::to_underlying(what)));
 	}
 	bool open_note_row_editor(project::ClipAddress clip) override {
 		calls.push_back(std::format("open_note_row_editor {}", clip.clip_id));

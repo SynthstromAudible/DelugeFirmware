@@ -386,6 +386,11 @@ public:
 	}
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {
+		// The undo walk is the rig's, not an input: it undoes and redoes the song's steps as the legacy side's does
+		if (s.kind == diff::Step::Kind::Encoder && s.encoder == ne::kIdle && s.detents != 0) {
+			inner_.feed(s, case_ms);
+			return;
+		}
 		// A legacy UI the host opened over the clip (a pattern browser), or a root the scene left for (the keyboard),
 		// is the current UI: it takes the step
 		if (!scene_in_front()) {

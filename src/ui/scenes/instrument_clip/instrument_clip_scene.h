@@ -183,6 +183,8 @@ private:
 	void hold_square(uint8_t x, uint8_t y, const HeldRow& at, const bind::SquareHold& hold, uint32_t now_ms);
 	void edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end);
 	void edit_pad_release(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief A main pad under the menu's note editor (`note_editors.cpp`).
+	[[nodiscard]] shell::Result note_editor_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief X pressed or released: legacy's clip view arms, then the timeline's X mode.
 	void x_button(bool on, const shell::UiContext& ctx);
 	/// @brief X pressed with notes held: the nudge popup shown. @return Whether it acted.

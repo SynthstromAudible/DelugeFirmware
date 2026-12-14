@@ -186,6 +186,7 @@ add_library(deluge_ui_scenes STATIC
     # `instrument_clip/instrument_clip_scene.h`.
     instrument_clip/edit_pads.cpp
     instrument_clip/instrument_clip_scene.cpp
+    instrument_clip/note_editors.cpp
     instrument_clip/present.cpp
     instrument_clip/present_oled.cpp
     instrument_clip/rows.cpp

@@ -68,6 +68,9 @@ public:
 	virtual void set_default_velocity(project::ClipAddress clip, uint8_t velocity) = 0;
 	/// @brief An edit pad pressed on a kit's pad row with no row: no drum is selected.
 	virtual void press_without_row(project::ClipAddress clip) = 0;
+	/// @return Whether a note of @p row starts at or after @p pos ticks: a press released under the note editor is
+	///         remembered only then.
+	[[nodiscard]] virtual bool note_from(project::NoteRowAddress row, uint32_t pos) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

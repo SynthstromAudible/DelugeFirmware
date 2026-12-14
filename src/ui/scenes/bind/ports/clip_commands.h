@@ -17,6 +17,11 @@ namespace deluge::ui::scenes::bind {
 ///        `exit_scale_mode`, `change_root_note`, `change_device`, `shift_colour`).
 ///
 /// A clip that is not the current one is left alone. Each command that edits the song is one undo step.
+/// @brief What the open note or note-row editor's menu does after a gesture under it.
+enum class NoteMenuRefresh : uint8_t {
+	ReadAgain, ///< the focused item reads its value again: the selection it edits changed
+};
+
 class ClipCommands {
 public:
 	virtual ~ClipCommands() = default;
@@ -47,6 +52,8 @@ public:
 	/// @brief SELECT with one row auditioned: the note-row editor on it, or legacy's refusal popup.
 	/// @return Whether the editor opened.
 	virtual bool open_note_row_editor(project::ClipAddress clip) = 0;
+	/// @brief The open note or note-row editor's menu follows a gesture under it (@p what); nothing with neither open.
+	virtual void refresh_note_menu(NoteMenuRefresh what) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

@@ -29,11 +29,7 @@ namespace {
 
 /// @brief The cases the scene does not match yet, each with the port task that owes the match. An owed case must still
 ///        differ, so the task that makes it agree takes it off.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 1> kOwed{{
-    {"note_editor_walk",
-     "port task 9: a note released under the note editor is remembered, as "
-     "InstrumentClipView::handleNoteEditorEditPadAction remembers it, so the editor's turns edit it"},
-}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 0> kOwed{};
 
 /// @brief Expect @p report, a run of @p lc, empty; for an owed case, not empty. @p self is the example's.
 void expect_agrees(auto& self, const LedgerCase& lc, const std::string& report) {
