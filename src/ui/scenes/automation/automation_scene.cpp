@@ -1099,12 +1099,20 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 }
 
 Result AutomationScene::cross_screen(bool on, const UiContext& /*ctx*/) {
-	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap) {
-		// Wrap editing is the note editor's; the overview and the param editor refuse it.
-		return mode() != Mode::Note ? handled() : Result::unhandled();
-	}
 	if (on) {
 		cross_screen_alone_ = true;
+		return handled();
+	}
+	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap) {
+		// Wrap editing is the note editor's, a row longer than the clip counting; the overview and the param editor
+		// refuse it.
+		bind::ClipEdits* edits = ports_ != nullptr ? ports_->clip_edits : nullptr;
+		if (std::exchange(cross_screen_alone_, false) && mode() == Mode::Note && idle() && context_.clip
+		    && edits != nullptr) {
+			const std::optional<services::SelectedRow> selected = selected_row();
+			edits->toggle_wrap_editing(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+			return repainted();
+		}
 		return handled();
 	}
 	// A release with nothing else pressed since its press, and nothing held: the follow mode toggled.

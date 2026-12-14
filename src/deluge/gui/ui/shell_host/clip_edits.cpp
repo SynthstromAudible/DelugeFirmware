@@ -497,6 +497,23 @@ public:
 		view.setActiveModControllableTimelineCounter(ic);
 	}
 
+	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr) {
+			return;
+		}
+		if (ic->wrapEditing) {
+			ic->wrapEditing = false;
+			return;
+		}
+		ic->wrapEditLevel = currentSong->persistentView.xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+		const auto* address = row.has_value() ? std::get_if<project::NoteRowAddress>(&*row) : nullptr;
+		const std::optional<deluge::bridge::RowTarget> target =
+		    address != nullptr ? deluge::bridge::row_target(*currentSong, *address) : std::nullopt;
+		const auto level = static_cast<int32_t>(ic->wrapEditLevel);
+		ic->wrapEditing = level < ic->loopLength() || (target && level < deluge::bridge::loop_length_of(*target));
+	}
+
 	void set_on_automation(project::ClipAddress clip, bool on) override {
 		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
 			ic->onAutomationClipView = on;

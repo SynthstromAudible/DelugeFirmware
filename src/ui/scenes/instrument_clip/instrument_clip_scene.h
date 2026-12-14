@@ -403,6 +403,9 @@ private:
 	///        editors and every release included, is the fill mode's, which the global controls toggle.
 	/// @return Whether the press was the notes' or the row's.
 	bool sync_scaling_fill(bool on, const shell::UiContext& ctx);
+	/// @brief CROSS SCREEN's release with no other button pressed since its press and no mode held: wrap editing
+	///        toggled.
+	void cross_screen_button(bool on, const shell::UiContext& ctx);
 	/// @brief An audition let go while quantize runs: the host ends it once none is held.
 	void quantize_released(project::ClipAddress clip);
 	/// @brief The creator opened or closed, and the UI's legacy mode with it.

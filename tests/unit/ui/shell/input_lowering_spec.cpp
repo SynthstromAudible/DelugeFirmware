@@ -492,6 +492,19 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.was_short_press(ButtonId::Play, 1500)).to_be_false();
 	});
 
+	it("uses up CROSS_SCREEN's press when another button is pressed while it is held", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(1);
+		in.on_board_event(button_ev(6, 2, true), 1); // CrossScreen
+		expect(in.press_used_up(ButtonId::CrossScreen)).to_be_false();
+		in.on_board_event(button_ev(3, 0, true), 2); // AffectEntire
+		in.on_board_event(button_ev(3, 0, false), 3);
+		expect(in.press_used_up(ButtonId::CrossScreen)).to_be_true();
+		in.on_board_event(button_ev(6, 2, false), 4);
+		in.on_board_event(button_ev(6, 2, true), 5);
+		expect(in.press_used_up(ButtonId::CrossScreen)).to_be_false();
+	});
+
 	it("tracks press-used-up per button and clears it on the next press", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(1);

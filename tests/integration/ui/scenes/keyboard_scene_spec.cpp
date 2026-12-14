@@ -85,6 +85,7 @@ struct ViewEdits final : bind::ClipEdits {
 	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
 	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
 	void set_affect_entire(deluge::project::ClipAddress, bool) override {}
+	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
 	void set_on_automation(deluge::project::ClipAddress, bool on) override { log += on ? "automation;" : "clip;"; }
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}

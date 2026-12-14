@@ -395,6 +395,13 @@ bool InstrumentClipScene::sync_scaling_fill(bool on, const UiContext& ctx) {
 	return false;
 }
 
+void InstrumentClipScene::cross_screen_button(bool on, const UiContext& ctx) {
+	if (!on && !ctx.press_used_up(ButtonId::CrossScreen) && navigation_idle(ctx) && clip_.has_value()
+	    && ports_ != nullptr && ports_->clip_edits != nullptr) {
+		ports_->clip_edits->toggle_wrap_editing(*clip_, std::nullopt);
+	}
+}
+
 void InstrumentClipScene::quantize_released(project::ClipAddress clip) {
 	const services::NoteEditSession* s = session();
 	if (quantize_.running() && ports_ != nullptr && ports_->clip_commands != nullptr) {

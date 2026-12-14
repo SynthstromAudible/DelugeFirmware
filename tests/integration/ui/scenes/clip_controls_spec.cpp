@@ -87,6 +87,7 @@ struct RecordingEdits final : bind::ClipEdits {
 	void set_affect_entire(deluge::project::ClipAddress, bool on) override {
 		log.add(std::string{"affect_entire:"} + (on ? "1" : "0"));
 	}
+	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
 	void set_on_automation(deluge::project::ClipAddress, bool) override {}
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}

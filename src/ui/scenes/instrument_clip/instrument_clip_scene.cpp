@@ -180,6 +180,12 @@ shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, con
 		r.handled = true;
 		return r;
 	}
+	if (event.button == ButtonId::CrossScreen) {
+		cross_screen_button(event.on, ctx);
+		r.handled = true;
+		(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+		return r;
+	}
 	if (event.button == ButtonId::SyncScaling && sync_scaling_fill(event.on, ctx)) {
 		r.handled = true;
 		return r;

@@ -11,6 +11,7 @@
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 
@@ -102,6 +103,10 @@ public:
 	virtual bool add_kit_row(project::ClipAddress clip) = 0;
 	/// @brief Whether @p clip's knobs reach its whole kit rather than its selected drum.
 	virtual void set_affect_entire(project::ClipAddress clip, bool on) = 0;
+	/// @brief CROSS SCREEN's toggle of @p clip's wrap editing: off when on; otherwise on, at the clip navigation's
+	///        screen width, when @p clip spans more than one screen, or @p row (the automation note editor's row, an
+	///        existing one only) does.
+	virtual void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) = 0;
 	/// @brief Mark @p clip as shown on the keyboard (saved with the song: a reload opens it there).
 	virtual void set_on_keyboard(project::ClipAddress clip, bool on) = 0;
 	/// @brief Whether @p clip's own view is its automation view (CLIP on the keyboard toggles it).

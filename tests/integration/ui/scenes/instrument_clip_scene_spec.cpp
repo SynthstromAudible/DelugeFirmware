@@ -506,6 +506,23 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		expect(menu.clip_edits.calls).to_equal(std::vector<std::string>{});
 	});
 
+	it("toggles wrap editing on CROSS_SCREEN's release with no mode held", _ {
+		const auto toggles = [](const EditFixture& f) {
+			return std::ranges::count_if(
+			    f.clip_edits.calls, [](const std::string& c) { return c.starts_with("toggle_wrap_editing"); });
+		};
+		EditFixture idle;
+		expect(idle.button(ButtonId::CrossScreen, true, 1000)).to_equal(true);
+		expect(toggles(idle)).to_equal(std::ptrdiff_t{0});
+		expect(idle.button(ButtonId::CrossScreen, false, 1010)).to_equal(true);
+		expect(toggles(idle)).to_equal(std::ptrdiff_t{1});
+		EditFixture held;
+		held.hold_note(3, 1000);
+		(void)held.button(ButtonId::CrossScreen, true, 1010);
+		(void)held.button(ButtonId::CrossScreen, false, 1020);
+		expect(toggles(held)).to_equal(std::ptrdiff_t{0});
+	});
+
 	it("steps a held note's or an auditioned row's fill with SYNC_SCALING under the Fill setting", _ {
 		const auto fill_setting = [](bind::test::FakeDeviceSettings& device, deluge::project::SyncScalingAction action) {
 			device.values.insert_or_assign(

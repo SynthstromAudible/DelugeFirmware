@@ -458,6 +458,10 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
 		return done;
 	}
+	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {
+		calls.push_back(
+		    std::format("toggle_wrap_editing {}{}", clip.clip_id, row.has_value() ? " " + describe(*row) : ""));
+	}
 	void set_affect_entire(project::ClipAddress clip, bool on) override {
 		calls.push_back(std::format("set_affect_entire {} {}", clip.clip_id, on ? "on" : "off"));
 	}

@@ -150,8 +150,9 @@
 ///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` long-press, whose callback is
 ///     `getCurrentUI()->exitUI()` (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`) -- **not ported**. It is a
 ///     scene-exit gesture, so it belongs to whoever owns "hold BACK to leave", not here.
-///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` --
-///     **not ported**. Cross-screen mode is a clip-view fact.
+///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` -- ported to `InputLowering`,
+///     which uses up CROSS_SCREEN's press when another button is pressed; the scenes that toggle on its release read
+///     it.
 ///   * `selectButtonPressUsedUp = false` -- ported, and generalised: `InputLowering` clears the used-up bit for
 ///     **every** button on its own press (`InputLowering::on_button`), which subsumes both this and the `RECORD` arm of
 ///     `Buttons::buttonAction` (`buttons.cpp`): `recordButtonPressUsedUp = false`.

@@ -94,6 +94,11 @@ bool affect_entire_lit(const std::string& model) {
 	return model.find(" " + led) != std::string::npos || model.find("=" + led) != std::string::npos;
 }
 
+/// @brief Whether CROSS SCREEN's LED is lit, which the frame's model leaves out.
+bool cross_screen_lit() {
+	return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CROSS_SCREEN_EDIT)];
+}
+
 using am::nodes_of;
 
 /// @brief The nodes in @p after that @p before does not hold, as `pos/value` with `~` for a ramped one.
@@ -1650,6 +1655,24 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(off_interp).to_contain(std::string{" interp=0 "}, "interpolation toggled");
 		expect(on_lane).not_().to_contain(std::string{"@6,3"}, "the pad is an edit with the shortcuts disabled");
 		expect(on_interp).to_contain(std::string{" interp=1 "}, "interpolation left alone");
+	});
+
+	// CROSS_SCREEN alone in the note editor toggles the clip's wrap editing, at the screen's width, when the clip spans
+	// more than one screen, as `main`'s `handleCrossScreenButtonAction`; another press while it is held keeps it.
+	it("toggles wrap editing from the note editor on CROSS_SCREEN alone, as main does", _ {
+		RootRun run{K::SYNTH};
+		run.feed(note_editor(K::SYNTH));
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = clip->loopLength() / (2 * kDisplayWidth);
+		run.feed(Steps{}.tap(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_true("two screens: wrap on");
+		expect(cross_screen_lit()).to_be_true("its LED lit");
+		expect(clip->wrapEditLevel).to_equal(static_cast<uint32_t>(clip->loopLength() / 2));
+		run.feed(Steps{}.hold(ButtonId::CrossScreen).tap(ButtonId::AffectEntire).release(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_true("another press kept the toggle");
+		run.feed(Steps{}.tap(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_false("wrap off");
+		expect(cross_screen_lit()).to_be_false("its LED out");
 	});
 
 	// An empty arrangement row's audition press is the arranger's: once the track it makes has landed, the arranger
