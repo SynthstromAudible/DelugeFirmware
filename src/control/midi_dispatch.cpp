@@ -57,15 +57,23 @@ bool press(const Control& control, const Lookup& lookup, Receivers& receivers) {
 	return hit_any;
 }
 
+/// Who a release is claimed by: for a note-off only what lets go; for a CC at 0, any command it hits too.
+enum class Claim : uint8_t { LetGo, AnyCommand };
+
 /// Let go everything @p control hits, in the order the lookup finds it: every momentary command and every mapping.
-/// @return Whether a momentary command or a mapping took the release.
-bool release(const Control& control, const Lookup& lookup, Receivers& receivers) {
+/// @param claim What claims the release besides what lets go.
+/// @return Whether the release was claimed: a momentary command or a mapping took it, or, under Claim::AnyCommand, it
+///         hit any command.
+bool release(const Control& control, const Lookup& lookup, Receivers& receivers, Claim claim) {
 	bool claimed = false;
 	lookup.visit(control, [&](const Target& target) {
 		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target)) {
 			if (std::ranges::contains(kMomentary, command->command)) {
 				claimed = true;
 				receivers.command(command->command, Edge::Release, control);
+			}
+			else if (claim == Claim::AnyCommand) {
+				claimed = true;
 			}
 		}
 		else {
@@ -90,7 +98,7 @@ void note_on(const Arrival& arrival, const Lookup& lookup, Receivers& receivers)
 
 /// A note-off (or all notes off, numbered kAllNotes): what it lets go, then follow and the outputs.
 void note_off(const Arrival& arrival, int32_t number, const Lookup& lookup, Receivers& receivers) {
-	if (release(control_of(arrival, ControlKind::Note, number), lookup, receivers)) {
+	if (release(control_of(arrival, ControlKind::Note, number), lookup, receivers, Claim::LetGo)) {
 		return;
 	}
 	receivers.follow(arrival);
@@ -108,8 +116,8 @@ void control_change(const Arrival& arrival, const Lookup& lookup, Receivers& rec
 			return;
 		}
 		const Control control = control_of(arrival, ControlKind::Cc, arrival.message.data1);
-		const bool claimed =
-		    arrival.message.data2 > 0 ? press(control, lookup, receivers) : release(control, lookup, receivers);
+		const bool claimed = arrival.message.data2 > 0 ? press(control, lookup, receivers)
+		                                               : release(control, lookup, receivers, Claim::AnyCommand);
 		if (claimed) {
 			return;
 		}

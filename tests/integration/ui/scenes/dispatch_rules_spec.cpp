@@ -314,7 +314,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(static_cast<bool>(world.song->hasBeenTransposed)).to_equal(true, "transposed by the member's note-on");
 	});
 
-	it("rule: a CC at 0 is a release: a momentary command lets go, a command with no release lets the CC through", _ {
+	it("rule: a CC at 0 is claimed by any command it hits", _ {
 		Commands commands;
 		Differentiation differentiation{true};
 		Followed followed{kCc};
@@ -326,7 +326,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		Commands::learn(GlobalMIDICommand::TAP, &din(), kChannel + kCcOffset, kCc);
 		followed.setLpf(10);
 		cc(din(), kChannel, kCc, 0);
-		expect(followed.lpfKnob()).to_equal(-64, "the followed LPF after the tap CC at 0");
+		expect(followed.lpfKnob()).to_equal(10, "the followed LPF after the tap CC at 0");
 	});
 
 	it("rule: a CC that fires a command never reaches MIDI follow", _ {

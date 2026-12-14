@@ -131,9 +131,9 @@ describe midi_dispatch("the MIDI dispatcher", ${
 		    .to_equal(Calls{"learn", "command FILL release"});
 	});
 
-	it("a CC at 0 hitting TAP passes through", _ {
+	it("a CC at 0 hitting any command is claimed", _ {
 		expect(calls(plain(Message::control_change(kChannel, kCc, 0)), {{cc, command(GlobalCommand::TAP)}}))
-		    .to_equal(Calls{"learn", "follow", "song knobs", "outputs knobs"});
+		    .to_equal(Calls{"learn"});
 	});
 
 	it("a CC taken by learn reaches nothing else", _ {
