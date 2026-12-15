@@ -3022,10 +3022,13 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 	else {
 		notes.generateRepeats(oldLoopLength, newLoopLength);
+		// That drops any note at or past the old length, which the row never played, so the notes repeated may be
+		// fewer than the row had: only they are gone through below
+		numNotesBefore = notes.search(oldLoopLength, GREATER_OR_EQUAL);
 	}
 
 	// Ensure final note doesn't go on too long.
-	if ((newLoopLength % oldLoopLength) != 0) {
+	if ((newLoopLength % oldLoopLength) != 0 && notes.getNumElements() != 0) {
 		Note* lastNote = notes.getLast();
 		int32_t maxNoteLength = newLoopLength - lastNote->pos;
 		lastNote->length = std::min(lastNote->length, maxNoteLength);
