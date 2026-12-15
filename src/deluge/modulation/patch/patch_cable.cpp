@@ -87,8 +87,10 @@ bool PatchCable::isActive() {
 }
 
 void PatchCable::initAmount(int32_t value) {
-	param.nodes.empty();
-	param.currentValue = value;
+	param.releaseNodes();
+	clipValue = ClipParamValue{};
+	param.rebindClipValueAfterMove(&clipValue);
+	param.setCurrentValueBasicForSetup(value);
 }
 
 void PatchCable::makeUnusable() {

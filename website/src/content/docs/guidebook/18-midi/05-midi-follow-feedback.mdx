@@ -44,6 +44,8 @@ MIDI follow lets you set up an external controller once and have it play and con
 - `AUTOMATION FEEDBACK`: also send automated parameter values as they play, at a `LOW`, `MEDIUM` or `HIGH` rate, or `DISABLED`. Sending automation is hard work for the MIDI output, so choose a slower rate if you notice lag.
 - `FILTER RESPONSES`: ignore a CC that arrives within one second of sending feedback for it. Turn this on for apps such as Loopy Pro or Drambo that echo feedback back to the Deluge, which can cause lag or a feedback loop. Leave it off if you want to control the Deluge from the same device while it receives automation feedback.
 
+From <Badge text="c1.4" variant="tip" />, during playback, feedback follows the value playing of an automated parameter. Moving the controller then sets the clip's value so the curve plays the value you sent, and the rest of the curve moves with it. With [Track Link](/features/parameters_layers#track-link) on, CCs change every clip of the track, and feedback shows the track's value. See [MIDI Input and MIDI Follow](/features/parameters_layers#midi-input-and-midi-follow).
+
 `SETTINGS > ACTIONS > RESET SETTINGS > RESET MIDI FOLLOW` returns all MIDI follow settings to their defaults. In grid view, the selected clip pulses, which shows which clip MIDI follow is controlling.
 
 Ready-made controller templates for Loopy Pro, TouchOSC, Electra One and others are listed on the feature page. See [MIDI Follow Mode](/features/midi_follow_mode) for the details.

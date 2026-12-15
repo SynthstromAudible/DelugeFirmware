@@ -48,6 +48,7 @@ class TimelineCounter;
 class Clip;
 class GlobalEffectableForClip;
 class ModelStackWithThreeMainThings;
+class PatchingReservation;
 class ModelStackWithSoundFlags;
 class ModelStackWithModControllable;
 
@@ -271,7 +272,13 @@ public:
 	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
 	/// filter, tuning and cables a new kit row has. Uses the param manager in `modelStack`. You must update mod knob
 	/// levels after calling this
-	void applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
+	// Returns whether it applied: without memory, or with Track Link room in every clip, for the cables it changes, it
+	// changes nothing.
+	bool applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
+	// Whether the template fits, reserving the patching it rebuilds, e.g. for every drum of a kit before any changes:
+	// TOO_MANY_PATCH_CABLES without the cable slots its routes need, and INSUFFICIENT_RAM without the memory.
+	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
+	                   PatchingReservation& reservation) const;
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
@@ -293,7 +300,8 @@ public:
 	void modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) final;
 	bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) final;
 	static void writeParamsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation);
-	static void readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
+	// Returns whether the parameters included the arpeggiator rate, which old songs convert.
+	static bool readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
 	                               int32_t readAutomationUpToPos);
 	static bool readParamTagFromFile(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                                 int32_t readAutomationUpToPos);
@@ -324,14 +332,20 @@ public:
 		if (paramLPF.p == p) {
 			return paramLPF.currentValue;
 		}
-		return paramManager.getPatchedParamSet()->getValue(p);
+		return paramManager.getPatchedValueForRender(p);
+	}
+	[[nodiscard]] [[gnu::always_inline]] int32_t getSmoothedPatchedParamValue(int32_t p,
+	                                                                          const ParamRenderValues& values) const {
+		if (paramLPF.p == p) {
+			return paramLPF.currentValue;
+		}
+		return values.get(p);
 	}
 
 	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, ModelStackWithThreeMainThings const* modelStack,
 	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile() override;
-	ModelStackWithAutoParam* getParamFromMIDIKnob(MIDIKnob& knob, ModelStackWithThreeMainThings* modelStack) final;
 	virtual ArpeggiatorBase* getArp() = 0;
 	void possiblySetupDefaultExpressionPatching(ParamManager* paramManager);
 
