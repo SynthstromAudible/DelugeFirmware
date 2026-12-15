@@ -142,9 +142,9 @@ private:
 } // namespace
 
 // With the clip playing in reverse and the row one step shorter, so that it loops on its own, a note recorded from
-// the row's audition pad goes where the row was playing: in reverse it runs from where the pad was released to where
-// it was pressed, as recording placed the pressed note, inside the row. A few loops in, the row has drifted from the
-// clip, which it no longer goes by.
+// the row's audition pad goes where the row was playing: in reverse it ends where recording placed the pressed note,
+// which the row reaches first, and lasts as long as the pad was held, inside the row. A few loops in, the row has
+// drifted from the clip, which it no longer goes by.
 TEST(NoteRecordingTests, ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays) {
 	Instruments world;
 	KitClipView clip_view(world);
@@ -158,7 +158,6 @@ TEST(NoteRecordingTests, ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays
 	const int32_t row_length = world.row->loopLengthIfIndependent;
 
 	int32_t placed_at = -1;
-	int32_t released_at = 0;
 	{
 		Recording recording(world);
 		Recording::play(200);
@@ -167,7 +166,6 @@ TEST(NoteRecordingTests, ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays
 			placed_at = world.row->notes.getElement(0)->pos;
 		}
 		Recording::play(12);
-		released_at = clip_view.rowPos();
 		releaseAudition();
 	}
 	const int32_t num_notes = world.row->notes.getNumElements();
@@ -176,8 +174,8 @@ TEST(NoteRecordingTests, ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays
 	LONGS_EQUAL(90, row_length);
 	CHECK(placed_at >= 0);
 	LONGS_EQUAL(1, num_notes);
-	LONGS_EQUAL(released_at, note->pos);
-	LONGS_EQUAL(placed_at - released_at, note->length);
+	LONGS_EQUAL(placed_at + 1, note->pos + note->length);
+	LONGS_EQUAL(12, note->length);
 	CHECK(note->pos + note->length <= row_length);
 }
 
@@ -253,7 +251,6 @@ TEST(NoteRecordingTests, ANoteRecordedInReverseAheadOfOthersLeavesThemPlaying) {
 	world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
 	                                         SequenceDirection::REVERSE);
 	int32_t placed_at = -1;
-	int32_t released_at = 0;
 	int32_t num_later_notes = 0;
 	int32_t started = 0;
 	{
@@ -279,23 +276,24 @@ TEST(NoteRecordingTests, ANoteRecordedInReverseAheadOfOthersLeavesThemPlaying) {
 			}
 		}
 		Recording::play(6);
-		released_at = clip_view.rowPos();
 		releaseAudition();
 		// The rest of the loop, each note starting as the row marks it playing.
 		bool playing = world.row->sequenced;
 		for (int32_t pos = clip_view.rowPos(); pos > 0; pos = clip_view.rowPos()) {
 			Recording::play(1);
-			started += (world.row->sequenced && !playing) ? 1 : 0;
-			playing = world.row->sequenced;
-			if (clip_view.rowPos() > pos) {
+			// Not the next loop's notes, which start as the row gets back round to its end
+			if (clip_view.rowPos() == 0 || clip_view.rowPos() > pos) {
 				break;
 			}
+			started += (world.row->sequenced && !playing) ? 1 : 0;
+			playing = world.row->sequenced;
 		}
 	}
 	const Note* recorded = nullptr;
 	for (int32_t k = 0; k < world.row->notes.getNumElements(); ++k) {
-		if (world.row->notes.getElement(k)->pos == released_at) {
-			recorded = world.row->notes.getElement(k);
+		const Note* note = world.row->notes.getElement(k);
+		if (note->pos + note->length == placed_at + 1) {
+			recorded = note;
 		}
 	}
 
@@ -303,5 +301,349 @@ TEST(NoteRecordingTests, ANoteRecordedInReverseAheadOfOthersLeavesThemPlaying) {
 	LONGS_EQUAL(num_later_notes, started);
 	CHECK(placed_at >= 0);
 	CHECK(recorded != nullptr);
-	LONGS_EQUAL(placed_at - released_at, recorded->length);
+	LONGS_EQUAL(6, recorded->length);
+}
+
+namespace {
+// How long the note held across another is held.
+constexpr int32_t kHeldAcross = 30;
+
+struct HeldNote {
+	int32_t placed_at = -1;
+	int32_t num_notes = 0;
+	int32_t pos = -1;
+	int32_t length = 0;
+};
+
+// A note recorded on the first loop, then, on the next loop, one held across it, in the direction the clip plays.
+HeldNote holdANoteAcrossAnother(Instruments& world, KitClipView& clip_view, bool reversed) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	HeldNote held;
+	Recording recording(world);
+	Recording::play(24);
+	holdAudition();
+	Recording::play(6);
+	releaseAudition();
+	Recording::play(80);
+	const int32_t old_pos = world.row->notes.getElement(0)->pos;
+	holdAudition();
+	for (int32_t k = 0; k < world.row->notes.getNumElements(); ++k) {
+		if (world.row->notes.getElement(k)->pos != old_pos) {
+			held.placed_at = world.row->notes.getElement(k)->pos;
+		}
+	}
+	Recording::play(kHeldAcross);
+	releaseAudition();
+	held.num_notes = world.row->notes.getNumElements();
+	if (held.num_notes == 1) {
+		held.pos = world.row->notes.getElement(0)->pos;
+		held.length = world.row->notes.getElement(0)->length;
+	}
+	return held;
+}
+} // namespace
+
+// A note recorded on the next loop and held across a note recorded on the first, which the row doesn't play while its
+// audition pad is held, overwrites it: it runs from where it was placed to where it was released, and the other note
+// is gone, as what was heard.
+TEST(NoteRecordingTests, ANoteHeldAcrossAnotherWhileRecordingOverwritesIt) {
+	Instruments world;
+	KitClipView clip_view(world);
+	const HeldNote held = holdANoteAcrossAnother(world, clip_view, false);
+
+	CHECK(held.placed_at >= 0);
+	LONGS_EQUAL(1, held.num_notes);
+	LONGS_EQUAL(held.placed_at, held.pos);
+	LONGS_EQUAL(kHeldAcross, held.length);
+}
+
+// The same with the clip playing in reverse: the note runs from where it was released to where it was placed.
+TEST(NoteRecordingTests, ANoteHeldAcrossAnotherWhileRecordingInReverseOverwritesIt) {
+	Instruments world;
+	KitClipView clip_view(world);
+	const HeldNote held = holdANoteAcrossAnother(world, clip_view, true);
+
+	CHECK(held.placed_at >= 0);
+	LONGS_EQUAL(1, held.num_notes);
+	LONGS_EQUAL(held.placed_at + 1, held.pos + held.length);
+	LONGS_EQUAL(kHeldAcross, held.length);
+}
+
+namespace {
+// A row's notes, as where each is and how long.
+using Notes = std::vector<std::pair<int32_t, int32_t>>;
+Notes notesOf(NoteRow& row) {
+	Notes notes;
+	for (int32_t k = 0; k < row.notes.getNumElements(); ++k) {
+		const Note* note = row.notes.getElement(k);
+		notes.emplace_back(note->pos, note->length);
+	}
+	return notes;
+}
+
+Notes notesOf(const Instruments& world) {
+	return notesOf(*world.row);
+}
+
+struct Tap {
+	Notes before; // The row's notes as the tap's pad is pressed
+	Notes after;  // and once it's released
+};
+
+// Two notes recorded, then a tap pressed with the row at press_at and released hold ticks later, before the row
+// reaches the note on that quantizing placed after the press.
+Tap tapBeforeItsNoteOn(Instruments& world, KitClipView& clip_view, bool reversed, int32_t press_at, int32_t hold) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	Tap tap;
+	Recording recording(world);
+	for (int32_t gap : {24, 18}) {
+		Recording::play(gap);
+		holdAudition();
+		Recording::play(6);
+		releaseAudition();
+	}
+	for (int32_t ticks = 0; clip_view.rowPos() != press_at && ticks < 200; ++ticks) {
+		Recording::play(1);
+	}
+	tap.before = notesOf(world);
+	holdAudition();
+	Recording::play(hold);
+	releaseAudition();
+	tap.after = notesOf(world);
+	return tap;
+}
+
+// The tap leaves a note as long as it was held where it was quantized to, and every note there before as it was.
+void checkTheOtherNotesAreLeftAlone(const Tap& tap, int32_t hold) {
+	LONGS_EQUAL(2, tap.before.size());
+	LONGS_EQUAL(tap.before.size() + 1, tap.after.size());
+	for (const auto& note : tap.before) {
+		CHECK(std::ranges::find(tap.after, note) != tap.after.end());
+	}
+	for (const auto& note : tap.after) {
+		if (std::ranges::find(tap.before, note) == tap.before.end()) {
+			LONGS_EQUAL(hold, note.second);
+		}
+	}
+}
+} // namespace
+
+// A tap on the loop's last step, quantized to the next loop's start and released before the row gets there, keeps its
+// note, as long as the tap, and leaves the notes already recorded as they were: it wasn't held across them.
+TEST(NoteRecordingTests, ATapReleasedBeforeItsNoteOnLeavesTheOtherNotesAlone) {
+	Instruments world;
+	KitClipView clip_view(world);
+	checkTheOtherNotesAreLeftAlone(tapBeforeItsNoteOn(world, clip_view, false, 92, 2), 2);
+}
+
+// The same in reverse, with the tap as the loop comes round again, ahead of the notes already recorded.
+TEST(NoteRecordingTests, ATapReleasedBeforeItsNoteOnInReverseLeavesTheOtherNotesAlone) {
+	Instruments world;
+	KitClipView clip_view(world);
+	checkTheOtherNotesAreLeftAlone(tapBeforeItsNoteOn(world, clip_view, true, 91, 2), 2);
+}
+
+// Quantizing moves a recorded note's start to the nearest step, and its end as far, so it lasts as long as its pad was
+// held: pressed a little after a step or a little before one, and in reverse.
+TEST(NoteRecordingTests, ANoteMovedByQuantizingLastsAsLongAsItWasHeld) {
+	for (bool reversed : {false, true}) {
+		Instruments world;
+		KitClipView clip_view(world);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		if (reversed) {
+			world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+			                                         SequenceDirection::REVERSE);
+		}
+		Notes notes;
+		{
+			Recording recording(world);
+			// Two ticks after the step at 24 (reversed, 72), then two before the step at 48 (reversed, 48)
+			for (int32_t gap : {26, 14}) {
+				Recording::play(gap);
+				holdAudition();
+				Recording::play(7);
+				releaseAudition();
+			}
+		}
+		notes = notesOf(world);
+
+		LONGS_EQUAL(2, notes.size());
+		for (const auto& [pos, length] : notes) {
+			LONGS_EQUAL(7, length);
+			// Starting on a step: in reverse, a note starts at its end
+			LONGS_EQUAL(0, (reversed ? pos + length : pos) % 12);
+		}
+	}
+}
+
+namespace {
+// The row's notes after recording each {press at, hold} in turn, each pressed when the row next plays its position, in
+// a clip playing forward or in reverse.
+Notes recordInTurn(Instruments& world, KitClipView& clip_view, bool reversed,
+                   std::initializer_list<std::pair<int32_t, int32_t>> presses) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	Recording recording(world);
+	Recording::play(1);
+	for (auto [at, hold] : presses) {
+		for (int32_t ticks = 0; clip_view.rowPos() != at && ticks < 200; ++ticks) {
+			Recording::play(1);
+		}
+		holdAudition();
+		Recording::play(hold);
+		releaseAudition();
+	}
+	return notesOf(world);
+}
+} // namespace
+
+// A note recorded inside a long note, on the next loop, is kept, and the long note is cut where it starts, as what was
+// heard: before, the row refused the note on, so the tap left no note, and its release cut the long note instead.
+TEST(NoteRecordingTests, ANoteRecordedInsideAnotherCutsIt) {
+	Instruments world;
+	KitClipView clip_view(world);
+	// Pressed just before the steps at 0 and 12
+	const Notes notes = recordInTurn(world, clip_view, false, {{94, 40}, {10, 3}});
+
+	CHECK((notes == Notes{{0, 12}, {12, 3}}));
+}
+
+// The same in reverse, where the long note keeps the part played before the new note, from its end down to the new
+// note's.
+TEST(NoteRecordingTests, ANoteRecordedInsideAnotherInReverseCutsIt) {
+	Instruments world;
+	KitClipView clip_view(world);
+	// Pressed just before the steps at 84 and 72
+	const Notes notes = recordInTurn(world, clip_view, true, {{86, 40}, {74, 3}});
+
+	CHECK((notes == Notes{{69, 3}, {72, 12}}));
+}
+
+// A note recorded on the step where another starts, on the next loop, replaces it: before, the row refused the note
+// on, and its release lengthened another note instead.
+TEST(NoteRecordingTests, ANoteRecordedOnAnothersStepReplacesIt) {
+	for (bool reversed : {false, true}) {
+		Instruments world;
+		KitClipView clip_view(world);
+		// Pressed just before the step at 12, then at 84 in reverse, both times
+		const int32_t at = reversed ? 86 : 10;
+		const Notes notes = recordInTurn(world, clip_view, reversed, {{at, 4}, {at, 20}});
+
+		CHECK((notes == (reversed ? Notes{{64, 20}} : Notes{{12, 20}})));
+	}
+}
+
+// In reverse, a note recorded on the loop's first step, which goes at the row's last tick, inside a long note held
+// round the loop's end, cuts that note to the part played before it, which is at the loop's start: before, it was left
+// starting past the row's end.
+TEST(NoteRecordingTests, ANoteRecordedInReverseOnTheLoopsFirstStepCutsANoteRoundTheLoopsEnd) {
+	Instruments world;
+	KitClipView clip_view(world);
+	// Pressed just after the step at 12 and held round the loop's end, then just before the step at 0
+	const Notes notes = recordInTurn(world, clip_view, true, {{10, 20}, {5, 3}});
+
+	CHECK((notes == Notes{{0, 12}, {93, 3}}));
+}
+
+namespace {
+// Recording, as RECORD then PLAY start it, with a bar's count-in, in the clip given.
+class CountIn {
+public:
+	CountIn(Instruments& world, Clip* clip)
+	    : midi_clock_(playbackHandler.midiOutClockEnabled), count_in_bars_(playbackHandler.countInBars) {
+		for (int32_t i = 0; i < world.song->sessionClips.getNumElements(); ++i) {
+			Clip* other = world.song->sessionClips.getClipAtIndex(i);
+			other->activeIfNoSolo = other == clip;
+		}
+		playbackHandler.midiOutClockEnabled = false;
+		playbackHandler.countInBars = 1;
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playbackHandler.setupPlaybackUsingInternalClock();
+		CHECK(playbackHandler.ticksLeftInCountIn > 0);
+	}
+	~CountIn() {
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.endPlayback();
+		playbackHandler.midiOutClockEnabled = midi_clock_;
+		playbackHandler.countInBars = count_in_bars_;
+	}
+	CountIn(const CountIn&) = delete;
+	CountIn& operator=(const CountIn&) = delete;
+	CountIn(CountIn&&) = delete;
+	CountIn& operator=(CountIn&&) = delete;
+
+	// Plays on until the count-in has that many ticks left
+	static void playUntilTicksLeft(int32_t ticks) {
+		for (int32_t i = 0; playbackHandler.getTimeLeftInCountIn() > ticks * kSamplesPerTick && i < 2000; ++i) {
+			Recording::play(1);
+		}
+	}
+
+private:
+	bool midi_clock_;
+	uint8_t count_in_bars_;
+};
+
+void addNote(Instruments& world, InstrumentClip* clip, NoteRow* row, int32_t row_id, int32_t pos, int32_t length) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = world.stack(memory)->addTimelineCounter(clip)->addNoteRow(row_id, row);
+	CHECK(row->attemptNoteAdd(pos, length, 100, kNumProbabilityValues, Iterance{}, 0, stack, nullptr) != 0);
+}
+
+// A pad of the kit's row pressed ticks_left ticks before a bar's count-in ends and held for hold ticks: the row's
+// notes, with a note at 48 already in it if with_note.
+Notes kitPressedDuringTheCountIn(Instruments& world, bool reversed, bool with_note, int32_t ticks_left, int32_t hold) {
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	if (with_note) {
+		addNote(world, world.kit_clip, world.row, 0, 48, 6);
+	}
+	CountIn count_in(world, world.kit_clip);
+	CountIn::playUntilTicksLeft(ticks_left);
+	holdAudition();
+	Recording::play(hold);
+	releaseAudition();
+	Recording::play(1);
+	return notesOf(world);
+}
+} // namespace
+
+// The release of a pad whose press wasn't recorded leaves the row's notes alone: pressed during a count-in, before its
+// last 100 ms, or before recording began. Before, it ended the note before it, lengthening that across the loop.
+TEST(NoteRecordingTests, AReleaseWhosePressWasntRecordedLeavesTheNotesAlone) {
+	for (bool reversed : {false, true}) {
+		Instruments world;
+		CHECK((kitPressedDuringTheCountIn(world, reversed, true, 3, 6) == Notes{{48, 6}}));
+	}
+
+	Instruments world;
+	KitClipView clip_view(world);
+	addNote(world, world.kit_clip, world.row, 0, 48, 6);
+	{
+		Recording recording(world);
+		playbackHandler.recording = RecordingMode::OFF;
+		Recording::play(10);
+		holdAudition();
+		Recording::play(3);
+		playbackHandler.recording = RecordingMode::NORMAL;
+		Recording::play(3);
+		releaseAudition();
+		Recording::play(1);
+	}
+	CHECK((notesOf(world) == Notes{{48, 6}}));
 }
