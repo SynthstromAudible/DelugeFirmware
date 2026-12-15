@@ -54,6 +54,18 @@ struct Stage {
 	bool arrangement = false;
 };
 
+// The clip view's and the automation view's copied automation, kept to paste into any clip and outliving the world it
+// was copied in, which the leak check would count.
+void freeCopiedAutomation() {
+	for (CopiedParamAutomation* copied :
+	     {&instrumentClipView.copiedParamAutomation, &automationView.copiedParamAutomation}) {
+		if (copied->nodes != nullptr) {
+			delugeDealloc(copied->nodes);
+			*copied = {};
+		}
+	}
+}
+
 // Whether a view is in front: the root, with nothing opened over it, as the pads and buttons go to what's in front.
 [[nodiscard]] bool showing(const deluge::gui::UI& ui) {
 	return deluge::gui::getRootUI() == &ui && getCurrentUI() == &ui;
@@ -552,12 +564,7 @@ public:
 		stage_.playback.reset();
 		editor_.reset();
 		stage_.world.kit_clip->affectEntire = false;
-		// The clip view's copied automation is kept to paste into any clip, outliving the world it was copied in, which
-		// the leak check would count.
-		if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
-			delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);
-			instrumentClipView.copiedParamAutomation = {};
-		}
+		freeCopiedAutomation();
 	}
 	AutomationScenario(const AutomationScenario&) = delete;
 	AutomationScenario& operator=(const AutomationScenario&) = delete;
@@ -1072,10 +1079,7 @@ public:
 	~ArrangerScenario() override {
 		closeMenus();
 		stage_.playback.reset();
-		if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
-			delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);
-			instrumentClipView.copiedParamAutomation = {};
-		}
+		freeCopiedAutomation();
 		currentUIMode = UI_MODE_NONE;
 		view.setActiveModControllableTimelineCounter(nullptr);
 		firmware_host::showNoUI();

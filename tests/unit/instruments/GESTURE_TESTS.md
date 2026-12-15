@@ -208,13 +208,15 @@ upstream in (on this branch already).
 | 11 | E411, E410, or a crash: a gold knob turned after a clip is deleted mid-zoom. In the grid layout, a clip's pad tapped stays marked as held until the zoom into the clip ends, so SAVE pressed during the zoom (about 0.2 s) deletes the clip being entered, and the gold knobs still edit it, a use after free. The rows layout ends the press first | Every build in the tests; on the device, needs SAVE within the zoom | Fixed in #5471: `InstrumentInputTests.TheSaveButtonLeavesAClipTheGridIsEntering` (`gridTransitionToViewForClip()` ends the grid's presses before the zoom) |
 | 12 | Segfault: a pad pressed in an audio clip's view reads the current clip as an instrument clip (`SoundEditor::shouldEditKitAffectEntire()` reads `affectEntire` before checking for a kit) | None seen; reads near address 0 on the device | Fixed in #5464, with finding 8: `shouldEditKitAffectEntire()` reads `affectEntire` only for a kit |
 | 13 | Segfault: SELECT opening the song's menu in the song view or the arranger with no current clip. Deciding from AFFECT ENTIRE whether a kit's menu is the kit's or a drum's (finding 8's fix) asked the current clip | Reads near address 0 on the device | Fixed in #5464: `InstrumentInputTests.TheSongsMenuOpensInTheSongViewWithNoClipEntered` and `...InTheArrangerWithNoClipEntered` |
+| 14 | A CV clip's channel turned (SELECT in its clip view, or its pad held and turned in the song view's rows layout) when no other channel is free moves the clip to another CV track and leaves its arranger instances on the old one. `View::navigateThroughPresetsForInstrumentClip()` checked the channel it tried last for BOTH, not the clip's own | Every build: instances misplaced, no freeze seen | Fixed on branch `Fix-cv-channel-change-moving-a-clip` (not yet in a pull request): `OutputChannelTests.ACvClipInTheArrangementStaysOnItsTrackWhenNoChannelIsFree` and `...TurnedInTheSessionViewStaysOnItsTrackWhenNoChannelIsFree`. Not on this branch |
+| 15 | Division by zero: automation shifted (`shiftAuto`) in the arranger's automation view with an empty arrangement. `AutoParam::shiftHorizontally()` takes the shift modulo the arrangement's length, 0 | None; the device's divide returns instead of trapping | Open. Shrunk: `setup arranger 96 -1 -1 -1`, `record`, `toggleClipView`, `select 1`, `playOrStop`, `knob 0 5`, `shiftAuto 1` |
 
 CI's default seeds stop at 200: seed 240 is finding 1, seed 397 finding 4.
 
 ## Harness pitfalls
 
 - **One process, many seeds.** Sequences share the process, so anything a sequence leaves set (a device setting, the
-  clip view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
+  clip view's or the automation view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
   leak check at each test's end counts memory left allocated.
 - **Undo changes the view.** Read the root UI, never remember it.
 - **The firmware waits for input** in a few places (`yield()`), e.g. the grid for a new clip's type: a gesture makes
@@ -281,7 +283,8 @@ requests merges, rebase this branch onto `main`, dropping its commits.
    nodes out of order, so what plays can be wrong.
 2. **Finding 4.** A wrong value at the clip's start after shortening a clip whose automation was shifted.
 3. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
-4. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+4. **Finding 15.** The same kind of divide as finding 4, shifting automation in an empty arrangement.
+5. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -301,14 +304,18 @@ These fail fuzzer inputs without a device bug behind them:
 
 ### The last fuzzer run
 
-The last run (`GestureFuzzer` and `ModelStackFuzzer` with `-fork`, a day each) saved 77 inputs which fail on their
-own. Replayed with every fix above, they come down to findings 9 and 7 (fixed since), findings 1, 2, 4 and 6 (open),
-and the harness problems above. Nothing new has been fuzzed since the recording fixes and the scenarios added after
-that run.
+The last run (both fuzzers with `-fork`, two hours, on this branch after the recording fixes, from the previous run's
+corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
+
+- 578 were memory left by the automation view's copied automation, which the scenarios didn't free (a harness leak;
+  their destructors free it now).
+- 18 were finding 4 and one was finding 15.
+- One was finding 14.
+- Separately, two inputs failed only after other inputs in the same process, never on their own.
 
 ### Next
 
-- Run a search (`gestures.py search 1 50000`) and both fuzzers on this branch, from the last run's corpus.
+- Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer.
 - Fix the harness problems above, so that a fuzzer run's failures are all worth reading.
 - Add a recording scenario: a synth or kit clip with notes, playing forward, reversed or pingpong, with rows of their
   own length, and audition pads, MIDI input and the keyboard view pressed and held while recording, checked as
