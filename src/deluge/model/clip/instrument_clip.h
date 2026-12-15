@@ -280,4 +280,6 @@ private:
 	bool lastProbabilities[kNumProbabilityValues]{};
 	int32_t lastProbabiltyPos[kNumProbabilityValues]{};
 	bool currentlyRecordingLinearly;
+	// While an old song loads, whether this clip's arpeggiator rate is converted, for clips which clone its parameters.
+	bool arp_rate_converted_on_load_{false};
 };

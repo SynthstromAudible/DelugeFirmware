@@ -1,0 +1,223 @@
+---
+title: "Parameters: Layers"
+---
+
+import { Aside, Badge } from "@astrojs/starlight/components"
+
+<Badge text="c1.4 Feature" variant="tip" />
+
+This page explains how the Deluge keeps a parameter's value, such as a filter's frequency, a patch cable's strength or a MIDI CC, and what happens to it when you turn a knob, draw automation, save, reset or link a track.
+
+In short, each parameter now has three parts, stacked on top of each other:
+
+| Part            | What it is                                                                                                                                 | For a track's parameters                                                 | For the song's parameters                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **Track value** | The value the track's instrument was loaded or saved with, for example the value in its preset. [Track Link](#track-link) edits change it. | Kept by the track: a synth, kit, kit row, audio track or MIDI instrument | Kept by the song, from when it was loaded or created                                                     |
+| **Clip value**  | The clip's own value. It starts at the track value, and moves away from it when you turn a knob in that clip.                              | Kept by each clip, or each kit row in a kit clip                         | The song's own value, which the song menu shows and edits                                                |
+| **Automation**  | A curve drawn or recorded in the clip. It's stored as ups and downs from the clip value, not as fixed values.                              | Kept by each clip                                                        | The arrangement's automation, drawn or recorded in Arranger View, except tempo, which keeps fixed tempos |
+
+What you hear is the clip value, plus the automation wherever the clip has a curve. The song's parameters work the same way, with the song's value in place of the clip value: see [Song Parameters and Arranger View](#song-parameters-and-arranger-view).
+
+The clip remembers how far it is from the track value, and its curve remembers how far each step is from the clip value. So when a layer underneath changes, everything on top moves with it and keeps its shape.
+
+## Why This Changed
+
+Before this change, each parameter had just one value per clip. Automation playback wrote straight into that value, and nothing remembered where the value had come from. That caused several problems:
+
+| Before                                                                                                                        | Now                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Turning a knob on an automated parameter only overrode the curve until its next step. The curve couldn't be moved up or down. | Turning the knob moves the clip value, and the whole curve moves with it.                          |
+| Automation replaced the clip's value for good. The value from before the automation was lost.                                 | The clip value is kept underneath the curve. Automation never changes it.                          |
+| Deleting automation left the parameter wherever playback had last left it.                                                    | Deleting automation puts the parameter back to the clip value underneath.                          |
+| A saved song's values depended on where playback happened to be when you saved.                                               | Songs save the clip value and the curve, so the same song saves the same way wherever playback is. |
+| A preset saved during playback saved wherever the automation had got to.                                                      | Presets save the clip value under the automation, wherever playback is.                            |
+| There was no way to change a parameter in every clip of a track at once.                                                      | [Track Link](#track-link) edits the track value, which every clip of the track follows.            |
+| There was no way to get a clip back to the values its instrument was loaded with.                                             | [Reset Param Values](#reset-param-values) puts the clip values back to the track values.           |
+
+Songs made with earlier firmware load and play exactly as before. See [Saving a Song](#saving-a-song).
+
+## Adjusting a Clip's Value
+
+Turning a gold knob, or editing a parameter in a menu, changes the **clip value** of the clip you're in. With [Track Link](#track-link) on, it changes the track value instead.
+
+### Parameters Without Automation
+
+Nothing changes from before: the knob sets the value you hear.
+
+### Parameters With Automation
+
+- Turning a gold knob, outside of recording, moves the **clip value**, and the whole curve moves up or down with it. The curve keeps its shape, and the change stays when the curve reaches its next step.
+  - This works the same whether playback is running or stopped.
+  - Before this change, the knob only overrode the curve until its next step.
+- To change the shape of the curve, edit its steps in [Automation View](/features/automation_view), or record over it.
+- While recording automation, turning a knob still records into the clip's automation, as before.
+- Holding note pads and turning a gold knob still sets a parameter lock on those notes, as before.
+
+### What the Knob Indicators and Display Show
+
+Every control shows the same value for a parameter, the one a turn will start from:
+
+| Situation                                                                          | What's shown                           |
+| ---------------------------------------------------------------------------------- | -------------------------------------- |
+| Playback running, and the clip playing its automation                              | The value playing, following the curve |
+| Playback stopped, or the clip not playing (e.g. selected while another clip plays) | The clip value                         |
+| A pad selected or held in Automation View, or a note held in a clip view           | The automation's value at that step    |
+| Track Link on                                                                      | The track value                        |
+
+This covers the gold knob indicators, Automation View's display, pads and LEDs, and MIDI Follow's feedback. Parameter menus show the clip value, which is what they edit.
+
+### Deleting Automation
+
+Deleting a parameter's automation (for example holding :key[Shift] and pressing the gold knob, or from Automation View) puts the parameter back to the **clip value** under the curve.
+
+- Before this change, it stayed wherever playback had left it.
+- In a song saved with earlier firmware, the value under a curve wasn't saved. The value saved with the curve is used instead, which is wherever playback was when the song was saved.
+
+## Maintaining Automation Curves
+
+Because automation is stored as ups and downs from the clip value, its shape is kept:
+
+- **Moving the clip value** moves the whole curve, without changing any of its steps.
+- **Changing the track value**, with [Track Link](#track-link) or by [saving a preset](#saving-a-preset), moves the clip value and its curve with it.
+- **Going past a parameter's range**: a curve can be pushed above its maximum or below its minimum. You hear the parameter held at its limit, but the curve keeps its shape, and it comes back when you move it back into range.
+- **Copying and pasting** automation keeps its shape too, even where it goes past the range.
+- **Resetting** the clip value with [Reset Param Values](#reset-param-values) moves the curve with it rather than deleting it.
+- **Deleting time in Arranger View** keeps the song's automation on both sides playing as it did before the cut.
+- **Shortening a clip** past all but one of a curve's steps deletes the curve, and keeps the value it was playing as the clip value.
+
+<Aside>
+  The song's tempo automation is the exception. It holds fixed tempos, so
+  changing the tempo doesn't move it.
+</Aside>
+
+## Saving a Song
+
+A song saves, for every parameter:
+
+- the **track values**, with each track's instrument;
+- each clip's **clip value**;
+- each curve's steps, as ups and downs from the clip value.
+
+The value playing at the moment you save isn't saved, so saving during playback gives the same file as saving with playback stopped. When the song is loaded, a curve starts from its value at the start of the loop.
+
+<Aside type="caution">
+  Songs saved with this firmware need community firmware c1.4.0 or later.
+  Earlier firmware refuses to load them. Keep a copy of a song saved with your
+  earlier firmware if you might go back to it.
+</Aside>
+
+### Songs Saved With Earlier Firmware
+
+- They load and play the same as before.
+- They had no track values, so each track takes its track values from the instrument settings saved in the song, or from its first clip if there aren't any.
+- Once you save them again, they use the new format, and need c1.4.0 or later.
+
+### MIDI Input While a Song Is Being Saved
+
+The gold knobs, encoders and buttons already wait until a save is finished. Now a learned MIDI controller or MIDI Follow moved while the song is being written also waits: its change is made once the song is written, as if you had moved it then. So the file holds the song as it was when writing began.
+
+- Anything recording automation still records straight away, at the point it's played, as does MIDI played into a clip.
+- If more than about a thousand MIDI messages arrive during one save, the later ones are dropped, and an error is shown once the save is finished.
+
+## Saving a Preset
+
+Saving a synth, kit or MIDI preset, or a kit row as a synth preset, saves the **clip value** of each parameter of the clip (or kit row) you're in.
+
+- If a parameter has automation, the value **under** the automation is saved, not the value playing at that moment. So the preset is the same whether you save during playback or not.
+- Synth and kit preset files keep their existing format. MIDI presets also save the MIDI CCs' values. Presets don't save automation.
+
+### What Saving Changes in Your Song
+
+After a preset is saved, the values you saved become the **track values** of that track:
+
+| Clip                          | What happens                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| The clip you saved from       | Nothing changes. Its values are now the track values.                                                               |
+| Other clips of the same track | They keep how far they were from the old track values, and their automation, so they move with the new track values |
+
+For example, if clip A has the filter at 40 and clip B has it 10 higher, at 50, saving a preset from clip A with the filter at 30 moves clip B to 40.
+
+- Saving a kit row as a sound preset does the same for that kit row in the kit's other clips.
+- A patch cable or MIDI CC in the preset that another clip doesn't have is added to that clip, following the track value.
+- A patch cable that another clip has but the preset doesn't keeps only that clip's own difference from the track value, and is removed if that difference is zero.
+- If there isn't enough memory to update every clip, no track value changes. The preset file is still saved, and an error is shown.
+
+## Reset Param Values
+
+`Reset Param Values (RSET)` puts the clip values of the clip you're in back to the **track values**.
+
+It's in the Actions menu (`ACTIONS (ACT)`) of:
+
+- a sound, kit row, audio clip or MIDI clip: press :key[Select] to open the clip's menu, then `ACTIONS > RESET PARAM VALUES`;
+- a kit, with :key[AffectEntire] on;
+- the song: the song menu's `ACTIONS > RESET PARAM VALUES`.
+
+Confirm to reset, or press :key[Back] to leave everything as it was. :key[Undo] puts the values back.
+
+- It resets parameter values, MIDI CCs and patch cable strengths.
+  - Patch cables whose track value is zero are removed, unless they're automated.
+  - Patch cables in the track values that the clip doesn't have are added back.
+- Automation keeps its shape, and moves with the reset clip value. The song's tempo automation keeps its tempos.
+- Only the clip you're in, or the selected kit row, is reset. Other clips of the same track keep their values.
+- From the song's Actions menu, only the song's own parameters are reset, to the values they had when the song was loaded or created.
+- It resets values only. Samples, oscillator types and other settings stay as they are.
+- Expression (MPE pitch bend, pressure and Y) has no track value, so it's left as it is.
+
+## Track Link
+
+`Track Link (LINK)` makes a track's knobs and parameter menus edit **every clip of the track** at once. It's in the same Actions menus as [Reset Param Values](#reset-param-values) (not the song's), and it's off by default.
+
+With Track Link on:
+
+- Turning a gold knob or a learned MIDI controller, using MIDI Follow, or editing a parameter in a menu changes the **track value**, which every clip of the track follows.
+- A clip set differently from the others keeps its difference, and its automation keeps its shape, moving with the track value.
+- The knob indicators show the track value, even during playback, rather than following one clip's automation.
+- Recording automation, and editing automation steps in Automation View, still change only the clip you're in.
+- A patch cable added with Track Link on is added to every clip of the track. If any clip of the track has no free patch cable slot, it's added to none, and `Too many patch cables` is shown.
+- Linked edits can be undone like any other edit.
+
+Turning Track Link on or off doesn't change any values. It's saved with the track in the song, and kept if you change the track's instrument.
+
+## MIDI Input and MIDI Follow
+
+Different kinds of MIDI input change different parts of a parameter:
+
+| Input                                                                                   | Track Link off                     | Track Link on                      |
+| --------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------- |
+| [MIDI Follow](/features/midi_follow_mode), and controllers learned to a parameter       | The clip value, like a gold knob   | The track value, like a gold knob  |
+| Any of the above while recording automation                                             | Records into the clip's automation | Records into the clip's automation |
+| CCs played into a track on its MIDI input channel, MPE expression, and Performance View | A live value, see below            | A live value, see below            |
+
+A **live value** works as before:
+
+- on a parameter without automation, it sets the clip value, as a knob does;
+- on an automated parameter during playback, it overrides the curve until the curve's next step;
+- while recording, it records into the clip's automation.
+
+### MIDI Follow Feedback and Pickup
+
+- A controller following a parameter is sent the value every control shows (see [What the Knob Indicators and Display Show](#what-the-knob-indicators-and-display-show)). During playback, a ring or motorised fader follows the automation.
+- When you move the controller during playback, the clip value is set so that the curve plays the value you sent, and the rest of the curve moves with it, as with a gold knob.
+- With MIDI takeover set to pickup, the controller picks up from the value shown.
+
+## Song Parameters and Arranger View
+
+The song's own parameters (those in the song menu, and automated in Arranger View) work the same way:
+
+- The song keeps its own track values, taken when the song is loaded or created. They're what the song's [Reset Param Values](#reset-param-values) goes back to.
+- Song automation in Arranger View is stored as ups and downs from the song's value, except tempo automation, which holds fixed tempos.
+- When arrangement playback ends, each song parameter goes back to the song's value, including any change you made to it during playback.
+
+## Quick Reference: Which Part Each Control Changes
+
+| Control                                                               | Track Link off                             | Track Link on                              |
+| --------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| Gold knobs and parameter menus                                        | The clip value                             | The track value                            |
+| Gold knobs in Automation View, with no pad held or selected           | The clip value                             | The track value                            |
+| Learned MIDI controllers and MIDI Follow                              | The clip value                             | The track value                            |
+| Any control while recording automation                                | The clip's automation                      | The clip's automation                      |
+| A selected or held pad in Automation View                             | That step's automation                     | That step's automation                     |
+| A gold knob turned while holding note pads                            | A lock on those notes                      | A lock on those notes                      |
+| CCs on a track's MIDI input channel, MPE expression, Performance View | A live value                               | A live value                               |
+| Saving a preset                                                       | Sets the track values from the clip values | Sets the track values from the clip values |
+| Reset Param Values                                                    | Sets the clip values to the track values   | Sets the clip values to the track values   |

@@ -173,13 +173,15 @@ std::string gridMisrendered(const Lane& lane, const std::vector<int32_t>& cursor
 	return wrong;
 }
 
-// The value, or the two, which the display and the gold knobs' indicators show.
+// The value, or the two, which the display and the gold knobs' indicators show. With no pad shown, it's the value the
+// controls follow (ParamCollection::getValueForFollow()): the value playing while the clip plays its automation,
+// otherwise the clip value a turn edits.
 std::array<int32_t, 2> shownValues(const Lane& lane, const std::vector<int32_t>& shown) {
 	std::array<int32_t, 2> values{};
 	if (shown.empty()) {
-		values.fill(
-		    lane.param->paramCollection->paramValueToKnobPos(lane.param->autoParam->getCurrentValue(), lane.param)
-		    + kKnobPosOffset);
+		ParamCollection* collection = lane.param->paramCollection;
+		values.fill(collection->paramValueToKnobPos(collection->getValueForFollow(lane.param), lane.param)
+		            + kKnobPosOffset);
 	}
 	else if (shown.size() == 1) {
 		values.fill(knobPosAt(lane, stepMiddle(lane, shown[0])));
@@ -195,7 +197,7 @@ std::string indicatorsMisrendered(const Lane& lane, const std::array<int32_t, 2>
 	std::string wrong;
 	for (int32_t knob = 0; knob < 2; ++knob) {
 		const int32_t level = lane.kind == params::Kind::PATCH_CABLE
-		                          ? view.convertPatchCableKnobPosToIndicatorLevel(values.at(knob))
+		                          ? View::convertPatchCableKnobPosToIndicatorLevel(values.at(knob))
 		                          : values.at(knob);
 		if (indicator_leds::knobIndicatorLevels[knob] != level) {
 			wrong += "knob indicator " + std::to_string(knob) + " at "
