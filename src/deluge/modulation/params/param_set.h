@@ -108,7 +108,7 @@ public:
 	}
 	void cloneFrom(ParamCollection* otherParamSet, bool copyAutomation);
 	void copyOverridingFrom(ParamSet* otherParamSet);
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
+	void trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) final;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) final;

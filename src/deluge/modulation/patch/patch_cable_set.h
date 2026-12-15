@@ -149,7 +149,7 @@ public:
 	void appendParamCollection(ModelStackWithParamCollection* modelStack,
 	                           ModelStackWithParamCollection* otherModelStack, int32_t oldLength,
 	                           int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) override;
-	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
+	void trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
 	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,

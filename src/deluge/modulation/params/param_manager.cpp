@@ -608,12 +608,14 @@ void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWith
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 }
 
-void ParamManagerForTimeline::trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack,
-                                           Action* action, bool maySetupPatching) {
+void ParamManagerForTimeline::trimToLength(uint32_t newLength, int32_t oldLength,
+                                           ModelStackWithThreeMainThings* modelStack, Action* action,
+                                           bool maySetupPatching) {
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START
 
-	summary->paramCollection->trimToLength(newLength, modelStackWithParamCollection, action, maySetupPatching);
+	summary->paramCollection->trimToLength(newLength, oldLength, modelStackWithParamCollection, action,
+	                                       maySetupPatching);
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_END
 }

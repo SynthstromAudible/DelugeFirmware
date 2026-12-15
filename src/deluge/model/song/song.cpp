@@ -4986,7 +4986,7 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStack = setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-	paramManager.trimToLength(pos, modelStack, action, false);
+	paramManager.trimToLength(pos, modelStack->getLoopLength(), modelStack, action, false);
 
 	for (Output* thisOutput = firstOutput; thisOutput; thisOutput = thisOutput->next) {
 		int32_t i = thisOutput->clipInstances.search(pos, GREATER_OR_EQUAL);

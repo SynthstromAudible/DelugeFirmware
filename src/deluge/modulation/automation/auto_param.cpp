@@ -2046,7 +2046,8 @@ void AutoParam::deleteNodesBeyondPos(int32_t pos) {
 	}
 }
 
-void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack) {
+void AutoParam::trimToLength(uint32_t newLength, int32_t oldLength, Action* action,
+                             ModelStackWithAutoParam const* modelStack) {
 
 	// If no nodes, nothing to do
 	if (!nodes.getNumElements()) {
@@ -2067,7 +2068,10 @@ void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithA
 	                                             // branch, where we have a TimelineCounter here.
 	int64_t old_value_at0 = 0;
 	if (needNewNodeAt0) {
-		old_value_at0 = getOffsetAtPos(0, modelStack);
+		// Read in the length the automation played in: the clip may already have its new length, which the nodes still
+		// run past. Where that length isn't known (a backed-up ParamManager, given the new one), the shortest the nodes
+		// fit in.
+		old_value_at0 = AutoParamData::getOffsetAtPos(0, std::max<int32_t>(oldLength, lastNode->pos + 1));
 	}
 
 	int32_t newNumNodes = nodes.search(newLength, GREATER_OR_EQUAL);

@@ -2914,7 +2914,7 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Ac
 	bool playingReversedBefore = modelStack->isCurrentlyPlayingReversed();
 
 	if (newLength < modelStack->getLoopLength()) {
-		trimToLength(newLength, modelStack, actionToRecordTo);
+		trimToLength(newLength, modelStack->getLoopLength(), modelStack, actionToRecordTo);
 		oldPos = (uint32_t)oldPos % (uint32_t)newLength;
 	}
 
@@ -2936,12 +2936,12 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Ac
 }
 
 // Action may be NULL
-void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action) {
+void NoteRow::trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithNoteRow* modelStack, Action* action) {
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, action);
+		paramManager.trimToLength(newLength, oldLength, modelStackWithThreeMainThings, action);
 	}
 
 	trimNoteDataToNewClipLength(newLength, (InstrumentClip*)modelStack->getTimelineCounter(), action,
@@ -4664,7 +4664,7 @@ void NoteRow::trimParamManager(ModelStackWithNoteRow* modelStack) {
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 	int32_t effectiveLength = modelStackWithThreeMainThings->getLoopLength();
-	paramManager.trimToLength(effectiveLength, modelStackWithThreeMainThings, nullptr, false);
+	paramManager.trimToLength(effectiveLength, effectiveLength, modelStackWithThreeMainThings, nullptr, false);
 }
 
 uint32_t NoteRow::getLivePos(ModelStackWithNoteRow const* modelStack) {

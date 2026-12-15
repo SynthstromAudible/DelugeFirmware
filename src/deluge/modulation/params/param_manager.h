@@ -191,7 +191,8 @@ public:
 	                     bool shouldPingpong);
 	void appendParamManager(ModelStackWithThreeMainThings* modelStack, ModelStackWithThreeMainThings* otherModelStack,
 	                        int32_t oldLength, int32_t reverseThisRepeatWithLength, bool pingpongingGenerally);
-	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, Action* action,
+	// oldLength is the length the automation was laid out in, before the shortening.
+	void trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithThreeMainThings* modelStack, Action* action,
 	                  bool maySetupPatching = true);
 
 	void processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast, bool reversed,

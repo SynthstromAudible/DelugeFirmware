@@ -298,7 +298,7 @@ void InstrumentClip::lengthChanged(ModelStackWithTimelineCounter* modelStack, in
 			if (!thisNoteRow->loopLengthIfIndependent) {
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-				thisNoteRow->trimToLength(loopLength, modelStackWithNoteRow, action);
+				thisNoteRow->trimToLength(loopLength, oldLength, modelStackWithNoteRow, action);
 			}
 
 			// Or if it does have independent length, are we now the same length as it?
@@ -334,7 +334,7 @@ void InstrumentClip::repeatOrChopToExactLength(ModelStackWithTimelineCounter* mo
 			}
 
 			else {
-				thisNoteRow->trimToLength(newLength, modelStackWithNoteRow, nullptr);
+				thisNoteRow->trimToLength(newLength, oldLengthHere, modelStackWithNoteRow, nullptr);
 			}
 		}
 
@@ -2163,8 +2163,7 @@ void InstrumentClip::restoreBackedUpParamManagerMIDI(ModelStackWithModControllab
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addParamManager(&paramManager);
 
-	paramManager.trimToLength(loopLength, modelStackWithThreeMainThings, nullptr,
-	                          false); // oldLength actually has no consequence anyway
+	paramManager.trimToLength(loopLength, loopLength, modelStackWithThreeMainThings, nullptr, false);
 }
 
 // Can assume there always was an old Instrument to begin with.
@@ -2936,8 +2935,7 @@ doReadBendRange:
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, modControllable, this,
 					                                                   &paramManager);
 
-					paramManager.trimToLength(loopLength, modelStackWithThreeMainThings, nullptr,
-					                          false); // oldLength actually has no consequence anyway
+					paramManager.trimToLength(loopLength, loopLength, modelStackWithThreeMainThings, nullptr, false);
 				}
 
 				// If there wasn't one, that's because another Clip already took it. Clone it from that Clip.

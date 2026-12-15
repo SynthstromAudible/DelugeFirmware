@@ -148,8 +148,8 @@ void MIDIParamCollection::appendParamCollection(ModelStackWithParamCollection* m
 	ticksTilNextEvent = 0;
 }
 
-void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                                       bool maySetupPatching) {
+void MIDIParamCollection::trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack,
+                                       Action* action, bool maySetupPatching) {
 	for (int32_t i = 0; i < params.getNumElements(); i++) {
 		MIDIParam* midiParam = params.getElement(i);
 		AutoParam* param = &midiParam->param;
@@ -157,7 +157,7 @@ void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCo
 
 		bool was_automated = param->isAutomated();
 		int32_t old_value = param->getCurrentValue();
-		param->trimToLength(newLength, action, modelStackWithAutoParam);
+		param->trimToLength(newLength, oldLength, action, modelStackWithAutoParam);
 		if (was_automated && !param->isAutomated()) {
 			notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
 		}
