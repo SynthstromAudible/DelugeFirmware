@@ -217,3 +217,28 @@ TEST(NoteRecordingTests, ANoteRecordedInAReversedClipsLastColumnIsRepeatedByDoub
 	LONGS_EQUAL(recorded_at, world.row->notes.getElement(0)->pos);
 	LONGS_EQUAL(recorded_at + 90, world.row->notes.getElement(1)->pos);
 }
+
+// A note past its row's end, which the row never plays, as recording into a reversed clip used to leave: doubling the
+// clip drops it, as it drops any note past the row's end, and leaves the row with no notes, without reading the note
+// it dropped.
+TEST(NoteRecordingTests, DoublingDropsANotePastItsRowsEnd) {
+	Instruments world;
+	KitClipView clip_view(world);
+	holdAudition();
+	instrumentClipView.horizontalEncoderAction(-1);
+	releaseAudition();
+	const int32_t i = world.row->notes.insertAtKey(94);
+	CHECK(i >= 0);
+	Note* note = world.row->notes.getElement(i);
+	note->setLength(2);
+	note->setVelocity(64);
+	note->setLift(kDefaultLiftValue);
+	note->setProbability(kNumProbabilityValues);
+	note->setIterance(kDefaultIteranceValue);
+	note->setFill(FillMode::OFF);
+
+	doubleClip();
+
+	LONGS_EQUAL(180, world.row->loopLengthIfIndependent);
+	LONGS_EQUAL(0, world.row->notes.getNumElements());
+}
