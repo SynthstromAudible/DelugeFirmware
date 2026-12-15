@@ -30,6 +30,196 @@ import RecentMainChanges from "../../../components/RecentMainChanges.astro"
 
 <RecentMainChanges />
 
+## Unreleased (2.0)
+
+### Behaviour changes from 1.x
+
+#### <ins>Clip view</ins>
+
+- Scale changes that move notes can be undone and redone exactly, and a run of MIDI transposes is one undo step.
+- Undoing a note row's probability, iterance or fill change puts the row's default back along with its notes.
+- Undoing a held note's repeat turns works per square, so a turn on another held square no longer reverses this one.
+- MPE recorded into a held note after its first move is kept when the note moves again.
+- Adding a MIDI or gate drum to a kit row, and dragging a kit row, can be undone. 1.x wiped the undo history.
+- Opening the note row editor on a pitch with no notes, or just looking at it, no longer creates an empty row in the
+  saved song.
+- A held audition or held notes stay held in the clip view after a menu opened over it closes.
+- The pattern browser without scaling starts each pattern on an empty clip, and BACK restores the notes.
+- A newly loaded song starts with no note row selected. 1.x carried over the previous song's selected row, still
+  blinking.
+
+#### <ins>Automation</ins>
+
+- Mod FX rate is available in the automation view of the arranger and of audio clips.
+- On a DX7 sound, automation, gold knobs and MIDI follow reach the DX7's level, amp mod and pitch, and no longer
+  oscillator B, modulator or noise parameters.
+- A gold knob turned over an automated clip parameter edits the clip value in its own undo step.
+- One undo takes back both a write to a new modulation cable and the cable it created.
+- Looking at a patch cable's lane, or a MIDI clip's automation overview, no longer creates the cable or any CC lanes,
+  and default-valued CCs are not saved. A cable's lane shows zero until you edit it.
+- A loaded song opens the automation view on its clip context, not the previous song's arrangement context.
+- In the arrangement's automation view with follow mode on, the follow (cross-screen) LED stays lit after a sound menu
+  closes. 1.x turned it off although follow stayed on.
+- Holding RECORD in the arranger context of the automation view opens the record-arming view as in the arranger and ends
+  on release. 1.x left it stuck.
+- In the note editor, pressing past the end of a shortened row adds no note and leaves the default velocity unchanged.
+- In the velocity editor, a second press in the same column takes the midpoint of the two pads, fine-tuning with two
+  pads held in one column moves each column once per detent, and the relative scale rounds to the nearest value (a tie
+  rounds up).
+
+#### <ins>Arranger</ins>
+
+- Undoing a session-to-arranger recording restores the song automation the recording trimmed.
+- After stopping a followed arrangement playback, the view returns to the start only when it is near it, instead of
+  always jumping back.
+- Inserting or deleting time in the arranger no longer corrupts the remembered last-touched position, and a new instance
+  takes its clip from the track you touched even after tracks are added, deleted or moved above it.
+- SHIFT plus a quick tap on an arranger instance clones it and keeps the clone. 1.x could delete it or enter a clip on
+  release.
+- Converting a track to audio in the arranger keeps it in its place and under your finger. 1.x moved it to the first
+  place.
+- Turning the vertical encoder several detents with a track's audition held keeps the track under your finger.
+- Letting go of a track's audition pad while the preset browser is open ends the hold. 1.x left the pad lit and held.
+- Naming a track with its audition pad held turns off the track-type LED, so only BACK blinks.
+
+#### <ins>Session</ins>
+
+- Loading a file that is not a valid song shows FILE CORRUPTED and keeps the current song playing instead of discarding
+  it.
+- A MIDI next-song command that arrives during an input take or a slice shows "Next song after take" or "Next song after
+  slice" and loads the song once it lands.
+- Turning the preset of a clip or arranger row onto a kit or synth already in the song no longer freezes the Deluge. It
+  stays on the current preset.
+- Turning more than one detent with a session clip held moves the clip that many rows, shifting the rows in between, as
+  the same number of single turns would. 1.x swapped it with the clip that far away.
+- In the session and arranger rows, a clipped sample's columns show at full brightness and a silent sample's stay dark.
+- A pending overdub's row shows dim red as soon as it is armed.
+- Selecting a song macro slot shows its kind in the window at once.
+
+#### <ins>Keyboard</ins>
+
+- Notes played on the keyboard while the arrangement records are recorded into the clip's arrangement clone.
+- A keyboard note played just before a session launch starts linear recording is kept as its first note.
+- The keyboard lights no stale pads when you return to a layout left with a note held, and choosing a scale in the
+  scale-mode column lights the new scale's pads at once.
+
+#### <ins>Menus and browsers</ins>
+
+- Settings has a USB PORT row (Auto, Computer, Devices) that takes effect at once.
+- Actions menus have RESET PARAM VALUES and TRACK LINK items, and the song menu starts with an Actions submenu holding
+  them.
+- The delay type item offers Off, Digital and Analog, and pressing the feedback knob cycles through all three, saved
+  with the sound.
+- The community features list no longer has "Allow Insecure Develop Sysex Messages" or "Emulated Display", since the
+  features they set are gone.
+- On 64-row panels a parameter's full-screen value is drawn in clean large digits instead of garbled ones.
+- Patch cable depths show their exact value (50, not 49).
+- The first knob click on a modulation amount that does not exist yet now counts, so the amount reads one step higher
+  than on 1.x.
+- The envelope page is drawn on the EQ page's grid, so its shape and guide dots sit a few pixels differently from 1.x.
+- The sample repeat menu items show a title ("Samp1 repeat", "Samp2 repeat"). On 1.x it is empty.
+- While learning in a menu list, a received CC learns onto the highlighted row's item.
+- Holding an audition pad and pressing the sequence-direction shortcut in a menu opens the note row editor, and BACK
+  leaves it cleanly.
+- The PERFORM FX menu's editing mode item closes the menu and puts the performance view in that mode. Leaving lands on
+  the view.
+- The synth mode menu offers DX7 as a fourth choice, and oscillator 1's type list no longer lists it. The DX7 engine is
+  always available, and the DX7 community feature setting is gone.
+- A DX7 sound shows a DX7 page in oscillator 1's place, and oscillator 2's page and the oscillator mixer hide. In DX7
+  mode the FX page hides the noise level.
+- Turning the DX7 page's first column changes the synth mode, for example back to subtractive. A DX7 sound also shows
+  the synth mode menu, which is the way back out of DX7 mode.
+- The synth mode menu shows on every sound, including kit sample rows, and offers ring mod only where it applies.
+- Shift plus a horizontal turn on a DX7 parameter page no longer hangs when all operators are off, and the menu shortcut
+  pad that falls back to the DX7 parameter page follows the sound you are editing.
+- The song menu's MIDI LEARN opens no window when another mode keeps MIDI learn from arming. One SELECT closes the MIDI
+  LEARN and SONG MACROS windows opened from the song menu.
+- The song macros window shows the selected macro's kind with an arrow, like the audio source footer.
+- The DONE EXPORT STEMS window blinks BACK like every other context menu.
+- A new song's suggested name is one past the highest SONG number in its folder. 1.x continued the number of whatever
+  file sorted last.
+- With the keyboard toggled on in the sample browser, the letter keys on the pads light at full brightness. 1.x showed
+  them greyed out.
+- The sample browser dims the mute column while a sample previews, as intended. 1.x never actually showed it.
+- In the slicer's region mode, pressing a main pad does nothing instead of picking a hidden file in the browser
+  underneath. Leaving manual mode with BACK on a brand-new kit with no file no longer misbehaves.
+- A slice whose load fails shows the error and leaves the kit untouched instead of painting every point onto drum 1.
+- In the multisample range editor, the audition pad tint follows a range edge as you move it, and moving an edge clears
+  the highlight from an audition pad the range no longer covers.
+- A drum creator that cannot list the SAMPLES folder shows SD CARD ERROR instead of an unspecified error. A pattern file
+  that will not read shows its own error, and a favourite whose file is gone shows the error and closes the browser.
+- After loading a kit preset, the SECTION line appears under the kit name immediately.
+- Leaving the preset browser puts a clip back on the instrument it shared if the visit moved it. Switching the preset
+  browser to another type loads the first preset once, leaving no hidden extra instrument in the song.
+- A preset browser lists a song instrument beside its own card file once, never twice.
+- A preset turn piled up while loading moves by the whole pile, even across a 20-entry boundary.
+- The pattern browser always opens with its keys and favourites showing, not greyed by whichever browser listed last.
+  Leaving it with a sidebar pad undoes the preview, as BACK does.
+
+#### <ins>MIDI</ins>
+
+- SysEx is sent in order with notes and clocks, never cut short or lost to a full queue.
+- A note-off releases every held command it matches (Transpose, Fill, Shift), not just the first.
+- Global MIDI commands answer on their own channel or on the MPE zone it belongs to, for notes, CCs and program changes.
+  Section launches and clip mutes learned on an MPE zone, or on a channel that later joins one, keep working.
+- A CC at 0 that hits a command (Play, Tap, Undo) is claimed by it and no longer moves MIDI-followed params to minimum.
+- When a MIDI follow file names one CC for two params, the last one named owns it and the first loses it, feedback
+  included.
+- With inputs told apart by device, MIDI follow feedback goes only to the device its channel was learned from.
+- MIDI next-song loads the next song in its own folder, read from the card, whether or not a browser was opened.
+- The MIDI device definition browser opens on the track's linked file instead of the first file.
+- Choosing a new CC for a MIDI clip's gold knob (SELECT with the knob held) no longer sends a stray CC 4 message.
+- Unlearning a sound's MIDI knob from the menu leaves its pitch adjust at the preset value instead of zeroing it.
+- On a kit with a MIDI or gate row selected, the kit's arpeggiator and randomizer pages keep the values you edit instead
+  of reverting them at the next render.
+
+#### <ins>Audio clips</ins>
+
+- Opening the recorder while a recording is live is refused without losing your undo history. While a preset or sample
+  is still loading, recording a take is refused with "Loading" and the browser ignores the select encoder, so a take
+  can't land in a song being replaced.
+- An audio clip's attack setting keeps the value you choose. It no longer reads back as 25 on the next visit.
+- A clip line too wide for the display starts at the left edge and scrolls, instead of jumping from centred.
+- Shift+X length turns past the longest or shortest length do nothing on an audio clip instead of changing its speed.
+- After clearing an audio clip with X and BACK, the clip line shows SECTION 1 at once. Moving an audio clip to the next
+  output keeps the clip line instead of blanking it.
+- A waveform column shows the peak of every frame it covers, so a short transient is no longer missed, and quiet
+  passages that 1.x drew dark show up, since peaks keep 16-bit precision.
+- A waveform's vertical scale settles to the whole file's range and no longer changes as you scroll.
+- Zooming an audio clip draws every waveform column exactly from the sample's peaks instead of stretching the previous
+  columns, and a zoomed-out view of a long sample keeps its full-resolution bars when you re-enter the marker editor or
+  return to the file in the browser.
+- A full-scale waveform column draws as a full-height bar instead of wrapping into a one-pad bar at the bottom. A silent
+  or constant sample draws a flat line at the centre instead of collapsed or inverted bars.
+- A very short sample (under 241 frames) draws from the left edge after zooming out or reopening, and zooming with the
+  loop end or end marker pinned near the start keeps the first frames on screen. The audio clip view draws the column
+  that straddles the start of the waveform instead of leaving it blank.
+- A waveform the card was too busy to read fills in on its own a moment later in the marker editor and the slicer,
+  without another button press. A sample's waveform also fills in from ordinary use (playback, preview, recording), not
+  only from drawing it.
+
+#### <ins>Other</ins>
+
+- 7-segment Deluges are no longer supported. The firmware does not start on one.
+- Presets and kits saved before firmware 1.2 are no longer patched on load (resonance and default expression cables).
+  The on-card upgrader converts them instead.
+- A note's CV voltage reaches the output just before its gate switches, at the note's place in the audio, instead of up
+  to 10 ms early.
+- The minimum gate off time is 100 microseconds times the setting everywhere, including live note-ons.
+- The sound menu's master page shows TRAN where 1.x has the envelope template item, and the default synth envelope
+  differs.
+- In the performance view, after an undo a column lights the row its param returned to instead of its earlier press, and
+  a pad press that leaves the value unchanged makes no undo step.
+- Backing out of a performance editing mode shows the view's own pads at once.
+- A performance column emptied and saved stays empty when the layout is read back.
+
+#### <ins>Known limitations</ins>
+
+- Per-note parameter locks are not supported yet. A song saved with them on 1.x loads without its locks.
+- Menus nest at most eight levels deep. At the deepest level SELECT does nothing, where 1.x drops the oldest level.
+- In the automation view, a bipolar parameter stops at its centre but does not yet blink or hold there as it does in the
+  clip views.
+
 ## c1.3.0 Derbyshire <Badge text="Latest release" variant="note"  />
 
 ### Major Workflow / UI Changes from Official or Previous Community Releases
