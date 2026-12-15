@@ -272,7 +272,7 @@ describe keyboard_grid("ui::widgets::grid::keyboard", $ {
 	it("reports the held character in held_index, on the press tick and after it", _ {
 		// `held_index` is the level under `index`'s edge -- what a press-and-hold repeat re-reads every tick (main's
 		// `UI_MODE_HOLDING_BACKSPACE`, set in `QwertyUI::padAction` and repeated by `QwertyUI::timerCallback` in
-		// `qwerty_ui.cpp`).
+		// `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 		{
 			// The tick of the press: `GridFrame::pad` answers `held` from a mask that already
 			// includes the event being delivered, so both are set.

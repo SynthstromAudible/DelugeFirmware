@@ -21,7 +21,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -705,9 +704,6 @@ inline void run_timer(TimerName name) {
 			view.displayAutomation();
 		}
 		break;
-	case TimerName::SHORTCUT_BLINK:
-		padShortcutBlink.blink();
-		break;
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
@@ -720,10 +716,9 @@ inline void run_timer(TimerName name) {
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,        TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::SHORTCUT_BLINK,     TimerName::MOD_ENCODER_POPUP_FLUSH,
-                                       TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,
-                                       TimerName::MIDI_LEARN_FLASH};
+inline constexpr std::array kRigTimers{
+    TimerName::UI_SPECIFIC,        TimerName::DEFAULT_ROOT_NOTE, TimerName::MOD_ENCODER_POPUP_FLUSH,
+    TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,     TimerName::MIDI_LEARN_FLASH};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.

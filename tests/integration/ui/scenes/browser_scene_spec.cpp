@@ -491,7 +491,7 @@ describe browser_composition("scenes::browser::BrowserScene composition", $ {
 	});
 
 	it("draws the keyboard on the main pads only, greying the mute column, leaving the sidebar to the view beneath", _ {
-		// The keyboard is `QwertyUI::drawKeys`'s, main pads only (`gui/ui/qwerty_ui.cpp`), and
+		// The keyboard is `QwertyUI::drawKeys`'s, main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), and
 		// `SampleBrowser::getGreyoutColsAndRows` greys the mute column while it shows
 		// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
 		CleanBrowser clean;
@@ -1548,9 +1548,9 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		r.open_and_land(context_of(f), BrowserId::Sample);
 		expect(browser_scene().file_index()).to_equal(0);
 
-		// `QwertyUI::padAction`'s normal-key arm (`qwerty_ui.cpp`) appends the character and calls
-		// `Browser::predictExtendedText`, which searches the cached window
-		// and selects what it finds (`origin/main:src/deluge/gui/ui/browser/browser.cpp`).
+		// `QwertyUI::padAction`'s normal-key arm (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) appends the character
+		// and calls `Browser::predictExtendedText`, which searches the cached window and selects what it finds
+		// (`origin/main:src/deluge/gui/ui/browser/browser.cpp`).
 		r.type('S');
 		expect(browser_scene().file_index()).to_equal(3);
 		// The found entry's name REPLACES the typed text, and the cursor stays where the typing left
@@ -1559,13 +1559,13 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		expect(browser_scene().cursor()).to_equal(1);
 
 		// A second character that already matches the prediction just steps over it
-		// (`QwertyUI::padAction` in `qwerty_ui.cpp`), leaving the selection alone.
+		// (`QwertyUI::padAction` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), leaving the selection alone.
 		r.type('N');
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"SNARE"});
 		expect(browser_scene().cursor()).to_equal(2);
 		expect(browser_scene().file_index()).to_equal(3);
 
-		// Backspace shortens the search and re-runs it (`processBackspace`, `qwerty_ui.cpp`).
+		// Backspace shortens the search and re-runs it (`processBackspace`, `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 		r.backspace();
 		expect(browser_scene().cursor()).to_equal(1);
 		expect(browser_scene().file_index()).to_equal(3);
@@ -1814,7 +1814,7 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		// A character no entry starts with is refused: `predictExtendedText`'s `notFound` arm with
 		// `mayDefaultToBrandNewNameOnEntry` false puts the selected file's name back
 		// (`Browser::predictExtendedText` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`) and `padAction` undoes the
-		// cursor advance (`qwerty_ui.cpp`).
+		// cursor advance (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 		r.type('Q');
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{"KICKS"});
 		expect(browser_scene().file_index()).to_equal(2);
@@ -1823,8 +1823,9 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 
 	it("reverts the cursor when a search that runs off the folder's end finds nothing", _ {
 		// Legacy decrements `enteredTextEditPos` whenever `predictExtendedText()` answers false (`QwertyUI::padAction`
-		// in `qwerty_ui.cpp`), the run off the right-hand end included. Without that the cursor ends one column past
-		// legacy's, the prediction highlight starts a column late, and the next keystroke truncates at the wrong index.
+		// in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), the run off the right-hand end included. Without that the
+		// cursor ends one column past legacy's, the prediction highlight starts a column late, and the next keystroke
+		// truncates at the wrong index.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -1885,9 +1886,9 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		Rig r;
 		r.open_and_land(context_of(f), BrowserId::Sample);
-		// `QwertyUI::padAction` (`qwerty_ui.cpp`): "First character must be alphanumerical". The cursor is at 0 on
-		// arrival (`Browser::arrivedInNewFolder` in `origin/main:src/deluge/gui/ui/browser/browser.cpp`), so this is the
-		// first character.
+		// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): "First character must be
+		// alphanumerical". The cursor is at 0 on arrival (`Browser::arrivedInNewFolder` in
+		// `origin/main:src/deluge/gui/ui/browser/browser.cpp`), so this is the first character.
 		expect(browser_scene().cursor()).to_equal(0);
 		r.type('.');
 		expect(browser_scene().cursor()).to_equal(0);

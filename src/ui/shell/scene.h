@@ -335,7 +335,7 @@ enum class GridPadClaim : uint8_t {
 ///
 /// Legacy asks every UI two separate questions, `renderMainPads` and `renderSidebar`
 /// (`gui/ui/ui.h`), and an overlay routinely answers them differently: `QwertyUI::drawKeys`
-/// draws the main pads only (`gui/ui/qwerty_ui.cpp`), leaving the sidebar to the view
+/// draws the main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), leaving the sidebar to the view
 /// beneath. A host that shares the pads with another owner hands each region over on its own.
 enum class PadRegions : uint8_t {
 	None = 0,    ///< Every pad is left to what is beneath.

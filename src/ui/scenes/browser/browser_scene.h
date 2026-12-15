@@ -390,7 +390,7 @@ public:
 	///        `clearMainPadsWithoutSending` (main pads only) leaves.
 	bool is_grid_overlay() const override { return true; }
 	/// @brief `Main` while the keyboard or a waveform is drawn on the main pads, the sidebar being the view beneath's
-	///        (`QwertyUI::drawKeys`, `gui/ui/qwerty_ui.cpp`); `None` in the root state, where
+	///        (`QwertyUI::drawKeys`, `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`); `None` in the root state, where
 	///        `SampleBrowser::renderMainPads` answers false and the root view's pads show.
 	deluge::ui::shell::PadRegions pad_regions() const override {
 		return pads_ == BrowserPads::Root ? deluge::ui::shell::PadRegions::None : deluge::ui::shell::PadRegions::Main;
