@@ -448,29 +448,6 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     return dest
 
 
-def unique_scripts(named: list[Path]) -> list[Path]:
-    """Every script @named names, a directory standing for its `*.txt`, each once and in the order first named. A
-    repeat is reported as it is dropped; two different scripts with one name raise ValueError, since their legs would
-    share one name and one got/ directory."""
-    expanded: list[Path] = []
-    for s in named:
-        expanded += sorted(s.glob("*.txt")) if s.is_dir() else [s]
-    seen: dict[Path, Path] = {}
-    by_stem: dict[str, Path] = {}
-    out: list[Path] = []
-    for s in expanded:
-        key = s.resolve()
-        if key in seen:
-            print(f"UI-FLOWS-NOTE {s}: named twice, runs once", flush=True)
-            continue
-        if s.stem in by_stem:
-            raise ValueError(f"{by_stem[s.stem]} and {s} share the leg name {s.stem!r}")
-        seen[key] = s
-        by_stem[s.stem] = s
-        out.append(s)
-    return out
-
-
 def run(binary: Path, scripts: list[Path], out: Path, jobs: int, store: Path) -> int:
     """Every leg of @scripts on @binary: each leg's snapshots in @out/<leg>/, its translated script, log and card
     tree under @out/.work/, every leg's result in @out/results.json; the number of failed legs. @out's leg

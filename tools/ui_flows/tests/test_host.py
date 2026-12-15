@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from ui_flows.backends import host as xp
-from ui_flows.flow import midi_bytes
+from ui_flows.flow import midi_bytes, unique_scripts
 
 
 class TempTest(unittest.TestCase):
@@ -217,12 +217,12 @@ class RunTest(TempTest):
         s = self.flow("100 snapshot a\n")
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            self.assertEqual(xp.unique_scripts([s, s.parent]), [s])
+            self.assertEqual(unique_scripts([s, s.parent]), [s])
         self.assertTrue(
             printed.getvalue().startswith(f"UI-FLOWS-NOTE {s.parent / s.name}")
         )
         with self.assertRaisesRegex(ValueError, "share the leg name 'p99-x'"):
-            xp.unique_scripts([s, self.flow("100 snapshot a\n")])
+            unique_scripts([s, self.flow("100 snapshot a\n")])
 
     def test_a_run_past_its_kill_time_is_a_failed_leg(self):
         with mock.patch.object(xp, "kill_after_s", return_value=1):

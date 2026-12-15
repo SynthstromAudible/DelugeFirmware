@@ -2724,7 +2724,7 @@ template = "unittest"
 path = "tools"
 gates = "x86_parity turns a parity script into the host app's UI script, keys its card cache by the image's mtime, and lists every file two runs disagree on"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "ui_flows.tests.test_host", "ui_flows.tests.test_snapshot", "ui_flows.tests.test_compare"]
+run = ["python3", "-m", "unittest", "ui_flows.tests.test_host", "ui_flows.tests.test_snapshot", "ui_flows.tests.test_compare", "ui_flows.tests.test_cli"]
 
 [[harness]]
 name = "deluge-jlink"
