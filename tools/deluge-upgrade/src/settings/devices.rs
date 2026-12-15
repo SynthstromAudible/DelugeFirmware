@@ -162,8 +162,9 @@ impl Device {
     }
 }
 
-/// The device files `doc` gives: each configured device's label and body, labels told apart as the firmware does.
-pub(super) fn convert(doc: &Node, reference: &Reference) -> Vec<(String, Value)> {
+/// The device files `doc` gives: each configured device's body (a device left at its factory settings has none),
+/// in the order the file names them.
+pub(super) fn convert(doc: &Node, reference: &Reference) -> Vec<Value> {
     let mut devices: Vec<Device> = Vec::new();
     let Some(root) = doc.get("midiDevices") else {
         return Vec::new();
@@ -186,22 +187,13 @@ pub(super) fn convert(doc: &Node, reference: &Reference) -> Vec<(String, Value)>
             }
         }
     }
-    let mut files: Vec<(String, Value)> = Vec::new();
-    for device in &devices {
-        let body = device.body();
-        if body == device.factory {
-            continue;
-        }
-        let base = base_label(&device.reference);
-        let mut label = base.clone();
-        let mut suffix = 2;
-        while files.iter().any(|(taken, _)| *taken == label) {
-            label = format!("{base} ({suffix})");
-            suffix += 1;
-        }
-        files.push((label, body));
-    }
-    files
+    devices
+        .iter()
+        .map(Device::body)
+        .zip(devices.iter())
+        .filter(|(body, device)| *body != device.factory)
+        .map(|(body, _)| body)
+        .collect()
 }
 
 /// The device `reference` names, made from its factory settings at its first mention.
@@ -248,7 +240,7 @@ fn read_hosted(node: &Node, reference: &Reference, devices: &mut Vec<Device>) {
 const NOT_IN_FILE_NAMES: &str = "\"*/:<>?\\|";
 
 /// `deluge::project::device_label`'s base: a device's file name before any collision suffix.
-fn base_label(device: &Value) -> String {
+pub(super) fn base_label(device: &Value) -> String {
     match device.get("kind").and_then(Value::as_str) {
         Some("din") => "DIN".into(),
         Some("usbUpstream") => match device.get("port").and_then(Value::as_int) {

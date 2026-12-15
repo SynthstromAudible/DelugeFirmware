@@ -399,3 +399,141 @@ fn a_clean_document_names_its_kind_schema_and_the_upgrader() {
         Some(&json_of(r#"{"kitRootNote": 36}"#))
     );
 }
+
+/// Writes `text` at `path` under the card's SETTINGS/MIDI.
+fn put(card: &Card, path: &str, text: &str) {
+    let at = card.midi(path);
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(at, text).unwrap();
+}
+
+#[test]
+fn an_existing_device_file_keeps_its_stack_and_takes_the_xml_where_it_holds_defaults() {
+    let card = Card::new().with("devices/din.XML", "SETTINGS/MIDIDevices.XML");
+    // Learned since the new firmware booted: a stack, and relative on (the XML has it off); thru at its default
+    put(
+        &card,
+        "Devices/My DIN.json",
+        &clean::document(
+            "midiDevice",
+            10,
+            device(
+                r#"{"kind": "din"}"#,
+                &connection(true, true, false, true, 0),
+                NO_ZONES,
+            ),
+        )
+        .replace(r#""mappings": []"#, r#""mappings": ["Learned DIN"]"#),
+    );
+    card.convert();
+    assert_eq!(card.device_labels(), vec!["My DIN"]);
+    let mut expected = device(
+        r#"{"kind": "din"}"#,
+        &connection(true, false, true, true, 0),
+        NO_ZONES,
+    );
+    expected.set("mappings", json_of(r#"["Learned DIN"]"#));
+    assert_eq!(card.body("Devices/My DIN.json", "midiDevice"), expected);
+}
+
+#[test]
+fn a_new_device_file_takes_a_label_the_card_has_not() {
+    let card = Card::new().with("devices/hosted.XML", "SETTINGS/MIDIDevices.XML");
+    // Another device's file already holds the label the XML's LPK25 would take
+    put(
+        &card,
+        "Devices/LPK25.json",
+        &clean::document(
+            "midiDevice",
+            10,
+            device(
+                r#"{"kind": "usbDownstream", "name": "LPK25", "vendorId": "0x09e8", "productId": "0x0077", "port": null}"#,
+                &connection(false, true, false, false, 0),
+                NO_ZONES,
+            ),
+        ),
+    );
+    card.convert();
+    assert_eq!(
+        card.device_labels(),
+        vec!["LPK25", "LPK25 (2)", "SQ-1 port 1", "SQ-1 port 2"]
+    );
+}
+
+#[test]
+fn converted_goes_under_the_maps_already_in_the_default_stack() {
+    let card = Card::new().with("follow/custom_mappings.XML", "SETTINGS/MIDIFollow.XML");
+    let mut existing = Reference::bundled().follow_defaults().clone();
+    existing.set("mappings", json_of(r#"["Commands", "Learned"]"#));
+    put(
+        &card,
+        "Follow.json",
+        &clean::document("midiFollow", 10, existing),
+    );
+    card.convert();
+    assert_eq!(
+        card.body("Follow.json", "midiFollow").get("mappings"),
+        Some(&json_of(r#"["Converted", "Commands", "Learned"]"#))
+    );
+}
+
+#[test]
+fn follow_json_takes_the_xml_only_where_it_holds_defaults_and_keeps_both_flags() {
+    let card = Card::new().with("follow/channels.XML", "SETTINGS/MIDIFollow.XML");
+    let mut existing = Reference::bundled().follow_defaults().clone();
+    let mut channels = existing.get("channels").cloned().unwrap();
+    channels.set("b", json_of(r#"{"channel": 9, "device": null}"#));
+    existing.set("channels", channels);
+    existing.set("kitRootNote", Value::Int(40));
+    existing.set(
+        "feedback",
+        json_of(r#"{"channel": "none", "automation": "high", "filter": false}"#),
+    );
+    existing.set("flashImported", Value::Bool(true));
+    existing.set("legacyNoticeShown", Value::Bool(true));
+    put(
+        &card,
+        "Follow.json",
+        &clean::document("midiFollow", 10, existing),
+    );
+    card.convert();
+    let follow = card.body("Follow.json", "midiFollow");
+    let channels = follow.get("channels").unwrap();
+    assert_eq!(
+        channels.get("a"),
+        Some(&json_of(r#"{"channel": 1, "device": {"kind": "din"}}"#)),
+        "unset: the XML's"
+    );
+    assert_eq!(
+        channels.get("b"),
+        Some(&json_of(r#"{"channel": 9, "device": null}"#)),
+        "set since: kept"
+    );
+    assert_eq!(follow.get("kitRootNote"), Some(&Value::Int(40)));
+    assert_eq!(
+        follow.get("feedback"),
+        Some(&json_of(
+            r#"{"channel": "trackAndB", "automation": "high", "filter": true}"#
+        ))
+    );
+    assert_eq!(follow.get("displayParamPopup"), Some(&Value::Bool(true)));
+    assert_eq!(follow.get("flashImported"), Some(&Value::Bool(true)));
+    assert_eq!(follow.get("legacyNoticeShown"), Some(&Value::Bool(true)));
+}
+
+#[test]
+fn a_second_run_changes_nothing() {
+    let card = Card::new()
+        .with("devices/all.XML", "SETTINGS/MIDIDevices.XML")
+        .with("follow/custom_mappings.XML", "SETTINGS/MIDIFollow.XML");
+    let first = card.convert();
+    assert!(!first.is_empty());
+    let before: Vec<(PathBuf, Vec<u8>)> = first
+        .iter()
+        .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+        .collect();
+    assert_eq!(card.convert(), Vec::<PathBuf>::new(), "nothing written");
+    for (path, bytes) in before {
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
+}

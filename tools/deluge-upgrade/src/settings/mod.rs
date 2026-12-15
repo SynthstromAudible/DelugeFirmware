@@ -164,7 +164,26 @@ pub fn convert_settings(
     if let Some(path) = devices_xml {
         let doc = read_xml(&path)?;
         let devices_dir = child(&midi, "Devices").unwrap_or_else(|| midi.join("Devices"));
-        for (label, body) in devices::convert(&doc, reference) {
+        let mut existing = existing_devices(&devices_dir);
+        for body in devices::convert(&doc, reference) {
+            let device = body.get("device").cloned().unwrap_or(Value::Null);
+            let found = existing
+                .iter()
+                .position(|(_, held)| held.get("device").is_some_and(|d| same_device(d, &device)));
+            let (label, body) = match found {
+                Some(at) => {
+                    let (label, held) = &existing[at];
+                    let factory = reference
+                        .factory_device(&device)
+                        .unwrap_or_else(Value::object);
+                    (label.clone(), merge_device(held, &body, &factory))
+                }
+                None => {
+                    let label = free_label(&devices::base_label(&device), &existing);
+                    existing.push((label.clone(), body.clone()));
+                    (label, body)
+                }
+            };
             let text = clean::document("midiDevice", reference.device_schema, body);
             write(
                 &devices_dir.join(format!("{label}.json")),
@@ -185,8 +204,13 @@ pub fn convert_settings(
             &mut report,
         )?;
     }
-    let text = clean::document("midiFollow", reference.follow_schema, converted.follow);
-    write(&midi.join("Follow.json"), &text, &mut report)?;
+    let follow_path = child(&midi, "Follow.json").unwrap_or_else(|| midi.join("Follow.json"));
+    let follow = match read_body(&follow_path, "midiFollow") {
+        Some(held) => merge_follow(&held, &converted.follow, reference.follow_defaults()),
+        None => converted.follow,
+    };
+    let text = clean::document("midiFollow", reference.follow_schema, follow);
+    write(&follow_path, &text, &mut report)?;
     Ok(report)
 }
 
@@ -209,13 +233,168 @@ fn read_xml(path: &Path) -> Result<Node, UpgradeError> {
     Node::parse_xml(&String::from_utf8_lossy(&bytes))
 }
 
+/// Writes `text` at `path` unless the file holds it already, so a second run changes nothing.
 fn write(path: &Path, text: &str, report: &mut SettingsReport) -> Result<(), UpgradeError> {
+    if std::fs::read(path).is_ok_and(|held| held == text.as_bytes()) {
+        return Ok(());
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     std::fs::write(path, text)?;
     report.written.push(path.to_path_buf());
     Ok(())
+}
+
+/// The body of the settings document of `kind` at `path`; none when there is none or it does not read.
+fn read_body(path: &Path, kind: &str) -> Option<Value> {
+    let document = json::parse(&std::fs::read_to_string(path).ok()?).ok()?;
+    document.get(kind).cloned()
+}
+
+/// The card's device files: each one's label (its file name) and body, in name order.
+fn existing_devices(dir: &Path) -> Vec<(String, Value)> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(String, Value)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_str()?.to_string();
+            let label = name
+                .len()
+                .checked_sub(5)
+                .filter(|&at| name[at..].eq_ignore_ascii_case(".json"))
+                .map(|at| name[..at].to_string())?;
+            Some((label, read_body(&entry.path(), "midiDevice")?))
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
+/// `base`, or `base (2)`, `base (3)`... -- the first no file on the card holds (FAT names ignore case).
+fn free_label(base: &str, taken: &[(String, Value)]) -> String {
+    let is_taken = |label: &str| taken.iter().any(|(t, _)| t.eq_ignore_ascii_case(label));
+    let mut label = base.to_string();
+    let mut suffix = 2;
+    while is_taken(&label) {
+        label = format!("{base} ({suffix})");
+        suffix += 1;
+    }
+    label
+}
+
+/// Whether two device references name the same device (a USB id in either case).
+fn same_device(a: &Value, b: &Value) -> bool {
+    let id = |device: &Value, key: &str| {
+        device
+            .get(key)
+            .and_then(Value::as_str)
+            .map(|text| firmware_hex(Some(&Node::Text(text.to_string()))))
+    };
+    a.get("kind") == b.get("kind")
+        && a.get("port").unwrap_or(&Value::Null) == b.get("port").unwrap_or(&Value::Null)
+        && a.get("name") == b.get("name")
+        && id(a, "vendorId") == id(b, "vendorId")
+        && id(a, "productId") == id(b, "productId")
+}
+
+/// `held` with each connection and zone setting it holds at `factory`'s value taken from `converted`; its stack and
+/// every other setting kept.
+fn merge_device(held: &Value, converted: &Value, factory: &Value) -> Value {
+    let mut merged = held.clone();
+    for (record, fields) in [
+        (
+            vec!["connection"],
+            &[
+                "sendClock",
+                "receiveClock",
+                "thru",
+                "relative",
+                "velocityToLevel",
+            ][..],
+        ),
+        (vec!["zones", "in"], &["lowerMembers", "upperMembers"][..]),
+        (vec!["zones", "out"], &["lowerMembers", "upperMembers"][..]),
+    ] {
+        for field in fields {
+            let at = |v: &Value| {
+                record
+                    .iter()
+                    .try_fold(v, |v, key| v.get(key))
+                    .and_then(|r| r.get(field))
+                    .cloned()
+            };
+            let held_value = at(held);
+            if held_value.is_none() || held_value == at(factory) {
+                if let Some(value) = at(converted) {
+                    set_at(&mut merged, &record, field, value);
+                }
+            }
+        }
+    }
+    merged
+}
+
+/// Sets `field` of the record at `path` in `value`, making the records on the way.
+fn set_at(value: &mut Value, path: &[&str], field: &str, to: Value) {
+    match path.split_first() {
+        None => value.set(field, to),
+        Some((key, rest)) => {
+            if value.get(key).is_none() {
+                value.set(key, Value::object());
+            }
+            if let Some(inner) = value.get_mut(key) {
+                set_at(inner, rest, field, to);
+            }
+        }
+    }
+}
+
+/// `held` with each follow setting it holds at its default taken from `converted`; a follow channel it holds unset
+/// takes the converted one; `Converted` goes below the maps in its default stack; both flags kept.
+fn merge_follow(held: &Value, converted: &Value, defaults: &Value) -> Value {
+    let mut merged = held.clone();
+    let take = |merged: &mut Value, path: &[&str], field: &str| {
+        let at = |v: &Value| {
+            path.iter()
+                .try_fold(v, |v, key| v.get(key))
+                .and_then(|r| r.get(field))
+                .cloned()
+        };
+        let held_value = at(held);
+        if held_value.is_none() || held_value == at(defaults) {
+            if let Some(value) = at(converted) {
+                set_at(merged, path, field, value);
+            }
+        }
+    };
+    if let Some(Value::Object(channels)) = converted.get("channels") {
+        for (key, _) in channels {
+            take(&mut merged, &["channels"], key);
+        }
+    }
+    take(&mut merged, &[], "kitRootNote");
+    for field in ["channel", "automation", "filter"] {
+        take(&mut merged, &["feedback"], field);
+    }
+    take(&mut merged, &[], "displayParamPopup");
+    let converted_maps = converted
+        .get("mappings")
+        .map(Value::items)
+        .unwrap_or_default();
+    let mut stack = held
+        .get("mappings")
+        .map(|m| m.items().to_vec())
+        .unwrap_or_default();
+    for name in converted_maps.iter().rev() {
+        if !stack.contains(name) {
+            stack.insert(0, name.clone());
+        }
+    }
+    merged.set("mappings", Value::Array(stack));
+    merged
 }
 
 /// A tag's integer as the firmware's XML reader reads one: an optional `-` and the leading decimal digits, else 0.

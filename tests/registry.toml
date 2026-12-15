@@ -191,6 +191,24 @@ job = "storage"
 runtime_s = 20
 
 [[harness]]
+name = "midi-settings-roundtrip"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a card's old MIDI settings converted by deluge-upgrade must make the app do what next's XML readers made it do"
+areas = ["upgrader", "host-app", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/midi_settings_roundtrip_run.py"]
+builds = ["golden-vt-render"]
+requires = ["cargo"]
+baseline = ["tests/golden/midi/expected"]
+tier = "pr"
+job = "storage"
+runtime_s = 40
+
+[[harness]]
 name = "kit-rows-differential"
 path = "."
 level = "integration"

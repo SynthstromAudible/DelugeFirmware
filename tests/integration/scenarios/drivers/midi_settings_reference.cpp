@@ -22,6 +22,10 @@
 //       the factory follow map, each old follow-file tag's params, each device's factory settings, MIDI follow's
 //       default settings and the settings documents' schema revisions
 //
+//   midi_settings_reference roundtrip <SETTINGS/MIDI dir> <slots.json|-> <out.json>
+//       the folder's documents decoded by the firmware's codecs into the store as the loader assembles it, the command
+//       slots imported as flash holds them, the store applied, and what the app then does (midi_settings_snapshot.h)
+//
 // The expected behaviour of the old XML files (tests/golden/midi/expected/) was recorded by next's readers before
 // stage 3 deleted them, and is fixed from here on.
 //
@@ -33,15 +37,23 @@
 #include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
+#include "project/midi_command_codec.h"
 #include "project/midi_settings_codec.h"
+#include "project/midi_settings_projection.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
+#include "serialization/parse_json.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
@@ -55,6 +67,15 @@ using deluge::serialization::ScalarKind;
 using deluge::serialization::Value;
 
 constexpr int kUsage = 255;
+
+/// @p path's bytes; none when it cannot be read.
+std::optional<std::string> read_file(const std::filesystem::path& path) {
+	std::ifstream in{path, std::ios::binary};
+	if (!in) {
+		return std::nullopt;
+	}
+	return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
 
 bool write_file(const char* path, std::string_view bytes) {
 	std::ofstream out{path, std::ios::binary};
@@ -199,12 +220,135 @@ int reference_main(const char* out, Io io) {
 	return 0;
 }
 
+/// The settings document at @p path decoded by @p decode; none when absent or unreadable (noted on @p io).
+template <typename Decode>
+auto decode_file(const std::filesystem::path& path, Decode decode, Io io) {
+	using Loaded = decltype(decode(std::declval<const Value&>())->value);
+	const std::optional<std::string> text = read_file(path);
+	const std::optional<Value> document = text ? deluge::serialization::parseJson(*text) : std::nullopt;
+	if (!document) {
+		return std::optional<Loaded>{};
+	}
+	auto loaded = decode(*document);
+	if (!loaded) {
+		std::fprintf(io.err, "%s: does not decode\n", path.string().c_str());
+		return std::optional<Loaded>{};
+	}
+	return std::optional<Loaded>{std::move(loaded->value)};
+}
+
+/// The store a load of @p midi assembles: Follow.json, each Devices/ file (in name order) and each map a stack names.
+deluge::project::MidiSettings load_folder(const std::filesystem::path& midi, Io io) {
+	using namespace deluge::project;
+	MidiSettings store;
+	if (auto follow = decode_file(midi / "Follow.json", &decode_midi_follow, io)) {
+		store.follow = std::move(*follow);
+		store.follow_state = FileState::Loaded;
+	}
+	std::vector<std::filesystem::path> devices;
+	if (std::error_code error; std::filesystem::is_directory(midi / "Devices", error)) {
+		for (const auto& entry : std::filesystem::directory_iterator{midi / "Devices"}) {
+			if (entry.path().extension() == ".json") {
+				devices.push_back(entry.path());
+			}
+		}
+	}
+	std::ranges::sort(devices);
+	for (const std::filesystem::path& path : devices) {
+		if (auto device = decode_file(path, &decode_midi_device, io)) {
+			store.devices.push_back(
+			    DeviceFile{.label = path.stem().string(), .settings = std::move(*device), .state = FileState::Loaded});
+		}
+	}
+	std::vector<std::string> names;
+	const auto add = [&](const std::vector<std::string>& stack) {
+		for (const std::string& name : stack) {
+			if (std::ranges::find(names, name) == names.end()) {
+				names.push_back(name);
+			}
+		}
+	};
+	add(store.follow.mappings);
+	for (const DeviceFile& device : store.devices) {
+		add(device.settings.mappings);
+	}
+	for (const std::string& name : names) {
+		MappingsFile file{.name = name, .mappings = {}};
+		if (auto mappings = decode_file(midi / "Mappings" / (name + ".json"), &decode_midi_mappings, io)) {
+			file.mappings = std::move(*mappings);
+			file.state = FileState::Loaded;
+		}
+		store.library.push_back(std::move(file));
+	}
+	return store;
+}
+
+/// The command slots a slots file sets, as flash holds them: `[{"slot", "channelOrZone", "noteOrCc", "device"?,
+/// "anyPort"?}…]`; every other slot empty.
+std::optional<std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount>>
+read_slots(const std::string& text, Io io) {
+	std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount> slots{};
+	const std::optional<Value> list = deluge::serialization::parseJson(text);
+	if (!list || !list->isArray()) {
+		std::fprintf(io.err, "slots: not a JSON array\n");
+		return std::nullopt;
+	}
+	for (const Value& slot : list->items()) {
+		const auto number = [&](std::string_view key) {
+			const Value* v = slot.find(key);
+			return v != nullptr && v->isScalar() ? std::strtoll(v->str().c_str(), nullptr, 10) : 0LL;
+		};
+		const int64_t index = number("slot");
+		if (index < 0 || index >= static_cast<int64_t>(slots.size())) {
+			std::fprintf(io.err, "slots: slot %lld out of range\n", static_cast<long long>(index));
+			return std::nullopt;
+		}
+		deluge::project::LegacySlot& legacy = slots[index];
+		legacy.channel_or_zone = static_cast<uint8_t>(number("channelOrZone"));
+		legacy.note_or_cc = static_cast<uint8_t>(number("noteOrCc"));
+		if (const Value* device = slot.find("device"); device != nullptr) {
+			legacy.device = deluge::project::decode_device(*device);
+			auto* hosted = legacy.device ? std::get_if<deluge::project::MidiUsbDownstream>(&*legacy.device) : nullptr;
+			if (hosted != nullptr && number("anyPort") != 0) {
+				hosted->port.reset();
+			}
+		}
+	}
+	return slots;
+}
+
+int roundtrip_main(char** argv, Io io) {
+	deluge::project::MidiSettings store = load_folder(argv[0], io);
+	if (std::string_view{argv[1]} != "-") {
+		const std::optional<std::string> text = read_file(argv[1]);
+		const auto slots = text ? read_slots(*text, io) : std::nullopt;
+		if (!slots) {
+			std::fprintf(io.err, "cannot read the slots %s\n", argv[1]);
+			return kUsage;
+		}
+		if (!store.follow.flash_imported) {
+			deluge::project::import_flash(store, *slots, std::nullopt);
+		}
+	}
+	deluge::midi::settings::store() = std::move(store);
+	deluge::midi::settings::apply();
+	if (!write_file(argv[2], deluge::serialization::write_json(deluge::scenarios::midi_settings::snapshot()))) {
+		std::fprintf(io.err, "cannot write %s\n", argv[2]);
+		return kUsage;
+	}
+	return 0;
+}
+
 int midi_settings_reference_main(int argc, char** argv, Io io) {
 	const std::string_view mode = argc > 1 ? argv[1] : "";
 	if (mode == "reference" && argc == 3) {
 		return reference_main(argv[2], io);
 	}
-	std::fprintf(io.err, "usage: %s reference <out.json>\n", argv[0]);
+	if (mode == "roundtrip" && argc == 5) {
+		return roundtrip_main(argv + 2, io);
+	}
+	std::fprintf(io.err, "usage: %s reference <out.json> | roundtrip <SETTINGS/MIDI dir> <slots.json|-> <out.json>\n",
+	             argv[0]);
 	return kUsage;
 }
 
