@@ -82,7 +82,7 @@ void clearModFXMemory(EffectsOwner owner) {
 void chainWontRender(EffectsOwner owner) {
 	{
 		AudioExcludedSection section; // the render gives tapes back to the same arena
-		owner.core->delay().discardBuffers();
+		owner.core->delay().discard_buffers();
 		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
 	}
 	endStutter(nullptr);

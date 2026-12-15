@@ -63,7 +63,7 @@
 ///   - `RS-STREAM reads=<n>`: card reads while playing, which is the sample data streaming in.
 ///   - `RS-UNDERRUN wait=<n> unassign=<n>`: sample data playback needed and did not have.
 ///   - `RS-DELAY-OFF silenced=<n>`: blocks in which a delay that is OFF had feedback enough to sound and sound coming
-///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
+///     in (the delay arena's off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
 ///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
@@ -1808,7 +1808,7 @@ void report() {
 			g_report.fail("TAKE-PLAYED no take grew by a repeat with automation in it");
 		}
 	}
-	printf("RS-DELAY-OFF silenced=%u\n", deluge::effects::delay_off_silenced_blocks());
+	printf("RS-DELAY-OFF silenced=%u\n", deluge::model::delayArena().off_silenced_blocks());
 	printf("RS-DELAY-ARENA shortfalls=%u regions=%zu jobs=%u\n", deluge::model::delayArena().shortfalls(),
 	       deluge::model::delayArena().regions(), deluge::model::delayArenaMaintenanceRuns());
 	printf("RS-CAPTURE frames=%llu stereo=%d\n", static_cast<unsigned long long>(g_captured), g_stereo ? 1 : 0);

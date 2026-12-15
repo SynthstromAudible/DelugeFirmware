@@ -70,21 +70,18 @@ ModFxType activeModFXType(const EffectsBinding& binding, const players::ParamRea
 effects::Delay::State delayWorkingState(const players::ParamReads& reads, effects::Delay& delay,
                                         const effects::DelayState& settings, bool shouldLimitDelayFeedback,
                                         bool soundComingIn, ChainConversions& conversions) {
-	effects::Delay::State delayWorkingState;
-
-	delayWorkingState.delayFeedbackAmount =
+	// The params' final values are the delay's words: its feedback Q31, its rate Q24.
+	dsp::Q<31> feedback = dsp::Q<31>::from_raw(
 	    conversions.delay_feedback(reads.unpatched(unpatchedIndex(host::chains::param::kDelayFeedback)),
-	                               [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); });
+	                               [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); }));
 	if (shouldLimitDelayFeedback) {
-		delayWorkingState.delayFeedbackAmount = effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
+		feedback = effects::Delay::limited_feedback(feedback);
 	}
-	delayWorkingState.userDelayRate =
+	const dsp::Q<24> rate = dsp::Q<24>::from_raw(
 	    conversions.delay_rate(reads.unpatched(unpatchedIndex(host::chains::param::kDelayRate)),
-	                           [](int32_t word) { return effects::final_value(effects::Delay::kRate, word); });
-	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
-	delay.setupWorkingState(delayWorkingState, settings, timePerTickInverse, soundComingIn);
-
-	return delayWorkingState;
+	                           [](int32_t word) { return effects::final_value(effects::Delay::kRate, word); }));
+	const uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
+	return delay.begin_block(rate, feedback, settings, timePerTickInverse, soundComingIn);
 }
 
 dsp::Q<29> sidechainDepth(const players::ParamReads& reads) {

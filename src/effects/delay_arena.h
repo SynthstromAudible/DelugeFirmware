@@ -58,7 +58,7 @@ struct ArenaChange {
 /// @brief The memory the delays' tapes come from: regions of SDRAM the interaction tier lends, each its own heap,
 /// which the render takes tapes from and gives them back to without calling the general heap.
 ///
-/// While any owner is counted on (its delay type not OFF), the arena holds a margin: room for two tapes of the
+/// While any owner is counted on (its delay type not Off), the arena holds a margin: room for two tapes of the
 /// largest size, and for each owner on the reserve its slot holds (the tape its settings or its largest take need; a
 /// neutral-rate tape for an owner with no slot), packed largest first into the regions' free space; the two largest
 /// are confirmed by a trial. A take that leaves the margin short asks for maintenance; the job (or an owner's
@@ -154,6 +154,12 @@ public:
 	/// @brief How many takes found no room.
 	/// @return The shortfall count.
 	[[nodiscard]] uint32_t shortfalls() const { return shortfalls_.load(std::memory_order_relaxed); }
+	/// @brief [render] Counts a block in which an Off delay was asked to sound: feedback enough to start, with sound
+	/// coming in.
+	void count_off_silenced() { off_silenced_.fetch_add(1, std::memory_order_relaxed); }
+	/// @brief How many blocks an Off delay of this arena's owners was asked to sound.
+	/// @return The block count.
+	[[nodiscard]] uint32_t off_silenced_blocks() const { return off_silenced_.load(std::memory_order_relaxed); }
 
 private:
 	/// A lent region: its storage, the heap over it, and the tapes taken from it.
@@ -192,6 +198,7 @@ private:
 	std::vector<std::size_t> scratch_;
 	std::atomic<bool> margin_ok_{false}; ///< written by take (the render) and commit; read by prepare
 	std::atomic<uint32_t> shortfalls_{0};
+	std::atomic<uint32_t> off_silenced_{0}; ///< written by the render, read by the tests
 };
 
 } // namespace deluge::effects

@@ -84,10 +84,9 @@ void hand_over(effects::ChainCore& core) {
 /// @return The mod FX, EQ and delay inputs, the delay's working state set up on @p core's delay as an owner sets it
 /// up each block.
 effects::FxInputs fx_inputs(effects::ChainCore& core, dsp::Q<31> grain_send) {
-	effects::Delay::State delay{};
-	delay.delayFeedbackAmount = 0x30000000;
-	delay.userDelayRate = 16777216;
-	core.delay().setupWorkingState(delay, rig.settings.delay, kTickInverse, true);
+	// The neutral rate's Q24 word and a feedback word, as an owner's params give them.
+	const effects::Delay::State delay = core.delay().begin_block(
+	    dsp::Q<24>::from_raw(16777216), dsp::Q<31>::from_raw(0x30000000), rig.settings.delay, kTickInverse, true);
 	return {
 	    .settings = &rig.settings,
 	    .mod_fx_type = rig.settings.mod_fx.type,

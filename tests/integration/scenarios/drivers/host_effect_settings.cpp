@@ -479,7 +479,7 @@ void reserveLeg(Song& song, const std::vector<HostOwner>& owners) {
 		}
 		const deluge::effects::Delay& delay = runtime->core->delay();
 		const std::size_t want =
-		    delay.reserveFor(deluge::model::delayReserveFrames(song, *runtime->core, runtime->effects().delay, false));
+		    delay.reserve_for(deluge::model::delayReserveFrames(song, *runtime->core, runtime->effects().delay, false));
 		if (delay.reserve() != want) {
 			fail(owner, "delay reserve", Value::makeNumber(static_cast<int32_t>(want)),
 			     "the load left reserve " + std::to_string(delay.reserve()));

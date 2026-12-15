@@ -3,9 +3,9 @@
 #include <array>
 #include <cppspec.hpp>
 #include <cstdint>
-#include <limits>
 
 using namespace deluge::effects;
+using deluge::dsp::Q;
 #include "support/spec_main.h"
 
 namespace plugin = deluge::plugin;
@@ -49,23 +49,23 @@ constexpr std::array<Case, 20> kCases{{
 
 describe delay_sync("synced_delay_rate", ${
 	it("passes the rate through unsynced", _ {
-		expect(synced_delay_rate(1 << 24, DelayState{.sync_level = plugin::SyncLevel::None}, 0x40000000U))
-		    .to_equal(1 << 24);
+		expect(synced_delay_rate(Q<24>::from_raw(1 << 24), DelayState{.sync_level = plugin::SyncLevel::None}, 0x40000000U))
+		    .to_equal(Q<24>::from_raw(1 << 24));
 	});
 	it("scales the rate by the tick inverse at each level and type, clamped before the level's shift", _ {
 		for (const Case& c : kCases) {
 			const DelayState settings{.sync_type = c.type, .sync_level = c.level};
-			expect(synced_delay_rate(c.rate, settings, c.inverse)).to_equal(c.want);
+			expect(synced_delay_rate(Q<24>::from_raw(c.rate), settings, c.inverse)).to_equal(Q<24>::from_raw(c.want));
 		}
 	});
 });
 
 describe delay_feedback_limit("Delay::limited_feedback", ${
 	it("holds the feedback below unity", _ {
-		expect(Delay::limited_feedback(std::numeric_limits<int32_t>::max())).to_equal(int32_t{1006632960});
+		expect(Delay::limited_feedback(Q<31>::max())).to_equal(Q<31>::from_raw(1006632960));
 	});
 	it("passes a feedback under the limit through", _ {
-		expect(Delay::limited_feedback(5)).to_equal(int32_t{5});
+		expect(Delay::limited_feedback(Q<31>::from_raw(5))).to_equal(Q<31>::from_raw(5));
 		expect(Delay::limited_feedback(Delay::kFeedbackLimit)).to_equal(Delay::kFeedbackLimit);
 	});
 });

@@ -20,7 +20,8 @@
 #include "dsp/core/fixed_point.h"
 
 #include <algorithm>
-#include <atomic>
+#include <array>
+#include <optional>
 
 namespace deluge::effects {
 
@@ -31,34 +32,58 @@ namespace {
 /// Frames the rate must hold still before a tape is made at it: an eighth of a second at 44.1 kHz.
 constexpr uint32_t kSettleFrames = 44100 >> 3;
 
-/// Blocks in which an OFF delay had feedback enough to sound and sound coming in.
-std::atomic<uint32_t> g_offSilencedBlocks{0};
+/// The patching engine gives a feedback of 112 for a knob at its minimum, so 256 is the least that sounds.
+constexpr dsp::Q<31> kLeastSoundingFeedback = dsp::q<31>(0x1p-23); // the word 256
+
+/// One step of the abandon table: a feedback below @ref below leaves the delay sounding for @ref repeats wraps.
+struct AbandonStep {
+	dsp::Q<31> below;
+	uint8_t repeats;
+};
+
+/// @return The step for feedback words below @p below_word: the table is written in the feedback param's words.
+constexpr AbandonStep abandon_step(int32_t below_word, uint8_t repeats) {
+	return {.below = dsp::Q<31>::from_raw(below_word), .repeats = repeats};
+}
+
+/// The wraps a delay sounds for after its sound stops, by its feedback; from the last step's feedback up it never
+/// stops.
+constexpr std::array<AbandonStep, 13> kAbandonSteps{{
+    abandon_step(33554432, 1),
+    abandon_step(100663297, 2),
+    abandon_step(218103809, 3),
+    abandon_step(318767104, 4),
+    abandon_step(352321536, 5),
+    abandon_step(452984832, 6),
+    abandon_step(520093696, 9),
+    abandon_step(637534208, 12),
+    abandon_step(704643072, 13),
+    abandon_step(771751936, 18),
+    abandon_step(838860800, 24),
+    abandon_step(939524096, 40),
+    abandon_step(1040187392, 110),
+}};
 
 } // namespace
 
-int32_t synced_delay_rate(int32_t userDelayRate, const DelayState& settings, uint32_t timePerInternalTickInverse) {
-	const plugin::SyncLevel syncLevel = settings.sync_level;
-	if (syncLevel == plugin::SyncLevel::None) {
-		return userDelayRate;
+dsp::Q<24> synced_delay_rate(dsp::Q<24> rate, const DelayState& settings, uint32_t tick_inverse) {
+	const plugin::SyncLevel sync_level = settings.sync_level;
+	if (sync_level == plugin::SyncLevel::None) {
+		return rate;
 	}
 	// The Q24 rate times the tick inverse read as signed Q31, rounded: Q23, widened for the sync type's 3/2 or 2/3. The
 	// clamp and the level's shift are integer: a run-time shift.
-	int64_t rate = mul_r(dsp::Q<24>::from_raw(userDelayRate),
-	                     dsp::Q<31>::from_raw(static_cast<int32_t>(timePerInternalTickInverse)))
-	                   .raw();
+	int64_t synced = mul_r(rate, dsp::Q<31>::from_raw(static_cast<int32_t>(tick_inverse))).raw();
 	if (settings.sync_type == plugin::SyncType::Triplet) {
-		rate = rate * 3 / 2;
+		synced = synced * 3 / 2;
 	}
 	else if (settings.sync_type == plugin::SyncType::Dotted) {
-		rate = rate * 2 / 3;
+		synced = synced * 2 / 3;
 	}
 	// Limit to the biggest number we can store, after the sync type's scaling, so the shift below can't overflow.
-	const int32_t limit = 2147483647 >> (plugin::index_of(syncLevel) + 5);
-	return static_cast<int32_t>(std::min<int64_t>(rate, limit)) << (plugin::index_of(syncLevel) + 5);
-}
-
-uint32_t delay_off_silenced_blocks() {
-	return g_offSilencedBlocks.load(std::memory_order_relaxed);
+	const int32_t limit = 2147483647 >> (plugin::index_of(sync_level) + 5);
+	return dsp::Q<24>::from_raw(static_cast<int32_t>(std::min<int64_t>(synced, limit))
+	                            << (plugin::index_of(sync_level) + 5));
 }
 
 TapeShape tape_shape(uint32_t rate, bool include_extra_space) {
@@ -80,236 +105,198 @@ DelayTape make_tape(std::span<dsp::StereoSample> storage, TapeShape shape, uint3
 Delay::Delay(DelayArena& arena) : arena_{&arena} {
 }
 
-bool Delay::takeTape(DelayTape& tape, uint32_t rate, uint32_t failIfThisSize) {
+std::optional<DelayTape> Delay::take_tape(uint32_t rate, std::optional<std::size_t> refuse_size) {
 	const TapeShape shape = tape_shape(rate, true);
-	if (static_cast<uint32_t>(shape.size) == failIfThisSize) {
-		return false;
+	if (refuse_size == shape.size) {
+		return std::nullopt;
 	}
 	dsp::StereoSample* storage = arena_->take(shape.frames);
 	if (storage == nullptr) {
-		tape = {};
-		return false;
+		return std::nullopt;
 	}
-	tape = make_tape({storage, shape.frames}, shape, rate);
 	// A tape larger than the owner's reserve (a rate its cables or automation moved) raises the reserve for the next.
-	largestTaken_ = std::max(largestTaken_, shape.frames);
+	largest_taken_ = std::max(largest_taken_, shape.frames);
 	if (counted_) {
 		arena_->raise_reserve(slot_, shape.frames);
 	}
-	return true;
+	return make_tape({storage, shape.frames}, shape, rate);
 }
 
-void Delay::giveBack(DelayTape& tape) {
+void Delay::give_back(DelayTape& tape) {
 	if (tape.is_active()) {
 		arena_->give_back(tape.begin(), tape.size_including_extra());
 		tape = {};
 	}
 }
 
-void Delay::informWhetherActive(bool newActive, int32_t userDelayRate) {
-	const bool previouslyActive = isActive();
+void Delay::inform_whether_active(bool active, dsp::Q<24> rate) {
+	const bool previously_active = is_active();
+	const auto tape_rate = static_cast<uint32_t>(rate.raw());
 
-	if (previouslyActive != newActive) {
-		if (!newActive) {
-			discardBuffers();
+	if (previously_active != active) {
+		if (!active) {
+			discard_buffers();
 			return;
 		}
-		if (!takeTape(secondary_, userDelayRate, 0)) {
+		std::optional<DelayTape> tape = take_tape(tape_rate, std::nullopt);
+		if (!tape) {
 			return;
 		}
-		prepareToBeginWriting();
+		secondary_ = *tape;
+		prepare_to_begin_writing();
 		processor_.reset_high_pass();
 		return;
 	}
 
 	// Already active, with nothing written yet: a secondary sized for a rate that has since changed is replaced
 	// before writing starts.
-	if (previouslyActive && !primary_.is_active() && secondary_.is_active()
-	    && sizeLeftUntilBufferSwap_ == getAmountToWriteBeforeReadingBegins()) {
-		const auto [idealBufferSize, clamped] = DelayTape::ideal_size_for_rate(userDelayRate);
-		if (static_cast<std::size_t>(idealBufferSize) != secondary_.size()) {
-			giveBack(secondary_);
-			if (!takeTape(secondary_, userDelayRate, 0)) {
+	if (previously_active && !primary_.is_active() && secondary_.is_active()
+	    && size_left_until_buffer_swap_ == amount_to_write_before_reading_begins()) {
+		const auto [ideal_size, clamped] = DelayTape::ideal_size_for_rate(tape_rate);
+		if (static_cast<std::size_t>(ideal_size) != secondary_.size()) {
+			give_back(secondary_);
+			std::optional<DelayTape> tape = take_tape(tape_rate, std::nullopt);
+			if (!tape) {
 				return;
 			}
-			prepareToBeginWriting();
+			secondary_ = *tape;
+			prepare_to_begin_writing();
 			processor_.reset_high_pass();
 		}
 	}
 }
 
-void Delay::copySecondaryToPrimary() {
-	giveBack(primary_);
+void Delay::copy_secondary_to_primary() {
+	give_back(primary_);
 	primary_ = secondary_;
 	secondary_ = {};
 }
 
-void Delay::prepareToBeginWriting() {
-	sizeLeftUntilBufferSwap_ = getAmountToWriteBeforeReadingBegins();
+void Delay::prepare_to_begin_writing() {
+	size_left_until_buffer_swap_ = amount_to_write_before_reading_begins();
 }
 
-void Delay::setupWorkingState(State& workingState, const DelayState& settings, uint32_t timePerInternalTickInverse,
-                              bool anySoundComingIn) {
-	workingState.ping_pong = settings.ping_pong;
-	workingState.analog = settings.type == DelayType::Analog;
+Delay::State Delay::begin_block(dsp::Q<24> rate, dsp::Q<31> feedback, const DelayState& settings, uint32_t tick_inverse,
+                                bool sound_coming_in) {
+	State state{.rate = rate,
+	            .feedback = feedback,
+	            .ping_pong = settings.ping_pong,
+	            .analog = settings.type == DelayType::Analog};
 
-	// The patching engine gives a feedback of 112 for a knob at its minimum, so 256 is the least that sounds.
 	const bool off = settings.type == DelayType::Off;
-	if (off && workingState.delayFeedbackAmount >= 256 && anySoundComingIn) {
-		g_offSilencedBlocks.fetch_add(1, std::memory_order_relaxed);
+	const bool sounds = kLeastSoundingFeedback <= feedback;
+	if (off && sounds && sound_coming_in) {
+		arena_->count_off_silenced();
 	}
-	const bool mightDoDelay =
-	    !off && workingState.delayFeedbackAmount >= 256 && (anySoundComingIn || repeatsUntilAbandon_ != 0);
-
-	if (mightDoDelay) {
-		workingState.userDelayRate =
-		    synced_delay_rate(workingState.userDelayRate, settings, timePerInternalTickInverse);
+	// A delay that never abandons (std::nullopt) is still sounding.
+	const bool might_sound = !off && sounds && (sound_coming_in || repeats_until_abandon_ != uint8_t{0});
+	if (might_sound) {
+		state.rate = synced_delay_rate(rate, settings, tick_inverse);
 	}
 
-	informWhetherActive(mightDoDelay, workingState.userDelayRate);
-	workingState.doDelay = isActive(); // whether a tape was taken
+	inform_whether_active(might_sound, state.rate);
+	state.active = is_active(); // whether a tape was taken
 
-	if (workingState.doDelay) {
-		// When feedback has changed, or sound is coming in, reassess how long to leave the delay sounding for.
-		if (anySoundComingIn || workingState.delayFeedbackAmount != prevFeedback_) {
-			setTimeToAbandon(workingState);
-			prevFeedback_ = workingState.delayFeedbackAmount;
-		}
+	// When feedback has changed, or sound is coming in, reassess how long to leave the delay sounding for.
+	if (state.active && (sound_coming_in || feedback != prev_feedback_)) {
+		set_time_to_abandon(feedback);
+		prev_feedback_ = feedback;
 	}
+	return state;
 }
 
-void Delay::setTimeToAbandon(const State& workingState) {
-	const int32_t f = workingState.delayFeedbackAmount;
-	if (!workingState.doDelay) {
-		repeatsUntilAbandon_ = 0;
-	}
-	else if (f < 33554432) {
-		repeatsUntilAbandon_ = 1;
-	}
-	else if (f <= 100663296) {
-		repeatsUntilAbandon_ = 2;
-	}
-	else if (f <= 218103808) {
-		repeatsUntilAbandon_ = 3;
-	}
-	else if (f < 318767104) {
-		repeatsUntilAbandon_ = 4;
-	}
-	else if (f < 352321536) {
-		repeatsUntilAbandon_ = 5;
-	}
-	else if (f < 452984832) {
-		repeatsUntilAbandon_ = 6;
-	}
-	else if (f < 520093696) {
-		repeatsUntilAbandon_ = 9;
-	}
-	else if (f < 637534208) {
-		repeatsUntilAbandon_ = 12;
-	}
-	else if (f < 704643072) {
-		repeatsUntilAbandon_ = 13;
-	}
-	else if (f < 771751936) {
-		repeatsUntilAbandon_ = 18;
-	}
-	else if (f < 838860800) {
-		repeatsUntilAbandon_ = 24;
-	}
-	else if (f < 939524096) {
-		repeatsUntilAbandon_ = 40;
-	}
-	else if (f < 1040187392) {
-		repeatsUntilAbandon_ = 110;
-	}
-	else {
-		repeatsUntilAbandon_ = 255;
-	}
+void Delay::set_time_to_abandon(dsp::Q<31> feedback) {
+	const auto* const step =
+	    std::ranges::find_if(kAbandonSteps, [feedback](const AbandonStep& s) { return feedback < s.below; });
+	repeats_until_abandon_ = step == kAbandonSteps.end() ? std::nullopt : std::optional<uint8_t>{step->repeats};
 }
 
-void Delay::hasWrapped() {
-	if (repeatsUntilAbandon_ == 255) {
+void Delay::has_wrapped() {
+	if (!repeats_until_abandon_) {
 		return;
 	}
-	repeatsUntilAbandon_--;
-	if (repeatsUntilAbandon_ == 0) {
-		discardBuffers();
+	--*repeats_until_abandon_;
+	if (*repeats_until_abandon_ == 0) {
+		discard_buffers();
 	}
 }
 
-void Delay::discardBuffers() {
-	giveBack(primary_);
-	giveBack(secondary_);
-	prevFeedback_ = 0;
-	repeatsUntilAbandon_ = 0;
+void Delay::discard_buffers() {
+	give_back(primary_);
+	give_back(secondary_);
+	prev_feedback_ = {};
+	repeats_until_abandon_ = 0;
 }
 
-void Delay::initializeSecondaryBuffer(int32_t newNativeRate, bool makeNativeRatePreciseRelativeToOtherBuffer) {
-	if (!takeTape(secondary_, static_cast<uint32_t>(newNativeRate), static_cast<uint32_t>(primary_.size()))) {
+void Delay::initialize_secondary_buffer(uint32_t rate, bool relative) {
+	std::optional<DelayTape> tape = take_tape(rate, primary_.size());
+	if (!tape) {
 		return;
 	}
-	if (makeNativeRatePreciseRelativeToOtherBuffer) {
+	secondary_ = *tape;
+	if (relative) {
 		primary_.make_native_rate_precise_relative_to(secondary_);
 	}
 	else {
 		primary_.make_native_rate_precise();
 		secondary_.make_native_rate_precise();
 	}
-	sizeLeftUntilBufferSwap_ = static_cast<int32_t>(secondary_.size()) + 5;
+	size_left_until_buffer_swap_ = static_cast<int32_t>(secondary_.size()) + 5;
 }
 
-void Delay::process(std::span<dsp::StereoSample> buffer, const State& delayWorkingState, bool renderInStereo) {
-	if (!delayWorkingState.doDelay) {
+void Delay::process(std::span<dsp::StereoSample> buffer, const State& state, bool stereo) {
+	if (!state.active) {
 		return;
 	}
 
-	if (delayWorkingState.userDelayRate != userRateLastTime_) {
-		userRateLastTime_ = delayWorkingState.userDelayRate;
-		countCyclesWithoutChange_ = 0;
+	if (state.rate != user_rate_last_time_) {
+		user_rate_last_time_ = state.rate;
+		count_cycles_without_change_ = 0;
 	}
 	else {
-		countCyclesWithoutChange_ += buffer.size();
+		count_cycles_without_change_ += buffer.size();
 	}
+
+	// The tapes' and the kernel's rate: the raw Q24 word.
+	const int32_t rate_word = state.rate.raw();
+	const auto rate = static_cast<uint32_t>(rate_word);
 
 	// With one tape reading and writing, a second may be started at a new size.
 	if (!secondary_.is_active()) {
-		const auto rate = static_cast<uint32_t>(delayWorkingState.userDelayRate);
 		if (primary_.resampling() || rate != primary_.native_rate()) {
 			// The rate has settled for a split second: a tape native to it.
-			if (countCyclesWithoutChange_ >= kSettleFrames) {
-				initializeSecondaryBuffer(delayWorkingState.userDelayRate, true);
+			if (count_cycles_without_change_ >= kSettleFrames) {
+				initialize_secondary_buffer(rate, true);
 			}
 			// At double the native rate or more the tape is needlessly large: a smaller one at the new rate.
 			else if (rate >= (primary_.native_rate() << 1)) {
-				initializeSecondaryBuffer(delayWorkingState.userDelayRate, false);
+				initialize_secondary_buffer(rate, false);
 			}
 			// Below half the native rate the quality suffers: a tape whose native rate is half the new rate.
 			else if (rate < primary_.native_rate() >> 1) {
-				initializeSecondaryBuffer(delayWorkingState.userDelayRate >> 1, false);
+				initialize_secondary_buffer(static_cast<uint32_t>(rate_word >> 1), false);
 			}
 		}
 	}
 
 	DelayTape* const growing = secondary_.is_active() ? &secondary_ : nullptr;
-	// The working state's feedback is final_value's word, Q31.
-	const dsp::fixed::DelayBlockResult result =
-	    processor_.process(buffer, &primary_, growing,
-	                       {.rate = delayWorkingState.userDelayRate,
-	                        .feedback = dsp::Q<31>::from_raw(delayWorkingState.delayFeedbackAmount),
-	                        .analog = delayWorkingState.analog,
-	                        .analog_saturation = delayWorkingState.analog_saturation,
-	                        .ping_pong = delayWorkingState.ping_pong,
-	                        .render_in_stereo = renderInStereo});
+	const dsp::fixed::DelayBlockResult result = processor_.process(buffer, &primary_, growing,
+	                                                               {.rate = rate_word,
+	                                                                .feedback = state.feedback,
+	                                                                .analog = state.analog,
+	                                                                .analog_saturation = state.analog_saturation,
+	                                                                .ping_pong = state.ping_pong,
+	                                                                .render_in_stereo = stereo});
 
 	if (growing != nullptr) {
-		sizeLeftUntilBufferSwap_ -= result.secondary_written;
-		if (sizeLeftUntilBufferSwap_ < 0) {
-			copySecondaryToPrimary();
+		size_left_until_buffer_swap_ -= result.secondary_written;
+		if (size_left_until_buffer_swap_ < 0) {
+			copy_secondary_to_primary();
 		}
 	}
 
 	if (result.wrapped) {
-		hasWrapped();
+		has_wrapped();
 	}
 }
 
@@ -318,32 +305,32 @@ DelayChange Delay::prepare(DelayType type) {
 	return {.arena = arena_->prepare(on_delta)};
 }
 
-std::size_t Delay::reserveFor(std::size_t reserveFrames) const {
+std::size_t Delay::reserve_for(std::size_t frames) const {
 	constexpr std::size_t kNeutralFrames = DelayArena::kNeutralTapeBytes / sizeof(dsp::StereoSample);
-	return std::max({kNeutralFrames, reserveFrames, largestTaken_});
+	return std::max({kNeutralFrames, frames, largest_taken_});
 }
 
-void Delay::commit(DelayType type, DelayChange& change, std::size_t reserveFrames) {
+void Delay::commit(DelayType type, DelayChange& change, std::size_t reserve_frames) {
 	if (type == DelayType::Off) {
-		discardBuffers();
+		discard_buffers();
 		if (counted_) {
 			arena_->close_slot(slot_);
 		}
-		largestTaken_ = 0;
+		largest_taken_ = 0;
 	}
 	else if (!counted_) {
-		slot_ = arena_->open_slot(reserveFor(reserveFrames));
+		slot_ = arena_->open_slot(reserve_for(reserve_frames));
 	}
 	else {
-		arena_->set_reserve(slot_, reserveFor(reserveFrames));
+		arena_->set_reserve(slot_, reserve_for(reserve_frames));
 	}
 	arena_->commit(change.arena);
 	counted_ = type != DelayType::Off;
 }
 
-void Delay::setReserve(std::size_t reserveFrames) {
+void Delay::set_reserve(std::size_t frames) {
 	if (counted_) {
-		arena_->set_reserve(slot_, reserveFor(reserveFrames));
+		arena_->set_reserve(slot_, reserve_for(frames));
 	}
 }
 

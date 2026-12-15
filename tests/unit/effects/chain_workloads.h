@@ -25,6 +25,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
+#include "effects/filter.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 #include "util/synth_noise.h"
@@ -238,11 +239,9 @@ inline fx::FxInputs fx_inputs(const Workload& w, const fx::EffectStates& s) {
 
 /// @brief The block's delay working state on @p core's delay, as an owner sets it up before rendering.
 inline fx::Delay::State delay_state(fx::ChainCore& core, const Workload& w, const fx::EffectStates& s, bool sound) {
-	fx::Delay::State state{};
-	state.delayFeedbackAmount = w.delay ? 0x30000000 : 0;
-	state.userDelayRate = 16777216 * 16; // a 1,024-frame tape: echoes within the workload
-	core.delay().setupWorkingState(state, s.delay, 0x00800000, sound);
-	return state;
+	// A 1,024-frame tape: echoes within the workload.
+	return core.delay().begin_block(deluge::dsp::Q<24>::from_raw(16777216 * 16),
+	                                deluge::dsp::Q<31>::from_raw(w.delay ? 0x30000000 : 0), s.delay, 0x00800000, sound);
 }
 
 inline constexpr fx::BitcrushParams kBitcrush{.bitcrush = deluge::dsp::q<31>(-0.5),

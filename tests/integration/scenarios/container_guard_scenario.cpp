@@ -1440,7 +1440,7 @@ void editLeg() {
 		turnDrum(kRate, 0);
 		int32_t starts = 0;
 		int32_t stops = 0;
-		bool was = drum->core().delay().isActive();
+		bool was = drum->core().delay().is_active();
 		for (int32_t b = 0; b < kRenderAllocDelayBlocks; b++) {
 			if (b == 400) {
 				turnDrum(kRate, 0x30000000);
@@ -1449,7 +1449,7 @@ void editLeg() {
 				turnDrum(kRate, -0x40000000);
 			}
 			renderBlocks(1);
-			const bool now = drum->core().delay().isActive();
+			const bool now = drum->core().delay().is_active();
 			starts += (!was && now) ? 1 : 0;
 			stops += (was && !now) ? 1 : 0;
 			was = now;
@@ -1667,10 +1667,10 @@ void editLeg() {
 		                      && synth->effects().delay.type == deluge::effects::DelayType::Digital;
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(8);
-		const bool passthrough = !synth->core().delay().isActive() && arena.regions() == 0;
+		const bool passthrough = !synth->core().delay().is_active() && arena.regions() == 0;
 		deluge::model::maintainDelayArena();
 		renderBlocks(8);
-		const bool recovered = synth->core().delay().isActive() && arena.regions() >= 1;
+		const bool recovered = synth->core().delay().is_active() && arena.regions() >= 1;
 		tearDownDelay(g_clip);
 		renderBlocks(1);
 		deluge::model::maintainDelayArena();
@@ -1701,7 +1701,7 @@ void editLeg() {
 		renderBlocks(1);
 		const bool shortfall = arena.shortfalls() > shortfallsBefore;
 		const bool started = std::ranges::all_of(clips, [](InstrumentClip* clip) {
-			return static_cast<SoundInstrument*>(clip->output)->core().delay().isActive();
+			return static_cast<SoundInstrument*>(clip->output)->core().delay().is_active();
 		});
 		for (InstrumentClip* clip : clips) {
 			tearDownDelay(clip);
@@ -1726,13 +1726,13 @@ void editLeg() {
 		renderBlocks(20);
 		const std::size_t liveRinging = arena.live_tapes();
 		setDelayType(synth, DelayType::Off);
-		const bool off = synth->core().delay().isActive() == false && !synth->core().delay().counted()
+		const bool off = synth->core().delay().is_active() == false && !synth->core().delay().counted()
 		                 && arena.live_tapes() < liveRinging;
 		setDelayType(synth, DelayType::Digital);
 		renderBlocks(20);
-		const bool on = synth->core().delay().isActive() && synth->core().delay().counted();
+		const bool on = synth->core().delay().is_active() && synth->core().delay().counted();
 		synth->wontBeRenderedForAWhile();
-		const bool hibernate = !synth->core().delay().isActive();
+		const bool hibernate = !synth->core().delay().is_active();
 
 		InstrumentClip* other = makeSynthClip();
 		bool clone = false;

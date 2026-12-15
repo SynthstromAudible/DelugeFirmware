@@ -296,8 +296,10 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
 	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
-	const int32_t rate = deluge::effects::synced_delay_rate(userRate, settings, timePerInternalTickInverse);
-	return deluge::effects::tape_shape(static_cast<uint32_t>(rate), true).frames;
+	// The final value is the rate's Q24 word; the tape's shape takes the word back.
+	const deluge::dsp::Q<24> rate = deluge::effects::synced_delay_rate(deluge::dsp::Q<24>::from_raw(userRate), settings,
+	                                                                   timePerInternalTickInverse);
+	return deluge::effects::tape_shape(static_cast<uint32_t>(rate.raw()), true).frames;
 }
 
 /// @brief Sets each of @p reserves' owners its reserve inside one section, then maintains the arena.
@@ -305,7 +307,7 @@ void applyReserves(std::span<const std::pair<EffectsOwner, std::size_t>> reserve
 	{
 		AudioExcludedSection section; // the render reads the arena's slots
 		for (const auto& [owner, frames] : reserves) {
-			owner.core->delay().setReserve(frames);
+			owner.core->delay().set_reserve(frames);
 		}
 		deluge::noteStructuralEdit(deluge::StructuralContainer::DELAY_TAPE);
 	}

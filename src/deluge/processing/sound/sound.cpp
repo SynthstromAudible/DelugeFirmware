@@ -1450,7 +1450,7 @@ void Sound::reassessRenderSkippingStatus(ModelStackWithSoundFlags* modelStack, b
 	// The arpeggiator's pending notes are started only from render(), so keep rendering while one is pending:
 	// otherwise it would stay pending forever (issue #2262)
 	bool skippingStatusNow =
-	    (synth_.voices().empty() && (core().delay().repeatsUntilAbandon() == 0u)
+	    (synth_.voices().empty() && (core().delay().repeats_until_abandon() == uint8_t{0})
 	     && (currentSong == nullptr || !currentSong->live.stutter.isStuttering(core()))
 	     && ((arpSettings == nullptr) || !getArp()->hasAnyInputNotesActive() || arpSettings->mode == ArpMode::OFF)
 	     && !getArp()->hasPendingNotes(arpSettings));
@@ -1843,17 +1843,17 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	process_postarp_notes(modelStackWithSoundFlags, arpSettings, instruction);
 
 	// Setup delay
-	deluge::effects::Delay::State delayWorkingState{};
-	delayWorkingState.delayFeedbackAmount =
-	    params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
+	// The params' final values are the delay's words: its feedback Q31, its rate Q24.
+	auto delayFeedback =
+	    deluge::dsp::Q<31>::from_raw(params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL]);
 	if (shouldLimitDelayFeedback) {
-		delayWorkingState.delayFeedbackAmount =
-		    deluge::effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
+		delayFeedback = deluge::effects::Delay::limited_feedback(delayFeedback);
 	}
-	delayWorkingState.userDelayRate = params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL];
-	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
-	core().delay().setupWorkingState(delayWorkingState, renderEffects().delay, timePerTickInverse,
-	                                 !synth_.voices().empty());
+	const auto delayRate =
+	    deluge::dsp::Q<24>::from_raw(params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL]);
+	const uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
+	deluge::effects::Delay::State delayWorkingState = core().delay().begin_block(
+	    delayRate, delayFeedback, renderEffects().delay, timePerTickInverse, !synth_.voices().empty());
 	delayWorkingState.analog_saturation = 8;
 
 	// Render each voice into a local buffer here
@@ -1976,7 +1976,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		}
 	}
 	else {
-		if (!delayWorkingState.doDelay) {
+		if (!delayWorkingState.active) {
 			reassessRenderSkippingStatus(modelStackWithSoundFlags);
 		}
 
@@ -2012,8 +2012,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	dx7Patch.changed = false;
 
 	// Unlike all the other possible reasons we might want to start skipping rendering,
-	// core().delay().repeatsUntilAbandon() may have changed state just now.
-	if (core().delay().repeatsUntilAbandon() == 0u || startSkippingRenderingAtTime) {
+	// core().delay().repeats_until_abandon() may have changed state just now.
+	if (core().delay().repeats_until_abandon() == uint8_t{0} || startSkippingRenderingAtTime) {
 		reassessRenderSkippingStatus(modelStackWithSoundFlags);
 	}
 

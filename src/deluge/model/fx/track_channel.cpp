@@ -131,7 +131,7 @@ int32_t TrackChannel::samplesUntilTailsEnd(const players::ParamReads& reads) {
 }
 
 void TrackChannel::reassessSkipping(const players::ParamReads& reads, bool held) {
-	const bool silent = !rendered_last_time && core().delay().repeatsUntilAbandon() == 0u && !held;
+	const bool silent = !rendered_last_time && core().delay().repeats_until_abandon() == uint8_t{0} && !held;
 	if (!silent) {
 		start_skipping_at_ = 0;
 		return;
