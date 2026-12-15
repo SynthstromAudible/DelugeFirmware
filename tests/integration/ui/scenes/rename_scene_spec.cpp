@@ -710,7 +710,8 @@ describe rename_composition("scenes::rename::RenameScene composition", $ {
 		    .to_equal(static_cast<int>(SceneKind::FirstApp) + 1);
 
 		const deluge::ui::shell::Scene& s = rename_scene();
-		// `RenameUI`'s constructor sets `oledShowsUIUnderneath = true` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
+		// `RenameUI`'s constructor sets `oledShowsUIUnderneath = true`
+		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
 		expect(s.oled_transparent(SurfaceRole::Main)).to_be_true();
 		expect(s.is_grid_overlay()).to_be_true();
 		expect(s.occludes_grid()).to_be_false();
@@ -722,7 +723,8 @@ describe rename_composition("scenes::rename::RenameScene composition", $ {
 
 	it("draws the main pads only, leaving the sidebar to the view beneath", _ {
 		// `QwertyUI::drawKeys` clears and draws the main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`);
-		// `RenameUI::getGreyoutColsAndRows` greys the two sidebar columns (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
+		// `RenameUI::getGreyoutColsAndRows` greys the two sidebar columns
+		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
 		const deluge::ui::shell::Scene& s = rename_scene();
 		expect(s.pad_regions()).to_equal(deluge::ui::shell::PadRegions::Main);
 		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0b11});
@@ -916,7 +918,8 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		r.clock = 10;
 
 		r.type(std::string_view{"KICK"});
-		// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): a letter following another letter is lowercased.
+		// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): a letter following another letter is
+		// lowercased.
 		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"Kick"});
 
 		const Result done = commit(rename_scene());
@@ -1006,7 +1009,8 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		r.tick(0);
 		r.clock = 10;
 
-		// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -- `charCaseEqual`, so the case of the typed key does not matter.
+		// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -- `charCaseEqual`, so the case of the
+		// typed key does not matter.
 		r.type('S');
 		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"Snare"});
 		expect(rename_scene().cursor()).to_equal(1);
@@ -1265,10 +1269,10 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		r.open_rename(context_of(f), TargetId::Drum);
 		r.tick(0);
 
-		// `setupBlink(..., shouldBlinkImmediately = true)` (`QwertyUI::drawTextForOLEDEditing` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): the
-		// bar is lit on the frame the editor opens, and `kFlashTime` (110 ms) later it is dark. The cursor starts at 0
-		// -- mid-string -- where `text_edit` draws the inversion instead and there is nothing to flash, so nothing to
-		// wake for.
+		// `setupBlink(..., shouldBlinkImmediately = true)` (`QwertyUI::drawTextForOLEDEditing` in
+		// `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): the bar is lit on the frame the editor opens, and
+		// `kFlashTime` (110 ms) later it is dark. The cursor starts at 0 -- mid-string -- where `text_edit` draws the
+		// inversion instead and there is nothing to flash, so nothing to wake for.
 		expect(rename_scene().next_timer().has_value()).to_be_false();
 
 		// Walk it to the end: now the bar exists, and the scene asks for the flip.

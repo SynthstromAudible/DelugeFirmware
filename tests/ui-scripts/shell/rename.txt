@@ -33,7 +33,8 @@
 820   pad 5 3 up
 840   snapshot typed_abad            # "ABAD" -- four characters, so a hold can eat three of them
 900   pad 14 5 down 64
-920   snapshot backspace_press       # the press itself deletes one: "ABA" (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`)
+920   snapshot backspace_press       # the press itself deletes one: "ABA"
+#     (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`)
 # No snapshot during the arming delay: with the repeat correctly NOT firing that frame is
 # byte-identical to `backspace_press`. The delay is pinned by the two frames below instead.
 1440  snapshot backspace_repeat_1    # 500 ms after the press the first repeat fired -> "AB"

@@ -149,9 +149,10 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(r.base.exits).to_equal(1);
 		// `closeUI(this)`, the same thing `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` do
-		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`, `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the
-		// same thing `SoundEditor::exitCompletely` does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without
-		// it the user is trapped: neither reader of the return value closes anything.
+		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
+		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
+		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped: neither reader of
+		// the return value closes anything.
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
 		expect(fakelegacyui::closed[0]).to_equal(static_cast<::UI*>(&r.guest));
 		// **The answer is `ACTIONED_AND_CAUSED_CHANGE`, not `NOT_DEALT_WITH`.** `ui.h`'s contract for this hook is
