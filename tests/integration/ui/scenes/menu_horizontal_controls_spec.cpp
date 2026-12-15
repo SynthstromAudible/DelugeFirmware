@@ -390,7 +390,7 @@ struct Rig {
 	SoundInstrument* without_ranges() {
 		auto* sound = static_cast<SoundInstrument*>(song.instrument);
 		for (int32_t s = 0; s < kNumSources; s++) {
-			deluge::test::set(*sound->state_, "osc" + std::to_string(s + 1) + "/type", "square");
+			deluge::test::set(sound->writeRecord().state(), "osc" + std::to_string(s + 1) + "/type", "square");
 			sound->sourceResources[s].ranges.clear();
 		}
 		sound->deriveConfig();

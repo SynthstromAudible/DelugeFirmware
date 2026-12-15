@@ -232,10 +232,10 @@ struct SoundRig {
 	void setup_source(int32_t i, int32_t num_clusters) {
 		source[i] = &sound->sourceResources[i];
 		const std::string osc = "osc" + std::to_string(i + 1) + "/";
-		*sound->state_ = deluge::test::with_kind(*sound->state_, static_cast<deluge::instruments::classic::SourceId>(i),
-		                                         OscType::Sample);
-		deluge::test::set(*sound->state_, osc + "loopMode", "1"); // ONCE
-		deluge::test::set(*sound->state_, osc + "reversed", "0");
+		sound->writeRecord().state() = deluge::test::with_kind(
+		    sound->state(), static_cast<deluge::instruments::classic::SourceId>(i), OscType::Sample);
+		deluge::test::set(sound->writeRecord().state(), osc + "loopMode", "1"); // ONCE
+		deluge::test::set(sound->writeRecord().state(), osc + "reversed", "0");
 		sound->deriveConfig();
 		sample[i] = make_sample(num_clusters);
 		range[i] = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(i));

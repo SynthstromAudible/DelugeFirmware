@@ -2167,7 +2167,7 @@ void checkLeg() {
 		printf("SC-SYNTH bound=%d path=%s osc=%d repeat=%d transpose=%d browserClosed=%d onPage=%d horizontal=%d "
 		       "ticks=%d\n",
 		       bound ? 1 : 0, holder != nullptr ? holder->filePath.c_str() : "", static_cast<int>(g_synth->oscType(0)),
-		       static_cast<int>(deluge::instruments::classic::sample_playback(*g_synth->state_,
+		       static_cast<int>(deluge::instruments::classic::sample_playback(g_synth->state(),
 		                                                                      deluge::instruments::classic::SourceId::A)
 		                            .repeat_mode),
 		       holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0, browserClosed ? 1 : 0,
@@ -2390,7 +2390,7 @@ void checkLeg() {
 		printf("SC-KIT bound=%d path=%s repeat=%d name=%s sideChain=%d ticks=%d\n", bound ? 1 : 0,
 		       holder != nullptr ? holder->filePath.c_str() : "",
 		       drum != nullptr ? static_cast<int>(deluge::instruments::classic::sample_playback(
-		                                              *drum->state_, deluge::instruments::classic::SourceId::A)
+		                                              drum->state(), deluge::instruments::classic::SourceId::A)
 		                                              .repeat_mode)
 		                       : -1,
 		       drum != nullptr ? drum->name().c_str() : "", drum != nullptr ? drum->sideChainSendLevel : 0,
@@ -2604,7 +2604,7 @@ void checkLeg() {
 				       soundDrum->name().c_str(), holder != nullptr ? holder->filePath.c_str() : "",
 				       (holder != nullptr && holder->audioFile != nullptr) ? 1 : 0,
 				       static_cast<int>(deluge::instruments::classic::sample_playback(
-				                            *soundDrum->state_, deluge::instruments::classic::SourceId::A)
+				                            soundDrum->state(), deluge::instruments::classic::SourceId::A)
 				                            .repeat_mode),
 				       soundDrum->sideChainSendLevel);
 				if (drums < kImportKitCount && holder != nullptr && holder->audioFile != nullptr

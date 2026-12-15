@@ -78,13 +78,15 @@ inline void seed_osc_case(Sound& sound, Song& song, Sample* sample, const OscCas
 	// sample or wavetable kind, which the menus refuse to write
 	for (int32_t i = 0; i < 2; i++) {
 		SourceResources& s = sound.sourceResources[i];
-		*sound.state_ = deluge::test::with_kind(*sound.state_, static_cast<deluge::instruments::classic::SourceId>(i),
-		                                        i == which ? c.osc_type : OscType::Square);
+		sound.writeRecord().state() =
+		    deluge::test::with_kind(sound.state(), static_cast<deluge::instruments::classic::SourceId>(i),
+		                            i == which ? c.osc_type : OscType::Square);
 		sound.deriveConfig();
 		auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(i));
 		range->sampleHolder.audioFile = (i == which && c.load_file) ? sample : nullptr;
 	}
-	sound.record() = deluge::instruments::classic::switch_engine(sound.record(), c.synth_mode);
+	sound.writeRecord().state() =
+	    deluge::instruments::classic::switch_engine(sound.writeRecord().state(), c.synth_mode);
 	sound.deriveConfig();
 	deluge::bridge::recordLoadedSound(sound, song);
 }

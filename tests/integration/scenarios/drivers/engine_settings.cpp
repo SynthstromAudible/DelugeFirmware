@@ -336,7 +336,7 @@ Value editForm(std::string_view path, const Value& held, Song& song) {
 /// Empty when @p sound's slot agrees with its state after setting @p path to @p value, else which check fails.
 std::string_view coherence(Sound& sound, Song& song, std::string_view path, const Value& value) {
 	const std::optional<deluge::project::SlotAddress> address = deluge::bridge::slotAddressOf(sound);
-	deluge::project::InstrumentSlot* slot = address ? song.project.resolveSlot(*address) : nullptr;
+	const deluge::project::InstrumentSlot* slot = address ? song.project.resolveSlot(*address) : nullptr;
 	if (slot == nullptr) {
 		return "no slot";
 	}

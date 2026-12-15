@@ -41,6 +41,7 @@
 #include "processing/engines/voice_budget.h"
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
+#include "project/slot_writer.h"
 #include "serialization/value.h"
 #include "synth/engines/engine_table.h"
 #include "synth/matrix/evaluator.h"
@@ -65,7 +66,8 @@ struct LaneTarget;
 
 namespace deluge::project {
 struct ArpRecord;
-}
+struct Song;
+} // namespace deluge::project
 
 namespace deluge::dsp::fixed {
 class Cong;
@@ -313,37 +315,53 @@ public:
 	///        destroyed when the song is.
 	bool letGoWithSong = false;
 
-	/// @brief The Deluge instrument's settings for this sound, from its construction on: its own state (ownedState_)
-	/// until a record adopts it (Song::adoptOutput / adoptDrum), the record's from then until the record goes.
-	deluge::instruments::classic::SoundState* state_{&ownedState_};
-	/// @brief Bind this sound into its record's slot: the slot's state (@p record) and routing (@p routing) take what
-	/// the sound holds, its own moved in or another record's copied, and every setter writes the record while bound.
-	/// @param record  The state the sound's record owns; it must outlive the binding (unbindState before it goes).
-	/// @param routing The routing the same slot owns, beside @p record.
-	void bindState(deluge::instruments::classic::SoundState& record, deluge::project::SoundRouting& routing);
+	/// @brief A write of what this sound plays: its record's slot's state and routing through the owner record's write
+	/// once a slot binds it, its own before. References taken through it are good until it goes.
+	class RecordWriter {
+	public:
+		/// @return The state to write a change into before applying it.
+		[[nodiscard]] deluge::instruments::classic::SoundState& state() const { return *state_; }
+		/// @return The routing to write a change into, before applyRouting() projects it.
+		[[nodiscard]] deluge::project::SoundRouting& routing() const { return *routing_; }
+
+	private:
+		friend class Sound;
+		RecordWriter(std::optional<deluge::project::SlotWriter> slot, deluge::instruments::classic::SoundState& state,
+		             deluge::project::SoundRouting& routing) noexcept
+		    : slot_{std::move(slot)}, state_{&state}, routing_{&routing} {}
+		std::optional<deluge::project::SlotWriter> slot_;
+		deluge::instruments::classic::SoundState* state_;
+		deluge::project::SoundRouting* routing_;
+	};
+
+	/// @brief Bind this sound into the slot @p address names in @p model: the slot's state and routing take what the
+	/// sound plays (its own moved in, or another slot's copied), and the sound plays the slot from then on, finding it
+	/// by its address at each read. Nothing when it plays that slot already. The slot must exist with a Deluge state.
+	void bindSlot(deluge::project::Song& model, deluge::project::SlotAddress address);
+	/// @brief Take the state and the routing back from the slot the sound is bound into, as the slot's owner goes:
+	/// they are copied into the sound's own, which it then plays; the slot is left as it was. Nothing when it plays
+	/// its own state already.
+	void unbindSlot();
+	/// @return The model the sound's slot is in, or nullptr when the sound plays its own state.
+	[[nodiscard]] deluge::project::Song* slotModel() const { return slotModel_; }
+	/// @return The address of the sound's slot; meaningful when slotModel() is set.
+	[[nodiscard]] deluge::project::SlotAddress slotAddress() const { return slotAddress_; }
 	/// @brief Play @p loaded, the state a load decoded or a setup made, its runtime already set to the same: in the
 	/// slot's record the sound is bound into, else in its own state, which its record takes when it is adopted.
 	/// @param loaded The state to play.
 	void adoptState(deluge::instruments::classic::SoundState loaded);
-	/// @brief Take the state and the routing back from the record the sound is bound into, as the record goes: they
-	/// move into the sound's own, which it then plays, and the record is left empty. Nothing when it plays its own
-	/// state already.
-	void unbindState();
 	/// @brief Where this sound's output goes beyond its instrument: its record's slot's routing once adopted, its own
-	/// (ownedRouting_) before, as a preset being read or the sample preview holds it.
+	/// (ownedRouting_) before, as a preset being read or the sample preview holds it. Valid until the next write.
 	/// @return The routing.
-	[[nodiscard]] const deluge::project::SoundRouting& routing() const { return *routing_; }
-	/// @brief The routing to write a change into, before applyRouting() projects it.
-	/// @return The routing.
-	[[nodiscard]] deluge::project::SoundRouting& routingRecord() { return *routing_; }
+	[[nodiscard]] const deluge::project::SoundRouting& routing() const;
 	/// @brief Set the render's send and the MIDI output's channel and note from the routing.
 	void applyRouting();
-	/// @brief The state this sound plays: its record's once adopted, its own before.
+	/// @brief The state this sound plays: its record's once adopted, its own before. Valid until the next write.
 	/// @return The state.
-	[[nodiscard]] const deluge::instruments::classic::SoundState& state() const { return *state_; }
-	/// @brief The state this sound plays, to write a change into before applying it.
-	/// @return The state.
-	[[nodiscard]] deluge::instruments::classic::SoundState& record() { return *state_; }
+	[[nodiscard]] const deluge::instruments::classic::SoundState& state() const;
+	/// @brief What this sound plays, to write: the owner's record write while bound, the sound's own state before.
+	/// @return The writer.
+	[[nodiscard]] RecordWriter writeRecord();
 	/// @brief Set this sound's runtime fields from @p state (the reader's work for the instrument's own settings).
 	/// @param state The settings to apply.
 	/// @return INSUFFICIENT_RAM if a key-split range cannot be had.
@@ -356,10 +374,10 @@ public:
 	Error play_record(const deluge::instruments::classic::SoundState& state,
 	                  const deluge::project::SoundRouting& routing);
 
-	/// @brief The sound's settings as its voices play them, derived from state_ at bind, on a read and after
+	/// @brief The sound's settings as its voices play them, derived from state() at bind, on a read and after
 	/// edits; the render reads it. Always present, so the render never needs a fallback.
 	[[nodiscard]] const deluge::synth::SoundConfig& config() const { return synth_.config(); }
-	/// @brief Derives the config again from state_ (after an edit of the record).
+	/// @brief Derives the config again from state() (after an edit of the record).
 	void deriveConfig();
 	/// @brief Oscillator @p s's first range, made when it has none and then recorded as the record's.
 	/// @details The range it makes is the empty default, written to the record at once so a gesture's range Edit
@@ -744,12 +762,14 @@ private:
 	/// @brief Its voices' measured cost per 128-frame block: written by the render, read by a note-on with the render
 	/// excluded.
 	deluge::audio::VoiceCost voiceCost_;
-	/// @brief The Deluge instrument's settings for this sound, owned here and bound on adoption (bindState).
+	/// @brief The Deluge instrument's settings for this sound while it has no slot (bindSlot).
 	deluge::instruments::classic::SoundState ownedState_;
-	/// @brief The sound's routing, owned here until a record adopts it (bindState).
+	/// @brief The sound's routing while it has no slot (bindSlot).
 	deluge::project::SoundRouting ownedRouting_;
-	/// @brief The routing the sound plays: ownedRouting_, or its record's slot's.
-	deluge::project::SoundRouting* routing_{&ownedRouting_};
+	/// @brief The model holding the sound's slot, or nullptr while it plays its own state.
+	deluge::project::Song* slotModel_{nullptr};
+	/// @brief The sound's slot in slotModel_.
+	deluge::project::SlotAddress slotAddress_{};
 	/// @brief Count one destruction that found live voices (see soundsDestroyedWithLiveVoices()).
 	static void noteDestroyedWithLiveVoices();
 

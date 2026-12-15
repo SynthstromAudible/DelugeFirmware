@@ -149,7 +149,7 @@ struct UnsetProbe {
 void unset_note_for_drum(const deluge::ui::scenes::menu::MenuContext& ctx, Song& song) {
 	Sound& sound = *spec::menu_engine(ctx, song).sound;
 	// Unset is outside the note row, so no setting write makes it; the sound's routing holds it.
-	sound.routingRecord().midi_note = std::nullopt;
+	sound.writeRecord().routing().midi_note = std::nullopt;
 	sound.applyRouting();
 }
 

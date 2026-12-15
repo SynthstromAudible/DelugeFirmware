@@ -1439,9 +1439,10 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (drum->type == DrumType::SOUND) {
 		Sound* sound = static_cast<Sound*>(static_cast<SoundDrum*>(drum));
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
-		auto d = drum->writeDoc();
-		deluge::bridge::adoptSoundState(*sound, d->instrument, *this);
-		d->controls = deluge::bridge::controlsOf(*sound); // its knobs are its record's from now on
+		deluge::bridge::adoptSoundState(
+		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, *this);
+		auto controls = deluge::bridge::controlsOf(*sound);
+		drum->writeDoc()->controls = std::move(controls); // its knobs are its record's from now on
 	}
 	drum->projectRecord();
 	if (arrive) {
@@ -1459,12 +1460,10 @@ bool Song::bind_drum_record(Drum& drum) {
 		auto arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
 		drum.writeDoc()->arp = std::move(arp);
 	}
-	if (drum.type == DrumType::SOUND && drum.doc()->instrument) {
-		auto d = drum.writeDoc();
-		auto* state = d->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
-		if (state != nullptr) {
-			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, d->instrument->routing);
-		}
+	if (drum.type == DrumType::SOUND && drum.doc()->instrument
+	    && drum.doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr) {
+		static_cast<Sound&>(static_cast<SoundDrum&>(drum))
+		    .bindSlot(project, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum.id()});
 	}
 	drum.projectRecord();
 	return true;
@@ -1490,7 +1489,7 @@ void Song::removeDocDrum(Drum* drum) {
 	// current) may share its id.
 	if (drum->id() && drum->model() == &project && project.drum_structure.find(*drum->id()) != nullptr) {
 		if (drum->type == DrumType::SOUND) {
-			static_cast<SoundDrum*>(drum)->unbindState(); // it plays its record's state, which this removes
+			static_cast<SoundDrum*>(drum)->unbindSlot(); // it plays its record's state, which this removes
 		}
 		project.drum_structure.remove(*drum->id());
 		deluge::bridge::forgetDrumMappings(*this, *drum->id());
@@ -1541,11 +1540,12 @@ void Song::adoptOutput(Output* output) {
 	// Sound base subobject.
 	if (output->type == OutputType::SYNTH) {
 		Sound* sound = static_cast<Sound*>(static_cast<SoundInstrument*>(output));
-		auto d = output->writeDoc();
-		deluge::bridge::adoptSoundState(*sound, d->instrument, *this);
+		deluge::bridge::adoptSoundState(
+		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::OUTPUT, *output->id()}, *this);
 		// The track's own arp, which a new clip on it starts from, is its record's when its element held one.
 		if (sound->arpRead()) {
-			d->arp = deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
+			output->writeDoc()->arp =
+			    deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
 		}
 	}
 	if (output->type == OutputType::KIT) {
@@ -1574,7 +1574,7 @@ void Song::removeDocOutput(Output* output) {
 		if (output->type == OutputType::SYNTH) {
 			// It plays its record's state, which this removes. The double static_cast lands on the Sound base
 			// subobject.
-			static_cast<Sound*>(static_cast<SoundInstrument*>(output))->unbindState();
+			static_cast<Sound*>(static_cast<SoundInstrument*>(output))->unbindSlot();
 		}
 		else if (const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainOwnerOf(*output)) {
 			deluge::model::unbindChain(*owner); // a kit or an audio track plays its chain record, which goes now

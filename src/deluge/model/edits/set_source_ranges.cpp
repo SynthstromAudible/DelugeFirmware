@@ -15,7 +15,7 @@
 namespace deluge::edits {
 
 Error SetSourceRanges::apply(Context& ctx) {
-	deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
+	const deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
 	::Sound* sound = deluge::bridge::soundAt(ctx.song, slot_);
 	if (slot == nullptr || sound == nullptr || source_ >= kNumSources) {
 		return Error::UNSPECIFIED;

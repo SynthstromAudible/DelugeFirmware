@@ -92,7 +92,8 @@ struct Rig {
 		currentSong = song.song; // the app's ports resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
-		deluge::test::set(*sound->state_, "osc1/type", "square"); // so "became SAMPLE" is a real observation
+		deluge::test::set(sound->writeRecord().state(), "osc1/type",
+		                  "square"); // so "became SAMPLE" is a real observation
 		sound->deriveConfig();
 		range = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		deluge::edits::recordRanges(*sound, 0); // the range made here is the record's, as a gesture records it

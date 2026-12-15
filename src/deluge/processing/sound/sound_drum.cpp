@@ -186,7 +186,8 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 	}
 	if (error == Error::NONE && doc() != nullptr) {
 		// Adopted before it was read, so its record takes what the read settled now.
-		deluge::bridge::adoptSoundState(*this, writeDoc()->instrument, *song);
+		deluge::bridge::adoptSoundState(
+		    *this, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *id()}, *song);
 		writeDoc()->arp = deluge::bridge::arpRecordOf(arpSettings, false);
 	}
 	return error;

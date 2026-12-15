@@ -267,8 +267,8 @@ Sample* make_marker_sample() {
 /// @brief Give @p sound's source 0 one range holding @p sample, recorded as a load records it.
 void give_drum_a_sample(deluge::ui::scenes::spec::SongFixture& f, Sound& sound, Sample* sample) {
 	SourceResources& source = sound.sourceResources[0];
-	deluge::test::set(*sound.state_, "osc1/type", "sample");
-	deluge::test::set(*sound.state_, "osc1/loopMode", "1"); // ONCE
+	deluge::test::set(sound.writeRecord().state(), "osc1/type", "sample");
+	deluge::test::set(sound.writeRecord().state(), "osc1/loopMode", "1"); // ONCE
 	sound.deriveConfig();
 	auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(0));
 	range->sampleHolder.audioFile = sample;

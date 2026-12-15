@@ -93,7 +93,7 @@ std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t st
 /// SetEngineSetting::apply's phases on @p slot, as it runs them.
 void commit_phased(Phases& phases, Song& song, deluge::project::SlotAddress address, std::string_view path,
                    const Value& wanted) {
-	deluge::project::InstrumentSlot* slot =
+	const deluge::project::InstrumentSlot* slot =
 	    phases.time("resolve_slot", [&] { return song.project.resolveSlot(address); });
 	::Sound* sound = phases.time("sound_at", [&] { return deluge::bridge::soundAt(song, address); });
 	const auto value = phases.time("checks", [&] {

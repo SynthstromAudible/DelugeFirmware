@@ -26,7 +26,7 @@ constexpr deluge::project::SoundRouting kRouted{.side_chain_send = 123456, .midi
 /// A sample row made as a kit-row preset makes it, holding @p routing before any kit adopts it.
 SoundDrum* row_holding(spec::SongFixture& f, const deluge::project::SoundRouting& routing) {
 	SoundDrum* drum = spec::learned::makeSoundDrum(f);
-	drum->routingRecord() = routing;
+	drum->writeRecord().routing() = routing;
 	drum->applyRouting();
 	return drum;
 }

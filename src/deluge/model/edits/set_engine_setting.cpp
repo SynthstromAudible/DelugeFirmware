@@ -71,7 +71,8 @@ Error commitEngineSetting(::Sound& sound, const deluge::project::InstrumentSlot*
 		error = Error::NONE;
 	}
 	if (error == Error::NONE) {
-		deluge::bridge::forgetMainValue(sound.routingRecord().extras, path); // the user's value, not main's, from now
+		deluge::bridge::forgetMainValue(sound.writeRecord().routing().extras,
+		                                path); // the user's value, not main's, from now
 	}
 	if (path == "mode") {
 		// The knobs' own SetControls nests inside this Edit on purpose: the record and the engine take the remap
@@ -98,7 +99,7 @@ Error setUnslottedSetting(::Sound& sound, std::string_view path, const deluge::s
 }
 
 Error SetEngineSetting::apply(Context& ctx) {
-	deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
+	const deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
 	::Sound* sound = deluge::bridge::soundAt(ctx.song, slot_);
 	const std::optional<deluge::serialization::Value> value =
 	    deluge::instruments::classic::canonical_setting(path_, value_);

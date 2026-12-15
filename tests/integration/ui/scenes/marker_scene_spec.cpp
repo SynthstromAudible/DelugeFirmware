@@ -1836,14 +1836,14 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		const std::string forwards = r.oled();
 
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "1");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "1");
 		r.open(SampleMarker::START);
 		r.tick(10);
 		const std::string reversed = r.oled();
 		expect(forwards).not_().to_equal(reversed);
 
 		// ...and it is the same picture the END marker draws forwards, which is the actual claim.
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "0");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "0");
 		r.range->sampleHolder.endPos = 3 * kZoomMax;
 		r.open(SampleMarker::END);
 		r.tick(20);
@@ -2142,13 +2142,13 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		// `reverseRemap` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) is read by BOTH renderers; with the
 		// sample reversed, START must draw main's "End point" page.
 		Rig r;
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "1");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "1");
 		r.range->sampleHolder.startPos = 3 * kZoomMax;
 		r.range->sampleHolder.endPos = 12 * kZoomMax;
 		r.open(SampleMarker::START);
 		r.tick(0);
 		expect(r.oled()).to_equal(spec::OracleFiles::pixels("marker_reversed"));
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "0");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "0");
 	});
 
 	// --- the fixed quirks ----------------------------------------------------------------------
@@ -2393,7 +2393,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(locked.loop_locked).to_be_true();
 		expect(locked.position).to_equal(static_cast<uint64_t>(9 * kZoomMax));
 
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "1");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "1");
 		r.open(SampleMarker::START);
 		r.tick(10);
 		expect(marker_scene().present_position(info).label).to_equal(std::string_view{"End point"});
@@ -2444,7 +2444,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 
 	it("presents a reversed sample's markers in their mirrors' colours", _ {
 		Rig r;
-		deluge::test::set(*r.sound->state_, "osc1/reversed", "1");
+		deluge::test::set(r.sound->writeRecord().state(), "osc1/reversed", "1");
 		r.open(SampleMarker::START);
 		r.tick(0);
 		const deluge::ui::views::grid::MarkerOverlay d = marker_scene().present_overlay(marker_scene().pins(), 16);

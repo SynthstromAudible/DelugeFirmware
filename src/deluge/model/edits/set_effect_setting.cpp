@@ -42,8 +42,12 @@ Error SetEffectSetting::apply(Context& ctx) {
 	}
 	deluge::model::storeEffects(*owner, next);
 	// The user's value, not main's, from now: a sound keeps main's on its routing record, a host chain on its binding
-	deluge::bridge::forgetMainValue(
-	    owner->sound != nullptr ? owner->sound->routingRecord().extras : owner->binding->main_keys, path_);
+	if (owner->sound != nullptr) {
+		deluge::bridge::forgetMainValue(owner->sound->writeRecord().routing().extras, path_);
+	}
+	else {
+		deluge::bridge::forgetMainValue(owner->binding->main_keys, path_);
+	}
 	if (deluge::effects::shapes_reverb_sidechain(path_)) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}

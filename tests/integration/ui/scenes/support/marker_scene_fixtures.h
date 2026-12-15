@@ -142,9 +142,9 @@ struct Rig {
 		    song.song); // the app's ports and waveforms resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
-		deluge::test::set(*sound->state_, "osc1/type", "sample");
-		deluge::test::set(*sound->state_, "osc1/loopMode", "1"); // ONCE
-		deluge::test::set(*sound->state_, "osc1/reversed", "0");
+		deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		deluge::test::set(sound->writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+		deluge::test::set(sound->writeRecord().state(), "osc1/reversed", "0");
 		sound->deriveConfig();
 		range = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		range->sampleHolder.audioFile = sample;

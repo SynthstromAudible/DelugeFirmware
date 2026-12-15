@@ -79,21 +79,34 @@ DocAutoParam* Song::resolveParam(const ParamAddress& address) {
 	return nullptr;
 }
 
-InstrumentSlot* Song::resolveSlot(SlotAddress address) {
-	std::optional<InstrumentSlot>* slot = nullptr;
+const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
+	const std::optional<InstrumentSlot>* slot = nullptr;
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
-		if (output_structure.find(address.id) != nullptr) {
-			slot = &output_structure.write(address.id)->instrument;
+		if (const DocOutput* output = output_structure.find(address.id)) {
+			slot = &output->instrument;
 		}
 	}
-	else if (drum_structure.find(address.id) != nullptr) {
-		slot = &drum_structure.write(address.id)->instrument;
+	else if (const DocDrum* drum = drum_structure.find(address.id)) {
+		slot = &drum->instrument;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
 
-const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
-	return const_cast<Song*>(this)->resolveSlot(address); // a lookup: nothing is created or changed
+std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
+	if (address.kind == SlotAddress::Kind::OUTPUT) {
+		if (output_structure.find(address.id) == nullptr) {
+			return std::nullopt;
+		}
+		RecordWriter<DocOutput> writer = output_structure.write(address.id);
+		std::optional<InstrumentSlot>& slot = writer->instrument;
+		return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
+	}
+	if (drum_structure.find(address.id) == nullptr) {
+		return std::nullopt;
+	}
+	RecordWriter<DocDrum> writer = drum_structure.write(address.id);
+	std::optional<InstrumentSlot>& slot = writer->instrument;
+	return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 }
 
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {

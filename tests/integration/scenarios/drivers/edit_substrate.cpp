@@ -635,10 +635,10 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	auto kept = Value::makeMap();
 	kept.set("main", Value::makeScalar("va"));
 	kept.set("as", Value::makeScalar("subtractive"));
-	sound.routingRecord().extras.keep("mode", std::move(kept));
+	sound.writeRecord().routing().extras.keep("mode", std::move(kept));
 	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::makeScalar("subtractive")};
 	check(deluge::edits::apply(ctx, mode) == Error::NONE, "setting: the mode is set");
-	check(!sound.routingRecord().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
+	check(!sound.writeRecord().routing().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
 
 	const Value before = (*deluge::harness::encodedSlot(ctx.song, *slot));
 	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::makeNumber(3)};
@@ -839,7 +839,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &params);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	(void)sound.getOrCreateFirstRange(0); // a range the runtime holds and the record has recorded
-	deluge::instruments::classic::sound_effects(*sound.state_).compressor.threshold =
+	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
 	    12345; // the sound's effects come with it
 	// A square oscillator keeps its range for a switch back: the recall holds it
 	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
