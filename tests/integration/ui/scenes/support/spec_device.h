@@ -2,10 +2,12 @@
 /// @file
 /// @brief A MIDI device a spec owns: a hosted device by a name, routed nowhere, so it sends nothing and has no room.
 
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace deluge::ui::test {
@@ -26,6 +28,26 @@ struct SpecDevice : SpecEndpoint, midi::Device {
 	}
 	SpecDevice(const SpecDevice&) = delete;
 	SpecDevice& operator=(const SpecDevice&) = delete;
+};
+
+/// @brief @p device plugged in for this scope: its endpoint in the device manager's hosted list, so the app's MIDI
+/// settings see it (a capture keeps its settings), and out again at the scope's end.
+class PluggedIn {
+public:
+	explicit PluggedIn(SpecDevice& device) : endpoint_{&device.own_endpoint} {
+		MIDIDeviceManager::hostedEndpoints.push_back(endpoint_);
+	}
+	~PluggedIn() {
+		auto& list = MIDIDeviceManager::hostedEndpoints;
+		if (const auto found = std::ranges::find(list, endpoint_); found != list.end()) {
+			list.erase(found);
+		}
+	}
+	PluggedIn(const PluggedIn&) = delete;
+	PluggedIn& operator=(const PluggedIn&) = delete;
+
+private:
+	midi::Endpoint* endpoint_;
 };
 
 } // namespace deluge::ui::test

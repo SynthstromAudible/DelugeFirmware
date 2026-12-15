@@ -19,47 +19,32 @@
 // settings. Run as the midi_settings_reference scenario (scenarios/drivers/driver.h):
 //
 //   midi_settings_reference reference <out.json>
-//       the factory follow map, each follow-file tag's params and the settings documents' schema revisions
-//   midi_settings_reference devices <source.XML> <out.XML>
-//       <source.XML> read by the device manager and written back by it: a fixture in the firmware's own form
-//   midi_settings_reference expected <devices.XML|-> <follow.XML|-> <slots.json|-> <out.json>
-//       the files loaded as next's readers load them, the command slots set as flash sets them, and what the app
-//       then does (midi_settings_snapshot.h)
+//       the factory follow map, each old follow-file tag's params and the settings documents' schema revisions
+//
+// The expected behaviour of the old XML files (tests/golden/midi/expected/) was recorded by next's readers before
+// stage 3 deleted them, and is fixed from here on.
 //
 // Exit: 0 = written; 255 = usage or IO.
 
 #include "arp/params.h"
-#include "io/midi/learned_midi.h"
-#include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_engine.h"
+#include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
-#include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
-#include "project/midi_command_codec.h"
 #include "project/midi_settings_codec.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
-#include "serialization/parse_json.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
-#include "storage/storage_manager.h"
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
-#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
-
-namespace MIDIDeviceManager {
-// The device manager's reader and writer of a whole MIDIDevices.XML, file-scope in midi_device_manager.cpp.
-void parseDevicesBytes(void* ctx, char* bytes, uint32_t len);
-void serialiseDevices(Serializer& writer);
-} // namespace MIDIDeviceManager
 
 namespace {
 
@@ -68,24 +53,14 @@ using deluge::serialization::ScalarKind;
 using deluge::serialization::Value;
 
 constexpr int kUsage = 255;
-constexpr uint32_t kCapacity = 64U * 1024;
-
-/// @p path's bytes; none when it cannot be read.
-std::optional<std::string> read_file(const char* path) {
-	std::ifstream in{path, std::ios::binary};
-	if (!in) {
-		return std::nullopt;
-	}
-	return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
-}
 
 bool write_file(const char* path, std::string_view bytes) {
 	std::ofstream out{path, std::ios::binary};
 	return out && out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 }
 
-/// Every name the follow file's reader matches against, in the reader's order: patched, unpatched sound, arp,
-/// unpatched global.
+/// Every name the old follow file's reader matched against, in its order: patched, unpatched sound, arp, unpatched
+/// global.
 std::vector<std::string> follow_tags() {
 	std::vector<std::string> tags;
 	std::set<std::string> seen;
@@ -111,47 +86,65 @@ std::vector<std::string> follow_tags() {
 	return tags;
 }
 
-/// A follow file's bytes handed to MIDI follow's reader, as the card's would be.
-void read_follow(std::string text) {
-	MidiFollow::parseDefaultsBytes(&midiFollow, text.data(), static_cast<uint32_t>(text.size()));
-}
+/// The params an old follow file's tag named: a sound's and a global effectable's, as next's reader mapped it.
+struct TagParams {
+	std::optional<deluge::project::ParamTarget> sound;
+	std::optional<deluge::project::ParamTarget> global;
+};
 
-/// A CC no factory param follows in either table.
-std::optional<uint8_t> free_cc() {
-	for (uint8_t cc = 0; cc < 120; cc++) {
-		if (!midiFollow.ccToSoundTarget[cc] && !midiFollow.ccToGlobalTarget[cc]) {
-			return cc;
+/// What next's `MidiFollow::readDefaultMappingsFromFile` mapped @p tag to, in its order: a patched param (not a cable
+/// destination alone), else an unpatched sound param; an arp param on a global effectable, and on a sound where no
+/// sound param took the name; else an unpatched global param.
+TagParams tag_params(const std::string& tag) {
+	namespace params = deluge::modulation::params;
+	using deluge::bridge::OwnerPlugin;
+	TagParams found;
+	for (uint8_t id = 0; id < params::GLOBAL_NONE && !found.sound; id++) {
+		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(
+		    deluge::instruments::classic::kParams, deluge::instruments::classic::flat_param_id(id));
+		if ((row == nullptr || !row->flags.has(deluge::plugin::ParamFlag::DestinationOnly))
+		    && tag == params::paramNameForFile(params::Kind::Patched, id, true)) {
+			found.sound = deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::Patched, id);
 		}
 	}
-	return std::nullopt;
+	for (uint8_t id = 0; id < params::UNPATCHED_SOUND_MAX_NUM && !found.sound; id++) {
+		if (tag == params::paramNameForFile(params::Kind::UnpatchedSound, params::UNPATCHED_START + id, true)) {
+			found.sound = deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, id);
+		}
+	}
+	if (const std::optional<deluge::plugin::ParamId> arp = deluge::arp::find_by_file_name(tag)) {
+		const deluge::project::ParamTarget target{.space = deluge::project::ParamSpace::ARP, .id = *arp};
+		found.sound = found.sound.value_or(target);
+		found.global = target;
+		return found;
+	}
+	for (uint8_t id = 0; id < params::UNPATCHED_GLOBAL_MAX_NUM; id++) {
+		if (tag == params::paramNameForFile(params::Kind::UnpatchedGlobal, params::UNPATCHED_START + id, true)) {
+			found.global = deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal, id);
+			break;
+		}
+	}
+	return found;
 }
 
-/// Each tag's params: what the reader maps a tag to, on a CC that held nothing.
+/// Each tag's params, for the tags that name any.
 Value params_json() {
 	Value params = Value::makeMap();
-	midiFollow.resetToDefaults();
-	const std::optional<uint8_t> cc = free_cc();
-	if (!cc) {
-		return params;
-	}
+	const Value none = Value::makeScalar("null", ScalarKind::LITERAL);
 	for (const std::string& tag : follow_tags()) {
-		midiFollow.resetToDefaults();
-		read_follow("<defaults><cc_mappings><" + tag + ">" + std::to_string(*cc) + "</" + tag
-		            + "></cc_mappings></defaults>");
-		Value both = Value::makeMap();
-		const auto& sound = midiFollow.ccToSoundTarget[*cc];
-		const auto& global = midiFollow.ccToGlobalTarget[*cc];
-		both.set("sound", sound
-		                      ? deluge::scenarios::midi_settings::param_json(*sound, deluge::project::ParamScope::Sound)
-		                      : Value::makeScalar("null", ScalarKind::LITERAL));
-		both.set("global",
-		         global ? deluge::scenarios::midi_settings::param_json(*global, deluge::project::ParamScope::Global)
-		                : Value::makeScalar("null", ScalarKind::LITERAL));
-		if (sound || global) {
-			params.set(tag, std::move(both));
+		const TagParams found = tag_params(tag);
+		if (!found.sound && !found.global) {
+			continue;
 		}
+		Value both = Value::makeMap();
+		both.set("sound", found.sound ? deluge::scenarios::midi_settings::param_json(*found.sound,
+		                                                                             deluge::project::ParamScope::Sound)
+		                              : none);
+		both.set("global", found.global ? deluge::scenarios::midi_settings::param_json(
+		                                      *found.global, deluge::project::ParamScope::Global)
+		                                : none);
+		params.set(tag, std::move(both));
 	}
-	midiFollow.resetToDefaults();
 	return params;
 }
 
@@ -176,95 +169,9 @@ Value reference_json() {
 	return reference;
 }
 
-/// The command slots a slots file sets: `[{"slot", "channelOrZone", "noteOrCc", "device"?, "anyPort"?}…]`.
-bool set_slots(const std::string& text, Io io) {
-	const std::optional<Value> slots = deluge::serialization::parseJson(text);
-	if (!slots || !slots->isArray()) {
-		std::fprintf(io.err, "slots: not a JSON array\n");
-		return false;
-	}
-	for (const Value& slot : slots->items()) {
-		const auto number = [&](std::string_view key) {
-			const Value* v = slot.find(key);
-			return v != nullptr && v->isScalar() ? std::strtoll(v->str().c_str(), nullptr, 10) : 0LL;
-		};
-		const int64_t index = number("slot");
-		if (index < 0 || index >= static_cast<int64_t>(std::size(midiEngine.globalMIDICommands))) {
-			std::fprintf(io.err, "slots: slot %lld out of range\n", static_cast<long long>(index));
-			return false;
-		}
-		LearnedMIDI& learned = midiEngine.globalMIDICommands[index];
-		learned.clear();
-		learned.channelOrZone = static_cast<uint8_t>(number("channelOrZone"));
-		learned.noteOrCC = static_cast<uint8_t>(number("noteOrCc"));
-		learned.any_port = number("anyPort") != 0;
-		if (const Value* device = slot.find("device"); device != nullptr) {
-			const std::optional<deluge::project::MidiDeviceRef> ref = deluge::project::decode_device(*device);
-			learned.cable = ref ? deluge::bridge::cable_for(*ref) : nullptr;
-		}
-	}
-	return true;
-}
-
 int reference_main(const char* out, Io io) {
 	if (!write_file(out, deluge::serialization::write_json(reference_json()))) {
 		std::fprintf(io.err, "cannot write %s\n", out);
-		return kUsage;
-	}
-	return 0;
-}
-
-int devices_main(const char* source, const char* out, Io io) {
-	std::optional<std::string> text = read_file(source);
-	if (!text) {
-		std::fprintf(io.err, "cannot read %s\n", source);
-		return kUsage;
-	}
-	MIDIDeviceManager::parseDevicesBytes(nullptr, text->data(), static_cast<uint32_t>(text->size()));
-	deluge::scenarios::driver::beginCapture(smSerializer);
-	std::vector<char> buf(kCapacity);
-	long n = -1;
-	{
-		ActiveWriterScope scope(smSerializer);
-		smSerializer.reset();
-		smSerializer.write(StorageManager::kXmlDocumentHead);
-		MIDIDeviceManager::serialiseDevices(smSerializer);
-		n = deluge::scenarios::driver::endCapture(smSerializer, buf.data(), kCapacity);
-	}
-	if (n < 0 || !write_file(out, std::string_view{buf.data(), static_cast<size_t>(n)})) {
-		std::fprintf(io.err, "cannot write %s\n", out);
-		return kUsage;
-	}
-	return 0;
-}
-
-int expected_main(char** argv, Io io) {
-	const auto given = [](const char* arg) { return std::string_view{arg} != "-"; };
-	if (given(argv[0])) {
-		std::optional<std::string> text = read_file(argv[0]);
-		if (!text) {
-			std::fprintf(io.err, "cannot read %s\n", argv[0]);
-			return kUsage;
-		}
-		MIDIDeviceManager::parseDevicesBytes(nullptr, text->data(), static_cast<uint32_t>(text->size()));
-	}
-	if (given(argv[1])) {
-		std::optional<std::string> text = read_file(argv[1]);
-		if (!text) {
-			std::fprintf(io.err, "cannot read %s\n", argv[1]);
-			return kUsage;
-		}
-		midiFollow.resetToDefaults();
-		read_follow(std::move(*text));
-	}
-	if (given(argv[2])) {
-		const std::optional<std::string> text = read_file(argv[2]);
-		if (!text || !set_slots(*text, io)) {
-			return kUsage;
-		}
-	}
-	if (!write_file(argv[3], deluge::serialization::write_json(deluge::scenarios::midi_settings::snapshot()))) {
-		std::fprintf(io.err, "cannot write %s\n", argv[3]);
 		return kUsage;
 	}
 	return 0;
@@ -275,16 +182,7 @@ int midi_settings_reference_main(int argc, char** argv, Io io) {
 	if (mode == "reference" && argc == 3) {
 		return reference_main(argv[2], io);
 	}
-	if (mode == "devices" && argc == 4) {
-		return devices_main(argv[2], argv[3], io);
-	}
-	if (mode == "expected" && argc == 6) {
-		return expected_main(argv + 2, io);
-	}
-	std::fprintf(io.err,
-	             "usage: %s reference <out.json> | devices <source.XML> <out.XML> | "
-	             "expected <devices.XML|-> <follow.XML|-> <slots.json|-> <out.json>\n",
-	             argv[0]);
+	std::fprintf(io.err, "usage: %s reference <out.json>\n", argv[0]);
 	return kUsage;
 }
 

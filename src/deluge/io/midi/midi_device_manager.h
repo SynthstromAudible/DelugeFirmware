@@ -108,14 +108,6 @@ void forgetHeldNotes();
 void configuredAsPeripheral(int32_t ip);
 /// @brief The computer went: the upstream cables disconnect from controller @p ip's peripheral connection.
 void detachedAsPeripheral(int32_t ip);
-void writeDevicesToFile();
-void readAHostedDeviceFromFile(Deserializer& reader);
-
-/// @brief Read the device table, preferring the channel.
-/// @param onDone Told how the channel operation ended, when the channel took it.
-/// @return Whether the CHANNEL accepted the read -- i.e. whether @p onDone will be called.
-bool readDevicesFromFile(deluge::storage::bytes::DoneFn onDone = nullptr);
-void factoryReset(bool showPopup = true);
 
 extern deluge::midi::Device upstreamUSBMIDICable1;
 extern deluge::midi::Device upstreamUSBMIDICable2;
@@ -163,7 +155,6 @@ deluge::midi::Device* getOrCreateHostedPort(deluge::midi::Endpoint& endpoint, ui
 
 extern uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
 extern uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput;
-extern bool anyChangesToSave;
 } // namespace MIDIDeviceManager
 
 #endif

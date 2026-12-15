@@ -600,7 +600,6 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 	}
 	if (effects.configured) {
 		MIDIDeviceManager::recountSmallestMPEZones();
-		MIDIDeviceManager::anyChangesToSave = true;
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();
 	}
 }

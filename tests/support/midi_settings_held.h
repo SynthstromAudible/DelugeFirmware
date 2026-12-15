@@ -26,6 +26,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
+#include "model/project_bridge/midi_command.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
 
@@ -77,6 +78,29 @@ inline void learn_command(project::GlobalCommand command, deluge::midi::Device* 
 	slot.channelOrZone = channel_or_zone;
 	slot.noteOrCC = number;
 	deluge::midi::settings::slot_changed(command);
+}
+
+/// @brief As if a save had just run: the store caught up with the engine, and no device file left to write.
+inline void saved_now() {
+	deluge::midi::settings::capture();
+	for (project::DeviceFile& file : deluge::midi::settings::store().devices) {
+		file.dirty = false;
+	}
+}
+
+/// @brief Whether the next save writes @p device's file: the engine holds settings for it the store has not saved.
+/// @param device The device.
+/// @return True when its file would be written.
+inline bool next_save_writes(deluge::midi::Device& device) {
+	const std::optional<project::MidiDeviceRef> ref = deluge::bridge::reference_of(device, false);
+	if (!ref.has_value()) {
+		return false;
+	}
+	deluge::midi::settings::capture();
+	const std::vector<project::DeviceFile>& devices = deluge::midi::settings::store().devices;
+	const auto file =
+	    std::ranges::find_if(devices, [&](const project::DeviceFile& f) { return f.settings.device == *ref; });
+	return file != devices.end() && file->dirty;
 }
 
 /// @brief The map the follow CCs below go in, at the top of the default stack.

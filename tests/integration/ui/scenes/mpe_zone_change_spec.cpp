@@ -27,6 +27,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
+#include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "util/output_trace.h"
@@ -59,7 +60,8 @@ struct Rig {
 	SpecCable a;
 	SpecCable b;
 	Song* saved_song = currentSong;
-	bool saved_save = MIDIDeviceManager::anyChangesToSave;
+	deluge::test::midi_settings::Held held;
+	deluge::ui::test::PluggedIn plugged{a};
 	deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 	MIDIInstrument* zoned = static_cast<MIDIInstrument*>(f.instrument);
 	MIDIInstrument* plain = nullptr;
@@ -79,12 +81,9 @@ struct Rig {
 		plain->midiInput.cable = &a;
 		plain->midiInput.channelOrZone = 5;
 		currentSong = f.song;
-		MIDIDeviceManager::anyChangesToSave = false;
+		deluge::test::midi_settings::saved_now();
 	}
-	~Rig() {
-		currentSong = saved_song;
-		MIDIDeviceManager::anyChangesToSave = saved_save;
-	}
+	~Rig() { currentSong = saved_song; }
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 
@@ -119,11 +118,11 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(0);
 	});
 
-	it("switches the lower zone on from off and marks the devices to save", _ {
+	it("switches the lower zone on from off, and the next save keeps it", _ {
 		Rig rig;
 		Rig::mcm(rig.a, 0, 7);
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(7);
-		expect(MIDIDeviceManager::anyChangesToSave).to_be_true();
+		expect(deluge::test::midi_settings::next_save_writes(rig.a)).to_be_true();
 	});
 
 	it("switches the upper zone on from off", _ {
@@ -133,12 +132,13 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		    .to_equal(10);
 	});
 
-	it("still resizes a zone that is on, and marks the devices to save", _ {
+	it("still resizes a zone that is on, and the next save keeps it", _ {
 		Rig rig;
 		(void)rig.a.group().set_zones(deluge::midi::Direction::In, 3, 15);
+		deluge::test::midi_settings::saved_now();
 		Rig::mcm(rig.a, 0, 9);
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(9);
-		expect(MIDIDeviceManager::anyChangesToSave).to_be_true();
+		expect(deluge::test::midi_settings::next_save_writes(rig.a)).to_be_true();
 	});
 
 	it("releases a note on a channel that leaves the zone, and keeps one on a channel that stays", _ {

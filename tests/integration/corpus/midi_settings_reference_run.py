@@ -10,14 +10,12 @@ tests/golden/midi/converter_reference.json, which the firmware's host build writ
 driver). With no options this checks the committed reference against the firmware: a change to the factory map or the
 param names fails here until the reference is re-recorded (./dbt test --update midi-converter-reference).
 
-`./dbt test --update midi-converter-reference` re-records the reference. --record-expected re-records it and also makes the device fixtures in the firmware's own form
-(tests/fixtures/midi-settings/devices/source/*.XML read and written back by the device manager) and records, for each
-case below, what the app does with those settings (tests/golden/midi/expected/<case>.json). Expected files can only
-be recorded on a firmware that still reads the XML: they are next's behaviour, frozen before the XML readers went
-(MIDI settings stage 3).
+`./dbt test --update midi-converter-reference` re-records the reference. The expected behaviour of the old XML files
+(tests/golden/midi/expected/<case>.json, from the fixtures in tests/fixtures/midi-settings/) was recorded by a
+firmware that still read the XML -- next's behaviour, frozen before the XML readers went (MIDI settings stage 3) --
+and is not re-recorded.
 """
 
-import argparse
 import difflib
 import sys
 import tempfile
@@ -28,75 +26,20 @@ import driver
 import golden_update
 
 REPO = Path(__file__).resolve().parents[3]
-FIXTURES = REPO / "tests/fixtures/midi-settings"
 GOLDEN = REPO / "tests/golden/midi"
 REFERENCE = GOLDEN / "converter_reference.json"
 SCENARIO = "midi_settings_reference"
 TIMEOUT = 300
 
-DEVICE_SOURCES = ["din", "usb_zones", "hosted", "all"]
-
-# (case, devices file, follow file, slots file): "-" for none
-CASES = [
-    ("defaults", "-", "follow/defaults.XML", "-"),
-    ("custom_mappings", "-", "follow/custom_mappings.XML", "-"),
-    ("channels", "devices/all.XML", "follow/channels.XML", "slots/learned.json"),
-    ("upper_zone", "-", "follow/upper_zone.XML", "-"),
-    ("devices_din", "devices/din.XML", "-", "-"),
-    ("devices_usb_zones", "devices/usb_zones.XML", "-", "-"),
-    ("devices_hosted", "devices/hosted.XML", "-", "-"),
-    ("learned", "devices/all.XML", "-", "slots/learned.json"),
-]
-
-
-def run(binary: str, args: list) -> driver.Result:
-    return driver.run(binary, SCENARIO, [str(a) for a in args], timeout=TIMEOUT)
-
-
-def fixture(name: str) -> str:
-    return "-" if name == "-" else str(FIXTURES / name)
-
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--record-expected",
-        action="store_true",
-        help="make the device fixtures and record each case's expected behaviour",
-    )
-    args = parser.parse_args()
     update = golden_update.updating()
     binary = str(driver.default_binary())
-
-    if args.record_expected:
-        result = run(binary, ["reference", REFERENCE])
-        if result.returncode != 0:
-            print(f"MIDI-REFERENCE FAIL reference: {result.stderr.strip()}")
-            return 1
-        print(f"MIDI-REFERENCE WROTE {REFERENCE.relative_to(REPO)}")
-        for name in DEVICE_SOURCES:
-            out = FIXTURES / "devices" / f"{name}.XML"
-            result = run(
-                binary, ["devices", FIXTURES / "devices/source" / f"{name}.XML", out]
-            )
-            if result.returncode != 0:
-                print(f"MIDI-REFERENCE FAIL devices {name}: {result.stderr.strip()}")
-                return 1
-        (GOLDEN / "expected").mkdir(parents=True, exist_ok=True)
-        for case, devices, follow, slots in CASES:
-            out = GOLDEN / "expected" / f"{case}.json"
-            result = run(
-                binary,
-                ["expected", fixture(devices), fixture(follow), fixture(slots), out],
-            )
-            if result.returncode != 0:
-                print(f"MIDI-REFERENCE FAIL expected {case}: {result.stderr.strip()}")
-                return 1
-            print(f"MIDI-REFERENCE WROTE {out.relative_to(REPO)}")
-        return 0
     with tempfile.TemporaryDirectory() as scratch:
         fresh = Path(scratch) / "reference.json"
-        result = run(binary, ["reference", fresh])
+        result = driver.run(
+            binary, SCENARIO, ["reference", str(fresh)], timeout=TIMEOUT
+        )
         if result.returncode != 0:
             print(f"MIDI-REFERENCE FAIL reference: {result.stderr.strip()}")
             return 1

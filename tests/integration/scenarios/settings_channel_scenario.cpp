@@ -50,7 +50,7 @@
 #include "io/file.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -179,12 +179,22 @@ constexpr uint32_t kOrphanValue = 7;
 /// a change that altered the constant and the check together could not pass.
 constexpr const char* kXmlHead = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
-/// Every settings file the channel writes, one per consumer.
-constexpr const char* kSettingsFiles[] = {
-    "SETTINGS/CommunityFeatures.XML",
-    "SETTINGS/MIDIFollow.XML",
-    "SETTINGS/PerformanceView.XML",
-    "SETTINGS/MIDIDevices.XML",
+/// What every JSON settings document begins with: its `deluge` header, spelled out for the same reason.
+constexpr const char* kJsonHead = "{\n\t\"deluge\": {";
+
+/// The MIDI device file the head stage makes worth writing, and the unlink stage makes not.
+constexpr const char* kDinFile = "SETTINGS/MIDI/Devices/DIN.json";
+
+/// Every settings file the channel writes, one per consumer, with the head it begins with.
+struct SettingsFile {
+	const char* path;
+	const char* head;
+};
+constexpr SettingsFile kSettingsFiles[] = {
+    {"SETTINGS/CommunityFeatures.XML", kXmlHead},
+    {"SETTINGS/MIDI/Follow.json", kJsonHead},
+    {"SETTINGS/PerformanceView.XML", kXmlHead},
+    {kDinFile, kJsonHead},
 };
 
 /// Every stage has a `*Check` successor that runs one tick later.
@@ -208,6 +218,9 @@ enum class Stage : uint8_t {
 	HeadWrite,
 	HeadWait,
 	HeadCheck,
+	MidiRead,
+	MidiReadWait,
+	MidiReadCheck,
 	UnlinkWrite,
 	UnlinkWait,
 	UnlinkCheck,
@@ -279,18 +292,8 @@ uint64_t g_orphanHeldUs = 0;
 /// The DIN ports' clock setting as the scenario found it. The head stage changes it to make the MIDI device table
 /// worth writing; the restore puts it back.
 bool g_originalSendClock = true;
-/// Upstream USB cable 2's MPE zones as the scenario found them, input then output port. That cable is constructed with
-/// MPE on, which alone makes the device table worth writing; the unlink stage turns the zones off and the restore puts
-/// them back.
-uint8_t g_originalCable2Lower[2] = {0, 0};
-uint8_t g_originalCable2Upper[2] = {15, 15};
-/// The rest of upstream USB cable 2's worth-writing state as the scenario found it. It is constructed not receiving
-/// clock, which also makes it worth writing.
-bool g_originalCable2SendClock = true;
-bool g_originalCable2ReceiveClock = true;
-bool g_originalCable2Relative = false;
-bool g_originalCable2Thru = false;
-int32_t g_originalCable2Velocity = 0;
+/// Whether the MIDI round trip's load began (false: a load or save was still running).
+bool g_midiLoadBegan = false;
 
 /// 1 present, 0 genuinely absent, -1 could not tell.
 int32_t presence(const char* path) {
@@ -491,15 +494,14 @@ void runTick() {
 	}
 
 	case Stage::HeadWrite:
-		// Every settings file the channel carries, each through its consumer's real entry point. The MIDI device
-		// table writes only when something in it is worth keeping, so give it one thing: DIN ports that do not
-		// send clock.
+		// Every settings file the channel carries, each through its consumer's real entry point. The MIDI settings
+		// write a device's file only when it differs from the device's factory settings, so give DIN one thing: not
+		// sending clock; and Follow.json only when it changed, so mark it changed.
 		runtimeFeatureSettings.writeSettingsToFile();
-		midiFollow.writeDefaultsToFile();
 		SettingsChannelProbe::savePerformanceDefaults();
 		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = false;
-		MIDIDeviceManager::anyChangesToSave = true;
-		MIDIDeviceManager::writeDevicesToFile();
+		deluge::midi::settings::store().follow_dirty = true;
+		deluge::midi::settings::save();
 		g_stage = Stage::HeadWait;
 		break;
 
@@ -508,12 +510,12 @@ void runTick() {
 		break;
 
 	case Stage::HeadCheck: {
-		const size_t headLen = std::strlen(kXmlHead);
 		int32_t missing = 0;
-		for (const char* path : kSettingsFiles) {
+		for (const auto [path, want] : kSettingsFiles) {
+			const size_t headLen = std::strlen(want);
 			std::vector<uint8_t> bytes;
 			const bool read = readWholeFile(path, bytes);
-			const bool head = read && bytes.size() >= headLen && std::memcmp(bytes.data(), kXmlHead, headLen) == 0;
+			const bool head = read && bytes.size() >= headLen && std::memcmp(bytes.data(), want, headLen) == 0;
 			printf("SC-HEAD file=%s read=%d head=%d\n", path, (int)read, (int)head);
 			if (!head) {
 				missing++;
@@ -526,57 +528,52 @@ void runTick() {
 			}
 		}
 		if (missing != 0) {
-			g_report.fail("HEAD %d settings file(s) do not begin with the XML declaration", missing);
+			g_report.fail("HEAD %d settings file(s) do not begin with their format's head", missing);
+		}
+		g_stage = Stage::MidiRead;
+		break;
+	}
+
+	case Stage::MidiRead:
+		// The MIDI settings' round trip: scrub what the head stage wrote to DIN's file, then read the card back as a
+		// reinserted card is. Without the scrub the read could do nothing and the check below would still pass.
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = true;
+		g_midiLoadBegan = deluge::midi::settings::load(nullptr);
+		g_stage = Stage::MidiReadWait;
+		break;
+
+	case Stage::MidiReadWait:
+		waitIdleThen("MIDI-ROUNDTRIP the settings seam going idle", Stage::MidiReadCheck, Stage::Restore);
+		break;
+
+	case Stage::MidiReadCheck: {
+		const bool sendClock = MIDIDeviceManager::dinMIDIPorts.settings().send_clock;
+		printf("SC-ROUNDTRIP subsystem=midi_settings began=%d din_send_clock=%d\n", (int)g_midiLoadBegan,
+		       (int)sendClock);
+		if (!g_midiLoadBegan || sendClock) {
+			g_report.fail("MIDI-ROUNDTRIP DIN's device file did not survive the write/read pair");
 		}
 		g_stage = Stage::UnlinkWrite;
 		break;
 	}
 
 	case Stage::UnlinkWrite:
-		// Back to nothing worth keeping, and a save: the table must remove its file -- through the channel, not
-		// inline. `sendClock = true` is the default, and the head stage left nothing else worth writing.
+		// Back to DIN's factory settings, and a save: its file holds nothing worth keeping and must go -- through
+		// the channel, not inline.
 		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = true;
-		// Upstream USB cable 2 is constructed with MPE zones on, and a port with zones is worth writing -- so on a
-		// default device the table is never empty. Turn them off, as a user clearing them would.
-		for (const auto direction : {deluge::midi::Direction::In, deluge::midi::Direction::Out}) {
-			(void)MIDIDeviceManager::upstreamUSBMIDICable2.group().set_zones(direction, 0, 15);
-		}
-		// It is also constructed not receiving clock. Everything else a cable can hold is cleared too, so the
-		// precondition does not depend on what an earlier run left in the reused card image's settings.
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock = true;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock = true;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative = false;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru = false;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level = 0;
-		MIDIDeviceManager::anyChangesToSave = true;
 		{
-			// The stage's precondition, printed and required: a table that still holds something worth keeping is
+			// The stage's precondition, printed and required: a file still differing from the factory settings is
 			// WRITTEN, not removed, and the check below would then be testing the wrong branch.
-			const bool din = deviceWorthWriting(MIDIDeviceManager::dinMIDIPorts);
-			const bool up1 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable1);
-			const bool up2 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable2);
-			size_t hostedWorth = 0;
-			size_t hosted = 0;
-			MIDIDeviceManager::forEachHostedDevice([&](const deluge::midi::Device& device) {
-				hostedWorth += deviceWorthWriting(device) ? 1 : 0;
-				hosted++;
-			});
-			printf(
-			    "SC-UNLINK-PRE din=%d up1=%d up2=%d hosted=%zu/%zu up2SendClock=%d up2ReceiveClock=%d up2Relative=%d "
-			    "up2Thru=%d up2Velocity=%d\n",
-			    (int)din, (int)up1, (int)up2, hostedWorth, hosted,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level);
-			if (din || up1 || up2 || hostedWorth != 0) {
-				g_report.fail("UNLINK precondition: the MIDI device table still holds something worth writing");
+			const int32_t there = presence(kDinFile);
+			printf("SC-UNLINK-PRE file=%d sendClock=%d\n", there,
+			       (int)MIDIDeviceManager::dinMIDIPorts.settings().send_clock);
+			if (there != 1) {
+				g_report.fail("UNLINK precondition: the head stage left no DIN device file to remove");
 			}
 		}
 		g_servedBefore = deluge::storage::bytes::channelServedOps();
 		g_illegalBefore = deluge::storage::bytes::illegalInline();
-		MIDIDeviceManager::writeDevicesToFile();
+		deluge::midi::settings::save();
 		g_stage = Stage::UnlinkWait;
 		break;
 
@@ -585,12 +582,12 @@ void runTick() {
 		break;
 
 	case Stage::UnlinkCheck: {
-		const int32_t there = presence("SETTINGS/MIDIDevices.XML");
+		const int32_t there = presence(kDinFile);
 		const int32_t served = deluge::storage::bytes::channelServedOps() - g_servedBefore;
 		const int32_t illegal = deluge::storage::bytes::illegalInline() - g_illegalBefore;
 		printf("SC-UNLINK file=%d served=%d illegal=%d\n", there, served, illegal);
 		if (there != 0) {
-			g_report.fail("UNLINK the MIDI device file is still there (presence %d) after a save with nothing to keep",
+			g_report.fail("UNLINK DIN's device file is still there (presence %d) after a save with nothing to keep",
 			              there);
 		}
 		if (served < 1 || illegal != 0) {
@@ -865,15 +862,7 @@ void runTick() {
 		runtimeFeatureSettings.set(kProbeSetting, g_original);
 		runtimeFeatureSettings.writeSettingsToFile();
 		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = g_originalSendClock;
-		for (size_t i = 0; i < 2; i++) {
-			(void)MIDIDeviceManager::upstreamUSBMIDICable2.group().set_zones(
-			    midiDirection(static_cast<int32_t>(i)), g_originalCable2Lower[i], g_originalCable2Upper[i]);
-		}
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock = g_originalCable2SendClock;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock = g_originalCable2ReceiveClock;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative = g_originalCable2Relative;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru = g_originalCable2Thru;
-		MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level = g_originalCable2Velocity;
+		deluge::midi::settings::save();
 		g_stage = Stage::RestoreWait;
 		break;
 
@@ -925,19 +914,7 @@ void deluge_scenario_settings_channel_begin(void) {
 	g_read = 0;
 	g_original = runtimeFeatureSettings.get(kProbeSetting);
 	g_originalSendClock = MIDIDeviceManager::dinMIDIPorts.settings().send_clock;
-	for (size_t i = 0; i < 2; i++) {
-		g_originalCable2Lower[i] = MIDIDeviceManager::upstreamUSBMIDICable2.group()
-		                               .zones(midiDirection(static_cast<int32_t>(i)))
-		                               .lower_last_member();
-		g_originalCable2Upper[i] = MIDIDeviceManager::upstreamUSBMIDICable2.group()
-		                               .zones(midiDirection(static_cast<int32_t>(i)))
-		                               .upper_last_member();
-	}
-	g_originalCable2SendClock = MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock;
-	g_originalCable2ReceiveClock = MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock;
-	g_originalCable2Relative = MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative;
-	g_originalCable2Thru = MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru;
-	g_originalCable2Velocity = MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level;
+	g_midiLoadBegan = false;
 	g_burstServed = 0;
 	g_burstIllegal = 0;
 	g_orderIllegal = 0;

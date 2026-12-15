@@ -886,8 +886,8 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		const ResetWitness entry = witness();
 		spec::SongFixture f = spec::make_synth_song();
 
-		// `MidiFollow::factoryReset` is an `unlink` (of the in-memory card's copy -- it never reaches
-		// `tests/fixtures`), five in-memory writes, and a re-read that finds nothing. All observable, all reversible.
+		// Reset MIDI Follow (`deluge::midi::settings::reset_follow`) is five in-memory writes and a save of the
+		// in-memory card's copy -- it never reaches `tests/fixtures`. All observable, all reversible.
 		const std::optional<ResetWitness> frozen = frozen_witness("midi_follow");
 		expect(frozen.has_value()).to_be_true();
 		const ResetWitness main_after = frozen.value_or(kPerturbed);
@@ -935,8 +935,8 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		const ResetWitness entry = witness();
 		spec::SongFixture f = spec::make_synth_song();
 
-		// Driven for what it does NOT do. `MIDIDeviceManager::factoryReset` placement-news over the four global MIDI
-		// cable objects and re-reads the card; none of that reaches a witness field. The unchanged witness still
+		// Driven for what it does NOT do. Reset MIDI Devices (`deluge::midi::settings::reset_devices`) puts each
+		// device's connection and zones back to its factory settings and saves; none of that reaches a witness field. The unchanged witness still
 		// discriminates: `Deluge::factoryReset`, the one undriven reset, runs `FlashStorage::factoryReset` among its
 		// four and would move the flash fields, so a ResetMidiDevices/ResetAll swap fails here.
 		const std::optional<ResetWitness> frozen = frozen_witness("midi_devices");
@@ -954,10 +954,10 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 
 	it("cannot drive the full factory reset, and pins it by elimination instead", _ {
 		// **The one exclusion.** `Deluge::factoryReset()` is the other four actions back to back
-		// (`deluge/deluge.cpp`), so driving it would run `MIDIDeviceManager::factoryReset`'s
-		// placement-new over the global MIDI cables AND `FlashStorage::resetSettings`' ~60 global
+		// (`deluge/deluge.cpp`), so driving it would run `deluge::midi::settings::factory_reset` (every
+		// device back to factory, SETTINGS/MIDI emptied) AND `FlashStorage::resetSettings`' ~60 global
 		// writes in one go -- far more than `ResetWitness` restores, and it would leave this
-		// process' MIDI singletons rebuilt underneath every later example. Not driven.
+		// process' MIDI settings reset underneath every later example. Not driven.
 		//
 		// What pins it anyway: the four examples above identify their hooks behaviourally
 		// (`ResetFlash`/`ResetMidiFollow`/`ResetCommunityFeatures` each move their own subsystem;

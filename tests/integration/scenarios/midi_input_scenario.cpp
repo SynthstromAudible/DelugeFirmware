@@ -38,6 +38,7 @@
 #include "scenarios/support/usb_midi_capture.h"
 #include "serialization/release_version.h"
 #include "storage/smsysex.h"
+#include "support/midi_settings_held.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -716,11 +717,12 @@ void leg_twin_gone_mid_sysex() {
 	detach_twins();
 }
 
-// An MPE configuration received from one unit sets the port device's zones (saved, shown) and that connection's; the
-// other unit's connection keeps its own.
+// An MPE configuration received from one unit sets the port device's zones (kept by the next save, shown) and that
+// connection's; the other unit's connection keeps its own.
 void leg_mcm_snapshot() {
 	attach_twins();
-	MIDIDeviceManager::anyChangesToSave = false;
+	const deluge::test::midi_settings::Held held;
+	deluge::test::midi_settings::saved_now();
 	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels
 	endpoint_in(0, {{0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x06}, {0x0B, 0xB0, 0x06, 0x05}});
 	for (int32_t i = 0; i < kDinRoutines; i++) {
@@ -733,7 +735,7 @@ void leg_mcm_snapshot() {
 	    "MCM-SNAPSHOT",
 	    {static_cast<uint8_t>(device != nullptr ? device->group().zones(deluge::midi::Direction::In).lower_last_member()
 	                                            : 0xFF),
-	     static_cast<uint8_t>(MIDIDeviceManager::anyChangesToSave),
+	     static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
 	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
 	                                            : 0xFF),
 	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},

@@ -146,6 +146,7 @@ FollowCcs follow_ccs(const MidiSettings& settings, const MidiMappings& factory) 
 			}
 			auto& table = param->scope == ParamScope::Sound ? ccs.sound : ccs.global;
 			table[*cc] = param->param;
+			ccs.written.push_back(FollowCc{.cc = *cc, .param = param->param, .scope = param->scope});
 		}
 	};
 	apply(factory, nullptr);

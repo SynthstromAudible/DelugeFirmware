@@ -23,9 +23,11 @@
 
 #include "project/midi_resolver.h"
 #include "project/midi_settings.h"
+#include "project/midi_settings_projection.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
 #include "serialization/write_json.h"
+#include "support/printers/param_target_printer.h"
 
 #include <ostream>
 
@@ -71,6 +73,14 @@ inline std::ostream& operator<<(std::ostream& os, const MidiFollowSettings& f) {
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const MidiControl& c) {
 	return os << MidiBinding{.control = c, .target = CommandBindingTarget{}, .extras = {}};
+}
+
+/// @brief Prints a follow CC binding as `CC <n> -> <param> (sound|song)`.
+/// @param os The stream to print to.
+/// @param b The binding.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, const FollowCc& b) {
+	return os << "CC " << int{b.cc} << " -> " << b.param << (b.scope == ParamScope::Sound ? " (sound)" : " (song)");
 }
 
 /// @brief Prints a control, or "(none)".

@@ -53,7 +53,7 @@ fn a_published_answer_is_taken_exactly_once() {
     );
 }
 
-/// The key carries the operation kind: `SETTINGS/MIDIDevices.XML` is both read and written, and a
+/// The key carries the operation kind: `SETTINGS/MIDI/Follow.json` is both read and written, and a
 /// path-only match would hand a read's bytes to a write's caller.
 #[test]
 fn a_read_answer_is_not_a_write_answer_for_the_same_path() {
@@ -89,7 +89,7 @@ fn an_answer_for_another_path_is_absent_and_undisturbed() {
         CARD,
     );
     assert_eq!(
-        take_from(&mut slot, ByteOp::Read, "SETTINGS/MIDIFollow.XML", CARD),
+        take_from(&mut slot, ByteOp::Read, "SETTINGS/MIDI/Follow.json", CARD),
         ByteTake::Absent
     );
     assert_eq!(

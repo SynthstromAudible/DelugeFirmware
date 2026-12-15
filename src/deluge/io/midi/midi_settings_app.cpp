@@ -144,9 +144,17 @@ void apply_commands() {
 }
 
 void apply_follow() {
+	// Replayed binding by binding, so the param-to-CC maps MIDI follow's feedback reads agree with the CC tables
 	const project::FollowCcs ccs = project::follow_ccs(g_store, factoryFollowMappings());
-	midiFollow.ccToSoundTarget = ccs.sound;
-	midiFollow.ccToGlobalTarget = ccs.global;
+	midiFollow.clearMappings();
+	for (const project::FollowCc& binding : ccs.written) {
+		if (binding.scope == project::ParamScope::Sound) {
+			midiFollow.mapSound(binding.cc, binding.param);
+		}
+		else {
+			midiFollow.mapGlobal(binding.cc, binding.param);
+		}
+	}
 	const project::MidiFollowSettings& follow = g_store.follow;
 	for (size_t i = 0; i < follow.channels.size(); ++i) {
 		LearnedMIDI& slot = midiEngine.midiFollowChannelType[i];

@@ -55,29 +55,6 @@ namespace params = deluge::modulation::params;
 class MidiFollow final {
 public:
 	MidiFollow();
-	void factoryReset(bool showPopup = true);
-	void writeDefaultsToFile();
-	/// @brief writeDefaultsToFile's body, run where blocking on the card is legal.
-	/// @return Whether the file reached the card.
-	bool writeDefaultsInline();
-	/// @brief Read the follow defaults, preferring the channel.
-	/// @param onDone Told how the channel operation ended, when the channel took it.
-	/// @return Whether the CHANNEL accepted the read -- i.e. whether @p onDone will be called.
-	bool readDefaultsFromFile(deluge::storage::bytes::DoneFn onDone = nullptr);
-	/// @brief readDefaultsFromFile's body, run where blocking on the card is legal.
-	void readDefaultsInline();
-	/// @brief Put the in-memory follow settings into their out-of-the-box state.
-	///
-	/// What must be true whether the file turns up or not, so both arms do it before reading.
-	void resetToDefaults();
-	/// @brief Walk an already-opened document into the in-memory follow settings.
-	void parseDefaults(Deserializer& reader);
-	/// @brief Write the follow settings into an already-opened serialiser, file- or memory-backed.
-	void serialiseDefaults(Serializer& writer);
-	/// @brief `deluge::storage::bytes::ParseFn` for @ref parseDefaults.
-	static void parseDefaultsBytes(void* ctx, char* bytes, uint32_t len);
-	/// @brief `deluge::storage::bytes::AbsentFn`: no MIDIFollow.XML, so write one.
-	static void writeDefaultsAbsent(void* ctx);
 
 	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
 	                         bool* doingMidiThru, bool shouldRecordNotesNowNow, ModelStack* modelStack);
@@ -138,16 +115,18 @@ public:
 	/// @brief Move the param @p ccNumber follows on @p clip's owner, as takeover and the value @p ccValue say.
 	void handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32_t ccNumber, int32_t ccValue);
 
-private:
-	// initialize
-	void init();
-	void initState();
+	/// Follow no CC, either way. The MIDI settings' apply then maps each binding with mapSound() and mapGlobal().
 	void clearMappings();
-	void initDefaultMappings();
 	/// Make @p cc follow the sound param @p target, both ways.
 	void mapSound(int32_t cc, deluge::project::ParamTarget target);
 	/// Make @p cc follow the global-effectable param @p target, both ways.
 	void mapGlobal(int32_t cc, deluge::project::ParamTarget target);
+
+private:
+	// initialize
+	void init();
+	void initState();
+	void initDefaultMappings();
 
 	// note recieved
 	Output* noteMessageReceivedForSelectedOrActiveClip(deluge::midi::GroupRef from, bool on, int32_t channel,
@@ -206,50 +185,6 @@ private:
 	                                 int32_t ccNumber, int32_t knobPos);
 	/// Send a learned CC value to one feedback target channel.
 	void sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChannelType, int32_t ccNumber, int32_t knobPos);
-
-	// Saving
-
-	// CC Mappings
-	void writeDefaultMappingsToFile(Serializer& writer);
-
-	// Settings
-	void writeDefaultSettingsToFile(Serializer& writer);
-	void writeChannelSettingsToFile(Serializer& writer);
-	void writeSpecificChannelSettingsToFile(Serializer& writer, MIDIFollowChannelType type);
-	void writeKitRootNoteSettingToFile(Serializer& writer);
-	void writeFeedbackSettingsToFile(Serializer& writer);
-	void writeDisplayParamSettingToFile(Serializer& writer);
-
-	// Loading
-	bool successfullyReadDefaultsFromFile{};
-
-	void completeLegacyFlashMigration(bool defaultsWereWritten);
-	/// @brief `deluge::storage::bytes::DoneFn` for writeDefaultsToFile's channel write.
-	static void defaultsWritten(void* ctx, deluge::storage::bytes::SettingsOutcome outcome);
-
-	// CC Mappings
-	void readDefaultMappingsFromFile(Deserializer& reader);
-
-	// Settings
-	void readDefaultSettingsFromFile(Deserializer& reader);
-	void readChannelSettingsFromFile(Deserializer& reader);
-	void readSpecificChannelSettingsFromFile(Deserializer& reader, MIDIFollowChannelType type);
-	void readKitRootNoteSettingFromFile(Deserializer& reader);
-	void readFeedbackSettingsFromFile(Deserializer& reader);
-	void readDisplayParamSettingFromFile(Deserializer& reader);
-
-	// string tags / values
-	char const* getNameFromChannelType(MIDIFollowChannelType type);
-	MIDIFollowChannelType getChannelTypeFromName(char const* name);
-
-	char const* getNameFromFeedbackChannelType(MIDIFollowFeedbackChannelType type);
-	MIDIFollowFeedbackChannelType getFeedbackChannelTypeFromName(char const* name);
-
-	char const* getNameFromFeedbackAutomationMode(MIDIFollowFeedbackAutomationMode mode);
-	MIDIFollowFeedbackAutomationMode getFeedbackAutomationModeFromName(char const* name);
-
-	char const* getNameFromBool(bool value);
-	bool getBoolFromName(char const* name);
 };
 
 extern MidiFollow midiFollow;

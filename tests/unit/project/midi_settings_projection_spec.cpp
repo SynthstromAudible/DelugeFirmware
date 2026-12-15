@@ -146,6 +146,22 @@ describe midi_settings_projection("the MIDI settings store's projections", ${
 		expect(param_on(ccs.sound, 11)).to_equal(std::optional{engine_target(31)});
 	});
 
+	it("lists the bindings the tables took in the order written, the factory's before the stack's", _ {
+		MidiSettings s = store({map("Converted", {sound(31, cc(kFollowChannel, 10)), sound(31, cc(kFollowChannel, 11))})},
+		                       {"Converted"});
+		const FollowCcs ccs = follow_ccs(s, kFactory);
+		std::vector<FollowCc> last_two;
+		if (ccs.written.size() >= 2) {
+			last_two.assign(ccs.written.end() - 2, ccs.written.end());
+		}
+		expect(last_two).to_equal(std::vector<FollowCc>{{.cc = 10, .param = engine_target(31), .scope = ParamScope::Sound},
+		                                                {.cc = 11, .param = engine_target(31), .scope = ParamScope::Sound}});
+		const auto first_global = std::ranges::find(ccs.written, ParamScope::Global, &FollowCc::scope);
+		const std::optional<uint8_t> first_global_cc =
+		    first_global == ccs.written.end() ? std::nullopt : std::optional<uint8_t>{first_global->cc};
+		expect(first_global_cc).to_equal(std::optional<uint8_t>{91}, "the factory's reverb CC first among the song's");
+	});
+
 	it("the import puts device-less slots in Commands and a device's slot in its stack", _ {
 		MidiSettings s = store({map("Converted", {})}, {"Converted"});
 		std::array<LegacySlot, kGlobalCommandCount> slots{};

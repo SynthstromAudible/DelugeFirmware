@@ -41,7 +41,7 @@
 /// directly by a `SceneId` deep link or a spec, so the guard is the port's.
 ///
 /// Each write hands the device's whole settings, one field changed, to `MidiDevices::write`; the host applies what
-/// changed and marks the devices to be saved (`MIDIDeviceManager::anyChangesToSave`, where legacy marks it). The
+/// changed, which the next save point captures into the device's file (legacy marked the devices to be saved). The
 /// velocity one additionally re-patches the song
 /// (`Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything`,
 /// `origin/main:src/deluge/model/song/song.cpp`, from `DefaultVelocityToLevel::writeCurrentValue` in

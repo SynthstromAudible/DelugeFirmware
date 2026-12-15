@@ -11,9 +11,10 @@ while counting every settings operation that began on the interaction tier.
     SC-BURST      a burst of three writes, the first already in flight, lands the last value in exactly two card
                   writes: the waiting write is replaced, the in-flight one never is.
     SC-ORDER      a read queued behind a write to the same file sees that write.
-    SC-HEAD       every settings file the channel writes begins with the XML declaration.
+    SC-HEAD       every settings file the channel writes begins with its format's head (XML declaration, JSON header).
     SC-FITS       every settings document fits the channel's 8 KiB bound.
-    SC-UNLINK     a MIDI device table with nothing worth keeping removes its file through the channel.
+    SC-ROUNDTRIP  (midi_settings) a MIDI device file written by a save is read back by a load.
+    SC-UNLINK     a MIDI device file holding only its factory settings is removed through the channel.
     SC-PERF       performance view's defaults, read after boot, are read through the channel.
     SC-OVERSIZE   a settings write over that bound is refused after boot: counted, not written, not dispatched.
     SC-RESET      a community-features factory reset forgets the unknown settings it read, so a file written after it

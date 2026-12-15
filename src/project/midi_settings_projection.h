@@ -63,10 +63,21 @@ struct CommandSlot {
 [[nodiscard]] std::array<CommandSlot, kGlobalCommandCount> command_slots(const MidiSettings& settings,
                                                                          const MidiMappings& factory);
 
+/// @brief One follow-channel CC binding that MIDI follow's tables take.
+struct FollowCc {
+	uint8_t cc = 0;
+	ParamTarget param{};
+	ParamScope scope = ParamScope::Sound;
+	bool operator==(const FollowCc&) const = default;
+};
+
 /// @brief Which param each CC on the follow channel moves, for the sound under focus and for the song.
 struct FollowCcs {
 	std::array<std::optional<ParamTarget>, 128> sound{};
 	std::array<std::optional<ParamTarget>, 128> global{};
+	/// The bindings the tables took, in the order they were written: replayed in this order, a CC goes to the last
+	/// param written to it and a param on two CCs reports the last of them.
+	std::vector<FollowCc> written;
 	bool operator==(const FollowCcs&) const = default;
 };
 

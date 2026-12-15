@@ -720,8 +720,9 @@ void readSettings() {
 	// Between c1.1 and c1.2, MIDI-follow settings lived in flash bytes 126-145. c1.3 moved them into
 	// SETTINGS/MIDIFollow.XML, which left everyone upgrading from 1.2 with MIDI follow silently switched off - the new
 	// file has no record of the old settings, so every follow channel came back as MIDI_CHANNEL_NONE and nothing
-	// reached the instruments. Pull them out of flash one last time; midiFollow.readDefaultsFromFile() runs shortly
-	// after us, persists them to the XML, and only then stamps this firmware's version into flash so we stop.
+	// reached the instruments. Pull them out of flash one last time; the MIDI settings' first load runs shortly after
+	// us, imports them into SETTINGS/MIDI/Follow.json, and only once that is saved stamps this firmware's version into
+	// flash so we stop.
 	//
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the

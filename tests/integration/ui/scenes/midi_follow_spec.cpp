@@ -269,28 +269,19 @@ struct Songs {
 
 // clang-format off
 describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ {
-	it("follows a sound's arp rate as the arp's, on CC 51 by default and by a file's arpRate entry", _ {
-		FollowWorld follow;
+	it("follows a sound's arp rate as the arp's, on CC 51 by default and on a map's CC", _ {
 		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
-		midiFollow.resetToDefaults();
-		expect(midiFollow.ccToSoundTarget[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param by default");
-
-		std::optional<storage::Value> tree = parseDocument(
-		    "<defaults><cc_mappings><arpRate>30</arpRate></cc_mappings></defaults>", storage::DocumentFormat::XML);
-		expect(tree.has_value()).to_be_true("the parsed follow file");
-		if (tree) {
-			storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
-			expect(openTreeFile(reader, "defaults")).to_equal(Error::NONE);
-			midiFollow.parseDefaults(reader);
-			expect(midiFollow.ccToSoundTarget[30].value_or(project::ParamTarget{})).to_equal(rate, "CC 30's sound param");
-			expect(midiFollow.ccToGlobalTarget[30].value_or(project::ParamTarget{})).to_equal(rate, "CC 30's global param");
-		}
-		midiFollow.resetToDefaults();
+		const MidiFollow fresh;
+		expect(fresh.ccToSoundTarget[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param by default");
+		FollowWorld follow;
+		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Sound);
+		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Global);
+		expect(midiFollow.ccToSoundTarget[30].value_or(project::ParamTarget{})).to_equal(rate, "CC 30's sound param");
+		expect(midiFollow.ccToGlobalTarget[30].value_or(project::ParamTarget{})).to_equal(rate, "CC 30's global param");
 	});
 
 	it("installs the factory map as the defaults, binding for binding", _ {
-		FollowWorld follow;
-		midiFollow.resetToDefaults();
+		const MidiFollow fresh;
 		std::array<std::optional<project::ParamTarget>, 128> sound{};
 		std::array<std::optional<project::ParamTarget>, 128> global{};
 		for (const project::MidiBinding& b : factoryFollowMappings().bindings) {
@@ -299,14 +290,13 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		}
 		std::string differ;
 		for (size_t cc = 0; cc < sound.size(); cc++) {
-			differ += sound[cc] == midiFollow.ccToSoundTarget[cc] ? "" : " sound " + std::to_string(cc);
-			differ += global[cc] == midiFollow.ccToGlobalTarget[cc] ? "" : " global " + std::to_string(cc);
+			differ += sound[cc] == fresh.ccToSoundTarget[cc] ? "" : " sound " + std::to_string(cc);
+			differ += global[cc] == fresh.ccToGlobalTarget[cc] ? "" : " global " + std::to_string(cc);
 		}
 		expect(differ).to_equal(std::string{}, "the CCs whose param differs from the defaults'");
 		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
 		expect(sound[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param");
 		expect(global[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's global param");
-		midiFollow.resetToDefaults();
 	});
 
 	it("binds no CC twice in one half, and every binding is a CC on the follow channel", _ {
@@ -328,70 +318,46 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		expect(wrong).to_equal(std::string{});
 	});
 
-	it("leaves a file's entry unmapped when its CC is outside 0 to 127 (main #5385)", _ {
+	it("leaves a map's binding unmapped when its CC is outside 0 to 127 (main #5385)", _ {
 		FollowWorld follow;
 		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
-		std::optional<storage::Value> tree = parseDocument(
-		    "<defaults><cc_mappings><arpRate>255</arpRate></cc_mappings></defaults>", storage::DocumentFormat::XML);
-		expect(tree.has_value()).to_be_true("the parsed follow file");
-		if (tree) {
-			storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
-			expect(openTreeFile(reader, "defaults")).to_equal(Error::NONE);
-			midiFollow.parseDefaults(reader);
-			int32_t mapped = 0;
-			for (int32_t cc = 0; cc <= kMaxMIDIValue; cc++) {
-				mapped += midiFollow.ccToSoundTarget[cc] == rate ? 1 : 0;
-				mapped += midiFollow.ccToGlobalTarget[cc] == rate ? 1 : 0;
-			}
-			expect(mapped).to_equal(0, "CCs following the arp rate");
+		deluge::test::midi_settings::follow_cc(255, rate, project::ParamScope::Sound);
+		deluge::test::midi_settings::follow_cc(255, rate, project::ParamScope::Global);
+		int32_t mapped = 0;
+		for (int32_t cc = 0; cc <= kMaxMIDIValue; cc++) {
+			mapped += midiFollow.ccToSoundTarget[cc] == rate ? 1 : 0;
+			mapped += midiFollow.ccToGlobalTarget[cc] == rate ? 1 : 0;
 		}
-		midiFollow.resetToDefaults();
+		expect(mapped).to_equal(0, "CCs following the arp rate");
 	});
 
 	it("a CC two params name moves the last and reports only it", _ {
 		FollowWorld follow;
 		constexpr uint8_t kShared = 20;
-		const auto read = [](const char* xml) {
-			std::optional<storage::Value> tree = parseDocument(xml, storage::DocumentFormat::XML);
-			if (tree) {
-				storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
-				(void)openTreeFile(reader, "defaults");
-				midiFollow.parseDefaults(reader);
-			}
-		};
-		read("<defaults><cc_mappings><lpfFrequency>20</lpfFrequency></cc_mappings></defaults>");
-		const project::ParamTarget lpf_sound = midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{});
-		const project::ParamTarget lpf_global = midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{});
-		read("<defaults><cc_mappings><hpfFrequency>20</hpfFrequency></cc_mappings></defaults>");
-		const project::ParamTarget hpf_sound = midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{});
-		const project::ParamTarget hpf_global = midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{});
-		read("<defaults><cc_mappings><lpfFrequency>20</lpfFrequency><hpfFrequency>20</hpfFrequency></cc_mappings>"
-		     "</defaults>");
+		const project::ParamTarget lpf_sound = soundParam(params::LOCAL_LPF_FREQ);
+		const project::ParamTarget hpf_sound = soundParam(params::LOCAL_HPF_FREQ);
+		const project::ParamTarget lpf_global = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
+		const project::ParamTarget hpf_global = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_HPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kShared, lpf_sound);
+		deluge::test::midi_settings::follow_cc(kShared, lpf_global, project::ParamScope::Global);
+		deluge::test::midi_settings::follow_cc(kShared, hpf_sound);
+		deluge::test::midi_settings::follow_cc(kShared, hpf_global, project::ParamScope::Global);
 		expect(midiFollow.ccToSoundTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_sound, "the CC's sound param");
 		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf_sound)).to_equal(std::optional<uint8_t>{}, "the sound LPF's CC");
 		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, hpf_sound)).to_equal(std::optional<uint8_t>{kShared}, "the sound HPF's CC");
 		expect(midiFollow.ccToGlobalTarget[kShared].value_or(project::ParamTarget{})).to_equal(hpf_global, "the CC's global param");
 		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, lpf_global)).to_equal(std::optional<uint8_t>{}, "the global LPF's CC");
 		expect(midiFollow.ccOf(bridge::OwnerPlugin::GLOBAL_EFFECTABLE, hpf_global)).to_equal(std::optional<uint8_t>{kShared}, "the global HPF's CC");
-		midiFollow.resetToDefaults();
 	});
 
 	it("one param on two CCs reports the last-written CC, and both CCs move it", _ {
 		FollowWorld follow;
-		std::optional<storage::Value> tree = parseDocument(
-		    "<defaults><cc_mappings><lpfFrequency>20</lpfFrequency><lpfFrequency>21</lpfFrequency></cc_mappings>"
-		    "</defaults>",
-		    storage::DocumentFormat::XML);
-		expect(tree.has_value()).to_equal(true, "the parsed follow file");
-		if (tree) {
-			storage::ValueTreeDeserializer reader(*tree, sourceFormatOf(storage::DocumentFormat::XML));
-			expect(openTreeFile(reader, "defaults")).to_equal(Error::NONE);
-			midiFollow.parseDefaults(reader);
-			const project::ParamTarget lpf = midiFollow.ccToSoundTarget[21].value_or(project::ParamTarget{});
-			expect(midiFollow.ccToSoundTarget[20].value_or(project::ParamTarget{})).to_equal(lpf, "CC 20's param");
-			expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf)).to_equal(std::optional<uint8_t>{21}, "the LPF's CC");
-		}
-		midiFollow.resetToDefaults();
+		const project::ParamTarget lpf = soundParam(params::LOCAL_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(20, lpf);
+		deluge::test::midi_settings::follow_cc(21, lpf);
+		expect(midiFollow.ccToSoundTarget[20].value_or(project::ParamTarget{})).to_equal(lpf, "CC 20's param");
+		expect(midiFollow.ccToSoundTarget[21].value_or(project::ParamTarget{})).to_equal(lpf, "CC 21's param");
+		expect(midiFollow.ccOf(bridge::OwnerPlugin::INSTRUMENT, lpf)).to_equal(std::optional<uint8_t>{21}, "the LPF's CC");
 	});
 
 	it("moves the param a synth's CC names, in one undo step, and marks no instrument edited", _ {
