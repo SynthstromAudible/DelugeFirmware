@@ -63,6 +63,7 @@ NoteRow::NoteRow(int16_t newY) {
 	ignoreNoteOnsBefore_ = 0;
 	recordingNotePos_ = -1;
 	recordingNoteDelay_ = 0;
+	recordingNotePressedTick_ = 0;
 	probabilityValue = kNumProbabilityValues;
 	iteranceValue = kDefaultIteranceValue;
 	fillValue = FillMode::OFF;
@@ -1195,6 +1196,32 @@ bool NoteRow::endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelS
 	if (action) {
 		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
 		                                                     modelStack->noteRowId, &notes, false);
+	}
+
+	// Held until the playhead came round to the note's start again, which is recordingNoteDelay_ ticks after the press
+	// a loop later, or held a loop, it covers the whole row, so it becomes a drone, as long as the row, and the only
+	// note in it. The row plays it on from now, so its sound carries on once the pad is released
+	// (MelodicInstrument::endAuditioningForNote()). Not while recording linearly, when the clip is still growing:
+	// finishLinearRecording() makes a drone of a note still held then.
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	const int64_t heldTicks = playbackHandler.getActualSwungTickCount() - recordingNotePressedTick_;
+	if (!clip->getCurrentlyRecordingLinearly()
+	    && heldTicks >= effectiveLength + std::min<int32_t>(recordingNoteDelay_, 0)) {
+		const int32_t numNotes = notes.getNumElements();
+		if (i + 1 < numNotes) {
+			notes.deleteAtIndex(i + 1, numNotes - i - 1);
+		}
+		if (i > 0) {
+			notes.deleteAtIndex(0, i);
+		}
+		Note* note = notes.getElement(0);
+		note->pos = 0;
+		note->setLength(effectiveLength);
+		note->setLift(velocity);
+		ignoreNoteOnsBefore_ = 0;
+		sequenced = true;
+		clip->expectEvent();
+		return true;
 	}
 
 	// Delete the notes starting within it, in the direction the row plays: reversed, a note starts at its end

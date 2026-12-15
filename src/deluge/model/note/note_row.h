@@ -185,10 +185,12 @@ public:
 
 	/// The note being recorded on this row, from its note on until its note off (InstrumentClip::recordNoteOn() and
 	/// recordNoteOff()): where it was added, a tick long, or -1, and how many ticks after the pad was pressed the row
-	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press). Its
-	/// note off ends it, overwriting the notes it was held across.
+	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press), and
+	/// the song's swung tick count as the pad was pressed. Its note off ends it, overwriting the notes it was held
+	/// across.
 	int32_t recordingNotePos_;
 	int32_t recordingNoteDelay_;
+	int64_t recordingNotePressedTick_;
 
 	int32_t getDefaultProbability();
 	Iterance getDefaultIterance();

@@ -4664,6 +4664,7 @@ doNormal: // Wrap it back to the start.
 	}
 	noteRow->recordingNotePos_ = distanceToNextNote ? addedAt : -1;
 	noteRow->recordingNoteDelay_ = noteOnDelay;
+	noteRow->recordingNotePressedTick_ = playbackHandler.getActualSwungTickCount();
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.
 	if (!distanceToNextNote && quantizedPos < effectiveLength) {

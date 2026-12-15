@@ -410,13 +410,13 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 
 	if (activeInstrument.type == OutputType::KIT) {
 		unscrolledPadAudition(0, note, false);
-	}
-	else {
-		(static_cast<MelodicInstrument*>(&activeInstrument))->endAuditioningForNote(&modelStack, note);
+		return;
 	}
 
-	// Recording - this only works *if* the Clip that we're viewing right now is the Instrument's activeClip
-	if (activeInstrument.type != OutputType::KIT && clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow()
+	// Recording - this only works *if* the Clip that we're viewing right now is the Instrument's activeClip. The
+	// release is recorded before the note stops sounding, as from the clip view or MIDI input: a note held round the
+	// loop to its start becomes a drone, which keeps sounding.
+	if (clipIsActiveOnInstrument && playbackHandler.shouldRecordNotesNow()
 	    && currentSong->isClipActive(getCurrentClip())) {
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack.addTimelineCounter(getCurrentClip());
 		ModelStackWithNoteRow* modelStackWithNoteRow =
@@ -425,6 +425,8 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 			getCurrentInstrumentClip()->recordNoteOff(modelStackWithNoteRow);
 		}
 	}
+
+	(static_cast<MelodicInstrument*>(&activeInstrument))->endAuditioningForNote(&modelStack, note);
 }
 
 ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
