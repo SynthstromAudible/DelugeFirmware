@@ -443,7 +443,7 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 		}
-		doc.write_nodes().clear();
+		doc.clear_nodes();
 		if (keeps_shown) {
 			project::set_base(doc, frame.baseline, shownBefore);
 		}
@@ -546,7 +546,6 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
                           project::Interpolation interpolation, ActionType actionType) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
-	auto& nodesRef = doc.nodes();
 
 	const int32_t oldValue = shown(lane); // what plays: the player's, where one plays it
 	bool automatedBefore = is_automated(doc);
@@ -593,7 +592,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 #if ENABLE_SEQUENTIALITY_TESTS
 		// drbourbon got, when check was inside homogenizeRegion(). Now trying to work out where that came from.
 		// March 2022. Sven got, oddly while editing note velocity. Then again by "Adding some snares while playing".
-		nodesRef.testSequentiality("E441");
+		doc.nodes().testSequentiality("E441");
 #endif
 
 		const bool clockActive = playbackHandler.isEitherClockActive();
@@ -612,10 +611,12 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 			if (clockActive) {
 				// If we're in the region right now...
 				// Read inside the section: the live position moves with the render.
+				// The nodes the region wrote: a write gives the lane a version of its own
+				const deluge::project::ParamNodeVector& nodes = doc.nodes();
 				const deluge::bridge::LaneTiming timing = bridge::lane_timing(lane);
-				mostRecentI = nodesRef.firstAtOrAfter(timing.live_pos + !timing.reversed) - 1;
+				mostRecentI = nodes.firstAtOrAfter(timing.live_pos + !timing.reversed) - 1;
 				if (mostRecentI == -1) {
-					mostRecentI = std::ssize(nodesRef) - 1;
+					mostRecentI = std::ssize(nodes) - 1;
 				}
 				inRegionNow = mostRecentI == firstI;
 			}
@@ -786,22 +787,23 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t 
 
 void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
-	// The lane's node store.
-	const project::NodeStateId held_state = bridge::doc_of(lane)->node_state();
-	auto& nodesRef = bridge::doc_of(lane)->write_nodes();
-	bool automatedBefore = is_automated(*bridge::doc_of(lane));
-	if (state->node_state) {
-		bridge::doc_of(lane)->restore_node_state(*std::exchange(state->node_state, held_state));
-	}
+	project::DocAutoParam& doc = *bridge::doc_of(lane);
+	const bool automatedBefore = is_automated(doc);
 
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
 	const int32_t oldValueHere = shown(lane);
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
 	state->value = oldValueHere;
-	std::swap(bridge::doc_of(lane)->clip_offset, state->clip_offset);
-	nodesRef.swap(state->nodes);
+	{
+		// One edit: the render never plays the lane's nodes at the other's clip offset
+		const project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		std::swap(doc.clip_offset, state->clip_offset);
+		// The versions change hands: the lane takes the one held, its id with it, and the state holds the lane's
+		project::LaneVersion held = doc.version();
+		doc.restore(std::exchange(state->version, std::move(held)));
+	}
 
-	bool automatedNow = is_automated(*bridge::doc_of(lane));
+	const bool automatedNow = is_automated(doc);
 
 	// The restored value: what the player playing the set plays now; a set no player plays has no transient state, so
 	// what it shows once restored (P5-4a2c2a). It plays from now, its interpolation stopped.

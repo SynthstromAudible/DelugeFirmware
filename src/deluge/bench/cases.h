@@ -2119,6 +2119,26 @@ public:
 	void block(std::size_t n);
 };
 
+/// @brief Which lane edit a LaneEditCase times.
+enum class LaneEdit : uint8_t {
+	WriteOwn,      ///< one node rewritten in a lane whose version nothing else holds: in place
+	WriteHeld,     ///< the same after a snapshot of the lane, as an undo step takes one, which the case then drops
+	ShiftRecorded, ///< a recorded shift by one, its record dropped at once: a copy, the shift, the old version freed
+};
+
+/// @brief The lane edit cases: what one edit of a 64-node lane costs, with and without an undo step's hold on it.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class LaneEditCase {
+public:
+	explicit LaneEditCase(LaneEdit kind) : kind_{kind} {}
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	LaneEdit kind_;
+	int64_t value_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {

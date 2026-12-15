@@ -16,6 +16,7 @@ struct HookCounts {
 	int lone_node_edits{0};           ///< node-vector ops made with no compound edit's guard around their own
 	int store_edits{0};               ///< ModelEdit::PARAM_STORE edits
 	int kernels{0};                   ///< ModelEdit::NODE_KERNEL edits
+	int retires{0};                   ///< payloads handed to deluge_model_retire (freed at once)
 	bool fail_next_allocation{false}; ///< the next deluge_model_alloc reports exhausted memory
 };
 

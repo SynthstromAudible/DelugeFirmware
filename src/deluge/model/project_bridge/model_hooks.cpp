@@ -45,6 +45,12 @@ extern "C" void deluge_model_free(void* p, std::size_t /*alignment*/) noexcept {
 	deluge::memory::dealloc(p);
 }
 
+extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept {
+	// At once: no lane holds it, the lane let go of it under an edit guard, and the render keeps no view of a payload
+	// across blocks; a burst of frees (a song cleared, a step dropped) queues nothing
+	destroy(p);
+}
+
 extern "C" bool deluge_model_edit_enter() noexcept {
 	return deluge_audio_exclude_enter();
 }

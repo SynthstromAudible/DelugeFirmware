@@ -4,7 +4,7 @@
 # backend. mock_storage.cpp supplies the freezeWithError (it aborts, so a freeze fails the spec) and
 # deluge::memory::dealloc that slice_core.cpp reaches; it constructs the global XML/JSON deserializers, hence
 # file_reader, the deserializers, io/file, their channel, file-io and firmware-version stand-ins, and
-# deluge_serialization. The range Edit the audition makes reads the record through the instrument's state access.
+# deluge_serialization. model_hooks_for_tests.cpp gives the lanes the record holds their model memory. The range Edit the audition makes reads the record through the instrument's state access.
 deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
   SOURCES
     ${DELUGE_REPO_ROOT}/src/deluge/gui/ui/slice_core.cpp
@@ -14,6 +14,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/c_string.cpp
     ${DELUGE_REPO_ROOT}/src/project/node_state.cpp
+    ${DELUGE_REPO_ROOT}/tests/support/mocks/model_hooks_for_tests.cpp
     ${DELUGE_REPO_ROOT}/src/project/lane_write_scope.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/runtime/app_loop.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_song.cpp

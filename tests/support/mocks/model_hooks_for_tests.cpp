@@ -34,6 +34,11 @@ extern "C" void deluge_model_free(void* p, std::size_t alignment) noexcept {
 	::operator delete(p, std::align_val_t{alignment});
 }
 
+extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept {
+	counts.retires++;
+	destroy(p);
+}
+
 extern "C" bool deluge_model_edit_enter() noexcept {
 	counts.enters++;
 	counts.depth++;

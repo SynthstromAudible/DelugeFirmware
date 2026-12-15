@@ -58,12 +58,11 @@ void applyRecordEvents(::Song& song);
 // For backing up a snapshot
 class AutoParamState {
 public:
-	ParamNodeVector nodes{};
+	/// The lane's nodes and their node-state id, shared with the lane they were taken from: a swap gives the lane this
+	/// version back, so a later record that left the lane at its id still finds it. No nodes by default.
+	deluge::project::LaneVersion version{deluge::project::kNoLaneNodes};
 	int32_t value{};       ///< the played value
 	int64_t clip_offset{}; ///< the lane's offset from its owner's baseline (DocAutoParam::clip_offset)
-	/// The node-state id the nodes had, where an undo record holds them: a swap gives the lane back that id, so a later
-	/// record that left the lane at it still finds it (none: the lane keeps the fresh id the swap's write gives it).
-	std::optional<deluge::project::NodeStateId> node_state;
 };
 
 /// @brief Whether @p lane is the stand-in the render reads for a lane nothing holds yet: it reads as unautomated, and

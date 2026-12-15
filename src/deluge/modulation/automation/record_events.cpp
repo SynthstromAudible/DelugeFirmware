@@ -79,7 +79,7 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command, proje
 		break;
 	}
 	case LaneCommand::Kind::CLEAR:
-		lane.write_nodes().clear();
+		lane.clear_nodes();
 		break;
 	case LaneCommand::Kind::PASTE:
 		project::pasteRegion(frame, lane, command.pos, command.endPos, command.scale, command.loopLength,

@@ -31,7 +31,8 @@ public:
 	/// @param address   The lane's address.
 	/// @param song      The song it is in, whose player's value is captured.
 	/// @param lane      The lane's store, whose base and nodes are captured.
-	/// @param stealData Take the lane's nodes (the caller is clearing them) instead of copying them.
+	/// @param stealData Leave the lane with no nodes (the caller is clearing them); either way the record shares the
+	///                  lane's version, copying nothing.
 	ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song, deluge::project::DocAutoParam& lane,
 	                       bool stealData);
 	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::lane_exact); a lane
@@ -41,9 +42,9 @@ public:
 	///        in the step is judged against it.
 	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end,
 	                                   deluge::edits::LaneStates* lane_states) const override;
-	/// @return Its own bytes and its node copies' storage.
+	/// @return Its own bytes and its version's nodes: the copy the lane's next write makes while the record holds it.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + state.nodes.capacity() * sizeof(ParamNode);
+		return sizeof(*this) + (state.version->nodes.capacity() * sizeof(deluge::project::RelativeParamNode));
 	}
 
 	deluge::project::ParamAddress address;

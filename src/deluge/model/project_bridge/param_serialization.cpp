@@ -502,7 +502,7 @@ void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store) {
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 	for (DocAutoParam& lane : store->params) {
 		lane.clip_offset = 0;
-		lane.write_nodes().clear();
+		lane.clear_nodes();
 	}
 }
 

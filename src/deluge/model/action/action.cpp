@@ -231,7 +231,7 @@ void Action::recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::Lane
 		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
 		// instead.
 		if (stealData) {
-			deluge::bridge::doc_of(lane)->write_nodes().clear();
+			deluge::bridge::doc_of(lane)->clear_nodes();
 		}
 		return;
 	}

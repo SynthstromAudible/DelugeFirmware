@@ -13,6 +13,7 @@
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/set_cable_polarity.h"
@@ -28,6 +29,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
@@ -1256,6 +1258,63 @@ describe layered_editing("Layered editing", ${
 			    .to_equal(std::pair{automated_before, plain_before});
 			spec::make_current(nullptr);
 		});
+	});
+	it("snapshots a lane by sharing its version, and its swap back gives the lane its nodes and id", _ {
+		Loaded loaded = fixture();
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*loaded.song, lpf);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			project::DocAutoParam& doc = *deluge::bridge::doc_of(*lane);
+			const project::LaneVersion before = doc.version();
+			const project::NodeStateId id = doc.node_state();
+			ConsequenceParamChange snapshot{lpf, *loaded.song, doc, false};
+			expect(snapshot.state.version).to_equal(before);
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				(void)doc.write_nodes().insertSorted(8);
+			}
+			expect(doc.version()).not_().to_equal(before);
+			{
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
+				lane->auto_param->swapState(&snapshot.state, *lane);
+			}
+			expect(doc.version()).to_equal(before);
+			expect(doc.node_state()).to_equal(id);
+		}
+		spec::make_current(nullptr);
+	});
+	it("republishes a lane by its version: one that keeps its version keeps its copy, one written anew is copied", _ {
+		Loaded loaded = fixture();
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.size() != 1) {
+			return;
+		}
+		const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*loaded.song, lpf);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			const auto published = [&] {
+				deluge::modulation::markLanesChanged(*lane->collection);
+				deluge::modulation::publishDirtyLanes(true);
+				const deluge::modulation::LaneSnapshot* snapshot = lane->collection->published();
+				return snapshot != nullptr ? snapshot->find(lane->param_id) : nullptr;
+			};
+			const deluge::modulation::PublishedLane* first = published();
+			expect(first).not_().to_be_null();
+			expect(published()).to_equal(first);
+			{
+				// The same nodes, written anew: a new version
+				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+				(void)deluge::bridge::doc_of(*lane)->write_nodes();
+			}
+			expect(published()).not_().to_equal(first);
+		}
+		spec::make_current(nullptr);
 	});
 });
 // clang-format on

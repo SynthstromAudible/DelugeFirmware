@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/cable_structure.h"
 #include "project/lane_view.h"
+#include "project/node_state.h"
 #include "synth/modulation/cable.h"
 
 #include <atomic>
@@ -40,6 +41,7 @@ struct PublishedLane {
 	uint32_t clip_offset_low;
 	uint32_t clip_offset_high;
 	uint32_t count;
+	project::NodeStateId node_state; ///< the version of the lane's nodes it copies
 	bool absolute_nodes;
 
 	/// @brief The lane's offset from its owner's baseline.
@@ -48,7 +50,7 @@ struct PublishedLane {
 	}
 	/// @brief The lane as a read-only view, over its owner's baseline and its param's range in @p frame.
 	[[nodiscard]] project::LaneView view(project::LaneFrame frame) const;
-	/// @brief Whether it holds exactly @p lane: the same clip offset and the same nodes.
+	/// @brief Whether it holds exactly @p lane: the same clip offset and the same version of its nodes.
 	[[nodiscard]] bool equals(const project::DocAutoParam& lane) const;
 
 	/// @brief [interaction] A copy of @p lane.

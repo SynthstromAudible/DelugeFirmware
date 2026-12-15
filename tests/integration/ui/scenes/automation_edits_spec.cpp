@@ -33,6 +33,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/copied_param_automation.h"
@@ -42,6 +43,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_plugin.h"
@@ -702,6 +704,30 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 	// knob does, the clip value under the curve; the three no-pad cases legacy recorded wrote the knobs' region instead
 	// #5425's display rule (79a4fd966, 84bb5bf7f, issue #5460): stopped, with no pad held or selected and no knobs'
 	// region, the editor shows the clip value a gold knob's turn edits, not the value last played
+	// A region written over the playhead of a lane with no nodes yet plays its value at once, not at the next node
+	it("plays a region written over the playhead at once", _ {
+		RootRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		play_for(run, 50);
+		const project::ParamAddress lane = lpf();
+		const std::optional<deluge::bridge::LaneTarget> target = deluge::bridge::lane_exact(*currentSong, lane);
+		expect(target.has_value()).to_be_true();
+		if (target) {
+			const int32_t live = deluge::bridge::lane_timing(*target).live_pos;
+			constexpr int32_t kValue = 1 << 29;
+			expect(deluge::players::playingValue(*currentSong, lane)).not_().to_equal(std::optional{kValue});
+			{
+				const project::LaneWriteScope scope{project::LaneWrite::Unrecorded}; // as a pad's write, without its step
+				deluge::automation::set_value_for_region(*target, 0, live + 1, kValue, project::Interpolation::step());
+			}
+			deluge::players::playBlock(*currentSong);
+			expect(deluge::players::playingValue(*currentSong, lane)).to_equal(std::optional{kValue});
+		}
+		playbackHandler.endPlayback();
+		run.settle();
+	});
+
 	context("the editor's value once the song stops", _ {
 		// The lane drawn at the bottom row over a clip value at its centre, played a while and stopped; the rings as
 		// the stop leaves them, and the clip value's

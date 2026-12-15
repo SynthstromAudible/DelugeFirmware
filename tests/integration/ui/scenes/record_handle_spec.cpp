@@ -1,6 +1,7 @@
 /// @file
 /// @brief A recorded write finds its lane's working copy by the handle it was made with, never a later copy's.
 
+#include "memory/heaps.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/project_bridge/lane_target.h"
@@ -231,6 +232,40 @@ describe record_handle("a working copy's handle", ${
 			}
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked();
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("leaves a committed copy the render writes without allocating, and the model as committed", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
+			expect(made.copy).not_().to_be_null();
+			if (made.copy != nullptr) {
+				{
+					const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh}; // as the render records
+					(void)made.copy->write_nodes().insertSorted(0);
+				}
+				wc::noteWorkingCopyWritten(*made.copy);
+				wc::commitWorkingCopies();
+				const deluge::project::DocAutoParam& model =
+				    *lane->collection->findDocParamForKey(lane->param_id);
+				const deluge::project::NodeStateId committed = model.node_state();
+				const uint32_t allocations = deluge::memory::audioTierAllocations();
+				{
+					// As the render writes a latched lane's copy: the copy holds room of its own
+					deluge::memory::RenderBlock block;
+					(void)made.copy->write_nodes();
+				}
+				expect(deluge::memory::audioTierAllocations()).to_equal(allocations, "the render allocates nothing");
+				expect(model.node_state()).to_equal(committed, "the model holds the version committed");
+				expect(model.nodes().size()).to_equal(size_t{1});
+			}
+			wc::releaseWorkingCopies();
+			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
 		}
 		spec::make_current(nullptr);
 	});

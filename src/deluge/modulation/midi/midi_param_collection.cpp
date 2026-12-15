@@ -247,7 +247,7 @@ void MIDIParamCollection::stripAutomation() {
 		deluge::project::DocAutoParam& lane = *docForParam(i);
 		if (!lane.nodes().empty()) {
 			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
-			lane.write_nodes().clear();
+			lane.clear_nodes();
 			deluge::project::set_base(lane, baselineOf(params[i].cc), playing);
 		}
 	}

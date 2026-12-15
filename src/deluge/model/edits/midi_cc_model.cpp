@@ -122,7 +122,7 @@ Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t 
 	}
 	automation::swap_state(*in, &carried);
 	edit.lane.clip_offset = carried.clip_offset;
-	edit.lane.write_nodes() = std::move(carried.nodes);
+	edit.lane.restore(std::move(carried.version));
 	edit.played = carried.value;
 	return Error::NONE;
 }
@@ -135,7 +135,7 @@ void unmove_lane(::Song& song, const bridge::MidiCcs& ccs, CcEdit& edit) {
 		return;
 	}
 	AutoParamState carried;
-	carried.nodes = std::move(edit.lane.nodes());
+	carried.version = edit.lane.version();
 	carried.clip_offset = edit.lane.clip_offset;
 	carried.value = edit.played;
 	edit.lane = {};

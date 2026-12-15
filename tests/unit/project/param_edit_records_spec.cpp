@@ -5,6 +5,8 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
+#include "model_hooks_for_tests.h"
+
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -102,15 +104,17 @@ std::string round_trip(const DocAutoParam& lane, const Kernel& kernel) {
 		           ? ""
 		           : "no record, but the lane changed: " + describe_lane(before) + " -> " + describe_lane(after);
 	}
-	if (!undo(edited, *record)) {
+	if (!undoable(edited, *record)) {
 		return "undo refused";
 	}
+	undo(edited, *record);
 	if (state_of(edited) != before) {
 		return "undo: " + describe_lane(state_of(edited)) + " not " + describe_lane(before);
 	}
-	if (!redo(edited, *record)) {
+	if (!redoable(edited, *record)) {
 		return "redo refused";
 	}
+	redo(edited, *record);
 	if (state_of(edited) != after) {
 		return "redo: " + describe_lane(state_of(edited)) + " not " + describe_lane(after);
 	}
@@ -219,8 +223,10 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 			std::optional<LaneRecord> record = trim_recorded(kFrame, lane, 40, kLoop, 777);
 			expect(record.has_value()).to_equal(true);
 			expect(lane.clip_offset).to_equal(int64_t{777});
-			expect(undo(lane, *record)).to_equal(true);
-			expect(redo(lane, *record)).to_equal(true);
+			expect(undoable(lane, *record)).to_equal(true);
+			undo(lane, *record);
+			expect(redoable(lane, *record)).to_equal(true);
+			redo(lane, *record);
 			expect(lane.clip_offset).to_equal(int64_t{777});
 		});
 	});
@@ -294,10 +300,22 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 	it("leaves the lane's id alone when it records nothing", _ {
 		DocAutoParam lane = lane_of({{.pos = 30, .offset = 5, .interpolated = false}});
 		const NodeStateId before = lane.node_state();
+		const LaneVersion held = lane.version();
 		expect(shift_recorded(lane, 0, kLoop).has_value()).to_equal(false);
 		expect(trim_recorded(kFrame, lane, 96, kLoop, 0).has_value()).to_equal(false);
 		expect(nudge_recorded(lane, 31, 1, kLoop).has_value()).to_equal(false);
 		expect(lane.node_state()).to_equal(before);
+		expect(lane.version()).to_equal(held);
+	});
+
+	it("copies nothing for a kernel that moves nothing", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_of({{.pos = 30, .offset = 5, .interpolated = false}});
+		const int allocations = counts.allocations;
+		expect(shift_recorded(lane, 0, kLoop).has_value()).to_equal(false);
+		expect(insert_time_recorded(lane, 40, 12).has_value()).to_equal(false);
+		expect(insert_time_recorded(lane, 0, 0).has_value()).to_equal(false);
+		expect(counts.allocations - allocations).to_equal(0);
 	});
 
 	it("every record round-trips over generated lanes", _ {
@@ -353,7 +371,8 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 		const int32_t baseline_after = baseline_before - 1000;
 		lane.clip_offset += 1000;
 		keep_values(*record, 1000);
-		expect(undo(lane, *record)).to_equal(true);
+		expect(undoable(lane, *record)).to_equal(true);
+		undo(lane, *record);
 		expect(std::vector<int64_t>{node_value(baseline_after, lane, lane.nodes()[0]),
 		                            node_value(baseline_after, lane, lane.nodes()[1])})
 		    .to_equal(values_before);
@@ -374,6 +393,7 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 				                             {.pos = 30, .offset = 3, .interpolated = false},
 				                             {.pos = 40, .offset = 4, .interpolated = true}});
 				const LaneState before = state_of(lane);
+				const LaneVersion held = lane.version();
 				bool threw = false;
 				g_allocations_left = failing;
 				try {
@@ -386,7 +406,7 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 				if (!threw) {
 					break;
 				}
-				if (state_of(lane) != before) {
+				if (state_of(lane) != before || lane.version() != held) {
 					changed.push_back(name + " failing allocation " + std::to_string(failing) + ": "
 					                  + describe_lane(state_of(lane)));
 				}
@@ -394,30 +414,25 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 		}
 		expect(changed).to_equal(std::vector<std::string>{});
 	});
-	it("counts the nodes it keeps in its bytes", _ {
+	it("counts the nodes of its version from before in its bytes", _ {
 		DocAutoParam lane = lane_of({{.pos = 30, .offset = 5, .interpolated = false},
 		                             {.pos = 60, .offset = 9, .interpolated = false}});
 		std::optional<LaneRecord> record = clear_recorded(lane, 0);
 		expect(record.has_value()).to_equal(true);
 		expect(record_bytes(*record)).to_be_greater_than((2 * sizeof(RelativeParamNode)) - 1);
 	});
-	it("counts what a record holds beyond itself, by the room it keeps", _ {
-		LaneRecord record;
-		record.steps.reserve(8);
-		record.kept.reserve(3);
-		expect(record_bytes(record)).to_equal((8 * sizeof(NodeStep)) + (3 * sizeof(RelativeParamNode)));
+	it("counts nothing for a record holding no version", _ {
+		expect(record_bytes(LaneRecord{})).to_equal(std::size_t{0});
 	});
-	it("keeps no spare room once recorded", _ {
+	it("holds the lane's version from before, shared", _ {
 		DocAutoParam lane = lane_of({{.pos = 10, .offset = 1, .interpolated = false},
-		                             {.pos = 20, .offset = 2, .interpolated = false},
-		                             {.pos = 30, .offset = 3, .interpolated = false},
-		                             {.pos = 40, .offset = 4, .interpolated = false},
-		                             {.pos = 50, .offset = 5, .interpolated = false}});
+		                             {.pos = 20, .offset = 2, .interpolated = false}});
+		const LaneVersion before = lane.version();
 		std::optional<LaneRecord> record = shift_recorded(lane, 15, 60);
 		expect(record.has_value()).to_equal(true);
 		if (record) {
-			expect(record->steps.capacity()).to_equal(record->steps.size());
-			expect(record->kept.capacity()).to_equal(record->kept.size());
+			expect(record->before).to_equal(before);
+			expect(record->after).to_equal(lane.version());
 		}
 	});
 });

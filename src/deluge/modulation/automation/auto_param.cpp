@@ -112,7 +112,7 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	// A write here would reach every lane nothing holds: counted, and undone.
 	if (!g_unheldLane.nodes().empty() || g_unheldLane.clip_offset != 0) {
 		deluge::modulation::unheldLaneWrites++;
-		g_unheldLane.write_nodes().clear();
+		g_unheldLane.clear_nodes();
 		g_unheldLane.clip_offset = 0;
 	}
 #endif
@@ -291,7 +291,7 @@ void AutoParam::deleteAutomation(ModelStackWithAutoParam const* modelStack, bool
 // I.e. a ParamSet must be notified if automation is deleted.
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
 	if (!doc.nodes().empty()) {
-		doc.write_nodes().clear();
+		doc.clear_nodes();
 	}
 }
 
