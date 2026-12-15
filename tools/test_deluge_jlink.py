@@ -9,6 +9,7 @@ Gate deluge-jlink:
     from gdb's transcript, and a refused launch names the loader's code
 """
 
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -166,6 +167,42 @@ class JLinkScriptDefaultTests(unittest.TestCase):
             Path(deluge_jlink.default_jlinkscript({})),
             repo.parent / "deluge-sdk" / "rza1_debug.JLinkScript",
         )
+
+
+class RttPortTests(unittest.TestCase):
+    def test_deluge_rtt_port_sets_the_default(self):
+        self.assertEqual(
+            deluge_jlink.default_rtt_port({"DELUGE_RTT_PORT": "19121"}), 19121
+        )
+
+    def test_else_the_segger_default(self):
+        self.assertEqual(deluge_jlink.default_rtt_port({}), 19021)
+
+    def test_rtt_port_parses_from_the_command_line(self):
+        args = deluge_jlink.build_parser().parse_args(["x.elf", "--rtt-port", "19121"])
+        self.assertEqual(args.rtt_port, 19121)
+
+    def test_without_it_the_default_is_used(self):
+        args = deluge_jlink.build_parser().parse_args(["x.elf"])
+        self.assertEqual(args.rtt_port, deluge_jlink.RTT_PORT)
+
+    def test_a_port_another_program_listens_on_is_refused_with_the_way_out(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen(1)
+            port = other.getsockname()[1]
+            with self.assertRaises(deluge_jlink.TargetError) as caught:
+                deluge_jlink.require_free_rtt_port(port)
+        self.assertEqual(caught.exception.kind, "probe-error")
+        self.assertIn(str(port), str(caught.exception))
+        self.assertIn("--rtt-port", str(caught.exception))
+        self.assertIn("DELUGE_RTT_PORT", str(caught.exception))
+
+    def test_a_free_port_passes(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        deluge_jlink.require_free_rtt_port(port)
 
 
 if __name__ == "__main__":

@@ -802,6 +802,10 @@ class JLinkRunner:
             raise RigFlashError(
                 f"no J-Link script at {self.jlinkscript}: set DELUGE_JLINKSCRIPT or pass --jlinkscript"
             )
+        try:
+            deluge_jlink.require_free_rtt_port(deluge_jlink.RTT_PORT)
+        except deluge_jlink.TargetError as busy:
+            raise RigFlashError(str(busy)) from busy
         log: list[str] = []
         srv = subprocess.Popen(
             [
