@@ -56,10 +56,10 @@ A script that runs on a card (every directory under `tests/ui-scripts` except `u
     # card: content/sweep-bare.img                  a content card: a directory or FAT image in DELUGE_CONTENT_CARDS
                                                     (default .superpowers/emu-card), on a developer's machine only
 
-Every runner reads them through `tools/ui_script_cards.py` and plays the script once per card. The `ui-scripts` gate
+Every runner reads them through `tools/ui_flows/cards.py` and plays the script once per card. The `ui-scripts` gate
 compares the first card's snapshots with the goldens and requires every further card to reproduce them, so its
 scripts (`app/`, `selftest/`) name repository cards only. `tools/emu_parity.py <dir>` compares main's image with this
-one on each card; `--card` or `--sd` runs every script on one card instead. `tools/ui_script_cards.py`'s test refuses
+one on each card; `--card` or `--sd` runs every script on one card instead. `tools/ui_flows/cards.py`'s test refuses
 a script without a numbered name or a header.
 
 Steps only the emulator runner takes: `load NAME` (opens the browser with Load, types NAME on the pad keyboard and

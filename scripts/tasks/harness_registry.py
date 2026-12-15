@@ -495,7 +495,8 @@ def _script_source(h: Harness) -> Path:
             f"{h.name}: run names an option before the first module after -m unittest; name the modules first, since "
             "the explanation is read from the first"
         )
-    return Path(h.path) / f"{run[3]}.py"
+    # A dotted module (`ui_flows.tests.test_cards`) is a file in a package under the entry's path.
+    return Path(h.path) / f"{run[3].replace('.', '/')}.py"
 
 
 def explanation_source(root: Path, h: Harness) -> Path | None:

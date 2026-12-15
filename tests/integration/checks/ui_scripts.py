@@ -1,6 +1,6 @@
 """The level-3 UI scripts on golden_vt_render.
 
-Every app script in tests/ui-scripts/app runs on each card its `# card:` header names (tools/ui_script_cards.py). On
+Every app script in tests/ui-scripts/app runs on each card its `# card:` header names (tools/ui_flows/cards.py). On
 the first, each of its snapshots must match its golden in tests/golden/ui/app; on every further card it must
 reproduce the first card's snapshots. The runner's own self-tests (tests/ui-scripts/selftest) pin what it does with a
 press due in a snapshot's millisecond, a snapshot before the first frame, a script that never quits and a `midi`
@@ -26,9 +26,9 @@ from pathlib import Path
 
 import golden_update
 
-# tools/ holds the header reader the parity runners share.
+# tools/ holds ui_flows, whose card header reader every UI script runner shares.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
-import ui_script_cards
+from ui_flows import cards as ui_script_cards
 
 BOARD_STEP = re.compile(r"^\s*\d+\s+board\b", re.MULTILINE)
 

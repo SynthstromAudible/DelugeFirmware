@@ -64,8 +64,8 @@ import sys
 import time
 from pathlib import Path
 
-import ui_script_cards
-from emu_parity import NOT_INPUT, check_steps, midi_bytes
+from ui_flows import cards as ui_script_cards
+from ui_flows.flow import NOT_INPUT, check_steps, midi_bytes
 
 REPO = Path(__file__).resolve().parent.parent
 

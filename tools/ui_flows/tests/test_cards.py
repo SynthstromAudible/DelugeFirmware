@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for ui_script_cards: `python3 -m unittest test_ui_script_cards` (from tools/).
+"""Tests for ui_flows.cards: `python3 -m unittest ui_flows.tests.test_cards` (from tools/).
 
 Gate ui-script-cards:
     a UI script's `# card:` header lines are read before its first step and resolve to a repository directory, a
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import ui_script_cards as cards
+from ui_flows import cards
 
 
 class TempTest(unittest.TestCase):

@@ -50,8 +50,8 @@ import device_check
 import emu_parity
 import rig
 import rig_lock
-import ui_script_cards
 from rig_session import DeviceSession
+from ui_flows import cards as ui_script_cards
 
 # libdeluge's settings sector: the absolute symbol the image exports its flash offset as
 # (deluge-bsp's flash::DELUGE_SETTINGS_OFFSET, through src/platform/device/src/peripherals/flash.rs), the

@@ -2453,14 +2453,22 @@ class ExplanationTest(unittest.TestCase):
             module in h.run[3:] or "discover" in h.run[3:]
         )
 
+    @staticmethod
+    def module_under(h, p):
+        """`p`'s module name run from the entry's path (dotted inside a package), or None when it is not under it."""
+        rel = p.with_suffix("").relative_to(ExplanationTest.ROOT)
+        if not rel.is_relative_to(h.path):
+            return None
+        return ".".join(rel.relative_to(h.path).parts)
+
     def test_every_tools_test_module_runs_under_an_entry(self):
         entries = [h for h in hr.load_registry(self.ROOT) if h.runner == "script"]
         unrun = [
             str(p.relative_to(self.ROOT))
             for p in sorted((self.ROOT / "tools").rglob("test_*.py"))
             if not any(
-                Path(h.path) == p.parent.relative_to(self.ROOT)
-                and self.unittest_runs(h, p.stem)
+                (module := self.module_under(h, p)) is not None
+                and self.unittest_runs(h, module)
                 for h in entries
             )
         ]

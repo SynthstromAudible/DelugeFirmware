@@ -2716,7 +2716,7 @@ template = "unittest"
 path = "tools"
 gates = "the cards a UI script's header names, as the UI script runners read them"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_ui_script_cards"]
+run = ["python3", "-m", "unittest", "ui_flows.tests.test_cards", "ui_flows.tests.test_flow"]
 
 [[harness]]
 name = "x86-parity-tool"
