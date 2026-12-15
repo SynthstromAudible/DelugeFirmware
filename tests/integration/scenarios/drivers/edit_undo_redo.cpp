@@ -979,12 +979,12 @@ void addressHooksAnswerTarget(Song* song) {
 	players::postPlayed(*song, *address, players::PlayerCommand::Kind::TEMPORARY, before);
 }
 
-// The song's volume automated, played by the song's player, then its automation cleared: the lane keeps the value the
-// player played, as its base, so the player and the model agree on it; an undo brings the automation back and a redo
-// the kept value.
-void clearKeepsPlayedTarget(Song* song) {
+// The song's volume automated, played by the song's player, then its automation cleared: the clear reveals the clip
+// value under the curve (#5425's layered editing), which the player then plays; an undo brings the automation back over
+// it and a redo reveals it again.
+void clearRevealsClipValueTarget(Song* song) {
 	namespace players = deluge::players;
-	std::fprintf(io.out, "# target clear-keeps-played\n");
+	std::fprintf(io.out, "# target clear-reveals-clip-value\n");
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* volume =
 	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
@@ -1001,12 +1001,12 @@ void clearKeepsPlayedTarget(Song* song) {
 	};
 	actionLogger.deleteAllLogs();
 	const int32_t played_early = players::shownValue(*song, *address) ^ 0x01000000; // over the loop's start
-	const int32_t played_late = played_early ^ 0x02000000; // and the base the last write leaves
+	const int32_t played_late = played_early ^ 0x02000000;                          // and over its end
 	deluge::edits::Context ctx{*song, song->project};
 	deluge::edits::SetParamValue early{*address, played_early, 0, 24};
 	deluge::edits::SetParamValue late{*address, played_late, 48, 24};
 	check(apply_checked(ctx, early) == Error::NONE && apply_checked(ctx, late) == Error::NONE,
-	      "clear-keeps-played: the song's volume is automated");
+	      "clear-reveals-clip-value: the song's volume is automated");
 	play();
 	volume->autoParam->setPlayPos(4, volume, false); // the player seeks into the first region
 	const std::optional<int32_t> played = players::playingValue(*song, *address);
@@ -1014,29 +1014,29 @@ void clearKeepsPlayedTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		return; // no player plays the song's params
 	}
-	std::fprintf(io.out, "LEG-RAN clear-keeps-played\n");
+	std::fprintf(io.out, "LEG-RAN clear-reveals-clip-value\n");
 	const int32_t base = base_of(*volume);
-	check(*played != base, "clear-keeps-played: the player plays the automation, not the base");
+	check(*played != base, "clear-reveals-clip-value: the player plays the automation, not the clip value");
 	actionLogger.deleteAllLogs();
 
 	deluge::edits::DeleteParamAutomation clear{*address};
-	check(apply_checked(ctx, clear) == Error::NONE, "clear-keeps-played: the automation is cleared");
+	check(apply_checked(ctx, clear) == Error::NONE, "clear-reveals-clip-value: the automation is cleared");
 	play();
 	const deluge::project::DocAutoParam& lane = *volume->doc();
-	check(lane.nodes().empty() && base_of(*volume) == *played,
-	      "clear-keeps-played: the model's base is the value the player played");
-	check(players::playingValue(*song, *address) == played,
-	      "clear-keeps-played: the player plays on the value it played");
+	check(lane.nodes().empty() && base_of(*volume) == base,
+	      "clear-reveals-clip-value: the model keeps the clip value it held under the curve");
+	check(players::playingValue(*song, *address) == std::optional{base},
+	      "clear-reveals-clip-value: the player plays the revealed clip value");
 
 	revert_checked(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	play();
 	check(!volume->doc()->nodes().empty() && base_of(*volume) == base,
-	      "clear-keeps-played: undone, the automation and its base are back");
+	      "clear-reveals-clip-value: undone, the automation is back over the clip value");
 	revert_checked(AFTER, /*updateVisually=*/false, /*doNavigation=*/false);
 	play();
-	check(volume->doc()->nodes().empty() && base_of(*volume) == *played
-	          && players::playingValue(*song, *address) == played,
-	      "clear-keeps-played: redone, the model and the player keep the value played");
+	check(volume->doc()->nodes().empty() && base_of(*volume) == base
+	          && players::playingValue(*song, *address) == std::optional{base},
+	      "clear-reveals-clip-value: redone, the clip value is revealed and played again");
 	actionLogger.deleteAllLogs();
 }
 
@@ -7517,7 +7517,7 @@ void playerSwitchTarget(Song* song) {
 		synth.bindPlayer();
 		check(synth.player().patched(kKey) != 12345 || patched.playedLane(kKey).empty(),
 		      "player-switch: the switch re-derives the overridden lane");
-		// The value shown is the one that plays: the player's
+		// A control shows the layer it edits, the clip value (#5425), never the override the switch dropped
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(synth),
@@ -7525,8 +7525,8 @@ void playerSwitchTarget(Song* song) {
 		        ->getPatchedAutoParamFromId(kKey);
 		if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane)) {
 			const std::optional<int32_t> shown = deluge::gui::shell_host::host_ports().controls->param_value(*address);
-			check(shown == std::optional{synth.player().patched(kKey)},
-			      "player-switch: the value shown is the player's after the switch");
+			check(shown == std::optional{base_of(*lane)},
+			      "player-switch: the value shown is the clip value after the switch");
 			check(deluge::players::playingValue(*song, *address) == std::optional{synth.player().patched(kKey)},
 			      "player-switch: the playing value at the address is the player's");
 		}
@@ -11533,7 +11533,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneAgreementTarget(song);
 	laneAddressWithoutStackTarget(song);
 	addressHooksAnswerTarget(song);
-	clearKeepsPlayedTarget(song);
+	clearRevealsClipValueTarget(song);
 
 	// Target 1 — song-global UNPATCHED_VOLUME (OwnerId::song()). Always present.
 	{
