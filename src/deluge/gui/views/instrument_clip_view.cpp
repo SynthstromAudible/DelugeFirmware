@@ -96,6 +96,7 @@
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <array>
 #include <new>
 #include <string.h>
 #include <vector>
@@ -5735,15 +5736,15 @@ int32_t InstrumentClipView::getVelocityToSound(int32_t velocity) {
 
 // Stops the note a row of the Instrument's active Clip is playing, as a press on that row sounds instead
 void InstrumentClipView::stopNoteOnActiveClip(NoteRow* noteRow) {
-	auto* activeClip = (InstrumentClip*)getCurrentInstrument()->getActiveClip();
-	for (int32_t i = 0; i < activeClip->noteRows.getNumElements(); ++i) {
-		if (activeClip->noteRows.getElement(i) == noteRow) {
-			char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    setupModelStackWithSong(modelStackMemory, currentSong)
-			        ->addTimelineCounter(activeClip)
-			        ->addNoteRow(activeClip->getNoteRowId(noteRow, i), noteRow);
-			noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+	auto* active_clip = static_cast<InstrumentClip*>(getCurrentInstrument()->getActiveClip());
+	for (int32_t i = 0; i < active_clip->noteRows.getNumElements(); ++i) {
+		if (active_clip->noteRows.getElement(i) == noteRow) {
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			ModelStackWithNoteRow* model_stack_with_note_row =
+			    setupModelStackWithSong(model_stack_memory.data(), currentSong)
+			        ->addTimelineCounter(active_clip)
+			        ->addNoteRow(active_clip->getNoteRowId(noteRow, i), noteRow);
+			noteRow->stopCurrentlyPlayingNote(model_stack_with_note_row);
 			return;
 		}
 	}
