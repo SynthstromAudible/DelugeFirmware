@@ -2392,6 +2392,7 @@ int32_t NoteRow::processNotes(ModelStackWithNoteRow* modelStack, int32_t effecti
 
 		int32_t searchPos = effectiveCurrentPos;
 		int32_t nextNoteI = -1;
+		bool lookingRoundTheEnd = false;   // At the last Note, which may wrap round the end to before here
 		bool allowingNoteTailsNow = false; // Only looked at if playingReversedNow
 
 		// If playing reversed, a bunch of extra logic needs applying
@@ -2431,12 +2432,14 @@ int32_t NoteRow::processNotes(ModelStackWithNoteRow* modelStack, int32_t effecti
 					return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
 				}
 				nextNoteI = numNotes - 1;
+				lookingRoundTheEnd = true;
 			}
 		}
 
 		// Ticks until the Note starts sounding
 		Note* nextNote;
 		int32_t newTicksTil;
+		bool wentRoundTheEnd = lookingRoundTheEnd;
 		while (true) {
 			nextNote = notes.getElement(nextNoteI);
 			newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards
@@ -2449,6 +2452,10 @@ int32_t NoteRow::processNotes(ModelStackWithNoteRow* modelStack, int32_t effecti
 			// sounding the note at its right-most edge, which we'll hit a while sooner.
 			if (allowingNoteTailsNow) {
 				newTicksTil -= nextNote->length;
+				// A Note wrapping round the end starts sounding at its right-most edge before the end, near the start
+				if (lookingRoundTheEnd && nextNote->pos + nextNote->length > effectiveLength) {
+					newTicksTil += effectiveLength;
+				}
 			}
 			if (newTicksTil >= 0) {
 				break;
@@ -2457,11 +2464,21 @@ int32_t NoteRow::processNotes(ModelStackWithNoteRow* modelStack, int32_t effecti
 			// If it's past the wrap-point, we don't care where the Note is anymore. But we might care where the
 			// wrap-point is. Unless we're inside it, which it didn't start sounding for, as when a recorded note's end
 			// moves past the play position with its start (endRecordingNote()): the next Note to sound is then the
-			// one before it.
-			if (!allowingNoteTailsNow || newTicksTil + nextNote->length <= 0 || nextNoteI == 0) {
+			// one before it, or from the first Note, the last, round the row's end, which may be this one again.
+			if (!allowingNoteTailsNow || newTicksTil + nextNote->length <= 0) {
 				return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
 			}
-			nextNoteI--;
+			if (nextNoteI > 0) {
+				nextNoteI--;
+				lookingRoundTheEnd = false;
+			}
+			else if (!wentRoundTheEnd) {
+				nextNoteI = numNotes - 1;
+				lookingRoundTheEnd = wentRoundTheEnd = true;
+			}
+			else {
+				return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+			}
 		}
 
 		if (newTicksTil > 0) {
