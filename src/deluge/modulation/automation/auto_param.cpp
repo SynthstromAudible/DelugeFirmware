@@ -2145,6 +2145,10 @@ PLACE_SDRAM_TEXT void AutoParam::shiftParamVolumeByDB(float offset) {
 }
 
 PLACE_SDRAM_TEXT void AutoParam::shiftHorizontally(int32_t amount, int32_t effectiveLength) {
+	// Nothing to shift round, as for the song's automation with nothing arranged.
+	if (effectiveLength <= 0) {
+		return;
+	}
 	int32_t num_within = nodes.search(effectiveLength, GREATER_OR_EQUAL);
 	if (num_within == nodes.getNumElements()) {
 		nodes.shiftHorizontal(amount, effectiveLength);
