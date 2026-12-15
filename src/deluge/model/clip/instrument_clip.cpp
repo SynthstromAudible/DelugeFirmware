@@ -444,9 +444,9 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 	}
 }
 
-Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
-	currentlyRecordingLinearly = true;
-
+// Records the notes played just before linear recording begins (Drum::recordNoteOnEarly(),
+// MelodicInstrument::earlyNotes) at this Clip's start.
+void InstrumentClip::recordEarlyNotes(ModelStackWithTimelineCounter* modelStack) {
 	if (output->type == OutputType::KIT) {
 		Kit* kit = (Kit*)output;
 
@@ -511,7 +511,11 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 			melodicInstrument->earlyNotes.clear();
 		}
 	}
+}
 
+Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
+	currentlyRecordingLinearly = true;
+	recordEarlyNotes(modelStack);
 	return Clip::beginLinearRecording(modelStack, buttonPressLatency);
 }
 
