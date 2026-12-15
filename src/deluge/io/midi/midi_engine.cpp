@@ -370,8 +370,16 @@ void MidiEngine::connection_gone(const deluge::midi::GroupProtocol& group) {
 	smSysex::connectionGone(group);
 }
 
+deluge::midi::GroupProtocol& MidiEngine::gone_group() {
+	static deluge::midi::GroupProtocol gone;
+	return gone;
+}
+
 void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len) {
-	send_sysex(deluge::midi::group_of(device), data, len);
+	// Under the reply ID of the connection the device's first route reaches; with none, nothing is sent anyway
+	const auto routes = device.routes().entries();
+	deluge::midi::GroupProtocol* live = routes.empty() ? nullptr : MIDIDeviceManager::groupOn(device, routes.front());
+	send_sysex(deluge::midi::GroupRef{device, live != nullptr ? *live : gone_group()}, data, len);
 }
 
 void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
@@ -407,7 +415,8 @@ void MidiEngine::send_rpn(deluge::midi::Device& device, uint8_t channel, uint16_
 }
 
 void MidiEngine::announce_output_zones(deluge::midi::Device& device) {
-	device.group().announce_output_zones([this, &device](const Message& message) { send(device, message); });
+	device.expression_config().announce_output_zones(
+	    [this, &device](const Message& message) { send(device, message); });
 }
 
 namespace {
@@ -415,31 +424,6 @@ namespace {
 constexpr uint32_t kPacketsPerRead = 64;
 /// One read's packets, at file scope so the MIDI routine's stack stays as it was.
 PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
-} // namespace
-
-namespace {
-/// Where a reply to what @p connection's @p cable sent goes: that cable, if the Deluge may send on it; else the
-/// connection's first cable (a unit with fewer cables towards it than from it); else nowhere (a route that may not
-/// send).
-deluge::midi::Route replyRouteOf(const ConnectedUSBMIDIDevice& connection, uint8_t cable) {
-	const auto port = static_cast<uint8_t>(connection.port);
-	const auto may_send_on = [&](uint8_t c) {
-		const deluge::midi::Device* device = connection.cable[c];
-		if (device == nullptr) {
-			return false;
-		}
-		const auto routes = device->routes().entries();
-		return std::ranges::any_of(
-		    routes, [&](const deluge::midi::Route& r) { return r.port == port && r.group == c && r.may_send; });
-	};
-	if (may_send_on(cable)) {
-		return {.port = port, .group = cable, .may_send = true};
-	}
-	if (may_send_on(0)) {
-		return {.port = port, .group = 0, .may_send = true};
-	}
-	return {.port = port, .group = cable, .may_send = false};
-}
 } // namespace
 
 void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet) {
@@ -462,7 +446,7 @@ void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp&
 void MidiEngine::checkIncomingDinMidi() {
 	const uint32_t count = deluge_midi_read_ump(DELUGE_MIDI_DIN, receivedPackets.data(), receivedPackets.size());
 	for (uint32_t i = 0; i < count; i++) {
-		receivePacket(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), receivedPackets[i]);
+		receivePacket(*MIDIDeviceManager::dinConnection.ref(0), receivedPackets[i]);
 	}
 }
 
@@ -540,25 +524,18 @@ void MidiEngine::checkIncomingUsbMidi() {
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
 		// The computer's connection, then each hosted slot's: one with no cables reads nothing
 		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			ConnectedUSBMIDIDevice& device = d < 0 ? peripheralConnections[ip] : connectedUSBMIDIDevices[ip][d];
-			if (!device.cable[0]) {
+			const deluge::midi::Connection& connection =
+			    (d < 0 ? peripheralConnections[ip] : connectedUSBMIDIDevices[ip][d]).connection;
+			if (connection.cable(0) == nullptr) {
 				continue;
 			}
-			const uint32_t count = deluge_midi_read_ump(device.port, receivedPackets.data(), receivedPackets.size());
+			const uint32_t count =
+			    deluge_midi_read_ump(connection.port(), receivedPackets.data(), receivedPackets.size());
 			for (uint32_t i = 0; i < count; i++) {
-				const uint8_t group = (receivedPackets[i].words[0] >> 24) & 0x0F;
-				// A cable this connection lacks is dropped, not moved to another cable.
-				if (group > device.maxPortConnected || group >= std::size(device.cable)
-				    || device.cable[group] == nullptr) {
-					continue;
-				}
-				// The cable's device and its group: a hosted connection's own, else the device's
-				if (deluge::midi::GroupProtocol* own = device.group[group]) {
-					receivePacket(deluge::midi::GroupRef{*device.cable[group], *own, replyRouteOf(device, group)},
-					              receivedPackets[i]);
-				}
-				else {
-					receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
+				const auto group = static_cast<uint8_t>((receivedPackets[i].words[0] >> 24) & 0x0F);
+				// The cable's device and this connection's group for it; a cable it lacks is dropped, not moved
+				if (const std::optional<deluge::midi::GroupRef> from = connection.ref(group)) {
+					receivePacket(*from, receivedPackets[i]);
 				}
 			}
 		}
@@ -584,12 +561,10 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
 		return;
 	}
-	// A hosted connection's input state is its own; the port's saved state (zones and bend ranges, which a track
-	// learned from the port reads) follows what it received, the last connection's winning
-	if (&from.group() != &from.device().group()) {
-		from.device().group().expression(deluge::midi::Direction::In) =
-		    from.group().expression(deluge::midi::Direction::In);
-	}
+	// A connection's input state is its own; the port's configuration (zones and bend ranges, saved, and read by a
+	// track learned from the port) follows what it received, the last connection's winning
+	from.device().expression_config().expression(deluge::midi::Direction::In) =
+	    from.group().expression(deluge::midi::Direction::In);
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 	for (const deluge::midi::BendRangeChange& change : effects.bend_ranges) {

@@ -58,6 +58,29 @@ describe connection("deluge::midi::Connection", $ {
 		expect(int{connection.port()}).to_equal(4);
 	});
 
+	it("replies on cable 0 for a cable the Deluge may not send on, else nowhere", _ {
+		Endpoint endpoint{EndpointKind::UsbDownstream, "In only", 1, 2};
+		Device first = Device::hosted(endpoint, 0, false);
+		Device second = Device::hosted(endpoint, 1, false);
+		GroupProtocol first_group;
+		GroupProtocol second_group;
+		Connection connection{3};
+		const std::array<Connection::Cable, 2> one_out{{
+		    {.device = &first, .group = &first_group, .may_send = true},
+		    {.device = &second, .group = &second_group, .may_send = false},
+		}};
+		connection.attach(endpoint, one_out);
+		expect(connection.ref(1)->reply_route())
+		    .to_equal(std::optional<Route>{Route{.port = 3, .group = 0, .may_send = true}});
+		const std::array<Connection::Cable, 2> none_out{{
+		    {.device = &first, .group = &first_group, .may_send = false},
+		    {.device = &second, .group = &second_group, .may_send = false},
+		}};
+		connection.attach(endpoint, none_out);
+		expect(connection.ref(1)->reply_route())
+		    .to_equal(std::optional<Route>{Route{.port = 3, .group = 1, .may_send = false}});
+	});
+
 	it("has no ref for a cable without a group", _ {
 		Endpoint endpoint{EndpointKind::UsbDownstream, "One", 1, 2};
 		Device device = Device::hosted(endpoint, 0, false);

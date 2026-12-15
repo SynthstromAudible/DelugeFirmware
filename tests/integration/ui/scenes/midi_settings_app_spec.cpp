@@ -20,6 +20,7 @@
 ///        reload, the flash import runs once, a re-read replaces the store, a reset stays reset across a reboot.
 
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
+#include "support/midi_live_group.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
@@ -246,8 +247,8 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 
 	it("a slot imported from the MPE port leaves the port's zones as the factory set them", _ {
 		const deluge::midi::Device& mpe = MIDIDeviceManager::upstreamUSBMIDICable2;
-		const uint8_t lower = mpe.group().zones(deluge::midi::Direction::In).lower_last_member();
-		const uint8_t upper = mpe.group().zones(deluge::midi::Direction::In).upper_last_member();
+		const uint8_t lower = mpe.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
+		const uint8_t upper = mpe.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
 		settings::store() = MidiSettings{};
 		slot(GlobalCommand::PLAY).cable = &MIDIDeviceManager::upstreamUSBMIDICable2;
 		slot(GlobalCommand::PLAY).any_port = false;
@@ -255,8 +256,8 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 		slot(GlobalCommand::PLAY).noteOrCC = 61;
 		reload();
 		expect(bindings_of("Learned USB MPE")).to_equal(std::vector{note_command(GlobalCommand::PLAY, 0, 61)});
-		expect(mpe.group().zones(deluge::midi::Direction::In).lower_last_member()).to_equal(lower);
-		expect(mpe.group().zones(deluge::midi::Direction::In).upper_last_member()).to_equal(upper);
+		expect(mpe.expression_config().zones(deluge::midi::Direction::In).lower_last_member()).to_equal(lower);
+		expect(mpe.expression_config().zones(deluge::midi::Direction::In).upper_last_member()).to_equal(upper);
 		slot(GlobalCommand::PLAY).cable = nullptr;
 	});
 

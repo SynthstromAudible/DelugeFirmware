@@ -118,10 +118,10 @@ void writeReferenceToFile(const Device& device, Serializer& writer, char const* 
 	writer.closeTag();
 }
 
-uint8_t zoneBendRange(const deluge::midi::GroupProtocol& group, deluge::midi::Zone zone, int32_t whichBendRange) {
-	return group.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
+uint8_t zoneBendRange(const deluge::midi::ExpressionConfig& config, deluge::midi::Zone zone, int32_t whichBendRange) {
+	return config.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
 }
 
-uint8_t channelBendRange(const deluge::midi::GroupProtocol& group, int32_t channel) {
-	return group.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
+uint8_t channelBendRange(const deluge::midi::ExpressionConfig& config, int32_t channel) {
+	return config.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
 }

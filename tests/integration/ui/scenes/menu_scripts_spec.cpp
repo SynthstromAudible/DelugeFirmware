@@ -111,6 +111,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
@@ -451,15 +452,15 @@ struct SavedCables {
 
 	static One of(const deluge::midi::Device& c) {
 		return One{c.attachment().slots,
-		           {c.group().zones(deluge::midi::Direction::In).lower_last_member(),
-		            c.group().zones(deluge::midi::Direction::Out).lower_last_member()},
-		           {c.group().zones(deluge::midi::Direction::In).upper_last_member(),
-		            c.group().zones(deluge::midi::Direction::Out).upper_last_member()}};
+		           {c.expression_config().zones(deluge::midi::Direction::In).lower_last_member(),
+		            c.expression_config().zones(deluge::midi::Direction::Out).lower_last_member()},
+		           {c.expression_config().zones(deluge::midi::Direction::In).upper_last_member(),
+		            c.expression_config().zones(deluge::midi::Direction::Out).upper_last_member()}};
 	}
 	static void put(deluge::midi::Device& c, const One& s) {
 		c.attachment().slots = s.flags;
 		for (int32_t p = 0; p < 2; p++) {
-			(void)c.group().set_zones(midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
+			deluge::test::set_zones(c, midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
 		}
 	}
 	static SavedCables capture() {
@@ -1212,7 +1213,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		for (deluge::midi::Device* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
 				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.h`)
-				(void)c->group().set_zones(midiDirection(static_cast<int32_t>(p)), 0, 15);
+				deluge::test::set_zones(*c, midiDirection(static_cast<int32_t>(p)), 0, 15);
 			}
 		}
 		menu_scene().open(nodes::midi_devices, ctx);
@@ -1234,15 +1235,15 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// since `show_int` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
 		// `0 -> 4`. `commit` writes `15 - 4` into the UPPER zone's field (`ZoneNumMemberChannels::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
 		// And to that one field only. Every other one of the eight is still at its fixture value, so
 		// a hook that reached for the wrong port, the wrong zone or the wrong cable fails here rather
 		// than round-tripping through itself.
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(din.expression_config().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(din.expression_config().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
 		// The `MenuState` selections the four frames above were drawn from are still the ones the write used:
 		// `mpe_direction` OUT and `mpe_zone` UPPER (`MIDI_DIRECTION_OUTPUT_FROM_DELUGE` and
 		// `MPE_ZONE_UPPER_NUMBERED_FROM_0` in `io/midi/midi_device.h`).

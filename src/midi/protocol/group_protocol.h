@@ -138,26 +138,6 @@ public:
 		return expression(direction).set_zones(MpeZones::with_last_members(lower_last, upper_last));
 	}
 
-	/// @brief Sends to @p send (`void(const Message&)`) the MPE configuration messages announcing each output zone that
-	/// is on, lower first.
-	template <class Send>
-	constexpr void announce_output_zones(Send send) const {
-		constexpr uint8_t kLowerMaster = 0;
-		constexpr uint8_t kUpperMaster = MpeZones::kChannels - 1;
-		const MpeZones& out = zones(Direction::Out);
-		if (out.lower_last_member() != kLowerMaster) {
-			for (const Message& message : rpn_messages(kLowerMaster, kRpnMpeConfiguration, out.lower_last_member())) {
-				send(message);
-			}
-		}
-		if (out.upper_last_member() != kUpperMaster) {
-			for (const Message& message : rpn_messages(kUpperMaster, kRpnMpeConfiguration,
-			                                           static_cast<uint8_t>(kUpperMaster - out.upper_last_member()))) {
-				send(message);
-			}
-		}
-	}
-
 private:
 	RpnTracker rpn_;
 	HeldNotes held_;

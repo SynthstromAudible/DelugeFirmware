@@ -6,6 +6,7 @@
 #include "io/midi/midi_engine.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
+#include "support/midi_live_group.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -26,6 +27,7 @@ struct SpecDevice : SpecEndpoint, midi::Device {
 		own_endpoint.set_port(0, this);
 		refresh_name();
 	}
+	~SpecDevice() { ::deluge::test::forget_spare(*this); }
 	SpecDevice(const SpecDevice&) = delete;
 	SpecDevice& operator=(const SpecDevice&) = delete;
 };

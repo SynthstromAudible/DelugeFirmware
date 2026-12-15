@@ -101,8 +101,8 @@ void point_at(LearnedMIDI& slot, const std::optional<MidiDeviceRef>& device) {
 [[nodiscard]] project::MidiDeviceSettings engine_settings(Device& device, const MidiDeviceRef& ref) {
 	project::MidiDeviceSettings now{.device = ref};
 	now.connection = connection_of(device.settings());
-	now.zones.in = counts_of(device.group().zones(Direction::In));
-	now.zones.out = counts_of(device.group().zones(Direction::Out));
+	now.zones.in = counts_of(device.expression_config().zones(Direction::In));
+	now.zones.out = counts_of(device.expression_config().zones(Direction::Out));
 	return now;
 }
 
@@ -115,10 +115,18 @@ void set_engine_device(Device& device, const project::MidiDeviceSettings& settin
 	                                   .relative = c.relative,
 	                                   .thru = c.thru,
 	                                   .velocity_to_level = c.velocity_to_level};
-	(void)device.group().expression(Direction::In).set_zones(zones_of(settings.zones.in));
-	const MpeZones before = device.group().zones(Direction::Out);
+	const MpeZones in = zones_of(settings.zones.in);
+	const MpeZones before = device.expression_config().zones(Direction::Out);
 	const MpeZones after = zones_of(settings.zones.out);
-	(void)device.group().expression(Direction::Out).set_zones(after);
+	const auto set = [&](auto& holder) {
+		(void)holder.expression(Direction::In).set_zones(in);
+		(void)holder.expression(Direction::Out).set_zones(after);
+	};
+	set(device.expression_config());
+	// DIN's and the computer's live groups too; a plugged-in unit keeps its live zones until it is next connected
+	if (device.kind() != deluge::midi::DeviceKind::UsbDownstream) {
+		MIDIDeviceManager::forEachConnectedGroup(device, set);
+	}
 	if (after.lower_last_member() != before.lower_last_member()) {
 		midiEngine.send_rpn(device, 0, 6, after.lower_last_member());
 	}

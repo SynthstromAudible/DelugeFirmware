@@ -206,28 +206,6 @@ describe group_protocol("deluge::midi::GroupProtocol", $ {
 		expect(protocol.held(4, 64)).to_be_false();
 	});
 
-	it("announces the output zones that are on, lower first, and keeps the directions apart", _ {
-		GroupProtocol protocol;
-		(void)protocol.set_zones(Direction::Out, 5, 10);
-		std::vector<Message> sent;
-		protocol.announce_output_zones([&](const Message& m) { sent.push_back(m); });
-		std::vector<Message> want;
-		for (const Message& m : rpn_messages(0, kRpnMpeConfiguration, 5)) {
-			want.push_back(m);
-		}
-		for (const Message& m : rpn_messages(15, kRpnMpeConfiguration, 5)) {
-			want.push_back(m);
-		}
-		expect(wire_of(sent)).to_equal(wire_of(want));
-		expect(protocol.zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
-		expect(protocol.zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
-
-		(void)protocol.set_zones(Direction::Out, 0, 15);
-		sent.clear();
-		protocol.announce_output_zones([&](const Message& m) { sent.push_back(m); });
-		expect(sent.size()).to_equal(size_t{0});
-	});
-
 	it("starts from a configuration", _ {
 		ExpressionConfig config;
 		(void)config.set_zones(Direction::In, 3, 12);

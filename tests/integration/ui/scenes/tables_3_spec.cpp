@@ -29,6 +29,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/midi_io.h"
 #include "support/main_numbering.h"
+#include "support/midi_live_group.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
@@ -2620,12 +2621,12 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(rows[1].value).to_equal(deluge::midi::kUpstreamUsb1.value);
 			expect(rows[2].value).to_equal(deluge::midi::kUpstreamUsb2.value);
 		}
-		expect(peripheralConnections[0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
 
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 		expect(listed_devices().size()).to_equal(size_t{1});
-		expect(peripheralConnections[0].cable[0]).to_be_null();
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_be_null();
 	});
 
 	it("connects once for a computer that stays, and again for one replugged between looks", _ {

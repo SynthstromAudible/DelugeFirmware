@@ -23,6 +23,7 @@
 #include "midi/device_settings.h"
 #include "midi/endpoint.h"
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
 
@@ -109,9 +110,7 @@ public:
 		Device device{DeviceKind::UsbUpstream, computer, static_cast<uint8_t>(port), thru};
 		device.upstream_port_ = port;
 		if (port == UpstreamPort::Mpe) {
-			for (const Direction direction : {Direction::In, Direction::Out}) {
-				(void)device.group_.set_zones(direction, 7, 8);
-			}
+			device.config_ = ExpressionConfig::mpe_port();
 		}
 		device.settings_.receive_clock = port == UpstreamPort::Midi;
 		return device;
@@ -142,9 +141,10 @@ public:
 		}
 	}
 
-	/// @brief The device's protocol state (one group while a device is one group).
-	[[nodiscard]] constexpr GroupProtocol& group() { return group_; }
-	[[nodiscard]] constexpr const GroupProtocol& group() const { return group_; }
+	/// @brief The port's configured MPE zones and bend ranges, both directions: what is saved and what each live group
+	/// (one per connection, held by the connection) starts from and is kept in step with.
+	[[nodiscard]] constexpr ExpressionConfig& expression_config() { return config_; }
+	[[nodiscard]] constexpr const ExpressionConfig& expression_config() const { return config_; }
 
 	[[nodiscard]] constexpr DeviceSettings& settings() { return settings_; }
 	[[nodiscard]] constexpr const DeviceSettings& settings() const { return settings_; }
@@ -171,8 +171,11 @@ private:
 	std::string name_;
 	const Endpoint* endpoint_; ///< Never null: every device is a port of an endpoint.
 	uint8_t port_;
-	GroupProtocol group_;
+	ExpressionConfig config_;
 };
+
+// A port is configuration only: its live protocol state is each connection's
+static_assert(sizeof(Device) < sizeof(GroupProtocol));
 
 /// @brief Renames each of @p endpoint's port devices: a port added or a jack name changed renames its siblings too.
 inline void refresh_port_names(const Endpoint& endpoint) {
@@ -202,7 +205,7 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	if (message.is_system()) {
 		return device.kind() == DeviceKind::Din || device.settings().send_clock;
 	}
-	const MpeZones& out = device.group().zones(Direction::Out);
+	const MpeZones& out = device.expression_config().zones(Direction::Out);
 	const uint8_t lower = out.lower_last_member();
 	const uint8_t upper = out.upper_last_member();
 	if (zone_filter) {
@@ -228,10 +231,5 @@ private:
 	GroupProtocol* group_;
 	std::optional<Route> reply_;
 };
-
-/// @brief @p device and its group.
-[[nodiscard]] inline GroupRef group_of(Device& device) {
-	return GroupRef{device, device.group()};
-}
 
 } // namespace deluge::midi

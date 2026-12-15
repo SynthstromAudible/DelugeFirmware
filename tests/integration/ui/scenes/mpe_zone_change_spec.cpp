@@ -18,6 +18,8 @@
 // An MPE configuration message (RPN 6) received through the engine: it switches a zone on from off (fix 1), and a
 // zone change releases exactly the notes held on the channels whose owner changed, leaving or joining (fix 2).
 
+#include "gui/ui/shell_host/shell_host.h"
+#include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -27,6 +29,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
@@ -88,7 +91,7 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 
 	static void receive(deluge::midi::Device& cable, Message message) {
-		midiEngine.midiMessageReceived(deluge::midi::group_of(cable), message);
+		midiEngine.midiMessageReceived(deluge::test::group_of(cable), message);
 	}
 	static void note_on(deluge::midi::Device& cable, uint8_t channel, uint8_t note) {
 		receive(cable, Message::note_on(channel, note, 100));
@@ -99,7 +102,9 @@ struct Rig {
 		receive(cable, Message::control_change(master_channel, 100, 6));
 		receive(cable, Message::control_change(master_channel, 6, members));
 	}
-	[[nodiscard]] uint8_t lower_last() { return a.group().zones(deluge::midi::Direction::In).lower_last_member(); }
+	[[nodiscard]] uint8_t lower_last() {
+		return a.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
+	}
 };
 
 } // namespace
@@ -112,7 +117,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		(void)group.set_zones(deluge::midi::Direction::In, 7, 15);
 		bool thru = false;
 		deluge::test::received::note(deluge::midi::GroupRef{rig.a, group}, true, 3, 60, 100, &thru);
-		deluge::test::received::note(deluge::midi::group_of(rig.a), true, 3, 62, 100, &thru);
+		deluge::test::received::note(deluge::test::group_of(rig.a), true, 3, 62, 100, &thru);
 		expect(holds(*rig.zoned, 60)).to_be_true();
 		expect(holds(*rig.zoned, 62)).to_be_false();
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(0);
@@ -128,13 +133,13 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 	it("switches the upper zone on from off", _ {
 		Rig rig;
 		Rig::mcm(rig.a, 15, 5);
-		expect(static_cast<int32_t>(rig.a.group().zones(deluge::midi::Direction::In).upper_last_member()))
+		expect(static_cast<int32_t>(rig.a.expression_config().zones(deluge::midi::Direction::In).upper_last_member()))
 		    .to_equal(10);
 	});
 
 	it("still resizes a zone that is on, and the next save keeps it", _ {
 		Rig rig;
-		(void)rig.a.group().set_zones(deluge::midi::Direction::In, 3, 15);
+		deluge::test::set_zones(rig.a, deluge::midi::Direction::In, 3, 15);
 		deluge::test::midi_settings::saved_now();
 		Rig::mcm(rig.a, 0, 9);
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(9);
@@ -143,7 +148,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases a note on a channel that leaves the zone, and keeps one on a channel that stays", _ {
 		Rig rig;
-		(void)rig.a.group().set_zones(deluge::midi::Direction::In, 7, 15);
+		deluge::test::set_zones(rig.a, deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 2, 60);
 		Rig::note_on(rig.a, 5, 64);
 		expect(holds(*rig.zoned, 60)).to_be_true();
@@ -164,7 +169,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases nothing when the configuration repeats the zone as it is", _ {
 		Rig rig;
-		(void)rig.a.group().set_zones(deluge::midi::Direction::In, 7, 15);
+		deluge::test::set_zones(rig.a, deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 5, 64);
 		Rig::mcm(rig.a, 0, 7);
 		expect(holds(*rig.zoned, 64)).to_be_true();
@@ -172,7 +177,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases nothing for a configuration on a member channel", _ {
 		Rig rig;
-		(void)rig.a.group().set_zones(deluge::midi::Direction::In, 7, 15);
+		deluge::test::set_zones(rig.a, deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 5, 64);
 		Rig::mcm(rig.a, 3, 2);
 		expect(holds(*rig.zoned, 64)).to_be_true();
@@ -224,18 +229,39 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		deluge_host_usb_midi_attach(true);
 		midiEngine.checkIncomingUsbMidi();
 		Rig::note_on(usb, 5, 64);
-		expect(usb.group().held(5, 64)).to_be_true();
+		expect(deluge::test::live_group(usb).held(5, 64)).to_be_true();
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
-		expect(usb.group().held(5, 64)).to_be_false();
+		expect(deluge::test::live_group(usb).held(5, 64)).to_be_false();
+	});
+
+	it("keeps a menu zone edit on the computer's MPE port in step with its live group, releasing nothing", _ {
+		Rig rig;
+		using deluge::midi::Direction;
+		deluge::midi::Device& mpe = MIDIDeviceManager::upstreamUSBMIDICable2;
+		deluge::midi::GroupProtocol& live = MIDIDeviceManager::computerGroup(0, deluge::midi::UpstreamPort::Mpe);
+		Rig::note_on(mpe, 3, 60);
+		expect(live.held(3, 60)).to_be_true();
+		deluge::ui::scenes::bind::MidiDevices& devices = deluge::gui::shell_host::midi_devices();
+		const deluge::midi::DeviceId id = deluge::midi::id_of(mpe);
+		const auto was = devices.settings(id);
+		expect(was.has_value()).to_be_true();
+		auto edited = *was;
+		edited.zones[std::to_underlying(deluge::ui::scenes::bind::MidiDirection::IN)].lower_last_member = 1;
+		expect(devices.write(id, edited)).to_be_true();
+		expect(static_cast<int32_t>(live.zones(Direction::In).lower_last_member())).to_equal(1);
+		expect(static_cast<int32_t>(mpe.expression_config().zones(Direction::In).lower_last_member())).to_equal(1);
+		expect(live.held(3, 60)).to_be_true();
+		(void)devices.write(id, *was);
+		live.forget_held();
 	});
 
 	it("forgets every cable's held notes when the song is swapped", _ {
 		Rig rig;
 		Rig::note_on(MIDIDeviceManager::dinMIDIPorts, 5, 64);
-		expect(MIDIDeviceManager::dinMIDIPorts.group().held(5, 64)).to_be_true();
+		expect(deluge::test::live_group(MIDIDeviceManager::dinMIDIPorts).held(5, 64)).to_be_true();
 		MIDIDeviceManager::forgetHeldNotes();
-		expect(MIDIDeviceManager::dinMIDIPorts.group().held(5, 64)).to_be_false();
+		expect(deluge::test::live_group(MIDIDeviceManager::dinMIDIPorts).held(5, 64)).to_be_false();
 	});
 
 	it("sends the released note-offs nowhere through MIDI thru", _ {
@@ -244,7 +270,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		rig.plain->midiInput.channelOrZone = 9; // nothing listens on channel 5 or the zone's channels
 		rig.zoned->midiInput.channelOrZone = 9;
 		const auto sent_by_mcm = [&](bool hold) {
-			(void)rig.a.group().set_zones(deluge::midi::Direction::In, 0, 15);
+			deluge::test::set_zones(rig.a, deluge::midi::Direction::In, 0, 15);
 			if (hold) {
 				Rig::note_on(rig.a, 5, 64);
 			}

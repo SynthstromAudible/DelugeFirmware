@@ -47,6 +47,7 @@
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/value_records.h"
 #include "synth/modulation/cable.h"
@@ -206,14 +207,14 @@ std::string joined(const std::vector<int32_t>& values) {
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	deluge::test::received::cc(deluge::midi::group_of(din()), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::test::group_of(din()), channel, number, value, &thru);
 }
 
 /// @brief Send a 14-bit pitch bend on DIN as the app's MIDI input does, its index refreshed first.
 void sendBend(uint8_t channel, uint32_t value14) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	deluge::test::received::pitch_bend(deluge::midi::group_of(din()), channel, static_cast<uint8_t>(value14 & 127),
+	deluge::test::received::pitch_bend(deluge::test::group_of(din()), channel, static_cast<uint8_t>(value14 & 127),
 	                                   static_cast<uint8_t>(value14 >> 7), &thru);
 }
 
@@ -233,16 +234,18 @@ struct Takeover {
 
 /// @brief An MPE lower zone on DIN, channels 1..@p last its members, for one example.
 struct MpeZone {
-	deluge::midi::ExpressionInput& port = din().group().expression(deluge::midi::Direction::In);
-	uint8_t saved = port.zones().lower_last_member();
-	explicit MpeZone(uint8_t last) {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));
-	}
-	~MpeZone() {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(saved, port.zones().upper_last_member()));
-	}
+	deluge::midi::Device& device = din();
+	uint8_t saved = device.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
+	explicit MpeZone(uint8_t last) { set(last); }
+	~MpeZone() { set(saved); }
 	MpeZone(const MpeZone&) = delete;
 	MpeZone& operator=(const MpeZone&) = delete;
+
+private:
+	void set(uint8_t last) {
+		const uint8_t upper = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
+		deluge::test::set_zones(device, deluge::midi::Direction::In, last, upper);
+	}
 };
 
 /// @brief One learned knob of the world: who owns it, what it turns, and where its lane is.

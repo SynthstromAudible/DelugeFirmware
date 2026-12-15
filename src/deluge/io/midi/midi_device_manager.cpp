@@ -127,6 +127,50 @@ PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 =
 static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 3, "upstreamUSBMIDICable1, 2 and 3 are the ports the computer sees");
 PLACE_SDRAM_BSS Device dinMIDIPorts = dinDevice();
 
+namespace {
+// The live groups that outlive their connections: DIN's, and each controller's computer ports'. Plain objects, made
+// before init() attaches them, as the devices are.
+PLACE_SDRAM_BSS deluge::midi::GroupProtocol dinLiveGroup;
+PLACE_SDRAM_BSS deluge::midi::GroupProtocol computerLiveGroups[DELUGE_USB_NUM_CONTROLLERS]
+                                                              [DELUGE_USB_MIDI_DEVICE_PORTS];
+} // namespace
+
+PLACE_SDRAM_BSS deluge::midi::Connection dinConnection{DELUGE_MIDI_DIN};
+
+deluge::midi::GroupProtocol& dinGroup() {
+	return dinLiveGroup;
+}
+
+deluge::midi::GroupProtocol& computerGroup(int32_t controller, UpstreamPort port) {
+	return computerLiveGroups[controller][std::to_underlying(port)];
+}
+
+deluge::midi::GroupProtocol* groupOn(const Device& device, deluge::midi::Route route) {
+	switch (device.kind()) {
+	case deluge::midi::DeviceKind::Din:
+		return route.port == dinConnection.port() ? &dinGroup() : nullptr;
+	case deluge::midi::DeviceKind::UsbUpstream:
+		for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
+			if (peripheralConnections[ip].connection.port() == route.port) {
+				return &computerGroup(ip, device.upstream_port());
+			}
+		}
+		return nullptr;
+	case deluge::midi::DeviceKind::UsbDownstream:
+		for (auto& controller : connectedUSBMIDIDevices) {
+			for (ConnectedUSBMIDIDevice& slot : controller) {
+				if (slot.connection.port() != route.port) {
+					continue;
+				}
+				const deluge::midi::Connection::Cable* found = slot.connection.cable(route.group);
+				return found != nullptr && found->device == &device ? found->group : nullptr;
+			}
+		}
+		return nullptr;
+	}
+	return nullptr;
+}
+
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
 
@@ -136,10 +180,18 @@ void init() {
 	// before any send/receive can use them.
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
 		for (int32_t d = 0; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			connectedUSBMIDIDevices[ip][d].port = deluge_midi_usb_host_port(d);
+			connectedUSBMIDIDevices[ip][d].connection.set_port(deluge_midi_usb_host_port(d));
 		}
-		peripheralConnections[ip].port = deluge_midi_usb_peripheral_port();
+		peripheralConnections[ip].connection.set_port(deluge_midi_usb_peripheral_port());
+		// The computer's ports' live groups start from their ports' configurations
+		forEachComputerPort(
+		    [ip](Device& port) { (void)computerGroup(ip, port.upstream_port()).configure(port.expression_config()); });
 	}
+	// DIN is always connected
+	(void)dinGroup().configure(dinMIDIPorts.expression_config());
+	const std::array<deluge::midi::Connection::Cable, 1> din{
+	    {{.device = &dinMIDIPorts, .group = &dinGroup(), .may_send = true}}};
+	dinConnection.attach(dinEndpoint, din);
 	deluge_midi_init();
 }
 
@@ -262,7 +314,7 @@ void recountSmallestMPEZonesForCable(Device& cable) {
 		return;
 	}
 
-	const deluge::midi::MpeZones& out = cable.group().zones(deluge::midi::Direction::Out);
+	const deluge::midi::MpeZones& out = cable.expression_config().zones(deluge::midi::Direction::Out);
 	if (out.lower_last_member() && out.lower_last_member() < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
 		lowestLastMemberChannelOfLowerZoneOnConnectedOutput = out.lower_last_member();
 	}
@@ -304,45 +356,41 @@ void sendMCMsNowIfNeeded(Device& device) {
 }
 
 void forgetHeldNotes() {
-	forEachComputerPort([](Device& port) { port.group().forget_held(); });
-	dinMIDIPorts.group().forget_held();
-	forEachHostedDevice([](Device& device) {
-		forEachConnectedGroup(device, [](deluge::midi::GroupProtocol& group) { group.forget_held(); });
-	});
+	const auto forget = [](deluge::midi::GroupProtocol& group) { group.forget_held(); };
+	forEachComputerPort([&](Device& port) { forEachConnectedGroup(port, forget); });
+	forEachConnectedGroup(dinMIDIPorts, forget);
+	forEachHostedDevice([&](Device& device) { forEachConnectedGroup(device, forget); });
 }
 
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
 static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
 
 void configuredAsPeripheral(int32_t ip) {
-	// The computer's connection carries all the upstream cables
-	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
-
-	connectedDevice->setup();
-	// Each port on its own cable, its index on the endpoint
+	// The computer's connection carries all the upstream ports, each on the cable of its index, with its live group
+	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
+	std::array<deluge::midi::Connection::Cable, DELUGE_USB_MIDI_DEVICE_PORTS> cables{};
 	forEachComputerPort([&](Device& port) {
 		const uint8_t cable = port.port();
-		connectedDevice->cable[cable] = &port;
-		(void)port.routes().add({.port = connectedDevice->port, .group = cable, .may_send = true});
+		cables[cable] = {.device = &port, .group = &computerGroup(ip, port.upstream_port()), .may_send = true};
+		(void)port.routes().add({.port = connection.port(), .group = cable, .may_send = true});
 		connectedNow(port, 0);
-		connectedDevice->maxPortConnected = std::max<int32_t>(connectedDevice->maxPortConnected, cable);
 	});
+	connection.attach(computerEndpoint, cables);
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
 
 void detachedAsPeripheral(int32_t ip) {
-	// will need to reset all devices if more are added
-	int32_t ports = peripheralConnections[ip].maxPortConnected;
-	for (int32_t i = 0; i <= ports; i++) {
-		peripheralConnections[ip].cable[i] = nullptr;
-	}
+	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
 	forEachComputerPort([&](Device& port) {
 		port.attachment().slots = 0;
-		port.routes().remove_on(peripheralConnections[ip].port);
-		port.group().forget_sysex(); // a SysEx begun before the detach never ends
-		port.group().forget_held();  // no note-off comes for a note held when it went
+		port.routes().remove_on(connection.port());
+		// The live group outlives the computer going; what it was in the middle of does not
+		deluge::midi::GroupProtocol& live = computerGroup(ip, port.upstream_port());
+		live.forget_sysex(); // a SysEx begun before the detach never ends
+		live.forget_held();  // no note-off comes for a note held when it went
 	});
+	connection.detach();
 
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
@@ -489,19 +537,7 @@ void serialiseDevices(Serializer& writer);
 
 int ConnectedUSBMIDIDevice::sendBufferSpace() {
 	// Bytes of serial MIDI, 3 per packet
-	return static_cast<int>(deluge_midi_write_room(port));
-}
-
-void ConnectedUSBMIDIDevice::setup() {
-	// The transport state (counters, sequence bit) is reset below the boundary,
-	// from the HAL enumeration path. Default to only a single port.
-	maxPortConnected = 0;
-}
-ConnectedUSBMIDIDevice::ConnectedUSBMIDIDevice() {
-	// The real port is assigned by MIDIDeviceManager::init() before the USB stack
-	// can deliver anything.
-	port = 0;
-	maxPortConnected = 0;
+	return static_cast<int>(deluge_midi_write_room(connection.port()));
 }
 
 #pragma GCC diagnostic pop

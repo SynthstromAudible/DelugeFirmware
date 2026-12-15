@@ -25,6 +25,7 @@
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/indexed_knobs.h"
+#include "support/midi_live_group.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/param_target_printer.h"
@@ -292,7 +293,7 @@ describe mapping_edit("LearnMapping", $ {
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {
 			int32_t hits = 0;
-			deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
+			deluge::midi::mappingIndex().forEachCommand(deluge::test::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
 			                                            deluge::control::Control{.kind = deluge::control::ControlKind::Note,
 			                                                                     .channel = 2,
 			                                                                     .zone = std::nullopt,

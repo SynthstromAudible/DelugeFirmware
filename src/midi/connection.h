@@ -82,17 +82,28 @@ public:
 		return &cables_[index];
 	}
 
-	/// @brief Cable @p index's device, its live group and the route back to it, or none for a cable without a group.
+	/// @brief Cable @p index's device, its live group and the route its SysEx replies take, or none for a cable without
+	/// a group. A reply goes back on the cable it came on; from a cable the Deluge may not send on, on cable 0 of this
+	/// link if it may send there; else nowhere (a route that may not send).
 	[[nodiscard]] constexpr std::optional<GroupRef> ref(uint8_t index) const {
 		const Cable* found = cable(index);
 		if (found == nullptr || found->group == nullptr) {
 			return std::nullopt;
 		}
-		return GroupRef{*found->device, *found->group,
-		                Route{.port = port_, .group = index, .may_send = found->may_send}};
+		return GroupRef{*found->device, *found->group, reply_route(index)};
 	}
 
 private:
+	[[nodiscard]] constexpr Route reply_route(uint8_t index) const {
+		if (cables_[index].may_send) {
+			return Route{.port = port_, .group = index, .may_send = true};
+		}
+		if (const Cable* first = cable(0); first != nullptr && first->may_send) {
+			return Route{.port = port_, .group = 0, .may_send = true};
+		}
+		return Route{.port = port_, .group = index, .may_send = false};
+	}
+
 	std::array<Cable, kMaxCables> cables_{};
 	const Endpoint* endpoint_ = nullptr;
 	uint8_t port_;

@@ -14,6 +14,8 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "midi/device.h"
+#include "midi/protocol/group_protocol.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -240,6 +242,17 @@ alignas(alignof(std::max_align_t)) inline std::byte cable_storage[sizeof(void*) 
 
 inline deluge::midi::Device& fake_cable() {
 	return *reinterpret_cast<deluge::midi::Device*>(&cable_storage[0]);
+}
+
+/// @brief The group the fake cable's events arrive on: the layer carries it, nothing here reads it.
+inline deluge::midi::GroupProtocol& fake_group() {
+	static deluge::midi::GroupProtocol group;
+	return group;
+}
+
+/// @brief An event from the fake cable, as the layer carries it.
+inline deluge::midi::GroupRef fake_from() {
+	return deluge::midi::GroupRef{fake_cable(), fake_group()};
 }
 
 /// @brief A `ShellHostUI` over a four-scene table (base, over, the context menu's kind, the marker's kind),

@@ -12,7 +12,7 @@
 /// on **that object**, never on either side's report of it:
 ///
 ///   * **Legacy is driven from its own reset** -- `view.startMIDILearn()`, then the overload or the
-///     button, then `view.noteOnReceivedForMidiLearn(deluge::midi::group_of(...))` -- and its answer is captured into a
+///     button, then `view.noteOnReceivedForMidiLearn(deluge::test::group_of(...))` -- and its answer is captured into a
 ///     local.
 ///   * **The model is then poisoned** with a value neither side can produce (a `LearnedMIDI` whose
 ///     `channelOrZone` is `kPoisonChannel`), and the poison is asserted. A port that stores nothing
@@ -67,6 +67,7 @@
 /// reachability rule.
 
 #include "gui/ui/menu_view_of.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "ui/scenes/services/global_controls.h"
@@ -343,7 +344,7 @@ public:
 /// rather than assuming it equals the channel is what keeps the two sides comparable on an MPE
 /// port, where they would differ.
 uint8_t zone_of(deluge::midi::Device& cable, uint8_t channel) {
-	return static_cast<uint8_t>(::channelOrZone(cable.group().zones(deluge::midi::Direction::In), channel));
+	return static_cast<uint8_t>(::channelOrZone(cable.expression_config().zones(deluge::midi::Direction::In), channel));
 }
 
 /// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
@@ -517,13 +518,14 @@ struct CableDefaults {
 	int32_t velocity;
 	uint8_t bend;
 	CableDefaults(deluge::midi::Device& c, uint8_t ch, int32_t v, uint8_t b)
-	    : cable(c), channel(ch), velocity(c.settings().velocity_to_level), bend(channelBendRange(c.group(), ch)) {
+	    : cable(c), channel(ch), velocity(c.settings().velocity_to_level),
+	      bend(channelBendRange(c.expression_config(), ch)) {
 		cable.settings().velocity_to_level = v;
-		cable.group().expression(deluge::midi::Direction::In).set_channel_bend_range(ch, b);
+		cable.expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(ch, b);
 	}
 	~CableDefaults() {
 		cable.settings().velocity_to_level = velocity;
-		cable.group().expression(deluge::midi::Direction::In).set_channel_bend_range(channel, bend);
+		cable.expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(channel, bend);
 	}
 	CableDefaults(const CableDefaults&) = delete;
 	CableDefaults& operator=(const CableDefaults&) = delete;
@@ -558,7 +560,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.sectionMidiLearnPadPressed(true, 2);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 3, 64, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 3, 64, 127);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().a);
 		expect(legacy.channel_or_zone).to_equal(3);
@@ -589,7 +591,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.clipStatusMidiLearnPadPressed(true, fixture.clip); // `views/view.cpp`
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().b), 5, 70, 100);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 5, 70, 100);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().b);
 		view.clipStatusMidiLearnPadPressed(false, fixture.clip);
@@ -620,7 +622,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.noteRowMuteMidiLearnPadPressed(true, row); // `views/view.cpp`
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 7, 41, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 7, 41, 127);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.channel_or_zone).to_equal(7);
 		view.noteRowMuteMidiLearnPadPressed(false, row);
@@ -652,7 +654,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		view.drumMidiLearnPadPressed(true, drum, kit);
 		expect(view.drumPressedForMIDILearn).to_equal(drum);
 		expect(view.kitPressedForMIDILearn).to_equal(kit);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().b), 2, 36, 127);   // the drum arm
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 2, 36, 127);   // the drum arm
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.note_or_cc).to_equal(36);
 		view.drumMidiLearnPadPressed(false, drum, kit);
@@ -687,7 +689,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		view.startMIDILearn();
 		view.instrumentMidiLearnPadPressed(true, fixture.instrument); // `views/view.cpp`
 		expect(view.instrumentPressedForMIDILearn).to_equal(fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 9, 55, 127); // the instrument arm
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 9, 55, 127); // the instrument arm
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.channel_or_zone).to_equal(9);
 		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
@@ -759,7 +761,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		view.startMIDILearn();
 		(void)Buttons::buttonAction(legacy_button(ButtonId::Play), true);
 		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::PLAY_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 1, 60, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 1, 60, 127);
 		const Learned legacy = Learned::of(slot);
 		const uint8_t legacy_playback = playbackHandler.playbackState;
 		expect(legacy.channel_or_zone).to_equal(1);
@@ -804,7 +806,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		view.startMIDILearn();
 		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true); // `View::buttonAction`'s RECORD arm
 		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::RECORD_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().b), 4, 62, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 4, 62, 127);
 		const Learned legacy = Learned::of(slot);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
@@ -846,7 +848,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		view.startMIDILearn();
 		(void)Buttons::buttonAction(legacy_button(ButtonId::TapTempo), true);
 		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::TAP_TEMPO_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 6, 48, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 6, 48, 127);
 		const Learned legacy = Learned::of(slot);
 		expect(playbackHandler.metronomeOn).to_be_false();
 		(void)Buttons::buttonAction(legacy_button(ButtonId::TapTempo), false);
@@ -888,7 +890,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.sectionMidiLearnPadPressed(true, 1);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 3, 64, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 3, 64, 127);
 		view.sectionMidiLearnPadPressed(false, 1);
 		expect(slot.containsSomething()).to_be_true(); // learned, and the release did NOT wipe it
 		// Now hold it again with no note-on in between, and let go.
@@ -1171,7 +1173,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.sectionMidiLearnPadPressed(true, 0);
-		view.ccReceivedForMIDILearn(deluge::midi::group_of(cables().a), 2, 74, 100);
+		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().a), 2, 74, 100);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.channel_or_zone).to_equal(2 + IS_A_CC);
 		expect(legacy.note_or_cc).to_equal(74);
@@ -1200,7 +1202,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.sectionMidiLearnPadPressed(true, 4);
-		view.ccReceivedForMIDILearn(deluge::midi::group_of(cables().a), 2, 74, 0);
+		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().a), 2, 74, 0);
 		expect(slot.containsSomething()).to_be_false();
 		// …but `deleteMidiCommandOnRelease` was cleared anyway (`View::ccReceivedForMIDILearn` clears it above the
 		// `if`), which is legacy's own behaviour and worth pinning: a zero-valued CC cancels the delete.
@@ -1233,7 +1235,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		slot.clear();
 		view.startMIDILearn();
 		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.ccReceivedForMIDILearn(deluge::midi::group_of(cables().b), 8, 74, 100);
+		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 8, 74, 100);
 		const Learned legacy = Learned::of(slot);
 		// The channel, with no CC bias, and `noteOrCC` untouched -- which is what distinguishes
 		// this arm from the note-on fallback the previous example drives.
@@ -1292,7 +1294,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(currentUIMode).to_equal(UI_MODE_MIDI_LEARN);
 		view.sectionMidiLearnPadPressed(true, 5);
 		bool thru = false;
-		deluge::test::received::note(deluge::midi::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
+		deluge::test::received::note(deluge::test::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().a);
 		expect(legacy.channel_or_zone).to_equal(zone_of(cables().a, 3));
@@ -1335,7 +1337,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
 		view.sectionMidiLearnPadPressed(true, 6);
 		bool thru = false;
-		deluge::test::received::cc(deluge::midi::group_of(cables().a), 2, 74, 100, &thru);
+		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().a);
 		// The `IS_A_CC` bias is applied by `ccReceivedForMIDILearn` itself (`views/view.cpp`), not
@@ -1361,7 +1363,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 	it("the SCENE gets the message first, so a scene that claims it stops `midi_learn` seeing it", _ {
 		// The port of `PlaybackHandler::noteMessageReceived`'s first refusal:
-		// `getCurrentUI()->noteOnReceivedForMidiLearn(deluge::midi::group_of(...))` runs before `view.` and its `true` is what skips `view.`
+		// `getCurrentUI()->noteOnReceivedForMidiLearn(deluge::test::group_of(...))` runs before `view.` and its `true` is what skips `view.`
 		// entirely. In the chain that is `Router::run_chain`'s scene step running before its `midi_learn` step, and
 		// this example is the only thing in the file that would fail if those two were swapped -- every other one
 		// routes through a scene that declines, where the order is unobservable.
@@ -1500,7 +1502,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.clipStatusMidiLearnPadPressed(true, fixture.clip);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 4, 60, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 4, 60, 127);
 		view.clipStatusMidiLearnPadPressed(false, fixture.clip);
 		expect(held(*fixture.song, target)).to_equal(command(cables().a, 4, 60));
 		view.clipStatusMidiLearnPadPressed(true, fixture.clip);
@@ -1531,10 +1533,10 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.noteRowMuteMidiLearnPadPressed(true, row);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 6, 40, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 6, 40, 127);
 		view.noteRowMuteMidiLearnPadPressed(false, row);
 		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 7, 41, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 7, 41, 127);
 		view.drumMidiLearnPadPressed(false, drum, kit);
 		expect(held(*fixture.song, mute)).to_equal(command(cables().a, 6, 40));
 		expect(held(*fixture.song, input)).to_equal(command(cables().a, 7, 41));
@@ -1562,7 +1564,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), 9, 50, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 9, 50, 127);
 		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
 		expect(held(*fixture.song, target)).to_equal(command(cables().a, 9, 50));
 		expect(reset_legacy_learn()).to_be_true();
@@ -1583,7 +1585,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.ccReceivedForMIDILearn(deluge::midi::group_of(cables().b), 8, 74, 100);
+		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 8, 74, 100);
 		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
 		const deluge::project::MidiCommand legacy = held(*fixture.song, target);
 		expect(legacy.channel_or_zone).to_equal(8);
@@ -1765,7 +1767,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().b), 2, 36, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 2, 36, 127);
 		view.drumMidiLearnPadPressed(false, drum, kit);
 		expect(reset_legacy_learn()).to_be_true();
 
@@ -1785,16 +1787,16 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		const uint8_t main_before = zoneBendRange(cables().a.group(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
-		const uint8_t finger_before = zoneBendRange(cables().a.group(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
+		const uint8_t main_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
+		const uint8_t finger_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
 		actionLogger.deleteAllLogs();
 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::midi::group_of(cables().a), MIDI_CHANNEL_MPE_LOWER_ZONE, 60, 127);
+		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), MIDI_CHANNEL_MPE_LOWER_ZONE, 60, 127);
 		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
 		expect(reset_legacy_learn()).to_be_true();
 
@@ -1805,8 +1807,8 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRangeMPE"))
 		    .to_equal(std::string{"24"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
 		currentSong = saved;
 	});
 
@@ -1825,7 +1827,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(reset_legacy_learn()).to_be_true();
 		view.startMIDILearn();
 		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.ccReceivedForMIDILearn(deluge::midi::group_of(cables().b), 3, 74, 100);
+		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 3, 74, 100);
 		view.drumMidiLearnPadPressed(false, drum, kit);
 		expect(reset_legacy_learn()).to_be_true();
 
@@ -1871,7 +1873,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		deluge::midi::ExpressionInput& input = cables().a.group().expression(deluge::midi::Direction::In);
+		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
 		input.set_zone_bend_range(deluge::midi::Zone::Upper, deluge::midi::BendRangeKind::Member, 9);
@@ -1917,7 +1919,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		        : std::string{};
 		// Channel 0 + IS_A_CC names no channel or zone of the cable's. Plant a range in every place it could be
 		// mistaken for (channel 0's own range and both zones' finger ranges), so a misread would show.
-		deluge::midi::ExpressionInput& input = cables().a.group().expression(deluge::midi::Direction::In);
+		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_channel_bend_range(0, 9);
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
