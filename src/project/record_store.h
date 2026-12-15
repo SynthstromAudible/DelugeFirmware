@@ -1,0 +1,248 @@
+#pragma once
+
+/// @file
+/// @brief Owner records on versions: a record is a shared immutable payload (shared.h), written through one accessor
+///        that copies it only while something else holds it. Record<T> is one such record; RecordStore<Key, T> is a
+///        map of them by key, which tells the record's owner when each write ends.
+
+#include "project/containers.h"
+#include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
+#include "project/shared.h"
+
+#include <cstddef>
+#include <iterator>
+#include <utility>
+
+namespace deluge::project {
+
+/// @brief A write of one record, in progress. Read and write the payload through it; when it goes, the record's owner
+/// is told (RecordStore::on_written). A reference taken through it is the record's until the next write of that
+/// record, which may copy the payload: read the record again after it.
+template <class T>
+class RecordWriter {
+public:
+	/// @brief What runs when the write ends: the store's callback, with the record's key.
+	using Done = void (*)(const void* key, void* context) noexcept;
+
+	RecordWriter(T& payload, Done done, const void* key, void* context) noexcept
+	    : payload_{&payload}, done_{done}, key_{key}, context_{context} {}
+	RecordWriter(RecordWriter&& other) noexcept
+	    : payload_{other.payload_}, done_{std::exchange(other.done_, nullptr)}, key_{other.key_},
+	      context_{other.context_} {}
+	RecordWriter(const RecordWriter&) = delete;
+	RecordWriter& operator=(const RecordWriter&) = delete;
+	RecordWriter& operator=(RecordWriter&&) = delete;
+	~RecordWriter() {
+		if (done_ != nullptr) {
+			done_(key_, context_);
+		}
+	}
+
+	[[nodiscard]] T& operator*() const { return *payload_; }
+	[[nodiscard]] T* operator->() const { return payload_; }
+
+private:
+	T* payload_;
+	Done done_;
+	const void* key_;
+	void* context_;
+};
+
+/// @brief One owner record: a version of T, or none. A copy shares the version; a write copies it first while
+/// anything else holds it. Every write and restore is noted for the write audit (lane_write_scope.h), and a version
+/// swap is a guarded edit (edit_guard.h).
+template <class T>
+class Record {
+public:
+	Record() = default;
+	explicit Record(Shared<T> version) noexcept : version_{std::move(version)} {}
+
+	/// @return The payload, to read, or nullptr when the record holds none. Valid until the record's next write.
+	[[nodiscard]] const T* get() const { return version_.get(); }
+	/// @return The record's version, shared.
+	[[nodiscard]] Shared<T> version() const { return version_; }
+	/// @return Whether something else holds the record's version, so that a write copies it.
+	[[nodiscard]] bool held() const { return version_ && !version_.unique(); }
+
+	/// @brief The payload, to write: a default one when the record holds none, a copy while anything else holds it.
+	/// @throws The model's out-of-memory exception when the payload cannot be made; the record is then unchanged.
+	[[nodiscard]] RecordWriter<T> write() { return RecordWriter<T>{own(), nullptr, nullptr, nullptr}; }
+
+	/// @brief The record holds @p version (none when empty). The version let go of is freed here when nothing else
+	/// holds it.
+	void restore(Shared<T> version) {
+		{
+			const EditGuard guard{ModelEdit::NODES};
+			version_.swap(version);
+			version = Shared<T>{};
+		}
+		note_record_write();
+	}
+
+private:
+	template <class Key, class U>
+	friend class RecordStore;
+
+	[[nodiscard]] T& own() {
+		if (!version_ || !version_.unique()) {
+			Shared<T> fresh = version_ ? Shared<T>::make(*version_) : Shared<T>::make();
+			const EditGuard guard{ModelEdit::NODES};
+			version_.swap(fresh);
+		}
+		note_record_write();
+		return version_.mutate();
+	}
+
+	Shared<T> version_;
+};
+
+/// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a
+/// move tells no owner of its writes until on_written() names one.
+template <class Key, class T>
+class RecordStore {
+	using Map = model_map<Key, Record<T>>;
+
+public:
+	/// @brief What the owner runs when a write of its record ends, or the record is restored or erased.
+	using Written = void (*)(const Key& key, void* context);
+
+	RecordStore() = default;
+	RecordStore(const RecordStore& other) : records_{other.records_} {}
+	RecordStore& operator=(const RecordStore& other) {
+		if (this != &other) {
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			records_ = other.records_;
+		}
+		return *this;
+	}
+	RecordStore(RecordStore&& other) noexcept : records_{std::move(other.records_)} {}
+	RecordStore& operator=(RecordStore&& other) noexcept {
+		if (this != &other) {
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			records_ = std::move(other.records_);
+		}
+		return *this;
+	}
+	~RecordStore() = default;
+
+	/// @return @p key's record, to read, or nullptr. Valid until that record's next write.
+	[[nodiscard]] const T* find(const Key& key) const {
+		const auto it = records_.find(key);
+		return it == records_.end() ? nullptr : it->second.get();
+	}
+	/// @return Whether @p key has a record.
+	[[nodiscard]] bool contains(const Key& key) const { return find(key) != nullptr; }
+	/// @return @p key's version, shared, or none.
+	[[nodiscard]] Shared<T> version(const Key& key) const {
+		const auto it = records_.find(key);
+		return it == records_.end() ? Shared<T>{} : it->second.version();
+	}
+	/// @return Whether something besides the store holds @p key's version: a write would copy it first.
+	[[nodiscard]] bool held(const Key& key) const {
+		const auto it = records_.find(key);
+		return it != records_.end() && it->second.held();
+	}
+	/// @return How many records the store holds.
+	[[nodiscard]] std::size_t size() const { return records_.size(); }
+
+	/// @brief @p key's record, to write: made empty when absent, copied while anything else holds it.
+	/// @throws The model's out-of-memory exception when the record cannot be made; the store is then unchanged.
+	[[nodiscard]] RecordWriter<T> write(const Key& key) {
+		auto it = records_.find(key);
+		const bool made = it == records_.end();
+		if (made) {
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			it = records_.try_emplace(key).first;
+		}
+		try {
+			T& payload = it->second.own();
+			return RecordWriter<T>{payload, written_ != nullptr ? &RecordStore::done : nullptr, &it->first, this};
+		} catch (...) {
+			if (made) {
+				const EditGuard guard{ModelEdit::PARAM_STORE};
+				records_.erase(it);
+			}
+			throw;
+		}
+	}
+
+	/// @brief @p key's record holds @p version; an empty version erases the record.
+	void restore(const Key& key, Shared<T> version) {
+		if (!version) {
+			erase(key);
+			return;
+		}
+		auto it = records_.find(key);
+		if (it == records_.end()) {
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			it = records_.try_emplace(key).first;
+		}
+		it->second.restore(std::move(version));
+		tell(it->first);
+	}
+
+	/// @brief Drop @p key's record; its version is freed when nothing else holds it.
+	void erase(const Key& key) {
+		const auto it = records_.find(key);
+		if (it == records_.end()) {
+			return;
+		}
+		const Key erased = it->first;
+		{
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			records_.erase(it);
+		}
+		note_record_write();
+		tell(erased);
+	}
+
+	/// @brief The owner's callback for each write, restore and erase, with @p context. Null tells no one.
+	void on_written(Written written, void* context) noexcept {
+		written_ = written;
+		context_ = context;
+	}
+
+	/// @brief Reads the records in key order as (key, payload) pairs.
+	class Iterator {
+	public:
+		using iterator_category = std::forward_iterator_tag;
+		using value_type = std::pair<const Key&, const T&>;
+		using difference_type = std::ptrdiff_t;
+
+		Iterator() = default;
+		explicit Iterator(Map::const_iterator it) : it_{it} {}
+		[[nodiscard]] value_type operator*() const { return {it_->first, *it_->second.get()}; }
+		Iterator& operator++() {
+			++it_;
+			return *this;
+		}
+		Iterator operator++(int) {
+			Iterator was = *this;
+			++it_;
+			return was;
+		}
+		[[nodiscard]] bool operator==(const Iterator&) const = default;
+
+	private:
+		Map::const_iterator it_;
+	};
+	[[nodiscard]] Iterator begin() const { return Iterator{records_.begin()}; }
+	[[nodiscard]] Iterator end() const { return Iterator{records_.end()}; }
+
+private:
+	static void done(const void* key, void* store) noexcept {
+		static_cast<RecordStore*>(store)->tell(*static_cast<const Key*>(key));
+	}
+	void tell(const Key& key) const {
+		if (written_ != nullptr) {
+			written_(key, context_);
+		}
+	}
+
+	Map records_;
+	Written written_{nullptr};
+	void* context_{nullptr};
+};
+
+} // namespace deluge::project

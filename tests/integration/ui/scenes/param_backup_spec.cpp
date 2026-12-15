@@ -131,7 +131,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		AudioOutput* made = f.song->createNewAudioOutput(old);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
-			expect(made->docOutput_).not_().to_be_null();
+			expect(made->doc()).not_().to_be_null();
 			expect(made->id().has_value()).to_be_true();
 			expect(made->clipless_params()).not_().to_be_null();
 		}

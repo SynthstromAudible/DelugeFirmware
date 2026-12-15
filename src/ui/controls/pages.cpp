@@ -221,7 +221,7 @@ Page midi_page(const project::Song& song, const MidiFocus& focus, uint8_t mode, 
 /// The chain @p focus names: the song's, or a kit's or audio track's (nullptr when it does not resolve).
 const project::FxChain* focused_chain(const project::Song& song, const KnobFocus& focus) {
 	if (std::holds_alternative<SongFocus>(focus.owner)) {
-		return &song.master_effects;
+		return song.master_effects.get();
 	}
 	return song.resolveChain(std::get<ChainFocus>(focus.owner).chain);
 }

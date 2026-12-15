@@ -83,7 +83,10 @@ Loaded open(const std::vector<std::string>& clips) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.find(*output.id())->track_link = on;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		song.project.output_structure.write(*output.id())->track_link = on;
+	}
 }
 
 void end_step() {

@@ -161,7 +161,7 @@ describe knob_records("the knob records, by Edit", ${
 			return;
 		}
 		f.song->addOutput(held);
-		expect(held->docOutput_).not_().to_be_null();
+		expect(held->doc()).not_().to_be_null();
 		expect(held->id().has_value()).to_be_true();
 		expect(deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*held->id()}, 4)).to_be_true();
 		expect(held->modKnobMode).to_equal(uint8_t{4});
@@ -217,10 +217,10 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIInstrument* midi = song != nullptr ? midi_of(*song) : nullptr;
 		expect(midi).not_().to_be_null();
 		if (midi != nullptr) {
-			expect(midi->docOutput_).not_().to_be_null();
+			expect(midi->doc()).not_().to_be_null();
 		}
-		if (midi != nullptr && midi->docOutput_ != nullptr) {
-			const std::vector<ModKnobCc>& ccs = midi->docOutput_->mod_knob_ccs;
+		if (midi != nullptr && midi->doc() != nullptr) {
+			const std::vector<ModKnobCc>& ccs = midi->doc()->mod_knob_ccs;
 			to_be_at_least(expect(ccs.size()), size_t{4});
 			if (ccs.size() >= 4) {
 				expect(ccs[0]).to_equal(ModKnobCc{});
@@ -239,11 +239,11 @@ describe knob_records("the knob records, by Edit", ${
 		const ModKnobCc y_axis{.kind = ModKnobCc::Kind::NUMBER, .number = CC_NUMBER_Y_AXIS};
 		expect(midi).not_().to_be_null();
 		if (midi != nullptr) {
-			expect(midi->docOutput_).not_().to_be_null();
-			if (midi->docOutput_ != nullptr) {
-				expect(midi->docOutput_->mod_knob_ccs.empty()).to_be_false();
-				if (!midi->docOutput_->mod_knob_ccs.empty()) {
-					expect(midi->docOutput_->mod_knob_ccs[0]).to_equal(y_axis);
+			expect(midi->doc()).not_().to_be_null();
+			if (midi->doc() != nullptr) {
+				expect(midi->doc()->mod_knob_ccs.empty()).to_be_false();
+				if (!midi->doc()->mod_knob_ccs.empty()) {
+					expect(midi->doc()->mod_knob_ccs[0]).to_equal(y_axis);
 				}
 			}
 		}
@@ -282,17 +282,17 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIInstrument* midi = song != nullptr ? midi_of(*song) : nullptr;
 		expect(midi).not_().to_be_null();
 		if (midi != nullptr) {
-			expect(midi->docOutput_).not_().to_be_null();
-			if (midi->docOutput_ != nullptr) {
+			expect(midi->doc()).not_().to_be_null();
+			if (midi->doc() != nullptr) {
 				expect(midi->editedByUser).to_be_false();
 			}
 		}
-		if (midi != nullptr && midi->docOutput_ != nullptr) {
+		if (midi != nullptr && midi->doc() != nullptr) {
 			currentSong = song;
-			expect(midi->docOutput_->mod_knob_ccs.empty()).to_be_true();
+			expect(midi->doc()->mod_knob_ccs.empty()).to_be_true();
 			deluge::edits::trackSettingFor(*midi, "collapseMpe", deluge::serialization::Value::makeNumber(0));
 			expect(midi->editedByUser).to_be_true();
-			expect(midi->docOutput_->mod_knob_ccs.size()).to_equal(midi->modKnobCCAssignments.size());
+			expect(midi->doc()->mod_knob_ccs.size()).to_equal(midi->modKnobCCAssignments.size());
 		}
 		currentSong = before;
 	});
@@ -310,9 +310,9 @@ describe knob_records("the knob records, by Edit", ${
 			actionLogger.deleteAllLogs();
 			const ModKnobCc twenty{.kind = ModKnobCc::Kind::NUMBER, .number = 20};
 			expect(deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 5, twenty)).to_be_true();
-			expect(midi->docOutput_->mod_knob_ccs.size()).to_be_greater_than(size_t{5});
-			if (midi->docOutput_->mod_knob_ccs.size() > size_t{5}) {
-				expect(midi->docOutput_->mod_knob_ccs[5]).to_equal(twenty);
+			expect(midi->doc()->mod_knob_ccs.size()).to_be_greater_than(size_t{5});
+			if (midi->doc()->mod_knob_ccs.size() > size_t{5}) {
+				expect(midi->doc()->mod_knob_ccs[5]).to_equal(twenty);
 			}
 			expect(static_cast<int32_t>(midi->modKnobCCAssignments[5])).to_equal(20);
 			expect(midi->editedByUser).to_be_true();
@@ -328,13 +328,13 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIInstrument* midi = song != nullptr ? midi_of(*song) : nullptr;
 		expect(midi).not_().to_be_null();
 		if (midi != nullptr) {
-			expect(midi->docOutput_).not_().to_be_null();
+			expect(midi->doc()).not_().to_be_null();
 		}
-		if (midi != nullptr && midi->docOutput_ != nullptr) {
+		if (midi != nullptr && midi->doc() != nullptr) {
 			currentSong = song;
 			const int32_t next = midi->changeControlNumberForModKnob(1, 0, 0);
 			expect(next).not_().to_equal(74);
-			expect(midi->docOutput_->mod_knob_ccs[0])
+			expect(midi->doc()->mod_knob_ccs[0])
 			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(next)});
 		}
 		currentSong = before;
@@ -353,12 +353,12 @@ describe knob_records("the knob records, by Edit", ${
 			if (made != nullptr) {
 				made->copyModKnobCCsFrom(*old);
 				song->addOutput(made);
-				expect(made->docOutput_).not_().to_be_null();
-				if (made->docOutput_ != nullptr) {
-					expect(made->docOutput_->mod_knob_ccs.size()).to_be_greater_than(size_t{1});
+				expect(made->doc()).not_().to_be_null();
+				if (made->doc() != nullptr) {
+					expect(made->doc()->mod_knob_ccs.size()).to_be_greater_than(size_t{1});
 				}
-				if (made->docOutput_ != nullptr && made->docOutput_->mod_knob_ccs.size() > 1) {
-					expect(made->docOutput_->mod_knob_ccs[1])
+				if (made->doc() != nullptr && made->doc()->mod_knob_ccs.size() > 1) {
+					expect(made->doc()->mod_knob_ccs[1])
 					    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 12});
 				}
 			}
@@ -450,7 +450,10 @@ describe knob_records("the knob records, by Edit", ${
 		}
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		}
 		const auto keyOf = [](InstrumentClip* clip) {
 			return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clip->id())};
 		};
@@ -483,7 +486,7 @@ describe knob_records("the knob records, by Edit", ${
 				expect(automated(clip, *moved)).to_be_true();
 				expect(automated(clip, 74)).to_be_false();
 			}
-			expect(midi->docOutput_->mod_knob_ccs[0])
+			expect(midi->doc()->mod_knob_ccs[0])
 			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(*moved)});
 			expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(*moved);
 		}

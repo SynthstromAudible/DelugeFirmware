@@ -111,6 +111,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "project/lane_write_scope.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
@@ -409,9 +410,12 @@ Sample* make_sample() {
 MultisampleRange* install_sample_source(spec::SongFixture& song, Sample* sample) {
 	auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 	SourceResources& source = sound->sourceResources[0];
-	deluge::test::set(*sound->state_, "osc1/type", "sample");
-	deluge::test::set(*sound->state_, "osc1/loopMode", "1"); // ONCE
-	deluge::test::set(*sound->state_, "osc1/reversed", "0");
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		deluge::test::set(sound->writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+		deluge::test::set(sound->writeRecord().state(), "osc1/reversed", "0");
+	}
 	sound->deriveConfig();
 	auto* range = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 	if (sample != nullptr) {
@@ -423,7 +427,10 @@ MultisampleRange* install_sample_source(spec::SongFixture& song, Sample* sample)
 		range->sampleHolder.loopLocked = false;
 	}
 	// Set field by field: record it as a load does, so the record the scenes read is the source's truth.
-	deluge::bridge::recordLoadedSound(*sound, *song.song);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::recordLoadedSound(*sound, *song.song);
+	}
 	return range;
 }
 

@@ -18,6 +18,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
+#include "project/lane_write_scope.h"
 
 #include "io/midi/mapping_index_stale.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -122,15 +123,17 @@ bool DrumHibernation::holds(project::KitRowId id) const {
 }
 
 void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a drum the history lets go
 	Drum* drum = take(id);
 	if (drum == nullptr) {
 		return;
 	}
 	deluge::bridge::drop_held_params(drum);
 	bridge::release_owner_lanes(song, project::OwnerId::drum(std::to_underlying(id)));
-	if (drum->docDrum_ != nullptr) {
+	if (drum->doc() != nullptr) {
 		song.removeDocDrum(drum);
-		drum->docDrum_ = nullptr;
+		drum->unbindModel();
 	}
 	destroy_drum(drum);
 }
@@ -183,23 +186,25 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		return nullptr;
 	}
 	project::Topology& topology = song.project.topology;
-	auto at = std::ranges::find(topology.tracks, project::TrackId{*id}, &project::Track::id);
-	if (at == topology.tracks.end() || !at->device.kit || kit.rows_song_ != &song) {
+	const project::TrackId track{*id};
+	const project::Track* at = topology.track(track);
+	if (at == nullptr || !at->device.kit || kit.rows_song_ != &song) {
 		// The render reads a kit's rows through its track's record (Kit::rows_view): a track inserted, or a record
 		// seeded, while it reads would move them under it
 		AudioExcludedSection section;
-		if (at == topology.tracks.end()) {
-			at = topology.tracks.insert(topology.tracks.end(),
-			                            project::Track{.id = project::TrackId{*id},
-			                                           .device = project::Device{.kind = project::DeviceKind::KIT}});
+		if (at == nullptr) {
+			(void)topology.add_track(
+			    project::Track{.id = track, .device = project::Device{.kind = project::DeviceKind::KIT}});
 		}
-		if (!at->device.kit) {
+		if (!topology.track(track)->device.kit) {
 			// The first time the records see the kit on its track, its rows are the ones it held itself
-			at->device.kit = kit.own_rows();
+			topology.write_track(track).value()->device.kit = kit.own_rows();
 		}
 		kit.rows_song_ = &song;
 	}
-	return &*at->device.kit;
+	// The track is held by no store and no version of it is held (the render reads the rows in place): the write
+	// leaves them where they are
+	return &*topology.write_track(track).value()->device.kit;
 }
 
 void release_kit_rows(::Song& song, ::Kit& kit) {
@@ -220,14 +225,14 @@ void kit_rows_reordered(const ::Song& song) {
 }
 
 void forget_kit_rows(::Song& song, project::TrackId track) {
-	project::Topology& topology = song.project.topology;
-	const auto at = std::ranges::find(topology.tracks, track, &project::Track::id);
-	if (at != topology.tracks.end()) {
-		at->device.kit.reset();
+	if (std::optional<project::RecordWriter<project::Track>> at = song.project.topology.write_track(track)) {
+		(*at)->device.kit.reset();
 	}
 }
 
 void reconcile_kit(::Song& song, ::Kit& kit) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow what the kit holds
 	const project::Kit* record = kit_record(song, kit);
 	if (record == nullptr) {
 		return;

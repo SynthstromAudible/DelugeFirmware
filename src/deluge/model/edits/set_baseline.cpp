@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/set_baseline.h"
+#include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
 #include "model/edits/cable_model.h"
@@ -139,14 +140,16 @@ bool SetBaseline::may_refuse() const noexcept {
 }
 
 void SetBaseline::end_baselines(const project::Baselines& from, project::Baselines& into) const {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a copy of the baselines being built for a check
 	if (!is_route(at_)) {
 		return;
 	}
-	const auto [table, added] = into.by_owner.try_emplace(at_.owner);
-	if (const auto found = from.by_owner.find(at_.owner); added && found != from.by_owner.end()) {
-		table->second = found->second;
+	if (!into.by_owner.contains(at_.owner) && from.by_owner.contains(at_.owner)) {
+		into.by_owner.restore(at_.owner, from.by_owner.version(at_.owner)); // shared until the write below
 	}
-	project::RouteBaseline& route = table->second.routes[at_.id];
+	const project::RecordWriter<project::DocBaselines> table = into.by_owner.write(at_.owner);
+	project::RouteBaseline& route = table->routes[at_.id];
 	route.amount = value_;
 	route.polarity = polarity_.value_or(route.polarity);
 }

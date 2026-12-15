@@ -17,6 +17,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -48,7 +49,10 @@ namespace {
 void kit_with_snare() {
 	auto* const kit = static_cast<Kit*>(currentSong->getOutputFromIndex(1));
 	auto* const clip = static_cast<InstrumentClip*>(kit->getActiveClip());
-	kit->drum_at(0)->setName("SNAR");
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		kit->drum_at(0)->setName("SNAR");
+	}
 	spec::SongFixture fixture{.song = currentSong, .clip = clip, .instrument = kit};
 	(void)spec::add_drum<SoundDrum>(fixture);
 	deluge::model::clip_writes::adopt_all(*currentSong);

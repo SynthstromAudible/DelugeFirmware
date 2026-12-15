@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/baseline_codec.h"
+#include "project/lane_write_scope.h"
 
 #include "base/panic.h"
 #include "definitions.h"
@@ -285,7 +286,7 @@ void install(::Song& song, LayeredRead& read, const void* key, std::optional<pro
 	if (found == read.by_holder.end()) {
 		return;
 	}
-	song.project.baselines.by_owner[*owner] = std::move(found->second);
+	*song.project.baselines.by_owner.write(*owner) = std::move(found->second);
 	read.by_holder.erase(found);
 }
 
@@ -321,19 +322,19 @@ void writeBaselines(Serializer& out, const ::Song& song, std::optional<project::
 	if (!out.writesLayers() || !owner) {
 		return;
 	}
-	const auto found = song.project.baselines.by_owner.find(*owner);
-	if (found == song.project.baselines.by_owner.end()) {
+	const project::DocBaselines* table = song.project.baselines.of(*owner);
+	if (table == nullptr) {
 		return;
 	}
 	switch (holder) {
 	case BaselineHolder::SOUND:
-		writeSoundBaselines(out, found->second);
+		writeSoundBaselines(out, *table);
 		break;
 	case BaselineHolder::GLOBAL:
-		writeGlobalBaselines(out, found->second);
+		writeGlobalBaselines(out, *table);
 		break;
 	case BaselineHolder::MIDI:
-		writeMidiBaselines(out, found->second);
+		writeMidiBaselines(out, *table);
 		break;
 	}
 }
@@ -353,6 +354,7 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 }
 
 project::model_map<project::OwnerId, project::NamedBaselines> installBaselines(::Song& song, LayeredRead& read) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read
 	NamedByOwner named;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		installOutput(song, read, *output, named);

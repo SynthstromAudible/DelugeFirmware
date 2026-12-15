@@ -22,9 +22,34 @@
 
 namespace deluge::project {
 
+namespace {
+
+/// @brief Where the track @p id sits in @p tracks, or their end.
+template <typename Tracks>
+auto find_track(Tracks& tracks, TrackId id) {
+	return std::ranges::find_if(tracks, [id](const Record<Track>& track) { return track.get()->id == id; });
+}
+
+} // namespace
+
 const Track* Topology::track(TrackId id) const {
-	const auto found = std::ranges::find(tracks, id, &Track::id);
-	return found == tracks.end() ? nullptr : &*found;
+	const auto found = find_track(tracks_, id);
+	return found == tracks_.end() ? nullptr : found->get();
+}
+
+Shared<Track> Topology::track_version(TrackId id) const {
+	const auto found = find_track(tracks_, id);
+	return found == tracks_.end() ? Shared<Track>{} : found->version();
+}
+
+std::optional<RecordWriter<Track>> Topology::write_track(TrackId id) {
+	const auto found = find_track(tracks_, id);
+	return found == tracks_.end() ? std::nullopt : std::optional<RecordWriter<Track>>{found->write()};
+}
+
+RecordWriter<Track> Topology::add_track(Track track) {
+	Record<Track>& added = tracks_.emplace_back(Shared<Track>::make(std::move(track)));
+	return added.write();
 }
 
 std::optional<TrackId> Topology::track_of(ClipId clip) const {
@@ -52,7 +77,7 @@ void Topology::note_clip_id(ClipId id) {
 }
 
 void Topology::assign_lists(Topology&& other) {
-	for (const Track& track : other.tracks) {
+	for (const Track& track : other.tracks()) {
 		for (const Instance& instance : track.instances) {
 			next_instance_ = std::max(next_instance_, std::to_underlying(instance.id) + 1);
 		}
@@ -63,14 +88,14 @@ void Topology::assign_lists(Topology&& other) {
 		note_clip_id(id);
 	}
 	next_clip_ = std::max(next_clip_, other.next_clip_);
-	tracks = std::move(other.tracks);
+	tracks_ = std::move(other.tracks_);
 	session_clips = std::move(other.session_clips);
 	arrangement_only_clips = std::move(other.arrangement_only_clips);
 	clips = std::move(other.clips);
 }
 
 bool Topology::operator==(const Topology& other) const {
-	return tracks == other.tracks && session_clips == other.session_clips
+	return std::ranges::equal(tracks(), other.tracks()) && session_clips == other.session_clips
 	       && arrangement_only_clips == other.arrangement_only_clips && clips == other.clips;
 }
 

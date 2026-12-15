@@ -285,7 +285,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		    .to_equal(cable, "the sound's knob 1 0");
 		// The model's
 		const std::vector<deluge::project::ControllerMapping>* controls =
-		    song->project.resolveControls({ControlsAddress::Kind::OUTPUT, *synth->id()});
+		    song->project.controls({ControlsAddress::Kind::OUTPUT, *synth->id()});
 		expect(controls).not_().to_be_null("the synth's controls");
 		if (controls != nullptr) {
 			const auto at = [&](uint8_t button, uint8_t knob) {

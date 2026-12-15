@@ -80,17 +80,17 @@ AudioOutput::~AudioOutput() {
 	releaseMonitoringClaim();
 	// An audio track destroyed in a song drops its record here, while its channel is alive: ~Output runs after the
 	// channel is destroyed, and a record's removal hands the owner back what the record held.
-	if (currentSong != nullptr && docOutput_ != nullptr) {
+	if (currentSong != nullptr && doc() != nullptr) {
 		currentSong->removeDocOutput(this);
-		docOutput_ = nullptr;
+		unbindModel();
 	}
 	deluge::model::endStutterIfStuttering(channel_.core());
 }
 
 void AudioOutput::setMode(AudioOutputMode newMode) {
 	mode = newMode;
-	if (docOutput_ != nullptr) {
-		docOutput_->audio_mode = static_cast<uint8_t>(util::to_underlying(newMode));
+	if (doc() != nullptr) {
+		writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(newMode));
 	}
 	updateMonitoringClaim();
 }
@@ -120,61 +120,68 @@ int32_t outputRecordingIndexForSave(Song* song, Output* source) {
 
 void AudioOutput::setInputChannel(AudioInputChannel channel) {
 	inputChannel = channel;
-	if (docOutput_ != nullptr) {
+	if (doc() != nullptr) {
 		if (const auto recorded = recordedChannel(channel)) {
-			docOutput_->input_channel = *recorded;
+			writeDoc()->input_channel = *recorded;
 		}
 	}
 }
 
 void AudioOutput::recordRecordingFrom() {
-	if (docOutput_ != nullptr) {
-		docOutput_->recording_from_output_id =
+	if (doc() != nullptr) {
+		writeDoc()->recording_from_output_id =
 		    outputRecordingFrom != nullptr ? outputRecordingFrom->id() : std::nullopt;
 	}
 }
 
 void AudioOutput::seedDocOutputIdentity() {
 	Output::seedDocOutputIdentity();
-	if (docOutput_ != nullptr) {
-		docOutput_->audio_mode = static_cast<uint8_t>(util::to_underlying(mode));
+	if (doc() != nullptr) {
+		writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(mode));
 		if (const auto recorded = recordedChannel(inputChannel)) {
-			docOutput_->input_channel = *recorded;
+			writeDoc()->input_channel = *recorded;
 		}
 		recordRecordingFrom();
 	}
 }
 
 void AudioOutput::cloneFrom(AudioOutput* other) {
-	channel_.cloneFrom(other->channel_);
-	setInputChannel(other->inputChannel);
+	bool originalBecomesPlayer = false;
+	{
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a clone being built
+		channel_.cloneFrom(other->channel_);
+		setInputChannel(other->inputChannel);
 
-	auto modeInt = util::to_underlying(other->mode);
+		auto modeInt = util::to_underlying(other->mode);
 
-	mode = static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
-	outputRecordingFrom = nullptr;
-	// old style cloning overdubs
-	if (mode == AudioOutputMode::looper || mode == AudioOutputMode::sampler) {
-		// if the original track hasn't been recorded into then we'll just be a player. Avoids doubling monitoring
-		if (other->isEmpty()) {
-			mode = AudioOutputMode::player;
-		}
-		else {
-			// otherwise we'll become the new sampler/looper and the og will become a player; the clone takes the
-			// monitoring over below
-			other->mode = AudioOutputMode::player;
-			if (other->docOutput_ != nullptr) {
-				other->docOutput_->audio_mode = static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
+		mode = static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
+		outputRecordingFrom = nullptr;
+		// old style cloning overdubs
+		if (mode == AudioOutputMode::looper || mode == AudioOutputMode::sampler) {
+			// if the original track hasn't been recorded into then we'll just be a player. Avoids doubling monitoring
+			if (other->isEmpty()) {
+				mode = AudioOutputMode::player;
+			}
+			else {
+				// otherwise we'll become the new sampler/looper and the og will become a player; the clone takes the
+				// monitoring over below
+				other->mode = AudioOutputMode::player;
+				originalBecomesPlayer = true;
 			}
 		}
-	}
-	setMode(mode);
+		setMode(mode);
 
-	if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
-		outputRecordingFrom = other->outputRecordingFrom;
-		recordRecordingFrom();
-		// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
-		updateMonitoringClaim();
+		if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
+			outputRecordingFrom = other->outputRecordingFrom;
+			recordRecordingFrom();
+			// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
+			updateMonitoringClaim();
+		}
+	}
+	if (originalBecomesPlayer && other->doc() != nullptr) {
+		// The original's record, which a history may hold: no step records the change, and the history stays
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+		other->writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
 	}
 }
 
@@ -425,14 +432,14 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 
 	// Read the DOM identity record's name when bound (rebuilt at save); fall back to the native field when
 	// unbound.
-	writer.writeAttribute("name", docOutput_ != nullptr ? docOutput_->name.c_str() : name.c_str());
+	writer.writeAttribute("name", doc() != nullptr ? doc()->name.c_str() : name.c_str());
 
 	// The input is the record's when the track has one: the source track by id, saved by its place in the song.
-	if (docOutput_ != nullptr) {
-		writer.writeAttribute("mode", deluge::project::kAudioModeWords[docOutput_->audio_mode].data());
-		writer.writeAttribute("inputChannel", deluge::project::kInputChannelWords[docOutput_->input_channel].data());
+	if (doc() != nullptr) {
+		writer.writeAttribute("mode", deluge::project::kAudioModeWords[doc()->audio_mode].data());
+		writer.writeAttribute("inputChannel", deluge::project::kInputChannelWords[doc()->input_channel].data());
 		Output* source =
-		    docOutput_->recording_from_output_id ? song->outputForId(*docOutput_->recording_from_output_id) : nullptr;
+		    doc()->recording_from_output_id ? song->outputForId(*doc()->recording_from_output_id) : nullptr;
 		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, source));
 	}
 	else {

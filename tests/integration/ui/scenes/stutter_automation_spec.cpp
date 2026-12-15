@@ -15,6 +15,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
@@ -58,10 +59,13 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		currentSong = f.song;
 		f.song->setCurrentClip(f.clip);
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::model::changeEffects(*sound.effectsOwner(), [](deluge::effects::EffectStates& e) {
-			e.stutter.use_song_stutter = false;
-			e.stutter.quantized = true;
-		});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*sound.effectsOwner(), [](deluge::effects::EffectStates& e) {
+				e.stutter.use_song_stutter = false;
+				e.stutter.quantized = true;
+			});
+		}
 		UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
 		const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20); // snaps to 32nds: knob position 8
 		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);

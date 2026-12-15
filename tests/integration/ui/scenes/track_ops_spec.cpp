@@ -1,6 +1,7 @@
 /// @file
 /// @brief The host's `TrackEdits` on the eight-clip song, and `services::TrackOps`' buttons over a recording port.
 
+#include "project/lane_write_scope.h"
 #include "support/session_rig.h"
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -129,13 +130,22 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		Output* const output = currentSong->live.clips.session_clips[0]->output;
 		const uint32_t id = output->id().value_or(0);
-		output->setColour(191);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			output->setColour(191);
+		}
 		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, true);
 		expect(static_cast<int>(output->colour)).to_equal(192);
-		output->setColour(-1);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			output->setColour(-1);
+		}
 		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, true);
 		expect(static_cast<int>(output->colour)).to_equal(1);
-		output->setColour(10);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			output->setColour(10);
+		}
 		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, false);
 		expect(static_cast<int>(output->colour)).to_equal(32);
 	});

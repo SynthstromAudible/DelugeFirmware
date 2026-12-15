@@ -68,7 +68,7 @@ Error SetKitLaneSetting::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	for (::Drum* drum : kit->drums()) {
-		if (!drum->id() || drum->docDrum_ == nullptr) {
+		if (!drum->id() || drum->doc() == nullptr) {
 			continue;
 		}
 		const project::SettingAddress address{project::SettingGroupId::LANE_ARP,

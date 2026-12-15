@@ -19,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
@@ -182,7 +183,10 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		// The clip's own range, changed while it plays
 		deluge::edits::bendRangeFor(*synth, clip, nullptr, BEND_RANGE_MAIN, 12);
 		// Its last clip gone: its set goes back to the track, as a clip's deletion puts it
-		deluge::bridge::hold_params(*synth, nullptr, &clip->paramManager, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(*synth, nullptr, &clip->paramManager, true);
+		}
 		expect(recorded(*song, track_of(*song, *synth), "bendRange")).to_equal(std::string{"12"});
 		expect(clipless_range(*song, *synth, BEND_RANGE_MAIN)).to_equal(12);
 		const std::string text = saved(*song);
@@ -229,7 +233,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		currentSong = f.song;
 		deluge::edits::bendRangeFor(*f.instrument, nullptr, nullptr, BEND_RANGE_MAIN, 5);
-		expect(f.instrument->docOutput_->bend_range).to_equal(std::optional<int32_t>{});
+		expect(f.instrument->doc()->bend_range).to_equal(std::optional<int32_t>{});
 		currentSong = nullptr;
 	});
 

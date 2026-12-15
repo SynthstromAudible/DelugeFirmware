@@ -3,6 +3,7 @@
 /// @brief The songs the session's differential rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
+#include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
 #include "model/clip/audio_clip.h"
@@ -106,6 +107,8 @@ inline AudioClip* add_audio_clip(Song* song, uint8_t section) {
 ///        each track its hue, as a saved song's are; the rows layout scrolled to show the boot song's one clip on the
 ///        top row, or all eight; the grid scrolled home.
 inline void build_song(deluge::ui::scenes::spec::SongFixture& f, SongKind kind) {
+	const deluge::project::LaneWriteScope seed1{
+	    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 	namespace spec = deluge::ui::scenes::spec;
 	f = spec::make_synth_song();
 	Song* song = f.song;

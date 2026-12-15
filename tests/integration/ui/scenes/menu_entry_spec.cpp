@@ -31,6 +31,7 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
+#include "project/lane_write_scope.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
@@ -274,14 +275,20 @@ Sample* make_marker_sample() {
 /// @brief Give @p sound's source 0 one range holding @p sample, recorded as a load records it.
 void give_drum_a_sample(deluge::ui::scenes::spec::SongFixture& f, Sound& sound, Sample* sample) {
 	SourceResources& source = sound.sourceResources[0];
-	deluge::test::set(*sound.state_, "osc1/type", "sample");
-	deluge::test::set(*sound.state_, "osc1/loopMode", "1"); // ONCE
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::test::set(sound.writeRecord().state(), "osc1/type", "sample");
+		deluge::test::set(sound.writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+	}
 	sound.deriveConfig();
 	auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(0));
 	range->sampleHolder.audioFile = sample;
 	range->sampleHolder.startPos = 0;
 	range->sampleHolder.endPos = sample->lengthInSamples;
-	deluge::bridge::recordLoadedSound(sound, *f.song);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::recordLoadedSound(sound, *f.song);
+	}
 }
 
 /// @brief A kit clip with affect-entire on, one sound drum selected, and the latch set by a clip-view edit pad pressed
@@ -498,7 +505,10 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		params.setupWithPatching();
 		Sound::initParams(&params);
 		drum->setupAsSample(&params);
-		deluge::bridge::hold_params(drum, f.clip, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(drum, f.clip, &params, true);
+		}
 		kit->addDrum(drum);
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		root_input::open();

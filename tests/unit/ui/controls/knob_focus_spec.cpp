@@ -12,9 +12,9 @@ namespace {
 /// A song with outputs 2 (a synth or kit), 4 (a kit) and 6 in modes 3, 5 and 9 (past the last button).
 project::Song song_with_modes() {
 	project::Song song{};
-	song.output_structure.getOrCreate(2).mod_knob_mode = 3;
-	song.output_structure.getOrCreate(4).mod_knob_mode = 5;
-	song.output_structure.getOrCreate(6).mod_knob_mode = 9;
+	(*song.output_structure.write(2)).mod_knob_mode = 3;
+	(*song.output_structure.write(4)).mod_knob_mode = 5;
+	(*song.output_structure.write(6)).mod_knob_mode = 9;
 	song.mod_knob_mode = 1;
 	return song;
 }

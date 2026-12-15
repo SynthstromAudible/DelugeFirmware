@@ -80,11 +80,10 @@ bool rebuild(::Song& song, Kit& kit, Drum* old) {
 		set_row_drum(song, kit, ref, nullptr); // its params backed up under the drum's id
 	}
 	// What its arp generated as it played reaches its record, as a removal takes it
-	project::DocDrum& live = *song.project.drum_structure.find(id);
-	if (live.arp) {
-		live.arp->generated = bridge::generatedOf(old->arpSettings);
+	if (song.project.drum_structure.find(id)->arp) {
+		song.project.drum_structure.write(id)->arp->generated = bridge::generatedOf(old->arpSettings);
 	}
-	const project::DocDrum record = live;
+	const project::DocDrum record = *song.project.drum_structure.find(id);
 	const auto mappings = song.project.mappings;
 	if (old->type == DrumType::SOUND) {
 		kit.renderingDrums.remove(static_cast<SoundDrum*>(old));
@@ -99,7 +98,7 @@ bool rebuild(::Song& song, Kit& kit, Drum* old) {
 		old->~Drum();
 		delugeDealloc(memory);
 	}
-	song.project.drum_structure.getOrCreate(id) = record;
+	*song.project.drum_structure.write(id) = record;
 	song.project.mappings = mappings;
 
 	const std::expected<Drum*, Error> built = model::build_drum(song, kit, project::KitRowId{id});

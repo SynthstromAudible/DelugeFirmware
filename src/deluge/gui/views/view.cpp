@@ -22,6 +22,7 @@
 #include "model/fx/song_stutter.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "project/lane_write_scope.h"
 
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
@@ -1938,6 +1939,8 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 
 void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
                                                    bool doBlink) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 
 	AudioEngine::logAction("navigateThroughPresets");
 

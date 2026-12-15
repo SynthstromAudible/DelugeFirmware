@@ -18,6 +18,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/arrangement.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 
 #include <optional>
@@ -171,7 +172,10 @@ describe mapping_edit("LearnMapping", $ {
 	it("learns a hibernating kit row's mute command", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
-		f.song->moveInstrumentToHibernationList(f.instrument);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->moveInstrumentToHibernationList(f.instrument);
+		}
 		deluge::edits::learnMappingFor(note(2, 30), DrumMuteTarget{*drum->id()});
 		expect(drum->muteMIDICommand.equalsNoteOrCC(nullptr, 2, 30)).to_be_true();
 	});
@@ -289,7 +293,10 @@ describe mapping_edit("LearnMapping", $ {
 	it("rebuilds the index when it refuses a target, so the table it puts back is the one the index holds", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		// A write beneath the edit leaves the index without it.
-		f.song->project.mappings.learn(Mapping{.source = note(2, 50), .target = SectionLaunchTarget{1}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = note(2, 50), .target = SectionLaunchTarget{1}});
+		}
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {
 			int32_t hits = 0;

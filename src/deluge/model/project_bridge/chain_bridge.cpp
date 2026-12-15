@@ -149,35 +149,37 @@ deluge::model::LaneOwner chain_owner_at(ChainAddress address, ::Song& song) {
 std::optional<ChainAddress> chainAddressOf(deluge::model::EffectsOwner owner, ::Song& song) {
 	// The chain the owner plays names it: the master's, or the one an output's record of this song holds (an owner of
 	// another song plays that song's record, and gets nothing here).
-	const FxChain* bound = owner.view != nullptr ? owner.view->bound() : nullptr;
-	if (bound == nullptr) {
+	if (owner.view == nullptr || owner.view->model() != &song.project || owner.view->bound() == nullptr) {
 		return std::nullopt;
 	}
-	if (bound == &song.project.master_effects) {
-		return ChainAddress{.kind = ChainAddress::Kind::SONG};
+	const ChainAddress address = owner.view->address();
+	if (address.kind == ChainAddress::Kind::SONG) {
+		return address;
 	}
-	for (const auto& [id, record] : song.project.output_structure.by_id) {
-		if (record.effects && &*record.effects == bound) {
-			// An output out of the song's lists (one an undo holds for its redo) plays its record but is not one of
-			// the song's owners: a gesture on it goes to its own settings (bridge::applyEffectSetting).
-			const ChainAddress address{.kind = ChainAddress::Kind::OUTPUT, .id = id};
-			const std::optional<deluge::model::EffectsOwner> found = chainAt(address, song);
-			return found && found->core == owner.core ? std::optional{address} : std::nullopt;
-		}
-	}
-	return std::nullopt;
+	// An output out of the song's lists (one an undo holds for its redo) plays its record but is not one of the
+	// song's owners: a gesture on it goes to its own settings (bridge::applyEffectSetting).
+	const std::optional<deluge::model::EffectsOwner> found = chainAt(address, song);
+	return found && found->core == owner.core ? std::optional{address} : std::nullopt;
 }
 
-void adoptChainState(deluge::model::EffectsOwner owner, FxChain& chain, ChainHome home) {
-	if (owner.view->bound() == &chain) {
+void adoptChainState(deluge::model::EffectsOwner owner, deluge::project::Song& model, ChainAddress address,
+                     ChainHome home) {
+	if (owner.view->model() == &model && owner.view->address() == address) {
 		return;
 	}
-	chain.slots.clear();
-	for (std::string_view effect : deluge::effects::chain_effects(homeOf(home))) {
-		chain.slots.push_back(FxSlot{.effect = std::string(effect)});
+	{
+		std::optional<deluge::project::ChainWriter> writer = model.writeChain(address);
+		if (!writer) {
+			return;
+		}
+		FxChain& chain = writer->chain();
+		chain.slots.clear();
+		for (std::string_view effect : deluge::effects::chain_effects(homeOf(home))) {
+			chain.slots.push_back(FxSlot{.effect = std::string(effect)});
+		}
+		chain.reverb_return = deluge::effects::reverb_return(homeOf(home));
 	}
-	chain.reverb_return = deluge::effects::reverb_return(homeOf(home));
-	deluge::model::bindChain(owner, chain);
+	deluge::model::bindChain(owner, model, address);
 }
 
 void recordOutputChain(::Output& output, ::Song& song) {
@@ -185,14 +187,14 @@ void recordOutputChain(::Output& output, ::Song& song) {
 	if (!owner || !output.id()) {
 		return;
 	}
-	deluge::project::DocOutput* record = song.project.output_structure.find(*output.id());
-	if (record == nullptr || record != output.docOutput_) {
+	if (output.model() != &song.project || output.doc() == nullptr) {
 		return;
 	}
-	if (!record->effects) {
-		record->effects.emplace();
+	if (!output.doc()->effects) {
+		output.writeDoc()->effects.emplace();
 	}
-	adoptChainState(*owner, *record->effects, ChainHome::TRACK);
+	adoptChainState(*owner, song.project, ChainAddress{.kind = ChainAddress::Kind::OUTPUT, .id = *output.id()},
+	                ChainHome::TRACK);
 }
 
 void auditEffectWrite(const deluge::effects::EffectStates& before, deluge::effects::Home home, std::string_view path,

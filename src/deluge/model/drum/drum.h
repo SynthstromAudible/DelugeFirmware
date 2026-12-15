@@ -22,6 +22,7 @@
 #include "model/instrument/audition_holds.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
+#include "project/record_store.h"
 #include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
@@ -42,7 +43,10 @@ class Song;
 
 namespace deluge::project {
 struct DocDrum;
-}
+struct Song;
+template <class T>
+class RecordWriter;
+} // namespace deluge::project
 
 /*
  * Kits are made up of multiple Drums. Even when they are not drum sounds, the class is called Drum, for better or
@@ -100,7 +104,8 @@ public:
 	/// through a relaxed std::atomic_ref.
 	alignas(std::atomic_ref<int16_t>::required_alignment) int16_t noteRowIndexHint{-1};
 
-	std::optional<uint32_t> id_; // Stable per-song identity; see id(). nullopt = standalone / unassigned.
+	std::optional<uint32_t> id_;            // Stable per-song identity; see id(). nullopt = standalone / unassigned.
+	deluge::project::Song* model_{nullptr}; // the song model the drum is bound to; see bindModel()
 
 	LearnedMIDI midiInput;
 	LearnedMIDI muteMIDICommand;
@@ -153,15 +158,22 @@ public:
 	/// @param id The id.
 	void setId(uint32_t id);
 
-	/// @brief Non-owning pointer to this drum's DOM-owned structural record, held in the project's `drum_structure`
-	///        keyed by id().
-	///
-	/// Bound via Song::adoptDrum once the drum has an id. Not carried across any drum copy path (drums aren't
-	/// value-copied).
-	deluge::project::DocDrum* docDrum_{nullptr};
+	/// @brief The drum is its song's: its record is the one its song's model holds under its id. Song::adoptDrum binds
+	/// it; a drum of no song, or of none yet, has no record.
+	void bindModel(deluge::project::Song& model) noexcept { model_ = &model; }
+	/// @brief The drum is no song's.
+	void unbindModel() noexcept { model_ = nullptr; }
+	/// @return The model the drum is bound to, or nullptr.
+	[[nodiscard]] deluge::project::Song* model() const noexcept { return model_; }
+	/// @return The drum's record, to read, or nullptr when it has none. Valid until the record's next write: read it
+	/// again after one.
+	[[nodiscard]] const deluge::project::DocDrum* doc() const;
+	/// @return The drum's record, to write. Precondition: bound, with an id.
+	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocDrum> writeDoc();
+	/// @brief Takes what the engine plays from the drum's record (a non-audio drum's channel and note).
+	virtual void projectRecord() {}
 	/// The name a drum not yet bound holds (see setName); empty once its record has taken it.
 	std::string unbound_name_;
-	void bindDocDrum(deluge::project::DocDrum* d) { docDrum_ = d; }
 
 	void recordNoteOnEarly(int32_t velocity, bool noteTailsAllowed);
 	void expressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelStack, int16_t newValue,

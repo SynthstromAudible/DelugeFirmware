@@ -8,12 +8,21 @@ using namespace deluge::project;
 describe topology("the song's topology records", ${
 	it("finds a track by id and a clip's track", _ {
 		Topology t;
-		t.tracks.push_back(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}});
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
 		t.clips.emplace(ClipId{3}, TopologyClip{.id = ClipId{3}, .track = TrackId{7}});
 		expect(t.track(TrackId{7}) != nullptr).to_equal(true);
 		expect(t.track(TrackId{8}) == nullptr).to_equal(true);
 		expect(t.track_of(ClipId{3}) == std::optional{TrackId{7}}).to_equal(true);
 		expect(t.track_of(ClipId{4}).has_value()).to_equal(false);
+	});
+
+	it("a held track version keeps its instances while the track is written", _ {
+		Topology t;
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		const Shared<Track> held = t.track_version(TrackId{7});
+		t.write_track(TrackId{7}).value()->instances.push_back(Instance{.id = InstanceId{1}});
+		expect(std::pair{held->instances.size(), t.track(TrackId{7})->instances.size()})
+		    .to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 	});
 
 	it("mints instance ids that never repeat", _ {

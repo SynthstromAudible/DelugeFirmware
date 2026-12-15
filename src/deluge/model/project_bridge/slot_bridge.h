@@ -49,14 +49,14 @@ namespace deluge::bridge {
 readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,
                  int32_t tick_magnitude, const FirmwareVersion& firmware);
 
-/// @brief Make @p slot hold what @p sound settled, and the sound play it there: its state moves into the record's
-/// handle, at @p song's input tick magnitude, and the sound binds to it. Nothing when the sound plays this slot's state
-/// already.
+/// @brief Make the slot @p address names hold what @p sound settled, and the sound play it there: its state moves into
+/// a fresh slot of the owner's record, at @p song's input tick magnitude, and the sound binds to it. Nothing when the
+/// sound plays this slot already, or the slot's owner has no record.
 ///
-/// @param sound The sound.
-/// @param slot  The record's slot, made when it has none.
-/// @param song  The song the sound is part of.
-void adoptSoundState(::Sound& sound, std::optional<deluge::project::InstrumentSlot>& slot, const ::Song& song);
+/// @param sound   The sound.
+/// @param address The slot's address: a synth track's output or a sound kit row's drum.
+/// @param song    The song the sound is part of.
+void adoptSoundState(::Sound& sound, deluge::project::SlotAddress address, ::Song& song);
 
 /// @brief The slot of @p sound when it is bound: a synth track's (its output's id) or a sound kit row's (its drum's
 /// id).

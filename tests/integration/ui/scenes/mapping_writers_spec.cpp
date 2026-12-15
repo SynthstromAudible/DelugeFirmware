@@ -28,6 +28,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
@@ -113,7 +114,10 @@ SoundInstrument* makeLooseSynth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	deluge::bridge::hold_params(synth, nullptr, &params, true);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::hold_params(synth, nullptr, &params, true);
+	}
 	return synth;
 }
 
@@ -123,7 +127,10 @@ Kit* makeLooseKit(::Song& song) {
 	params.setupUnpatched();
 	deluge::model::initGlobalParams(&params);
 	auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
-	deluge::bridge::hold_params(kit, nullptr, &params, true);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::hold_params(kit, nullptr, &params, true);
+	}
 	return kit;
 }
 
@@ -297,7 +304,10 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		deluge::midi::takeoverStore().at(knob, fromAbsentDevice(knobCc(0, 7))).previous = 515;
 		AudioOutput* clone = f.song->createNewAudioOutput();
 		clone->cloneFrom(f.output);
-		deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		}
 		OwnerParamTarget cloneKnob = knob;
 		cloneKnob.owner.id = *clone->id();
 		expect(storeSaw(cloneKnob, fromAbsentDevice(knobCc(0, 7)), 515)).to_be_true();
@@ -471,6 +481,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		Kit* other = makeKitWithRows(f, 1);
 		f.song->addOutput(other);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const Error error = f.clip->changeInstrument(setupModelStackWithTimelineCounter(memory, f.song, f.clip), other,
 		                                             nullptr, InstrumentRemoval::NONE);
 		expect(static_cast<int>(error)).to_equal(static_cast<int>(Error::NONE));
@@ -709,13 +720,19 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const uint32_t id = *drum->id();
 		deluge::edits::learnMappingFor(note(1, 36), DrumMuteTarget{id});
 		auto* kit = static_cast<Kit*>(f.instrument);
-		deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		const deluge::project::MappingTable before = f.song->project.mappings;
 		deluge::memory::noteRenderBlock(true); // the song's tick, on the render
 		deluge::bridge::forgetDrumMappings(*f.song, id);
 		deluge::memory::noteRenderBlock(false);
-		deluge::bridge::recordMovedDrumCommands(*kit, before.entries(), {}, *f.song);
-		deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordMovedDrumCommands(*kit, before.entries(), {}, *f.song);
+			deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		expect(f.song->project.mappings.find(DrumMuteTarget{id})).to_be_null();
 	});
 
@@ -724,13 +741,19 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		const uint32_t id = *drum->id();
 		deluge::edits::learnMappingFor(note(1, 36), DrumMuteTarget{id});
-		deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		{
 			deluge::bridge::RowCommandMoves outer(*f.song);
 			deluge::memory::noteRenderBlock(true); // the song's tick, on the render
 			deluge::bridge::forgetDrumMappings(*f.song, id);
 			deluge::memory::noteRenderBlock(false);
-			deluge::bridge::applyPendingMappingOps(*f.song);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::bridge::applyPendingMappingOps(*f.song);
+			}
 			expect(f.song->project.mappings.find(DrumMuteTarget{id})).not_().to_be_null();
 			{
 				deluge::bridge::RowCommandMoves inner(*f.song);
@@ -785,7 +808,10 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(deluge::bridge::knobOfControl(outside.param, params::Kind::UnpatchedSound).has_value()).to_be_false();
 		deluge::edits::learnMappingFor(knobCc(1, 74), volume);
 		expect(indexPlays(*f.song, volume, 1, 74)).to_be_true();
-		f.song->project.mappings.learn(Mapping{.source = knobCc(1, 74), .target = outside});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 74), .target = outside});
+		}
 		// The index plays each knob as its own target: the one outside the engine's is not taken for volume.
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, owner, 1, 74);
 		expect(static_cast<int>(played.size())).to_equal(2);
@@ -803,12 +829,18 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		outside.param.space = deluge::project::ParamSpace::MIDI_CC;
 		deluge::edits::learnMappingFor(knobCc(1, 75), volume);
 		deluge::midi::takeoverStore().at(volume, knobCc(1, 75)).previous = 77;
-		f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+		}
 		expect(static_cast<int>(deluge::bridge::projectMapping(*f.song, outside))).to_equal(static_cast<int>(Error::NONE));
 		expect(storeSaw(volume, knobCc(1, 75), 77)).to_be_true();
 		// A CC on the source moves volume's knob and passes over the one outside, which keeps no state of its own.
 		activate(f);
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		expect(storeHolds(volume, knobCc(1, 75))).to_be_true();
 		expect(storeHolds(outside, knobCc(1, 75))).to_be_false();
@@ -821,7 +853,10 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("leaves the index fresh when a song that is not current gains a session clip or a kit row", _ {
 		spec::SongFixture background = spec::make_kit_song();
 		const spec::SongFixture f = spec::make_synth_song();
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		expect(deluge::mappingIndexStale()).to_be_false();
 		(void)spec::detail::make_session_clip(background.song);
 		expect(deluge::mappingIndexStale()).to_be_false();
@@ -840,7 +875,10 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		deluge::edits::learnMappingFor(source, knob);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_true();
 
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		deluge::midi::learnedCcToSong(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 0, 7, 64);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_false();
 	});
@@ -848,17 +886,24 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 	it("leaves a lost write's reconcile, and the index's stale mark, to the next drain when the drain is masked", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const TrackInputTarget gone{0xBEEF}; // an output the song does not hold
-		f.song->project.mappings.learn(Mapping{.source = note(1, 40), .target = gone});
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = note(1, 40), .target = gone});
+			deluge::midi::refreshMappingIndex();
+		}
 		deluge::memory::noteRenderBlock(true); // the song's tick, on the render, loses a write past the queue's room
 		for (size_t i = 0; i <= deluge::bridge::kPendingMappingOps; i++) {
 			deluge::bridge::forgetClipMappings(*f.song, 0xF00D);
 		}
 		deluge::memory::noteRenderBlock(false);
+		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(deluge::bridge::applyPendingMappingOps(*f.song, deluge::bridge::OverflowReconcile::DEFER)).to_be_true();
 		expect(f.song->project.mappings.find(gone)).not_().to_be_null();
 		expect(deluge::mappingIndexStale()).to_be_true();
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		expect(f.song->project.mappings.find(gone)).to_be_null();
 		expect(deluge::mappingIndexStale()).to_be_false();
 	});
@@ -889,7 +934,10 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		spec::SongFixture f = spec::make_synth_song();
 		OwnerParamTarget outside{{ControlsAddress::Kind::OUTPUT, *f.instrument->id()}, patched(params::LOCAL_VOLUME)};
 		outside.param.space = deluge::project::ParamSpace::MIDI_CC;
-		f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+		}
 		deluge::midi::takeoverStore().at(outside, knobCc(1, 75)).previous = 8;
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::LearnMapping edit{Mapping{.source = knobCc(1, 76), .target = outside}, knobCc(1, 75), std::nullopt};
@@ -904,15 +952,24 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		deluge::edits::learnMappingFor(fromAbsentDevice(knobCc(0, 7)), knob);
 		deluge::midi::takeoverStore().at(knob, fromAbsentDevice(knobCc(0, 7))).previous = 321;
 		AudioOutput* clone = f.song->createNewAudioOutput();
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		deluge::memory::noteRenderBlock(true); // the song's tick fills the queue's room, then clones
 		for (size_t i = 0; i < deluge::bridge::kPendingMappingOps; i++) {
 			deluge::bridge::forgetClipMappings(*f.song, 0xF00D);
 		}
 		clone->cloneFrom(f.output);
-		deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		}
 		deluge::memory::noteRenderBlock(false);
-		(void)deluge::bridge::applyPendingMappingOps(*f.song); // the clone's copy is among those lost: the reconcile's
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::bridge::applyPendingMappingOps(*f.song); // the clone's copy is among those lost: the reconcile's
+		}
 		const auto knobs = f.song->project.mappings.params_of({ControlsAddress::Kind::OUTPUT, *clone->id()});
 		expect(static_cast<int>(knobs.size())).to_equal(1);
 		OwnerParamTarget cloneKnob = knob;
@@ -931,20 +988,30 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		deluge::edits::learnMappingFor(knobCc(0, 7), knob);
 		AudioOutput* clone = f.song->createNewAudioOutput();
-		deluge::midi::refreshMappingIndex();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
 		deluge::memory::noteRenderBlock(true); // the song's tick fills the queue's room, then clones
 		for (size_t i = 0; i < deluge::bridge::kPendingMappingOps; i++) {
 			deluge::bridge::forgetClipMappings(*f.song, 0xF00D);
 		}
 		clone->cloneFrom(f.output);
-		deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		}
 		deluge::memory::noteRenderBlock(false);
 		// A drain that holds the render off defers the reconcile; then the tick's forget of the source is held.
+		const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(deluge::bridge::applyPendingMappingOps(*f.song, deluge::bridge::OverflowReconcile::DEFER)).to_be_true();
 		deluge::memory::noteRenderBlock(true);
 		deluge::bridge::forgetOutputMappings(*f.song, source);
 		deluge::memory::noteRenderBlock(false);
-		(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		const auto knobs = f.song->project.mappings.params_of({ControlsAddress::Kind::OUTPUT, *clone->id()});
 		expect(knobs.size()).to_equal(size_t{1});
 		if (knobs.size() == 1) {
@@ -961,10 +1028,16 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		AudioOutput* clone = f.song->createNewAudioOutput();
 		deluge::memory::noteRenderBlock(true);
 		clone->cloneFrom(f.output);
-		deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		}
 		deluge::memory::noteRenderBlock(false);
 		expect(clone->effectsOwner()->knobs->cloned_from).to_equal(std::optional<uint32_t>{*f.output->id()});
-		(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		expect(clone->effectsOwner()->knobs->cloned_from.has_value()).to_be_false();
 		expect(static_cast<int>(f.song->project.mappings.params_of({ControlsAddress::Kind::OUTPUT, *clone->id()}).size()))
 		    .to_equal(1);
@@ -976,16 +1049,25 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		                            unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
 		Command source = knobCc(0, 7);
 		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Gone Clone Device", .vendor_id = 0x4321, .product_id = 0x8765}};
-		f.song->project.mappings.learn(Mapping{.source = source, .target = knob}); // no device entry made for it
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = source, .target = knob}); // no device entry made for it
+		}
 		deluge::midi::takeoverStore().at(knob, source).previous = 99;
 		AudioOutput* clone = f.song->createNewAudioOutput();
 		deluge::memory::noteRenderBlock(true);
 		clone->cloneFrom(f.output);
-		deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::cloneOutputMappings(*f.output, *clone, *f.song);
+		}
 		deluge::memory::noteRenderBlock(false);
 		const uint32_t gone = *clone->id();
 		to_be_at_least(expect(f.song->removeOutputFromMainList(clone, false)), 0);
-		(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::bridge::applyPendingMappingOps(*f.song);
+		}
 		expect(f.song->project.mappings.params_of({ControlsAddress::Kind::OUTPUT, gone}).empty()).to_be_true();
 		OwnerParamTarget cloneKnob = knob;
 		cloneKnob.owner.id = gone;

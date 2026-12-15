@@ -23,15 +23,15 @@
 
 Error ConsequenceModKnobCc::revert(TimeType time, ModelStack* modelStack) {
 	Output* output = modelStack->song->outputForId(track_.output_id);
-	if (output == nullptr || output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr) {
+	if (output == nullptr || output->type != OutputType::MIDI_OUT || output->doc() == nullptr) {
 		return Error::NONE;
 	}
 	auto& midi = *static_cast<MIDIInstrument*>(output);
-	if (knob_ >= midi.modKnobCCAssignments.size() || knob_ >= output->docOutput_->mod_knob_ccs.size()) {
+	if (knob_ >= midi.modKnobCCAssignments.size() || knob_ >= output->doc()->mod_knob_ccs.size()) {
 		return Error::NONE;
 	}
 	const int8_t cc = time == BEFORE ? from_ : to_;
 	midi.modKnobCCAssignments[knob_] = cc;
-	output->docOutput_->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(cc);
+	output->writeDoc()->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(cc);
 	return Error::NONE;
 }

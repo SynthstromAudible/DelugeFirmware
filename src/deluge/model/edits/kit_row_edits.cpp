@@ -63,9 +63,9 @@ std::expected<project::KitRowId, Error> add_kit_row(Context& ctx, ::Kit& kit, in
 		return std::unexpected(Error::BUG);
 	}
 	const project::KitRowId row = id ? *id : project::KitRowId{ctx.song.generateNewDrumId()};
-	project::DocDrum* held = ctx.model.drum_structure.find(std::to_underlying(row));
+	const project::DocDrum* held = ctx.model.drum_structure.find(std::to_underlying(row));
 	if (held == nullptr) {
-		ctx.model.drum_structure.getOrCreate(std::to_underlying(row)) = std::move(drum);
+		*ctx.model.drum_structure.write(std::to_underlying(row)) = std::move(drum);
 	}
 	else if (!id) {
 		return std::unexpected(Error::BUG); // a minted id another record holds
@@ -222,7 +222,7 @@ std::size_t AddKitRow::memory_bytes() const noexcept {
 std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	::Kit* kit = kit_of(ctx, kit_);
 	project::Kit* rows = kit != nullptr ? model::kit_record(ctx.song, *kit) : nullptr;
-	project::DocDrum* record = ctx.model.drum_structure.find(std::to_underlying(id_));
+	const project::DocDrum* record = ctx.model.drum_structure.find(std::to_underlying(id_));
 	const auto at =
 	    rows != nullptr ? std::ranges::find(rows->rows, id_, &project::KitRow::id) : decltype(rows->rows.end()){};
 	if (rows == nullptr || record == nullptr || at == rows->rows.end() || any_row_plays(ctx, *kit, id_)) {
@@ -230,7 +230,9 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	}
 	// What its arp generated as it played reaches its record, which the undo re-adds the row from
 	if (const Drum* drum = kit->drumWithId(std::to_underlying(id_)); drum != nullptr && record->arp) {
-		record->arp->generated = bridge::generatedOf(drum->arpSettings);
+		ctx.model.drum_structure.write(std::to_underlying(id_))->arp->generated =
+		    bridge::generatedOf(drum->arpSettings);
+		record = ctx.model.drum_structure.find(std::to_underlying(id_));
 	}
 	Inverse inverse =
 	    make_inverse<AddKitRow>(kit_, static_cast<int32_t>(at - rows->rows.begin()), *record, std::optional{id_});

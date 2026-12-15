@@ -3,6 +3,7 @@
 ///        the menu: what learn mode does with a note-on, a CC, a pitch bend and a gold knob on a param, a note-on on a
 ///        global command, and SHIFT + LEARN's unlearn, each as the learn fake records it.
 
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/context.h"
@@ -144,8 +145,11 @@ describe menu_learn_fakes("the menu's MIDI learn over the ports' fakes and a mod
 		const OwnerParamTarget target = cutoff_target();
 		expect(menu_scene().learn_target()).to_equal(std::optional{target});
 		// The song has a knob on the param, so there is something to forget.
-		(void)r.fakes.model.mappings.learn(deluge::project::Mapping{
-		    .source = deluge::project::MidiCommand{.channel_or_zone = 2, .note_or_cc = 74}, .target = target});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)r.fakes.model.mappings.learn(deluge::project::Mapping{
+			    .source = deluge::project::MidiCommand{.channel_or_zone = 2, .note_or_cc = 74}, .target = target});
+		}
 		r.shift_learn(100);
 		const std::vector<Call> learns = calls_of(r, Call::Kind::LEARN);
 		expect(learns.size()).to_equal(size_t{1});

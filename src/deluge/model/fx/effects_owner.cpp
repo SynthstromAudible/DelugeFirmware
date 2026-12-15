@@ -17,10 +17,12 @@
 
 #include "model/fx/effects_owner.h"
 #include "effects/plugin.h"
+#include "instruments/classic/state_access.h"
 #include "libdeluge/system.h" // AudioExcludedSection
 #include "model/fx/stutter_gesture.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/song/song.h"
+#include "processing/sound/sound.h"
 #include "util/structural_edit_probe.h"
 
 #include <cstddef>
@@ -38,7 +40,23 @@ void projectEffects(EffectsOwner owner) {
 }
 
 void storeEffects(EffectsOwner owner, const effects::EffectStates& next) {
-	owner.binding->store(next);
+	// A bound owner's effects are its record's: written through the record's owner, and bound again where the write
+	// left them
+	if (owner.binding->bound() && owner.sound != nullptr) {
+		const ::Sound::RecordWriter record = owner.sound->writeRecord();
+		effects::EffectStates& effects = instruments::classic::sound_effects(record.state());
+		effects = next;
+		owner.binding->bind(&effects);
+	}
+	else if (std::optional<project::ChainWriter> chain =
+	             owner.binding->bound() && owner.view != nullptr ? owner.view->writeChain() : std::nullopt) {
+		effects::EffectStates* effects = chain->chain().effects.as<effects::DelugeEffects>();
+		*effects = next;
+		owner.binding->bind(effects);
+	}
+	else {
+		owner.binding->store(next);
+	}
 	projectEffects(owner);
 }
 
@@ -52,17 +70,22 @@ void setChainView(EffectsOwner owner, ModFXParam param, FilterType type) {
 	projectEffects(owner);
 }
 
-void bindChain(EffectsOwner owner, project::FxChain& chain) {
-	if (owner.view->bound() == &chain) {
+void bindChain(EffectsOwner owner, project::Song& model, project::ChainAddress address) {
+	if (owner.view->model() == &model && owner.view->address() == address) {
 		return;
 	}
-	chain.effects = plugin::StateHandle::of<effects::DelugeEffects>(owner.effects());
-	owner.view->bind(chain);
-	bindEffects(owner, chain.effects.as<effects::DelugeEffects>());
+	if (model.resolveChain(address) == nullptr) {
+		return;
+	}
+	const effects::EffectStates played = owner.effects();
+	owner.view->bind(model, address);
+	std::optional<project::ChainWriter> chain = owner.view->writeChain();
+	chain->chain().effects = plugin::StateHandle::of<effects::DelugeEffects>(played);
+	bindEffects(owner, chain->chain().effects.as<effects::DelugeEffects>());
 }
 
 void unbindChain(EffectsOwner owner) {
-	if (owner.view->bound() == nullptr) {
+	if (owner.view->model() == nullptr) {
 		return;
 	}
 	owner.view->unbind();

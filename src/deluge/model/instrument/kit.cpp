@@ -104,15 +104,17 @@ Kit::Kit() : Instrument(OutputType::KIT), arpeggiator(), defaultArpSettings() {
 }
 
 void Kit::select_drum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the kit's selected row: a view state no history holds
 	selected_drum_ = drum;
-	if (docOutput_ != nullptr) {
-		docOutput_->selected_drum = drum != nullptr ? drum->id() : std::nullopt;
+	if (doc() != nullptr) {
+		writeDoc()->selected_drum = drum != nullptr ? drum->id() : std::nullopt;
 	}
 }
 
 void Kit::resolve_selected_drum() {
-	if (docOutput_ != nullptr) {
-		selected_drum_ = docOutput_->selected_drum ? drumWithId(*docOutput_->selected_drum) : nullptr;
+	if (doc() != nullptr) {
+		selected_drum_ = doc()->selected_drum ? drumWithId(*doc()->selected_drum) : nullptr;
 	}
 }
 
@@ -199,6 +201,8 @@ void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
 }
 
 Kit::~Kit() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a kit going
 #if ALPHA_OR_BETA_VERSION
 	// A drum still in the rendering list here would be walked by the render after it is destroyed below.
 	if (!renderingDrums.empty()) {
@@ -210,18 +214,18 @@ Kit::~Kit() {
 
 	// A kit destroyed in a song drops its record (its rows' too) here, while its channel is alive: ~Output runs after
 	// the channel is destroyed, and a record's removal hands the owner back what the record held.
-	if (currentSong != nullptr && docOutput_ != nullptr) {
+	if (currentSong != nullptr && doc() != nullptr) {
 		currentSong->removeDocOutput(this);
-		docOutput_ = nullptr;
+		unbindModel();
 	}
 
 	// A kit destroyed in a song takes its rows' records with it (each sound row takes its state back first), as their
 	// removal one by one does. Guarded as drumRemoved is: whole-song teardown drops the project wholesale.
 	if (currentSong != nullptr) {
 		for (Drum* drum : pool_.unordered()) {
-			if (drum->docDrum_ != nullptr) {
+			if (drum->doc() != nullptr) {
 				currentSong->removeDocDrum(drum);
-				drum->docDrum_ = nullptr;
+				drum->unbindModel();
 			}
 		}
 	}
@@ -578,6 +582,8 @@ deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadV
 }
 
 void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum joining it
 	if (holds(newDrum)) {
 		return; // the kit's already: its row is, and nothing may keep it as a drum whose row went
 	}
@@ -619,9 +625,9 @@ void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
 			FREEZE_WITH_ERROR("E477");
 #endif
 			// The kit cannot hold it, and its caller has let go of it: it goes, unbound and never rendered
-			if (song != nullptr && newDrum->docDrum_ != nullptr) {
+			if (song != nullptr && newDrum->doc() != nullptr) {
 				song->removeDocDrum(newDrum);
-				newDrum->docDrum_ = nullptr;
+				newDrum->unbindModel();
 			}
 			newDrum->kit = nullptr;
 			void* toDealloc = dynamic_cast<void*>(newDrum);
@@ -656,6 +662,8 @@ void Kit::rederive_arp() {
 }
 
 void Kit::removeDrum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
 	// A kit the records hold rows for loses the row; the reconciler detaches the drum, which the caller takes back
 	if (currentSong != nullptr && drum->id().has_value() && deluge::model::kit_record(*currentSong, *this) != nullptr) {
 		const deluge::project::KitRowId row{*drum->id()};
@@ -687,13 +695,15 @@ void Kit::remove_from_pool(Drum* drum) {
 }
 
 void Kit::drumRemoved(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
 	Drum* posted = drum;
 	(void)midi_selection_.compare_exchange_strong(posted, nullptr, std::memory_order_acq_rel);
-	// Drop the drum's DOM structural record on genuine removal. Guarded on currentSong && docDrum_ so
+	// Drop the drum's DOM structural record on genuine removal. Guarded on currentSong && doc() so
 	// whole-song teardown (currentSong nulled first, the project destroyed wholesale) does no per-drum removal.
-	if (currentSong != nullptr && drum->docDrum_ != nullptr) {
+	if (currentSong != nullptr && drum->doc() != nullptr) {
 		currentSong->removeDocDrum(drum);
-		drum->docDrum_ = nullptr;
+		drum->unbindModel();
 	}
 
 	// The runtime lets go of the drum; the record's selection is the model's, which a rebuilt drum takes back

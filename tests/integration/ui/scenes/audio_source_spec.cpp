@@ -22,6 +22,7 @@
 
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -214,16 +215,22 @@ struct SourceGuard {
 	SourceGuard(const SourceGuard&) = delete;
 	SourceGuard& operator=(const SourceGuard&) = delete;
 	~SourceGuard() {
-		out->setInputChannel(saved_channel);
-		out->setOutputRecordingFrom(saved_from);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			out->setInputChannel(saved_channel);
+			out->setOutputRecordingFrom(saved_from);
+		}
 		defaultAudioOutputInputChannel = saved_default;
 	}
 };
 
 /// @brief Put @p out into a known state, the sentinel every comparison starts from.
 void seed(AudioOutput* out, AudioInputChannel channel, Output* from) {
-	out->setInputChannel(channel);
-	out->setOutputRecordingFrom(from);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		out->setInputChannel(channel);
+		out->setOutputRecordingFrom(from);
+	}
 	defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
 }
 
@@ -604,13 +611,19 @@ describe audio_source_chain("AudioOutput::canRecordFrom", $ {
 		}
 		// chain[i] records from chain[i + 1], so recording from chain[k] puts 9 - k tracks behind the recorder
 		for (size_t i = 0; i + 1 < chain.size(); i++) {
-			chain[i]->setOutputRecordingFrom(chain[i + 1]);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				chain[i]->setOutputRecordingFrom(chain[i + 1]);
+			}
 		}
 		expect(chain[0]->getOutputRecordingFrom() == chain[1]).to_equal(true, "the chain's links");
 		expect(f.output->canRecordFrom(chain[1])).to_equal(true, "a source with eight tracks behind it");
 		expect(f.output->canRecordFrom(chain[0])).to_equal(false, "a source with nine tracks behind it");
 		for (AudioOutput* link : chain) {
-			link->setOutputRecordingFrom(nullptr);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				link->setOutputRecordingFrom(nullptr);
+			}
 		}
 	});
 });

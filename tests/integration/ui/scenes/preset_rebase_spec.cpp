@@ -47,6 +47,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
@@ -304,7 +305,10 @@ describe preset_rebase("a preset save moving the baselines", ${
 		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal2, filter, 0x30000000)).to_equal(true);
 		// The route's baseline rises under the clip's strength: its layers reach 0x60000000, past the 2^30 it plays
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::LfoGlobal2, filter);
-		project::set_route_baseline(song.project, loaded.owner, depth, {.amount = 0x30000000, .polarity = 1});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			project::set_route_baseline(song.project, loaded.owner, depth, {.amount = 0x30000000, .polarity = 1});
+		}
 		deluge::model::follow_baselines(song, loaded.owner);
 		save::DocumentJob job{.kind = save::DocumentKind::InstrumentPreset,
 		                      .output_type = OutputType::SYNTH,

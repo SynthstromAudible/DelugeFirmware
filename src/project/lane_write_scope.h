@@ -38,6 +38,22 @@ private:
 	friend std::optional<LaneWrite> current_lane_write() noexcept;
 };
 
+/// @brief A LaneWriteScope of its kind only where no scope is open. An entry point reached both from inside a scope
+/// (an Edit, an undo, a load) and from none says how the history holds its writes for the latter alone: the scope
+/// already open keeps saying it for the former.
+class DefaultWriteScope {
+public:
+	explicit DefaultWriteScope(LaneWrite kind) noexcept;
+	~DefaultWriteScope() = default;
+	DefaultWriteScope(const DefaultWriteScope&) = delete;
+	DefaultWriteScope& operator=(const DefaultWriteScope&) = delete;
+	DefaultWriteScope(DefaultWriteScope&&) = delete;
+	DefaultWriteScope& operator=(DefaultWriteScope&&) = delete;
+
+private:
+	std::optional<LaneWriteScope> scope_;
+};
+
 /// @return The innermost scope's kind, or nullopt outside every scope.
 [[nodiscard]] std::optional<LaneWrite> current_lane_write() noexcept;
 
@@ -45,6 +61,16 @@ private:
 [[nodiscard]] uint32_t unscoped_lane_writes() noexcept;
 /// @brief Zeroes unscoped_lane_writes().
 void reset_unscoped_lane_writes() noexcept;
+
+/// @brief Note a write of an owner record (record_store.h): counted when made in no scope off the render tier. An
+/// Unrecorded record write runs no hook: the history keeps its steps.
+void note_record_write() noexcept;
+/// @return How many owner-record writes were made in no scope (off the render tier) since the last reset.
+[[nodiscard]] uint32_t unscoped_record_writes() noexcept;
+/// @brief Zeroes unscoped_record_writes().
+void reset_unscoped_record_writes() noexcept;
+/// @brief What runs on each owner-record write made in no scope, after it is counted. Null runs nothing.
+void set_unscoped_record_write_hook(void (*hook)()) noexcept;
 
 /// @brief What runs on the first lane write inside each LaneWrite::Unrecorded scope (the shell clears the undo
 /// history). Null runs nothing.
