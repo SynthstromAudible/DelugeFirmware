@@ -183,8 +183,9 @@ void smSysex::connectionGone(const deluge::midi::GroupProtocol& group) {
 		if (&entry.from.group() == &group) {
 			deluge::midi::Device& device = entry.from.device();
 			const deluge::midi::Route was = entry.from.reply_route().value_or(deluge::midi::Route{});
-			entry.from = deluge::midi::GroupRef{
-			    device, device.group(), deluge::midi::Route{.port = was.port, .group = was.group, .may_send = false}};
+			entry.from =
+			    deluge::midi::GroupRef{device, MidiEngine::gone_group(),
+			                           deluge::midi::Route{.port = was.port, .group = was.group, .may_send = false}};
 		}
 	}
 }

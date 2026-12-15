@@ -18,6 +18,7 @@
 #pragma once
 
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
 #include "midi/protocol/expression_input.h"
 #include "midi/protocol/held_notes.h"
 #include "midi/protocol/mpe_zones.h"
@@ -35,9 +36,6 @@
 #include <variant>
 
 namespace deluge::midi {
-
-/// @brief Which way a group's MIDI goes: received by the Deluge, or sent by it.
-enum class Direction : uint8_t { In, Out };
 
 /// @brief A SysEx message a group completed, and the request it carries.
 struct ReceivedSysex {
@@ -123,29 +121,21 @@ public:
 		return expression_[std::to_underlying(direction)];
 	}
 	[[nodiscard]] constexpr const MpeZones& zones(Direction direction) const { return expression(direction).zones(); }
+	/// @brief Starts both directions' zones and bend ranges from @p config (a connection's, or a configuration edit).
+	/// @return The input direction's effects, the channels that moved zone included: their held notes are the caller's
+	/// to release.
+	constexpr Effects configure(const ExpressionConfig& config) {
+		expression(Direction::Out) = config.expression(Direction::Out);
+		ExpressionInput& in = expression(Direction::In);
+		const MpeZones& wanted = config.zones(Direction::In);
+		Effects effects = in.set_zones(wanted);
+		in = config.expression(Direction::In);
+		return effects;
+	}
+
 	/// @brief Both zones as given, neither moved out of the other's way (the menu's settings, a test's fixture).
 	constexpr Effects set_zones(Direction direction, uint8_t lower_last, uint8_t upper_last) {
 		return expression(direction).set_zones(MpeZones::with_last_members(lower_last, upper_last));
-	}
-
-	/// @brief Sends to @p send (`void(const Message&)`) the MPE configuration messages announcing each output zone that
-	/// is on, lower first.
-	template <class Send>
-	constexpr void announce_output_zones(Send send) const {
-		constexpr uint8_t kLowerMaster = 0;
-		constexpr uint8_t kUpperMaster = MpeZones::kChannels - 1;
-		const MpeZones& out = zones(Direction::Out);
-		if (out.lower_last_member() != kLowerMaster) {
-			for (const Message& message : rpn_messages(kLowerMaster, kRpnMpeConfiguration, out.lower_last_member())) {
-				send(message);
-			}
-		}
-		if (out.upper_last_member() != kUpperMaster) {
-			for (const Message& message : rpn_messages(kUpperMaster, kRpnMpeConfiguration,
-			                                           static_cast<uint8_t>(kUpperMaster - out.upper_last_member()))) {
-				send(message);
-			}
-		}
 	}
 
 private:

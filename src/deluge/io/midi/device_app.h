@@ -41,8 +41,8 @@ void writeReferenceToFile(const deluge::midi::Device& device, Serializer& writer
                           bool any_port = false);
 
 /// @brief An input zone's bend range, @p whichBendRange as `BEND_RANGE_...`.
-[[nodiscard]] uint8_t zoneBendRange(const deluge::midi::GroupProtocol& group, deluge::midi::Zone zone,
+[[nodiscard]] uint8_t zoneBendRange(const deluge::midi::ExpressionConfig& config, deluge::midi::Zone zone,
                                     int32_t whichBendRange);
 /// @brief An input channel's own (main) bend range, 0 while none has been received. There is none for finger level: a
 ///        channel outside any zone is not MPE.
-[[nodiscard]] uint8_t channelBendRange(const deluge::midi::GroupProtocol& group, int32_t channel);
+[[nodiscard]] uint8_t channelBendRange(const deluge::midi::ExpressionConfig& config, int32_t channel);

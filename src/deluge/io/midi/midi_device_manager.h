@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 
+#include "midi/connection.h"
 #include "midi/device.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"
@@ -46,21 +47,12 @@ class Deserializer;
  */
 class ConnectedUSBMIDIDevice {
 public:
-	/// Each cable's device: for a hosted slot, its endpoint's port of that index; null where nothing is connected.
-	deluge::midi::Device* cable[DELUGE_USB_MAX_CABLES]{};
-	/// Each connected cable's protocol state (a hosted slot's: its own, made on connect); null where none.
-	deluge::midi::GroupProtocol* group[DELUGE_USB_MAX_CABLES]{};
-	ConnectedUSBMIDIDevice();
-	void setup();
+	/// The live link on this slot: its boundary port (assigned once by MIDIDeviceManager::init()) and, while something
+	/// is connected, each cable's device and live group (a hosted slot's made on connect; the computer's static).
+	deluge::midi::Connection connection;
 
 	// Free space in the device's send buffer, in bytes of serial MIDI.
 	int sendBufferSpace();
-
-	uint8_t maxPortConnected;
-
-	// The <libdeluge/midi_io.h> port carrying this device slot's USB-MIDI byte
-	// stream. Assigned once by MIDIDeviceManager::init().
-	DelugeMidiPort port;
 };
 #endif
 
@@ -117,6 +109,22 @@ extern deluge::midi::Device dinMIDIPorts;
 /// The computer's connection: its ports are upstreamUSBMIDICable1, 2 and 3 (cables 0 to 2), the third for tools only
 /// (SysEx in, replies out).
 extern deluge::midi::Endpoint computerEndpoint;
+/// DIN's endpoint: the DIN sockets, one port (dinMIDIPorts).
+extern deluge::midi::Endpoint dinEndpoint;
+/// DIN's live link: attached once, at init, and never detached.
+extern deluge::midi::Connection dinConnection;
+
+/// DIN's live group.
+[[nodiscard]] deluge::midi::GroupProtocol& dinGroup();
+/// The live group of the computer's port @p port on USB controller @p controller: it outlives the computer going.
+[[nodiscard]] deluge::midi::GroupProtocol& computerGroup(int32_t controller, deluge::midi::UpstreamPort port);
+/// The live group @p route reaches on @p device's connections, or null where none is connected.
+[[nodiscard]] deluge::midi::GroupProtocol* groupOn(const deluge::midi::Device& device, deluge::midi::Route route);
+/// Sets @p device's @p direction zones, in its configuration (what is saved) and in every live group it has (DIN's, the
+/// computer's, each plugged-in unit's connection): the one path a menu edit and the settings applied both take. Held
+/// notes stay; announcing an output change to the device is the caller's.
+void setPortZones(deluge::midi::Device& device, deluge::midi::Direction direction, uint8_t lower_last,
+                  uint8_t upper_last);
 
 /// Calls @p f with each of the computer's port devices, by cable.
 void forEachComputerPort(std::invocable<deluge::midi::Device&> auto&& f) {
@@ -144,7 +152,8 @@ void forEachHostedDevice(std::invocable<deluge::midi::Device&> auto&& f) {
 	}
 }
 
-/// Calls @p f with each group @p device's input arrives on: a hosted device's each connected unit's, else its own.
+/// Calls @p f with each live group of @p device: DIN's, the computer's port's on each controller (connected or not), or
+/// each connected unit's for a hosted port.
 void forEachConnectedGroup(deluge::midi::Device& device, std::invocable<deluge::midi::GroupProtocol&> auto&& f);
 
 /// The endpoint with @p name (else, without one or unmatched, @p vendorId / @p productId), made if none: as a song
@@ -167,18 +176,27 @@ extern struct ConnectedUSBMIDIDevice peripheralConnections[];
 #ifdef __cplusplus
 namespace MIDIDeviceManager {
 void forEachConnectedGroup(deluge::midi::Device& device, std::invocable<deluge::midi::GroupProtocol&> auto&& f) {
-	if (device.kind() != deluge::midi::DeviceKind::UsbDownstream) {
-		f(device.group());
+	switch (device.kind()) {
+	case deluge::midi::DeviceKind::Din:
+		f(dinGroup());
 		return;
-	}
-	for (auto& controller : connectedUSBMIDIDevices) {
-		for (ConnectedUSBMIDIDevice& connection : controller) {
-			for (size_t cable = 0; cable < DELUGE_USB_MAX_CABLES; cable++) {
-				if (connection.cable[cable] == &device && connection.group[cable] != nullptr) {
-					f(*connection.group[cable]);
+	case deluge::midi::DeviceKind::UsbUpstream:
+		for (int32_t controller = 0; controller < DELUGE_USB_NUM_CONTROLLERS; controller++) {
+			f(computerGroup(controller, device.upstream_port()));
+		}
+		return;
+	case deluge::midi::DeviceKind::UsbDownstream:
+		for (auto& controller : connectedUSBMIDIDevices) {
+			for (ConnectedUSBMIDIDevice& slot : controller) {
+				for (uint8_t cable = 0; cable < slot.connection.cable_count(); cable++) {
+					const deluge::midi::Connection::Cable* found = slot.connection.cable(cable);
+					if (found != nullptr && found->device == &device && found->group != nullptr) {
+						f(*found->group);
+					}
 				}
 			}
 		}
+		return;
 	}
 }
 } // namespace MIDIDeviceManager

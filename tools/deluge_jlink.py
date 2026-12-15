@@ -82,7 +82,24 @@ DEFAULT_JLINKSCRIPT = default_jlinkscript()
 # and falls back to a Windows path, so it does not work here.
 SERVER_CANDIDATES = ("JLinkGDBServerCLExe", "JLinkGDBServerCL")
 GDB_PORT = 3333
-RTT_PORT = 19021
+
+
+def default_rtt_port(env=os.environ) -> int:
+    """The local port the GDB server serves RTT on: DELUGE_RTT_PORT when set (another program on this machine may
+    hold SEGGER's 19021), else 19021. Tools that start the server themselves (rig_flash) read it too."""
+    value = env.get("DELUGE_RTT_PORT")
+    if not value:
+        return 19021
+    try:
+        return int(value)
+    except ValueError:
+        sys.exit(f"DELUGE_RTT_PORT must be a port number, not {value!r}")
+
+
+def resolve_rtt_port(flag: int | None, env=os.environ) -> int:
+    """--rtt-port when given, else `default_rtt_port`."""
+    return flag if flag is not None else default_rtt_port(env)
+
 
 # Lines the GDB server prints about itself, kept out of the captured RTT so `rtt` is purely target output.
 SERVER_NOISE = re.compile(
@@ -178,6 +195,42 @@ def wait_for_port(port: int, deadline: float) -> bool:
     return False
 
 
+def require_free_gdb_port(port: int) -> None:
+    """Refuses to start when another program already listens on the GDB port: our server could not bind it, and gdb
+    would load the image through that program's server, onto whatever board it drives."""
+    if port_listening(port):
+        raise TargetError(
+            3,
+            "probe-error",
+            f"local port {port} (the GDB server's) is already in use by another program, perhaps another GDB"
+            " server; stop it before a run",
+        )
+
+
+def port_listening(port: int) -> bool:
+    """Whether a program on this machine listens on `port`."""
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        try:
+            probe.connect(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def require_free_rtt_port(port: int) -> None:
+    """Refuses to start when another program already listens on `port`: the GDB server could not open its RTT
+    port, and the run would read that program instead of the target (an image that runs but prints nothing)."""
+    if not port_listening(port):
+        return
+    raise TargetError(
+        3,
+        "probe-error",
+        f"local port {port} is already in use by another program, so the GDB server cannot serve RTT on it;"
+        " pass --rtt-port or set DELUGE_RTT_PORT to a free port",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="Load, run and capture RTT from the Deluge via J-Link."
@@ -236,6 +289,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--rtt-address", default=None, help="override the _SEGGER_RTT address"
     )
     ap.add_argument(
+        "--rtt-port",
+        type=int,
+        default=None,
+        help="the local port the GDB server serves RTT on (default: $DELUGE_RTT_PORT, else 19021)",
+    )
+    ap.add_argument(
         "--paint",
         action="append",
         default=[],
@@ -266,13 +325,16 @@ class Target:
     gdb_script: str
     deadline: float
     files: Path
+    rtt_port: int
 
     def connect_rtt(self, deadline: float) -> socket.socket:
         """Connects to the RTT telnet port, retrying until `deadline`: the server drops a connection until
         the control block is discoverable."""
         while True:
             try:
-                return socket.create_connection(("127.0.0.1", RTT_PORT), timeout=1.0)
+                return socket.create_connection(
+                    ("127.0.0.1", self.rtt_port), timeout=1.0
+                )
             except OSError:
                 if time.time() >= deadline:
                     raise
@@ -337,6 +399,9 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
         )
     res.rtt_address = addr
 
+    args.rtt_port = resolve_rtt_port(args.rtt_port)
+    require_free_gdb_port(GDB_PORT)
+    require_free_rtt_port(args.rtt_port)
     server_cmd = [
         server,
         "-if",
@@ -351,7 +416,7 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
         "-port",
         str(GDB_PORT),
         "-rtttelnetport",
-        str(RTT_PORT),
+        str(args.rtt_port),
     ]
     if args.jlinkscript:
         # Without it the probe's reset asserts nRESET, and the ROM bootloader runs instead of the loaded image.
@@ -466,10 +531,10 @@ def _start(
                 gdb.kill()
             drain.join(2)
             raise load_error(gdb_lines)
-    if not wait_for_port(RTT_PORT, min(deadline, time.time() + 30)):
+    if not wait_for_port(args.rtt_port, min(deadline, time.time() + 30)):
         gdb.kill()
         raise TargetError(3, "probe-error", "J-Link RTT telnet port never opened")
-    return Target(srv, gdb, gdb_script_path, deadline, load_dir)
+    return Target(srv, gdb, gdb_script_path, deadline, load_dir, args.rtt_port)
 
 
 def main() -> int:
@@ -512,7 +577,7 @@ def run(args: argparse.Namespace) -> int:
     outcome: tuple[int, str] | None = None
 
     try:
-        rtt = socket.create_connection(("127.0.0.1", RTT_PORT), timeout=1.0)
+        rtt = socket.create_connection(("127.0.0.1", target.rtt_port), timeout=1.0)
         buf = ""
         while time.time() < deadline and len(res.rtt) < args.max_lines:
             try:
@@ -527,7 +592,9 @@ def run(args: argparse.Namespace) -> int:
                 if time.time() >= deadline:
                     break
                 try:
-                    rtt = socket.create_connection(("127.0.0.1", RTT_PORT), timeout=1.0)
+                    rtt = socket.create_connection(
+                        ("127.0.0.1", target.rtt_port), timeout=1.0
+                    )
                 except OSError:
                     break
                 continue
