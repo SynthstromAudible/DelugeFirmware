@@ -16,14 +16,14 @@
 ///
 /// A clip's melodic rows each hold notes at one pitch. A scale change moves every note by destination(); notes whose
 /// destination differs from their row's move to another row, and rows landing on one pitch merge. The planner decides;
-/// the clip applies its decisions. It reads the rows through a RowSource, so nothing is copied, and the usual case (no
+/// the clip applies its decisions. It reads the rows through a row_source, so nothing is copied, and the usual case (no
 /// accidentals anywhere) moves whole rows without looking at a note twice.
 
 namespace deluge::music {
 
 /// @brief A clip's melodic rows as the planner reads them: rows in ascending pitch, each with its notes' markers.
 template <class R>
-concept RowSource = requires(const R& rows, std::size_t row, std::size_t note) {
+concept row_source = requires(const R& rows, std::size_t row, std::size_t note) {
 	{ rows.row_count() } -> std::convertible_to<std::size_t>;
 	{ rows.pitch(row) } -> std::convertible_to<int32_t>;
 	{ rows.note_count(row) } -> std::convertible_to<std::size_t>;
@@ -46,7 +46,7 @@ public:
 	///
 	/// So when the change goes by scale degree (no letter mapping), every row is in the old key and lands in the final
 	/// one, no note is marked, and the rows stay in strictly ascending order.
-	template <RowSource R>
+	template <row_source R>
 	[[nodiscard]] bool moves_whole_rows(const R& rows) const {
 		if (change_.letter_mapping()) {
 			return false;

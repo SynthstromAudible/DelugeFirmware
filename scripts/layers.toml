@@ -72,6 +72,7 @@ clean = true
 
 [[directory]]
 path = "music"
+clean = true
 
 [[directory]]
 path = "platform"
@@ -261,6 +262,7 @@ may_include = [
 name = "music"
 root = "src/music"
 prefix = "music/"
+clean = true
 may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",

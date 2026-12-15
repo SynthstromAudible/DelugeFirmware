@@ -18,7 +18,7 @@ using namespace deluge::music::western;
 
 namespace {
 
-/// Rows as plain values, for the planner's RowSource.
+/// Rows as plain values, for the planner's row_source.
 struct Rows {
 	struct Row {
 		int32_t pitch;
@@ -32,7 +32,7 @@ struct Rows {
 	[[nodiscard]] AnchorMarker marker(size_t i, size_t n) const { return rows[i].markers[n]; }
 };
 
-static_assert(RowSource<Rows>);
+static_assert(row_source<Rows>);
 
 const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
 
