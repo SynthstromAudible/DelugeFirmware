@@ -458,7 +458,11 @@ void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& 
 
 bool MelodicInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
 
-	earlyNotes.clear();
+	// The notes played just before a count-in ended are for the active Clip, which launching it again as the count-in
+	// ends sets once more (InstrumentClip::recordEarlyNotes())
+	if (modelStack == nullptr || modelStack->getTimelineCounterAllowNull() != activeClip) {
+		earlyNotes.clear();
+	}
 
 	return Instrument::setActiveClip(modelStack, maySendMIDIPGMs);
 }

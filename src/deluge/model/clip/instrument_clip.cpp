@@ -444,72 +444,36 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 	}
 }
 
-// Records the notes played just before linear recording begins (Drum::recordNoteOnEarly(),
-// MelodicInstrument::earlyNotes) at this Clip's start.
+// Records the notes played in the last moments of a count-in (Drum::recordNoteOnEarly(), MelodicInstrument::earlyNotes)
+// at this Clip's start, as the count-in ends: each as recordNoteOn() records a note played at the start, to end at its
+// pad's release, or a tick long if that's been released already.
 void InstrumentClip::recordEarlyNotes(ModelStackWithTimelineCounter* modelStack) {
+	auto record = [&](ModelStackWithNoteRow* modelStackWithNoteRow, int32_t velocity, bool stillActive) {
+		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+		if (noteRow == nullptr) {
+			return;
+		}
+		recordNoteOn(modelStackWithNoteRow, velocity, true);
+		if (!stillActive) {
+			noteRow->recordingNotePos_ = -1; // Released already
+		}
+	};
+
 	if (output->type == OutputType::KIT) {
-		Kit* kit = (Kit*)output;
-
-		Action* action = nullptr;
-
-		for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
-
+		for (Drum* thisDrum = ((Kit*)output)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
 			int32_t velocity = thisDrum->earlyNoteVelocity;
-
 			if (velocity != 0) {
 				thisDrum->earlyNoteVelocity = 0;
-
-				int32_t noteRowIndex;
-				NoteRow* noteRow = getNoteRowForDrum(
-				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
-				if (noteRow) {
-
-					if (!action) {
-						action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-					}
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, noteRow);
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow, action);
-					if (!thisDrum->earlyNoteStillActive) {
-						D_PRINTLN("skipping next note");
-
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
-				}
+				record(getNoteRowForDrum(modelStack, thisDrum), velocity, thisDrum->earlyNoteStillActive);
 			}
 		}
 	}
-
 	else {
 		MelodicInstrument* melodicInstrument = (MelodicInstrument*)output;
-		if (!melodicInstrument->earlyNotes.empty()) {
-
-			Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-			for (auto [note, noteInfo] : melodicInstrument->earlyNotes) {
-				const auto [velocity, still_active] = noteInfo;
-
-				ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYNote(note, modelStack);
-				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-				if (noteRow != nullptr) {
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow, action);
-					if (!still_active) {
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
-				}
-			}
-
-			melodicInstrument->earlyNotes.clear();
+		for (auto [note, noteInfo] : melodicInstrument->earlyNotes) {
+			record(getOrCreateNoteRowForYNote(note, modelStack), noteInfo.velocity, noteInfo.still_active);
 		}
+		melodicInstrument->earlyNotes.clear();
 	}
 }
 
