@@ -2553,8 +2553,8 @@ constexpr std::array kAwaitingSnapshot{std::string_view{"note_blurred_adjust"}};
 inline bool emulator_snapshot_exists(std::string_view emulator) {
 	const size_t colon = emulator.find(':');
 	const std::string script{emulator.substr(0, colon)};
-	const std::optional<std::string> text = diff::read_file(std::filesystem::path{DELUGE_REPO_ROOT} / "tests"
-	                                                        / "ui-scripts" / "parity" / (script + ".txt"));
+	const std::optional<std::string> text =
+	    diff::read_file(std::filesystem::path{DELUGE_REPO_ROOT} / "tests" / "ui-scripts" / "flows" / (script + ".txt"));
 	if (!text) {
 		return false;
 	}
