@@ -40,6 +40,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/received_midi.h"
 #include "support/value_records.h"
 #include "ui/controls/knob_math.h"
 
@@ -151,7 +152,7 @@ size_t writeCount() {
 /// Send a CC on DIN as the app's MIDI input does.
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	playbackHandler.midiCCReceived(deluge::midi::group_of(din()), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::midi::group_of(din()), channel, number, value, &thru);
 }
 
 /// MIDI follow's own state, put to what an example needs and back: channel A on DIN channel 0, no CC followed, JUMP

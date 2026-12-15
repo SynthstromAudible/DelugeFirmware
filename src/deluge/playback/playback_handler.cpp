@@ -16,6 +16,7 @@
  */
 
 #include "playback/playback_handler.h"
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
@@ -3056,26 +3057,25 @@ void PlaybackHandler::midiCommandReleased(GlobalMIDICommand command, int32_t not
 	}
 }
 
-void PlaybackHandler::midiMappingPressed(const deluge::control::Target& target) {
-	if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
-		if (arrangement.hasPlaybackActive()) {
-			switchToSession();
-		}
-		session.armSection(section->section, kMIDIKeyInputLatency);
+void PlaybackHandler::midiMappingPressed(const deluge::project::SectionLaunchTarget& target) {
+	if (arrangement.hasPlaybackActive()) {
+		switchToSession();
 	}
-	else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
-		if (arrangement.hasPlaybackActive()) {
-			switchToSession();
-		}
+	session.armSection(target.section, kMIDIKeyInputLatency);
+}
 
-		session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
-		               .clip = deluge::project::ClipId{mute->clip_id},
-		               .immediate = Buttons::isShiftButtonPressed(),
-		               .button_latency = kMIDIKeyInputLatency});
-
-		// use root UI in case this is called from performance view
-		sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
+void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target) {
+	if (arrangement.hasPlaybackActive()) {
+		switchToSession();
 	}
+
+	session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+	               .clip = deluge::project::ClipId{target.clip_id},
+	               .immediate = Buttons::isShiftButtonPressed(),
+	               .button_latency = kMIDIKeyInputLatency});
+
+	// use root UI in case this is called from performance view
+	sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 }
 
 void PlaybackHandler::expectEvent() {
@@ -3325,15 +3325,12 @@ using deluge::control::ChannelRole;
 using deluge::control::Control;
 using deluge::control::ControlKind;
 using deluge::control::Edge;
+using deluge::control::kAllNotes;
+using deluge::control::kAllNotesOffCc;
 using deluge::control::Target;
 using deluge::midi::Kind;
 using deluge::midi::Message;
 using deluge::project::GlobalCommand;
-
-/// The CC a sequencer sends for all notes off.
-constexpr uint8_t kAllNotesOffCc = 123;
-/// The note number all notes off reaches follow and the outputs as.
-constexpr int32_t kAllNotes = -32768;
 
 /// A note message as the follow and output offers take it: all notes off is a note-off of kAllNotes.
 struct NoteEvent {
@@ -3365,11 +3362,15 @@ class FirmwareLookup final : public deluge::control::Lookup {
 public:
 	explicit FirmwareLookup(deluge::midi::GroupRef from) : from_{from} {}
 
-	void visit(const Control& control, deluge::base::function_ref<void(const Target&)> hit) const override {
+	void visit(const Control& control, deluge::control::CommandScope scope,
+	           deluge::base::function_ref<void(const Target&)> hit) const override {
 		const MidiBindings& bindings = midiBindings();
 		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
 		for (size_t c = 0; c < commands.size(); c++) {
-			commands[c] = bindings.commandAnswers(static_cast<GlobalCommand>(c), from_.device(), control);
+			const auto command = static_cast<GlobalCommand>(c);
+			const bool asked = scope == deluge::control::CommandScope::All
+			                   || std::ranges::contains(deluge::control::kMomentaryCommands, command);
+			commands[c] = asked && bindings.commandAnswers(command, from_.device(), control);
 		}
 		// Every hit is collected before any acts: a clip toggle can delete clips (a pending overdub) or reach a write
 		// that rebuilds the index.
@@ -3408,7 +3409,8 @@ public:
 
 	bool learn(const Arrival& arrival) override {
 		const Message& m = arrival.message;
-		const int32_t corz = channelOrZone(from_.group().zones(deluge::midi::Direction::In), m.channel);
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
 		switch (m.kind) {
 		case Kind::NoteOn:
 			return getCurrentUI()->noteOnReceivedForMidiLearn(from_, corz, m.data1, m.data2);
@@ -3452,8 +3454,14 @@ public:
 	}
 
 	void mapping(const Target& target, Edge edge) override {
-		if (edge == Edge::Press) {
-			playbackHandler.midiMappingPressed(target);
+		if (edge != Edge::Press) {
+			return;
+		}
+		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*section);
+		}
+		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*mute);
 		}
 	}
 
@@ -3576,44 +3584,4 @@ void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const de
 	FirmwareLookup lookup{from};
 	FirmwareReceivers receivers{from, allNotesOff ? nullptr : doingMidiThru};
 	deluge::control::dispatch(arrival, lookup, receivers);
-}
-
-void PlaybackHandler::noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note,
-                                          int32_t velocity, bool* doingMidiThru) {
-	const auto ch = static_cast<uint8_t>(channel);
-	if (note == kAllNotes) {
-		dispatchReceivedMidi(from, Message::control_change(ch, kAllNotesOffCc, 0), doingMidiThru);
-		return;
-	}
-	const auto number = static_cast<uint8_t>(note);
-	const auto vel = static_cast<uint8_t>(velocity);
-	dispatchReceivedMidi(from, on ? Message::note_on(ch, number, vel) : Message::note_off(ch, number, vel),
-	                     doingMidiThru);
-}
-
-void PlaybackHandler::midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
-                                     bool* doingMidiThru) {
-	dispatchReceivedMidi(from, Message::control_change(channel, ccNumber, value), doingMidiThru);
-}
-
-void PlaybackHandler::programChangeReceived(deluge::midi::GroupRef from, int32_t channel, int32_t program) {
-	bool thru = false;
-	dispatchReceivedMidi(from, Message::program_change(static_cast<uint8_t>(channel), static_cast<uint8_t>(program)),
-	                     &thru);
-}
-
-void PlaybackHandler::pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
-                                        bool* doingMidiThru) {
-	dispatchReceivedMidi(from, Message{.kind = Kind::PitchBend, .channel = channel, .data1 = data1, .data2 = data2},
-	                     doingMidiThru);
-}
-
-void PlaybackHandler::aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
-                                         bool* doingMidiThru) {
-	const auto ch = static_cast<uint8_t>(channel);
-	const auto v = static_cast<uint8_t>(value);
-	dispatchReceivedMidi(from,
-	                     noteCode == -1 ? Message::channel_aftertouch(ch, v)
-	                                    : Message::poly_aftertouch(ch, static_cast<uint8_t>(noteCode), v),
-	                     doingMidiThru);
 }

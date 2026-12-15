@@ -23,6 +23,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -70,16 +71,33 @@ struct Control {
 /// session clip's mute.
 using Target = std::variant<project::CommandBindingTarget, project::SectionLaunchTarget, project::ClipMuteTarget>;
 
+/// @brief The commands a release lets go of: the momentary ones. A note-off is claimed only by these (and by mappings).
+inline constexpr std::array kMomentaryCommands{project::GlobalCommand::TRANSPOSE, project::GlobalCommand::FILL,
+                                               project::GlobalCommand::SHIFT};
+
+/// @brief The CC whose value 0 is all notes off; it and the channel-mode CCs above 119 are not controls.
+inline constexpr uint8_t kAllNotesOffCc = 123;
+/// @brief The note number all notes off is offered as.
+inline constexpr int32_t kAllNotes = -32768;
+
+/// @brief Which commands a visit asks about.
+enum class CommandScope : uint8_t {
+	All,       ///< every command (a press, or a CC at 0, which any command hit claims)
+	Momentary, ///< only kMomentaryCommands (a note-off, which nothing else claims)
+};
+
 /// @brief Says which targets a control hits.
 class Lookup {
 public:
 	virtual ~Lookup() = default;
 	/// @brief Call @p hit with each target @p control hits: commands in slot order, then sections ascending, then
-	/// session clips from the session's end. Every hit is found before the first call, so a call that changes the
-	/// song cannot change which targets are visited.
-	/// @param control The control.
-	/// @param hit     Called once per target hit.
-	virtual void visit(const Control& control, base::function_ref<void(const Target&)> hit) const = 0;
+	/// session clips from the session's end. Every hit is found before the first call; a target an earlier call
+	/// removed (a session clip a toggle deleted) is skipped, and nothing a call adds is visited.
+	/// @param control  The control.
+	/// @param commands Which commands to ask about; commands outside it are never visited.
+	/// @param hit      Called once per target hit.
+	virtual void visit(const Control& control, CommandScope commands,
+	                   base::function_ref<void(const Target&)> hit) const = 0;
 };
 
 /// @brief Whether a control is pressed or let go.

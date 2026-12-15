@@ -153,6 +153,9 @@ public:
 	/// command (by session index, descending) that @p control from @p from triggers: a binding on its raw channel or,
 	/// when it has one, its zone (each in the legacy encoding for its kind) with its number, as
 	/// LearnedMIDI::equalsNoteOrCC matches them.
+	/// A target is offered once per binding that answers: today's tables hold one source per section or clip, so once;
+	/// a table that let one target hold a binding on a channel and another on its zone would offer it twice (a clip
+	/// toggled twice), and must merge such duplicates here.
 	/// @param from    The cable the MIDI came from.
 	/// @param control The control: a note, CC or program change on a raw channel, with its MPE zone if it has one.
 	/// @param fn      Called with each IndexedEntry hit, in that order.
@@ -164,7 +167,8 @@ public:
 		};
 		const auto raw = on(control.channel + offset);
 		const auto zone = control.zone ? on(*control.zone + offset) : std::ranges::subrange{raw.end(), raw.end()};
-		// The two codes' bindings, each in rank order, merged: an entry sits under one code, so none is offered twice
+		// The two codes' bindings, each in rank order, merged: an entry sits under one code, so no entry is offered
+		// twice
 		auto a = raw.begin();
 		auto b = zone.begin();
 		const auto offer = [&](auto& it) {

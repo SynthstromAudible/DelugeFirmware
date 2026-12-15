@@ -72,6 +72,18 @@ std::vector<std::string> calls(const Arrival& arrival, std::vector<std::pair<Con
 
 using Calls = std::vector<std::string>;
 
+/// The scope each lookup visit asked for while one arrival was dispatched.
+Calls scopes(const Arrival& arrival) {
+	TableLookup lookup;
+	RecordingReceivers receivers;
+	dispatch(arrival, lookup, receivers);
+	Calls named;
+	for (const CommandScope scope : lookup.scopes) {
+		named.emplace_back(scope == CommandScope::All ? "all" : "momentary");
+	}
+	return named;
+}
+
 } // namespace
 
 // clang-format off
@@ -109,6 +121,12 @@ describe midi_dispatch("the MIDI dispatcher", ${
 		expect(calls(plain(Message::note_off(kChannel, kNote, 64)),
 		             {{note, command(GlobalCommand::SHIFT)}, {note, command(GlobalCommand::FILL)}}))
 		    .to_equal(Calls{"command SHIFT release", "command FILL release"}, "in the order the lookup finds them");
+	});
+
+	it("asks the lookup about the momentary commands alone for a note-off, and every command otherwise", _ {
+		expect(scopes(plain(Message::note_off(kChannel, kNote, 64)))).to_equal(Calls{"momentary"});
+		expect(scopes(plain(Message::control_change(kChannel, kCc, 0)))).to_equal(Calls{"all"}, "a CC at 0");
+		expect(scopes(plain(Message::note_on(kChannel, kNote, 100)))).to_equal(Calls{"all"}, "a note-on");
 	});
 
 	it("a note-off hitting PLAY passes through to follow and the outputs", _ {

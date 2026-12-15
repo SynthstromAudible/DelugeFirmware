@@ -1061,7 +1061,8 @@ MIDIFollowChannelType MidiFollow::getChannelTypeForTrackFeedback() {
 }
 
 /// Add a configured MIDI Follow channel type to the feedback target list.
-/// Returns false when the type is not a real feedback target, has not been learned, is a duplicate MIDI channel,
+/// Returns false when the type is not a real feedback target, has not been learned, is a duplicate MIDI channel (on the
+/// same device, when inputs are told apart),
 /// or would exceed the fixed feedback target list.
 bool MidiFollow::addChannelTypeForFeedback(FeedbackChannelTypes& feedbackChannelTypes, size_t& numChannelTypes,
                                            MIDIFollowChannelType feedbackChannelType) {
@@ -1082,10 +1083,14 @@ bool MidiFollow::addChannelTypeForFeedback(FeedbackChannelTypes& feedbackChannel
 		return false;
 	}
 
-	// Combined feedback modes can resolve to the same MIDI channel through Track and A/B/C; send once.
+	// Combined feedback modes can resolve to the same MIDI channel through Track and A/B/C; send once. Told apart by
+	// device, a send goes only to its channel's device, so two channels are one send only on the same device too.
 	for (size_t i = 0; i < numChannelTypes; i++) {
 		LearnedMIDI& existingMidiInput = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelTypes[i])];
-		if (existingMidiInput.channelOrZone == midiInput.channelOrZone) {
+		const bool same_device =
+		    !MIDIDeviceManager::differentiatingInputsByDevice
+		    || (existingMidiInput.cable == midiInput.cable && existingMidiInput.any_port == midiInput.any_port);
+		if (existingMidiInput.channelOrZone == midiInput.channelOrZone && same_device) {
 			return false;
 		}
 	}

@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "util/c_string.h"
@@ -45,7 +44,12 @@ class Kit;
 namespace deluge::midi {
 class Device;
 class GroupRef;
+struct Message;
 } // namespace deluge::midi
+namespace deluge::project {
+struct ClipMuteTarget;
+struct SectionLaunchTarget;
+} // namespace deluge::project
 class NoteRow;
 class Song;
 
@@ -237,21 +241,6 @@ public:
 	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
 	///                      none).
 	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
-	/// @brief A received note, through dispatchReceivedMidi (the old call shape, kept for its callers): a note of
-	/// -32768 is all notes off.
-	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
-	                         bool* doingMidiThru);
-	/// @brief A received CC (below the channel-mode CCs), through dispatchReceivedMidi.
-	void midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
-	                    bool* doingMidiThru);
-	/// @brief A received program change, through dispatchReceivedMidi.
-	void programChangeReceived(deluge::midi::GroupRef from, int32_t channel, int32_t program);
-	/// @brief A received pitch bend, through dispatchReceivedMidi.
-	void pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
-	                       bool* doingMidiThru);
-	/// @brief Received aftertouch, through dispatchReceivedMidi: @p noteCode -1 is channel aftertouch.
-	void aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
-	                        bool* doingMidiThru);
 	/// @brief A global command pressed by received MIDI (deluge::control::dispatch decides when).
 	/// @param command The command.
 	/// @param note    The note or CC that pressed it (TRANSPOSE reads it).
@@ -260,9 +249,14 @@ public:
 	/// @param command The command.
 	/// @param note    The note or CC that let it go (TRANSPOSE reads it).
 	void midiCommandReleased(GlobalMIDICommand command, int32_t note);
-	/// @brief A section's launch or a session clip's mute pressed by received MIDI.
-	/// @param target The section or clip (a command target does nothing).
-	void midiMappingPressed(const deluge::control::Target& target);
+	/// @brief A section's launch pressed by received MIDI: the section is armed (from the arrangement, the session
+	/// first).
+	/// @param target The section.
+	void midiMappingPressed(const deluge::project::SectionLaunchTarget& target);
+	/// @brief A session clip's mute pressed by received MIDI: the clip is toggled (from the arrangement, the session
+	/// first).
+	/// @param target The clip.
+	void midiMappingPressed(const deluge::project::ClipMuteTarget& target);
 	void loopCommand(OverDubType overdubNature);
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();

@@ -3211,8 +3211,8 @@ void InstrumentClipView::potentiallyRecordAuditionPadAction(
 		if (velocity != 0) {
 
 			// If count-in is on, we only got here if it's very nearly finished, so pre-empt that note.
-			// This is basic. For MIDI input, we do this in a couple more cases - see noteMessageReceived()
-			// in MelodicInstrument and Kit
+			// This is basic. For MIDI input, we do this in a couple more cases - see MelodicInstrument::receivedNote()
+			// and Kit::receivedNoteForKit()
 			if (isUIModeActive(UI_MODE_RECORD_COUNT_IN)) {
 				recordNoteOnEarly(velocity, yDisplay, instrument, isKit, modelStackWithNoteRowOnCurrentClip, drum);
 			}

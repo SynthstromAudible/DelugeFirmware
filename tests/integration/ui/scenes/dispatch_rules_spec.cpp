@@ -27,11 +27,16 @@
 #include "processing/players/playing_value.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/midi_out_tap.h"
+#include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "util/functions.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
+#include <string>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/learned_fixture.h"
@@ -161,17 +166,17 @@ struct MpeZone {
 
 void noteOn(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(from), true, channel, note, 100, &thru);
+	deluge::test::received::note(deluge::midi::group_of(from), true, channel, note, 100, &thru);
 }
 
 void noteOff(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(from), false, channel, note, 64, &thru);
+	deluge::test::received::note(deluge::midi::group_of(from), false, channel, note, 64, &thru);
 }
 
 void cc(deluge::midi::Device& from, uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	playbackHandler.midiCCReceived(deluge::midi::group_of(from), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::midi::group_of(from), channel, number, value, &thru);
 }
 
 bool fill() {
@@ -242,6 +247,34 @@ struct Followed {
 		ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(*song, lpf, memory);
 		return params::knob_pos_for(stack->kind, stack->paramId, deluge::players::shownValue(*stack));
 	}
+};
+
+/// @brief Every MIDI follow channel (A, B, C and the tracks') and the feedback mode, put back as they were when it
+///        goes out of scope, so an example that rebinds them leaves nothing behind even if an expectation fails.
+struct FollowChannelsKept {
+	std::array<::LearnedMIDI, kNumMIDIFollowChannelTypesIncludingTracks> saved{};
+	MIDIFollowFeedbackChannelType saved_feedback = midiEngine.midiFollowFeedbackChannelType;
+	FollowChannelsKept() { std::ranges::copy(midiEngine.midiFollowChannelType, saved.begin()); }
+	~FollowChannelsKept() {
+		std::ranges::copy(saved, std::begin(midiEngine.midiFollowChannelType));
+		midiEngine.midiFollowFeedbackChannelType = saved_feedback;
+	}
+	FollowChannelsKept(const FollowChannelsKept&) = delete;
+	FollowChannelsKept& operator=(const FollowChannelsKept&) = delete;
+};
+
+/// @brief A clip's mute and solo state, put back as it was when it goes out of scope.
+struct ClipStateKept {
+	Clip& clip;
+	bool active = clip.activeIfNoSolo;
+	bool soloing = clip.soloingInSessionMode;
+	explicit ClipStateKept(Clip& kept) : clip{kept} {}
+	~ClipStateKept() {
+		clip.activeIfNoSolo = active;
+		clip.soloingInSessionMode = soloing;
+	}
+	ClipStateKept(const ClipStateKept&) = delete;
+	ClipStateKept& operator=(const ClipStateKept&) = delete;
 };
 
 } // namespace
@@ -358,8 +391,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 
 	it("rule: whichever of follow channels A, B and C matches drives the clip", _ {
 		Followed followed{kCc};
-		const ::LearnedMIDI saved_b = midiEngine.midiFollowChannelType[1];
-		const ::LearnedMIDI saved_c = midiEngine.midiFollowChannelType[2];
+		const FollowChannelsKept kept;
 		midiEngine.midiFollowChannelType[0].channelOrZone = kChannel + 6;
 		for (const size_t which : {size_t{1}, size_t{2}}) {
 			midiEngine.midiFollowChannelType[1].clear();
@@ -370,13 +402,11 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 			cc(din(), kChannel, kCc, 100);
 			expect(followed.lpfKnob()).to_equal(36, which == 1 ? "the LPF, B alone matching" : "the LPF, C alone matching");
 		}
-		midiEngine.midiFollowChannelType[1] = saved_b;
-		midiEngine.midiFollowChannelType[2] = saved_c;
 	});
 
 	it("rule: CC 89 and 90 on a Track channel mute and solo its clip and are swallowed at 0", _ {
 		Followed followed{kMuteCc};
-		const ::LearnedMIDI saved_track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		const FollowChannelsKept kept;
 		// Track 1 (the synth, the song's only track) on a channel of its own, A staying on kChannel; CC 89 follows the
 		// LPF, so a CC the track channel let through would move it
 		::LearnedMIDI& track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
@@ -384,6 +414,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		track.cable = &din();
 		track.channelOrZone = kTrackChannel;
 		Clip& clip = *followed.synth.clip;
+		const ClipStateKept clip_kept{clip};
 		const bool was_active = clip.activeIfNoSolo;
 		followed.setLpf(10);
 		cc(din(), kTrackChannel, kMuteCc, 127);
@@ -395,9 +426,28 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 127");
 		cc(din(), kTrackChannel, kSoloCc, 0);
 		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 0");
-		clip.soloingInSessionMode = false;
-		clip.activeIfNoSolo = was_active;
-		midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes] = saved_track;
+	});
+
+	it("rule: track-and-A feedback, both on one channel, goes to each bound device when inputs are told apart", _ {
+		Followed followed{kCc};
+		const FollowChannelsKept kept;
+		::LearnedMIDI& track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		track.clear();
+		track.cable = &deviceA();
+		track.channelOrZone = kChannel;
+		midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::TrackAndA;
+		{
+			Differentiation differentiation{true};
+			spec::midi_out::clear();
+			midiFollow.sendCCForMidiFollowFeedback(kCc, 0);
+			expect(spec::midi_out::take()).to_equal(std::string{"b3 14 40"}, "DIN, channel A's device, told apart");
+		}
+		{
+			Differentiation differentiation{false};
+			spec::midi_out::clear();
+			midiFollow.sendCCForMidiFollowFeedback(kCc, 0);
+			expect(spec::midi_out::take()).to_equal(std::string{"b3 14 40"}, "DIN, once, not told apart");
+		}
 	});
 
 	it("rule: a note-off on a command with no release passes through", _ {

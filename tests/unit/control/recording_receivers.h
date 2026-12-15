@@ -19,6 +19,7 @@
 
 #include "control/midi_dispatch.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <string_view>
@@ -80,10 +81,17 @@ class TableLookup final : public Lookup {
 public:
 	/// The rows, in the order their hits are visited.
 	std::vector<std::pair<Control, Target>> rows;
+	/// The scope each visit asked for, in order.
+	mutable std::vector<CommandScope> scopes;
 
-	void visit(const Control& control, base::function_ref<void(const Target&)> hit) const override {
+	void visit(const Control& control, CommandScope commands,
+	           base::function_ref<void(const Target&)> hit) const override {
+		scopes.push_back(commands);
 		for (const auto& [row, target] : rows) {
-			if (row == control) {
+			const auto* command = std::get_if<project::CommandBindingTarget>(&target);
+			const bool asked = command == nullptr || commands == CommandScope::All
+			                   || std::ranges::contains(kMomentaryCommands, command->command);
+			if (row == control && asked) {
 				hit(target);
 			}
 		}

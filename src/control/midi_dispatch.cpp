@@ -18,7 +18,6 @@
 #include "control/midi_dispatch.h"
 
 #include <algorithm>
-#include <array>
 
 namespace deluge::control {
 namespace {
@@ -26,15 +25,8 @@ namespace {
 using midi::Kind;
 using project::GlobalCommand;
 
-/// The CC a sequencer sends for all notes off.
-constexpr uint8_t kAllNotesOffCc = 123;
 /// The first channel-mode CC: from here up a CC is not a control.
 constexpr uint8_t kFirstChannelModeCc = 120;
-/// The number a note-off for all notes carries.
-constexpr int32_t kAllNotes = -32768;
-
-/// The commands a release lets go of: the momentary ones.
-constexpr std::array kMomentary{GlobalCommand::TRANSPOSE, GlobalCommand::FILL, GlobalCommand::SHIFT};
 
 /// @p arrival's control of @p kind numbered @p number.
 Control control_of(const Arrival& arrival, ControlKind kind, int32_t number) {
@@ -45,7 +37,7 @@ Control control_of(const Arrival& arrival, ControlKind kind, int32_t number) {
 /// @return Whether it hit any.
 bool press(const Control& control, const Lookup& lookup, Receivers& receivers) {
 	bool hit_any = false;
-	lookup.visit(control, [&](const Target& target) {
+	lookup.visit(control, CommandScope::All, [&](const Target& target) {
 		hit_any = true;
 		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target)) {
 			receivers.command(command->command, Edge::Press, control);
@@ -66,9 +58,10 @@ enum class Claim : uint8_t { LetGo, AnyCommand };
 ///         hit any command.
 bool release(const Control& control, const Lookup& lookup, Receivers& receivers, Claim claim) {
 	bool claimed = false;
-	lookup.visit(control, [&](const Target& target) {
+	const CommandScope commands = claim == Claim::AnyCommand ? CommandScope::All : CommandScope::Momentary;
+	lookup.visit(control, commands, [&](const Target& target) {
 		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target)) {
-			if (std::ranges::contains(kMomentary, command->command)) {
+			if (std::ranges::contains(kMomentaryCommands, command->command)) {
 				claimed = true;
 				receivers.command(command->command, Edge::Release, control);
 			}
