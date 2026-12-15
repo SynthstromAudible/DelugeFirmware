@@ -125,7 +125,10 @@ void set_engine_device(Device& device, const project::MidiDeviceSettings& settin
 	}
 }
 
-void apply_commands() {
+/// Projects the commands onto the engine's slots. @p write_flash: whether a change is written to flash, which caches
+/// them; a learn leaves it to the learn's end and the settings menu's close, which write flash outside the audio
+/// routine.
+void apply_commands(bool write_flash) {
 	const std::array<project::CommandSlot, project::kGlobalCommandCount> slots =
 	    project::command_slots(g_store, kNoFactory);
 	bool changed = false;
@@ -139,7 +142,7 @@ void apply_commands() {
 		changed = changed || slot.channelOrZone != before.channelOrZone || slot.noteOrCC != before.noteOrCC
 		          || slot.cable != before.cable || slot.any_port != before.any_port;
 	}
-	if (changed) {
+	if (changed && write_flash) {
 		FlashStorage::writeSettings();
 	}
 }
@@ -335,7 +338,7 @@ project::MidiDeviceSettings factory_device(const MidiDeviceRef& device) {
 }
 
 void apply() {
-	apply_commands();
+	apply_commands(true);
 	apply_follow();
 	apply_devices();
 	++g_generation;
@@ -387,8 +390,9 @@ void slot_changed(project::GlobalCommand command) {
 		project::unlearn_command(g_store, command);
 	}
 	// The commands only: the follow and device settings the engine holds may be newer than the store's (a menu edit
-	// not yet captured), and projecting them would undo it.
-	apply_commands();
+	// not yet captured), and projecting them would undo it. A learn runs from MIDI input: flash is written when it
+	// ends.
+	apply_commands(false);
 	++g_generation;
 }
 

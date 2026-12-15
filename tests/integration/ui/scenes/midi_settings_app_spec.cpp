@@ -30,6 +30,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_settings_app.h"
 #include "io/midi/midi_settings_files.h"
+#include "libdeluge/flash.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
@@ -40,6 +41,7 @@
 #include "support/spec_device.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
@@ -200,6 +202,18 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 		expect(follow.value_or(MidiFollowSettings{}).flash_imported).to_equal(true);
 		reload();
 		expect(bindings_of("Commands")).to_equal(std::vector{note_command(GlobalCommand::RECORD, 0, 62)}, "not imported twice");
+	});
+
+	it("a learn from a device does not write flash: the learn's end and the menu's close do", _ {
+		std::array<uint8_t, 256> before{};
+		deluge_flash_read(0, before.data(), before.size());
+		// Inputs not told apart: the store binds the command with no device, so the slot the learn wrote changes.
+		deluge::test::midi_settings::learn_command(GlobalCommand::PLAY, &MIDIDeviceManager::dinMIDIPorts, 0, 60, false);
+		std::array<uint8_t, 256> after{};
+		deluge_flash_read(0, after.data(), after.size());
+		expect(after).to_equal(before);
+		deluge::midi::Device* const none = nullptr;
+		expect(slot(GlobalCommand::PLAY).cable).to_equal(none, "the slot follows the store");
 	});
 
 	it("an unreadable Follow.json is not written by the flash import, nor a map it named", _ {
