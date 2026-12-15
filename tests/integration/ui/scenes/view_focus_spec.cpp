@@ -59,6 +59,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/midi_live_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
@@ -135,7 +136,7 @@ void learnAndSendVolume(const spec::SongFixture& f, uint8_t value) {
 	}
 	activate(f);
 	deluge::midi::refreshMappingIndex();
-	deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 74,
+	deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 74,
 	                                value);
 }
 
@@ -900,7 +901,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		activate(f);
 		deluge::midi::refreshMappingIndex();
-		deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
+		deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 		    {.owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE,
 		     .id = deluge::instruments::classic::param::kVolume, .clip_id = f.clip->id()});

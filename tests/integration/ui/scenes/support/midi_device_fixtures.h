@@ -18,6 +18,7 @@
 #include "io/midi/midi_device.h"
 #include "libdeluge/midi_io.h"
 #include "model/song/song.h"
+#include "support/midi_live_group.h"
 #include "support/spec_device.h"
 
 #include "support/menu_context.h"
@@ -92,8 +93,11 @@ struct CableState {
 		s += " thru=" + std::to_string(int(c.settings().thru));
 		for (int32_t p = 0; p < 2; p++) {
 			s += (p == 0 ? " in[" : " out[");
-			s += std::to_string(c.group().zones(midiDirection(static_cast<int32_t>(p))).lower_last_member()) + ","
-			     + std::to_string(c.group().zones(midiDirection(static_cast<int32_t>(p))).upper_last_member()) + "]";
+			s += std::to_string(c.expression_config().zones(midiDirection(static_cast<int32_t>(p))).lower_last_member())
+			     + ","
+			     + std::to_string(
+			         c.expression_config().zones(midiDirection(static_cast<int32_t>(p))).upper_last_member())
+			     + "]";
 		}
 		return s;
 	}
@@ -108,8 +112,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	a.settings().receive_clock = false;
 	a.settings().relative = false;
 	a.settings().thru = true;
-	(void)a.group().set_zones(deluge::midi::Direction::In, 3, 12);
-	(void)a.group().set_zones(deluge::midi::Direction::Out, 5, 10);
+	deluge::test::set_zones(a, deluge::midi::Direction::In, 3, 12);
+	deluge::test::set_zones(a, deluge::midi::Direction::Out, 5, 10);
 	a.forget_sent();
 
 	b.settings().velocity_to_level = 1073741824;
@@ -117,8 +121,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	b.settings().receive_clock = true;
 	b.settings().relative = true;
 	b.settings().thru = false;
-	(void)b.group().set_zones(deluge::midi::Direction::In, 1, 14);
-	(void)b.group().set_zones(deluge::midi::Direction::Out, 2, 13);
+	deluge::test::set_zones(b, deluge::midi::Direction::In, 1, 14);
+	deluge::test::set_zones(b, deluge::midi::Direction::Out, 2, 13);
 	b.forget_sent();
 }
 

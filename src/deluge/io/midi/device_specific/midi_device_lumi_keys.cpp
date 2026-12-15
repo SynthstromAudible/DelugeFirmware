@@ -157,8 +157,8 @@ void setColour(Device& device, ColourZone zone, RGB rgb) {
 } // namespace
 
 void on_connected(Device& device) {
-	uint8_t upperZoneLastChannel = device.group().zones(deluge::midi::Direction::In).upper_last_member();
-	uint8_t lowerZoneLastChannel = device.group().zones(deluge::midi::Direction::In).lower_last_member();
+	uint8_t upperZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
+	uint8_t lowerZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
 
 	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
 

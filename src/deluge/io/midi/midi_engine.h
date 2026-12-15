@@ -139,6 +139,9 @@ public:
 	/// @brief A connection's protocol state, @p group, is about to be freed: nothing the engine queued (a SysEx request
 	/// waiting on the card) refers to it after, and no reply goes to the connection.
 	void connection_gone(const deluge::midi::GroupProtocol& group);
+	/// @brief A group nothing feeds: where a queued SysEx request from a connection that went points, its reply route
+	/// one that may not send.
+	[[nodiscard]] static deluge::midi::GroupProtocol& gone_group();
 	/// @}
 
 	void sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter);

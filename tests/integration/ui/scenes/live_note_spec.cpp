@@ -8,6 +8,7 @@
 /// note log: what the instrument sounds, what the clip records, what it keeps as an early note. The recording state is
 /// set on the playback handler as a running song with RECORD on would have it.
 
+#include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/ui.h"
@@ -135,7 +136,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 		auto& kit = *static_cast<Kit*>(f.instrument);
 		Drum& drum = *f.clip->noteRows[0].drum;
 		if (path == Path::Midi) {
-			kit.receivedNoteForDrum(stack, deluge::midi::group_of(cable), true, 0, kNote, kVelocity, record, &thru,
+			kit.receivedNoteForDrum(stack, deluge::test::group_of(cable), true, 0, kNote, kVelocity, record, &thru,
 			                        &drum);
 		}
 		else {
@@ -146,7 +147,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 		std::string after_on = note_log(f);
 		ModelStackWithTimelineCounter* off_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 		if (path == Path::Midi) {
-			kit.receivedNoteForDrum(off_stack, deluge::midi::group_of(cable), false, 0, kNote, kDefaultLiftValue,
+			kit.receivedNoteForDrum(off_stack, deluge::test::group_of(cable), false, 0, kNote, kDefaultLiftValue,
 			                        record, &thru, &drum);
 		}
 		else {
@@ -156,7 +157,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	}
 	auto& m = *static_cast<MelodicInstrument*>(f.instrument);
 	if (path == Path::Midi) {
-		m.receivedNote(stack, deluge::midi::group_of(cable), true, 0, MIDIMatchType::CHANNEL, kNote, kVelocity, record,
+		m.receivedNote(stack, deluge::test::group_of(cable), true, 0, MIDIMatchType::CHANNEL, kNote, kVelocity, record,
 		               &thru);
 	}
 	else {
@@ -167,7 +168,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	std::string after_on = note_log(f);
 	ModelStackWithTimelineCounter* off_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 	if (path == Path::Midi) {
-		m.receivedNote(off_stack, deluge::midi::group_of(cable), false, 0, MIDIMatchType::CHANNEL, kNote,
+		m.receivedNote(off_stack, deluge::test::group_of(cable), false, 0, MIDIMatchType::CHANNEL, kNote,
 		               kDefaultLiftValue, record, &thru);
 	}
 	else {

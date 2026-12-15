@@ -3225,10 +3225,10 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 			// connections received
 			int32_t newBendRange = 0;
 			if (const auto zone = mpeZoneOf(midiInput->channelOrZone)) {
-				newBendRange = zoneBendRange(midiInput->cable->group(), *zone, BEND_RANGE_FINGER_LEVEL);
+				newBendRange = zoneBendRange(midiInput->cable->expression_config(), *zone, BEND_RANGE_FINGER_LEVEL);
 			}
 			else if (midiInput->channelOrZone < IS_A_CC) {
-				newBendRange = channelBendRange(midiInput->cable->group(), midiInput->channelOrZone);
+				newBendRange = channelBendRange(midiInput->cable->expression_config(), midiInput->channelOrZone);
 			}
 
 			if (newBendRange) {

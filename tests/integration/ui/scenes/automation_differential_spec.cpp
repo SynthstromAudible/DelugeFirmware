@@ -15,6 +15,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -172,7 +173,7 @@ void learn_lpf() {
 void send_learned_cc(uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	deluge::test::received::cc(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
+	deluge::test::received::cc(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
 	                           value, &thru);
 }
 

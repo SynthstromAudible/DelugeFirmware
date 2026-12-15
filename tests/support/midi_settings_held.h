@@ -88,6 +88,32 @@ inline void saved_now() {
 	}
 }
 
+/// @brief Sets @p device's store file to the device as the engine holds it, but with @p lower_members lower-zone member
+///        channels on @p direction's side (a file is made if it has none). Nothing reaches the engine until
+///        `deluge::midi::settings::apply()`.
+inline void store_lower_members(deluge::midi::Device& device, deluge::midi::Direction direction,
+                                uint8_t lower_members) {
+	const std::optional<project::MidiDeviceRef> ref = deluge::bridge::reference_of(device, false);
+	if (!ref.has_value()) {
+		return;
+	}
+	const auto counts = [&](deluge::midi::Direction d) {
+		const deluge::midi::MpeZones& zones = device.expression_config().zones(d);
+		return project::MidiZoneCounts{.lower_members =
+		                                   d == direction ? lower_members : zones.members(deluge::midi::Zone::Lower),
+		                               .upper_members = zones.members(deluge::midi::Zone::Upper)};
+	};
+	const deluge::midi::DeviceSettings& s = device.settings();
+	project::set_device(
+	    deluge::midi::settings::store(), *ref,
+	    project::MidiConnection{.send_clock = s.send_clock,
+	                            .receive_clock = s.receive_clock,
+	                            .thru = s.thru,
+	                            .relative = s.relative,
+	                            .velocity_to_level = s.velocity_to_level},
+	    project::MidiZones{.in = counts(deluge::midi::Direction::In), .out = counts(deluge::midi::Direction::Out)});
+}
+
 /// @brief Whether the next save writes @p device's file: the engine holds settings for it the store has not saved.
 /// @param device The device.
 /// @return True when its file would be written.

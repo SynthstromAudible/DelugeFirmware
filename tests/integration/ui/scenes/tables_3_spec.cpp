@@ -29,6 +29,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/midi_io.h"
 #include "support/main_numbering.h"
+#include "support/midi_live_group.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
@@ -2172,7 +2173,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		// don't take up a row". Adding one must not move the count.
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
 		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
-		ghost->connection().slots = 0;
+		ghost->attachment().slots = 0;
 		MIDIDeviceManager::hostedEndpoints.push_back(&ghost->own_endpoint);
 		n = listed_devices().size();
 		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
@@ -2182,6 +2183,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		}
 		expect(n).to_equal(size_t(1));
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 	});
 
 	it("seeds the cursor on the cable the context already holds -- and on DIN when it holds none", _ {
@@ -2620,12 +2622,12 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(rows[1].value).to_equal(deluge::midi::kUpstreamUsb1.value);
 			expect(rows[2].value).to_equal(deluge::midi::kUpstreamUsb2.value);
 		}
-		expect(peripheralConnections[0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
 
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 		expect(listed_devices().size()).to_equal(size_t{1});
-		expect(peripheralConnections[0].cable[0]).to_be_null();
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_be_null();
 	});
 
 	it("connects once for a computer that stays, and again for one replugged between looks", _ {
@@ -2635,13 +2637,13 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		cables.set(1, 0, 0, {});
 		deluge_host_usb_midi_attach(true);
 		midiEngine.checkIncomingUsbMidi();
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second connect sets it again
+		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = 0; // a marker: a second connect sets it again
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(0);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(0);
 		deluge_host_usb_midi_attach(false);
 		deluge_host_usb_midi_attach(true); // replugged between two looks
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(1);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(1);
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 	});

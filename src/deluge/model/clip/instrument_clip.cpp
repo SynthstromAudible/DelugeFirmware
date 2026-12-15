@@ -2083,8 +2083,9 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 			// MPE input
 			if (zone) {
-				newBendRanges[BEND_RANGE_MAIN] = zoneBendRange(cable.group(), *zone, BEND_RANGE_MAIN);
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] = zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL);
+				newBendRanges[BEND_RANGE_MAIN] = zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_MAIN);
+				newBendRanges[BEND_RANGE_FINGER_LEVEL] =
+				    zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_FINGER_LEVEL);
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
@@ -2101,7 +2102,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
 			else {
 				if (midiInput->channelOrZone < IS_A_CC) {
-					newBendRanges[BEND_RANGE_MAIN] = channelBendRange(cable.group(), midiInput->channelOrZone);
+					newBendRanges[BEND_RANGE_MAIN] =
+					    channelBendRange(cable.expression_config(), midiInput->channelOrZone);
 				}
 probablyApplyBendRangeMain:
 				// If we actually have a bend range to apply...

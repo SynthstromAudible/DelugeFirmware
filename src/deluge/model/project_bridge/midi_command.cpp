@@ -48,8 +48,7 @@ std::optional<MidiDeviceRef> reference_of(deluge::midi::Device& cable, bool any_
 		return std::nullopt;
 	}
 	// The endpoint's name, not the port's display name: a reference names the device, then its port
-	const deluge::midi::Endpoint* endpoint = cable.endpoint();
-	return MidiUsbDownstream{.name = endpoint != nullptr ? endpoint->name() : cable.name(),
+	return MidiUsbDownstream{.name = cable.endpoint().name(),
 	                         .vendor_id = cable.vendor_id(),
 	                         .product_id = cable.product_id(),
 	                         .port = MIDIDeviceManager::savedHostPort(cable, any_port)};

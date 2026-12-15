@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/usb_endpoints.h"
+#include "board_config.h"  // PLACE_SDRAM_TEXT: a unit plugged in or pulled out
 #include "deluge/deluge.h" // usbInitializationPeriodComplete
 #include "gui/l10n/strings.h"
 #include "io/midi/mapping_index_stale.h"
@@ -115,7 +116,7 @@ void UsbEndpoints::disconnect_port(DelugeMidiPort port) {
 	}
 }
 
-bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
+PLACE_SDRAM_TEXT bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	const uint8_t cables = std::min(std::max(endpoint.cables_from_device, endpoint.cables_to_device), kMaxCables);
 	if (cables == 0) {
 		return true; // nothing to read or send
@@ -161,24 +162,23 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 		}
 		groups[cable] = new (memory) GroupProtocol();
 		for (const Direction direction : {Direction::In, Direction::Out}) {
-			const MpeZones& saved = ports[cable]->group().zones(direction);
+			const MpeZones& saved = ports[cable]->expression_config().zones(direction);
 			(void)groups[cable]->set_zones(direction, saved.lower_last_member(), saved.upper_last_member());
 		}
 	}
 
-	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
-	connection.setup();
-	connection.maxPortConnected = cables - 1;
+	deluge::midi::Connection& connection = connectedUSBMIDIDevices[kController][slot].connection;
+	std::array<deluge::midi::Connection::Cable, kMaxCables> links{};
 	for (uint8_t cable = 0; cable < cables; cable++) {
 		Device& device = *ports[cable];
-		connection.cable[cable] = &device;
-		connection.group[cable] = groups[cable];
-		(void)device.routes().add(
-		    {.port = connection.port, .group = cable, .may_send = cable < endpoint.cables_to_device});
+		const bool may_send = cable < endpoint.cables_to_device;
+		links[cable] = {.device = &device, .group = groups[cable], .may_send = may_send};
+		(void)device.routes().add({.port = connection.port(), .group = cable, .may_send = may_send});
 		MIDIDeviceManager::connectedNow(device, slot);
 	}
+	connection.attach(*found, std::span{links}.first(cables));
 	MIDIDeviceManager::recountSmallestMPEZones();    // after the devices' connection slots are set
-	ports[0]->connection().freshly_connected = true; // the routine runs the endpoint's connect hook, once
+	ports[0]->attachment().freshly_connected = true; // the routine runs the endpoint's connect hook, once
 	markMappingDevicesChanged();
 
 	// Not while a hub's devices enumerate at once (the app's window after a hub attaches)
@@ -190,22 +190,28 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	return true;
 }
 
-void UsbEndpoints::disconnect(uint8_t slot) {
-	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
-	for (int32_t cable = 0; cable <= connection.maxPortConnected && cable < kMaxCables; cable++) {
-		if (Device* device = connection.cable[cable]) {
-			device->connection().slots &= ~(1 << slot);
-			device->routes().remove_on(connection.port);
+PLACE_SDRAM_TEXT void UsbEndpoints::disconnect(uint8_t slot) {
+	deluge::midi::Connection& connection = connectedUSBMIDIDevices[kController][slot].connection;
+	std::array<GroupProtocol*, kMaxCables> groups{};
+	for (uint8_t cable = 0; cable < connection.cable_count(); cable++) {
+		const deluge::midi::Connection::Cable* link = connection.cable(cable);
+		if (link == nullptr) {
+			continue;
 		}
+		link->device->attachment().slots &= ~(1 << slot);
+		link->device->routes().remove_on(connection.port());
 		// Its own SysEx in progress and held notes go with it: no end or note-off comes for them
-		if (connection.group[cable] != nullptr) {
-			midiEngine.connection_gone(*connection.group[cable]); // nothing queued keeps it
+		if (link->group != nullptr) {
+			midiEngine.connection_gone(*link->group); // nothing queued keeps it
 		}
-		free_group(connection.group[cable]);
-		connection.cable[cable] = nullptr;
-		connection.group[cable] = nullptr;
+		groups[cable] = link->group;
 	}
-	midiEngine.forget_port(connection.port);
+	const uint8_t port = connection.port();
+	connection.detach();
+	for (GroupProtocol* group : groups) {
+		free_group(group);
+	}
+	midiEngine.forget_port(port);
 	MIDIDeviceManager::recountSmallestMPEZones();
 	markMappingDevicesChanged();
 	if (usbInitializationPeriodComplete()) {

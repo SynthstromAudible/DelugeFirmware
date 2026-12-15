@@ -48,6 +48,7 @@ namespace {
 /// An endpoint for specs whose hosted device's identity does not matter.
 Endpoint g_endpoint{EndpointKind::UsbDownstream, "x", 1, 2};
 Endpoint g_computer{EndpointKind::UsbUpstream, "Computer", 0, 0};
+Endpoint g_din{EndpointKind::Din, "DIN", 0, 0};
 
 /// @p endpoint with a device made for each of @p count ports, named.
 std::vector<Device> ports_of(Endpoint& endpoint, uint8_t count) {
@@ -73,22 +74,27 @@ std::vector<Route> routes_of(const Device& device) {
 describe device("device", $ {
 	it("builds each kind as today's cables are constructed", _ {
 		const Device mpe = Device::upstream(g_computer, UpstreamPort::Mpe, false);
-		expect(mpe.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{7});
-		expect(mpe.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{8});
-		expect(mpe.group().zones(Direction::Out).lower_last_member()).to_equal(uint8_t{7});
-		expect(mpe.group().zones(Direction::Out).upper_last_member()).to_equal(uint8_t{8});
+		expect(mpe.expression_config().zones(Direction::In).lower_last_member()).to_equal(uint8_t{7});
+		expect(mpe.expression_config().zones(Direction::In).upper_last_member()).to_equal(uint8_t{8});
+		expect(mpe.expression_config().zones(Direction::Out).lower_last_member()).to_equal(uint8_t{7});
+		expect(mpe.expression_config().zones(Direction::Out).upper_last_member()).to_equal(uint8_t{8});
 		expect(mpe.settings().receive_clock).to_equal(false);
 
 		const Device midi = Device::upstream(g_computer, UpstreamPort::Midi, false);
-		expect(midi.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
-		expect(midi.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
+		expect(midi.expression_config().zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
+		expect(midi.expression_config().zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
 		expect(midi.settings().receive_clock).to_equal(true);
 
 		const Device sysex = Device::upstream(g_computer, UpstreamPort::Sysex, false);
 		expect(sysex.settings().receive_clock).to_equal(false);
 
-		expect(Device::din(true).settings().thru).to_equal(true);
-		expect(Device::din(true).kind()).to_equal(DeviceKind::Din);
+		const Device din = Device::din(g_din, true);
+		expect(din.settings().thru).to_equal(true);
+		expect(din.kind()).to_equal(DeviceKind::Din);
+		expect(din.endpoint().kind()).to_equal(EndpointKind::Din);
+		expect(din.vendor_id()).to_equal(uint16_t{0});
+		expect(din.product_id()).to_equal(uint16_t{0});
+		expect(din.name()).to_equal(std::string{});
 		// The kinds name the direction from the Deluge, as USB hubs say it
 		expect(Device::upstream(g_computer, UpstreamPort::Sysex, false).kind()).to_equal(DeviceKind::UsbUpstream);
 		expect(Device::hosted(g_endpoint, 0, false).kind()).to_equal(DeviceKind::UsbDownstream);
@@ -99,7 +105,7 @@ describe device("device", $ {
 		lumi_keys.set_port(0, &lumi);
 		refresh_port_names(lumi_keys);
 		expect(lumi.kind()).to_equal(DeviceKind::UsbDownstream);
-		expect(lumi.endpoint()).to_equal(static_cast<const Endpoint*>(&lumi_keys));
+		expect(&lumi.endpoint()).to_equal(static_cast<const Endpoint*>(&lumi_keys));
 		expect(int{lumi.port()}).to_equal(0);
 		expect(lumi.vendor_id()).to_equal(uint16_t{0x2af4});
 		expect(lumi.product_id()).to_equal(uint16_t{0xe00});
@@ -107,14 +113,14 @@ describe device("device", $ {
 	});
 
 	it("wants a channel message outside the output zones' member channels", _ {
-		for (Device device : {Device::din(false), Device::upstream(g_computer, UpstreamPort::Midi, false),
+		for (Device device : {Device::din(g_din, false), Device::upstream(g_computer, UpstreamPort::Midi, false),
 		                      Device::hosted(g_endpoint, 0, false)}) {
 			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(true);
-			(void)device.group().set_zones(Direction::Out, 5, 15);
+			(void)device.expression_config().set_zones(Direction::Out, 5, 15);
 			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(false);
 			expect(wants_output(device, Message::note_on(6, 60, 100), std::nullopt)).to_equal(true);
 			expect(wants_output(device, Message::note_on(5, 60, 100), std::nullopt)).to_equal(false);
-			(void)device.group().set_zones(Direction::Out, 0, 10);
+			(void)device.expression_config().set_zones(Direction::Out, 0, 10);
 			expect(wants_output(device, Message::note_on(12, 60, 100), std::nullopt)).to_equal(false);
 			expect(wants_output(device, Message::note_on(9, 60, 100), std::nullopt)).to_equal(true);
 			expect(wants_output(device, Message::note_on(10, 60, 100), std::nullopt)).to_equal(false);
@@ -125,15 +131,15 @@ describe device("device", $ {
 		Device device = Device::upstream(g_computer, UpstreamPort::Midi, false);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Lower)).to_equal(false);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(false);
-		(void)device.group().set_zones(Direction::Out, 4, 15);
+		(void)device.expression_config().set_zones(Direction::Out, 4, 15);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Lower)).to_equal(true);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(false);
-		(void)device.group().set_zones(Direction::Out, 0, 11);
+		(void)device.expression_config().set_zones(Direction::Out, 0, 11);
 		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(true);
 	});
 
 	it("sends system messages to DIN always and to USB only with clock out on", _ {
-		Device din = Device::din(false);
+		Device din = Device::din(g_din, false);
 		Device upstream = Device::upstream(g_computer, UpstreamPort::Midi, false);
 		Device hosted = Device::hosted(g_endpoint, 0, false);
 		for (Device* device : {&din, &upstream, &hosted}) {
@@ -224,7 +230,9 @@ describe device("device", $ {
 		const std::vector<Device> bs = ports_of(b, 1);
 		expect(same_endpoint(as[0], as[1])).to_equal(true);
 		expect(same_endpoint(as[0], bs[0])).to_equal(false);
-		expect(same_endpoint(Device::din(false), Device::din(false))).to_equal(false);
+		Endpoint other_din{EndpointKind::Din, "DIN", 0, 0};
+		expect(same_endpoint(Device::din(g_din, false), Device::din(other_din, false))).to_equal(false);
+		expect(same_endpoint(Device::din(g_din, false), as[0])).to_equal(false);
 	});
 
 	it("matches_input_port_bound_hears_its_port_only", _ {
@@ -246,7 +254,7 @@ describe device("device", $ {
 		Endpoint b{EndpointKind::UsbDownstream, "Other", 1, 3};
 		const std::vector<Device> as = ports_of(a, 1);
 		const std::vector<Device> bs = ports_of(b, 1);
-		Device din = Device::din(false);
+		Device din = Device::din(g_din, false);
 		expect(matches_input(&as[0], true, bs[0])).to_equal(false);
 		expect(matches_input(&din, true, as[0])).to_equal(false);
 	});
@@ -255,7 +263,7 @@ describe device("device", $ {
 		Endpoint sq1{EndpointKind::UsbDownstream, "SQ-1", 1, 2};
 		const std::vector<Device> ports = ports_of(sq1, 1);
 		expect(matches_input(nullptr, false, ports[0])).to_equal(true);
-		expect(matches_input(nullptr, true, Device::din(false))).to_equal(true);
+		expect(matches_input(nullptr, true, Device::din(g_din, false))).to_equal(true);
 	});
 
 	it("gives a port its endpoint's policy for that port", _ {
@@ -274,8 +282,8 @@ describe device("device", $ {
 		expect(e.policy(15)).to_equal(PortPolicy{.sends = Sends::Nothing, .hears = Hears::Everything});
 	});
 
-	it("gives a device with no endpoint the default policy", _ {
-		expect(Device::din(false).policy()).to_equal(PortPolicy{});
+	it("gives DIN the default policy", _ {
+		expect(Device::din(g_din, false).policy()).to_equal(PortPolicy{});
 	});
 
 	it("leaves a computer endpoint's ports their own names", _ {
@@ -287,11 +295,13 @@ describe device("device", $ {
 		expect(port.name()).to_equal(std::string{});
 	});
 
-	it("names a received message's device and group", _ {
-		Device device = Device::din(false);
-		const GroupRef from = group_of(device);
+	it("names a received message's device and the group it arrived on", _ {
+		Device device = Device::din(g_din, false);
+		GroupProtocol live;
+		const GroupRef from{device, live};
 		expect(&from.device()).to_equal(&device);
-		expect(&from.group()).to_equal(&device.group());
+		expect(&from.group()).to_equal(&live);
+		expect(from.reply_route().has_value()).to_be_false();
 	});
 });
 // clang-format on

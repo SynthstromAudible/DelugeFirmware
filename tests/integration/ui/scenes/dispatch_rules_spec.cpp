@@ -29,6 +29,7 @@
 #include "processing/players/playing_value.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/midi_live_group.h"
 #include "support/midi_out_tap.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -154,32 +155,36 @@ struct World {
 
 /// @brief An MPE lower zone on @p device's input for one example: channels 1..@p last are member channels.
 struct MpeZone {
-	deluge::midi::ExpressionInput& port;
+	deluge::midi::Device& device;
 	uint8_t saved;
-	MpeZone(deluge::midi::Device& device, uint8_t last)
-	    : port(device.group().expression(deluge::midi::Direction::In)), saved(port.zones().lower_last_member()) {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));
+	MpeZone(deluge::midi::Device& d, uint8_t last)
+	    : device(d), saved(d.expression_config().zones(deluge::midi::Direction::In).lower_last_member()) {
+		set(last);
 	}
-	~MpeZone() {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(saved, port.zones().upper_last_member()));
-	}
+	~MpeZone() { set(saved); }
 	MpeZone(const MpeZone&) = delete;
 	MpeZone& operator=(const MpeZone&) = delete;
+
+private:
+	void set(uint8_t last) {
+		const uint8_t upper = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
+		deluge::test::set_zones(device, deluge::midi::Direction::In, last, upper);
+	}
 };
 
 void noteOn(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	deluge::test::received::note(deluge::midi::group_of(from), true, channel, note, 100, &thru);
+	deluge::test::received::note(deluge::test::group_of(from), true, channel, note, 100, &thru);
 }
 
 void noteOff(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	deluge::test::received::note(deluge::midi::group_of(from), false, channel, note, 64, &thru);
+	deluge::test::received::note(deluge::test::group_of(from), false, channel, note, 64, &thru);
 }
 
 void cc(deluge::midi::Device& from, uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	deluge::test::received::cc(deluge::midi::group_of(from), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::test::group_of(from), channel, number, value, &thru);
 }
 
 bool fill() {
