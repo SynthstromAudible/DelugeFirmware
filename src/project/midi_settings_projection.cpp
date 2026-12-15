@@ -28,6 +28,12 @@ namespace deluge::project {
 
 namespace {
 
+/// The old encoding's "none": no channel, or any number.
+constexpr uint8_t kLegacyNone = 255;
+/// The old encoding's offsets onto a CC's and a program change's channel (control_of_legacy()).
+constexpr uint8_t kLegacyCcOffset = 18;
+constexpr uint8_t kLegacyProgramChangeOffset = 36;
+
 /// The map device-less imported commands go in.
 constexpr std::string_view kCommands = "Commands";
 
@@ -151,12 +157,36 @@ FollowCcs follow_ccs(const MidiSettings& settings, const MidiMappings& factory) 
 	return ccs;
 }
 
+LegacySlot legacy_slot(const CommandSlot& slot) {
+	LegacySlot legacy{.channel_or_zone = kLegacyNone, .note_or_cc = kLegacyNone, .device = slot.device};
+	if (!slot.control.has_value()) {
+		return legacy;
+	}
+	const MidiControl& c = *slot.control;
+	uint8_t offset = 0;
+	switch (c.type) {
+	case MidiControlType::Note:
+		break;
+	case MidiControlType::Cc:
+		offset = kLegacyCcOffset;
+		break;
+	case MidiControlType::ProgramChange:
+		offset = kLegacyProgramChangeOffset;
+		break;
+	}
+	legacy.channel_or_zone = static_cast<uint8_t>(c.channel + offset);
+	legacy.note_or_cc = c.number.value_or(kLegacyNone);
+	return legacy;
+}
+
 void import_flash(MidiSettings& settings, std::span<const LegacySlot, kGlobalCommandCount> slots,
                   const std::optional<MidiFollowSettings>& legacy_follow) {
 	for (size_t i = 0; i < slots.size(); ++i) {
 		const LegacySlot& legacy = slots[i];
+		const auto command = static_cast<GlobalCommand>(i);
 		const std::optional<MidiControl> control = control_of_legacy(legacy.channel_or_zone, legacy.note_or_cc);
-		if (!control.has_value()) {
+		// Only transpose takes a whole channel: any other command with no note answers nothing today.
+		if (!control.has_value() || (!control->number.has_value() && command != GlobalCommand::TRANSPOSE)) {
 			continue;
 		}
 		std::string name{kCommands};
@@ -172,9 +202,7 @@ void import_flash(MidiSettings& settings, std::span<const LegacySlot, kGlobalCom
 		}
 		MappingsFile& map = mappings_file(settings, name);
 		map.mappings.bindings.push_back(
-		    MidiBinding{.control = control,
-		                .target = CommandBindingTarget{.command = static_cast<GlobalCommand>(i)},
-		                .extras = {}});
+		    MidiBinding{.control = control, .target = CommandBindingTarget{.command = command}, .extras = {}});
 		map.dirty = true;
 	}
 	if (legacy_follow.has_value() && settings.follow_state == FileState::Absent) {

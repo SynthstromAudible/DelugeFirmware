@@ -83,7 +83,12 @@ struct LegacySlot {
 	std::optional<MidiDeviceRef> device; ///< none for any device
 };
 
-/// @brief The one-time import of the old flash settings. Each learned slot is bound in `Commands` (made, and put at
+/// @brief @p slot in the old encoding (control_of_legacy()'s inverse): what the flash cache and the engine's slots
+/// hold.
+[[nodiscard]] LegacySlot legacy_slot(const CommandSlot& slot);
+
+/// @brief The one-time import of the old flash settings. Each learned slot (a slot with no note answers nothing
+///        unless its command is transpose, which takes a whole channel) is bound in `Commands` (made, and put at
 ///        the bottom of the default stack, when missing) or, when it names a device, in that device's `Learned
 ///        <label>` (made, and put at the bottom of its stack); the old follow settings replace @p settings' only when
 ///        `Follow.json` was absent. `flashImported` is set and `Follow.json` marked to be written.

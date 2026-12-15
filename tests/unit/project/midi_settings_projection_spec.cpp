@@ -164,6 +164,31 @@ describe midi_settings_projection("the MIDI settings store's projections", ${
 		expect(s.follow_dirty).to_equal(true);
 	});
 
+	it("the import skips a slot with no note for a command that needs one", _ {
+		MidiSettings s;
+		std::array<LegacySlot, kGlobalCommandCount> slots{};
+		std::ranges::fill(slots, unlearned());
+		slots[std::to_underlying(GlobalCommand::PLAY)] = LegacySlot{.channel_or_zone = 0, .note_or_cc = 255, .device = std::nullopt};
+		slots[std::to_underlying(GlobalCommand::TRANSPOSE)] = LegacySlot{.channel_or_zone = 1, .note_or_cc = 255, .device = std::nullopt};
+		import_flash(s, slots, std::nullopt);
+		const auto commands = std::ranges::find(s.library, "Commands", &MappingsFile::name);
+		expect(commands->mappings.bindings).to_equal(std::vector{command(GlobalCommand::TRANSPOSE,
+		    MidiControl{.type = MidiControlType::Note, .channel = 1, .number = std::nullopt, .extras = {}})});
+	});
+
+	it("a slot's legacy encoding is control_of_legacy's inverse", _ {
+		for (const MidiControl& c : {note(3, 60), cc(1, 4),
+		                             MidiControl{.type = MidiControlType::ProgramChange, .channel = 2, .number = 7, .extras = {}},
+		                             MidiControl{.type = MidiControlType::Note, .channel = kUpperZoneChannel, .number = std::nullopt, .extras = {}}}) {
+			const LegacySlot legacy = legacy_slot(CommandSlot{.control = c, .device = kDin});
+			expect(control_of_legacy(legacy.channel_or_zone, legacy.note_or_cc)).to_equal(std::optional{c});
+			expect(legacy.device).to_equal(std::optional{kDin});
+		}
+		const LegacySlot none = legacy_slot(CommandSlot{});
+		expect(none.channel_or_zone).to_equal(uint8_t{255});
+		expect(none.note_or_cc).to_equal(uint8_t{255});
+	});
+
 	it("the import applies legacy follow settings only to an absent Follow.json", _ {
 		std::array<LegacySlot, kGlobalCommandCount> slots{};
 		std::ranges::fill(slots, unlearned());
