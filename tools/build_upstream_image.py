@@ -5,7 +5,7 @@
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """build_upstream_image.py -- build an upstream commit's firmware as a delugemu image.
 
-A parity oracle is upstream's own firmware: a pull request we port (#5425) or upstream `main`. This builds that commit
+An oracle for the flows is upstream's own firmware: a pull request we port (#5425) or upstream `main`. This builds that commit
 in a worktree of its own (`.superpowers/wt/upstream-<commit>`, detached), with the commit's own `dbt` and this
 repository's toolchain, as a release build, and copies the ELF where it is asked for.
 

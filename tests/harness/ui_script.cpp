@@ -227,7 +227,7 @@ std::unique_ptr<ScriptResult> parse_script(std::string_view text) {
 			}
 			else if (cmd == "midi") {
 				// `midi HEX...`: the DIN MIDI input bytes in hex, as one string or spread over several (`903c64` or
-				// `90 3c 64`, as emu_parity reads them), joined into at most sizeof(step.text) - 1 digits.
+				// `90 3c 64`, as tools/ui_flows reads them), joined into at most sizeof(step.text) - 1 digits.
 				std::string hex;
 				for (size_t i = 2; i < tok.size(); i++) {
 					hex += tok[i];

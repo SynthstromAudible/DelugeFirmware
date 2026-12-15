@@ -67,7 +67,7 @@ settings was reviewed, the other 114 such commits were scanned for changes to ti
 learn, and a sample of items was checked against `main`'s source. Refactors were assumed to preserve behaviour where
 their diffs changed no answer. Rows changed since the freeze followed `main` (`b0aee86a8`, `cb63476d1`). The rows hold
 `main`'s answer except where they differ from `main` and the difference is accepted, each a row of
-`tests/ui-scripts/parity/DIFFERENCES.md`: the sample repeat titles (D149), the delay's three types (D155), the
+`tests/ui-scripts/flows/DIFFERENCES.md`: the sample repeat titles (D149), the delay's three types (D155), the
 community features `main` has and `next` removed (D156) and the audio clip attack's write (D157).
 
 Where an answer is a model value main's item left behind rather than text the item returned, the row is that value as

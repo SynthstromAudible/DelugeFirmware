@@ -1757,7 +1757,7 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 
 	it("from the list, a CC learns the row under the cursor as the item itself does", _ {
 		// Main's `Submenu` has no `learnCC`, so main's list drops a CC a command would learn; the port forwards it to
-		// the row, as entering the row and learning there does (an accepted difference, `parity/DIFFERENCES.md`). The
+		// the row, as entering the row and learning there does (an accepted difference, `tests/ui-scripts/flows/DIFFERENCES.md`). The
 		// row is what the item itself learns.
 		const TablesRoot& settings = roots().back();
 		install(settings.ctx, settings.song);

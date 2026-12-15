@@ -2703,28 +2703,12 @@ run = ["python3", "-m", "unittest", "test_rig_lock"]
 runtime_s = 6
 
 [[harness]]
-name = "device-parity"
+name = "ui-flows-tool"
 template = "unittest"
 path = "tools"
-gates = "emu_parity's script runner drives delugemu or the rig through the same steps and timings, and device_parity seeds delugemu's flash from the rig's settings"
+gates = "ui_flows plays a flow on the host app, delugemu or the rig through the same steps and compares two runs snapshot by snapshot"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "ui_flows.tests.test_emu", "ui_flows.tests.test_device", "test_stamp_preset_versions"]
-
-[[harness]]
-name = "ui-script-cards"
-template = "unittest"
-path = "tools"
-gates = "the cards a UI script's header names, as the UI script runners read them"
-areas = ["tooling"]
-run = ["python3", "-m", "unittest", "ui_flows.tests.test_cards", "ui_flows.tests.test_flow"]
-
-[[harness]]
-name = "x86-parity-tool"
-template = "unittest"
-path = "tools"
-gates = "x86_parity turns a parity script into the host app's UI script, keys its card cache by the image's mtime, and lists every file two runs disagree on"
-areas = ["tooling"]
-run = ["python3", "-m", "unittest", "ui_flows.tests.test_host", "ui_flows.tests.test_snapshot", "ui_flows.tests.test_compare", "ui_flows.tests.test_cli"]
+run = ["python3", "-m", "unittest", "ui_flows.tests.test_flow", "ui_flows.tests.test_cards", "ui_flows.tests.test_snapshot", "ui_flows.tests.test_compare", "ui_flows.tests.test_host", "ui_flows.tests.test_emu", "ui_flows.tests.test_device", "ui_flows.tests.test_cli"]
 
 [[harness]]
 name = "deluge-jlink"
@@ -2759,73 +2743,22 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_rig_settings"]
 
 [[harness]]
-name = "ui-parity"
-path = "."
-level = "integration"
-runner = "script"
-kind = "differential"
-status = "investigative"
-gates = "the parity scripts show the same panels on this image as on main's, in delugemu, on every card their headers name"
-areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
-build = ["./dbt", "build", "RelWithDebInfo"]
-run = ["python3", "tools/emu_parity.py", "-j", "4", "--out", ".superpowers/emu-runs/ui-parity", "tests/ui-scripts/parity"]
-requires = ["delugemu", "parity-ref", "content-card"]
-tier = "manual"
-alone = true
-job = "tooling"
-runtime_s = 1200
-
-[[harness]]
-name = "x86-parity"
+name = "ui-flows-determinism"
 path = "."
 level = "integration"
 runner = "script"
 kind = "differential"
 status = "gate"
-gates = "every parity script played twice on the same host app gives identical panels, LEDs, pads and MIDI out: the determinism a base-against-head comparison rests on"
+gates = "every flow played twice on the same host app gives identical panels, LEDs, pads and MIDI out: the determinism a refactor's comparison with its base rests on"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
 build = []
-run = ["python3", "tools/x86_parity.py", "--ref", "build/cargo-harness/harness/golden_vt_render", "--test", "build/cargo-harness/harness/golden_vt_render", "--out", ".superpowers/x86-runs/self", "tests/ui-scripts/parity", "tests/ui-scripts/parity-card", "tests/ui-scripts/parity-songs"]
+run = ["python3", "tools/ui_flows.py", "compare", "--backend", "host", "--a", "build/cargo-harness/harness/golden_vt_render", "--b", "build/cargo-harness/harness/golden_vt_render", "--out", ".superpowers/ui-flows-runs/ui-flows-determinism", "tests/ui-scripts/flows", "tests/ui-scripts/flows-card", "tests/ui-scripts/flows-songs"]
 builds = ["golden-vt-render"]
 requires = ["content-card", "mtools"]
 tier = "manual"
 alone = true
 job = "tooling"
 runtime_s = 60
-
-[[harness]]
-name = "ui-parity-card"
-path = "."
-level = "integration"
-runner = "script"
-kind = "differential"
-status = "investigative"
-gates = "the content-card parity scripts show the same panels on this image as on main's, in delugemu"
-areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
-build = ["./dbt", "build", "RelWithDebInfo"]
-run = ["python3", "tools/emu_parity.py", "-j", "4", "--out", ".superpowers/emu-runs/ui-parity-card", "tests/ui-scripts/parity-card"]
-requires = ["delugemu", "parity-ref", "content-card"]
-tier = "manual"
-alone = true
-job = "tooling"
-runtime_s = 300
-
-[[harness]]
-name = "ui-parity-songs"
-path = "."
-level = "integration"
-runner = "script"
-kind = "differential"
-status = "investigative"
-gates = "eleven real songs load and play with the same panels on this image as on main's, in delugemu"
-areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data", "ui"]
-build = ["./dbt", "build", "RelWithDebInfo"]
-run = ["python3", "tools/emu_parity.py", "-j", "4", "--out", ".superpowers/emu-runs/ui-parity-songs", "tests/ui-scripts/parity-songs"]
-requires = ["delugemu", "parity-ref", "content-card"]
-tier = "manual"
-alone = true
-job = "tooling"
-runtime_s = 90
 
 [[harness]]
 name = "ui-device"
@@ -2837,7 +2770,7 @@ status = "investigative"
 gates = "the device scripts show the same panels on the Deluge on the probe rig as in delugemu running the same image"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
 build = ["python3", "tools/bench_image.py", "--out", "build/rig-harness.elf", "--no-bench", "--features", "rig-harness"]
-run = ["python3", "tools/device_parity.py", "--emu-ref", "build/rig-harness.elf", "--device", "build/rig-harness.elf", "--out", ".superpowers/emu-runs/ui-device", "tests/ui-scripts/device/d01-open-close-stress.txt"]
+run = ["python3", "tools/ui_flows.py", "compare", "--a-backend", "device", "--b-backend", "emu", "--build", "build/rig-harness.elf", "--out", ".superpowers/ui-flows-runs/ui-device", "tests/ui-scripts/device/d01-open-close-stress.txt"]
 requires = ["delugemu", "content-card", "rig"]
 tier = "manual"
 alone = true
@@ -2854,7 +2787,7 @@ status = "investigative"
 gates = "nothing: it records the device-only scripts' snapshots and debug output on the Deluge on the probe rig"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
 build = ["python3", "tools/bench_image.py", "--out", "build/rig-harness.elf", "--no-bench", "--features", "rig-harness"]
-run = ["python3", "tools/device_parity.py", "--record-only", "--device", "build/rig-harness.elf", "--out", ".superpowers/emu-runs/ui-device-record", "tests/ui-scripts/device/d02-playhead-moves.txt"]
+run = ["python3", "tools/ui_flows.py", "run", "--backend", "device", "--build", "build/rig-harness.elf", "--out", ".superpowers/ui-flows-runs/ui-device-record", "tests/ui-scripts/device/d02-playhead-moves.txt"]
 requires = ["rig"]
 tier = "manual"
 alone = true

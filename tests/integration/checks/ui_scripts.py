@@ -28,7 +28,7 @@ import golden_update
 
 # tools/ holds ui_flows, whose card header reader every UI script runner shares.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
-from ui_flows import cards as ui_script_cards
+from ui_flows import cards as flow_cards
 
 BOARD_STEP = re.compile(r"^\s*\d+\s+board\b", re.MULTILINE)
 
@@ -64,10 +64,10 @@ def _diff(gate, got: Path, golden: Path, what: str = "", record: bool = False) -
 
 def _cards(gate, script: Path) -> list[tuple[str, Path]]:
     """The cards `script`'s header names, each as written and resolved; a script without one fails the gate."""
-    named = ui_script_cards.cards(script)
+    named = flow_cards.cards(script)
     if not named:
         gate.fail(f"{script.name}: no `# card:` header names the card it runs on")
-    return [(card, ui_script_cards.resolve(card, gate.root)) for card in named]
+    return [(card, flow_cards.resolve(card, gate.root)) for card in named]
 
 
 def _app_scripts(gate) -> None:
@@ -87,7 +87,7 @@ def _app_scripts(gate) -> None:
             continue
         _diff(gate, got, gate.root / "tests/golden/ui/app" / name, record=True)
         for card, path in others:
-            leg = gate.tmp / "got" / f"{name}@{ui_script_cards.label(card)}"
+            leg = gate.tmp / "got" / f"{name}@{flow_cards.label(card)}"
             run = _run(gate, script, leg, path)
             if gate.require_standard(run):
                 _diff(

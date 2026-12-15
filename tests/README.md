@@ -259,17 +259,12 @@ builds only `golden-vt-render`.
 | device-check-parser | unit | script | unit | gate | device_check's reading of a rig capture | tooling | pr | tooling | ~1s |
 | rig-session | unit | script | unit | gate | rig_session's reading of the rig harness's RTT stream | tooling | pr | tooling | ~2s |
 | rig-lock | unit | script | unit | gate | one run at a time holds the rig, every tool that opens it is refused or waits, and a holder that dies lets go | tooling | pr | tooling | ~6s |
-| device-parity | unit | script | unit | gate | emu_parity's script runner drives delugemu or the rig through the same steps and timings, and device_parity seeds delugemu's flash from the rig's settings | tooling | pr | tooling | ~1s |
-| ui-script-cards | unit | script | unit | gate | the cards a UI script's header names, as the UI script runners read them | tooling | pr | tooling | ~1s |
-| x86-parity-tool | unit | script | unit | gate | x86_parity turns a parity script into the host app's UI script, keys its card cache by the image's mtime, and lists every file two runs disagree on | tooling | pr | tooling | ~1s |
+| ui-flows-tool | unit | script | unit | gate | ui_flows plays a flow on the host app, delugemu or the rig through the same steps and compares two runs snapshot by snapshot | tooling | pr | tooling | ~1s |
 | deluge-jlink | unit | script | unit | gate | deluge_jlink loads through the app-loader's menu in one gdb session: trace-pin preflight, hold diagnosis, refusal codes, staged paints | tooling | pr | tooling | ~1s |
 | probe-load | unit | script | unit | gate | a probe load holds the loader before it writes, stages SRAM through the mirror, launches last and reads the loader's answer, also through deluge_run | tooling | pr | tooling | ~1s |
 | rig-flash | unit | script | unit | gate | the probe flash-writer backs up first, never over a backup, checks the trace pins, writes the request last, never writes stage-0, and resets via nRESET | tooling | pr | tooling | ~1s |
 | rig-settings | unit | script | unit | gate | the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back | tooling | pr | tooling | ~1s |
-| ui-parity | integration | script | differential | investigative | the parity scripts show the same panels on this image as on main's, in delugemu, on every card their headers name | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~20m |
-| x86-parity | integration | script | differential | gate | every parity script played twice on the same host app gives identical panels, LEDs, pads and MIDI out: the determinism a base-against-head comparison rests on | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~1m |
-| ui-parity-card | integration | script | differential | investigative | the content-card parity scripts show the same panels on this image as on main's, in delugemu | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~5m |
-| ui-parity-songs | integration | script | differential | investigative | eleven real songs load and play with the same panels on this image as on main's, in delugemu | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data, ui | manual | tooling | ~90s |
+| ui-flows-determinism | integration | script | differential | gate | every flow played twice on the same host app gives identical panels, LEDs, pads and MIDI out: the determinism a refactor's comparison with its base rests on | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~1m |
 | ui-device | integration | script | differential | investigative | the device scripts show the same panels on the Deluge on the probe rig as in delugemu running the same image | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~3m |
 | ui-device-record | integration | script | benchmark | investigative | nothing: it records the device-only scripts' snapshots and debug output on the Deluge on the probe rig | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~3m |
 | usbmidi | integration | script | property | gate | a Deluge plugged into this machine enumerates as a USB-MIDI device with three MIDI ports each way | platform, model | manual | tooling | ~5s |
@@ -378,8 +373,8 @@ with clang source coverage into its own trees (`build/coverage`, shared by every
 files, one report per pool the profile names (default out-dir `build/coverage/<profile>`). A profile is a module in
 `scripts/tasks/coverage_profiles/` with `SCOPE` (the files and functions reported), `POOLS` and `run`:
 `stretcher` runs golden-synth and every render-song gate compared with songs.json through their own checks (only
-renders compared with a record count); `instrument_clip` runs the specs and parity scripts that drive the legacy
-instrument clip view, split into the runs a frozen oracle records, the other specs, and the x86 parity scripts.
+renders compared with a record count); `instrument_clip_port` plays every scene spec `ui-scenes-spec` plays over
+the instrument clip port's own code.
 Coverage shows what ran, never that its effect was compared with anything: a count is a lead, not a verdict, and a
 function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` must be the version of the
 `clang` on the path. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.

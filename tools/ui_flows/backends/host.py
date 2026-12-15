@@ -39,8 +39,7 @@ import sys
 import time
 from pathlib import Path
 
-from ui_flows import REPO
-from ui_flows import cards as ui_script_cards
+from ui_flows import REPO, cards
 from ui_flows.flow import NOT_INPUT, check_steps, midi_bytes
 
 # The host app's boot, in virtual ms: a flow's times count from the moment the panel settles after boot.
@@ -167,9 +166,9 @@ def card_tree(card: str, cache: Path, built: Path) -> Path:
     """The directory tree the host app takes for @card: a directory card as it is, a card manifest built into @built
     from this checkout, a FAT image extracted once into @cache. A binary resolves a manifest against the tree it was
     built in, which a kept base binary no longer has, so both sides are handed the one tree built here."""
-    path = ui_script_cards.resolve(card, REPO)
+    path = cards.resolve(card, REPO)
     if path.suffix == ".card":
-        return ui_script_cards.tree(path, built / ui_script_cards.label(card))
+        return cards.tree(path, built / cards.label(card))
     if path.suffix != ".img":
         return path
     dest = cache_dir_for(path, cache)
@@ -201,7 +200,7 @@ def mask_state(snapshots: Path, masked: set[tuple[int, int]]) -> None:
 
 
 def leg_name(script: Path, card: str) -> str:
-    return f"{script.stem}@{ui_script_cards.label(card)}"
+    return f"{script.stem}@{cards.label(card)}"
 
 
 def deadline_s(last_ms: int) -> int:
@@ -244,8 +243,8 @@ def prepare(scripts: list[Path], cache: Path, built: Path) -> list[Leg]:
     trees: dict[str, Path | str] = {}
     legs = []
     for script in scripts:
-        cards = ui_script_cards.cards(script)
-        if not cards:
+        named = cards.cards(script)
+        if not named:
             legs.append(
                 Leg(f"{script.stem}@nocard", error="no `# card:` header names a card")
             )
@@ -261,7 +260,7 @@ def prepare(scripts: list[Path], cache: Path, built: Path) -> list[Leg]:
             print(f"UI-FLOWS-ERROR {script.name}: {bad}", flush=True)
         else:
             bad = None
-        for card in cards:
+        for card in named:
             if card not in trees:
                 try:
                     trees[card] = card_tree(card, cache, built)

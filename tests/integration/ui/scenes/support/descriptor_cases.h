@@ -1068,7 +1068,7 @@ inline std::string choice_text(const SettingNames& names, size_t index, bool sho
 /// @brief A stored choice the port's list holds otherwise than `main`'s, on purpose: the DX7 is a sound's engine, so
 /// the
 ///        synth mode offers it, and oscillator 1's type, the one `main` offered it on (outside ring mod, which rings
-///        nothing past a wavetable), does not (tests/ui-scripts/parity/DIFFERENCES.md).
+///        nothing past a wavetable), does not (tests/ui-scripts/flows/DIFFERENCES.md).
 struct StoredChoiceDifference {
 	std::string_view path;
 	int32_t stored;
@@ -1628,7 +1628,7 @@ inline constexpr std::string_view kKitClipDirection =
     "the kit clip has a direction, which the row shortcut edits with affect-entire on (decision 4); legacy's whole-kit "
     "menu lists no direction item";
 /// main played a DX7 on oscillator 1 beside a second oscillator; here the DX7 is the sound's engine
-/// (tests/ui-scripts/parity/DIFFERENCES.md), so its sound has no oscillators to show and its mode menu shows, the menu
+/// (tests/ui-scripts/flows/DIFFERENCES.md), so its sound has no oscillators to show and its mode menu shows, the menu
 /// that leaves DX7 mode.
 inline constexpr std::string_view kDx7Fixture = "a synth with a DX7";
 inline constexpr std::string_view kModeShowsPastWavetable =

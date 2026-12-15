@@ -35,11 +35,6 @@ CARD_DIRS = (
     "flows-songs",
     "flows-5425",
     "flows-5459",
-    "parity",
-    "parity-card",
-    "parity-songs",
-    "parity-5425",
-    "parity-5459",
     "selftest",
     "upstream-5425-save",
 )

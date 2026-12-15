@@ -1,10 +1,4 @@
-"""Tests for the host backend: `python3 -m unittest ui_flows.tests.test_host` (from tools/).
-
-Gate x86-parity-tool:
-    the host backend turns a flow into the host app's UI script, keys its card cache by the image's mtime, lays each
-    leg's snapshots out in the run's directory and fails a leg that fails, cannot be translated or outlives its kill
-    time
-"""
+"""Tests for the host backend: `python3 -m unittest ui_flows.tests.test_host` (from tools/)."""
 
 import contextlib
 import io
@@ -121,9 +115,7 @@ class CardCacheTest(TempTest):
 
     def test_a_card_manifest_is_built_here_not_left_to_the_binary(self):
         built = self.tmp()
-        with mock.patch.object(
-            xp.ui_script_cards, "tree", return_value=built / "x"
-        ) as tree:
+        with mock.patch.object(xp.cards, "tree", return_value=built / "x") as tree:
             got = xp.card_tree(
                 "tests/fixtures/card-midi-definition.card", self.tmp(), built
             )

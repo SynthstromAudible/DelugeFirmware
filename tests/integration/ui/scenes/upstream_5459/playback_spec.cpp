@@ -100,7 +100,7 @@ describe upstream_5459_playback("scenes/automation #5459's rows for playback and
 	});
 
 	// The recording itself (the lane written as playback passes, played back, undone and redone) is the render's,
-	// which the host rig does not run as the device does: tests/ui-scripts/parity-5459/w04-record-knob's lane as
+	// which the host rig does not run as the device does: tests/ui-scripts/flows-5459/w04-record-knob's lane as
 	// recorded matches main 2516a216c's on the emulator. Here, the turns while recording and what the view shows.
 	it("AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack", _ {
 		RootRun run{K::SYNTH};

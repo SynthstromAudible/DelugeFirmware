@@ -164,9 +164,9 @@ class ScriptCommentTest(unittest.TestCase):
                 self.assertEqual(kinds(text, path), ["history"])
 
     def test_the_parity_ledger_and_the_checker_are_exempt(self):
-        self.assertTrue(is_exempt("tests/ui-scripts/parity/DIFFERENCES.md"))
+        self.assertTrue(is_exempt("tests/ui-scripts/flows/DIFFERENCES.md"))
         self.assertTrue(is_exempt("scripts/check_doc_hygiene.py"))
-        self.assertFalse(is_exempt("tests/ui-scripts/parity/README.md"))
+        self.assertFalse(is_exempt("tests/ui-scripts/flows/README.md"))
 
 
 class LineNumberTest(unittest.TestCase):

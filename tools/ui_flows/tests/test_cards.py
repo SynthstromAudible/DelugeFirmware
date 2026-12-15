@@ -1,11 +1,4 @@
-#!/usr/bin/env python3
-"""Tests for ui_flows.cards: `python3 -m unittest ui_flows.tests.test_cards` (from tools/).
-
-Gate ui-script-cards:
-    a UI script's `# card:` header lines are read before its first step and resolve to a repository directory, a
-    repository card manifest or a content card under DELUGE_CONTENT_CARDS, and a leg's label tells a content card
-    from a repository one of the same name
-"""
+"""Tests for ui_flows.cards: `python3 -m unittest ui_flows.tests.test_cards` (from tools/)."""
 
 import os
 import tempfile
@@ -93,7 +86,7 @@ class ProblemsTest(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.repo = Path(d.name)
-        for sub in ("app", "parity", "shell", "__pycache__"):
+        for sub in ("app", "flows", "shell", "__pycache__"):
             (self.repo / "tests/ui-scripts" / sub).mkdir(parents=True)
         (self.repo / "tests/fixtures/card").mkdir(parents=True)
         (self.repo / "tests/fixtures/card-x.card").write_text("")
@@ -114,7 +107,7 @@ class ProblemsTest(unittest.TestCase):
     def test_a_clean_repository_has_no_problems(self):
         self.add("app", "a01-x.txt", "tests/fixtures/card")
         self.add(
-            "parity",
+            "flows",
             "p01-x.txt",
             "tests/fixtures/card",
             "tests/fixtures/card-x.card",
@@ -124,12 +117,12 @@ class ProblemsTest(unittest.TestCase):
 
     def test_a_script_naming_the_directory_and_the_manifest_is_clean(self):
         self.add(
-            "parity", "p01-x.txt", "tests/fixtures/card", "tests/fixtures/card-x.card"
+            "flows", "p01-x.txt", "tests/fixtures/card", "tests/fixtures/card-x.card"
         )
         self.assertEqual(self.problems(), [])
 
     def test_an_unnumbered_name(self):
-        self.add("parity", "menu.txt", "tests/fixtures/card")
+        self.add("flows", "menu.txt", "tests/fixtures/card")
         self.assertOne("not named")
 
     def test_no_header(self):
@@ -143,15 +136,15 @@ class ProblemsTest(unittest.TestCase):
     def test_a_content_card_is_one_name(self):
         for card in ("content/a/b", "content/"):
             with self.subTest(card=card):
-                self.add("parity", "p01-x.txt", card)
+                self.add("flows", "p01-x.txt", card)
                 self.assertOne("a content card is content/<name>")
 
     def test_a_missing_card(self):
-        self.add("parity", "p02-x.txt", "tests/fixtures/nope")
+        self.add("flows", "p02-x.txt", "tests/fixtures/nope")
         self.assertOne("no such directory or card manifest")
 
     def test_a_malformed_card_line(self):
-        path = self.repo / "tests/ui-scripts/parity/p01-x.txt"
+        path = self.repo / "tests/ui-scripts/flows/p01-x.txt"
         for line in (
             "#card: a",
             "# Card: a",
@@ -164,11 +157,11 @@ class ProblemsTest(unittest.TestCase):
                 self.assertOne("malformed `# card:` line")
 
     def test_a_card_named_twice(self):
-        self.add("parity", "p01-x.txt", "tests/fixtures/card", "tests/fixtures/card")
+        self.add("flows", "p01-x.txt", "tests/fixtures/card", "tests/fixtures/card")
         self.assertOne("named twice")
 
     def test_two_cards_with_one_label(self):
-        self.add("parity", "p01-x.txt", "content/bare", "content/bare.img")
+        self.add("flows", "p01-x.txt", "content/bare", "content/bare.img")
         self.assertOne("one label for several cards")
 
     def test_a_repository_card_stays_under_tests(self):
@@ -176,7 +169,7 @@ class ProblemsTest(unittest.TestCase):
         outside.mkdir()
         for card in (str(outside), "tests/../elsewhere", "tests/..", "."):
             with self.subTest(card=card):
-                self.add("parity", "p01-x.txt", card)
+                self.add("flows", "p01-x.txt", card)
                 self.assertOne("a repository card is a path under tests/")
 
     def test_an_unknown_script_directory(self):

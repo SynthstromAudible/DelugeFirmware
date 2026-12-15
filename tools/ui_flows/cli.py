@@ -14,13 +14,14 @@ backends, `--cross-backend`). Its last line is `UI-FLOWS legs=<n> snapshots=<m> 
 snapshot is in DIR/diff.txt. `worktree` builds golden_vt_render at REV and prints its path last.
 
 Exit codes: `run` 0, or 2 when a leg failed; `compare` 0 when every snapshot is the same, 1 when one differs, 2 when a
-leg failed.
+leg failed; the rig lock's busy code (tools/rig_lock.py) when another run holds the rig.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 from ui_flows import REPO
@@ -76,6 +77,16 @@ def parser() -> argparse.ArgumentParser:
             "--wait",
             action="store_true",
             help="wait for the rig when another run holds it",
+        )
+        p.add_argument(
+            "--audio-wav",
+            action="store_true",
+            help="emulator: write each leg's audio to raw.s32 (bit-exact) and audio.wav in its artifacts",
+        )
+        p.add_argument(
+            "--save-card",
+            type=Path,
+            help="emulator: run each leg on its own copy of its card, kept here as <leg>.img",
         )
         p.add_argument("flows", nargs="*", type=Path)
 
@@ -140,6 +151,8 @@ def run_backend(
             a.j,
             flash=flash or a.flash,
             din_out=din_out,
+            audio_wav=a.audio_wav,
+            save_card=a.save_card.resolve() if a.save_card else None,
             delugemu=a.delugemu,
         )
     if not a.host:
@@ -156,6 +169,14 @@ def run_backend(
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except (device.rig_lock.RigBusy, device.rig_lock.RigLockError) as exc:
+        print(f"rig: {exc}", file=sys.stderr)
+        return device.rig_lock.EXIT_BUSY
+
+
+def _main(argv: list[str] | None) -> int:
     ap = parser()
     a = ap.parse_args(argv)
     store = a.store.resolve()

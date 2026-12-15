@@ -829,7 +829,7 @@ describe shell_notices("shell::Notices", $ {
 
 	it("draws a popup tall enough to reach above the visible rows there, as legacy's does", _ {
 		// Three lines put the window's top border on canvas row 4, above the 48-row panel's `visible_top` (5).
-		// `main` draws it there (`parity-card/c11-kit-long-press/popup`): legacy's popup draws on the whole canvas.
+		// `main` draws it there (`flows-card/c11-kit-long-press`, snapshot `popup`): legacy's popup draws on the whole canvas.
 		deluge::ui::test::Rig48 rig;
 		PopupScene popup;
 		popup.show("CAN ONLY IMPORT WHOLE FOLDER INTO BRAND-NEW KIT", /*popup_type=*/1, 0, 800);

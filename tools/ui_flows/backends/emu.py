@@ -31,8 +31,7 @@ import threading
 import time
 from pathlib import Path
 
-from ui_flows import cards as ui_script_cards
-from ui_flows import snapshot
+from ui_flows import cards, snapshot
 from ui_flows.flow import (
     ENCODER_ROLES,
     MIDI_STATUS,
@@ -499,16 +498,16 @@ def legs(
     cards with one label, are errors."""
     if card or sd:
         chosen = card or sd
-        return [(ui_script_cards.label(str(chosen)), chosen, list(scripts))]
+        return [(cards.label(str(chosen)), chosen, list(scripts))]
     grouped: dict[Path, tuple[str, list[Path]]] = {}
     # The images and the artifacts are named by label, so two cards with one label would run on one image.
     paths: dict[str, Path] = {}
     for script in scripts:
-        named = ui_script_cards.cards(script)
+        named = cards.cards(script)
         if not named:
             raise ValueError(f"{script}: no `# card:` header; give --card or --sd")
         for text in named:
-            path, name = ui_script_cards.resolve(text), ui_script_cards.label(text)
+            path, name = cards.resolve(text), cards.label(text)
             if paths.setdefault(name, path) != path:
                 raise ValueError(f"{name}: one label for {paths[name]} and {path}")
             grouped.setdefault(path, (name, []))[1].append(script)
@@ -520,7 +519,7 @@ def sd_image(card: Path, at: Path, delugemu: Path) -> tuple[Path, bool]:
     or a card manifest built into one first, imaged at `at` by delugemu's mksd.sh."""
     if card.suffix == ".img":
         return card, False
-    tree = ui_script_cards.tree(card, at.with_suffix(".tree"))
+    tree = cards.tree(card, at.with_suffix(".tree"))
     at.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [str(delugemu / "scripts/mksd.sh"), str(tree), str(at)],
@@ -544,11 +543,15 @@ def run(
     *,
     flash: Path | None = None,
     din_out: bool = True,
+    audio_wav: bool = False,
+    save_card: Path | None = None,
     delugemu: Path = DELUGEMU,
 ) -> int:
     """Every leg of @scripts on @elf in delugemu: each leg's snapshots in @out/<leg>/ (`<flow>@<card label>`), its
     emulator artifacts under @out/.work/<leg>/, every leg's result in @out/results.json; the number of failed legs.
-    @flash is the settings flash the image starts from (erased when None)."""
+    @flash is the settings flash the image starts from (erased when None). With @audio_wav each leg's audio goes to
+    its artifacts (`run_flow`); with @save_card each leg runs on its own copy of its card, kept as
+    @save_card/<leg>.img, so what a flow saved can be read back."""
     out = out.resolve()
     elf = elf.resolve()
     work = out / WORK
@@ -585,7 +588,9 @@ def run(
                 script,
                 work / leg,
                 buttons,
+                audio_wav,
                 din_out=din_out,
+                save_card=save_card / f"{leg}.img" if save_card else None,
             )
         except RUN_FAILURES as e:
             return leg, {"status": f"error: {type(e).__name__}: {e}"}

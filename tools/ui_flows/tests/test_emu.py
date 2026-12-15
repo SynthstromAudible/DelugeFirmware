@@ -1,10 +1,4 @@
-"""Tests for the emulator backend: `python3 -m unittest ui_flows.tests.test_emu` (from tools/).
-
-Gate device-parity:
-    the emulator backend's flow runner drives whatever session it is given (delugemu or the rig) through the same
-    steps and timings and turns each window into a snapshot, its runs leave no card image behind, and the device
-    backend builds delugemu's starting flash from the rig's settings sector, refusing a short or all-zero read
-"""
+"""Tests for the emulator backend: `python3 -m unittest ui_flows.tests.test_emu` (from tools/)."""
 
 import contextlib
 import io
@@ -20,7 +14,7 @@ from ui_flows import REPO
 from ui_flows.backends import emu
 from ui_flows.flow import button_table, check_steps, parse_script
 
-P01 = REPO / "tests/ui-scripts/parity/p01-views.txt"
+P01 = REPO / "tests/ui-scripts/flows/p01-views.txt"
 
 
 class FakeSession:
@@ -244,10 +238,10 @@ class SessionSeam(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "snapshot 's' twice"):
             self._run_script("100 snapshot s\n200 snapshot s\n")
 
-    def test_every_parity_script_parses(self):
+    def test_every_flow_parses(self):
         scripts = [
             path
-            for d in ("parity", "parity-card", "parity-songs", "device")
+            for d in ("flows", "flows-card", "flows-songs", "device")
             for path in sorted((REPO / "tests/ui-scripts" / d).rglob("*.txt"))
         ]
         self.assertTrue(scripts)

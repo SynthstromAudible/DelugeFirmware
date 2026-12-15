@@ -1,4 +1,13 @@
-"""Tests for ui_flows.flow: `python3 -m unittest ui_flows.tests.test_flow` (from tools/)."""
+"""Tests for ui_flows.flow: `python3 -m unittest ui_flows.tests.test_flow` (from tools/).
+
+Gate ui-flows-tool:
+    a flow is read and checked as every backend reads it, its `# card:` header lines resolve to a repository
+    directory, a repository card manifest or a content card under DELUGE_CONTENT_CARDS; the host backend turns it into
+    the host app's UI script and keys its card cache by the image's mtime; the emulator backend drives whatever session
+    it is given (delugemu or the rig) through the same steps and timings and leaves no card image behind; the device
+    backend builds delugemu's starting flash from the rig's settings sector, refusing a short or all-zero read; every
+    backend's window is one snapshot form, and two runs compare snapshot by snapshot, same or differs
+"""
 
 import tempfile
 import unittest

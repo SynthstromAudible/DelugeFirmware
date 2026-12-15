@@ -1,7 +1,7 @@
-# Parity scripts
+# UI flows
 
-Short level-3 UI scripts for `tools/emu_parity.py`, which plays each on a reference image (current `main`) and the
-image under test in delugemu and requires identical panels at every snapshot. Each script starts from a fresh boot
+Short level-3 UI scripts for `tools/ui_flows.py`, which plays each on a build (the host app, delugemu or the rig) and
+writes its panels, LEDs, pads and MIDI out at every snapshot; two runs compare snapshot by snapshot. Each flow starts from a fresh boot
 and covers one surface, so a divergence in one cannot hide the others. Format: `tests/harness/README.md`; times are
 milliseconds after boot settles, and a snapshot waits for both panels to settle.
 
@@ -11,8 +11,7 @@ milliseconds after boot settles, and a snapshot waits for both panels to settle.
 the root views (`p27`). They make an input every 250 ms (a press held 120 ms), and each snapshot is a 1 s
 window. Their results are in `DIFFERENCES.md`'s `p16`–`p24` section.
 
-Each script's `# card:` lines name the cards it runs on, and `tools/emu_parity.py tests/ui-scripts/parity` runs it on
-each. Scripts named `sm*` enter the menus through SelectEnc, which opens the menu.
+Each flow's `# card:` lines name the cards it runs on, and `tools/ui_flows.py` plays it on each. Scripts named `sm*` enter the menus through SelectEnc, which opens the menu.
 
 `sm00-select-turn` checks the emulator's encoder input before anything leans on it: of five separate single Select
 detents, the first moves nothing and each of the others moves the sound menu's list one row, on both images. A black
@@ -86,9 +85,8 @@ at least 1 s; the scroll-in is read 100, 300 and 400 ms after the turn in short 
 the press, before it times out.
 
 `sm19`'s audio is checked by hand:
-`tools/emu_parity.py --audio-wav tests/ui-scripts/parity/sm19-sample-browser-preview.txt` writes each image's
-`audio.wav`/`raw.s32` for the envelope and spectrum comparison (DIFFERENCES.md Coverage); `ui-parity` does not capture
-audio.
+`tools/ui_flows.py run --backend emu --audio-wav --build ELF --out DIR tests/ui-scripts/flows/sm19-sample-browser-preview.txt`
+writes the leg's `audio.wav`/`raw.s32` under `DIR/.work/` for the envelope and spectrum; no gate captures audio.
 
 `sm23-select-in-place` covers SELECT on an item main does not enter: the arpeggiator's ENABLED row and USB AUDIO's
 INPUT toggle flip on their list, and a choice column (POLYPHONY on the VOICE page, set to MONO) stays on its page. Its
@@ -208,27 +206,20 @@ differences (D164, D165 in `DIFFERENCES.md`) are pinned by specs.
 
 `p28-metronome` covers the metronome and a recording's count-in: SHIFT+TAP TEMPO turns the metronome on and off (the
 TAP TEMPO LED), the settings menu's RECORDING page sets COUNT-IN to one bar, and RECORD then PLAY show the count-in's
-countdown popup before the take. Its settings walk is counted for the host app (`tools/x86_parity.py`), which turns the
+countdown popup before the take. Its settings walk is counted for the host app (the host backend), which turns the
 encoder by exactly its detents. On delugemu, which drops the first detent of some turns (see `sm00-select-turn`), the
 walk reaches COUNT-IN too, so both runners cover the count-in.
 
-The cards' factory presets are stamped `firmwareVersion` 4.1.3 (`tools/stamp_preset_versions.py`). `main` converts a
-preset older than official 4.1 as it loads it, and our line leaves that to `tools/deluge-upgrade`, so an unstamped
-preset shows the conversion in every comparison that touches it instead of the UI.
+## Proving a refactor changes nothing
 
-## When a change needs an emulator sweep
+A change meant to leave the UI as it is shows it with the host backend against its base:
 
-The host app plays every parity script on the virtual clock (`tools/x86_parity.py`, gate `x86-parity`). A change whose
-x86 run against its base differs in nothing keeps the base's parity with `main` for everything the host app can show,
-so the base's explained sweep carries over. The emulator sees what the host app cannot: upstream `main` itself, ARM
-code generation, the BSP and the device's timing. A change gets one sweep of its final image against `main` (read
-against `DIFFERENCES.md`) only when it:
+    python3 tools/ui_flows.py worktree <base-rev>            # prints the base's golden_vt_render
+    python3 tools/ui_flows.py compare --backend host --a <base binary> --b build/cargo-harness/harness/golden_vt_render \
+      --out .superpowers/ui-flows-runs/<name> tests/ui-scripts/flows tests/ui-scripts/flows-card tests/ui-scripts/flows-songs
 
-- merges upstream `main` (rebuild the reference image at the merged `main` first);
-- touches `src/platform/device/`, the `deluge-sdk` pin in `Cargo.lock`, `src/platform/device/linker/`, the memory
-  placement (`tools/placement_roots.toml`), or the device compiler flags and toolchain;
-- changes input or display timing: encoder or button polling, UI timers, the display flush;
-- shows any difference in x86 against its base that is meant to be there.
+The last line, `UI-FLOWS legs=… snapshots=… differ=0`, is the proof; any differing snapshot is either fixed or named
+in the PR as intended. A change that touches timing, the device BSP, the SDK pin, the linker scripts or placement
+compares on the emulator (`--backend emu`) or the device (`--a-backend device --b-backend emu`) as well.
 
-Every other change is checked by x86 against its base (zero differences) and its host gates. ARM code generation is
-covered by `unit-arm` and `dsp-diff` under qemu-arm.
+UI changes that are meant to change the UI are reviewed on their own merits; there are no stored UI goldens to update.

@@ -1,6 +1,6 @@
 # The fixture card with the songs #5425's firmware saved (tests/fixtures/upstream_5425) and its MIDI preset. Their
 # samples, which the render songs make (tests/golden/render/songs/make_render_song.py), are stood in for by sums of
-# sines of the same length (6 s): tests/ui-scripts/parity-5425 runs #5425's image and ours on this one card.
+# sines of the same length (6 s): tests/ui-scripts/flows-5425 runs #5425's image and ours on this one card.
 base tests/fixtures/card
 dir SAMPLES/RS
 partials SAMPLES/RS/A.WAV frames=264600 220:0.5,330:0.3

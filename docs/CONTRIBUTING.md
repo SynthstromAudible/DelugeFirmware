@@ -111,14 +111,14 @@ When introducing a new feature or behavior modification that should be toggleabl
    - The menu's specs check every node against upstream `main`'s menu, recorded in `tests/golden/ui/menu_oracle/tables_3.tsv`: the Community Features rows are those whose path starts `settings/11/`, and `settings/11`'s `kids` row counts them. Its rows hold what `main`'s source answers (`tests/golden/README.md`, "Menu reference tables"), never what the scenes' menu renders, except the rows that README lists as accepted differences.
    - A setting `main` also has: write its rows from `main`'s item (`git show origin/main:src/deluge/gui/menu_item/runtime_feature/settings.cpp`) under `settings/11/N`, `N` being the node's index in `kRuntimeFeatureChildren` (the paths count the scenes' menu's children, which D156 leaves two short of `main`'s). Copy a neighbouring toggle's rows (every row whose path is `settings/11/0`), give them the item's own name and title, and raise the `kids` row by one.
    - A setting `main` does not have is an accepted difference from `main`, recorded in four places:
-     1. A row of `tests/ui-scripts/parity/DIFFERENCES.md` with the next free number, saying what `main` lacks, its status `accepted` with who accepted it, and `tables_3` `settings/11/N` as its evidence.
+     1. A row of `tests/ui-scripts/flows/DIFFERENCES.md` with the next free number, saying what `main` lacks, its status `accepted` with who accepted it, and `tables_3` `settings/11/N` as its evidence.
      2. That row's number in `tests/golden/README.md`'s list of rows that differ from `main` on purpose ("Menu reference tables").
      3. Port-only rows in `tables_3.tsv`, written as for a setting `main` has but from the scenes' node, with the `kids` row raised by one.
      4. A pin in `tests/integration/ui/scenes/support/known_differences.h`, which names each excused node by identity and their number by count, so a difference that is fixed, or one added without its pin, turns a spec red. Add the node to `port_only_setting` and raise `kPortOnlySettings` by one. The first such setting adds both, in a `@name` group of their own, in the shape of `shortcut_name_is_placeholder` and `kShortcutPlaceholderNameCells`:
 
        ```cpp
        /// @brief Community Features nodes `main`'s menu does not have: their `tables_3` rows are the port's own, each an
-       ///        accepted row of `tests/ui-scripts/parity/DIFFERENCES.md`.
+       ///        accepted row of `tests/ui-scripts/flows/DIFFERENCES.md`.
        inline bool port_only_setting(const menu::Node& node) {
        	namespace nodes = deluge::ui::scenes::menu::nodes;
        	return &node == &nodes::feature_your_setting;

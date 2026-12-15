@@ -94,10 +94,6 @@ PROBES = {
         "that backup's SYNTHS folder beside it -- the upgrade differential upgrades the originals"
     ),
     "delugemu": "build delugemu (scripts/build.sh) in DELUGEMU_ROOT (default ~/GitHub/delugemu)",
-    "parity-ref": (
-        "build main with ./dbt build RelWithDebInfo and put its deluge.elf at DELUGE_PARITY_REF (default "
-        ".superpowers/estate/emu/main.elf)"
-    ),
     "content-card": (
         "put the content cards (directories and FAT images of cards with presets, kits, samples and songs) in "
         "DELUGE_CONTENT_CARDS (default .superpowers/emu-card); a script's `# card: content/<name>` names one"
@@ -114,7 +110,6 @@ LOCAL_ONLY = frozenset(
         "song-xml-corpus",
         "legacy-corpus",
         "delugemu",
-        "parity-ref",
         "content-card",
         "rig",
         "deluge-usb",
@@ -951,12 +946,6 @@ def probe(requirement: str, root: Path) -> bool:
                 p.is_file()
                 for p in (emu / "scripts/run.sh", emu / "qemu/build/qemu-system-arm")
             )
-        case "parity-ref":
-            # Where tools/emu_parity.py's --ref looks.
-            return Path(
-                os.environ.get("DELUGE_PARITY_REF")
-                or root / ".superpowers/estate/emu/main.elf"
-            ).is_file()
         case "content-card":
             return Path(
                 os.environ.get("DELUGE_CONTENT_CARDS") or root / ".superpowers/emu-card"

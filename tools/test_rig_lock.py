@@ -23,7 +23,6 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deluge_jlink
 import device_check
-import device_parity
 import dsp_bench
 import rig
 import rig_lock
@@ -33,6 +32,7 @@ import stream_bench_matrix
 # deluge_trace the script, not the package of the same name that the tools import their parts from.
 from deluge_trace import deluge_trace
 from rig_session import DeviceSession
+from ui_flows import cli as ui_flows_cli
 
 HOST = "pi@probe-host"
 
@@ -231,14 +231,12 @@ class Tools(RigLockCase):
             return_value={"program_stack_start": 0, "program_stack_end": 64},
         ):
             self.refused(device_check.main, str(elf), "--host", HOST)
+        flow = Path(self.dir.name) / "d01-a.txt"
+        flow.write_text("# card: tests/fixtures/card\n100 snapshot boot\n")
         self.refused(
-            device_parity.main,
-            "--device",
-            str(elf),
-            "--record-only",
-            "--host",
-            HOST,
-            "a.txt",
+            ui_flows_cli.main,
+            *("run", "--backend", "device", "--build", str(elf), "--host", HOST),
+            *("--out", self.dir.name, str(flow)),
         )
         script = Path(self.dir.name) / "a.JLinkScript"
         script.write_text("")

@@ -21,8 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-from ui_flows import REPO, snapshot
-from ui_flows import cards as ui_script_cards
+from ui_flows import REPO, cards, snapshot
 from ui_flows.backends import emu
 from ui_flows.flow import button_table
 
@@ -118,12 +117,12 @@ def read_device_settings(host: str, elf: Path, out: Path, offset: int) -> bytes:
 
 def header_card(scripts: list[Path]) -> Path:
     """The card every one of `scripts` names first in its `# card:` header: the rig holds one card at a time."""
-    firsts = {(ui_script_cards.cards(s) or [None])[0] for s in scripts}
+    firsts = {(cards.cards(s) or [None])[0] for s in scripts}
     if len(firsts) != 1 or None in firsts:
         raise ValueError(
             f"the flows' headers name {sorted(map(str, firsts))} first; the rig holds one card"
         )
-    return ui_script_cards.resolve(firsts.pop())
+    return cards.resolve(firsts.pop())
 
 
 def run(
@@ -138,16 +137,10 @@ def run(
 ) -> int:
     """Every flow of @scripts on the rig, holding its lock: each leg's snapshots in @out/<leg>/, the rig's artifacts
     under @out/.work/<leg>/, with @settings the rig's settings flash at @out/.work/flash.bin; the number of failed
-    legs (every leg, when the rig is busy or its settings cannot be read)."""
+    legs (every leg, when its settings cannot be read). A rig another run holds raises rig_lock.RigBusy."""
     out, elf = out.resolve(), elf.resolve()
-    try:
-        with rig_lock.hold(host, f"ui_flows {elf.name}", wait):
-            return parked_after(
-                host, _run, elf, scripts, out, host, midi_port, settings
-            )
-    except (rig_lock.RigBusy, rig_lock.RigLockError) as exc:
-        print(f"rig: {exc}", file=sys.stderr)
-        return len(scripts)
+    with rig_lock.hold(host, f"ui_flows {elf.name}", wait):
+        return parked_after(host, _run, elf, scripts, out, host, midi_port, settings)
 
 
 def _run(
@@ -172,7 +165,7 @@ def _run(
     except SCRIPT_FAILURES as exc:
         print(f"UI-FLOWS-ERROR device: {exc}", flush=True)
         return len(scripts)
-    label = ui_script_cards.label(ui_script_cards.cards(scripts[0])[0])
+    label = cards.label(cards.cards(scripts[0])[0])
     buttons = button_table()
 
     def session(o: Path):

@@ -82,7 +82,7 @@ at language seams). That unlocks per-component language choice, CLAP, fault isol
 3. Scenes ship on device:
    - 3a, SDRAM placement and the device link: done; device flash-test pending.
    - 3b, close the release blockers: done. Every difference from `main` the emulator shows is fixed or accepted
-     (`tests/ui-scripts/parity/DIFFERENCES.md`).
+     (`tests/ui-scripts/flows/DIFFERENCES.md`).
    - 3c, ShellMenu on by default: done.
    - 3d, delete the legacy menu: done. The legacy oracles were frozen to data first; the scenes menu is the only
      menu.
@@ -127,11 +127,11 @@ cut: 15 scene files outside `bind/` include `definitions_cxx.hpp` directly, 6 of
 | R3 | 3 | Readers re-keyed onto P5's ids (track = chain, kit = a `Kit` of `KitRow`s). The scenes' calls do not change, because addresses are already the API | P5 topology |
 | R4 | 4 | P6 closes: `UiEvent`, the readers and the ports are the UI's whole interface. The UI stays C++; a C-ABI form is built only if a non-C++ consumer appears (the model moving to Rust, or an SDK app hosting scenes) | R2, P6 |
 
-**How an R2 stage shows it changes nothing.** Each task runs the parity scripts on the x86 host build's virtual clock,
-the stage's base binary against HEAD (`tools/x86_parity.py`), and the two must agree on every snapshot: the virtual
-clock is deterministic and code layout does not move it, so any difference is behaviour. Each merge adds one
-emulator sweep against upstream main (`tools/emu_parity.py`), which alone sees real timing, ARM code generation, the
-PIC and parity with main.
+**How an R2 stage shows it changes nothing.** Each task plays the UI flows on the x86 host build's virtual clock,
+the stage's base binary against HEAD (`tools/ui_flows.py compare --backend host`), and the two must agree on every
+snapshot: the virtual clock is deterministic and code layout does not move it, so any difference is behaviour. A
+change that touches timing or the device also compares on the emulator (`--backend emu`), which alone sees real
+timing, ARM code generation and the PIC.
 
 **After R2:**
 
@@ -161,7 +161,7 @@ PIC and parity with main.
   `feat/fatfs-set-attributes`, version 0.2.1); once that version is released, a byte-channel call marks the folder
   hidden on its first write.
 - **Offer `main` the waveform fixes** that `next` lists as accepted differences
-  (`tests/ui-scripts/parity/DIFFERENCES.md`, the sample-view rows):
+  (`tests/ui-scripts/flows/DIFFERENCES.md`, the sample-view rows):
   - the navigator's 32-bit and rounding faults, and the short-waveform and remembered-zoom clamps;
   - the bars' and brightness's divisions by zero and wraps;
   - the scan's 64-bit column bounds;
