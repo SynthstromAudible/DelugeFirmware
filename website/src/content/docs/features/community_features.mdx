@@ -1039,20 +1039,20 @@ For a detailed description of this feature, please refer to the feature document
 ### 4.3.15 - Time Signatures
 
 - <Badge text="c1.4" variant="tip" /> The song, each section and each clip can have a time signature, and the clip grid lays itself out by bar so that every bar starts at the left edge of a page.
-  - A clip uses its own time signature if it has one, otherwise its section's if the section has one, otherwise the song's.
-  - Set the song's from the song menu (press `SELECT` in Song or Arranger view): `TIME SIGNATURE` > `BEATS` and `BEAT UNIT` (2, 4, 8 or 16).
-  - Set a clip's from the clip's menu: `TIME SIGNATURE` > `FOLLOWS`, `BEATS` and `BEAT UNIT`. `FOLLOWS` chooses where the clip's signature comes from, and `BEATS` and `BEAT UNIT` edit that one:
-    - `SONG` (the default): editing changes the song's, and every clip that follows it. Choosing it also returns the clip's section to following the song.
-    - `SECTION N`: editing changes the section's, and every clip in it that doesn't have its own. The section's starts as a copy of the song's.
-    - `THIS CLIP`: the clip's own, which starts as a copy of the one it was following.
-  - A bar longer than a page is shown as full pages followed by its remainder, with the unused columns greyed. For example, 7/4 at sixteenth-note zoom shows a page of 16 steps, then a page of 12 steps with the last 4 greyed. A bar shorter than a page is repeated as many whole times as fit, and the rest of the page is greyed.
-  - Scrolling moves from page to page, and zooming keeps you on the same bar. Pressing a greyed pad does nothing.
-  - The scroll position and clip length popups count bars and beats of the time signature (bar : beat : sixteenth), so the second page of a 7/4 bar shows `1 : 5 : 1` (it's beats 5, 6, 7).
-  - `CROSS SCREEN` editing repeats once per bar.
-  - Doubling a clip (hold `SHIFT` and press the horizontal encoder) that is not a whole number of bars long first lengthens it to the next whole bar, leaving the added steps empty. Press again to double it.
-  - Triplets view, and any zoom level at which a bar is not a whole number of columns, use the normal grid.
-  - 4/4 behaves exactly as before. A white clip in arranger keeps the signature it had before conversion.
-  - The time signature is saved with the song. The file format can also describe how a bar is grouped (for example 7/4 as 3+4); there is no menu for grouping yet but that's planned for later.
+- A clip uses its own time signature if it has one, otherwise its section's if the section has one, otherwise the song's.
+- Set the song's from the song menu (press `SELECT` in Song or Arranger view): `TIME SIGNATURE` > `BEATS` and `BEAT UNIT` (2, 4, 8 or 16).
+- Set a clip's from the clip's menu: `TIME SIGNATURE` > `FOLLOWS`, `BEATS` and `BEAT UNIT`. `FOLLOWS` chooses where the clip's signature comes from, and `BEATS` and `BEAT UNIT` edit that one:
+  - `SONG` (the default): editing changes the song's, and every clip that follows it. Choosing it also returns the clip's section to following the song.
+  - `SECTION N`: editing changes the section's, and every clip in it that doesn't have its own. The section's starts as a copy of the song's.
+  - `THIS CLIP`: the clip's own, which starts as a copy of the one it was following.
+- A bar longer than a page is shown as full pages followed by its remainder, with the unused columns greyed. For example, 7/4 at sixteenth-note zoom shows a page of 16 steps, then a page of 12 steps with the last 4 greyed. A bar shorter than a page is repeated as many whole times as fit, and the rest of the page is greyed.
+- Scrolling moves from page to page, and zooming keeps you on the same bar. Pressing a greyed pad does nothing.
+- The scroll position and clip length popups count bars and beats of the time signature (bar : beat : sixteenth), so the second page of a 7/4 bar shows `1 : 5 : 1` (it's beats 5, 6, 7).
+- `CROSS SCREEN` editing repeats once per bar.
+- Doubling a clip (hold `SHIFT` and press the horizontal encoder) that is not a whole number of bars long first lengthens it to the next whole bar, leaving the added steps empty. Press again to double it.
+- Triplets view, and any zoom level at which a bar is not a whole number of columns, use the normal grid.
+- 4/4 behaves exactly as before. A white clip in arranger keeps the signature it had before conversion.
+- The time signature is saved with the song. The file format can also describe how a bar is grouped (for example 7/4 as 3+4); there is no menu for grouping yet but that's planned for later.
 
 ## 4.4 - Instrument Clip View - Synth/MIDI/CV Clip Features
 
