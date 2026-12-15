@@ -180,9 +180,9 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 					continue;
 				}
 				project::Baselines before;
-				before.by_owner[*owner] = move->before;
+				*before.by_owner.write(*owner) = move->before;
 				project::Baselines after;
-				after.by_owner[*owner] = move->after;
+				*after.by_owner.write(*owner) = move->after;
 				const int64_t shift =
 				    int64_t{project::baseline_of(before, *owner, record.address.space, record.address.id)}
 				    - int64_t{project::baseline_of(after, *owner, record.address.space, record.address.id)};

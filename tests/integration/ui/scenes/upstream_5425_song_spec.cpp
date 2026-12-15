@@ -285,7 +285,7 @@ const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, 
 /// @p owner's route baselines as (amount, polarity), sorted.
 std::vector<std::pair<int32_t, uint8_t>> routes_of(Song& song, const project::OwnerId& owner) {
 	std::vector<std::pair<int32_t, uint8_t>> out;
-	for (const auto& [depth, route] : song.project.baselines.by_owner[owner].routes) {
+	for (const auto& [depth, route] : (*song.project.baselines.by_owner.write(owner)).routes) {
 		out.emplace_back(route.amount, route.polarity);
 	}
 	std::ranges::sort(out);
@@ -300,7 +300,8 @@ std::vector<int64_t> depths_of(Song& song, const project::OwnerId& owner, uint32
 		return out;
 	}
 	for (const project::DocCableDepth& lane : store->cable_depths) {
-		out.push_back(song.project.baselines.by_owner[owner].routes[lane.depth].amount + lane.amount.clip_offset);
+		out.push_back((*song.project.baselines.by_owner.write(owner)).routes[lane.depth].amount
+		              + lane.amount.clip_offset);
 	}
 	std::ranges::sort(out);
 	return out;
@@ -696,13 +697,13 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		if (song == nullptr) {
 			return;
 		}
-		const project::DocBaselines before = song->project.baselines.by_owner[project::OwnerId::song()];
+		const project::DocBaselines before = (*song->project.baselines.by_owner.write(project::OwnerId::song()));
 		Song* again = spec::load_song(spec::saved_json(*song), deluge::storage::DocumentFormat::JSON);
 		expect(again).not_().to_be_null();
 		if (again == nullptr) {
 			return;
 		}
-		const project::DocBaselines after = again->project.baselines.by_owner[project::OwnerId::song()];
+		const project::DocBaselines after = (*again->project.baselines.by_owner.write(project::OwnerId::song()));
 		expect(after.params.size()).to_equal(before.params.size());
 		for (const auto& [id, value] : before.params) {
 			expect(std::pair{id.value, again->project.baselines.param(project::OwnerId::song(), id)})
@@ -1052,7 +1053,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 					continue;
 				}
 				held++;
-				const int64_t baseline = loaded.song->project.baselines.by_owner[loaded.owner].routes[lane.depth].amount;
+				const int64_t baseline = (*loaded.song->project.baselines.by_owner.write(loaded.owner)).routes[lane.depth].amount;
 				expect(baseline + lane.amount.clip_offset).to_equal(int64_t{0x17FFFFFFF});
 				const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0x60, false, 0x10000000}};
 				expect(nodes_of(lane.amount.nodes())).to_equal(nodes);

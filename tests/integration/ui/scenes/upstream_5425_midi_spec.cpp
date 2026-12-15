@@ -105,7 +105,7 @@ std::vector<InstrumentClip*> clips_of(Song& song, const Output* output) {
 std::vector<std::pair<int32_t, int32_t>> cc_baselines(Song& song, const Output& output) {
 	std::vector<std::pair<int32_t, int32_t>> out;
 	for (const auto& [cc, value] :
-	     song.project.baselines.by_owner[project::OwnerId::instrument(output.id().value_or(0))].ccs) {
+	     (*song.project.baselines.by_owner.write(project::OwnerId::instrument(output.id().value_or(0)))).ccs) {
 		out.emplace_back(cc, value);
 	}
 	return out;

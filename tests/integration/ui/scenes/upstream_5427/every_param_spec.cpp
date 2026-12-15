@@ -203,9 +203,8 @@ std::vector<NamedLane> lanes_of(Song& song) {
 		for (const deluge::plugin::ParamId id : engine_ids(song, owner)) {
 			at(project::ParamSpace::ENGINE, id);
 		}
-		if (const auto found = song.project.baselines.by_owner.find(owner);
-		    found != song.project.baselines.by_owner.end()) {
-			for (const auto& [depth, route] : found->second.routes) {
+		if (const project::DocBaselines* table = song.project.baselines.of(owner); table != nullptr) {
+			for (const auto& [depth, route] : table->routes) {
 				at(project::ParamSpace::ENGINE, depth);
 			}
 		}
@@ -245,17 +244,22 @@ std::vector<NamedLane> lanes_of(Song& song) {
 ///        node in it (`main`'s `setAll` and `automate`).
 void set_all(Song& song) {
 	uint32_t next = 0;
-	for (auto& [owner, baselines] : song.project.baselines.by_owner) {
-		for (auto& [id, value] : baselines.params) {
+	std::vector<project::OwnerId> owners;
+	for (const auto& [owner, table] : song.project.baselines.by_owner) {
+		owners.push_back(owner);
+	}
+	for (const project::OwnerId& owner : owners) {
+		const project::RecordWriter<project::DocBaselines> baselines = song.project.baselines.by_owner.write(owner);
+		for (auto& [id, value] : baselines->params) {
 			if (has_param(song, owner, id)) {
 				value = distinct(next);
 			}
 		}
-		for (auto& [id, route] : baselines.routes) {
+		for (auto& [id, route] : baselines->routes) {
 			// A route's strength is within +-2^30.
 			route.amount = distinct(next) >> 2;
 		}
-		for (auto& [cc, value] : baselines.ccs) {
+		for (auto& [cc, value] : baselines->ccs) {
 			value = distinct(next);
 		}
 	}

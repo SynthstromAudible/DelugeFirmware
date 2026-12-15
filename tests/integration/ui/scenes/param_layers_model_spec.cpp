@@ -304,8 +304,8 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const project::OwnerId kit_owner = project::OwnerId::instrument(*kit.instrument->id());
 		const project::OwnerKey row{.owner = drum_owner, .clip_id = kit.clip->id()};
 		expect(project::baseline_owner_of(kit.song->project, row)).to_equal(std::optional{drum_owner});
-		kit.song->project.baselines.by_owner[kit_owner].params[ip::kLpfFrequency] = 111;
-		kit.song->project.baselines.by_owner[drum_owner].params[ip::kLpfFrequency] = 222;
+		(*kit.song->project.baselines.by_owner.write(kit_owner)).params[ip::kLpfFrequency] = 111;
+		(*kit.song->project.baselines.by_owner.write(drum_owner)).params[ip::kLpfFrequency] = 222;
 		const project::ParamAddress row_lpf{.owner = drum_owner,
 		                                    .space = project::ParamSpace::ENGINE,
 		                                    .id = ip::kLpfFrequency,
@@ -317,7 +317,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const project::OwnerId track = project::OwnerId::instrument(*audio.output->id());
 		const project::OwnerKey clip_key{.owner = project::OwnerId::clip(audio.clip->id()), .clip_id = std::nullopt};
 		expect(project::baseline_owner_of(audio.song->project, clip_key)).to_equal(std::optional{track});
-		audio.song->project.baselines.by_owner[track].params[ip::kLpfFrequency] = 333;
+		(*audio.song->project.baselines.by_owner.write(track)).params[ip::kLpfFrequency] = 333;
 		const project::ParamAddress clip_lpf{.owner = project::OwnerId::clip(audio.clip->id()),
 		                                     .space = project::ParamSpace::ENGINE,
 		                                     .id = ip::kLpfFrequency,
@@ -506,7 +506,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(again.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		// A baseline of 0 is no entry; every param reads the baseline it had
 		for (const auto& [id, value] : before.params) {
 			expect(again.song->project.baselines.param(again.owner, id)).to_equal(value);
@@ -545,7 +545,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		expect(before.routes.size()).to_equal(std::size_t{2});
 		const Loaded again = load_json(saved(*first.song));
 		if (again.clips.size() != 1) {
@@ -569,7 +569,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		expect(before.routes.size()).to_equal(std::size_t{1});
 		const Loaded again = load_json(saved(*first.song));
 		if (again.clips.size() != 1) {

@@ -214,7 +214,7 @@ describe reset_param_values("Reset Param Values", ${
 		spec::SongFixture f = edited_synth();
 		const OwnerKey key = key_of(f);
 		const deluge::plugin::ParamId depth = resonance_cable(key).id;
-		f.song->project.baselines.by_owner[key.owner].routes[depth] =
+		(*f.song->project.baselines.by_owner.write(key.owner)).routes[depth] =
 		    deluge::project::RouteBaseline{.amount = kRoute, .polarity = 0};
 		deluge::model::follow_baselines(*f.song, key.owner);
 		deluge::modulation::followPendingStructure(*f.song).finish();

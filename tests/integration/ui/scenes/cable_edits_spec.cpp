@@ -139,7 +139,7 @@ std::vector<uint32_t> listed(const PatchCableSet& set) {
 /// follow it as the publish point does.
 void set_route(spec::SongFixture& f, PatchSource source, int32_t destination, int32_t amount, Polarity polarity) {
 	const OwnerId owner = OwnerId::instrument(*f.instrument->id());
-	f.song->project.baselines.by_owner[owner].routes[deluge::bridge::cable_depth(source, just(destination))] =
+	(*f.song->project.baselines.by_owner.write(owner)).routes[deluge::bridge::cable_depth(source, just(destination))] =
 	    deluge::project::RouteBaseline{.amount = amount, .polarity = static_cast<uint8_t>(polarity)};
 	deluge::model::follow_baselines(*f.song, owner);
 	deluge::modulation::followPendingStructure(*f.song).finish();
