@@ -11,8 +11,11 @@ cover how each instrument passes a message on, and MIDI Follow's way to a parame
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
 in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
-in `automation_view_tests.cpp`, the automation view as its documentation describes it; and, in
-`oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
+in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
+`arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
+firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
+pads during playback, and doubling the clip they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a
+load's loading animation.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
