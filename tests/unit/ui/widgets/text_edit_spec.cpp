@@ -140,7 +140,7 @@ describe text_edit_w("ui::widgets::oled::text_edit", $ {
 
 	it("draws the left-edge rule instead of an inverted tail when highlighting is NoInversion, "
 	   "starting in the gap after the previous character", _ {
-		// `QwertyUI::drawTextForOLEDEditing` (`qwerty_ui.cpp`): "Start the highlight in the 1px gap that follows the
+		// `QwertyUI::drawTextForOLEDEditing` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): "Start the highlight in the 1px gap that follows the
 		// previous character... otherwise the inversion eats a pixel column out of the letter before the cursor." rect
 		// = {20,10,60,20} -> max_num_chars == 10; s == "ABC" (length 3), cursor == 2 (mid-string: "before C"), scroll
 		// settles at 0 -- scrollAmount == cursor - scroll == 2, nonzero, so this exercises the general formula, not the

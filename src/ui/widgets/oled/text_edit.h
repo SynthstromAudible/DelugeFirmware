@@ -22,7 +22,7 @@ struct TextEditState {
 /// @brief Draw @p s in @p rect with a cursor at `state.cursor`, scrolling horizontally so the
 /// cursor stays inside the window.
 ///
-/// Ports `QwertyUI::drawTextForOLEDEditing` (`gui/ui/qwerty_ui.cpp`), generalised from
+/// Ports `QwertyUI::drawTextForOLEDEditing` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), generalised from
 /// "the whole panel" (its `xPixel`/`xPixelMax`/`maxNumChars` triple) to `rect`, the way every
 /// other widget in `src/ui/widgets/oled/` was:
 ///   - `max_num_chars` is `rect.w / kTextSpacingX` where legacy's callers each computed their own
@@ -35,16 +35,17 @@ struct TextEditState {
 ///     nudged in only as far as needed to keep the cursor visible, never recentred;
 ///   - the cursor has legacy's own two presentations, both ported, selected by `atVeryEnd`
 ///     (`cursor == s.size()`):
-///     - **at the end**: the blinking-underline case (`QwertyUI::drawTextForOLEDEditing` in `qwerty_ui.cpp`) -- a 3-row
+///     - **at the end**: the blinking-underline case (`QwertyUI::drawTextForOLEDEditing` in
+///     `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -- a 3-row
 ///       band, `kTextSpacingY - 4 .. kTextSpacingY - 2` from the text's top, one `kTextSpacingX`-wide
 ///       column at the cursor. `state.cursor_lit` gates only this bar, exactly as legacy's
 ///       `setupBlink` is only ever reached from this arm;
 ///     - **mid-string**: `invertLeftEdgeForMenuHighlighting` from the cursor to the rect's right
-///       edge (`QwertyUI::drawTextForOLEDEditing` in `qwerty_ui.cpp`) -- legacy's *only* mid-string cursor
-///       presentation, not a predictive-text overlay (`enteredTextEditPos` is plainly the cursor throughout this
-///       routine). Unconditional, like its legacy call -- `state.cursor_lit` is not consulted
-///       here, so this presentation never flashes off. Ported following `f.style.highlighting`,
-///       exactly the way `list` and `columns` already port the same legacy primitive
+///       edge (`QwertyUI::drawTextForOLEDEditing` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -- legacy's *only*
+///       mid-string cursor presentation, not a predictive-text overlay (`enteredTextEditPos` is plainly the cursor
+///       throughout this routine). Unconditional, like its legacy call -- `state.cursor_lit` is not consulted here, so
+///       this presentation never flashes off. Ported following `f.style.highlighting`, exactly the way `list` and
+///       `columns` already port the same legacy primitive
 ///       (`invertLeftEdgeForMenuHighlighting`): `!= NoInversion` inverts the rounded box
 ///       (`invertAreaRounded`, legacy's `FULL_INVERSION`/`PARTIAL_INVERSION`), `NoInversion` draws a
 ///       single-column rule (`draw_vertical_line`, legacy's `NO_INVERSION`). The highlight's left

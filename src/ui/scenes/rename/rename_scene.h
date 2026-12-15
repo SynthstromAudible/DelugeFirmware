@@ -9,11 +9,11 @@
 /// subclass hierarchy becomes a table.
 ///
 /// **Ports.** `RenameUI::opened` / `renderOLED` / `enterKeyPress` / `buttonAction` / `padAction` /
-/// `verticalEncoderAction` / `getGreyoutColsAndRows` (`gui/ui/rename/rename_ui.cpp`), and the
+/// `verticalEncoderAction` / `getGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`), and the
 /// input half of `QwertyUI` -- its typing rules: `padAction`,
-/// `processBackspace` and `horizontalEncoderAction` (all in `gui/ui/qwerty_ui.cpp`). The *pixels* are already
-/// ported and are not re-implemented here: `ui::widgets::grid::text_keyboard` is `QwertyUI::drawKeys` and
-/// `ui::widgets::oled::text_edit` is `QwertyUI::drawTextForOLEDEditing`.
+/// `processBackspace` and `horizontalEncoderAction` (all in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`). The
+/// *pixels* are already ported and are not re-implemented here: `ui::widgets::grid::text_keyboard` is
+/// `QwertyUI::drawKeys` and `ui::widgets::oled::text_edit` is `QwertyUI::drawTextForOLEDEditing`.
 ///
 /// **What this scene may not do.** Like `MenuScene`, it never calls an `OledFrame` drawing
 /// primitive -- the box, the title and the edited text all come from `ui::widgets::oled` widgets
@@ -117,14 +117,14 @@ public:
 	///        `QwertyUI::drawKeys`'s `clearMainPadsWithoutSending` (main pads only) leaves.
 	bool is_grid_overlay() const override { return true; }
 	/// @brief `Main`: the keyboard is drawn on the main pads, and the sidebar is the view
-	///        beneath's (`QwertyUI::drawKeys`, `gui/ui/qwerty_ui.cpp`).
+	///        beneath's (`QwertyUI::drawKeys`, `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
 	/// @brief False: the base view still paints, and the sidebar it paints is what shows through.
 	bool occludes_grid() const override { return false; }
 	/// @brief True: `RenameUI`'s constructor sets `oledShowsUIUnderneath = true`
-	///        (`rename_ui.cpp`), and `renderOLED` then clears only its own window.
+	///        (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`), and `renderOLED` then clears only its own window.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
-	/// @brief `RenameUI::getGreyoutColsAndRows` (`rename_ui.cpp`): `*cols = 0b11`.
+	/// @brief `RenameUI::getGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`): `*cols = 0b11`.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b11, 0}; }
 
 	/// @brief The name being edited. Exposed for specs and for whoever needs to see the in-flight
@@ -144,10 +144,10 @@ public:
 	/// @}
 
 private:
-	/// @brief `QwertyUI::padAction`'s "normal keys" arm (`qwerty_ui.cpp`), minus the
+	/// @brief `QwertyUI::padAction`'s "normal keys" arm (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), minus the
 	///        prediction and card-routine machinery neither of which a rename has.
 	void type_char(char c);
-	/// @brief `QwertyUI::processBackspace` (`gui/ui/qwerty_ui.cpp`).
+	/// @brief `QwertyUI::processBackspace` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 	void backspace();
 	/// @brief `QwertyUI::timerCallback`'s `UI_MODE_HOLDING_BACKSPACE` arm:
 	///        delete another character if the pad is still down and the cadence says it is due.
@@ -156,9 +156,9 @@ private:
 	/// @param now            This tick's clock.
 	/// @return True if a character was deleted, so the caller can ask for a repaint.
 	bool advance_repeat(bool backspace_held, uint32_t now);
-	/// @brief `RenameUI::enterKeyPress` (`rename_ui.cpp`).
+	/// @brief `RenameUI::enterKeyPress` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
 	deluge::ui::shell::Result enter_key_press();
-	/// @brief `RenameUI::exitUI` -> `close()` (`rename_ui.cpp`), as an `Action`.
+	/// @brief `RenameUI::exitUI` -> `close()` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`), as an `Action`.
 	static deluge::ui::shell::Result close();
 
 	menu::MenuContext ctx_{};

@@ -29,8 +29,8 @@ views::oled::BrowserList BrowserScene::present_list(const widgets::core::Style& 
 }
 
 views::grid::KeyboardPads BrowserScene::present_keys() const {
-	// `QwertyUI::drawKeys` (`qwerty_ui.cpp`). `DxSyxBrowser::opened` sets `qwertyVisible = false` and never draws the
-	// keys: the pads still type, dark.
+	// `QwertyUI::drawKeys` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`). `DxSyxBrowser::opened` sets `qwertyVisible
+	// = false` and never draws the keys: the pads still type, dark.
 	return {.layout = layout_, .home_row = widgets::grid::kTextKeyboardHomeRow, .dark = id_ == BrowserId::DxSyx};
 }
 

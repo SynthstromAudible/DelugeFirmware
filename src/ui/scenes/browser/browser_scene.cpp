@@ -1228,7 +1228,7 @@ Result BrowserScene::after_render() {
 
 Result BrowserScene::press_key(char c) {
 	if (c == deluge::ui::widgets::grid::kTextKeyboardEnter) {
-		// `QwertyUI::padAction`'s enter arm (`qwerty_ui.cpp`) -> `enterKeyPress()`.
+		// `QwertyUI::padAction`'s enter arm (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -> `enterKeyPress()`.
 		return enter_key_press(shift_);
 	}
 	return answer(c == deluge::ui::widgets::grid::kTextKeyboardBackspace ? browse_.backspace() : browse_.type_char(c));

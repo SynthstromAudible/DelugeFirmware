@@ -24,7 +24,7 @@ Rect panel_of(const widgets::oled::OledFrame& f) {
 	return Rect{-f.origin.x, -f.origin.y, g.width, g.height};
 }
 
-// `RenameUI::renderOLED` (`rename_ui.cpp`), as named constants.
+// `RenameUI::renderOLED` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`), as named constants.
 constexpr int32_t kWindowW = 120;
 constexpr int32_t kWindowH = 40;
 /// `maxNumChars`, legacy's own literal: "'RENAME INSTRUMENT' should be the longest title string".

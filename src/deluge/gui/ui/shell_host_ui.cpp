@@ -1165,7 +1165,7 @@ ActionResult ShellHostUI::exitUI() {
 	// **A UI that exits closes itself; it does not return `NOT_DEALT_WITH` for `closeUI` to act on.**
 	// Neither caller does that, and every legacy implementation closes *itself*. `RenameUI::exitUI` is `close(); return
 	// ACTIONED_AND_CAUSED_CHANGE;`
-	// (`gui/ui/rename/rename_ui.cpp`), `SampleMarkerEditor::exitUI` is the same two lines
+	// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`), `SampleMarkerEditor::exitUI` is the same two lines
 	// (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), `Browser::exitUI` is `exitAction()` and the same
 	// value (`origin/main:src/deluge/gui/ui/browser/browser.h`), and `exitCompletely` calls `close()`. A guest that
 	// only returned a value would trap the user inside itself, because nothing on the other end acts on it.
