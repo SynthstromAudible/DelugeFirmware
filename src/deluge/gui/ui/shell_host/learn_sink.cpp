@@ -5,6 +5,7 @@
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/midi_settings_app.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/instrument/instrument.h"
@@ -115,8 +116,9 @@ public:
 
 	void learn_global(project::GlobalCommand command, std::optional<LearnedBinding> binding) override {
 		// `midi::Command`'s learns and unlearn (`origin/main:src/deluge/gui/menu_item/midi/command.cpp`) write the
-		// slot and save nothing; the settings menu saves on close.
+		// slot; the MIDI settings learn or unlearn it from there, saved when the settings menu closes.
 		store(midiEngine.globalMIDICommands[std::to_underlying(command)], binding);
+		deluge::midi::settings::slot_changed(command);
 	}
 
 	void learn_follow(project::FollowInput input, std::optional<LearnedBinding> binding) override {

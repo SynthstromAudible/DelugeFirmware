@@ -27,6 +27,7 @@
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
 #include "model/project_bridge/song_serialization.h"
@@ -513,8 +514,7 @@ void armStartupSettings() {
 	// takes them. Each returns whether it was ACCEPTED -- an early-out ("we only want to do this
 	// once") submits nothing and so is not waited for.
 	g_settingsAccepted += runtimeFeatureSettings.readSettingsFromFile(&settingsReadDone) ? 1 : 0;
-	g_settingsAccepted += MIDIDeviceManager::readDevicesFromFile(&settingsReadDone) ? 1 : 0;
-	g_settingsAccepted += midiFollow.readDefaultsFromFile(&settingsReadDone) ? 1 : 0;
+	g_settingsAccepted += deluge::midi::settings::load(&settingsReadDone) ? 1 : 0;
 }
 
 void armStartupSong() {

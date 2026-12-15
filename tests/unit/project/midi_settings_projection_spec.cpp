@@ -176,6 +176,26 @@ describe midi_settings_projection("the MIDI settings store's projections", ${
 		    MidiControl{.type = MidiControlType::Note, .channel = 1, .number = std::nullopt, .extras = {}})});
 	});
 
+	it("the import keeps a transpose slot's note, as main's slot keeps it", _ {
+		MidiSettings s;
+		std::array<LegacySlot, kGlobalCommandCount> slots{};
+		std::ranges::fill(slots, unlearned());
+		slots[std::to_underlying(GlobalCommand::TRANSPOSE)] = LegacySlot{.channel_or_zone = 1, .note_or_cc = 60, .device = std::nullopt};
+		import_flash(s, slots, std::nullopt);
+		const auto commands = std::ranges::find(s.library, "Commands", &MappingsFile::name);
+		expect(commands->mappings.bindings).to_equal(std::vector{command(GlobalCommand::TRANSPOSE, note(1, 60))});
+	});
+
+	it("a command's control from a legacy slot: as the slot, nothing for another command's note-less slot", _ {
+		expect(command_control_of_legacy(GlobalCommand::TRANSPOSE, 53, 1)).to_equal(std::optional{
+		    MidiControl{.type = MidiControlType::ProgramChange, .channel = kUpperZoneChannel, .number = 1, .extras = {}}});
+		expect(command_control_of_legacy(GlobalCommand::TRANSPOSE, 1, 255)).to_equal(std::optional{
+		    MidiControl{.type = MidiControlType::Note, .channel = 1, .number = std::nullopt, .extras = {}}});
+		expect(command_control_of_legacy(GlobalCommand::PLAY, 19, 255)).to_equal(std::optional<MidiControl>{});
+		expect(command_control_of_legacy(GlobalCommand::PLAY, 19, 5)).to_equal(std::optional{cc(1, 5)});
+		expect(command_control_of_legacy(GlobalCommand::PLAY, 255, 5)).to_equal(std::optional<MidiControl>{});
+	});
+
 	it("a slot's legacy encoding is control_of_legacy's inverse", _ {
 		for (const MidiControl& c : {note(3, 60), cc(1, 4),
 		                             MidiControl{.type = MidiControlType::ProgramChange, .channel = 2, .number = 7, .extras = {}},

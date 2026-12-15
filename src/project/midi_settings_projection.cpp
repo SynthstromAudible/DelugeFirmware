@@ -179,14 +179,26 @@ LegacySlot legacy_slot(const CommandSlot& slot) {
 	return legacy;
 }
 
+std::optional<MidiControl> command_control_of_legacy(GlobalCommand command, uint8_t channel_or_zone,
+                                                     uint8_t note_or_cc) {
+	std::optional<MidiControl> control = control_of_legacy(channel_or_zone, note_or_cc);
+	if (!control.has_value()) {
+		return std::nullopt;
+	}
+	if (!control->number.has_value() && command != GlobalCommand::TRANSPOSE) {
+		return std::nullopt; // only transpose takes a whole channel: any other command with no note answers nothing
+	}
+	return control;
+}
+
 void import_flash(MidiSettings& settings, std::span<const LegacySlot, kGlobalCommandCount> slots,
                   const std::optional<MidiFollowSettings>& legacy_follow) {
 	for (size_t i = 0; i < slots.size(); ++i) {
 		const LegacySlot& legacy = slots[i];
 		const auto command = static_cast<GlobalCommand>(i);
-		const std::optional<MidiControl> control = control_of_legacy(legacy.channel_or_zone, legacy.note_or_cc);
-		// Only transpose takes a whole channel: any other command with no note answers nothing today.
-		if (!control.has_value() || (!control->number.has_value() && command != GlobalCommand::TRANSPOSE)) {
+		const std::optional<MidiControl> control =
+		    command_control_of_legacy(command, legacy.channel_or_zone, legacy.note_or_cc);
+		if (!control.has_value()) {
 			continue;
 		}
 		std::string name{kCommands};

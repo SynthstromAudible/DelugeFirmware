@@ -24,6 +24,7 @@
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_settings_app.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
 #include "model/project_bridge/song_serialization.h"
@@ -938,8 +939,8 @@ void SongSaver::runDocFinishPhase() {
 	    || (FlashStorage::defaultStartupSongMode == StartupSongMode::LASTOPENED && upgradedInPlace)) {
 		runtimeFeatureSettings.writeSettingsToFile();
 	}
-	// While we're at it, save MIDI devices if there's anything new to save.
-	MIDIDeviceManager::writeDevicesToFile();
+	// While we're at it, save the MIDI settings if there's anything new to save.
+	deluge::midi::settings::save();
 
 	endSave(SongSaveEvent::Saved);
 }

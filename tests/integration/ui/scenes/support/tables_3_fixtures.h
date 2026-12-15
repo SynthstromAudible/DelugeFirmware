@@ -6,6 +6,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/midi_settings_held.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -289,24 +290,25 @@ inline FakeCable& fake_cable() {
 /// @brief Every `midiEngine.globalMIDICommands` entry, saved so a learn example can put them back.
 struct CommandSlots {
 	LearnedMIDI slots[kNumGlobalMIDICommands];
+	/// The MIDI settings the slots are projected from: a learn re-projects every slot from it.
+	deluge::project::MidiSettings store;
 
 	static CommandSlots capture() {
 		CommandSlots c;
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			c.slots[i] = midiEngine.globalMIDICommands[i];
 		}
+		c.store = deluge::midi::settings::store();
 		return c;
 	}
 	void restore() const {
+		deluge::midi::settings::store() = store;
+		deluge::midi::settings::apply();
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			midiEngine.globalMIDICommands[i] = slots[i];
 		}
 	}
-	static void clear_all() {
-		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
-			midiEngine.globalMIDICommands[i].clear();
-		}
-	}
+	static void clear_all() { deluge::test::midi_settings::clear_commands(); }
 	/// @brief The whole array as one comparable string: `index=cable/channelOrZone/noteOrCC`, the empty slots elided.
 	std::string describe() const {
 		std::string out;

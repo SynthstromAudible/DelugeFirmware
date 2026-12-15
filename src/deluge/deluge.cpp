@@ -51,6 +51,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/midi/midi_settings_files.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
@@ -245,8 +246,7 @@ void factoryReset() {
 	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
 	FlashStorage::factoryReset(false);
 	runtimeFeatureSettings.factoryReset(false);
-	midiFollow.factoryReset(false);
-	MIDIDeviceManager::factoryReset(false);
+	deluge::midi::settings::factory_reset();
 }
 } // namespace Deluge
 

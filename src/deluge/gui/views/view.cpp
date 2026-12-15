@@ -57,6 +57,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -115,6 +116,19 @@ View view{};
 
 extern GlobalMIDICommand pendingGlobalMIDICommand;
 
+namespace {
+
+/// A global command's engine slot changed by MIDI learn: the MIDI settings learn or unlearn it. Any other slot (a
+/// clip's, a section's) is the song's.
+void noteGlobalCommandLearned(const LearnedMIDI* slot) {
+	const LearnedMIDI* first = std::begin(midiEngine.globalMIDICommands);
+	if (slot >= first && slot < first + deluge::project::kGlobalCommandCount) {
+		deluge::midi::settings::slot_changed(static_cast<deluge::project::GlobalCommand>(slot - first));
+	}
+}
+
+} // namespace
+
 View::View() {
 	midiLearnFlashOn = false;
 
@@ -168,6 +182,7 @@ doEndMidiLearnPressSession:
 				if (deleteMidiCommandOnRelease) {
 					learnedThing->clear();
 					shouldSaveSettingsAfterMidiLearn = true;
+					noteGlobalCommandLearned(learnedThing);
 				}
 				endMidiLearnPressSession();
 			}
@@ -456,6 +471,9 @@ void View::startMIDILearn() {
 }
 
 void View::endMIDILearn() {
+	if (deluge::midi::settings::unsaved()) {
+		deluge::midi::settings::save();
+	}
 	if (shouldSaveSettingsAfterMidiLearn) {
 		if (!AudioEngine::audioBusy()) {
 			FlashStorage::writeSettings(); // Rare case: called during the audio routine, which never writes flash
@@ -550,6 +568,7 @@ void View::commitLearnedThing(const LearnedMIDI& learned, bool inputFromNote) {
 	}
 	else {
 		*learnedThing = learned;
+		noteGlobalCommandLearned(learnedThing);
 	}
 }
 

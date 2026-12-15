@@ -28,6 +28,7 @@
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/stream.hpp"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair
 #include "libdeluge/block_device.h"
@@ -229,8 +230,8 @@ clusterSizeChangedButItsOk:
 		cardReinsert.arm();
 	}
 
-	MIDIDeviceManager::readDevicesFromFile(); // Hopefully we can do this now. It'll only happen if it
-	                                          // wasn't able to do it before.
+	// The card back in: its MIDI settings replace what was held.
+	(void)deluge::midi::settings::load(nullptr);
 }
 
 // Call this after deleting the current (or in other words previous) Song from memory - meaning there won't be any

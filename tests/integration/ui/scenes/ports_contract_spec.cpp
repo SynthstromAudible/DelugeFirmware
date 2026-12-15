@@ -1,6 +1,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "port_contracts.h"
 #include "support/cv_gate_out_tap.h"
+#include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -351,11 +352,16 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			expect(bind::contract::connected_devices_have_references(*p.midi)).to_be_true();
 			expect(bind::contract::write_to_no_device_is_refused(*p.midi)).to_be_true();
 			if (p.learn != nullptr && !p.midi->connected().empty()) {
+				// A learn keeps its device only with inputs told apart (the parent spec's Learning rule).
+				const deluge::test::midi_settings::Held held;
+				const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+				MIDIDeviceManager::differentiatingInputsByDevice = true;
 				expect(bind::contract::learns_read_back(*p.learn, *p.midi, p.midi->connected().front())).to_be_true();
 				expect(bind::contract::unknown_device_learn_is_refused(*p.learn, *p.midi)).to_be_true();
 				expect(bind::contract::follow_device_without_channel_reads_back(*p.learn, *p.midi,
 				                                                                p.midi->connected().front()))
 				    .to_be_true();
+				MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 			}
 		}
 		if (p.writes != nullptr) {

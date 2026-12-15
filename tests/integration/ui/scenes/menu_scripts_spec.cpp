@@ -111,6 +111,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -276,6 +277,11 @@ struct FakeCable final : deluge::ui::test::SpecDevice {
 
 FakeCable& fake_cable() {
 	static FakeCable c;
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&c.own_endpoint); // a learn names it, so it is plugged in
+		return true;
+	}();
+	(void)connected;
 	return c;
 }
 
@@ -286,24 +292,25 @@ FakeCable& fake_cable() {
 /// mistake into the next `it` instead of failing here. (`tables_3_spec.cpp` keeps the same helper.)
 struct CommandSlots {
 	LearnedMIDI slots[kNumGlobalMIDICommands];
+	/// The MIDI settings the slots are projected from: a learn re-projects every slot from it.
+	deluge::project::MidiSettings store;
 
 	static CommandSlots capture() {
 		CommandSlots c;
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			c.slots[i] = midiEngine.globalMIDICommands[i];
 		}
+		c.store = deluge::midi::settings::store();
 		return c;
 	}
 	void restore() const {
+		deluge::midi::settings::store() = store;
+		deluge::midi::settings::apply();
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			midiEngine.globalMIDICommands[i] = slots[i];
 		}
 	}
-	static void clear_all() {
-		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
-			midiEngine.globalMIDICommands[i].clear();
-		}
-	}
+	static void clear_all() { deluge::test::midi_settings::clear_commands(); }
 };
 
 /// @brief Save and restore one `FlashStorage::defaultRanges` entry around a `Kind::Range` script.
@@ -1014,6 +1021,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
+		// The readout names the cable: a learn keeps it only with inputs told apart (the parent spec's Learning rule).
+		const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
 		// Focus the item to learn onto it -- its own learn hook, as `MenuLearn::offer` reaches it -- and then
 		// re-root on the list the script actually walks. The slot itself is
 		// `midiEngine.globalMIDICommands`, a global, so the binding survives the re-rooting.
@@ -1043,6 +1053,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		    .to_be_false();
 		expect(menu_scene().focused()).to_equal(&nodes::midi_commands);
 		saved.restore();
+		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
+		// Leaving MIDI learn saved the MIDI settings to this file's card; the later examples check the card.
+		deluge::test::midi_settings::clear_card();
 	});
 
 	it("CvSelectionItem: the picked row becomes MenuContext::source_index before the chain reads it", _ {

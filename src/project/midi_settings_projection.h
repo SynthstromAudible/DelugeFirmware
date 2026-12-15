@@ -83,6 +83,16 @@ struct LegacySlot {
 	std::optional<MidiDeviceRef> device; ///< none for any device
 };
 
+/// @brief The control a legacy slot binds @p command to: the slot's control, its number kept (transpose's too, which
+///        is not matched); another command's slot with no note, or a code no control has, binds nothing (only
+///        transpose takes a whole channel).
+/// @param command The command the slot is for.
+/// @param channel_or_zone The slot's channel-or-zone (control_of_legacy()'s encoding).
+/// @param note_or_cc The slot's note, CC or program; 255 for none.
+/// @return The control, or nullopt when the slot binds nothing.
+[[nodiscard]] std::optional<MidiControl> command_control_of_legacy(GlobalCommand command, uint8_t channel_or_zone,
+                                                                   uint8_t note_or_cc);
+
 /// @brief @p slot in the old encoding (control_of_legacy()'s inverse): what the flash cache and the engine's slots
 /// hold.
 [[nodiscard]] LegacySlot legacy_slot(const CommandSlot& slot);

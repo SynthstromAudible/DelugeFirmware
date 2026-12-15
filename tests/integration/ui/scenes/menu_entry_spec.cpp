@@ -31,6 +31,7 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
+#include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/received_midi.h"
@@ -161,6 +162,11 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 
 SpecCable& cable() {
 	static SpecCable instance;
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.own_endpoint); // a learn names it, so it is plugged in
+		return true;
+	}();
+	(void)connected;
 	return instance;
 }
 
@@ -973,6 +979,10 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		currentSong = f.song;
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
+		// A learn keeps the cable it came from only with inputs told apart (the parent spec's Learning rule).
+		const deluge::test::midi_settings::Held held;
+		const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
 
 		expect(openGuestOnPlayCommand(*f.song)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::midi_command_play);
@@ -1003,6 +1013,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 
 		closeGuest();
 		slot = saved_slot;
+		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 		currentSong = saved_song;
 	});
 

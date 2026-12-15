@@ -673,4 +673,26 @@ bool begin_save(MidiSettings& from, project::FactoryDevice factory, Done done, v
 	return true;
 }
 
+bool begin_clear(Done done, void* ctx) {
+	if (busy()) {
+		return false;
+	}
+	const auto note_failure = [](const Op& removed) {
+		if (removed.result == Result::Failed) {
+			g_job.ok = false;
+		}
+	};
+	for (std::string_view folder : {kDevicesDir, kMappingsDir}) {
+		queue(Op::Kind::List, std::string{folder}, [folder, note_failure](const Op& listed) {
+			for (const std::string& name : listed.names) {
+				queue(Op::Kind::Unlink, std::string{folder} + "/" + name, note_failure);
+			}
+		});
+	}
+	queue(Op::Kind::Unlink, std::string{kFollowPath}, note_failure);
+	queue(Op::Kind::Unlink, storage::tempPathFor(kFollowPath), note_failure);
+	start(Job{.store = nullptr, .factory = nullptr, .done = done, .ctx = ctx});
+	return true;
+}
+
 } // namespace deluge::midi::settings

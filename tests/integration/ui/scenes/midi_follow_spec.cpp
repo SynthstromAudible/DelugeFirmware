@@ -42,6 +42,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/value_records.h"
 #include "ui/controls/knob_math.h"
@@ -161,9 +162,8 @@ void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 /// MIDI follow's own state, put to what an example needs and back: channel A on DIN channel 0, no CC followed, JUMP
 /// takeover, no feedback, no popups.
 struct FollowWorld {
+	deluge::test::midi_settings::Held held;
 	LearnedMIDI savedChannel = midiEngine.midiFollowChannelType[0];
-	std::array<std::optional<project::ParamTarget>, 128> savedSound = midiFollow.ccToSoundTarget;
-	std::array<std::optional<project::ParamTarget>, 128> savedGlobal = midiFollow.ccToGlobalTarget;
 	std::array<int32_t, 128> savedPrevious{};
 	std::array<uint32_t, 128> savedSent{};
 	MIDITakeoverMode savedMode = midiEngine.midiTakeover;
@@ -176,11 +176,10 @@ struct FollowWorld {
 	FollowWorld() {
 		std::copy(std::begin(midiFollow.previousKnobPos), std::end(midiFollow.previousKnobPos), savedPrevious.begin());
 		std::copy(std::begin(midiFollow.timeLastCCSent), std::end(midiFollow.timeLastCCSent), savedSent.begin());
+		deluge::test::midi_settings::follow_nothing();
 		midiEngine.midiFollowChannelType[0].clear();
 		midiEngine.midiFollowChannelType[0].cable = &din();
 		midiEngine.midiFollowChannelType[0].channelOrZone = kChannel;
-		midiFollow.ccToSoundTarget.fill(std::nullopt);
-		midiFollow.ccToGlobalTarget.fill(std::nullopt);
 		std::fill(std::begin(midiFollow.previousKnobPos), std::end(midiFollow.previousKnobPos), kNoSelection);
 		std::fill(std::begin(midiFollow.timeLastCCSent), std::end(midiFollow.timeLastCCSent), 0u);
 		midiEngine.midiTakeover = MIDITakeoverMode::JUMP;
@@ -189,8 +188,6 @@ struct FollowWorld {
 	}
 	~FollowWorld() {
 		midiEngine.midiFollowChannelType[0] = savedChannel;
-		midiFollow.ccToSoundTarget = savedSound;
-		midiFollow.ccToGlobalTarget = savedGlobal;
 		std::copy(savedPrevious.begin(), savedPrevious.end(), std::begin(midiFollow.previousKnobPos));
 		std::copy(savedSent.begin(), savedSent.end(), std::begin(midiFollow.timeLastCCSent));
 		midiEngine.midiTakeover = savedMode;
@@ -401,7 +398,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		FollowWorld follow;
 		Songs s;
 		RootView root;
-		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
 		s.zero(s.synthLpf());
 		actionLogger.deleteAllLogs();
 		sendCc(kChannel, kCc, kValue);
@@ -414,8 +411,8 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		FollowWorld follow;
 		Songs s;
 		RootView root;
-		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
-		midiFollow.ccToGlobalTarget[kCc] = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
+		deluge::test::midi_settings::follow_cc(kCc, unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ), project::ParamScope::Global);
 		for (const ParamAddress& lane : {s.rowLpf(*s.rowA), s.rowLpf(*s.rowB), s.kitLpf()}) {
 			s.zero(lane);
 		}
@@ -438,7 +435,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		FollowWorld follow;
 		Songs s;
 		RootView root;
-		midiFollow.ccToSoundTarget[kCc] = unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO);
+		deluge::test::midi_settings::follow_cc(kCc, unpatched(params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO));
 		const ParamAddress synthPorta =
 		    addressOf(OwnerId::instrument(*s.synth.instrument->id()), *midiFollow.ccToSoundTarget[kCc], s.synth.clip);
 		const ParamAddress rowPorta =
@@ -460,7 +457,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		Songs s;
 		RootView root;
 		midiEngine.midiTakeover = MIDITakeoverMode::PICKUP;
-		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
 		putKnobAt(*s.song, s.synthLpf(), -40);
 		expect(midiFollow.previousKnobPos[kCc]).to_equal(kNoSelection, "the CC's position before a message");
 		sendCc(kChannel, kCc, kValue); // the first value seeds the state; the knob is not met yet
@@ -503,7 +500,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 		FollowWorld follow;
 		Songs s;
 		RootView root;
-		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
 		s.zero(s.synthLpf());
 		HeldRegion region{*s.synth.clip, 96, 48};
 		ArrangementRecording recording{s.synth};
@@ -539,8 +536,8 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 		RootView root;
 		Scanned() {
 			midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::A;
-			midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
-			midiFollow.ccToSoundTarget[kOtherCc] = soundParam(params::LOCAL_HPF_FREQ);
+			deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
+			deluge::test::midi_settings::follow_cc(kOtherCc, soundParam(params::LOCAL_HPF_FREQ));
 			{
 				HeldRegion region{*s.synth.clip, 96, 48};
 				sendCc(kChannel, kCc, kValue); // writes the first into automation, its clip value kept under the curve
@@ -604,7 +601,7 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 
 	it("sends a kit's chain params under affect-entire and a row's otherwise", _ {
 		Scanned w;
-		midiFollow.ccToGlobalTarget[7] = unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(7, unpatched(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ), project::ParamScope::Global);
 		const int32_t chain = knobPosOf(*w.s.song, w.s.kitLpf());
 		w.s.useKit(true);
 		expect(fed(false)).to_equal(std::string{"7:"} + std::to_string(chain));
@@ -617,7 +614,7 @@ describe midi_follow_feedback("the feedback scan sends the CCs of the params the
 		FollowWorld follow;
 		Songs s;
 		midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::A;
-		midiFollow.ccToSoundTarget[kCc] = soundParam(params::LOCAL_LPF_FREQ);
+		deluge::test::midi_settings::follow_cc(kCc, soundParam(params::LOCAL_LPF_FREQ));
 		s.zero(s.synthLpf());
 		ArrangementRecording recording{s.synth};
 		{

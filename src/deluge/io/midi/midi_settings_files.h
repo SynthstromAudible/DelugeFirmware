@@ -70,6 +70,12 @@ bool begin_load(project::MidiSettings& into, Done done, void* ctx);
 /// @return Whether the save began: false while another load or save is running.
 bool begin_save(project::MidiSettings& from, project::FactoryDevice factory, Done done, void* ctx);
 
+/// @brief Empties `SETTINGS/MIDI/`: every file in `Devices/` and `Mappings/`, and `Follow.json`, removed.
+/// @param done Called once when it ends; may be nullptr.
+/// @param ctx  Passed to @p done.
+/// @return Whether it began: false while a load or save is running.
+bool begin_clear(Done done, void* ctx);
+
 /// @brief Whether a load or save is running.
 [[nodiscard]] bool busy();
 

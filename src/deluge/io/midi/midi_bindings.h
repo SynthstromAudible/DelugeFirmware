@@ -20,11 +20,10 @@
 /// @brief The firmware's resolved MIDI bindings: whether a message fires a global command, and which param each CC
 ///        MIDI follow follows, as the resolver answers them.
 ///
-/// Stage 2 resolves today's engine fields through the adapter (midi_settings_adapter.h), rebuilding whenever they
-/// differ from the copy it last resolved, so any writer of them is seen by the next lookup.
+/// Built from the MIDI settings store (io/midi/midi_settings_app.h), again whenever the store has been projected
+/// since, so every edit is seen by the next lookup.
 
 #include "control/midi_dispatch.h"
-#include "io/midi/midi_settings_adapter.h"
 #include "project/device_settings.h"
 #include "project/midi_resolver.h"
 #include "project/param_address.h"
@@ -61,33 +60,19 @@ public:
 	///         rebuilds.
 	[[nodiscard]] deluge::ui::controls::FollowTables followTables() const;
 
-	/// @brief Rebuilds when the engine fields differ from the copy last resolved.
+	/// @brief Rebuilds when the MIDI settings store has been projected since the last build.
 	void refresh();
 
 private:
-	/// The engine fields last resolved.
-	struct Sources {
-		struct Slot {
-			deluge::midi::Device* cable{nullptr};
-			bool any_port{false};
-			uint8_t channel_or_zone{0};
-			uint8_t note_or_cc{0};
-			bool operator==(const Slot&) const = default;
-		};
-		std::array<Slot, deluge::project::kGlobalCommandCount> slots{};
-		std::array<std::optional<deluge::project::ParamTarget>, 128> sound{};
-		std::array<std::optional<deluge::project::ParamTarget>, 128> global{};
-	};
-
-	/// Whether the engine fields equal the copy last resolved, compared in place.
-	[[nodiscard]] bool upToDate() const;
-	/// Copies the engine fields as the ones resolved.
-	void capture();
 	void rebuild();
-
 	bool resolved_{false};
-	Sources sources_;
-	std::vector<AdaptedDevice> devices_;
+	uint32_t built_{0}; ///< the store's generation it was built from
+	/// A device a stack belongs to: its cable, and whether it hears every port of it.
+	struct BoundDevice {
+		deluge::midi::Device* cable{nullptr};
+		bool any_port{false};
+	};
+	std::vector<BoundDevice> devices_;
 	std::array<deluge::project::ResolvedTarget, deluge::project::kGlobalCommandCount> commands_; ///< by command
 	std::array<std::optional<deluge::project::ParamTarget>, 128> sound_{};
 	std::array<std::optional<deluge::project::ParamTarget>, 128> global_{};
