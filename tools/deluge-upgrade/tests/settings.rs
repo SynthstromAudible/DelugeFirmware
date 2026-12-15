@@ -34,7 +34,9 @@ impl Card {
     }
 
     fn convert(&self) -> Vec<PathBuf> {
-        convert_settings(&self.root, &Reference::bundled()).unwrap().written
+        convert_settings(&self.root, Reference::bundled())
+            .unwrap()
+            .written
     }
 
     fn midi(&self, path: &str) -> PathBuf {
@@ -104,7 +106,11 @@ fn din_fixture_converts_to_its_devices_file() {
     assert_eq!(card.device_labels(), vec!["DIN"]);
     assert_eq!(
         card.body("Devices/DIN.json", "midiDevice"),
-        device(r#"{"kind": "din"}"#, &connection(true, false, true, false, 0), NO_ZONES)
+        device(
+            r#"{"kind": "din"}"#,
+            &connection(true, false, true, false, 0),
+            NO_ZONES
+        )
     );
 }
 
@@ -112,7 +118,10 @@ fn din_fixture_converts_to_its_devices_file() {
 fn hosted_fixture_converts_to_its_devices_files() {
     let card = Card::new().with("devices/hosted.XML", "SETTINGS/MIDIDevices.XML");
     card.convert();
-    assert_eq!(card.device_labels(), vec!["LPK25", "SQ-1 port 1", "SQ-1 port 2"]);
+    assert_eq!(
+        card.device_labels(),
+        vec!["LPK25", "SQ-1 port 1", "SQ-1 port 2"]
+    );
     // Saved before ports were told apart: any port of the device
     assert_eq!(
         card.body("Devices/LPK25.json", "midiDevice"),
@@ -217,9 +226,19 @@ fn defaults_fixture_converts_what_the_old_reader_made_of_a_default_file() {
     let converted = card.body("Mappings/Converted.json", "midiMappings");
     let bindings = converted.get("bindings").unwrap().items();
     assert_eq!(bindings.len(), 16);
-    assert!(bindings.iter().all(|b| b.get("target").and_then(|t| t.get("scope")) == Some(&Value::str("global"))));
-    assert_eq!(ccs_of(&converted, &param("arpGate", "global")), vec![Some(50)]);
-    assert_eq!(ccs_of(&converted, &param("compressorThreshold", "global")), vec![Some(27)]);
+    assert!(
+        bindings
+            .iter()
+            .all(|b| b.get("target").and_then(|t| t.get("scope")) == Some(&Value::str("global")))
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("arpGate", "global")),
+        vec![Some(50)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("compressorThreshold", "global")),
+        vec![Some(27)]
+    );
 }
 
 #[test]
@@ -240,17 +259,39 @@ fn custom_mappings_fixture_holds_only_its_differences_from_the_factory_map() {
     assert_eq!(follow.get("mappings"), Some(&json_of(r#"["Converted"]"#)));
     let converted = card.body("Mappings/Converted.json", "midiMappings");
     // Pan on two CCs; the arp gate and the LPF moved; the stutter rate's CC the LPF's now; no reverb
-    assert_eq!(ccs_of(&converted, &param("pan", "sound")), vec![Some(10), Some(11)]);
-    assert_eq!(ccs_of(&converted, &param("arpGate", "sound")), vec![Some(64)]);
-    assert_eq!(ccs_of(&converted, &param("arpGate", "global")), vec![Some(64)]);
-    assert_eq!(ccs_of(&converted, &param("lpfFrequency", "sound")), vec![Some(20)]);
-    assert_eq!(ccs_of(&converted, &param("stutterRate", "sound")), vec![Some(20)]);
-    assert_eq!(ccs_of(&converted, &param("reverbAmount", "global")), vec![None]);
+    assert_eq!(
+        ccs_of(&converted, &param("pan", "sound")),
+        vec![Some(10), Some(11)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("arpGate", "sound")),
+        vec![Some(64)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("arpGate", "global")),
+        vec![Some(64)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("lpfFrequency", "sound")),
+        vec![Some(20)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("stutterRate", "sound")),
+        vec![Some(20)]
+    );
+    assert_eq!(
+        ccs_of(&converted, &param("reverbAmount", "global")),
+        vec![None]
+    );
     // A param the file maps as the factory does is not in it
     assert_eq!(ccs_of(&converted, &param("portamento", "sound")), vec![]);
     // The stutter rate is written before the LPF, so CC 20 moves the LPF, as the old reader left it
     let bindings = converted.get("bindings").unwrap().items();
-    let at = |target: &Value| bindings.iter().position(|b| b.get("target") == Some(target));
+    let at = |target: &Value| {
+        bindings
+            .iter()
+            .position(|b| b.get("target") == Some(target))
+    };
     assert!(at(&param("stutterRate", "sound")) < at(&param("lpfFrequency", "sound")));
 }
 
@@ -260,9 +301,18 @@ fn channels_fixture_converts_its_follow_settings() {
     card.convert();
     let follow = card.body("Follow.json", "midiFollow");
     let channels = follow.get("channels").unwrap();
-    assert_eq!(channels.get("a"), Some(&json_of(r#"{"channel": 1, "device": {"kind": "din"}}"#)));
-    assert_eq!(channels.get("b"), Some(&json_of(r#"{"channel": 16, "device": null}"#)));
-    assert_eq!(channels.get("c"), Some(&json_of(r#"{"channel": "lowerZone", "device": null}"#)));
+    assert_eq!(
+        channels.get("a"),
+        Some(&json_of(r#"{"channel": 1, "device": {"kind": "din"}}"#))
+    );
+    assert_eq!(
+        channels.get("b"),
+        Some(&json_of(r#"{"channel": 16, "device": null}"#))
+    );
+    assert_eq!(
+        channels.get("c"),
+        Some(&json_of(r#"{"channel": "lowerZone", "device": null}"#))
+    );
     assert_eq!(
         channels.get("track1"),
         Some(&json_of(
@@ -271,13 +321,17 @@ fn channels_fixture_converts_its_follow_settings() {
     );
     assert_eq!(
         channels.get("track2"),
-        Some(&json_of(r#"{"channel": 5, "device": {"kind": "usbUpstream", "port": 2}}"#))
+        Some(&json_of(
+            r#"{"channel": 5, "device": {"kind": "usbUpstream", "port": 2}}"#
+        ))
     );
     assert_eq!(channels.get("track3"), Some(&Value::Null));
     assert_eq!(follow.get("kitRootNote"), Some(&Value::Int(48)));
     assert_eq!(
         follow.get("feedback"),
-        Some(&json_of(r#"{"channel": "trackAndB", "automation": "medium", "filter": true}"#))
+        Some(&json_of(
+            r#"{"channel": "trackAndB", "automation": "medium", "filter": true}"#
+        ))
     );
     assert_eq!(follow.get("displayParamPopup"), Some(&Value::Bool(true)));
     assert_eq!(follow.get("flashImported"), Some(&Value::Bool(false)));
@@ -340,5 +394,8 @@ fn a_clean_document_names_its_kind_schema_and_the_upgrader() {
             env!("CARGO_PKG_VERSION")
         )))
     );
-    assert_eq!(document.get("midiFollow"), Some(&json_of(r#"{"kitRootNote": 36}"#)));
+    assert_eq!(
+        document.get("midiFollow"),
+        Some(&json_of(r#"{"kitRootNote": 36}"#))
+    );
 }

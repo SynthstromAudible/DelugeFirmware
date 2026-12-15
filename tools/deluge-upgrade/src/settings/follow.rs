@@ -77,7 +77,7 @@ pub(super) fn convert(doc: Option<&Node>, reference: &Reference) -> Converted {
         }
     }
     let bindings = differences(&table, reference.factory());
-    let mappings = (!bindings.is_empty()).then(|| Value::Array(bindings));
+    let mappings = (!bindings.is_empty()).then_some(Value::Array(bindings));
     if mappings.is_some() {
         follow.set("mappings", Value::Array(vec![Value::str(CONVERTED)]));
     }
@@ -110,7 +110,10 @@ fn read_table(node: &Node, reference: &Reference) -> Vec<(i64, Value)> {
 /// file's order.
 fn differences(table: &[(i64, Value)], factory: &[(i64, Value)]) -> Vec<Value> {
     let ccs_in = |list: &[(i64, Value)], target: &Value| -> Vec<i64> {
-        list.iter().filter(|(_, t)| t == target).map(|(cc, _)| *cc).collect()
+        list.iter()
+            .filter(|(_, t)| t == target)
+            .map(|(cc, _)| *cc)
+            .collect()
     };
     let mut targets: Vec<&Value> = Vec::new();
     for (_, target) in factory.iter().chain(table) {
@@ -129,7 +132,9 @@ fn differences(table: &[(i64, Value)], factory: &[(i64, Value)]) -> Vec<Value> {
             .filter(|(cc, target)| {
                 !converted.contains(&target)
                     && table.iter().any(|(other_cc, other)| {
-                        other_cc == cc && converted.contains(&other) && scope(other) == scope(target)
+                        other_cc == cc
+                            && converted.contains(&other)
+                            && scope(other) == scope(target)
                     })
             })
             .map(|(_, target)| target)
@@ -201,7 +206,10 @@ fn read_settings(node: &Node, follow: &mut Value) {
 /// `readChannelSettingsFromFile`: each channel's number (1 to 16, 17 the lower zone, 18 the upper; the old reader
 /// refused 18, which its writer wrote for the upper zone) and device.
 fn read_channels(node: &Node, follow: &mut Value) {
-    let mut channels = follow.get("channels").cloned().unwrap_or_else(Value::object);
+    let mut channels = follow
+        .get("channels")
+        .cloned()
+        .unwrap_or_else(Value::object);
     for (tag, value) in node.entries() {
         let Some((_, key)) = CHANNEL_KEYS.iter().find(|(t, _)| t == tag) else {
             continue;
@@ -234,7 +242,10 @@ fn read_channels(node: &Node, follow: &mut Value) {
 
 /// `readFeedbackSettingsFromFile`: a word the old reader did not know leaves the setting as it was.
 fn read_feedback(node: &Node, follow: &mut Value) {
-    let mut feedback = follow.get("feedback").cloned().unwrap_or_else(Value::object);
+    let mut feedback = follow
+        .get("feedback")
+        .cloned()
+        .unwrap_or_else(Value::object);
     for (field, entry) in node.entries() {
         let word = entry.text().unwrap_or_default();
         match field.as_str() {

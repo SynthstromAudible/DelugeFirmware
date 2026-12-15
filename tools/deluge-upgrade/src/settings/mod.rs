@@ -51,7 +51,9 @@ impl Reference {
                 .and_then(|h| h.get("schema"))
                 .and_then(Value::as_int)
                 .and_then(|n| u32::try_from(n).ok())
-                .ok_or(UpgradeError::Malformed("reference: a schema revision is missing"))
+                .ok_or(UpgradeError::Malformed(
+                    "reference: a schema revision is missing",
+                ))
         };
         let factory = root
             .get("factory")
@@ -73,7 +75,10 @@ impl Reference {
             follow_schema: schema("midiFollow")?,
             factory,
             params,
-            devices: root.get("devices").map(|d| d.items().to_vec()).unwrap_or_default(),
+            devices: root
+                .get("devices")
+                .map(|d| d.items().to_vec())
+                .unwrap_or_default(),
             follow_defaults: root
                 .get("followDefaults")
                 .cloned()
@@ -85,8 +90,10 @@ impl Reference {
     pub fn bundled() -> &'static Reference {
         static BUNDLED: OnceLock<Reference> = OnceLock::new();
         BUNDLED.get_or_init(|| {
-            Reference::parse(include_str!("../../../../tests/golden/midi/converter_reference.json"))
-                .expect("the bundled converter reference reads")
+            Reference::parse(include_str!(
+                "../../../../tests/golden/midi/converter_reference.json"
+            ))
+            .expect("the bundled converter reference reads")
         })
     }
 
@@ -129,7 +136,10 @@ pub struct SettingsReport {
 
 /// Converts the old MIDI settings of `card` (a card root, or its `SETTINGS` folder) into its `SETTINGS/MIDI/`. A card
 /// with neither file is left as it is.
-pub fn convert_settings(card: &Path, reference: &Reference) -> Result<SettingsReport, UpgradeError> {
+pub fn convert_settings(
+    card: &Path,
+    reference: &Reference,
+) -> Result<SettingsReport, UpgradeError> {
     let is_settings = card
         .file_name()
         .and_then(|n| n.to_str())
@@ -156,7 +166,11 @@ pub fn convert_settings(card: &Path, reference: &Reference) -> Result<SettingsRe
         let devices_dir = child(&midi, "Devices").unwrap_or_else(|| midi.join("Devices"));
         for (label, body) in devices::convert(&doc, reference) {
             let text = clean::document("midiDevice", reference.device_schema, body);
-            write(&devices_dir.join(format!("{label}.json")), &text, &mut report)?;
+            write(
+                &devices_dir.join(format!("{label}.json")),
+                &text,
+                &mut report,
+            )?;
         }
     }
     let doc = follow_xml.map(|path| read_xml(&path)).transpose()?;
@@ -165,7 +179,11 @@ pub fn convert_settings(card: &Path, reference: &Reference) -> Result<SettingsRe
         let mappings_dir = child(&midi, "Mappings").unwrap_or_else(|| midi.join("Mappings"));
         let body = Value::Object(vec![("bindings".into(), bindings)]);
         let text = clean::document("midiMappings", reference.mappings_schema, body);
-        write(&mappings_dir.join(format!("{}.json", follow::CONVERTED)), &text, &mut report)?;
+        write(
+            &mappings_dir.join(format!("{}.json", follow::CONVERTED)),
+            &text,
+            &mut report,
+        )?;
     }
     let text = clean::document("midiFollow", reference.follow_schema, converted.follow);
     write(&midi.join("Follow.json"), &text, &mut report)?;
@@ -174,13 +192,16 @@ pub fn convert_settings(card: &Path, reference: &Reference) -> Result<SettingsRe
 
 /// The entry of `dir` named `name` in any case, as FAT finds it.
 fn child(dir: &Path, name: &str) -> Option<PathBuf> {
-    std::fs::read_dir(dir).ok()?.filter_map(Result::ok).find_map(|entry| {
-        let found = entry.file_name();
-        found
-            .to_str()
-            .is_some_and(|n| n.eq_ignore_ascii_case(name))
-            .then(|| entry.path())
-    })
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .find_map(|entry| {
+            let found = entry.file_name();
+            found
+                .to_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                .then(|| entry.path())
+        })
 }
 
 fn read_xml(path: &Path) -> Result<Node, UpgradeError> {
@@ -204,7 +225,9 @@ fn firmware_int(node: Option<&Node>) -> i64 {
         Some(rest) => (-1, rest),
         None => (1, text),
     };
-    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    let end = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
     sign * digits[..end].parse::<i64>().unwrap_or(0)
 }
 
@@ -215,7 +238,9 @@ fn firmware_hex(node: Option<&Node>) -> i64 {
         .strip_prefix("0x")
         .or_else(|| text.strip_prefix("0X"))
         .unwrap_or(text);
-    let end = digits.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(digits.len());
+    let end = digits
+        .find(|c: char| !c.is_ascii_hexdigit())
+        .unwrap_or(digits.len());
     i64::from_str_radix(&digits[..end], 16).unwrap_or(0)
 }
 

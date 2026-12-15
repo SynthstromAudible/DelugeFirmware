@@ -20,7 +20,12 @@ struct Zones {
 
 impl Zones {
     fn of(counts: Option<&Value>) -> Zones {
-        let count = |key| counts.and_then(|c| c.get(key)).and_then(Value::as_int).unwrap_or(0);
+        let count = |key| {
+            counts
+                .and_then(|c| c.get(key))
+                .and_then(Value::as_int)
+                .unwrap_or(0)
+        };
         Zones {
             lower_last: count("lowerMembers"),
             upper_last: UPPER_OFF - count("upperMembers"),
@@ -49,7 +54,10 @@ impl Zones {
     fn counts(&self) -> Value {
         Value::Object(vec![
             ("lowerMembers".into(), Value::Int(self.lower_last)),
-            ("upperMembers".into(), Value::Int(UPPER_OFF - self.upper_last)),
+            (
+                "upperMembers".into(),
+                Value::Int(UPPER_OFF - self.upper_last),
+            ),
         ])
     }
 }
@@ -69,7 +77,12 @@ struct Device {
 impl Device {
     fn new(reference: Value, factory: Value) -> Device {
         let connection = factory.get("connection");
-        let flag = |key| connection.and_then(|c| c.get(key)).and_then(Value::as_bool).unwrap_or(false);
+        let flag = |key| {
+            connection
+                .and_then(|c| c.get(key))
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        };
         let zones = factory.get("zones");
         Device {
             send_clock: flag("sendClock"),
@@ -131,7 +144,10 @@ impl Device {
 
     fn body(&self) -> Value {
         let mut body = self.factory.clone();
-        let mut connection = body.get("connection").cloned().unwrap_or_else(Value::object);
+        let mut connection = body
+            .get("connection")
+            .cloned()
+            .unwrap_or_else(Value::object);
         connection.set("sendClock", Value::Bool(self.send_clock));
         connection.set("receiveClock", Value::Bool(self.receive_clock));
         connection.set("thru", Value::Bool(self.thru));
@@ -189,7 +205,11 @@ pub(super) fn convert(doc: &Node, reference: &Reference) -> Vec<(String, Value)>
 }
 
 /// The device `reference` names, made from its factory settings at its first mention.
-fn device_for<'a>(reference: &Value, known: &Reference, devices: &'a mut Vec<Device>) -> Option<&'a mut Device> {
+fn device_for<'a>(
+    reference: &Value,
+    known: &Reference,
+    devices: &'a mut Vec<Device>,
+) -> Option<&'a mut Device> {
     if let Some(at) = devices.iter().position(|d| d.reference == *reference) {
         return Some(&mut devices[at]);
     }
@@ -213,7 +233,10 @@ fn read_hosted(node: &Node, reference: &Reference, devices: &mut Vec<Device>) {
                 if into.is_none() && (!name.is_empty() || vendor != 0) {
                     into = Some(downstream(&name, vendor, product, port));
                 }
-                if let Some(device) = into.as_ref().and_then(|r| device_for(r, reference, devices)) {
+                if let Some(device) = into
+                    .as_ref()
+                    .and_then(|r| device_for(r, reference, devices))
+                {
                     device.read_tag(key, value);
                 }
             }
@@ -234,7 +257,10 @@ fn base_label(device: &Value) -> String {
             _ => "USB MIDI".into(),
         },
         _ => {
-            let name = device.get("name").and_then(Value::as_str).unwrap_or_default();
+            let name = device
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let mut label: String = name
                 .chars()
                 .map(|c| {

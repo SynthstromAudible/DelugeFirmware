@@ -77,7 +77,10 @@ fn convert_layered(harness: &Path, xml: &str, target: &Path) -> Result<(), Strin
     let input = std::env::temp_dir().join(format!(
         "deluge-upgrade-{}-{}.XML",
         std::process::id(),
-        target.file_stem().and_then(|s| s.to_str()).unwrap_or("layered")
+        target
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("layered")
     ));
     std::fs::write(&input, xml).map_err(|e| e.to_string())?;
     let run = std::process::Command::new(harness)

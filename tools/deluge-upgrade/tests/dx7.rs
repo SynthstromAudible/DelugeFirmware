@@ -24,7 +24,13 @@ fn same(actual: &Node, xml: &str) {
 fn default_params(doc: &Node) -> Vec<String> {
     doc.get("sound")
         .and_then(|sound| sound.get("defaultParams"))
-        .map(|params| params.entries().iter().map(|(key, _)| key.clone()).collect())
+        .map(|params| {
+            params
+                .entries()
+                .iter()
+                .map(|(key, _)| key.clone())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -85,7 +91,11 @@ fn an_unwritten_synced_or_patched_other_volume_counts_audible() {
             <patchCable source="lfo1" destination="oscBVolume" amount="0x10000000"/></patchCables></defaultParams></sound>"#,
     ] {
         let notes = run(xml).1;
-        assert_eq!(notes.first().map(String::as_str), Some("osc2 dropped: saw"), "{xml}");
+        assert_eq!(
+            notes.first().map(String::as_str),
+            Some("osc2 dropped: saw"),
+            "{xml}"
+        );
     }
 }
 
@@ -208,7 +218,10 @@ fn a_dx7_drops_the_other_oscillators_params_and_cables() {
         &doc,
         r#"<sound mode="dx7"><dx7/><defaultParams dx7Level="0x40000000"/></sound>"#,
     );
-    assert_eq!(notes, vec!["cable from lfo1 to oscAPitch dropped".to_string()]);
+    assert_eq!(
+        notes,
+        vec!["cable from lfo1 to oscAPitch dropped".to_string()]
+    );
 }
 
 #[test]
@@ -258,17 +271,23 @@ fn a_kit_drums_dx7_moves_its_rows_params_onto_the_dx7s() {
 
 #[test]
 fn a_dx7_mode_sound_keeps_no_oscillator_engine_param_and_no_zero_pitch_adjust() {
-    let (doc, _) = run(r#"<sound mode="subtractive"><osc1 type="dx7"/><osc2 type="saw"/>
+    let (doc, _) = run(
+        r#"<sound mode="subtractive"><osc1 type="dx7"/><osc2 type="saw"/>
         <defaultParams oscAVolume="0x7FFFFFFF" oscAPulseWidth="0x00000000" oscAPitchAdjust="0x00000000"
                        oscAWavetablePosition="0x00000000"
                        oscBVolume="0x80000000" oscBPulseWidth="0x00000000" oscBWavetablePosition="0x00000000"
                        noiseVolume="0x80000000" modulator1Amount="0x80000000" modulator1Feedback="0x80000000"
                        modulator2Amount="0x80000000" modulator2Feedback="0x80000000" carrier1Feedback="0x80000000"
                        carrier2Feedback="0x80000000" oscBPitchAdjust="0x00000000" mod1PitchAdjust="0x00000000"
-                       mod2PitchAdjust="0x00000000" volume="0x4CCCCCA8"/></sound>"#);
+                       mod2PitchAdjust="0x00000000" volume="0x4CCCCCA8"/></sound>"#,
+    );
     assert_eq!(
         default_params(&doc),
-        vec!["volume".to_string(), "dx7Level".to_string(), "dx7AmpMod".to_string()]
+        vec![
+            "volume".to_string(),
+            "dx7Level".to_string(),
+            "dx7AmpMod".to_string()
+        ]
     );
 }
 
