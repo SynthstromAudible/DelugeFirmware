@@ -11,11 +11,13 @@
 /// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
 /// press or audition state compares against what legacy showed.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -707,18 +709,15 @@ inline void run_timer(TimerName name) {
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
-	case TimerName::MIDI_LEARN_FLASH:
-		view.midiLearnFlash();
-		break;
 	default:
 		break;
 	}
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{
-    TimerName::UI_SPECIFIC,        TimerName::DEFAULT_ROOT_NOTE, TimerName::MOD_ENCODER_POPUP_FLUSH,
-    TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,     TimerName::MIDI_LEARN_FLASH};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE,
+                                       TimerName::MOD_ENCODER_POPUP_FLUSH, TimerName::DISPLAY_AUTOMATION,
+                                       TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
@@ -832,9 +831,7 @@ public:
 			uiTimerManager.unsetTimer(t);
 		}
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
-		view.thingPressedForMidiLearn = MidiLearn::NONE;
-		view.shouldSaveSettingsAfterMidiLearn = false;
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;

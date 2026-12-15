@@ -34,6 +34,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
@@ -115,683 +116,11 @@ using deluge::project::SessionMacroKind;
 
 View view{};
 
-extern GlobalMIDICommand pendingGlobalMIDICommand;
-
 namespace {
-
-/// A global command's engine slot changed by MIDI learn: the MIDI settings learn or unlearn it. Any other slot (a
-/// clip's, a section's) is the song's.
-void noteGlobalCommandLearned(const LearnedMIDI* slot) {
-	const LearnedMIDI* first = std::begin(midiEngine.globalMIDICommands);
-	if (slot >= first && slot < first + deluge::project::kGlobalCommandCount) {
-		deluge::midi::settings::slot_changed(static_cast<deluge::project::GlobalCommand>(slot - first));
-	}
-}
-
+using deluge::gui::ui::root_knobs::vu_cache;
 } // namespace
 
-View::View() {
-	midiLearnFlashOn = false;
-
-	deleteMidiCommandOnRelease = false;
-
-	learnedThing = nullptr;
-
-	clipArmFlashOn = false;
-	renderedVUMeter = false;
-	cachedMaxYDisplayForVUMeterL = 255;
-	cachedMaxYDisplayForVUMeterR = 255;
-}
-
-void View::focusRegained() {
-	uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
-
-	indicator_leds::setLedState(IndicatorLED::LOAD, false);
-	indicator_leds::setLedState(IndicatorLED::SAVE, false);
-
-	indicator_leds::setLedState(IndicatorLED::LEARN, false);
-
-	// when switching between UI's we want to start with a fresh VU meter render
-	renderedVUMeter = false;
-	cachedMaxYDisplayForVUMeterL = 255;
-	cachedMaxYDisplayForVUMeterR = 255;
-}
-
-extern GlobalMIDICommand pendingGlobalMIDICommandNumClustersWritten;
-
-ActionResult View::buttonAction(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-
-	GlobalMIDICommand newGlobalMidiCommand;
-
-	// Tap tempo button. Shouldn't move this to MatrixDriver, because this code can put us in tapTempo mode, and other
-	// UIs aren't built to handle this
-	if (b == TAP_TEMPO) {
-
-		if (currentUIMode == UI_MODE_MIDI_LEARN) {
-			if (on) {
-				deleteMidiCommandOnRelease = true;
-				endMidiLearnPressSession(MidiLearn::TAP_TEMPO_BUTTON);
-				learnedThing = &midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TAP)];
-			}
-
-			else if (thingPressedForMidiLearn == MidiLearn::TAP_TEMPO_BUTTON) {
-doEndMidiLearnPressSession:
-				if (deleteMidiCommandOnRelease) {
-					learnedThing->clear();
-					shouldSaveSettingsAfterMidiLearn = true;
-					noteGlobalCommandLearned(learnedThing);
-				}
-				endMidiLearnPressSession();
-			}
-		}
-		else if (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-			if (on) {
-				// If shift button, toggle metronome
-				if (Buttons::isShiftButtonPressed()) {
-					playbackHandler.toggleMetronomeStatus();
-				}
-				// Otherwise, normal - tap tempo, but not during record count in
-				else if (currentUIMode == UI_MODE_NONE) {
-					bool useNormalTapTempoBehaviour =
-					    (runtimeFeatureSettings.get(RuntimeFeatureSettingType::AlternativeTapTempoBehaviour)
-					     == RuntimeFeatureStateToggle::Off);
-					playbackHandler.tapTempoButtonPress(useNormalTapTempoBehaviour);
-				}
-			}
-		}
-	}
-
-	// MIDI learn button
-	else if (b == LEARN) {
-		if (on) {
-			startMIDILearn();
-		}
-		else {
-			endMIDILearn();
-		}
-	}
-
-	// Play button for MIDI learn
-	else if (b == PLAY && currentUIMode == UI_MODE_MIDI_LEARN) {
-		if (on) {
-			deleteMidiCommandOnRelease = true;
-			endMidiLearnPressSession(MidiLearn::PLAY_BUTTON);
-			learnedThing = &midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
-		}
-		else if (thingPressedForMidiLearn == MidiLearn::PLAY_BUTTON) {
-			goto doEndMidiLearnPressSession;
-		}
-	}
-
-	// Record button for MIDI learn
-	else if (b == RECORD && currentUIMode == UI_MODE_MIDI_LEARN) {
-		if (on) {
-			deleteMidiCommandOnRelease = true;
-			endMidiLearnPressSession(MidiLearn::RECORD_BUTTON);
-			learnedThing = &midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::RECORD)];
-		}
-		else if (thingPressedForMidiLearn == MidiLearn::RECORD_BUTTON) {
-			goto doEndMidiLearnPressSession;
-		}
-	}
-
-	// Save button
-	else if (b == SAVE) {
-
-		if (!Buttons::isButtonPressed(deluge::hid::button::SYNTH) && !Buttons::isButtonPressed(deluge::hid::button::KIT)
-		    && !Buttons::isButtonPressed(deluge::hid::button::MIDI)
-		    && !Buttons::isButtonPressed(deluge::hid::button::CV)
-		    && !((getRootUI() == &performanceView) && Buttons::isButtonPressed(deluge::hid::button::KEYBOARD))) {
-			// Press down
-			if (on) {
-				if (currentUIMode == UI_MODE_NONE && !Buttons::isShiftButtonPressed()) {
-					currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-					timeSaveButtonPressed = AudioEngine::audioSampleTimer;
-					indicator_leds::setLedState(IndicatorLED::SAVE, true);
-				}
-			}
-
-			// Press release
-			else {
-				if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON) {
-					currentUIMode = UI_MODE_NONE;
-
-					if ((int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed) < kShortPressTime) {
-						if (currentSong->hasAnyPendingNextOverdubs()) {
-							display->displayPopup(
-							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING));
-						}
-						else {
-							(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
-						}
-					}
-					else {
-						indicator_leds::setLedState(IndicatorLED::SAVE, false);
-					}
-				}
-				else if (currentUIMode == UI_MODE_NONE) {
-					indicator_leds::setLedState(IndicatorLED::SAVE, false);
-				}
-			}
-		}
-	}
-
-	// Load button
-	else if (b == LOAD) {
-
-		if (!Buttons::isButtonPressed(deluge::hid::button::SYNTH) && !Buttons::isButtonPressed(deluge::hid::button::KIT)
-		    && !Buttons::isButtonPressed(deluge::hid::button::MIDI)
-		    && !Buttons::isButtonPressed(deluge::hid::button::CV)
-		    && !((getRootUI() == &performanceView) && Buttons::isButtonPressed(deluge::hid::button::KEYBOARD))) {
-			// Press down
-			if (on) {
-				if (currentUIMode == UI_MODE_NONE) {
-
-					if (Buttons::isShiftButtonPressed()) {
-						(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);
-					}
-
-					else {
-						currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON;
-						timeSaveButtonPressed = AudioEngine::audioSampleTimer;
-						indicator_leds::setLedState(IndicatorLED::LOAD, true);
-					}
-				}
-			}
-
-			// Press release
-			else {
-				if (currentUIMode == UI_MODE_HOLDING_LOAD_BUTTON) {
-					currentUIMode = UI_MODE_NONE;
-
-					if ((int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed) < kShortPressTime) {
-						(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
-					}
-					else {
-						indicator_leds::setLedState(IndicatorLED::LOAD, false);
-					}
-				}
-				else if (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING) {
-					indicator_leds::setLedState(IndicatorLED::LOAD, false);
-				}
-			}
-		}
-	}
-
-	// Sync-scaling button - can be repurposed as Fill Mode in community settings
-	else if (b == SYNC_SCALING) {
-		if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction)
-		     == RuntimeFeatureStateSyncScalingAction::Fill)) {
-			// If currently in the sound editor note editor / note row editor, keep this button as the global
-			// fill mode toggle rather than changing note fill values.
-			if (deluge::gui::ui::noteEditorOpen() || deluge::gui::ui::noteRowEditorOpen()) {
-				currentSong->changeFillMode(on);
-				return ActionResult::DEALT_WITH;
-			}
-
-			// If note(s) pressed, adjust note fill
-			if (on && (currentUIMode == UI_MODE_NOTES_PRESSED || deluge::gui::ui::note_edit::count() > 0)) {
-				deluge::gui::shell_host::change_notes(deluge::gui::ui::note_edit::note_targets(),
-				                                      {.param = deluge::project::NoteParam::FILL, .offset = 1});
-				return ActionResult::DEALT_WITH;
-			}
-			// If audition pad pressed, adjust note row fill
-			else if (on && (currentUIMode == UI_MODE_AUDITIONING)) {
-				if (const std::optional<deluge::project::RowAddress> row = deluge::gui::ui::note_edit::selected_row()) {
-					deluge::gui::shell_host::change_row(*row, {.param = deluge::project::RowParam::FILL, .offset = 1});
-				}
-				return ActionResult::DEALT_WITH;
-			}
-			// Otherwise toggle fill mode
-			else {
-				currentSong->changeFillMode(on);
-			}
-		}
-		else if (on && currentUIMode == UI_MODE_NONE) {
-
-			if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-cant:
-				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-				return ActionResult::DEALT_WITH;
-			}
-
-			// If no scaling currently, start it, if we're on a Clip-minder screen
-			if (!currentSong->getSyncScalingClip()) {
-				if (!getCurrentUI()->toClipMinder()) {
-					indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW);
-					return ActionResult::DEALT_WITH;
-				}
-
-				// Can't do it for arranger-only Clips
-				if (getCurrentClip()->isArrangementOnlyClip()) {
-					goto cant;
-				}
-
-				// Can't do it for Clips recording linearly
-				if (getCurrentClip()->getCurrentlyRecordingLinearly()) {
-					goto cant;
-				}
-
-				deluge::edits::songSettingFor("syncScalingClip",
-				                              deluge::serialization::Value::makeNumber(getCurrentClip()->id()));
-			}
-
-			// Or if scaling already, stop it (the setting's Edit re-syncs the internal ticks)
-			else {
-				deluge::edits::songSettingFor("syncScalingClip", deluge::serialization::Value::makeNumber(-1));
-			}
-
-			actionLogger.deleteAllLogs(); // Can't undo past this.
-			setTimeBaseScaleLedState();
-		}
-	}
-
-	// Back button
-	else if (b == BACK) {
-
-		if (on) {
-#ifndef undoButtonX
-			// Undo / redo
-			if (actionLogger.allowedToDoReversion()) {
-
-				// Here we'll take advantage of the pending command system which has to exist for these commands for
-				// their MIDI-triggered case anyway. In the future, maybe a lot more commands should pend in the same
-				// way?
-				pendingGlobalMIDICommand =
-				    Buttons::isShiftButtonPressed() ? GlobalMIDICommand::REDO : GlobalMIDICommand::UNDO;
-				pendingGlobalMIDICommandNumClustersWritten = GlobalMIDICommand::PLAYBACK_RESTART; // Bug hunting.
-				playbackHandler.slowRoutine(); // Do it now if not reading card.
-			}
-#endif
-		}
-	}
-
-#ifdef undoButtonX
-	// Undo button
-	else if (b == undo) {
-		newGlobalMidiCommand = GlobalMIDICommand::UNDO;
-possiblyRevert:
-		if (on) {
-			if (actionLogger.allowedToDoReversion()) {
-
-				// Here we'll take advantage of the pending command system which has to exist for these commands for
-				// their MIDI-triggered case anyway. In the future, maybe a lot more commands should pend in the same
-				// way?
-				pendingGlobalMIDICommand = newGlobalMidiCommand;
-				pendingGlobalMIDICommandNumClustersWritten = 0;
-				playbackHandler.slowRoutine(); // Do it now if not reading card
-			}
-		}
-	}
-
-	// Redo button
-	else if (b == redo) {
-		newGlobalMidiCommand = GlobalMIDICommand::REDO;
-		goto possiblyRevert;
-	}
-#endif
-
-	// Select button with shift - go to settings menu
-	else if (b == SELECT_ENC && Buttons::isShiftButtonPressed()) {
-		if (on && currentUIMode == UI_MODE_NONE) {
-
-			if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
-				return ActionResult::DEALT_WITH;
-			}
-
-			// Site 1 of `gui/ui/menu_entry.cpp`'s table.
-			// SHIFT is held, so both of `setup()`'s view tests (`&& !shift`) are false and the root is
-			// `settingsRootMenu` whatever is on screen. All four UI facts therefore go in false -- the same
-			// reading `services::GlobalControls::handle_settings_menu` makes of this arm.
-			(void)deluge::gui::ui::openMenu(/*clip=*/nullptr, /*sourceIndex=*/0,
-			                                /*performanceView=*/false,
-			                                /*sessionOrArrangerRoot=*/false,
-			                                /*sessionViewRoot=*/false, /*kitGlobalFx=*/false);
-		}
-	}
-	else {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-
-	return ActionResult::DEALT_WITH;
-}
-
-void View::startMIDILearn() {
-	if (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN) {
-		thingPressedForMidiLearn = MidiLearn::NONE;
-		shouldSaveSettingsAfterMidiLearn = false;
-		currentUIMode = UI_MODE_MIDI_LEARN;
-		midiLearnFlash();
-		indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1);
-	}
-}
-
-void View::endMIDILearn() {
-	if (deluge::midi::settings::unsaved()) {
-		deluge::midi::settings::save();
-	}
-	if (shouldSaveSettingsAfterMidiLearn) {
-		if (!AudioEngine::audioBusy()) {
-			FlashStorage::writeSettings(); // Rare case: called during the audio routine, which never writes flash
-		}
-	}
-	uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
-	midiLearnFlashOn = false;
-	if (getRootUI()) {
-		getRootUI()->midiLearnFlash();
-	}
-
-	if (currentUIMode == UI_MODE_MIDI_LEARN) {
-		currentUIMode = UI_MODE_NONE;
-	}
-
-	playbackHandler.setLedStates();
-	indicator_leds::setLedState(IndicatorLED::LEARN, false);
-}
-
-void View::setTimeBaseScaleLedState() {
-	// If this Clip is the inputTickScaleClip, flash the LED
-	if (getCurrentUI()->toClipMinder() && getCurrentClip() == currentSong->getSyncScalingClip()) {
-		indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING);
-	}
-
-	// Otherwise, just light it solidly on or off
-	else {
-		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, currentSong->getSyncScalingClip() != nullptr);
-	}
-}
-
-void View::setLedStates() {
-	setTimeBaseScaleLedState();
-}
-
-void View::sectionMidiLearnPadPressed(bool on, uint8_t section) {
-	if (on) {
-		endMidiLearnPressSession(MidiLearn::SECTION);
-		deleteMidiCommandOnRelease = true;
-		sectionPressedForMidiLearn = section;
-		sectionLearnScratch =
-		    deluge::bridge::learned_of(deluge::bridge::sectionCommand(currentSong->project.mappings, section));
-		learnedThing = &sectionLearnScratch;
-	}
-	else if (thingPressedForMidiLearn == MidiLearn::SECTION) {
-		if (deleteMidiCommandOnRelease) {
-			commitLearnedThing(LearnedMIDI{});
-		}
-		endMidiLearnPressSession();
-	}
-}
-
-void View::commitSectionMidiLearn() {
-	deluge::edits::learnedMappingFor(deluge::project::SectionLaunchTarget{sectionPressedForMidiLearn},
-	                                 sectionLearnScratch);
-}
-
-void View::commitLearnedThing(const LearnedMIDI& learned, bool inputFromNote) {
-	std::optional<deluge::project::MappingTarget> target;
-	switch (thingPressedForMidiLearn) {
-	case MidiLearn::SECTION:
-		sectionLearnScratch = learned;
-		commitSectionMidiLearn();
-		return;
-	case MidiLearn::CLIP:
-		target = deluge::project::ClipMuteTarget{clipPressedForMIDILearn->id()};
-		break;
-	case MidiLearn::NOTEROW_MUTE:
-		if (drumPressedForMIDILearn->id()) {
-			target = deluge::project::DrumMuteTarget{*drumPressedForMIDILearn->id()};
-		}
-		break;
-	case MidiLearn::DRUM_INPUT:
-		if (drumPressedForMIDILearn->id()) {
-			target = deluge::project::LaneInputTarget{*drumPressedForMIDILearn->id()};
-		}
-		break;
-	case MidiLearn::INSTRUMENT_INPUT:
-		if (instrumentPressedForMIDILearn->id()) {
-			target = deluge::project::TrackInputTarget{*instrumentPressedForMIDILearn->id()};
-		}
-		break;
-	default: // a global command: the device's, not the song's
-		break;
-	}
-	if (target) {
-		std::optional<deluge::edits::InputLearn> input;
-		if (inputFromNote && learned.cable != nullptr) {
-			input = deluge::edits::InputLearn{.cable = learned.cable, .channel_or_zone = learned.channelOrZone};
-		}
-		deluge::edits::learnedMappingFor(*target, learned, input);
-	}
-	else {
-		*learnedThing = learned;
-		noteGlobalCommandLearned(learnedThing);
-	}
-}
-
-void View::clipStatusMidiLearnPadPressed(bool on, Clip* whichClip) {
-	if (on) {
-		endMidiLearnPressSession(MidiLearn::CLIP);
-		deleteMidiCommandOnRelease = true;
-		learnedThing = &whichClip->muteMIDICommand;
-		clipPressedForMIDILearn = whichClip;
-	}
-	else if (thingPressedForMidiLearn == MidiLearn::CLIP) {
-		if (deleteMidiCommandOnRelease) {
-			commitLearnedThing(LearnedMIDI{});
-		}
-		endMidiLearnPressSession();
-	}
-}
-
-void View::noteRowMuteMidiLearnPadPressed(bool on, NoteRow* whichNoteRow) {
-	if (on) {
-		endMidiLearnPressSession(MidiLearn::NOTEROW_MUTE);
-		deleteMidiCommandOnRelease = true;
-		learnedThing = &whichNoteRow->drum->muteMIDICommand;
-		drumPressedForMIDILearn = whichNoteRow->drum;
-	}
-	else if (thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE) {
-		if (deleteMidiCommandOnRelease) {
-			commitLearnedThing(LearnedMIDI{});
-		}
-		endMidiLearnPressSession();
-	}
-}
-
-void View::drumMidiLearnPadPressed(bool on, Drum* drum, Kit* kit) {
-	if (on) {
-		endMidiLearnPressSession(MidiLearn::DRUM_INPUT);
-		deleteMidiCommandOnRelease = true;
-		learnedThing = &drum->midiInput;
-		drumPressedForMIDILearn = drum;
-		kitPressedForMIDILearn = kit; // Having this makes it possible to search much faster when we call
-		                              // grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum()
-	}
-
-	else if (thingPressedForMidiLearn == MidiLearn::DRUM_INPUT) {
-		if (deleteMidiCommandOnRelease) {
-			commitLearnedThing(LearnedMIDI{});
-			getCurrentInstrument()->beenEdited(false);
-		}
-		endMidiLearnPressSession();
-	}
-}
-
-void View::instrumentMidiLearnPadPressed(bool on, Instrument* instrument) {
-	if (on) {
-		endMidiLearnPressSession(MidiLearn::INSTRUMENT_INPUT);
-		deleteMidiCommandOnRelease = true;
-		learnedThing = &instrument->midiInput;
-		instrumentPressedForMIDILearn = instrument;
-	}
-
-	else if (thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT) {
-		if (deleteMidiCommandOnRelease) {
-			clearMelodicInstrumentMonoExpressionIfPossible(); // In case it gets "stuck".
-			commitLearnedThing(LearnedMIDI{});
-			instrument->beenEdited(false);
-		}
-		endMidiLearnPressSession();
-	}
-}
-
-void View::endMidiLearnPressSession(MidiLearn newThingPressed) {
-	// Depending on which thing was previously pressed, we might have to do some admin
-	switch (thingPressedForMidiLearn) {
-	case MidiLearn::PLAY_BUTTON:
-	case MidiLearn::RECORD_BUTTON:
-	case MidiLearn::TAP_TEMPO_BUTTON:
-		playbackHandler.setLedStates();
-		break;
-	// explicit fallthrough cases
-	case MidiLearn::CLIP:
-	case MidiLearn::NONE:
-	case MidiLearn::NOTEROW_MUTE:
-	case MidiLearn::SECTION:
-	case MidiLearn::INSTRUMENT_INPUT:
-	case MidiLearn::DRUM_INPUT:;
-	}
-
-	learnedThing = nullptr;
-
-	// And, store the actual change
-	thingPressedForMidiLearn = newThingPressed;
-
-	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN);
-}
-
-void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-                                      int32_t velocity) {
-	if (thingPressedForMidiLearn != MidiLearn::NONE) {
-		deleteMidiCommandOnRelease = false;
-
-		switch (thingPressedForMidiLearn) {
-
-		case MidiLearn::DRUM_INPUT: {
-			// The row's bend range and the device's velocity-to-level come with the learn (LearnMapping's input).
-			LearnedMIDI learned;
-			learned.cable = &from.device();
-			learned.any_port = false; // learned from this port
-			learned.channelOrZone = channelOrZone;
-			learned.noteOrCC = note;
-			commitLearnedThing(learned, /*inputFromNote=*/true);
-			break;
-		}
-
-		case MidiLearn::PLAY_BUTTON:
-		case MidiLearn::RECORD_BUTTON:
-		case MidiLearn::TAP_TEMPO_BUTTON:
-			shouldSaveSettingsAfterMidiLearn = true;
-			// No break
-
-		default: {
-			LearnedMIDI learned;
-			learned.cable = &from.device();
-			learned.any_port = false; // learned from this port
-			learned.channelOrZone = channelOrZone;
-			learned.noteOrCC = note;
-			commitLearnedThing(learned);
-			break;
-		}
-
-		case MidiLearn::INSTRUMENT_INPUT: {
-			// We need to reset the expression params, in case they've gotten stuck. This was mostly prone to happening
-			// when doing the "learn MPE input" multi-finger trick.
-			clearMelodicInstrumentMonoExpressionIfPossible();
-
-			// The bend ranges and the device's velocity-to-level come with the learn (LearnMapping's input).
-			LearnedMIDI learned;
-			learned.channelOrZone = channelOrZone;
-			learned.cable = &from.device();
-			learned.any_port = false; // learned from this port
-			learned.noteOrCC = note;  // used for low note in kits
-			commitLearnedThing(learned, /*inputFromNote=*/true);
-			break;
-		}
-		}
-	}
-}
-
-void View::clearMelodicInstrumentMonoExpressionIfPossible() {
-
-	ParamManager* paramManager = instrumentPressedForMIDILearn->getParamManager(
-	    currentSong); // Could be NULL, e.g. for CVInstruments with no Clips
-
-	if (paramManager) {
-		ParamCollectionSummary* expressionParamsSummary = paramManager->getExpressionParamSetSummary();
-		ExpressionParamSet* expressionParams = (ExpressionParamSet*)expressionParamsSummary->paramCollection;
-		if (expressionParams) {
-
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithParamCollection* modelStack =
-			    setupModelStackWithSong(modelStackMemory, currentSong)
-			        ->addTimelineCounter(instrumentPressedForMIDILearn->getActiveClip()) // Could be NULL
-			        ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*instrumentPressedForMIDILearn),
-			                                        paramManager)
-			        ->addParamCollection(expressionParams, expressionParamsSummary);
-
-			expressionParams->clearValues(modelStack);
-		}
-	}
-}
-
-void View::ccReceivedForMIDILearn(deluge::midi::GroupRef from, int32_t channel, int32_t cc, int32_t value) {
-	if (thingPressedForMidiLearn != MidiLearn::NONE) {
-		deleteMidiCommandOnRelease = false;
-
-		// For MelodicInstruments...
-		if (thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT) {
-
-			// Special case for MIDIInstruments - CCs can learn the input MIDI channel
-			// In arranger view, the instrument being learned can differ from the current clip's output.
-			if (instrumentPressedForMIDILearn->type == OutputType::MIDI_OUT) {
-
-				// But only if user hasn't already started learning MPE stuff... Or regular note-ons...
-				if (learnedThing->channelOrZone == MIDI_CHANNEL_NONE) {
-					LearnedMIDI learned = *learnedThing;
-					learned.cable = &from.device();
-					learned.any_port = false; // learned from this port
-					learned.channelOrZone = channel;
-					commitLearnedThing(learned);
-					instrumentPressedForMIDILearn->beenEdited(false);
-				}
-			}
-		}
-
-		// Or, for all other types of things the user might be holding down...
-		else {
-			// So long as the value wasn't 0, pretend it was a note-on for command-learn purposes
-			if (value) {
-				noteOnReceivedForMidiLearn(from, channel + IS_A_CC, cc, 127);
-			}
-		}
-	}
-}
-
-void View::midiLearnFlash() {
-	midiLearnFlashOn = !midiLearnFlashOn;
-	uiTimerManager.setTimer(TimerName::MIDI_LEARN_FLASH, kFastFlashTime);
-
-	if (getRootUI()) {
-		getRootUI()->midiLearnFlash();
-	}
-
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)].containsSomething()
-	    || thingPressedForMidiLearn == MidiLearn::PLAY_BUTTON) {
-		indicator_leds::setLedState(IndicatorLED::PLAY, midiLearnFlashOn);
-	}
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::RECORD)].containsSomething()
-	    || thingPressedForMidiLearn == MidiLearn::RECORD_BUTTON) {
-		indicator_leds::setLedState(IndicatorLED::RECORD, midiLearnFlashOn);
-	}
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TAP)].containsSomething()
-	    || thingPressedForMidiLearn == MidiLearn::TAP_TEMPO_BUTTON) {
-		indicator_leds::setLedState(IndicatorLED::TAP_TEMPO, midiLearnFlashOn);
-	}
-}
+View::View() = default;
 
 int32_t View::calculateKnobPosForModEncoderTurn(params::Kind kind, int32_t knobPos, int32_t offset) {
 	int32_t lowerLimit;
@@ -1390,11 +719,11 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 		// or previously rendered VU meter was rendered to a different maxYDisplay
 		// then we want to refresh the VU meter rendered in the sidebar
 		// if we've already rendered and maxYDisplay hasn't changed, no need to refresh sidebar image
-		if (!renderedVUMeter || (maxYDisplayForVUMeterL != cachedMaxYDisplayForVUMeterL)
-		    || (maxYDisplayForVUMeterR != cachedMaxYDisplayForVUMeterR)) {
+		if (!vu_cache().rendered || (maxYDisplayForVUMeterL != vu_cache().max_y_left)
+		    || (maxYDisplayForVUMeterR != vu_cache().max_y_right)) {
 			// save maxYDisplay about to be rendered
-			cachedMaxYDisplayForVUMeterL = maxYDisplayForVUMeterL;
-			cachedMaxYDisplayForVUMeterR = maxYDisplayForVUMeterR;
+			vu_cache().max_y_left = maxYDisplayForVUMeterL;
+			vu_cache().max_y_right = maxYDisplayForVUMeterR;
 
 			// erase current image as it will be refreshed
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
@@ -1413,8 +742,8 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 			}
 			// save the VU meter rendering status so that grid can be refreshed later if required
 			// (e.g. if you switch mod buttons or turn off affect entire)
-			renderedVUMeter = true;
-			vuMeterImageChanged = true;
+			vu_cache().rendered = true;
+			vu_cache().image_changed = true;
 		}
 
 		PadLEDs::renderingLock = false;
@@ -1424,27 +753,27 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	}
 
 	// if we made it here then we haven't rendered a VU meter in the sidebar
-	renderedVUMeter = false;
+	vu_cache().rendered = false;
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
 }
 
 bool View::updateVUMeterShown() {
-	renderedVUMeter = vuMeterShows();
-	if (renderedVUMeter) {
+	vu_cache().rendered = vuMeterShows();
+	if (vu_cache().rendered) {
 		// Not drawn into the image a legacy render sends: that render draws it afresh.
-		cachedMaxYDisplayForVUMeterL = -1;
-		cachedMaxYDisplayForVUMeterR = -1;
+		vu_cache().max_y_left = -1;
+		vu_cache().max_y_right = -1;
 	}
-	return renderedVUMeter;
+	return vu_cache().rendered;
 }
 
 /// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only
 /// if that changed it; most of the time the level has not moved a pad (main #5385).
 void View::potentiallyRenderAndSendVUMeter() {
-	if (potentiallyRenderVUMeter(PadLEDs::image) && vuMeterImageChanged) {
-		vuMeterImageChanged = false;
+	if (potentiallyRenderVUMeter(PadLEDs::image) && vu_cache().image_changed) {
+		vu_cache().image_changed = false;
 		PadLEDs::sendOutSidebarColours();
 	}
 }
@@ -1515,7 +844,7 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 
 	// refresh sidebar if VU meter previously rendered is still showing and we're in session / arranger / performance
 	// view / arranger automation view this could happen when you're turning affect entire off or selecting a clip
-	if (renderedVUMeter && !rootUIIsClipMinderScreen()) {
+	if (vu_cache().rendered && !rootUIIsClipMinderScreen()) {
 		uiNeedsRendering(getRootUI(), 0);
 	}
 
@@ -1536,7 +865,7 @@ void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwn
 
 	// refresh sidebar if VU meter previously rendered is still showing and we're in session / arranger / performance
 	// view / arranger automation view this could happen when you're turning affect entire off or selecting a clip
-	if (renderedVUMeter && !rootUIIsClipMinderScreen()) {
+	if (vu_cache().rendered && !rootUIIsClipMinderScreen()) {
 		uiNeedsRendering(getRootUI(), 0);
 	}
 
@@ -2460,108 +1789,6 @@ void View::instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrume
 	}
 }
 
-RGB View::getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlash) {
-
-	if (currentUIMode == UI_MODE_VIEWING_RECORD_ARMING && clip && clip->armedForRecording) {
-		if (blinkOn) {
-			bool shouldGoPurple = clip->type == ClipType::AUDIO && ((AudioClip*)clip)->overdubsShouldCloneOutput;
-
-			// Bright colour
-			if (clip->wantsToBeginLinearRecording(currentSong)) {
-				if (shouldGoPurple) {
-					return colours::magenta;
-				}
-				return colours::red;
-			}
-			// Dull colour, cos can't actually begin linear recording despite being armed
-			if (shouldGoPurple) {
-				return colours::magenta_dull;
-			}
-			return colours::red_dull;
-		}
-		return colours::black;
-	}
-
-	// If user assigning MIDI controls and this Clip has a command assigned, flash pink
-	if (allowMIDIFlash && midiLearnFlashOn && clip->muteMIDICommand.containsSomething()) {
-		return colours::midi_command;
-	}
-
-	if (clipArmFlashOn && clip->armState != ArmState::OFF) {
-		thisColour = colours::black;
-	}
-
-	// If it's soloed or armed to solo, blue
-	else if (clip->soloingInSessionMode || clip->armState == ArmState::ON_TO_SOLO) {
-		thisColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_SOLOED);
-	}
-
-	// Or if not soloing...
-	else {
-		if (!clip->activeIfNoSolo) {
-			switch (clip->launchStyle()) {
-			case LaunchStyle::FILL:
-				thisColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_FILL); // colours::red_orange;
-				break;
-			case LaunchStyle::ONCE:
-				thisColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ONCE); // colours::red_orange;
-				break;
-			default:
-				// If it's stopped, red.
-				thisColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_STOPPED);
-			}
-		}
-		else {
-			// Active pads of any type go green (or the active colour from the menu).
-			thisColour = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE);
-		}
-
-		if (currentSong->getAnyClipsSoloing()) {
-			thisColour = thisColour.dull();
-		}
-	}
-
-	// If user assigning MIDI controls and has this Clip selected, flash to half brightness
-	if (midiLearnFlashOn && learnedThing == &clip->muteMIDICommand) {
-		thisColour = thisColour.dim();
-	}
-	return thisColour;
-}
-
-void View::flashPlayRoutine() {
-	view.clipArmFlashOn = !view.clipArmFlashOn;
-	RootUI* rootUI = getRootUI();
-	if ((rootUI == &sessionView) || (rootUI == &performanceView)) {
-		sessionFlashPlayRoutine();
-	}
-	else {
-		// TODO: sidebar might not actually be visible, flash song button in that case?
-		uiNeedsRendering(getCurrentUI(), 0x00000000, 0xFFFFFFFF);
-	}
-}
-
-void View::flashPlayEnable() {
-	// Scrolling and redrawing must not postpone a flash that is already scheduled.
-	if (!uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)) {
-		uiTimerManager.setTimer(TimerName::PLAY_ENABLE_FLASH, kFastFlashTime);
-	}
-}
-
-void View::flashPlayDisable() {
-	clipArmFlashOn = false;
-	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-
-	RootUI* rootUI = getRootUI();
-	if ((rootUI == &sessionView) || (rootUI == &performanceView)) {
-		uiNeedsRendering(rootUI, 0, 0xFFFFFFFF);
-	}
-#ifdef currentClipStatusButtonX
-	else if (getRootUI()->toClipMinder()) {
-		drawCurrentClipPad(getCurrentClip());
-	}
-#endif
-}
-
 namespace {
 /// The clip a session macro names, or nullptr if it names none the song holds.
 Clip* macroClip(const SessionMacro& m) {
@@ -2583,7 +1810,7 @@ bool View::renderMacros(int32_t column, uint32_t y, int32_t selectedMacro, RGB i
 	uint8_t dark = is_active ? 32 : 0;
 	uint8_t light = is_other_active ? 208 : 255;
 
-	bool armed = view.clipArmFlashOn;
+	bool armed = deluge::gui::ui::armFlashOn();
 
 	SessionMacro& m = currentSong->project.arrangement.session_macros[y];
 	switch (m.kind) {
@@ -2601,7 +1828,7 @@ bool View::renderMacros(int32_t column, uint32_t y, int32_t selectedMacro, RGB i
 		}
 		if (clip->armState != ArmState::OFF) {
 			armed = true;
-			if (view.clipArmFlashOn) {
+			if (deluge::gui::ui::armFlashOn()) {
 				image[y][column] = {0, 0, 0};
 			}
 		}

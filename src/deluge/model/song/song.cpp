@@ -3509,7 +3509,7 @@ void Song::turnSoloingIntoJustPlaying(bool getRidOfArmingToo) {
 				Clip* loopable = live.clips.session_clips[l];
 				if (loopable->launchStyle() == LaunchStyle::DEFAULT
 				    && currentSong->project.arrangement.sections[loopable->section()].num_repetitions != -2) {
-					loopable->armState = ArmState::OFF;
+					loopable->setArmState(ArmState::OFF);
 				}
 			}
 		}
@@ -3526,7 +3526,7 @@ void Song::turnSoloingIntoJustPlaying(bool getRidOfArmingToo) {
 
 		if (getRidOfArmingToo) {
 			if (clip->launchStyle() != LaunchStyle::FILL && clip->launchStyle() != LaunchStyle::ONCE) {
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 			}
 		}
 	}
@@ -5758,7 +5758,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			}
 			if (deluge::memory::onRenderTier()) {
 				// The render may neither write the lists nor free a clip: the next commit removes it
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 				(void)deluge::channel::note_dropped_clip(*clip); // with no room it stays, disarmed, for a later discard
 			}
 			else {
@@ -5772,7 +5772,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		}
 		// this isn't actually deleting, but it is clearing a pending overdub which is what matters for the caller
 		else if (clip->armState == ArmState::ON_TO_RECORD) {
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 			anyDeleted = true;
 		}
 	}
@@ -5783,7 +5783,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			continue;
 		}
 		if (deluge::memory::onRenderTier()) {
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 			(void)deluge::channel::note_dropped_clip(*clip);
 		}
 		else if (deluge::channel::drop_made_clip(*clip)) {

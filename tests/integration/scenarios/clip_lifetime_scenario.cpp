@@ -36,6 +36,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "gui/ui/shell_host/host_ports.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
@@ -1081,25 +1082,22 @@ bool songLegOver() {
 	return !songLoader.loadInFlight();
 }
 
-/// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. A UI
-/// timer fires (the play-enable flash, which walks the current song's session clips -- the timer the song loader unsets
-/// before it deletes the old song), then a MIDI note arrives on the DIN port and is let go of. A regression guard for
+/// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. The
+/// arm flash asks whether a clip is armed (its tick's walk of the current song's session clips), then a MIDI note
+/// arrives on the DIN port and is let go of. A regression guard for
 /// "the clear or load left currentSong null or pointing at the old song" -- it runs after the operation returns. It is
 /// not evidence about the wait inside it: that no interaction task runs while currentSong is null holds by
 /// construction (awaitRetired() runs no app-loop pass; on this harness the render step runs inline), and nothing here
 /// can observe that window.
 void runInteractionAfterLoad() {
-	g_step = "uiTimer";
-	uiTimerManager.setTimer(TimerName::PLAY_ENABLE_FLASH, 0);
-	renderBlocks(1); // the timer fires once the render's sample clock has passed its trigger time
-	uiTimerManager.routine();
+	g_step = "armWalk";
+	(void)deluge::gui::shell_host::host_ports().session->any_armed();
 	g_step = "midiNoteIn";
 	midiEngine.midiMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
 	midiEngine.midiMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_off(0, kMidiNote, kMidiVelocity));
-	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-	printf("CL-AFTER leg=%s uiTimer=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
+	printf("CL-AFTER leg=%s armWalk=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
 	fflush(stdout);
 }
 

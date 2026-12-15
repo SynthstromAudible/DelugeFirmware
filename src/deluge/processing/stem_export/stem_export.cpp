@@ -552,7 +552,7 @@ int32_t StemExport::disarmAllClipsForStemExport() {
 				}
 				clip->activeIfNoSoloBeforeStemExport = clip->activeIfNoSolo;
 				clip->activeIfNoSolo = false;
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 				clip->armedForRecording = false;
 				clip->soloingInSessionMode = false;
 			}

@@ -9,6 +9,7 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -473,6 +474,8 @@ public:
 		(void)loads_.at(case_ms);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		// The arm flash steps on each side's own ticks, which the two sides do not share: both show it at rest.
+		services_->controls->flash_play_disable();
 		shell_.boot();
 		shell_.tick(at_ms);
 		deluge::gui::shell_host::dispatchRootViewOpens();
@@ -595,6 +598,8 @@ public:
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// would hand it to the fresh scene (a tap into a clip, from a pad the last case let go).
 		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
+		// The scene side's services were the shared ones for its last case: the firmware reads its own.
+		deluge::gui::ui::installSharedServices(nullptr, nullptr, nullptr);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -603,7 +608,6 @@ public:
 		}
 		reset_legacy_leds();
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -680,6 +684,8 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		auto& root = sessionView;
+		// The arm flash at rest, as the scene side shows it.
+		deluge::gui::ui::sharedGlobalControls().flash_play_disable();
 		if (session_is_root()) {
 			(void)root.timerCallback();
 		}

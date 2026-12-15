@@ -9,9 +9,7 @@
 /// (`hid/buttons.cpp`), together with the LEDs those two decide:
 /// `View::setLedStates`, `View::setTimeBaseScaleLedState` and
 /// `PlaybackHandler::setLedStates`. The clip-arm
-/// flash -- `View::flashPlayEnable`, `View::flashPlayDisable`
-/// and `View::flashPlayRoutine` -- is this service's `tick()` and
-/// `next_timer()`.
+/// flash is this service's `tick()` and `next_timer()`.
 ///
 /// @par Why a service in `src/ui/scenes/` and not in `src/ui/shell/`
 ///
@@ -124,7 +122,8 @@
 ///     behaviour difference, not merely a missing call**: with that popup up, legacy's short
 ///     RECORD tap dismisses it and does nothing else, while this port falls through to
 ///     `bind::TransportActions::record()` and toggles recording.
-///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`View::buttonAction` in `gui/views/view.cpp`). The
+///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`View::buttonAction` in
+///   `origin/main:src/deluge/gui/views/view.cpp`). The
 ///     note-editor test needs no port here: it holds only in a note mode, and the note mode never lets this
 ///     service see the press -- `gui::ui::forwardNoteButton` hands it to the mode's own handler, whose
 ///     `return buttonAction(b, on, inCardRoutine)` reaches legacy's test itself, which asks
@@ -171,24 +170,17 @@
 ///
 /// @par The play flash is the clip-arm flash, and it is not a Play-LED flash
 ///
-/// `View::flashPlayRoutine` is this service's `tick`/`next_timer`, but
-/// **`flashPlayRoutine` does not touch the Play LED.** It toggles
-/// `View::clipArmFlashOn` -- the phase armed clips blink at on the *pads*, read
-/// by `SessionView::gridRenderClipColor` and `gridPulseSelectedClip`
-/// (both `origin/main:src/deluge/gui/views/session_view.cpp`), `View::getClipMuteSquareColour` and `View::renderMacros`
-/// (`origin/main:src/deluge/gui/views/view.cpp`) -- and then asks for a
-/// render. The only time-driven thing in legacy that *does* set `IndicatorLED::PLAY` is
-/// `View::midiLearnFlash`, which is `services::MidiLearn`'s
-/// (`services/midi_learn.h`). So what this service owns is the
-/// clip-arm phase and its 60 ms (`widgets::core::kFastFlashTime`, `ui/widgets/core/metrics.h`) deadline;
-/// `clip_arm_flash_on()` is the fact, and the scenes that paint armed clips (the audio clip view's macros column
-/// while SESSION is held) are its consumers.
+/// The flash does not touch the Play LED: it toggles the phase armed clips blink at on the *pads* (the session's
+/// clip and status pads, the clip views' status pad and the macros column). The time-driven thing that does set
+/// the Play LED is the learn flash, which is `services::MidiLearn`'s (`services/midi_learn.h`). So what this service
+/// owns is the clip-arm phase and its 60 ms (`widgets::core::kFastFlashTime`, `ui/widgets/core/metrics.h`) deadline;
+/// `clip_arm_flash_on()` is the fact, and every root that paints armed clips reads it.
 ///
-/// @note `View::flashPlayRoutine` does **not** re-arm its own timer -- the re-arm lives in
-///       `SessionView::flashPlayRoutine` (`origin/main:src/deluge/gui/views/session_view.cpp`), which calls
-///       `view.flashPlayEnable()` again only while some clip is actually armed. That is view-side and not ported, so
-///       here `tick()` toggles the phase once per `flash_play_enable()` and stops. A future `SessionScene` re-arms it
-///       exactly where legacy does.
+/// @par What runs the flash
+///
+/// The session raises `Dirty::ClipArming` when a clip's arming changes (`on_model_changed` latches it). The next
+/// `tick()` runs the flash while `bind::SessionFacts::any_armed()` says a clip is armed, and stops it with the phase
+/// off when none is. Each step re-arms the flash while a clip is armed or the phase is on, so the pads end lit.
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` and `UiContext::now_ms` are the only
 ///          places a clock arrives (`shell-no-clock`). Legacy's sample-timer
@@ -197,6 +189,7 @@
 ///          exactly the 500 ms `LoweringConfig::short_press_ms` already carries
 ///          (`ui/shell/input_lowering.h`).
 
+#include "base/notify/dirty_set.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/learn_mode.h"
@@ -237,8 +230,10 @@ public:
 		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`. Never set through `ViewState`; see `LearnMode`.
 		RecordCountIn, ///< `UI_MODE_RECORD_COUNT_IN` -- read by the `TAP_TEMPO` arm (`View::buttonAction`).
 		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
-		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in `gui/views/view.cpp`). Owned here.
-		HoldingLoad,   ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in `gui/views/view.cpp`). Owned here.
+		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
+		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
+		HoldingLoad,   ///< `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
+		               ///< `origin/main:src/deluge/gui/views/view.cpp`). Owned here.
 		Other,         ///< Any other mode: active, and none of the above.
 	};
 
@@ -328,10 +323,12 @@ public:
 	/// said.
 	/// @return The mode as legacy's `currentUIMode` would read.
 	UiMode effective_ui_mode() const;
+	/// @return Whether the session says a clip is armed to launch or stop; false with no session facts.
+	[[nodiscard]] bool any_clip_armed() const;
 
 	/// @}
 
-	/// @name The clip-arm flash -- `View::flashPlay*`
+	/// @name The clip-arm flash
 	/// @{
 
 	/// @brief PLAY's alert blink: a gesture the playing arrangement refuses. See `kAlertMs`.
@@ -340,11 +337,8 @@ public:
 	/// @brief PLAY's alert ends early: the view it blinked over gave way to one that sets PLAY's LED.
 	void end_play_alert() { play_alert_until_ms_.reset(); }
 
-	/// @brief Arm the flash -- `View::flashPlayEnable`.
-	///
-	/// Legacy sets `TimerName::PLAY_ENABLE_FLASH` to `kFastFlashTime` when it is not already set; here that is a
-	/// deadline `tick()` fires and `next_timer()` reports, and a call while one is armed leaves it where it is.
-	/// @param now_ms The tick's wall clock to measure the deadline from.
+	/// @brief Run the flash: its next step is set if none is, so scrolling and redrawing never postpone one.
+	/// @param now_ms The tick's wall clock to measure the step from.
 	void flash_play_enable(uint32_t now_ms);
 	/// @brief End a SAVE or LOAD hold without acting on it, so the button's release does nothing:
 	///        `exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON)` / `(UI_MODE_HOLDING_LOAD_BUTTON)`, as the performance view's
@@ -353,15 +347,9 @@ public:
 		holding_save_ = false;
 		holding_load_ = false;
 	}
-	/// @brief Disarm it and clear the phase -- `View::flashPlayDisable`.
-	///
-	/// Legacy's `flashPlayDisable` tail is a render request against `sessionView`/`performanceView`,
-	/// which is view-side and not ported; a scene reading `clip_arm_flash_on()` sees the change on
-	/// its next tick.
+	/// @brief Stop the flash with its phase off.
 	void flash_play_disable();
-	/// @brief `View::clipArmFlashOn` (`gui/views/view.h`) -- the phase armed clips blink at.
-	///
-	/// The consumers are the scenes that paint armed clips: the audio clip view's macros column.
+	/// @return The phase armed clips blink at: on, they show dark.
 	bool clip_arm_flash_on() const { return clip_arm_flash_on_; }
 
 	/// @}
@@ -395,10 +383,15 @@ public:
 	/// @param frame The tick's declarations.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 
+	/// @brief Latch `Dirty::ClipArming` for the next `tick()`.
+	/// @param dirty The tick's facts.
+	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
+	/// @brief Run or stop the arm flash on a latched arming change, step it when due, and end the alerts.
+	/// @param now_ms The tick's clock.
+	/// @param dt_ms  Unused.
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
 	std::optional<uint32_t> next_timer() const override;
-	/// @brief The grid while the clip-arm flash is armed: its phase's readers are pad renderers, and
-	///        `View::flashPlayRoutine` asks the current UI to redraw its sidebar when it toggles. Nothing otherwise.
+	/// @brief The grid while the clip-arm flash is armed: its phase's readers are pad renderers. Nothing otherwise.
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override {
 		return {.oled = false, .grid = clip_arm_flash_deadline_ms_.has_value()};
 	}
@@ -554,7 +547,8 @@ private:
 	/// The host runs `Buttons::buttonAction`'s tail (`set_host_runs_tail`).
 	bool host_runs_tail_ = false;
 
-	/// `UI_MODE_HOLDING_SAVE_BUTTON` / `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in `gui/views/view.cpp`).
+	/// `UI_MODE_HOLDING_SAVE_BUTTON` / `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
+	/// `origin/main:src/deluge/gui/views/view.cpp`).
 	bool holding_save_ = false;
 	bool holding_load_ = false;
 	/// `View::timeSaveButtonPressed` -- **one** member, shared by both arms exactly as legacy shares
@@ -566,8 +560,9 @@ private:
 	/// toggle recording.
 	std::optional<uint32_t> record_press_ms_;
 
-	/// `View::clipArmFlashOn` and its `TimerName::PLAY_ENABLE_FLASH` deadline.
+	/// The arm flash's phase and its next step.
 	bool clip_arm_flash_on_ = false;
+	bool arming_changed_ = false; ///< `Dirty::ClipArming` came: the next tick runs or stops the flash
 	std::optional<uint32_t> clip_arm_flash_deadline_ms_;
 
 	/// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`), as a

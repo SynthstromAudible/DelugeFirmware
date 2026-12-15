@@ -10,6 +10,7 @@
 /// "install exactly what the application installs" is the shape that lets the two drift.
 
 #include "board_controls.hpp"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/global_controls.h"
@@ -75,8 +76,11 @@ struct RealServices {
 				knobs->use_focus(view.knobFocus(), [] { view.knobFocusChanged(); });
 			}
 			shell.set_services({&*knobs, &*controls, &*learn});
+			deluge::gui::ui::installSharedServices(&*knobs, &*controls, &*learn);
 		};
 	}
+
+	~RealServices() { deluge::gui::ui::installSharedServices(nullptr, nullptr, nullptr); }
 };
 
 } // namespace deluge::ui::scenes::spec

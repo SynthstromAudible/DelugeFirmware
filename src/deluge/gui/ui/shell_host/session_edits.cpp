@@ -169,7 +169,7 @@ void setup_new_clip(Clip& clip) {
 	clip.wasActiveBefore = false;
 	clip.isPendingOverdub = false;
 	clip.isUnfinishedAutoOverdub = false;
-	clip.armState = ArmState::OFF;
+	clip.setArmState(ArmState::OFF);
 	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
 		clip.setLoopLength(currentSong->getBarLength());
 		clip.activeIfNoSolo = false;

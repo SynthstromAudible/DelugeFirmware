@@ -1010,7 +1010,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 	});
 
-	it("view.cpp: SYNC_SCALING as Fill, auditioning, menu closed -- the row-fill arm: no fill mode, FILL popup", _ {
+	it("SYNC_SCALING as Fill, auditioning, menu closed -- the row-fill arm: no fill mode, FILL popup", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
@@ -1020,12 +1020,13 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 
-		(void)view.buttonAction(deluge::hid::button::SYNC_SCALING, true);
+		(void)root_input::button(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(display->hasPopupOfType(PopupType::FILL)).to_be_true();
+		(void)root_input::button(deluge::hid::button::SYNC_SCALING, false);
 	});
 
-	it("view.cpp: the same press with the note-row editor open -- the note-editor arm: fill mode on, no popup", _ {
+	it("the same press with the note-row editor open -- the note-editor arm: fill mode on, no popup", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
@@ -1035,9 +1036,10 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		currentSong->changeFillMode(false);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		(void)view.buttonAction(deluge::hid::button::SYNC_SCALING, true);
+		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
 		expect(display->hasPopup()).to_be_false();
+		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, false);
 		currentSong->changeFillMode(false);
 	});
 });

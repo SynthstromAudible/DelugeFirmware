@@ -304,6 +304,10 @@ struct RecordingLearnSink final : LearnSink {
 	                int32_t midi_channel) override;
 	void learn_global(project::GlobalCommand command, std::optional<LearnedBinding> binding) override;
 	void learn_follow(project::FollowInput input, std::optional<LearnedBinding> binding) override;
+	uint32_t press_sessions_ended{0};          ///< how many press sessions ended
+	std::vector<uint32_t> expressions_cleared; ///< each instrument whose held expression was let go, in order
+	void end_press_session() override { press_sessions_ended++; }
+	void clear_mono_expression(uint32_t output_id) override { expressions_cleared.push_back(output_id); }
 };
 
 /// @brief MidiDevices a spec sets directly: DIN alone, connected, with default settings, until the spec says otherwise.

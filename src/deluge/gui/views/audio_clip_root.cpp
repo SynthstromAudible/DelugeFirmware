@@ -42,7 +42,6 @@ void audioClipFocusRegained() {
 	if (clip != nullptr) {
 		clip->onAutomationClipView = false;
 	}
-	view.focusRegained();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, false);
 	view.setActiveModControllableTimelineCounter(clip);
 }

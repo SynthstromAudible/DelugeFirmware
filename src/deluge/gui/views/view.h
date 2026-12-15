@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "gui/ui/root_knobs.h"
 #include "hid/button.h"
 #include "io/midi/learned_midi.h"
 #include "model/model_stack.h"
@@ -60,28 +61,6 @@ struct LaneTarget;
 class View {
 public:
 	View();
-	void focusRegained();
-	ActionResult buttonAction(deluge::hid::Button b, bool on);
-	void setTimeBaseScaleLedState();
-	void setLedStates();
-
-	void clipStatusMidiLearnPadPressed(bool on, Clip* whichLoopable);
-	void noteRowMuteMidiLearnPadPressed(bool on, NoteRow* whichNoteRow);
-	void endMidiLearnPressSession(MidiLearn newThingPressed = MidiLearn::NONE);
-	void noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t note, int32_t velocity);
-	void pcReceivedForMIDILearn(deluge::midi::GroupRef from, int32_t channel, int32_t pc) {}
-	void ccReceivedForMIDILearn(deluge::midi::GroupRef from, int32_t channel, int32_t cc, int32_t value);
-	void drumMidiLearnPadPressed(bool on, Drum* drum, Kit* kit);
-	void instrumentMidiLearnPadPressed(bool on, Instrument* instrument);
-	void sectionMidiLearnPadPressed(bool on, uint8_t section);
-	void commitSectionMidiLearn();
-	/// @brief Make the held thing's command @p learned: a song binding (a section's, a clip's or a kit row's mute, a
-	/// track's or a kit row's input) through the song's mapping table, a global command in place.
-	/// @param learned       The command, or a cleared one to unlearn it.
-	/// @param inputFromNote A track's or kit row's input learned from a note (or a CC played as one): it takes the
-	///                      cable's bend ranges and velocity-to-level default.
-	void commitLearnedThing(const LearnedMIDI& learned, bool inputFromNote = false);
-	void midiLearnFlash();
 	void setModLedStates();
 	void setKnobIndicatorLevels();
 	int32_t convertPatchCableKnobPosToIndicatorLevel(int32_t knobPos);
@@ -225,49 +204,12 @@ public:
 	                                 const deluge::storage::AcquireResult* acquired = nullptr);
 	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,
 	                               bool isNameEmpty, bool editedByUser, bool doBlink, Clip* clip = nullptr);
-	void startMIDILearn();
-	void endMIDILearn();
-	[[nodiscard]] RGB getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlash = true);
-	void flashPlayEnable();
-	void flashPlayDisable();
-	void flashPlayRoutine();
-
 	void activateMacro(uint32_t y);
 	Clip* findNextClipForOutput(Output* output);
 	bool renderMacros(int32_t column, uint32_t y, int32_t selectedMacro, RGB image[][kDisplayWidth + kSideBarWidth],
 	                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 
-	// MIDI learn stuff
-	MidiLearn thingPressedForMidiLearn = MidiLearn::NONE;
-	bool deleteMidiCommandOnRelease;
-	bool midiLearnFlashOn;
-	bool shouldSaveSettingsAfterMidiLearn{};
-
-	LearnedMIDI* learnedThing;
-	/// While a section's pad is held for MIDI learn: the section, and its launch command as learn edits it (the
-	/// command itself is model data; commitSectionMidiLearn() writes the edit back).
-	uint8_t sectionPressedForMidiLearn{};
-	LearnedMIDI sectionLearnScratch;
-	/// Whether MIDI learn is editing @p section's launch command.
-	[[nodiscard]] bool isLearningSection(int32_t section) const {
-		return thingPressedForMidiLearn == MidiLearn::SECTION && learnedThing == &sectionLearnScratch
-		       && sectionPressedForMidiLearn == section;
-	}
-	Instrument* instrumentPressedForMIDILearn{};
-	/// The kit row whose input or mute is held for learn.
-	Drum* drumPressedForMIDILearn{};
-	/// The clip whose mute is held for learn.
-	Clip* clipPressedForMIDILearn{};
-
-	// deceivingly this is used only while learning drums
-	Kit* kitPressedForMIDILearn{};
-
 	bool pendingParamAutomationUpdatesModLevels{};
-
-	bool clipArmFlashOn;
-	bool blinkOn{};
-
-	uint32_t timeSaveButtonPressed{};
 
 	int32_t calculateKnobPosForDisplay(deluge::modulation::params::Kind kind, int32_t paramID, int32_t knobPos);
 	void displayModEncoderValuePopup(deluge::modulation::params::Kind kind, int32_t paramID, int32_t newKnobPos,
@@ -293,14 +235,15 @@ public:
 	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
 	/// @brief Whether the VU meter shows: on, and the knobs on level/pan, or a clip's knobs while it already shows.
 	[[nodiscard]] bool vuMeterShows() const {
-		return knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter));
+		return knobFocus_.vu_meter
+		       && (knobMode() == 0 || (knobsOnClipContext() && deluge::gui::ui::root_knobs::vu_cache().rendered));
 	}
 	/// @brief Whether the VU meter shows, decided and kept as `potentiallyRenderVUMeter` decides it, for a view that
 	///        draws the meter itself: nothing is drawn or marked to send, and the next legacy render draws it afresh.
 	bool updateVUMeterShown();
 	void potentiallyRenderAndSendVUMeter();
 	/// @brief Did the last render draw the VU meter in the sidebar?
-	[[nodiscard]] bool vuMeterRendered() const { return renderedVUMeter; }
+	[[nodiscard]] bool vuMeterRendered() const { return deluge::gui::ui::root_knobs::vu_cache().rendered; }
 
 	int32_t calculateKnobPosForModEncoderTurn(deluge::modulation::params::Kind kind, int32_t knobPos, int32_t offset);
 
@@ -348,15 +291,9 @@ private:
 	/// routine exchanges them for 0, so neither loses the other's.
 	std::atomic<uint8_t> paramAutomationNotice_{};
 
-	void clearMelodicInstrumentMonoExpressionIfPossible();
-
 	// vu meter rendering
 	int32_t getMaxYDisplayForVUMeter(float level);
-	int32_t cachedMaxYDisplayForVUMeterL;
-	int32_t cachedMaxYDisplayForVUMeterR;
 	void renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth]);
-	bool renderedVUMeter;
-	bool vuMeterImageChanged{false}; // since potentiallyRenderAndSendVUMeter() last sent it
 
 	// Timing constants for display arbitration in displayModEncoderValuePopup (in AudioEngine sample units)
 	static constexpr uint32_t MIN_DISPLAY_OWNERSHIP_TIME = kSampleRate; // 1 second (minimum juggling time)

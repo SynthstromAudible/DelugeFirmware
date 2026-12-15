@@ -213,7 +213,12 @@ public:
 		setSection(255);
 		activeIfNoSolo = false;
 	}
+	/// @brief Whether the clip launches or stops at the next launch point. Written through `setArmState`, which tells
+	///        the UI: the arm flash runs while any clip is armed.
 	ArmState armState;
+	/// @brief Arm or disarm the clip; a change raises `Dirty::ClipArming`. [any]
+	/// @param state The arm state from now on.
+	void setArmState(ArmState state);
 	bool activeIfNoSoloBeforeStemExport; // Used by stem export to restore previous state
 	bool exportStem;                     // Used by stem export to flag if this note row should be exported
 	bool wasActiveBefore;                // A temporary thing used by Song::doLaunch()

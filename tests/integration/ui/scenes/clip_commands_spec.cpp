@@ -19,9 +19,9 @@
 #include "ui/scenes/save/save_scene.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -32,6 +32,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
@@ -54,6 +55,8 @@ namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
 using deluge::music::PENTATONIC_MINOR_SCALE;
+using deluge::ui::scenes::services::LearnKind;
+using deluge::ui::scenes::services::LearnTarget;
 using deluge::ui::scenes::spec::RecordingClipCommands;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -86,18 +89,27 @@ std::string song_and_scroll() {
 	return std::format("{} | yScroll={}", ne::model_digest(), getCurrentInstrumentClip()->yScroll);
 }
 
-/// @brief What MIDI learn holds: the thing pressed, and whether it is pad row @p y's drum's mute command.
+/// @brief What MIDI learn holds: the kind pressed, and whether it is pad row @p y's drum's mute command.
 std::string learning_mute_of(uint8_t y) {
 	const NoteRow* row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
-	const bool mute = row != nullptr && row->drum != nullptr && view.learnedThing == &row->drum->muteMIDICommand;
-	return std::format("thing={} mute_of_row={}", static_cast<int32_t>(view.thingPressedForMidiLearn), mute);
+	const LearnTarget& held = deluge::gui::ui::sharedMidiLearn().pressed();
+	const bool mute = row != nullptr && row->drum != nullptr && row->drum->id().has_value()
+	                  && held.mapping == project::MappingTarget{project::DrumMuteTarget{*row->drum->id()}};
+	return std::format("thing={} mute_of_row={}", static_cast<int32_t>(held.kind), mute);
 }
 
-/// @brief What MIDI learn holds: the thing pressed, and whether it is pad row @p y's drum's input.
+/// @brief What MIDI learn holds: the kind pressed, and whether it is pad row @p y's drum's input.
 std::string learning_input_of(uint8_t y) {
 	const NoteRow* row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
-	const bool input = row != nullptr && row->drum != nullptr && view.learnedThing == &row->drum->midiInput;
-	return std::format("thing={} input_of_row={}", static_cast<int32_t>(view.thingPressedForMidiLearn), input);
+	const LearnTarget& held = deluge::gui::ui::sharedMidiLearn().pressed();
+	const bool input = row != nullptr && row->drum != nullptr && row->drum->id().has_value()
+	                   && held.mapping == project::MappingTarget{project::LaneInputTarget{*row->drum->id()}};
+	return std::format("thing={} input_of_row={}", static_cast<int32_t>(held.kind), input);
+}
+
+/// @return The kind of thing MIDI learn holds, as its number.
+int32_t learning_kind() {
+	return static_cast<int32_t>(deluge::gui::ui::sharedMidiLearn().pressed().kind);
 }
 
 /// @brief The scene the guest shows on top, or none when the guest is not open.
@@ -339,10 +351,10 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, true);
 		expect(learning_mute_of(2))
-		    .to_equal(std::format("thing={} mute_of_row=true", static_cast<int32_t>(MidiLearn::NOTEROW_MUTE)));
+		    .to_equal(std::format("thing={} mute_of_row=true", static_cast<int32_t>(LearnKind::NOTEROW_MUTE)));
 		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, false);
 
-		expect(before).to_equal(std::format("thing={} mute_of_row=false", static_cast<int32_t>(MidiLearn::NONE)));
+		expect(before).to_equal(std::format("thing={} mute_of_row=false", static_cast<int32_t>(LearnKind::NONE)));
 		expect(learning_mute_of(2)).to_equal(before);
 	});
 
@@ -350,7 +362,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::press(ButtonId::Learn, true)});
 		deluge::gui::shell_host::clip_commands().learn_mute_pad(address_at(kRow), true);
-		expect(static_cast<int32_t>(view.thingPressedForMidiLearn)).to_equal(static_cast<int32_t>(MidiLearn::NONE));
+		expect(learning_kind()).to_equal(static_cast<int32_t>(LearnKind::NONE));
 	});
 
 	it("arms a kit row's input in MIDI learn", _ {
@@ -358,7 +370,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::press(ButtonId::Learn, true)});
 		deluge::gui::shell_host::clip_commands().learn_audition_pad(address_at(1), true);
 		expect(learning_input_of(1))
-		    .to_equal(std::format("thing={} input_of_row=true", static_cast<int32_t>(MidiLearn::DRUM_INPUT)));
+		    .to_equal(std::format("thing={} input_of_row=true", static_cast<int32_t>(LearnKind::DRUM_INPUT)));
 	});
 
 	it("arms a melodic clip's instrument input in MIDI learn whatever its row", _ {
@@ -366,8 +378,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::press(ButtonId::Learn, true)});
 		deluge::gui::shell_host::clip_commands().learn_audition_pad(
 		    project::PitchRow{.clip = project::ClipId{current_clip().clip_id}, .pitch = 60}, true);
-		expect(static_cast<int32_t>(view.thingPressedForMidiLearn))
-		    .to_equal(static_cast<int32_t>(MidiLearn::INSTRUMENT_INPUT));
+		expect(learning_kind()).to_equal(static_cast<int32_t>(LearnKind::INSTRUMENT_INPUT));
 	});
 
 	it("doubles the clip, its notes repeated, in one clip-multiply step", _ {

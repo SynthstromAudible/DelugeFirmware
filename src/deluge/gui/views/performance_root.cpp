@@ -40,13 +40,11 @@ void performanceFocusRegained() {
 	if (currentSong != nullptr) {
 		currentSong->persistentView.affectEntire = true;
 	}
-	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(currentSong);
 	for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
 	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
 		indicator_leds::setLedState(led, false);
 	}
-	view.setLedStates();
 	view.setModLedStates();
 }
 

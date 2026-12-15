@@ -135,7 +135,6 @@ void InstrumentClipRootHooks::focus_regained() {
 	deluge::gui::ui::note_edit::set_silent(false);
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
-	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);

@@ -158,6 +158,8 @@ public:
 	/// @brief The kind a new clip on an empty row takes: the last kind made (@p last) when the setting says so, the
 	///        default new clip kind otherwise, a synth for an audio or CV default.
 	[[nodiscard]] virtual project::TrackKind new_clip_kind(std::optional<project::TrackKind> last) const = 0;
+	/// @brief Whether any clip of the song is armed to launch or to stop.
+	[[nodiscard]] virtual bool any_armed() const = 0;
 	/// @brief Whether the arm flash, which the transport runs while clips are armed, is in its dark phase.
 	[[nodiscard]] virtual bool arm_flash_on() const = 0;
 	/// @brief The song's current clip (`currentSong->getCurrentClip()`), which the grid's pulse follows, or none.

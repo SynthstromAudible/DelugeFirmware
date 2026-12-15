@@ -25,6 +25,7 @@
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
+#include "gui/ui/shell_host/status_pad.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -33,7 +34,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -343,7 +343,8 @@ void setupInstrumentClipCollapseAnimation(bool collapsingOutOfClipMinder) {
 
 	if (collapsingOutOfClipMinder) {
 		// This shouldn't have to be done every time
-		clipMuteSquareColour = view.getClipMuteSquareColour(getCurrentClip(), clipMuteSquareColour);
+		clipMuteSquareColour = deluge::ui::widgets::grid::status_colour(
+		    deluge::gui::shell_host::status_pad_of(*getCurrentClip(), true), deluge::gui::shell_host::status_colours());
 	}
 }
 

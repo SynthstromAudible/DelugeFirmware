@@ -39,14 +39,11 @@ constexpr deluge::runtime::Micros uiTimerRunDelayUs(int64_t remainingSamples) {
 
 enum class TimerName {
 	DISPLAY,
-	MIDI_LEARN_FLASH,
 	DEFAULT_ROOT_NOTE,
 	TAP_TEMPO_SWITCH_OFF,
-	PLAY_ENABLE_FLASH,
 	LED_BLINK,
 	LED_BLINK_TYPE_1,
 	LEVEL_INDICATOR_BLINK,
-	SHORTCUT_BLINK,
 	MATRIX_DRIVER,
 	UI_SPECIFIC,
 	BACK_MENU_EXIT,

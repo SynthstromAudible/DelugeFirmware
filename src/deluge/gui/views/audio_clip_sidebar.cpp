@@ -38,22 +38,17 @@ bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 	}
 
 	int32_t macroColumn = kDisplayWidth;
-	bool armed = false;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		RGB* const start = &image[y][kDisplayWidth];
 		std::fill(start, start + kSideBarWidth, deluge::gui::colours::black);
 
 		if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
-			armed |= view.renderMacros(macroColumn, y, -1, image, occupancyMask);
+			(void)view.renderMacros(macroColumn, y, -1, image, occupancyMask);
 		}
 
 		if (occupancyMask) {
 			PadLEDs::refreshSidebarOccupancy(image[y], occupancyMask[y]);
 		}
 	}
-	if (armed) {
-		view.flashPlayEnable();
-	}
-
 	return true;
 }

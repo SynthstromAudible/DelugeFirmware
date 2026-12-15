@@ -74,10 +74,6 @@ void UITimerManager::routine() {
 					playbackHandler.tapTempoAutoSwitchOff();
 					break;
 
-				case TimerName::MIDI_LEARN_FLASH:
-					view.midiLearnFlash();
-					break;
-
 				case TimerName::DEFAULT_ROOT_NOTE:
 					// The keyboard never arms this timer (its root-note flash was never wired).
 					if (getCurrentUI() != &keyboardScreen
@@ -86,10 +82,6 @@ void UITimerManager::routine() {
 					}
 					break;
 
-				case TimerName::PLAY_ENABLE_FLASH: {
-					view.flashPlayRoutine();
-					break;
-				}
 				case TimerName::DISPLAY: {
 					auto* oled = static_cast<deluge::hid::display::OLED*>(display);
 					oled->timerRoutine();
@@ -116,9 +108,6 @@ void UITimerManager::routine() {
 				case TimerName::LEVEL_INDICATOR_BLINK:
 					indicator_leds::blinkKnobIndicatorLevelTimeout();
 					break;
-
-				case TimerName::SHORTCUT_BLINK:
-					break; // nothing sets it; `View::focusRegained` unsets it, which runs this routine
 
 				case TimerName::SELECTED_CLIP_PULSE:
 					break; // the session's selected clip pulses from its scene's own timer

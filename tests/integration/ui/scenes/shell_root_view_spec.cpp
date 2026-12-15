@@ -21,6 +21,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -57,6 +58,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
@@ -1545,7 +1547,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(audio_clip_plays()).to_equal(!before);
 	});
 
-	it("redraws the pads, the flash and the screen it is asked to, and nothing under another root", _ {
+	it("redraws the pads and the screen it is asked to, and nothing under another root", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
@@ -1557,16 +1559,6 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(asked.has(Dirty::GridMain)).to_be_false();
 		sessionRequestRendering(&keyboardScreen);
 		expect(deluge::base::notify::dirty().drain().has(Dirty::GridMain)).to_be_false();
-		// An armed clip on the screen keeps the play flash going; none armed (and the phase off), it stops.
-		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-		view.clipArmFlashOn = false;
-		sessionFlashPlayRoutine();
-		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_false();
-		currentSong->live.clips.session_clips[0]->armState = ArmState::ON_NORMAL;
-		sessionFlashPlayRoutine();
-		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_true();
-		currentSong->live.clips.session_clips[0]->armState = ArmState::OFF;
-		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
 		(void)deluge::base::notify::dirty().drain();
 		currentSong->project.scale.key.rootNote = (currentSong->project.scale.key.rootNote + 1) % 12;
@@ -1832,14 +1824,20 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		// MIDI learn: the synth's audition pad is a learn press of its input, not an audition.
 		currentUIMode = UI_MODE_NONE;
-		view.startMIDILearn();
+		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
+		learn.begin();
 		(void)arrangerView.handleAuditionPadAction(0, 64, &automationView);
-		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::INSTRUMENT_INPUT));
-		expect(static_cast<const void*>(view.instrumentPressedForMIDILearn))
-		    .to_equal(static_cast<const void*>(currentSong->getOutputFromIndex(0)));
+		expect(static_cast<int>(learn.pressed().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::INSTRUMENT_INPUT));
+		const auto* const held_input = learn.pressed().mapping
+		                                   ? std::get_if<deluge::project::TrackInputTarget>(&*learn.pressed().mapping)
+		                                   : nullptr;
+		expect(held_input != nullptr ? held_input->output_id : 0u)
+		    .to_equal(*currentSong->getOutputFromIndex(0)->id());
 		(void)arrangerView.handleAuditionPadAction(0, 0, &automationView);
-		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::NONE));
-		view.endMIDILearn();
+		expect(static_cast<int>(learn.pressed().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::NONE));
+		learn.end();
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
 

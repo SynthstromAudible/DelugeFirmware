@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/load/song_loader.h"
+#include "base/notify/dirty_set.h"
 #include "model/fx/chain_params.h"
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -486,8 +487,8 @@ void SongLoader::runBeginSegment() {
 
 	// If not currently playing, don't load both songs at once (this avoids any RAM overfilling, fragmentation etc.)
 	if (!playbackHandler.isEitherClockActive()) {
-		// Otherwise, a timer might get called and try to access Clips that we may have deleted below (really?)
-		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+		// The old song's armed clips go: the arm flash stops
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 
 		deleteOldSongBeforeLoadingNew();
 	}

@@ -217,4 +217,16 @@ std::optional<deluge::project::ParamAddress> knob_address(int32_t knob) {
 	return address;
 }
 
+VuCache& vu_cache() {
+	static VuCache cache;
+	return cache;
+}
+
+void reset_vu_cache() {
+	VuCache& cache = vu_cache();
+	cache.rendered = false;
+	cache.max_y_left = 255;
+	cache.max_y_right = 255;
+}
+
 } // namespace deluge::gui::ui::root_knobs

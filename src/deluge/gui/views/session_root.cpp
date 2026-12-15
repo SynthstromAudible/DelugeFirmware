@@ -54,11 +54,9 @@ void sessionFocusRegained() {
 	for (const IndicatorLED led : {IndicatorLED::CROSS_SCREEN_EDIT, IndicatorLED::SCALE_MODE, IndicatorLED::BACK}) {
 		indicator_leds::setLedState(led, false);
 	}
-	view.focusRegained();
 	if (!deluge::ui::scenes::session::session_scene().held_clip()) {
 		view.setActiveModControllableTimelineCounter(currentSong);
 	}
-	view.setLedStates();
 	if (currentSong != nullptr) {
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
 	}
@@ -149,36 +147,6 @@ void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideR
 	}
 	if (ui == &sessionView) {
 		redraw(false, whichMainRows != 0, whichSideRows != 0);
-	}
-}
-
-void sessionFlashPlayRoutine() {
-	if (currentSong == nullptr) {
-		return;
-	}
-	const auto& clips = currentSong->live.clips.session_clips;
-	bool armed = false;
-	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
-		armed = std::ranges::any_of(clips, [](const Clip* clip) { return clip->armState != ArmState::OFF; });
-		// The phase on: the pads flash off once more, so they end lit.
-		if ((armed || view.clipArmFlashOn) && currentUIMode != UI_MODE_EXPLODE_ANIMATION
-		    && currentUIMode != UI_MODE_IMPLODE_ANIMATION) {
-			view.flashPlayEnable();
-			sessionRequestRendering(getRootUI());
-		}
-		return;
-	}
-	// The rows: only an armed clip on the screen keeps the flash going.
-	const int32_t scroll = currentSong->persistentView.songViewYScroll;
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		const int32_t index = y + scroll;
-		if (index >= 0 && index < std::ssize(clips) && clips[index]->armState != ArmState::OFF) {
-			armed = true;
-		}
-	}
-	if (armed) {
-		view.flashPlayEnable();
-		sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
 }
 

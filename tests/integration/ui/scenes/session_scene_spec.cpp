@@ -75,6 +75,7 @@ struct CountdownFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::SessionNavigation navigation() const override { return {}; }
 	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
+	[[nodiscard]] bool any_armed() const override { return false; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
 	[[nodiscard]] bool frontmost() const override { return true; }
@@ -114,6 +115,7 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::SessionNavigation navigation() const override { return nav; }
 	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress clip) const override { return plays.at(clip.clip_id - 1); }
+	[[nodiscard]] bool any_armed() const override { return false; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
 	bool is_frontmost = true; ///< what `frontmost` answers
@@ -143,6 +145,7 @@ struct LandingFacts final : bind::SessionFacts {
 	[[nodiscard]] bind::SessionNavigation navigation() const override { return {}; }
 	[[nodiscard]] bool transitioning() const override { return false; }
 	[[nodiscard]] bind::RowPlay row_play(ClipAddress) const override { return {}; }
+	[[nodiscard]] bool any_armed() const override { return false; }
 	[[nodiscard]] bool arm_flash_on() const override { return false; }
 	[[nodiscard]] std::optional<deluge::project::ClipAddress> current_clip() const override { return std::nullopt; }
 	[[nodiscard]] bool frontmost() const override { return true; }

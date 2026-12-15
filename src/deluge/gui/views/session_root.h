@@ -63,9 +63,6 @@ extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
 /// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
 ///        rows and sidebar as asked.
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The armed clips' flash stepped (`flashPlayRoutine`, after `View::flashPlayRoutine` turned its phase): while
-///        an armed clip shows (or the phase is on, so the pad ends lit), the flash goes on and the pads are drawn.
-void sessionFlashPlayRoutine();
 /// @brief The tempo the screen shows, redrawn once it has moved by more than half a beat a minute
 ///        (`displayPotentialTempoChange`), while @p ui is the current UI and no clip or arrangement row is held.
 void sessionDisplayPotentialTempoChange(UI* ui);

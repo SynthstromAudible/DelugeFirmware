@@ -283,7 +283,7 @@ describe shell_router("shell::Router", $ {
 		//      chain as the ones `GlobalControls` owns (`gui/views/view.cpp`),
 		//      so their relative order is unobservable given that `GlobalControls` abstains from
 		//      exactly those four (`ViewArm::LearnOwns`) and suppresses its own tail for them.
-		//   3. LED composition REQUIRES last: `View::midiLearnFlash` (`gui/views/view.cpp`)
+		//   3. LED composition REQUIRES last: `View::midiLearnFlash` (`origin/main:src/deluge/gui/views/view.cpp`)
 		//      overwrites the PLAY/RECORD/TAP_TEMPO LEDs `PlaybackHandler::setLedStates` had just
 		//      set, and `LedCompose::compose` runs services in `Shell`'s own order, last writer
 		//      winning.

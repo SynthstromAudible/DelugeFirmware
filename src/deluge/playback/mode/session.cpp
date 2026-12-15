@@ -144,7 +144,7 @@ void Session::armAllClipsToStop(int32_t afterNumRepeats) {
 			Clip* clip = currentSong->live.clips.session_clips[l];
 			clip->activeIfNoSolo = false;
 			if (clip->soloingInSessionMode) {
-				clip->armState = ArmState::ON_NORMAL;
+				clip->setArmState(ArmState::ON_NORMAL);
 			}
 		}
 	}
@@ -153,7 +153,7 @@ void Session::armAllClipsToStop(int32_t afterNumRepeats) {
 	else {
 		for (int32_t l = 0; l < std::ssize(currentSong->live.clips.session_clips); l++) {
 			Clip* clip = currentSong->live.clips.session_clips[l];
-			clip->armState = clip->activeIfNoSolo ? ArmState::ON_NORMAL : ArmState::OFF;
+			clip->setArmState(clip->activeIfNoSolo ? ArmState::ON_NORMAL : ArmState::OFF);
 		}
 	}
 }
@@ -297,7 +297,7 @@ void Session::doLaunch(bool isFillLaunch) {
 		// For a normal launch, all armed clips either stop or start, and nothing is armed afterwards.
 		// For a fill launch this is not true, fills can come in and then immediately arm to stop later,
 		// Plus non fills should be unaffected and must remain armed (and visibly so).
-		view.flashPlayDisable();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 	}
 	currentSong->deactivateAnyArrangementOnlyClips(); // In case any still playing after switch from arrangement
 
@@ -338,7 +338,7 @@ void Session::doLaunch(bool isFillLaunch) {
 			if (isFillLaunch && clip->launchStyle() == LaunchStyle::FILL && output->getActiveClip()
 			    && output->getActiveClip()->launchStyle() != LaunchStyle::FILL) {
 				/* There's a non fill clip already on this output, don't launch */
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 				return;
 			}
 
@@ -433,7 +433,7 @@ void Session::doLaunch(bool isFillLaunch) {
 
 				// We were active before, and we'll still be active, so no big change, just this:
 				clip->soloingInSessionMode = true;
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 
 				// If wanting to stop recording linearly at the same time as that...
 				if (clip->getCurrentlyRecordingLinearly()) {
@@ -449,7 +449,7 @@ void Session::doLaunch(bool isFillLaunch) {
 					clip->finishLinearRecording(modelStackWithTimelineCounter, nullptr);
 					stoppedLinearRecording = true;
 				}
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 				clip->setPos(modelStackWithTimelineCounter, 0, false);
 
 				giveClipOpportunityToBeginLinearRecording(clip, c, 0);
@@ -463,7 +463,7 @@ void Session::doLaunch(bool isFillLaunch) {
 			else if ((clip->armState == ArmState::ON_NORMAL || clip->armState == ArmState::ON_TO_SOLO)
 			         && !isFillLaunch) {
 
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 
 				// If output-recording (resampling) is stopping, we don't actually want to deactivate this Clip
 				if (playbackHandler.stopOutputRecordingAtLoopEnd) {
@@ -540,7 +540,7 @@ stopOnlyIfOutputTaken:
 					if (clip->launchStyle() == LaunchStyle::FILL) {
 						// Must also disarm it if a fill clip to avoid it
 						// re-starting at the eventual launch event.
-						clip->armState = ArmState::OFF;
+						clip->setArmState(ArmState::OFF);
 					}
 
 					// If we're linearly recording, we want to stop that as well as ceasing to be active
@@ -618,7 +618,7 @@ stopOnlyIfOutputTaken:
 			// But if it is armed, to start playing, recording, or soloing...
 			else {
 
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 
 probablyBecomeActive:
 				// If the Output already got its new Clip, then this Clip has missed out and can't become active on it
@@ -658,7 +658,7 @@ doNormalLaunch:
 
 					// Arm it again if a fill, so it stops at the launchEvent
 					if (isFillLaunch && (clip->launchStyle() == LaunchStyle::FILL)) {
-						clip->armState = ArmState::ON_NORMAL;
+						clip->setArmState(ArmState::ON_NORMAL);
 					}
 
 					// Must be after giveClipOpportunityToBeginLinearRecording(),
@@ -682,7 +682,7 @@ doNormalLaunch:
 		// Arm it again if a ONCE clip, so it stops at the launchEvent
 		if (!isFillLaunch && (clip->activeIfNoSolo || clip->soloingInSessionMode)
 		    && clip->launchStyle() == LaunchStyle::ONCE && clip->armState == ArmState::OFF) {
-			clip->armState = ArmState::ON_NORMAL;
+			clip->setArmState(ArmState::ON_NORMAL);
 			distanceTilLaunchEvent = std::max(distanceTilLaunchEvent, clip->loopLength());
 		}
 
@@ -895,7 +895,7 @@ void Session::launchSchedulingMightNeedCancelling() {
 void Session::reSyncClipToSongTicks(Clip* clip) {
 
 	if (clip->armState != ArmState::OFF) {
-		clip->armState = ArmState::OFF;
+		clip->setArmState(ArmState::OFF);
 		launchSchedulingMightNeedCancelling();
 	}
 
@@ -1043,7 +1043,7 @@ doTempolessRecording:
 			else {
 
 				// armClips0(0, clip, false, forceLateStart); // Force "late start" if user holding shift button
-				clip->armState = ArmState::ON_NORMAL;
+				clip->setArmState(ArmState::ON_NORMAL);
 				int64_t wantToStopAtTime =
 				    playbackHandler.getActualSwungTickCount()
 				    - clip->getClipToRecordTo()->getActualCurrentPosAsIfPlayingInForwardDirection()
@@ -1056,7 +1056,7 @@ doTempolessRecording:
 
 // clipIndex is optional
 void Session::cancelArmingForClip(Clip* clip, int32_t* clipIndex) {
-	clip->armState = ArmState::OFF;
+	clip->setArmState(ArmState::OFF);
 
 	if (clip->getCurrentlyRecordingLinearly()) {
 		bool anyDeleted = currentSong->deletePendingOverdubs(clip->output, clipIndex);
@@ -1174,7 +1174,7 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 					// Instant-stop
 					if (doInstant || clip->launchStyle() == LaunchStyle::FILL) {
 						if (clip->armState != ArmState::OFF) { // In case also already armed
-							clip->armState = ArmState::OFF;
+							clip->setArmState(ArmState::OFF);
 							launchSchedulingMightNeedCancelling();
 						}
 
@@ -1250,14 +1250,14 @@ void Session::apply(const deluge::playback::LaunchCommand& command) {
 		clip->armedForRecording = command.armed;
 		break;
 	case Kind::DISARM:
-		clip->armState = ArmState::OFF;
+		clip->setArmState(ArmState::OFF);
 		break;
 	}
 }
 
 // Beware - calling this might insert a Clip!
 void Session::armClipToStopAction(Clip* clip) {
-	clip->armState = ArmState::ON_NORMAL;
+	clip->setArmState(ArmState::ON_NORMAL);
 
 	int32_t actualCurrentPos = (uint32_t)clip->getClipToRecordTo()->getActualCurrentPosAsIfPlayingInForwardDirection()
 	                           % (uint32_t)clip->loopLength();
@@ -1408,7 +1408,7 @@ void Session::armingChanged() {
 			}
 probablyDoFlashPlayEnable:
 			if (hasPlaybackActive()) {
-				view.flashPlayEnable();
+				deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 			}
 		}
 	}
@@ -1823,10 +1823,10 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 						for (int32_t d = std::ssize(currentSong->live.clips.session_clips) - 1; d > c; d--) {
 							Clip* thatClip = currentSong->live.clips.session_clips[d];
 							if (thatClip->output == output) {
-								thatClip->armState = thatClip->activeIfNoSolo
-								                         ? getSectionLaunchStopArmStateForActiveClip(
-								                               thatClip, outputsTakenBySectionLaunch)
-								                         : ArmState::OFF;
+								thatClip->setArmState(thatClip->activeIfNoSolo
+								                          ? getSectionLaunchStopArmStateForActiveClip(
+								                                thatClip, outputsTakenBySectionLaunch)
+								                          : ArmState::OFF);
 							}
 						}
 
@@ -1842,14 +1842,14 @@ wantActive:
 					if (thisClip->activeIfNoSolo) {
 						// If it's armed to stop, cancel that
 						if (thisClip->armState != ArmState::OFF && thisClip->launchStyle() != LaunchStyle::ONCE) {
-							thisClip->armState = ArmState::OFF;
+							thisClip->setArmState(ArmState::OFF);
 						}
 						output->nextClipFoundShouldGetArmed = true;
 					}
 
 					// Or if it's inactive (the most normal case), we want to arm it to launch.
 					else {
-						thisClip->armState = armState;
+						thisClip->setArmState(armState);
 						output->nextClipFoundShouldGetArmed = false;
 					}
 				}
@@ -1866,21 +1866,21 @@ weWantThisClipInactive:
 					if (currentSong->project.arrangement.sections[thisClip->section()].num_repetitions
 					    == LAUNCH_EXCLUSIVE) {
 						if (thisClip->activeIfNoSolo) {
-							thisClip->armState = ArmState::OFF;
+							thisClip->setArmState(ArmState::OFF);
 						}
 					}
 
 					// If it's active, arm it to stop
 					else if (thisClip->activeIfNoSolo) {
-						thisClip->armState =
-						    getSectionLaunchStopArmStateForActiveClip(thisClip, outputsTakenBySectionLaunch);
+						thisClip->setArmState(
+						    getSectionLaunchStopArmStateForActiveClip(thisClip, outputsTakenBySectionLaunch));
 					}
 
 					// Or if it's already inactive...
 					else {
 						// If it's armed to start, cancel that
 						if (thisClip->armState != ArmState::OFF) {
-							thisClip->armState = ArmState::OFF;
+							thisClip->setArmState(ArmState::OFF);
 						}
 					}
 				}
@@ -1909,8 +1909,8 @@ weWantThisClipInactive:
 						// If we've already picked a Clip for this same Output, we definitely don't want this one
 						// remaining active, so arm it to stop
 						if (outputsWeHavePickedAClipFor.contains(thisClip->output)) {
-							thisClip->armState =
-							    getSectionLaunchStopArmStateForActiveClip(thisClip, outputsTakenBySectionLaunch);
+							thisClip->setArmState(
+							    getSectionLaunchStopArmStateForActiveClip(thisClip, outputsTakenBySectionLaunch));
 						}
 					}
 				}
@@ -1969,7 +1969,7 @@ void Session::armClipToStartOrSoloUsingQuantization(Clip* thisClip, bool doLateS
 		if (armState == ArmState::ON_TO_SOLO) {
 			// If that was already armed, un-arm it
 			if (thisClip->armState != ArmState::OFF) {
-				thisClip->armState = ArmState::OFF;
+				thisClip->setArmState(ArmState::OFF);
 				launchSchedulingMightNeedCancelling();
 			}
 
@@ -1987,7 +1987,7 @@ void Session::armClipToStartOrSoloUsingQuantization(Clip* thisClip, bool doLateS
 		else {
 			if (thisClip->armState != ArmState::OFF
 			    && thisClip->launchStyle() == LaunchStyle::DEFAULT) { // In case also already armed
-				thisClip->armState = ArmState::OFF;
+				thisClip->setArmState(ArmState::OFF);
 				launchSchedulingMightNeedCancelling();
 			}
 
@@ -2064,7 +2064,7 @@ void Session::scheduleFillClip(Clip* clip) {
 		pos = clip->getMaxLength() - (launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount());
 
 		if (clip->armState != ArmState::OFF) { // In case also already armed
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 		}
 
 		clip->activeIfNoSolo = true;
@@ -2085,7 +2085,7 @@ void Session::scheduleFillClip(Clip* clip) {
 		}
 
 		/* Arm to stop once started */
-		clip->armState = ArmState::ON_NORMAL;
+		clip->setArmState(ArmState::ON_NORMAL);
 	}
 	if (instancePos) {
 		clip->beginInstance(currentSong, *instancePos);
@@ -2126,7 +2126,7 @@ void Session::cancelAllArming() {
 
 void Session::armClipLowLevel(Clip* clipToArm, ArmState armState, bool mustUnarmOtherClipsWithSameOutput) {
 
-	clipToArm->armState = armState;
+	clipToArm->setArmState(armState);
 
 	// Unarm any armed Clips with same Output, if we're doing that
 	if (mustUnarmOtherClipsWithSameOutput) {
@@ -2136,7 +2136,7 @@ void Session::armClipLowLevel(Clip* clipToArm, ArmState armState, bool mustUnarm
 
 			if (clip != clipToArm && !clip->soloingInSessionMode && !clip->activeIfNoSolo
 			    && clip->armState != ArmState::OFF && clip->output == clipToArm->output) {
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 			}
 		}
 	}
@@ -2374,7 +2374,7 @@ void Session::moveToPos(int32_t newPos, bool doingComplete) {
 		// act on it here
 		if (clip->isPendingOverdub && !deluge::channel::dropped(*clip)) {
 			clip->activeIfNoSolo = true;
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 			goto yeahNahItsOn;
 		}
 
@@ -2798,7 +2798,7 @@ void Session::soloClipRightNow(ModelStackWithTimelineCounter* modelStack) {
 
 					// As noted above, non-solo arming is not allowed now that there will be a Clip soloing.
 					if (thisClip->armState == ArmState::ON_NORMAL) {
-						thisClip->armState = ArmState::OFF;
+						thisClip->setArmState(ArmState::OFF);
 						cancelledAnyArming = true;
 					}
 				}

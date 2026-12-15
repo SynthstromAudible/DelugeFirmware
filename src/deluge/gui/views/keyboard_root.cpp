@@ -42,7 +42,6 @@ using deluge::ui::scenes::keyboard::keyboard_scene;
 ///        focus with the knobs on the clip, and a MIDI-transpose clip leaves scale mode. The KEYBOARD and minder LEDs,
 ///        and the layout made valid for the clip, are the scene's.
 void keyboardFocusRegained() {
-	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }

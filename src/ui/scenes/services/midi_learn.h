@@ -3,7 +3,7 @@
 /// @file
 /// @brief `MidiLearn` -- the MIDI-learn half of legacy's `View`, as a `shell::Service`.
 ///
-/// The port of `View::startMIDILearn` (`gui/views/view.cpp`), `View::endMIDILearn`,
+/// The port of `View::startMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`), `View::endMIDILearn`,
 /// the five `*MidiLearnPadPressed` overloads, `View::endMidiLearnPressSession`,
 /// `View::noteOnReceivedForMidiLearn`, `View::ccReceivedForMIDILearn`
 /// and `View::midiLearnFlash`, together with the four `View::buttonAction` arms whose
@@ -106,23 +106,14 @@
 ///          (`shell-no-clock`), so the flash is a countdown against `dt_ms` rather than a deadline
 ///          computed from a `now`. `begin()` therefore takes no time argument.
 ///
-/// @par What is deliberately NOT ported, and why
+/// @par What it hands the host
 ///
-///   * **`View::clearMelodicInstrumentMonoExpressionIfPossible`** (`gui/views/view.cpp`), called from the
-///     `INSTRUMENT_INPUT` learn commit (`View::noteOnReceivedForMidiLearn`) and from that target's delete-on-release
-///     (`View::instrumentMidiLearnPadPressed`). Its body builds a `ModelStackWithParamCollection` through
-///     `setupModelStackWithSong(...)->addTimelineCounter(...)->addOtherTwoThingsButNoNoteRow(...)`
-///     `->addParamCollection(...)` and calls `ExpressionParamSet::clearValues(modelStack)`. No scene includes
-///     `model/model_stack.h` (`scenes-model-stack`), so no scene can build this stack. Counted by
-///     `unported_calls(UnportedCall::ClearMonoExpression)` rather than silently dropped, following
-///     `GlobalControls::song_opens`' counters: the counter exists so a spec can prove the arm reached the point
-///     legacy makes the call at, which is the only part of it this layer can assert.
-///   * **`iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN)`**
-///     (`View::endMidiLearnPressSession`'s tail). Counted the same way
-///     (`UnportedCall::SpecificDeviceHook`) -- it is a walk over the hosted-device list whose only in-tree
-///     implementation is `lumi_keys::on_midi_learn` (`io/midi/device_specific/midi_device_lumi_keys.h`; on
-///     `origin/main`, `MIDICableUSBHosted::hookOnMIDILearn`), and nothing in this layer's model reach can observe
-///     whether it ran.
+///   * A learn or unlearn of a track's input lets go of the track's held MPE expression first
+///     (`bind::LearnSink::clear_mono_expression`), so a note's expression cannot stay stuck.
+///   * Every end of a press session tells the MIDI devices that act on a learn (`bind::LearnSink::end_press_session`).
+///
+/// @par What needs no port
+///
 ///   * **`playbackHandler.setLedStates()`** (`View::endMIDILearn`, `View::endMidiLearnPressSession`). Not a gap: in a
 ///   declarative
 ///     LED model those calls *are* "stop declaring the flash and let `GlobalControls` win again",
@@ -220,7 +211,8 @@ struct LearnTarget {
 	/// @param output_id The track's id.
 	/// @return The target.
 	static LearnTarget instrument_input(uint32_t output_id);
-	/// @brief The `PLAY`/`RECORD`/`TAP_TEMPO` button targets (`View::buttonAction` in `gui/views/view.cpp`): the
+	/// @brief The `PLAY`/`RECORD`/`TAP_TEMPO` button targets (`View::buttonAction` in
+	/// `origin/main:src/deluge/gui/views/view.cpp`): the
 	///        device's global command @p command.
 	/// @param command Which global command; `PLAY`, `RECORD` or `TAP` are the three reachable here.
 	/// @return The target, with `kind` the matching `PLAY_BUTTON`/`RECORD_BUTTON`/
@@ -231,27 +223,6 @@ struct LearnTarget {
 /// @brief MIDI learn: the mode, the pressed thing, the commit, and the flash phase.
 class MidiLearn final : public deluge::ui::shell::Service, public LearnMode {
 public:
-	/// @brief A legacy call this port makes the decision for but cannot spell.
-	///
-	/// A per-site tally, exactly as `GlobalControls::SongOpen` is, and for the same reason: it
-	/// is a **counter, not a mailbox**. Nothing consumes it and nothing may; it exists so a spec
-	/// can assert that an arm reached the point legacy makes the call at, which is the only part
-	/// of these two calls this layer can assert. See the class-doc's "not ported" list.
-	///
-	/// @note The doc comments are on their own lines, not trailing: `check_layer_rules.py`'s
-	///       `is_comment_line` skips only a line that is *nothing but* comment, so a
-	///       trailing `///<` naming a forbidden symbol would count as a real violation; do not reformat
-	///       them back.
-	enum class UnportedCall : uint8_t {
-		/// `View::clearMelodicInstrumentMonoExpressionIfPossible` (`gui/views/view.cpp`), reached
-		/// from the `INSTRUMENT_INPUT` commit and its delete-on-release.
-		ClearMonoExpression,
-		/// `iterateAndCallSpecificDeviceHook(HOOK_ON_MIDI_LEARN)` (`View::endMidiLearnPressSession`).
-		SpecificDeviceHook,
-		/// Not a site: the array bound.
-		kCount,
-	};
-
 	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the MIDI-learn flash's half-period.
 	///
 	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` with it (`gui/views/view.cpp`), and
@@ -325,7 +296,7 @@ public:
 	/// @param on     Press or release.
 	void thing_pressed(LearnTarget target, bool on);
 	/// @brief What is currently held for learn -- legacy's `thingPressedForMidiLearn` plus
-	///        `learnedThing` (`gui/views/view.h`).
+	///        `learnedThing` (`origin/main:src/deluge/gui/views/view.h`).
 	///
 	/// Read by the scenes that paint a held pad brighter (`SessionView::renderRow` in
 	/// `origin/main:src/deluge/gui/views/session_view.cpp`, `InstrumentClipView::drawMuteSquare` and
@@ -338,7 +309,7 @@ public:
 	/// @name The commit
 	/// @{
 
-	/// @brief `View::noteOnReceivedForMidiLearn` (`gui/views/view.cpp`).
+	/// @brief `View::noteOnReceivedForMidiLearn` (`origin/main:src/deluge/gui/views/view.cpp`).
 	///
 	/// Does nothing unless something is held. Clears the delete-on-release flag
 	/// -- learning something is what stops the release from wiping it -- and then learns the device,
@@ -373,15 +344,10 @@ public:
 	/// @name The flash
 	/// @{
 
-	/// @brief `midiLearnFlashOn` (`gui/views/view.h`) -- the phase every learnable pad reads.
+	/// @brief `midiLearnFlashOn` (`origin/main:src/deluge/gui/views/view.h`) -- the phase every learnable pad reads.
 	/// @return Whether the flash is currently on. Always false while `active()` is false.
 	bool flash_on() const { return flash_on_; }
 	/// @}
-
-	/// @brief How many times this port reached a call it cannot spell. See `UnportedCall`.
-	/// @param which The site.
-	/// @return That site's count.
-	uint32_t unported_calls(UnportedCall which) const;
 
 	// -- `shell::Service` --------------------------------------------------------------------
 
@@ -395,12 +361,14 @@ public:
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override { return {.oled = false, .grid = true}; }
 
 private:
-	/// @brief `View::endMidiLearnPressSession` (`gui/views/view.cpp`).
+	/// @brief `View::endMidiLearnPressSession` (`origin/main:src/deluge/gui/views/view.cpp`).
 	/// @param new_thing The target to become the held one; a `NONE` target closes the session.
 	void end_press_session(LearnTarget new_thing);
 	/// @brief The `else if (thingPressedForMidiLearn == K)` release body, shared by all eight
 	///        callers (the TAP_TEMPO arm of `View::buttonAction` and each `View::*MidiLearnPadPressed`).
 	void release_pressed_thing();
+	/// @brief A held track input target's held MPE expression is let go, through the learn port.
+	void clear_mono_expression();
 	/// @brief `View::midiLearnFlash`'s toggle-and-re-arm (`gui/views/view.cpp`).
 	void flash_step();
 	/// @brief `View::commitLearnedThing`: make @p command the held mapping target's command, through the learn port
@@ -427,11 +395,11 @@ private:
 	bool other_mode_active_ = false;
 	/// `thingPressedForMidiLearn` and what it binds (`learnedThing`).
 	LearnTarget pressed_{};
-	/// `deleteMidiCommandOnRelease` (`gui/views/view.h`).
+	/// `deleteMidiCommandOnRelease` (`origin/main:src/deluge/gui/views/view.h`).
 	bool delete_on_release_ = false;
-	/// `shouldSaveSettingsAfterMidiLearn` (`gui/views/view.h`).
+	/// `shouldSaveSettingsAfterMidiLearn` (`origin/main:src/deluge/gui/views/view.h`).
 	bool should_save_settings_ = false;
-	/// `midiLearnFlashOn` (`gui/views/view.h`).
+	/// `midiLearnFlashOn` (`origin/main:src/deluge/gui/views/view.h`).
 	bool flash_on_ = false;
 	/// Milliseconds left of the current `kFastFlashTime` half-period, or `nullopt` when the flash
 	/// timer is unset (`uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH)`, `View::endMIDILearn`).
@@ -442,8 +410,6 @@ private:
 	/// `begin` ran `blinkLed(LEARN, 255, 1)`, which restarts the fast blink's shared phase lit: the next `leds` asks
 	/// it.
 	bool blink_restart_ = false;
-	/// `UnportedCall`'s tallies.
-	uint32_t unported_[static_cast<size_t>(UnportedCall::kCount)]{};
 };
 
 } // namespace deluge::ui::scenes::services

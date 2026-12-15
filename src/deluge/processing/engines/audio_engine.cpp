@@ -641,8 +641,8 @@ void killAllVoices(bool deletingSong) {
 }
 
 void songSwapAboutToHappen() {
-	// Otherwise, a timer might get called and try to access Clips that we may have deleted below
-	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+	// The old song's armed clips go: the arm flash stops
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 	// Before the deletion, so the render's reverb update never walks the outputs while they go.
 	currentSong->soundsDeletedForSwap.store(true, std::memory_order_release);
 	logAction("a1");

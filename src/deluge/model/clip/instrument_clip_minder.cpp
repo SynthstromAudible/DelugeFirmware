@@ -302,12 +302,10 @@ void InstrumentClipMinder::setLedStates() {
 	view.drawCurrentClipPad(clip);
 #endif
 
-	view.setLedStates();
 	playbackHandler.setLedStates();
 }
 
 void InstrumentClipMinder::focusRegained() {
-	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }

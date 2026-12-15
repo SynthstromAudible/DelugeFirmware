@@ -15,11 +15,11 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -43,6 +43,7 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "util/menu_entry.h"
 
 #include <cstdint>
@@ -115,7 +116,8 @@ public:
 	void learn_mute_pad(project::RowAddress row, bool on) override {
 		// A kit row's mute is its drum's; a melodic row's mute pad learns nothing
 		if (::NoteRow* kit_row = current_kit_row(row)) {
-			view.noteRowMuteMidiLearnPadPressed(on, kit_row);
+			deluge::gui::ui::sharedMidiLearn().thing_pressed(
+			    deluge::ui::scenes::services::LearnTarget::note_row_mute(kit_row->drum->id()), on);
 		}
 	}
 
@@ -126,11 +128,16 @@ public:
 		}
 		// A kit learns the row's drum, which a row the clip does not hold has none of; a melodic clip learns its
 		// instrument whatever the row
+		using deluge::ui::scenes::services::LearnTarget;
 		if (clip->output->type != OutputType::KIT) {
-			view.instrumentMidiLearnPadPressed(on, static_cast<::MelodicInstrument*>(clip->output));
+			if (const std::optional<uint32_t> id = clip->output->id()) {
+				deluge::gui::ui::sharedMidiLearn().thing_pressed(LearnTarget::instrument_input(*id), on);
+			}
 		}
 		else if (::NoteRow* kit_row = current_kit_row(row)) {
-			view.drumMidiLearnPadPressed(on, kit_row->drum, static_cast<::Kit*>(clip->output));
+			if (const std::optional<uint32_t> id = kit_row->drum->id()) {
+				deluge::gui::ui::sharedMidiLearn().thing_pressed(LearnTarget::drum_input(*id), on);
+			}
 		}
 	}
 

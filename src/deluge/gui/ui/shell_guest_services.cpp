@@ -190,8 +190,43 @@ void handOffGuestOverlays(uint32_t now_ms) {
 	}
 }
 
+namespace {
+/// The installed set: null names the guest's own.
+PLACE_SDRAM_BSS deluge::ui::scenes::services::ModKnobs* g_shared_knobs = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::GlobalControls* g_shared_controls = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::MidiLearn* g_shared_learn = nullptr;
+} // namespace
+
 deluge::ui::scenes::services::ModKnobs& sharedModKnobs() {
-	return guestServices().knobs;
+	return g_shared_knobs != nullptr ? *g_shared_knobs : guestServices().knobs;
+}
+
+deluge::ui::scenes::services::GlobalControls& sharedGlobalControls() {
+	return g_shared_controls != nullptr ? *g_shared_controls : guestServices().controls;
+}
+
+deluge::ui::scenes::services::MidiLearn& sharedMidiLearn() {
+	return g_shared_learn != nullptr ? *g_shared_learn : guestServices().learn;
+}
+
+void learnNoteOn(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity) {
+	sharedMidiLearn().note_on_received(device, channel_or_zone, note, velocity);
+}
+
+void learnCc(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t cc, int32_t value) {
+	sharedMidiLearn().cc_received(device, channel_or_zone, cc, value);
+}
+
+bool armFlashOn() {
+	return sharedGlobalControls().clip_arm_flash_on();
+}
+
+void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
+                           deluge::ui::scenes::services::GlobalControls* controls,
+                           deluge::ui::scenes::services::MidiLearn* learn) {
+	g_shared_knobs = knobs;
+	g_shared_controls = controls;
+	g_shared_learn = learn;
 }
 
 deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
@@ -240,9 +275,6 @@ void mirrorShellLearnUiMode() {
 void mirrorLearnUiMode(bool active, bool& was_active) {
 	if (active == std::exchange(was_active, active)) {
 		return;
-	}
-	if (active) {
-		view.thingPressedForMidiLearn = MidiLearn::NONE;
 	}
 	if (active && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_MIDI_LEARN;

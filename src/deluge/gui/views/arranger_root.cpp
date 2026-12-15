@@ -24,6 +24,7 @@
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -49,6 +50,7 @@
 #include "processing/audio_output.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "util/pattern_load_open.h"
 
 #include <algorithm>
@@ -100,7 +102,6 @@ void pads_into_fade_store() {
 ///        arrangement, and an implode's fade ending on the scene's pads.
 void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-	view.focusRegained();
 	if (!arranger_scene().held_instance()) {
 		view.setActiveModControllableTimelineCounter(currentSong);
 	}
@@ -177,11 +178,14 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 		return;
 	}
 	if (output->type != OutputType::AUDIO) {
-		view.instrumentMidiLearnPadPressed(velocity != 0, static_cast<Instrument*>(output));
+		if (const std::optional<uint32_t> id = output->id()) {
+			deluge::gui::ui::sharedMidiLearn().thing_pressed(
+			    deluge::ui::scenes::services::LearnTarget::instrument_input(*id), velocity != 0);
+		}
 		return;
 	}
 	if (velocity != 0) {
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
 		deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
 		openUI(&deluge::gui::context_menu::audioInputSelector);
@@ -417,7 +421,7 @@ void arrangerExitSubModeWithoutAction() {
 	}
 	arranger_scene().exit_sub_mode();
 	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 	}
 }
 

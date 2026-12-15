@@ -348,7 +348,8 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 	const UiMode mode = effective_ui_mode();
 
 	switch (button) {
-	case ButtonId::TapTempo: { // the TAP_TEMPO arm of `View::buttonAction` (`gui/views/view.cpp`)
+	case ButtonId::TapTempo: { // the TAP_TEMPO arm of `View::buttonAction`
+		                       // (`origin/main:src/deluge/gui/views/view.cpp`)
 		if (mode == UiMode::MidiLearn) {
 			// The learn branch is learn work end to end -- `deleteMidiCommandOnRelease`,
 			// `endMidiLearnPressSession`, `learnedThing`. `MidiLearn`'s; see the class doc's
@@ -711,30 +712,46 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 // -- Time ------------------------------------------------------------------------------------------
 
 void GlobalControls::flash_play_enable(uint32_t now_ms) {
-	// `View::flashPlayEnable`: `setTimer(PLAY_ENABLE_FLASH, kFastFlashTime)`, only when it is not already set --
-	// scrolling and redrawing must not postpone a flash already scheduled.
+	// Scrolling and redrawing must not postpone a step already scheduled.
 	if (!clip_arm_flash_deadline_ms_.has_value()) {
 		clip_arm_flash_deadline_ms_ = now_ms + kClipArmFlashMs;
 	}
 }
 
 void GlobalControls::flash_play_disable() {
-	// `View::flashPlayDisable`: clear the phase and unset the timer. The
-	// render requests in `View::flashPlayRoutine` are view-side and not ported.
 	clip_arm_flash_on_ = false;
 	clip_arm_flash_deadline_ms_.reset();
+}
+
+bool GlobalControls::any_clip_armed() const {
+	return ports_ != nullptr && ports_->session != nullptr && ports_->session->any_armed();
+}
+
+void GlobalControls::on_model_changed(const deluge::base::notify::DirtySet& dirty) {
+	if (dirty.has(deluge::base::notify::Dirty::ClipArming)) {
+		arming_changed_ = true;
+	}
 }
 
 void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
 
+	if (arming_changed_) {
+		arming_changed_ = false;
+		if (any_clip_armed()) {
+			flash_play_enable(now_ms);
+		}
+		else {
+			flash_play_disable();
+		}
+	}
 	if (clip_arm_flash_deadline_ms_.has_value() && static_cast<int32_t>(now_ms - *clip_arm_flash_deadline_ms_) >= 0) {
-		// `View::flashPlayRoutine`: toggle the phase, then ask for a render.
-		// The re-arm is `SessionView::flashPlayRoutine`'s call of `View::flashPlayEnable`
-		// (`origin/main:src/deluge/gui/views/session_view.cpp`) and is view-side, so this fires once per
-		// `flash_play_enable()`.
 		clip_arm_flash_on_ = !clip_arm_flash_on_;
 		clip_arm_flash_deadline_ms_.reset();
+		// While a clip is armed the flash goes on; after the last one, one more step brings the phase back off.
+		if (clip_arm_flash_on_ || any_clip_armed()) {
+			flash_play_enable(now_ms);
+		}
 	}
 
 	for (std::optional<uint32_t>* until : {&clip_view_alert_until_ms_, &play_alert_until_ms_}) {

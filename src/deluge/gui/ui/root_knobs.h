@@ -51,4 +51,19 @@ void refresh_indicators();
 /// @return The address; none with no focus, for a knob on a setting or on nothing, or for a MIDI lane not made yet.
 [[nodiscard]] std::optional<deluge::project::ParamAddress> knob_address(int32_t knob);
 
+/// @brief The VU meter's change cache: the levels the sidebar last showed, so a meter that has not moved is not drawn
+///        or sent again.
+struct VuCache {
+	int32_t max_y_left = 255;   ///< the left meter's top row last drawn
+	int32_t max_y_right = 255;  ///< the right meter's
+	bool rendered = false;      ///< the meter is in the sidebar's image
+	bool image_changed = false; ///< the meter was drawn since it was last sent
+};
+
+/// @return The cache.
+[[nodiscard]] VuCache& vu_cache();
+
+/// @brief A root's focus came back: its first render draws the meter afresh.
+void reset_vu_cache();
+
 } // namespace deluge::gui::ui::root_knobs

@@ -368,7 +368,6 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
-		view.focusRegained();
 		view.setActiveModControllableTimelineCounter(currentSong);
 		pads_into_fade_store();
 		return;
@@ -380,13 +379,11 @@ void automation_focus_regained() {
 	if (clip->type == ClipType::AUDIO) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
-		view.focusRegained();
 		view.setActiveModControllableTimelineCounter(clip);
 		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
-	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(clip);
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off

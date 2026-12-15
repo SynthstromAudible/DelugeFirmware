@@ -73,7 +73,7 @@ using project::Topology;
 		return nullptr;
 	}
 	clip->activeIfNoSolo = false;
-	clip->armState = ArmState::OFF;
+	clip->setArmState(ArmState::OFF);
 	return clip;
 }
 
@@ -111,7 +111,7 @@ void stop(::Song& song, ::Clip& clip) {
 	clip.stopAllNotesPlaying(&song);
 	midiFollow.removeClip(&clip);
 	clip.abortRecording();
-	clip.armState = ArmState::OFF;
+	clip.setArmState(ArmState::OFF);
 	leave_session(song, clip);
 }
 

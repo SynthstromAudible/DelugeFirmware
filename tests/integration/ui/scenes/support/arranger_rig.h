@@ -9,6 +9,7 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -18,6 +19,7 @@
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -580,7 +582,7 @@ public:
 			uiTimerManager.unsetTimer(t);
 		}
 		currentUIMode = UI_MODE_NONE;
-		view.midiLearnFlashOn = false;
+		deluge::gui::ui::sharedMidiLearn().end();
 		view.knobFocus().vu_meter = false; // a case that shows the VU meter leaves the next none
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
