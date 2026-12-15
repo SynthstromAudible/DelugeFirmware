@@ -64,8 +64,8 @@ enum class SongSource : uint8_t {
 /// @brief Reads the key and scales of @p song in @p source's shape, each only where present: JSON in main's shape reads
 ///        as no key, so the song keeps the one it has (a new song's). A key in a tuning this firmware does not have, or
 ///        one that is no map, is the new-song key; a missing tuning is 12-EDO.
-///        Mode and user notes are read ascending (PitchClassSet::add_ascending); an unknown scale id is ignored; one
-///        scale is always left enabled.
+///        Mode and user notes are read ascending (PitchClassSet::add_ascending); an unknown scale id is ignored; the
+///        disabled scales are read as they are, all of them included (only a new song re-enables one).
 [[nodiscard]] std::expected<void, LoadError> decode(const serialization::Value& song, SongSource source,
                                                     const music::ScaleRegistry& registry, ScaleSettings& scale);
 

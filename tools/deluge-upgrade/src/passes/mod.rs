@@ -130,18 +130,19 @@ pub static ALL: &[Pass] = &[
         before: Some(FirmwareVersion::official_tagged(3, 1, 0, "alpha2")),
         run: params::swing_interval,
     },
-    // Last: it reads the sound forms every other conversion leaves.
+    // After the conversions: it reads the sound forms every other conversion leaves.
     Pass {
         name: "dx7 engine",
         before: None,
         run: dx7::dx7_engine,
     },
-    // Last: every pass above reads a kit row's drum by its position.
+    // After the conversions: every pass above reads a kit row's drum by its position.
     Pass {
         name: "drum ids",
         before: None,
         run: drum_ids::drum_ids,
-    },    // The key and scales in next's tuning-aware shape: no pass above reads them.
+    },
+    // The key and scales in next's tuning-aware shape: no pass above reads them.
     Pass {
         name: "song key",
         before: None,

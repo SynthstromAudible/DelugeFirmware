@@ -25,9 +25,9 @@ pub fn song_key(doc: &mut Node, _ctx: &mut Context) {
     };
     if let Some(place) = place {
         let mut key = vec![("tuning".to_string(), Node::Text("12-edo".into()))];
-        // A root that is no number was never read: the key keeps the new-song root. Narrowed to the key's int16, as
-        // the reader always has.
-        if let Some(root) = root.and_then(|(_, r)| r.int()) {
+        // Narrowed to the key's int16, as the reader always has. A root that is no text (an element with children)
+        // was never read: the key keeps the new-song root.
+        if let Some(root) = root.and_then(|(_, r)| main_int(&r)) {
             key.push(("root".into(), Node::Text((root as i16).to_string())));
         }
         if let Some((_, mode)) = mode {
@@ -46,9 +46,31 @@ fn take(entries: &mut Vec<(String, Node)>, key: &str) -> Option<(usize, Node)> {
     Some((at, entries.remove(at).1))
 }
 
-/// A value read as the firmware's `int_of`: decimal or `0x` hex, 0 when it is no number.
-fn firmware_int(node: &Node) -> i64 {
-    node.int().unwrap_or(0)
+/// A text value read as main's `stringToInt` read it: an optional `-` and the decimal digits that follow, stopping at
+/// the first other character (so text with no leading digit is 0), the magnitude wrapping as a `uint32_t` does; none
+/// for a node that is no text.
+fn main_int(node: &Node) -> Option<i64> {
+    let text = node.text()?;
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let magnitude = digits
+        .bytes()
+        .take_while(u8::is_ascii_digit)
+        .fold(0u32, |n, d| {
+            n.wrapping_mul(10).wrapping_add(u32::from(d - b'0'))
+        });
+    let value = if negative {
+        if magnitude >= 1 << 31 {
+            i32::MIN
+        } else {
+            -(magnitude as i32)
+        }
+    } else {
+        magnitude as i32
+    };
+    Some(i64::from(value))
 }
 
 /// The mode's classes as main's reader adds them: each `modeNote` narrowed to a byte, and one at or below the highest
@@ -59,7 +81,7 @@ fn mode_classes(mode_notes: &Node) -> Vec<u8> {
         if name != "modeNote" {
             continue;
         }
-        let mut pc = firmware_int(note) as u8;
+        let mut pc = main_int(note).unwrap_or(0) as u8;
         if let Some(&top) = classes.last()
             && pc <= top
         {
@@ -76,11 +98,18 @@ fn mode_classes(mode_notes: &Node) -> Vec<u8> {
 /// The classes a bitfield holds (bit n is class n), as `PitchClassSet::from_bits` reads them.
 fn bit_classes(bits: i64) -> Vec<u8> {
     let bits = bits as u16;
-    (0..STEPS_PER_OCTAVE).filter(|pc| bits & (1 << pc) != 0).collect()
+    (0..STEPS_PER_OCTAVE)
+        .filter(|pc| bits & (1 << pc) != 0)
+        .collect()
 }
 
 fn pitch_class_list(classes: Vec<u8>) -> Node {
-    Node::List(classes.into_iter().map(|pc| Node::Text(pc.to_string())).collect())
+    Node::List(
+        classes
+            .into_iter()
+            .map(|pc| Node::Text(pc.to_string()))
+            .collect(),
+    )
 }
 
 /// `scales`' `userScale` and `disabledPresetScales` bitfields as `user` pitch classes and `disabled` scale ids; any
@@ -90,11 +119,10 @@ fn convert_scales(scales: &mut Node) {
         return;
     };
     let mut converted = Vec::new();
-    // A bitfield that is no number was never read: the song keeps the new-song value.
-    if let Some(user) = take(entries, "userScale").and_then(|(_, u)| u.int()) {
+    if let Some(user) = take(entries, "userScale").and_then(|(_, u)| main_int(&u)) {
         converted.push(("user".to_string(), pitch_class_list(bit_classes(user))));
     }
-    if let Some(disabled) = take(entries, "disabledPresetScales").and_then(|(_, d)| d.int()) {
+    if let Some(disabled) = take(entries, "disabledPresetScales").and_then(|(_, d)| main_int(&d)) {
         // Bits past the built-in scales are dropped, as `ScaleRegistry::set_from_bits` drops them.
         let bits = disabled as u64;
         let ids = BUILT_IN_SCALE_IDS

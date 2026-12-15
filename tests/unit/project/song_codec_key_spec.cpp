@@ -106,16 +106,19 @@ describe song_codec_key("the song's key and scales", ${
 		expect(read.disabled_scales).to_equal(minor_only);
 	});
 
-	it("re-enables major when every scale is disabled", _ {
+	it("keeps every scale disabled when the song disables them all, as the song reader always has", _ {
 		std::string every;
 		for (std::size_t i = 0; i < built_in_scales().size(); ++i) {
 			every += std::string{i == 0 ? "" : ", "} + "\"" + std::string{built_in_scales().get(deluge::test::preset_at(i)).id} + "\"";
 		}
 		const ScaleSettings read = decoded(
 		    json_song(R"({"song": {"scales": {"disabled": [)" + every + "]}}}"), SongSource::NextJson);
-		expect(read.disabled_scales.contains(deluge::test::preset("major"))).to_be_false();
 		expect(static_cast<int>(std::popcount(built_in_scales().bits_of(read.disabled_scales))))
-		    .to_equal(static_cast<int>(built_in_scales().size()) - 1);
+		    .to_equal(static_cast<int>(built_in_scales().size()));
+		const ScaleSettings main = decoded(
+		    xml_song(R"(<song><scales><disabledPresetScales>65535</disabledPresetScales></scales></song>)"), SongSource::MainXml);
+		expect(static_cast<int>(std::popcount(built_in_scales().bits_of(main.disabled_scales))))
+		    .to_equal(static_cast<int>(built_in_scales().size()));
 	});
 });
 

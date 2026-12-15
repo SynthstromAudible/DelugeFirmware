@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace deluge::project {
@@ -85,9 +84,6 @@ std::expected<void, LoadError> decode(const Value& song, Groove& groove, const D
 
 namespace {
 
-/// The tuning every key this firmware writes or reads is in.
-constexpr std::string_view kTwelveEdoTuning = "12-edo";
-
 /// @brief Reads main's key and scales: `rootNote`, `modeNotes` and `scales`' bit fields, each only where present.
 void decode_main(const Value& song, const music::ScaleRegistry& registry, ScaleSettings& scale) {
 	if (auto root = int_of(song.find("rootNote"))) {
@@ -128,7 +124,7 @@ void decode_next(const Value& song, const music::ScaleRegistry& registry, ScaleS
 
 Value encode_key(const music::Key& key) {
 	auto map = Value::makeMap();
-	map.set("tuning", Value::makeScalar(std::string{kTwelveEdoTuning}));
+	map.set("tuning", Value::makeScalar(std::string{music::kTwelveEdo}));
 	map.set("root", Value::makeNumber(key.root));
 	map.set("mode", encode_pitch_classes(key.mode));
 	return map;
@@ -140,7 +136,7 @@ music::Key decode_key(const Value& key) {
 		return read;
 	}
 	if (const std::string* tuning = serialization::text_of(key.find("tuning"));
-	    tuning != nullptr && *tuning != kTwelveEdoTuning) {
+	    tuning != nullptr && *tuning != music::kTwelveEdo) {
 		return read; // a tuning this firmware does not have
 	}
 	if (auto root = int_of(key.find("root"))) {
@@ -217,7 +213,6 @@ std::expected<void, LoadError> decode(const Value& song, SongSource source, cons
 	else {
 		decode_next(song, registry, scale);
 	}
-	scale.disabled_scales = music::with_one_enabled(registry, scale.disabled_scales);
 	return {};
 }
 

@@ -288,7 +288,8 @@ void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_i
 	                              .audio = clip.name == "audioClip",
 	                              .in_kit = false,
 	                              .arrangement_only = arrangement_only};
-	DocClip record;
+	// A second clip with the same id decodes onto the first, as it always has
+	DocClip& record = document.clips[entry.id];
 	if (!decode(*clip.node, record) || (entry.audio && !decode(*clip.node, document.audio_clips[entry.id]))) {
 		return; // only an element that is no map fails, and the song passes maps only
 	}
@@ -322,7 +323,6 @@ void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_i
 	if (arrangement_only) {
 		record.section = 255; // an arranger-only clip launches from no section
 	}
-	document.clips[entry.id] = std::move(record);
 	document.clip_order.push_back(entry);
 }
 

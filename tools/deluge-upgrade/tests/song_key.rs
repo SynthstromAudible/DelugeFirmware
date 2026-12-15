@@ -38,8 +38,12 @@ fn reads_out_of_order_mode_notes_as_the_firmware_does() {
 
 #[test]
 fn keeps_a_root_outside_the_octave() {
-    let json = upgraded(r#"<song rootNote="-3"><modeNotes><modeNote>0</modeNote></modeNotes></song>"#);
-    assert!(json.contains(r#""key":{"tuning":"12-edo","root":-3,"mode":[0]}"#), "{json}");
+    let json =
+        upgraded(r#"<song rootNote="-3"><modeNotes><modeNote>0</modeNote></modeNotes></song>"#);
+    assert!(
+        json.contains(r#""key":{"tuning":"12-edo","root":-3,"mode":[0]}"#),
+        "{json}"
+    );
 }
 
 #[test]
@@ -48,12 +52,17 @@ fn names_the_disabled_scales_by_id() {
     let json = upgraded(
         r#"<song><scales><userScale>0</userScale><disabledPresetScales>32772</disabledPresetScales></scales></song>"#,
     );
-    assert!(json.contains(r#""disabled":["dorian","hirajoshi"]"#), "{json}");
+    assert!(
+        json.contains(r#""disabled":["dorian","hirajoshi"]"#),
+        "{json}"
+    );
 }
 
 #[test]
 fn ignores_disabled_bits_past_the_built_in_scales() {
-    let json = upgraded(r#"<song><scales><disabledPresetScales>0x10001</disabledPresetScales></scales></song>"#);
+    let json = upgraded(
+        r#"<song><scales><disabledPresetScales>65537</disabledPresetScales></scales></song>"#,
+    );
     assert!(json.contains(r#""disabled":["major"]"#), "{json}");
 }
 
@@ -62,29 +71,69 @@ fn writes_the_user_scale_as_pitch_classes() {
     let json = upgraded(
         r#"<song><scales><userScale>1189</userScale><disabledPresetScales>0</disabledPresetScales></scales></song>"#,
     );
-    assert!(json.contains(r#""scales":{"user":[0,2,5,7,10],"disabled":[]}"#), "{json}");
+    assert!(
+        json.contains(r#""scales":{"user":[0,2,5,7,10],"disabled":[]}"#),
+        "{json}"
+    );
 }
 
 #[test]
-fn drops_values_main_never_read() {
-    // Main keeps the new-song value where a number does not parse.
+fn reads_numbers_as_main_read_them() {
+    // Main's stringToInt: an optional '-' and a decimal prefix; text with no leading digit is 0 (hex, '+' and
+    // whitespace included).
+    for (root, read) in [
+        ("C", 0),
+        ("0x5", 0),
+        ("1.5", 1),
+        ("7abc", 7),
+        (" 3", 0),
+        ("+3", 0),
+        ("-3", -3),
+    ] {
+        let json = upgraded(&format!(r#"<song rootNote="{root}"/>"#));
+        assert!(
+            json.contains(&format!(r#""key":{{"tuning":"12-edo","root":{read}}}"#)),
+            "{root}: {json}"
+        );
+    }
     let json = upgraded(
-        r#"<song rootNote="C"><modeNotes><modeNote>0</modeNote></modeNotes><scales><userScale>x</userScale><disabledPresetScales>4</disabledPresetScales></scales></song>"#,
+        r#"<song rootNote="0"><modeNotes><modeNote>0x5</modeNote><modeNote>7</modeNote></modeNotes><scales><userScale>x</userScale><disabledPresetScales>x</disabledPresetScales></scales></song>"#,
     );
-    assert!(json.contains(r#""key":{"tuning":"12-edo","mode":[0]}"#), "{json}");
-    assert!(json.contains(r#""scales":{"disabled":["dorian"]}"#), "{json}");
+    assert!(
+        json.contains(r#""key":{"tuning":"12-edo","root":0,"mode":[0,7]}"#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""scales":{"user":[],"disabled":[]}"#),
+        "{json}"
+    );
+}
+
+#[test]
+fn wraps_an_overlong_number_as_main_did() {
+    // 4294967298 wraps to 2 in main's uint32 accumulator; past int32 the root narrows to the key's int16
+    let json = upgraded(r#"<song rootNote="4294967298"/>"#);
+    assert!(json.contains(r#""root":2"#), "{json}");
 }
 
 #[test]
 fn keeps_a_song_without_a_key_as_it_is() {
     let xml = r#"<song swingAmount="3"><reverb roomSize="1"/></song>"#;
-    let expected: String = Node::parse_xml(xml).unwrap().to_json().split_whitespace().collect();
+    let expected: String = Node::parse_xml(xml)
+        .unwrap()
+        .to_json()
+        .split_whitespace()
+        .collect();
     assert_eq!(upgraded(xml), expected);
 }
 
 #[test]
 fn leaves_other_documents_alone() {
     let xml = r#"<sound rootNote="2"><modeNotes><modeNote>0</modeNote></modeNotes></sound>"#;
-    let expected: String = Node::parse_xml(xml).unwrap().to_json().split_whitespace().collect();
+    let expected: String = Node::parse_xml(xml)
+        .unwrap()
+        .to_json()
+        .split_whitespace()
+        .collect();
     assert_eq!(upgraded(xml), expected);
 }

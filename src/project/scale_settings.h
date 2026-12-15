@@ -31,7 +31,7 @@ namespace deluge::project {
 struct ScaleSettings {
 	deluge::music::Key key;
 	deluge::music::ScaleSet disabled_scales; ///< the presets the song does not offer
-	/// The song's user scale (empty when none is defined). Serialized as the "userScale" tag.
+	/// The song's user scale (empty when none is defined). Saved as `scales.user`; main's XML holds it as `userScale`.
 	deluge::music::PitchClassSet user_scale_notes;
 	/// Computes per-note remappings when the scale changes; effectively private state of that path.
 	deluge::music::ScaleMapper scale_mapper;
