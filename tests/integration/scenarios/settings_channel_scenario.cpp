@@ -54,10 +54,12 @@
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 #include "ui/scenes/performance/performance_state.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <optional>
@@ -221,6 +223,11 @@ enum class Stage : uint8_t {
 	MidiRead,
 	MidiReadWait,
 	MidiReadCheck,
+	MidiLargeSave,
+	MidiLargeSaveWait,
+	MidiLargeLoad,
+	MidiLargeLoadWait,
+	MidiLargeCheck,
 	UnlinkWrite,
 	UnlinkWait,
 	UnlinkCheck,
@@ -294,6 +301,26 @@ uint64_t g_orphanHeldUs = 0;
 bool g_originalSendClock = true;
 /// Whether the MIDI round trip's load began (false: a load or save was still running).
 bool g_midiLoadBegan = false;
+
+/// The mappings file the large round trip writes: more bindings than the channel's copying bound holds as text.
+constexpr const char* kLargeMap = "Large";
+constexpr const char* kLargeMapFile = "SETTINGS/MIDI/Mappings/Large.json";
+constexpr int32_t kLargeBindings = 240;
+
+/// The large map's bindings: a note command each, on every channel and note in turn.
+std::vector<deluge::project::MidiBinding> largeBindings() {
+	std::vector<deluge::project::MidiBinding> bindings;
+	for (int32_t i = 0; i < kLargeBindings; i++) {
+		bindings.push_back(deluge::project::MidiBinding{
+		    .control = deluge::project::MidiControl{.type = deluge::project::MidiControlType::Note,
+		                                            .channel = static_cast<uint8_t>(i / 128),
+		                                            .number = static_cast<uint8_t>(i % 128),
+		                                            .extras = {}},
+		    .target = deluge::project::CommandBindingTarget{.command = deluge::project::GlobalCommand::PLAY},
+		    .extras = {}});
+	}
+	return bindings;
+}
 
 /// 1 present, 0 genuinely absent, -1 could not tell.
 int32_t presence(const char* path) {
@@ -553,6 +580,55 @@ void runTick() {
 		if (!g_midiLoadBegan || sendClock) {
 			g_report.fail("MIDI-ROUNDTRIP DIN's device file did not survive the write/read pair");
 		}
+		g_stage = Stage::MidiLargeSave;
+		break;
+	}
+
+	case Stage::MidiLargeSave: {
+		// A mappings file larger than the channel's copying bound: a map a user learns into, or the converter writes
+		// for an old card, must reach the card and come back whole.
+		deluge::project::MidiSettings& store = deluge::midi::settings::store();
+		store.follow.mappings.insert(store.follow.mappings.begin(), kLargeMap);
+		store.follow_dirty = true;
+		store.library.push_back(deluge::project::MappingsFile{
+		    .name = kLargeMap, .mappings = {.bindings = largeBindings(), .extras = {}}, .state = {}, .dirty = true});
+		deluge::midi::settings::save();
+		g_stage = Stage::MidiLargeSaveWait;
+		break;
+	}
+
+	case Stage::MidiLargeSaveWait:
+		waitIdleThen("MIDI-LARGE the settings seam going idle", Stage::MidiLargeLoad, Stage::Restore);
+		break;
+
+	case Stage::MidiLargeLoad:
+		g_midiLoadBegan = deluge::midi::settings::load(nullptr);
+		g_stage = Stage::MidiLargeLoadWait;
+		break;
+
+	case Stage::MidiLargeLoadWait:
+		waitIdleThen("MIDI-LARGE the settings seam going idle", Stage::MidiLargeCheck, Stage::Restore);
+		break;
+
+	case Stage::MidiLargeCheck: {
+		std::vector<uint8_t> text;
+		const bool onCard = readWholeFile(kLargeMapFile, text);
+		deluge::project::MidiSettings& store = deluge::midi::settings::store();
+		const auto found =
+		    std::ranges::find(store.library, std::string{kLargeMap}, &deluge::project::MappingsFile::name);
+		const size_t loaded = found != store.library.end() ? found->mappings.bindings.size() : 0;
+		const bool whole = found != store.library.end() && found->mappings.bindings == largeBindings();
+		printf("SC-MIDI-LARGE began=%d on_card=%d bytes=%zu bound=%u bindings=%zu whole=%d\n", (int)g_midiLoadBegan,
+		       (int)onCard, text.size(), DELUGE_FILE_BYTES_MAX_BYTES, loaded, (int)whole);
+		if (!onCard || text.size() <= DELUGE_FILE_BYTES_MAX_BYTES) {
+			g_report.fail("MIDI-LARGE the large map is not on the card, or not larger than the channel's bound");
+		}
+		if (!g_midiLoadBegan || !whole) {
+			g_report.fail("MIDI-LARGE the large map did not come back whole");
+		}
+		std::erase(store.follow.mappings, std::string{kLargeMap});
+		store.follow_dirty = true;
+		std::erase_if(store.library, [](const deluge::project::MappingsFile& f) { return f.name == kLargeMap; });
 		g_stage = Stage::UnlinkWrite;
 		break;
 	}

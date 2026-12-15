@@ -20,6 +20,7 @@
 #include "base/notify/notice_queue.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
+#include "libdeluge/file_bytes.h"
 #include "project/midi_settings_codec.h"
 #include "runtime/app_loop.h"
 #include "serialization/parse_json.h"
@@ -55,6 +56,8 @@ using project::MidiSettings;
 constexpr std::string_view kJson = ".json";
 /// The extension a file being swapped in has while it is beside its target.
 constexpr std::string_view kTmp = ".tmp";
+/// What a read asks for first; a larger file is read again into the size the channel reports.
+constexpr uint32_t kFirstReadBytes = 4096;
 
 /// @name One card operation
 /// @{
@@ -80,10 +83,11 @@ struct Op {
 	Kind kind{Kind::Nothing};
 	std::string path;
 	std::string temp;
-	std::string bytes;
+	std::string bytes; ///< a read's or write's document; the channel borrows it while `issued`
 	std::vector<std::string> names;
 	Result result{Result::Pending};
 	bool started{false};
+	bool issued{false}; ///< a read or write the channel accepted and has not answered
 	storage::TempSwap swap;
 	storage::DirectoryOpen open;
 	io::StallBound bound;
@@ -130,10 +134,6 @@ void wake() {
 	runtime::appLoop.request(bytes::serviceJob);
 }
 
-void parse_into(void* ctx, char* data, uint32_t len) {
-	static_cast<Op*>(ctx)->bytes.assign(data, len);
-}
-
 void channel_done(void* ctx, bytes::SettingsOutcome outcome) {
 	Op& op = *static_cast<Op*>(ctx);
 	switch (outcome) {
@@ -152,14 +152,14 @@ void channel_done(void* ctx, bytes::SettingsOutcome outcome) {
 	wake();
 }
 
-/// Hands @p op to the byte channel. Whether the channel took it; a listing and a swap are polled instead.
+/// Hands @p op to the byte channel. Whether the channel took it; a document read or write, a listing and a swap are
+/// polled instead.
 bool submit(Op& op) {
 	switch (op.kind) {
 	case Op::Kind::Read:
-		return bytes::submitRead(op.path.c_str(), nullptr, &parse_into, nullptr, &op, &channel_done);
 	case Op::Kind::Write:
-		return bytes::submitWrite(op.path.c_str(), op.bytes.data(), static_cast<uint32_t>(op.bytes.size()),
-		                          &channel_done, &op);
+		op.bound.reset();
+		return true; // whole documents, of any size: issued and collected by poll_document
 	case Op::Kind::Unlink:
 		return bytes::submitUnlink(op.path.c_str(), &channel_done, &op);
 	case Op::Kind::MkdirAll:
@@ -259,6 +259,99 @@ bool poll_swap(Op& op) {
 	return false;
 }
 
+/// Asks again for a document read or write the channel refused, within the stall bound: only a channel that finished
+/// nothing in that span fails it. Whether it ended.
+bool refused(Op& op) {
+	if (op.bound.tick(deluge_file_bytes_progress())) {
+		op.result = Result::Failed;
+		return true;
+	}
+	runtime::appLoop.requestAt(bytes::serviceJob,
+	                           std::min(op.bound.deadlineUs(), runtime::nowUs() + bytes::kRefusedRecheckUs));
+	return false;
+}
+
+/// Waits on a document read or write the channel accepted. Never given up: the channel borrows the op's bytes and
+/// cannot be cancelled. Its answer wakes the job; the re-check guards against a lost wake.
+bool waiting() {
+	runtime::appLoop.requestAt(bytes::serviceJob, runtime::nowUs() + bytes::kWriteFromRecheckUs);
+	return false;
+}
+
+/// One poll of a whole-document read into the op's bytes, of any size: the channel reads into them rather than
+/// copying through its own bounded buffer, so a large mappings file reads as a small one does. Whether it ended.
+bool poll_read(Op& op) {
+	if (!op.issued) {
+		if (op.bytes.empty()) {
+			op.bytes.resize(kFirstReadBytes);
+		}
+		if (!deluge_file_bytes_request_read_into(op.path.c_str(), op.bytes.data(),
+		                                         static_cast<uint32_t>(op.bytes.size()))) {
+			return refused(op);
+		}
+		op.issued = true;
+		op.bound.reset();
+		return waiting();
+	}
+	uint32_t got = 0;
+	DelugeStatus error = DELUGE_OK;
+	uint32_t needed = 0;
+	switch (deluge_file_bytes_collect_read_into(op.path.c_str(), &got, &error, &needed)) {
+	case DELUGE_CHANNEL_PENDING:
+		return waiting();
+	case DELUGE_CHANNEL_READY:
+		op.issued = false;
+		op.bytes.resize(got);
+		op.result = Result::Ok;
+		return true;
+	case DELUGE_CHANNEL_FAILED:
+		op.issued = false;
+		if (error == DELUGE_ERR_NO_MEMORY && needed > op.bytes.size()) {
+			op.bytes.resize(needed); // larger than asked for: read again into its own size
+			wake();
+			return false;
+		}
+		op.bytes.clear();
+		op.result = error == DELUGE_ERR_NOT_FOUND ? Result::Absent : Result::Failed;
+		return true;
+	default: // never keyed: nothing is coming, so ask again
+		op.issued = false;
+		wake();
+		return false;
+	}
+}
+
+/// One poll of a whole-document write from the op's bytes, of any size. Whether it ended.
+bool poll_write(Op& op) {
+	if (!op.issued) {
+		if (!deluge_file_bytes_request_write_from(op.path.c_str(), op.bytes.data(),
+		                                          static_cast<uint32_t>(op.bytes.size()), true)) {
+			return refused(op);
+		}
+		op.issued = true;
+		op.bound.reset();
+		return waiting();
+	}
+	uint32_t written = 0;
+	DelugeStatus error = DELUGE_OK;
+	switch (deluge_file_bytes_collect_write_from(op.path.c_str(), &written, &error)) {
+	case DELUGE_CHANNEL_PENDING:
+		return waiting();
+	case DELUGE_CHANNEL_READY:
+		op.issued = false;
+		op.result = written == op.bytes.size() ? Result::Ok : Result::Failed;
+		return true;
+	case DELUGE_CHANNEL_FAILED:
+		op.issued = false;
+		op.result = Result::Failed;
+		return true;
+	default: // never keyed: nothing is coming, so ask again
+		op.issued = false;
+		wake();
+		return false;
+	}
+}
+
 [[nodiscard]] bool ends_with_caseless(std::string_view text, std::string_view end) {
 	return text.size() >= end.size()
 	       && std::ranges::equal(text.substr(text.size() - end.size()), end, [](char a, char b) {
@@ -313,6 +406,10 @@ bool advance(Op& op) {
 		return true;
 	}
 	switch (op.kind) {
+	case Op::Kind::Read:
+		return poll_read(op);
+	case Op::Kind::Write:
+		return poll_write(op);
 	case Op::Kind::Swap:
 		return poll_swap(op);
 	case Op::Kind::List:
