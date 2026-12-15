@@ -7,10 +7,12 @@
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
+#include <bit>
 #include <string>
 #include <vector>
 
@@ -101,8 +103,8 @@ describe setting_groups_song("the song settings group", $ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		expect(write_setting(song, address, "scales/disabled/3", Value::makeScalar("1"))).to_be_true();
-		expect(song.scale.disabled_preset_scales.test(3)).to_be_true();
-		expect(song.scale.disabled_preset_scales.count()).to_equal(size_t{1});
+		expect(song.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
+		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.scale.disabled_scales))).to_equal(1);
 	});
 });
 

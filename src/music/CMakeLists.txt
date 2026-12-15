@@ -9,7 +9,7 @@ add_library(deluge_music STATIC
     note_length.cpp
     chords.cpp
     pitch_class_set.cpp
-    preset_scales.cpp
+    scales.cpp
     regroup.cpp
     scale_change.cpp
     scale_changes.cpp

@@ -35,9 +35,9 @@
 #include "modulation/sync.h"
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
@@ -169,11 +169,12 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	deluge::music::Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
+	deluge::music::ScaleChoice cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
-	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
+	/// Changes to requested scale, will return the scale if successful, or nothing if the change
 	/// could not be completed.
-	deluge::music::Scale setScale(deluge::music::Scale newScale, DetachedRowsSink* sink = nullptr);
+	std::optional<deluge::music::ScaleChoice> setScale(deluge::music::ScaleChoice newScale,
+	                                                   DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
 	bool setScaleNotes(deluge::music::PitchClassSet newScale, DetachedRowsSink* sink = nullptr);

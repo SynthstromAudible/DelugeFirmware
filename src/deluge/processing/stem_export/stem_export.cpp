@@ -1274,7 +1274,9 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 	const char* noteName = rootNote.c_str();
 
 	// get song scale
-	const char* scaleName = getScaleName(currentSong->project.scale.key.getCurrentScale());
+	const char* scaleName =
+	    deluge::music::choice_name(deluge::music::built_in_scales(), currentSong->project.scale.key.getCurrentScale())
+	        .data();
 
 	char fileName[kMaxStemFileNameChars + 1];
 	int32_t length;

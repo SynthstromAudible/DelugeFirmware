@@ -5,7 +5,7 @@
 ///        keyboard state, its colours, and the notes incoming MIDI lights.
 
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "music/spelling.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -29,7 +29,7 @@ struct KeyboardClip {
 	bool active_on_instrument = false;
 	bool affect_entire = false;
 	int32_t colour_offset = 0;                          ///< the clip's colour offset (velocity drums' hues)
-	music::Scale scale = music::NO_SCALE;               ///< the song's scale, if it is a preset one
+	std::optional<music::ScaleChoice> scale;            ///< the song's scale, a preset or its user scale
 	music::Spelling spelling = music::Spelling::Sharps; ///< how note names are spelled in the song's key
 	bool on_automation = false; ///< the clip's own view is its automation view (where KEYBOARD goes back to)
 	bool operator==(const KeyboardClip&) const = default;

@@ -45,9 +45,10 @@ constexpr std::array<int32_t, kWidth - 1> kRowSteps{0,
                                                     0};
 
 /// @brief The scales the chord keyboard plays: the modes of the major scale (its chords are the major scale's).
-constexpr std::array<music::Scale, 7> kChordScales{music::MAJOR_SCALE,    music::MINOR_SCALE,  music::DORIAN_SCALE,
-                                                   music::PHRYGIAN_SCALE, music::LYDIAN_SCALE, music::MIXOLYDIAN_SCALE,
-                                                   music::LOCRIAN_SCALE};
+constexpr std::array<music::ScaleId, 7> kChordScales{
+    music::built_in_scale("major"),    music::built_in_scale("minor"),  music::built_in_scale("dorian"),
+    music::built_in_scale("phrygian"), music::built_in_scale("lydian"), music::built_in_scale("mixolydian"),
+    music::built_in_scale("locrian")};
 
 /// @brief The quality of the chord built on the scale degree @p steps semitones above the root.
 ChordQuality quality_on(music::PitchClassSet scale, int32_t steps) {
@@ -92,8 +93,9 @@ void chord_popup(int32_t root, std::string_view chord, std::string_view voicing,
 
 // --- chord keyboard ---
 
-bool ChordKeyboardLayout::supports_scale(music::Scale scale) const {
-	return std::ranges::find(kChordScales, scale) != kChordScales.end();
+bool ChordKeyboardLayout::supports_scale(music::ScaleChoice scale) const {
+	const auto* preset = std::get_if<music::ScaleId>(&scale);
+	return preset != nullptr && std::ranges::find(kChordScales, *preset) != kChordScales.end();
 }
 
 int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const {
@@ -206,11 +208,11 @@ void ChordKeyboardLayout::offset_pads(int32_t offset, bool shift) {
 }
 
 void ChordKeyboardLayout::precalculate() {
-	const music::Scale scale = ctx_->clip.scale;
-	if (!supports_scale(scale)) {
+	const std::optional<music::ScaleChoice> scale = ctx_->clip.scale;
+	if (!scale || !supports_scale(*scale)) {
 		// Only the major scale's modes have its chords: back to the last one played in, or major.
 		if (ctx_->edits != nullptr) {
-			(void)ctx_->edits->set_scale(last_scale_ == music::NO_SCALE ? music::MAJOR_SCALE : last_scale_);
+			(void)ctx_->edits->set_scale(last_scale_.value_or(music::built_in_scale("major")));
 		}
 		popup("Chord mode only supports modes of major and minor scales");
 		return;

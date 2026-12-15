@@ -8,13 +8,15 @@
 #include "ui/scenes/services/macro_cell.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <ranges>
+#include <variant>
 
 namespace deluge::ui::scenes::keyboard {
 
 // --- Scale mode ----------------------------------------------------------------------------------
 
-bool ScaleModeColumn::set_scale(music::Scale scale, ColumnContext& c) {
+bool ScaleModeColumn::set_scale(music::ScaleChoice scale, ColumnContext& c) {
 	if (c.edits == nullptr || !c.edits->set_scale(scale)) {
 		return false;
 	}
@@ -24,10 +26,10 @@ bool ScaleModeColumn::set_scale(music::Scale scale, ColumnContext& c) {
 
 void ScaleModeColumn::restore(ColumnContext& c) {
 	project::ScaleModeColumnState& s = c.state.scale_mode;
-	if (!set_scale(s.previous_scale, c)) {
+	if (!s.previous_scale || !set_scale(*s.previous_scale, c)) {
 		return;
 	}
-	if (const auto found = std::ranges::find(s.scales, s.previous_scale); found != s.scales.end()) {
+	if (auto* const found = std::ranges::find(s.scales, *s.previous_scale); found != s.scales.end()) {
 		s.current_pad = static_cast<int32_t>(found - s.scales.begin());
 	}
 }
@@ -36,7 +38,8 @@ void ScaleModeColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 	const project::ScaleModeColumnState& s = c.state.scale_mode;
 	for (int32_t y = 0; y < kHeight; ++y) {
 		const bool selected = s.scales[y] == c.scale;
-		const bool supported = s.scales[y] < music::NUM_PRESET_SCALES && c.layout.supports_scale(s.scales[y]);
+		const bool supported =
+		    std::holds_alternative<music::ScaleId>(s.scales[y]) && c.layout.supports_scale(s.scales[y]);
 		const uint8_t base = selected ? 0xff : (supported ? 0x7f : 0);
 		image[y][x] = RGB{base, base, selected ? uint8_t{0xf0} : uint8_t{0}};
 	}
@@ -44,12 +47,14 @@ void ScaleModeColumn::render(PadImage& image, int32_t x, ColumnContext& c) {
 
 bool ScaleModeColumn::vertical(int32_t y, int32_t offset, ColumnContext& c) {
 	project::ScaleModeColumnState& s = c.state.scale_mode;
-	music::Scale next = s.scales[y];
+	const music::ScaleRegistry& registry = music::built_in_scales();
+	const music::Direction direction = offset < 0 ? music::Direction::Down : music::Direction::Up;
+	music::ScaleChoice next = s.scales[y];
 	// The next scale the song offers that no pad shows yet; with none, the pad keeps its own.
-	for (int32_t tries = 0; tries < music::NUM_ALL_SCALES; ++tries) {
-		next = static_cast<music::Scale>(
-		    ((static_cast<int32_t>(next) + offset) % music::NUM_ALL_SCALES + music::NUM_ALL_SCALES)
-		    % music::NUM_ALL_SCALES);
+	for (std::size_t tries = 0; tries < registry.size() + 1; ++tries) {
+		for (int32_t step = 0; step < std::abs(offset); ++step) {
+			next = music::step_choice(registry, next, direction);
+		}
 		if ((c.port == nullptr || c.port->scale_offered(next)) && std::ranges::find(s.scales, next) == s.scales.end()) {
 			s.scales[y] = next;
 			break;
@@ -59,14 +64,14 @@ bool ScaleModeColumn::vertical(int32_t y, int32_t offset, ColumnContext& c) {
 }
 
 void ScaleModeColumn::leave(ColumnContext& c) {
-	if (c.state.scale_mode.previous_scale != music::NO_SCALE) {
+	if (c.state.scale_mode.previous_scale.has_value()) {
 		restore(c);
 	}
 }
 
 void ScaleModeColumn::pad(const PressedPad& pad, ColumnContext& c) {
 	project::ScaleModeColumnState& s = c.state.scale_mode;
-	const music::Scale scale = s.scales[pad.y];
+	const music::ScaleChoice scale = s.scales[pad.y];
 	if (pad.active) {
 		if (!c.layout.supports_scale(scale)) {
 			return;

@@ -1,7 +1,8 @@
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "support/scale_presets.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -56,7 +57,7 @@ describe device_settings("the DEVICE setting group", ${
 	});
 
 	it("holds a disabled-by-default row per preset scale, and the rows the scenes name", _ {
-		for (int32_t scale = 0; scale < deluge::music::NUM_PRESET_SCALES; ++scale) {
+		for (int32_t scale = 0; scale < deluge::test::preset_count(); ++scale) {
 			const std::string path = std::string{device_path::kDisabledScalePrefix} + std::to_string(scale);
 			const SettingInfo* row = deluge::plugin::find_setting(device_table(), path);
 			expect(row).not_().to_be_null(path);
@@ -176,7 +177,7 @@ describe device_settings("the DEVICE setting group", ${
 	});
 
 	it("names no disabled-by-default row past the preset scales", _ {
-		expect(device_path::disabled_scale(static_cast<size_t>(deluge::music::NUM_PRESET_SCALES)).has_value())
+		expect(device_path::disabled_scale(static_cast<size_t>(deluge::test::preset_count())).has_value())
 			.to_be_false();
 	});
 

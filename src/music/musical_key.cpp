@@ -136,8 +136,11 @@ bool MusicalKey::mayMoveModeNote(int16_t yVisualWithinOctave, int8_t newOffset) 
 	}
 }
 
-Scale MusicalKey::getCurrentScale() const {
-	return getScale(modeNotes);
+ScaleChoice MusicalKey::getCurrentScale() const {
+	if (const std::optional<ScaleId> preset = built_in_scales().match(modeNotes)) {
+		return *preset;
+	}
+	return UserScale{};
 }
 
 } // namespace deluge::music

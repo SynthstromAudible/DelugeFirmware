@@ -2,11 +2,12 @@
 #include "music/anchor_marker.h"
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_changes.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
 #include "music/spelling.h"
+#include "support/scale_presets.h"
 
 #include "mock_panic.h"
 
@@ -236,10 +237,11 @@ describe accidentals("accidentals across scale changes", ${
 				SimSong song(kMajor, root);
 				song.add(pitches, root);
 				const auto original = song.sorted();
-				for (int s = 0; s < NUM_PRESET_SCALES; s++) {
-					expect(song.set_scale(presetScaleNotes[s])).to_equal(true); // never refused
+				for (const ScaleId s : built_in_scales().ids()) {
+					const PitchClassSet steps = built_in_scales().get(s).steps;
+					expect(song.set_scale(steps)).to_equal(true); // never refused
 					applied++;
-					expect(song.key.modeNotes == presetScaleNotes[s]).to_equal(true);
+					expect(song.key.modeNotes).to_equal(steps);
 					expect(song.notes.size()).to_equal(original.size());
 				}
 				expect(song.set_scale(kMajor)).to_equal(true);
@@ -248,8 +250,9 @@ describe accidentals("accidentals across scale changes", ${
 				round_tripped++;
 			}
 		}
-		expect(applied).to_equal(4 * 3 * NUM_PRESET_SCALES);
-		expect(round_tripped).to_equal(applied / NUM_PRESET_SCALES);
+		const auto presets = static_cast<int>(built_in_scales().size());
+		expect(applied).to_equal(4 * 3 * presets);
+		expect(round_tripped).to_equal(applied / presets);
 	});
 
 	it("chooses markers against the final key in an in-key transpose", _ {
@@ -279,10 +282,10 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("goes to each preset scale from major and back", _ {
-		for (int s = 0; s < NUM_PRESET_SCALES; s++) {
+		for (const ScaleId s : built_in_scales().ids()) {
 			SimSong song(kMajor, 0, {60, 62, 63, 64, 70});
 			const auto original = song.sorted();
-			expect(song.set_scale(presetScaleNotes[s])).to_equal(true);
+			expect(song.set_scale(built_in_scales().get(s).steps)).to_equal(true);
 			expect(song.set_scale(kMajor)).to_equal(true);
 			expect(mismatch(original, song.effective())).to_equal(std::string{});
 		}
@@ -394,8 +397,8 @@ describe accidentals("accidentals across scale changes", ${
 			song.add(kAllDegrees, root);
 			song.add({61, 70}, root);
 			const auto original = song.sorted();
-			expect(song.set_scale(presetScaleNotes[HIRAJOSHI_SCALE])).to_equal(true);
-			expect(song.set_scale(presetScaleNotes[BLUES_SCALE])).to_equal(true);
+			expect(song.set_scale(deluge::test::preset_steps("hirajoshi"))).to_equal(true);
+			expect(song.set_scale(deluge::test::preset_steps("blues"))).to_equal(true);
 			expect(song.set_scale(kMajor)).to_equal(true);
 			expect(mismatch(original, song.sorted())).to_equal(std::string{});
 			expect(song.pitch_preserving).to_equal(0);
@@ -407,8 +410,8 @@ describe accidentals("accidentals across scale changes", ${
 			SimSong song(kMajor, root);
 			song.add(kAllDegrees, root);
 			const auto original = song.sorted();
-			for (const PitchClassSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
-			                            presetScaleNotes[WHOLE_TONE_SCALE], kPentMinor, kMajor}) {
+			for (const PitchClassSet scale : {kPentMinor, deluge::test::preset_steps("hirajoshi"), deluge::test::preset_steps("blues"),
+			                            deluge::test::preset_steps("wholeTone"), kPentMinor, kMajor}) {
 				expect(song.set_scale(scale)).to_equal(true);
 				expect(song.notes.size()).to_equal(kAllDegrees.size());
 			}
@@ -419,8 +422,8 @@ describe accidentals("accidentals across scale changes", ${
 	it("restores pitches through several small scales from C", _ {
 		SimSong song(kMajor, 0, kAllDegrees);
 		const auto original = song.sorted();
-		for (const PitchClassSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
-		                            presetScaleNotes[WHOLE_TONE_SCALE], kPentMinor, kMajor}) {
+		for (const PitchClassSet scale : {kPentMinor, deluge::test::preset_steps("hirajoshi"), deluge::test::preset_steps("blues"),
+		                            deluge::test::preset_steps("wholeTone"), kPentMinor, kMajor}) {
 			expect(song.set_scale(scale)).to_equal(true);
 		}
 		expect(mismatch(original, song.sorted())).to_equal(std::string{});
@@ -436,7 +439,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("maps blues onto major by degree, b5 hanging off the 5th", _ {
-		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = deluge::test::preset_steps("blues");
 		SimSong song(blues, 0, {60, 63, 65, 66, 67, 70});
 		expect(song.set_scale(kMajor)).to_equal(true);
 		expect(pitch_mismatch({60, 64, 65, 66, 67, 71}, song.pitches())).to_equal(std::string{});
@@ -446,7 +449,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("round-trips major through blues, with and without accidentals", _ {
-		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = deluge::test::preset_steps("blues");
 		for (int16_t root : {0, 5, 66}) {
 			for (bool with_accidentals : {false, true}) {
 				SimSong song(kMajor, root);
@@ -465,7 +468,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("round-trips a full blues state through major", _ {
-		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = deluge::test::preset_steps("blues");
 		for (int16_t root : {0, 5, 66}) {
 			SimSong song(blues, root);
 			song.add({60, 63, 65, 66, 67, 70}, root);

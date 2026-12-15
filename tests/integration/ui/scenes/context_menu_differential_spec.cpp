@@ -10,6 +10,7 @@
 /// hands them (`ShellHostUI`'s `GridPadClaim::AuditionOnly` and `forwardRootScroll`), since a bare shell has no song
 /// view beneath; `context_menu_bridge_spec.cpp` runs the guest's own.
 
+#include "music/scales.h"
 #include "support/context_menu_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -101,7 +102,12 @@ public:
 	void exit_midi_learn() override { log_call("exit_midi_learn()"); }
 	void enter_macros_config() override { log_call("enter_macros()"); }
 	void exit_macros_config() override { log_call("exit_macros()"); }
-	void select_scale(uint8_t scale) override { log_call(std::format("select_scale({})", scale)); }
+	void select_scale(deluge::music::ScaleChoice scale) override {
+		// Logged as legacy's index: a preset's place in menu order, the user scale's after them.
+		const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
+		const auto* preset = std::get_if<deluge::music::ScaleId>(&scale);
+		log_call(std::format("select_scale({})", preset != nullptr ? scales.index_of(*preset) : scales.size()));
+	}
 	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override {
 		return g_macro_kind != nullptr ? std::optional<std::string_view>{g_macro_kind} : std::nullopt;
 	}

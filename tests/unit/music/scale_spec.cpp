@@ -1,7 +1,8 @@
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
+#include "support/scale_presets.h"
 
 #include "support/printers/pitch_class_set_printer.h"
 
@@ -21,7 +22,7 @@ describe scale("PitchClassSet, the preset scales, MusicalKey and ScaleMapper", $
 	});
 
 	it("names the major preset as the scale of the major note set", _ {
-		expect(getScale(PitchClassSet{0, 2, 4, 5, 7, 9, 11})).to_equal(MAJOR_SCALE);
+		expect(built_in_scales().match(PitchClassSet{0, 2, 4, 5, 7, 9, 11})).to_equal(std::optional{deluge::test::preset("major")});
 	});
 
 	it("places a note by its interval above the key's root", _ {

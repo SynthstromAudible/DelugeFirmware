@@ -6,7 +6,7 @@
 
 #include "gui/l10n/strings.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/keyboard_state.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -77,7 +77,7 @@ public:
 	[[nodiscard]] virtual bool supports_instrument() const { return false; }
 	[[nodiscard]] virtual bool supports_kit() const { return false; }
 	[[nodiscard]] virtual RequiredScaleMode required_scale_mode() const { return RequiredScaleMode::Undefined; }
-	[[nodiscard]] virtual bool supports_scale(music::Scale scale) const {
+	[[nodiscard]] virtual bool supports_scale(music::ScaleChoice scale) const {
 		(void)scale;
 		return true;
 	}

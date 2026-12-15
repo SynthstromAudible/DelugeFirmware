@@ -63,8 +63,8 @@
 #include "music/accidentals.h"
 #include "music/pitch.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_change.h"
+#include "music/scales.h"
 #include "music/spelling.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -149,7 +149,8 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 
 	affectEntire = true;
 
-	inScaleMode = deluge::music::flashStorageCodeToScale(FlashStorage::defaultScale) != deluge::music::NO_SCALE;
+	inScaleMode = !std::holds_alternative<deluge::music::NoScale>(
+	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale));
 	onKeyboardScreen = false;
 
 	if (initViewFromSong) {

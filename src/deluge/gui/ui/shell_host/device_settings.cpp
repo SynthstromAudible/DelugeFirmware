@@ -16,7 +16,7 @@
 #include "io/usb/usb_audio.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
@@ -229,27 +229,48 @@ int32_t& end_value(const EndHome& home) {
 /// @brief The `defaults/scale` row's choice for the flash setting's scale code: the scale's index with the user scale's
 ///        slot removed, as `defaults::DefaultScale::readCurrentValue`
 ///        (`origin/main:src/deluge/gui/menu_item/defaults/scale.h`) reads it.
+///        The menu lists the presets, then random, then none; the user scale shows as the last preset's slot.
 int64_t scale_choice(uint8_t code) {
-	const music::Scale scale = music::flashStorageCodeToScale(code);
-	return scale >= music::USER_SCALE ? int64_t{scale} - 1 : int64_t{scale};
+	const music::ScaleRegistry& scales = music::built_in_scales();
+	const auto presets = static_cast<int64_t>(scales.size());
+	const music::DefaultScale scale = music::default_scale_from_flash_code(code);
+	if (const auto* preset = std::get_if<music::ScaleId>(&scale)) {
+		return static_cast<int64_t>(scales.index_of(*preset));
+	}
+	if (std::holds_alternative<music::UserScale>(scale)) {
+		return presets - 1;
+	}
+	if (std::holds_alternative<music::RandomScale>(scale)) {
+		return presets;
+	}
+	return presets + 1;
 }
 
 /// @brief The flash setting's scale code for the `defaults/scale` row's choice @p index, as `writeCurrentValue` there
 ///        writes it.
 uint8_t scale_code(int32_t index) {
-	return music::scaleToFlashStorageCode(static_cast<music::Scale>(index >= music::USER_SCALE ? index + 1 : index));
+	const music::ScaleRegistry& scales = music::built_in_scales();
+	if (index < 0) {
+		return music::flash_code_of(music::NoScale{});
+	}
+	if (const std::optional<music::ScaleId> preset = scales.at(static_cast<std::size_t>(index))) {
+		return music::flash_code_of(*preset);
+	}
+	return music::flash_code_of(static_cast<std::size_t>(index) == scales.size()
+	                                ? music::DefaultScale{music::RandomScale{}}
+	                                : music::DefaultScale{music::NoScale{}});
 }
 
 /// @brief The preset scale a `defaults/scales/disabled/<i>` path names, or nullopt.
-std::optional<size_t> disabled_scale_of(std::string_view path) {
+std::optional<music::ScaleId> disabled_scale_of(std::string_view path) {
 	if (!path.starts_with(device_path::kDisabledScalePrefix)) {
 		return std::nullopt;
 	}
 	const std::optional<int64_t> index = plugin::whole_number(path.substr(device_path::kDisabledScalePrefix.size()));
-	if (!index || *index < 0 || *index >= music::NUM_PRESET_SCALES) {
+	if (!index || *index < 0) {
 		return std::nullopt;
 	}
-	return static_cast<size_t>(*index);
+	return music::built_in_scales().at(static_cast<size_t>(*index));
 }
 
 /// @brief The output a per-output row at @p path is of: the index in @p pattern's `*`, below @p count.
@@ -375,8 +396,8 @@ std::optional<Value> load_defaults(const SettingInfo& row) {
 	if (path == device_path::kPatchCablePolarity) {
 		return choice(row, std::to_underlying(FlashStorage::defaultPatchCablePolarity));
 	}
-	if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		return flag(FlashStorage::defaultDisabledPresetScales[*scale]);
+	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		return flag(FlashStorage::defaultDisabledScales.contains(*scale));
 	}
 	return std::nullopt;
 }
@@ -446,8 +467,13 @@ std::optional<DeviceWrite> store_defaults(std::string_view path, int32_t stored)
 		FlashStorage::defaultPatchCablePolarity = static_cast<instruments::classic::Polarity>(stored);
 		return DeviceWrite::STORED;
 	}
-	if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		FlashStorage::defaultDisabledPresetScales[*scale] = stored != 0;
+	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		if (stored != 0) {
+			FlashStorage::defaultDisabledScales.add(*scale);
+		}
+		else {
+			FlashStorage::defaultDisabledScales.remove(*scale);
+		}
 		return DeviceWrite::STORED;
 	}
 	return std::nullopt;

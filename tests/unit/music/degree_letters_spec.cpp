@@ -1,6 +1,7 @@
 #include "music/degree_letters.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
+#include "support/scale_presets.h"
 
 #include "mock_panic.h"
 
@@ -15,9 +16,7 @@ using deluge::music::DegreeLetters;
 using deluge::music::letter_notes;
 using deluge::music::LetterNotes;
 using deluge::music::major_note;
-using deluge::music::NUM_PRESET_SCALES;
 using deluge::music::PitchClassSet;
-using deluge::music::presetScaleNotes;
 using deluge::music::spell_letter;
 using deluge::music::Spelling;
 
@@ -89,8 +88,8 @@ describe degree_letters("degree letters", ${
 	});
 
 	it("letters every preset sanely, and a seven-note scale by index", _ {
-		for (int s = 0; s < NUM_PRESET_SCALES; s++) {
-			PitchClassSet scale = presetScaleNotes[s];
+		for (const deluge::music::ScaleId s : deluge::music::built_in_scales().ids()) {
+			PitchClassSet scale = deluge::music::built_in_scales().get(s).steps;
 			const std::optional<DegreeLetters> l = deluge::music::degree_letters(scale);
 			expect(l.has_value()).to_equal(true);
 			expect(insane(scale, *l)).to_equal(std::string{});

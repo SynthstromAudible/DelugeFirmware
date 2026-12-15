@@ -19,10 +19,9 @@
 
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
 #include "serialization/schema/extras.h"
-#include <bitset>
 
 namespace deluge::project {
 
@@ -31,7 +30,7 @@ namespace deluge::project {
 /// A component of deluge::project::Song.
 struct ScaleSettings {
 	deluge::music::MusicalKey key;
-	std::bitset<deluge::music::NUM_PRESET_SCALES> disabled_preset_scales;
+	deluge::music::ScaleSet disabled_scales; ///< the presets the song does not offer
 	/// The song's user scale (empty when none is defined). Serialized as the "userScale" tag.
 	deluge::music::PitchClassSet user_scale_notes;
 	/// Computes per-note remappings when the scale changes; effectively private state of that path.
@@ -44,7 +43,7 @@ struct ScaleSettings {
 
 	/// @brief Equal when the persistent fields are; the mapper's transition state is runtime.
 	bool operator==(const ScaleSettings& other) const {
-		return key == other.key && disabled_preset_scales == other.disabled_preset_scales
+		return key == other.key && disabled_scales == other.disabled_scales
 		       && user_scale_notes == other.user_scale_notes && extras == other.extras;
 	}
 };

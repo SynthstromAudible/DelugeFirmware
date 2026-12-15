@@ -5,6 +5,7 @@
 #include "support/printers/groove_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 
 #include <cppspec.hpp>
 
@@ -98,7 +99,7 @@ describe song_codec("the song-level records", ${
 		s.key.rootNote = 9;
 		s.key.modeNotes = deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10};
 		s.user_scale_notes = deluge::music::PitchClassSet{0, 4, 7};
-		s.disabled_preset_scales.set(2);
+		s.disabled_scales.add(deluge::test::preset_at(2));
 		ScaleSettings back;
 		expect(decode(as_song(encode(s)), back)).to_have_value();
 		expect(back).to_equal(s);

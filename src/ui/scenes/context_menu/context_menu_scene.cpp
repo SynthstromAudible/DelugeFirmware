@@ -21,7 +21,7 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/context_menu/present_window.h"
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -80,7 +80,7 @@ namespace {
 /// "are you sure" confirmation is one option you either press select on or back out of.
 constexpr std::array kConfirmOptions{String::STRING_FOR_OK};
 constexpr std::array kLoadPresetOptions{String::STRING_FOR_CLONE};
-/// The preset scales in music::Scale order, then the user scale: option i is Scale i.
+/// The built-in presets in menu order, then the user scale: option i is the preset at place i, the last the user scale.
 constexpr std::array kSelectScaleOptions{String::STRING_FOR_SCALE_MAJOR,
                                          String::STRING_FOR_SCALE_MINOR,
                                          String::STRING_FOR_SCALE_DORIAN,
@@ -98,7 +98,7 @@ constexpr std::array kSelectScaleOptions{String::STRING_FOR_SCALE_MAJOR,
                                          String::STRING_FOR_SCALE_PENTATONIC_MINOR,
                                          String::STRING_FOR_SCALE_HIRAJOSHI,
                                          String::STRING_FOR_USER_SCALE};
-static_assert(kSelectScaleOptions.size() == deluge::music::NUM_PRESET_SCALES + 1);
+static_assert(kSelectScaleOptions.size() == deluge::music::built_in_scales().size() + 1);
 /// The save options, in `save::SaveOption`'s order.
 constexpr std::array kSaveOptions{String::STRING_FOR_COLLECT_MEDIA, String::STRING_FOR_CREATE_FOLDER,
                                   String::STRING_FOR_DELETE};
@@ -465,6 +465,23 @@ AfterAccept accept_load_preset(const menu::MenuContext& /*ctx*/, uint8_t /*optio
 	return AfterAccept::StayOpen;
 }
 
+/// @brief The select-scale option that lists @p choice: a preset's place in menu order, the user scale's after them.
+uint8_t scale_option_of(deluge::music::ScaleChoice choice) {
+	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
+	if (const auto* preset = std::get_if<deluge::music::ScaleId>(&choice)) {
+		return static_cast<uint8_t>(deluge::music::ScaleRegistry::index_of(*preset));
+	}
+	return static_cast<uint8_t>(scales.size());
+}
+
+/// @brief The scale select-scale option @p option lists: the inverse of scale_option_of().
+deluge::music::ScaleChoice scale_choice_of(uint8_t option) {
+	if (const std::optional<deluge::music::ScaleId> preset = deluge::music::built_in_scales().at(option)) {
+		return *preset;
+	}
+	return deluge::music::UserScale{};
+}
+
 /// `SelectScale::setupAndCheckAvailability`: the song's active presets and its user scale if it has one, the current
 /// scale always (so that it can be seen and kept).
 std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uint8_t> out) {
@@ -472,17 +489,17 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 		return 0;
 	}
 	const auto& scale = ctx.model->scale;
-	const deluge::music::Scale current = scale.key.getCurrentScale();
+	const uint8_t current = scale_option_of(scale.key.getCurrentScale());
 	std::size_t count = 0;
 	const auto offer = [&](uint8_t option, bool active) {
 		if ((active || option == current) && count < out.size()) {
 			out[count++] = option;
 		}
 	};
-	for (uint8_t preset = 0; preset < deluge::music::NUM_PRESET_SCALES; preset++) {
-		offer(preset, !scale.disabled_preset_scales[preset]);
+	for (const deluge::music::ScaleId preset : deluge::music::built_in_scales().ids()) {
+		offer(scale_option_of(preset), !scale.disabled_scales.contains(preset));
 	}
-	offer(deluge::music::USER_SCALE, !scale.user_scale_notes.empty());
+	offer(scale_option_of(deluge::music::UserScale{}), !scale.user_scale_notes.empty());
 	return count;
 }
 
@@ -490,7 +507,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 uint8_t select_scale_initial(const menu::MenuContext& ctx) {
 	std::array<uint8_t, kMaxOptions> listed{};
 	const std::size_t count = select_scale_options_now(ctx, listed);
-	const int current = ctx.model != nullptr ? static_cast<int>(ctx.model->scale.key.getCurrentScale()) : 0;
+	const int current = ctx.model != nullptr ? scale_option_of(ctx.model->scale.key.getCurrentScale()) : 0;
 	for (std::size_t i = 0; i < count; i++) {
 		if (listed[i] == current) {
 			return static_cast<uint8_t>(i);
@@ -502,7 +519,7 @@ uint8_t select_scale_initial(const menu::MenuContext& ctx) {
 /// `SelectScale::acceptCurrentOption`: change to the scale, then close.
 AfterAccept accept_select_scale(const menu::MenuContext& ctx, uint8_t option) {
 	if (ctx.ports.song_actions != nullptr) {
-		ctx.ports.song_actions->select_scale(option);
+		ctx.ports.song_actions->select_scale(scale_choice_of(option));
 	}
 	return AfterAccept::Close;
 }

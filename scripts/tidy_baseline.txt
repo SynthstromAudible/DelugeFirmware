@@ -115,14 +115,6 @@ src/music/musical_key.h	readability-identifier-naming	24
 src/music/note_length.h	house-enumerator-case	1
 src/music/note_length.h	readability-identifier-naming	1
 src/music/note_names.h	house-enumerator-case	3
-src/music/preset_scales.cpp	cppcoreguidelines-avoid-non-const-global-variables	1
-src/music/preset_scales.cpp	cppcoreguidelines-macro-usage	7
-src/music/preset_scales.cpp	modernize-avoid-c-arrays	1
-src/music/preset_scales.h	cppcoreguidelines-avoid-non-const-global-variables	1
-src/music/preset_scales.h	cppcoreguidelines-macro-usage	5
-src/music/preset_scales.h	cppcoreguidelines-use-enum-class	1
-src/music/preset_scales.h	modernize-avoid-c-arrays	1
-src/music/preset_scales.h	readability-identifier-naming	31
 src/music/regroup.h	readability-identifier-naming	1
 src/music/scale_change.cpp	readability-identifier-naming	1
 src/music/scale_change.h	modernize-avoid-c-arrays	1

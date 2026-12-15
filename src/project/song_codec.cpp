@@ -94,7 +94,7 @@ Value encode(const ScaleSettings& scale) {
 	auto scales = Value::makeMap();
 	scales.set("userScale", Value::makeNumber(scale.user_scale_notes.bits()));
 	scales.set("disabledPresetScales",
-	           Value::makeNumber(static_cast<int64_t>(scale.disabled_preset_scales.to_ulong())));
+	           Value::makeNumber(static_cast<int64_t>(music::built_in_scales().bits_of(scale.disabled_scales))));
 	map.set("scales", std::move(scales));
 	return map;
 }
@@ -117,8 +117,7 @@ std::expected<void, LoadError> decode(const Value& song, ScaleSettings& scale) {
 			scale.user_scale_notes = music::PitchClassSet::from_bits(static_cast<uint16_t>(*bits));
 		}
 		if (auto bits = int_of(scales->find("disabledPresetScales"))) {
-			scale.disabled_preset_scales =
-			    std::bitset<music::NUM_PRESET_SCALES>(static_cast<unsigned long long>(*bits));
+			scale.disabled_scales = music::built_in_scales().set_from_bits(static_cast<uint64_t>(*bits));
 		}
 	}
 	return {};

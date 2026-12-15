@@ -10,6 +10,7 @@
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
+#include "support/scale_presets.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -194,9 +195,7 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 		cn::prepare_scale_synth();
 		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		// The minor pentatonic hides two pitches between its first and second degrees.
-		expect(currentSong->setScale(deluge::music::Scale::PENTATONIC_MINOR_SCALE))
-		    .not_()
-		    .to_equal(deluge::music::Scale::NO_SCALE);
+		expect(currentSong->setScale(deluge::test::preset("pentatonicMinor")).has_value()).to_equal(true);
 		const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		int32_t y = -1;
 		std::optional<deluge::music::PitchRange> hidden;

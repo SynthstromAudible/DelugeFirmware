@@ -91,8 +91,7 @@ public:
 	void enter_macros_config() override { sessionEnterMacrosConfigMode(); }
 	void exit_macros_config() override { sessionExitMacrosConfigMode(); }
 
-	void select_scale(uint8_t scale) override {
-		const auto chosen = static_cast<deluge::music::Scale>(scale);
+	void select_scale(deluge::music::ScaleChoice chosen) override {
 		if (currentSong == nullptr || chosen == currentSong->project.scale.key.getCurrentScale()) {
 			return;
 		}

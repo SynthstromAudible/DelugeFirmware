@@ -45,8 +45,8 @@
 #include "modulation/params/param_set.h"
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_changes.h"
+#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 

@@ -5,6 +5,7 @@
 
 #include "music/pitch_class_set.h"
 #include "project/song.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -28,7 +29,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "midi/device_id.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/instrument_slot.h"
@@ -451,11 +452,11 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		const MenuContext ctx = r.open_settings(nodes::default_scales);
 		std::vector<std::string> want;
-		for (size_t i = 0; i < deluge::music::NUM_SCALELIKE; ++i) {
-			if (i != deluge::music::USER_SCALE) {
-				want.emplace_back(deluge::music::scalelikeNames[i]);
-			}
+		for (size_t i = 0; i < deluge::test::preset_count(); ++i) {
+			want.emplace_back(std::string{deluge::test::preset_name(i)});
 		}
+		want.emplace_back("RANDOM");
+		want.emplace_back("NONE");
 		expect(names_of(nodes::default_scale, ctx)).to_equal(want);
 		expect(menu::bindings::read(nodes::default_scale, ctx)).to_equal(0);
 		menu::bindings::write(nodes::default_scale, ctx, 16);

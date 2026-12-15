@@ -1,7 +1,7 @@
 #include "music/accidental_display.h"
 #include "music/musical_key.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "music/spelling.h"
 
 #include "mock_panic.h"

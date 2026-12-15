@@ -8,10 +8,11 @@
 /// plays from it; the clip's file form reads and writes it.
 
 #include "music/pitch.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace deluge::project {
 
@@ -100,10 +101,11 @@ struct SongChordMemColumnState {
 };
 struct ScaleModeColumnState {
 	int32_t current_pad = -1;
-	music::Scale previous_scale = music::NO_SCALE;
-	std::array<music::Scale, 8> scales{music::MAJOR_SCALE,    music::MINOR_SCALE,        music::DORIAN_SCALE,
-	                                   music::PHRYGIAN_SCALE, music::LYDIAN_SCALE,       music::MIXOLYDIAN_SCALE,
-	                                   music::LOCRIAN_SCALE,  music::MELODIC_MINOR_SCALE};
+	std::optional<music::ScaleChoice> previous_scale;
+	std::array<music::ScaleChoice, 8> scales{music::built_in_scale("major"),   music::built_in_scale("minor"),
+	                                         music::built_in_scale("dorian"),  music::built_in_scale("phrygian"),
+	                                         music::built_in_scale("lydian"),  music::built_in_scale("mixolydian"),
+	                                         music::built_in_scale("locrian"), music::built_in_scale("melodicMinor")};
 	bool operator==(const ScaleModeColumnState&) const = default;
 };
 

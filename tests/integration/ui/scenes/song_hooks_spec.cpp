@@ -4,6 +4,7 @@
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -82,7 +83,7 @@ describe song_hooks("the song's hook-built items, by address", ${
 		nodes::kSongActiveScalesItem.set_disabled(recorded, 2, true);
 		expect(one_song_request(recording, "scales/disabled/2", 1)).to_be_true();
 		nodes::kSongActiveScalesItem.set_disabled(ctx, 2, true);
-		expect(static_cast<bool>(f.song->project.scale.disabled_preset_scales[2])).to_be_true();
+		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(2))).to_be_true();
 		expect(nodes::kSongActiveScalesItem.is_disabled(ctx, 2)).to_be_true();
 	});
 });

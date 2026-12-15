@@ -5,6 +5,7 @@
 #include "support/printers/groove_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
@@ -52,7 +53,7 @@ describe song_settings_schema("the song's settings", ${
 		scale.key.rootNote = 5;
 		scale.key.modeNotes = deluge::music::PitchClassSet::from_bits(0b101010110101);
 		scale.user_scale_notes = deluge::music::PitchClassSet::from_bits(0b000010010001);
-		scale.disabled_preset_scales.set(3);
+		scale.disabled_scales.add(deluge::test::preset_at(3));
 		const auto written = sch::encode(kScaleSchema, scale);
 		expect(written.find("modeNotes")->str()).to_equal(std::to_string(0b101010110101));
 		expect(through_json(kScaleSchema, scale)).to_equal(scale);

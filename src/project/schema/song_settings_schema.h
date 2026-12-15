@@ -4,6 +4,7 @@
 /// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a note set and a bitset.
 
 #include "music/pitch_class_set.h"
+#include "music/scales.h"
 #include "plugin/types/sync.h"
 #include "project/groove.h"
 #include "project/reverb_settings.h"
@@ -13,7 +14,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -48,15 +48,13 @@ inline std::expected<void, sch::LoadError::Kind> read_pitch_class_set(void* memb
 	});
 }
 
-template <std::size_t N>
-void write_bitset(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(static_cast<int64_t>(static_cast<const std::bitset<N>*>(member)->to_ullong()));
+inline void write_scale_set(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(static_cast<int64_t>(music::built_in_scales().bits_of(*static_cast<const music::ScaleSet*>(member))));
 }
-template <std::size_t N>
-std::expected<void, sch::LoadError::Kind> read_bitset(void* member, const sch::ScalarRule& rule, sch::Reader& in,
-                                                      sch::WalkContext& context) {
+inline std::expected<void, sch::LoadError::Kind> read_scale_set(void* member, const sch::ScalarRule& rule,
+                                                                sch::Reader& in, sch::WalkContext& context) {
 	return read_bits(rule, in, context).transform([&](int64_t bits) {
-		*static_cast<std::bitset<N>*>(member) = std::bitset<N>{static_cast<unsigned long long>(bits)};
+		*static_cast<music::ScaleSet*>(member) = music::built_in_scales().set_from_bits(static_cast<uint64_t>(bits));
 	});
 }
 
@@ -68,15 +66,12 @@ inline constexpr sch::ScalarCodec kPitchClassSetCodec{.form = "integer",
                                                       .read = &settings_detail::read_pitch_class_set};
 inline constexpr sch::ScalarRule kPitchClassSetBits{.min = 0, .max = 0xFFF, .words = {}};
 
-/// @brief A bitset of @p N bits as one number.
-template <std::size_t N>
-inline constexpr sch::ScalarCodec kBitsetCodec{"integer", &settings_detail::write_bitset<N>,
-                                               &settings_detail::read_bitset<N>};
-template <std::size_t N>
-[[nodiscard]] consteval sch::ScalarRule bitset_bits() {
-	static_assert(N < 63, "a bitset is written as one number");
-	return {.min = 0, .max = (int64_t{1} << N) - 1};
-}
+/// @brief A set of the built-in scales as one number, bit i the scale at place i.
+inline constexpr sch::ScalarCodec kScaleSetCodec{
+    .form = "integer", .write = &settings_detail::write_scale_set, .read = &settings_detail::read_scale_set};
+/// @brief The built-in scales' bits.
+inline constexpr sch::ScalarRule kScaleSetBits{
+    .min = 0, .max = (int64_t{1} << music::kBuiltInScaleDefs.size()) - 1, .words = {}};
 
 inline constexpr std::array<std::string_view, 3> kReverbModelWords{"freeverb", "mutable", "digital"};
 static_assert(kReverbModelWords.size() == std::to_underlying(ReverbModel::DIGITAL) + 1);
@@ -100,14 +95,11 @@ inline constexpr std::array kGrooveFields{
 
 inline constexpr auto kRoot = [](auto& scale) -> auto& { return scale.key.rootNote; };
 inline constexpr auto kModeNotes = [](auto& scale) -> auto& { return scale.key.modeNotes; };
-using DisabledScales = decltype(ScaleSettings::disabled_preset_scales);
-inline constexpr std::size_t kPresetScales = DisabledScales{}.size();
 
 inline constexpr std::array kScaleFields{
     sch::scalar_at<ScaleSettings, ScaleSettings, kRoot>("rootNote"),
     sch::scalar_with_at<ScaleSettings, ScaleSettings, kModeNotes>("modeNotes", kPitchClassSetCodec, kPitchClassSetBits),
-    sch::scalar_with<&ScaleSettings::disabled_preset_scales>("disabledPresetScales", kBitsetCodec<kPresetScales>,
-                                                             bitset_bits<kPresetScales>()),
+    sch::scalar_with<&ScaleSettings::disabled_scales>("disabledPresetScales", kScaleSetCodec, kScaleSetBits),
     sch::scalar_with<&ScaleSettings::user_scale_notes>("userScaleNotes", kPitchClassSetCodec, kPitchClassSetBits),
 };
 

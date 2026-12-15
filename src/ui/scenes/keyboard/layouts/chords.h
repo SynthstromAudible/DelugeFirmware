@@ -26,7 +26,7 @@ public:
 	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_CHORD_KEYBOARD; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 	[[nodiscard]] RequiredScaleMode required_scale_mode() const override { return RequiredScaleMode::Disabled; }
-	[[nodiscard]] bool supports_scale(music::Scale scale) const override;
+	[[nodiscard]] bool supports_scale(music::ScaleChoice scale) const override;
 	[[nodiscard]] bool allows_column(project::KeyboardColumn column) const override {
 		return column != project::KeyboardColumn::Chord;
 	}
@@ -40,7 +40,7 @@ private:
 	void offset_pads(int32_t offset, bool shift);
 	[[nodiscard]] int32_t row_note(int32_t x, int32_t y, int32_t root) const;
 
-	music::Scale last_scale_ = music::NO_SCALE;
+	std::optional<music::ScaleChoice> last_scale_; ///< the last scale the layout played in
 	std::array<music::ChordQuality, music::kStepsPerOctave + kHeight + kWidth> qualities_{};
 };
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h" // Scale (return type of getCurrentScale)
+#include "music/scales.h"
 #include <cstdint>
 
 namespace deluge::music {
@@ -32,8 +32,8 @@ public:
 	int32_t incrementYNoteNoKey(int32_t yNote, int32_t increment, bool inOctave) const;
 	/** Whether the mode note at `yVisualWithinOctave` may be nudged by `newOffset` without colliding. */
 	bool mayMoveModeNote(int16_t yVisualWithinOctave, int8_t newOffset) const;
-	/** The preset Scale implied by this key's mode notes (NUM_PRESET_SCALES if it is a user scale). */
-	Scale getCurrentScale() const;
+	/** The built-in preset this key's mode notes are, or the user scale. */
+	[[nodiscard]] ScaleChoice getCurrentScale() const;
 
 	// TODO: make these private later, and maybe rename modeNotes
 	PitchClassSet modeNotes;

@@ -147,7 +147,7 @@ constexpr plugin::SettingDescriptorExtras kPanExtras{
 std::span<const SettingInfo> song_table() {
 	static const std::vector<std::string> scale_paths = [] {
 		std::vector<std::string> paths;
-		for (int32_t i = 0; i < music::NUM_PRESET_SCALES; i++) {
+		for (std::size_t i = 0; i < music::built_in_scales().size(); i++) {
 			paths.push_back(std::string{kDisabledPrefix} + std::to_string(i));
 		}
 		return paths;
@@ -196,15 +196,15 @@ std::span<const SettingInfo> song_table() {
 }
 
 /// The preset scale a `scales/disabled/<i>` path names, or nullopt.
-std::optional<size_t> disabled_scale_of(std::string_view path) {
+std::optional<music::ScaleId> disabled_scale_of(std::string_view path) {
 	if (!path.starts_with(kDisabledPrefix)) {
 		return std::nullopt;
 	}
 	const std::optional<int64_t> index = plugin::whole_number(path.substr(kDisabledPrefix.size()));
-	if (!index || *index < 0 || *index >= music::NUM_PRESET_SCALES) {
+	if (!index || *index < 0) {
 		return std::nullopt;
 	}
-	return static_cast<size_t>(*index);
+	return music::built_in_scales().at(static_cast<std::size_t>(*index));
 }
 
 std::optional<Value> read_song(const Song& song, std::string_view path) {
@@ -251,8 +251,8 @@ std::optional<Value> read_song(const Song& song, std::string_view path) {
 	if (path == "syncScalingClip") {
 		return number(song.transport.sync_scaling_clip_id ? int64_t{*song.transport.sync_scaling_clip_id} : -1);
 	}
-	if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		return number(song.scale.disabled_preset_scales.test(*scale) ? 1 : 0);
+	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		return number(song.scale.disabled_scales.contains(*scale) ? 1 : 0);
 	}
 	return std::nullopt;
 }
@@ -302,8 +302,13 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 	else if (path == "swingInterval") {
 		song.groove.swing_interval = plugin::sync_level_from_index(v);
 	}
-	else if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		song.scale.disabled_preset_scales.set(*scale, v != 0);
+	else if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		if (v != 0) {
+			song.scale.disabled_scales.add(*scale);
+		}
+		else {
+			song.scale.disabled_scales.remove(*scale);
+		}
 	}
 }
 

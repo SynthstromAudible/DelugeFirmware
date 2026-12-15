@@ -1,9 +1,10 @@
 #include "music/musical_key.h"
 #include "music/pitch.h"
 #include "music/pitch_class_set.h"
-#include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
+#include "support/scale_presets.h"
 
 #include "support/printers/pitch_class_set_printer.h"
 
@@ -323,9 +324,9 @@ describe note_set_group("note set", ${
 	});
 
 	it("get scale", _ {
-		expect(getScale(presetScaleNotes[MAJOR_SCALE])).to_equal(MAJOR_SCALE);
-		expect(getScale(presetScaleNotes[MINOR_SCALE])).to_equal(MINOR_SCALE);
-		expect(getScale(PitchClassSet())).to_equal(USER_SCALE);
+		expect(built_in_scales().match(deluge::test::preset_steps("major"))).to_equal(std::optional{deluge::test::preset("major")});
+		expect(built_in_scales().match(deluge::test::preset_steps("minor"))).to_equal(std::optional{deluge::test::preset("minor")});
+		expect(built_in_scales().match(PitchClassSet()).has_value()).to_equal(false);
 	});
 
 	it("majorness", _ {
@@ -385,29 +386,29 @@ describe note_set_group("note set", ${
 		// going on, just going through each semitone on its own.
 
 		// Major scale is the default
-		expect(PitchClassSet({}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Minor second gets us the phrygian
-		expect(PitchClassSet({1}).implied_scale()).to_equal(presetScaleNotes[PHRYGIAN_SCALE]);
+		expect(PitchClassSet({1}).implied_scale()).to_equal(deluge::test::preset_steps("phrygian"));
 		// Major second gets us the major
-		expect(PitchClassSet({2}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({2}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Minor third gets us the minor
-		expect(PitchClassSet({3}).implied_scale()).to_equal(presetScaleNotes[MINOR_SCALE]);
+		expect(PitchClassSet({3}).implied_scale()).to_equal(deluge::test::preset_steps("minor"));
 		// Major third gets us the major
-		expect(PitchClassSet({4}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({4}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Perfect fourth gets us the major
-		expect(PitchClassSet({5}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({5}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Tritone gets us the lydian scale
-		expect(PitchClassSet({6}).implied_scale()).to_equal(presetScaleNotes[LYDIAN_SCALE]);
+		expect(PitchClassSet({6}).implied_scale()).to_equal(deluge::test::preset_steps("lydian"));
 		// Perfect fifth gets us the major
-		expect(PitchClassSet({7}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({7}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Minor sixth gets us the minor
-		expect(PitchClassSet({8}).implied_scale()).to_equal(presetScaleNotes[MINOR_SCALE]);
+		expect(PitchClassSet({8}).implied_scale()).to_equal(deluge::test::preset_steps("minor"));
 		// Major sixth gets us the major
-		expect(PitchClassSet({9}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({9}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 		// Minor seventh gets us the mixolydian
-		expect(PitchClassSet({10}).implied_scale()).to_equal(presetScaleNotes[MIXOLYDIAN_SCALE]);
+		expect(PitchClassSet({10}).implied_scale()).to_equal(deluge::test::preset_steps("mixolydian"));
 		// Major seventh gets us the major
-		expect(PitchClassSet({11}).implied_scale()).to_equal(presetScaleNotes[MAJOR_SCALE]);
+		expect(PitchClassSet({11}).implied_scale()).to_equal(deluge::test::preset_steps("major"));
 	});
 
 	it("highest not in", _ {
@@ -490,7 +491,7 @@ describe musical_key_group("musical key", ${
 	it("degree of", _ {
 		MusicalKey key;
 		key.rootNote = 9; // A
-		key.modeNotes = presetScaleNotes[MINOR_SCALE];
+		key.modeNotes = deluge::test::preset_steps("minor");
 
 		for (int octave = -2; octave <= 2; octave++) {
 			// In key

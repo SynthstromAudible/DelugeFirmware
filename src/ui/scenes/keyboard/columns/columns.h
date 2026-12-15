@@ -31,7 +31,7 @@ struct ColumnContext {
 	bind::SessionMacros* macros = nullptr;
 	services::GlobalControls* global = nullptr;
 	std::span<const PressedPad> presses;
-	music::Scale scale = music::NO_SCALE; ///< the song's scale now
+	std::optional<music::ScaleChoice> scale; ///< the song's scale now, if known
 	bool shift = false;
 	bool affect_entire = false;
 	bool velocity_glide = false; ///< a held velocity pad's value stays on its release
@@ -107,7 +107,7 @@ public:
 
 private:
 	/// @brief Set @p scale through the clip's edits; true when it changed.
-	static bool set_scale(music::Scale scale, ColumnContext& c);
+	static bool set_scale(music::ScaleChoice scale, ColumnContext& c);
 	/// @brief Put the previous scale back, and the pad that shows it.
 	static void restore(ColumnContext& c);
 };

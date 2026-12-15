@@ -3,6 +3,7 @@
 ///        edit_name,sound_osc,scales}.cpp`): each presents what its page shows, from its state and context alone.
 
 #include "gui/l10n/l10n.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -17,7 +18,7 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/track_kind.h"
 #include "ui/gfx/oled/icons.h"
 
@@ -100,9 +101,9 @@ describe menu_settings_presents("scenes::menu::nodes -- the last custom items' p
 		const deluge::ui::views::oled::MenuList m = nodes::kDefaultActiveScalesItem.present(ctx, state, rows);
 		expect(std::string{m.title}).to_equal(title_of(nodes::midi_devices));
 		expect(m.accelerate).to_be_true();
-		expect(m.rows.size()).to_equal(static_cast<size_t>(deluge::music::NUM_PRESET_SCALES));
+		expect(m.rows.size()).to_equal(static_cast<size_t>(deluge::test::preset_count()));
 		for (size_t i = 0; i < m.rows.size(); i++) {
-			expect(std::string{m.rows[i].label}).to_equal(std::string{deluge::music::scalelikeNames[i]});
+			expect(std::string{m.rows[i].label}).to_equal(std::string{deluge::test::preset_name(i)});
 			const deluge::ui::gfx::oled::Icon* want = nodes::kDefaultActiveScalesItem.is_disabled(ctx, i)
 			                                              ? &deluge::ui::gfx::oled::icons::uncheckedBox
 			                                              : &deluge::ui::gfx::oled::icons::checkedBox;

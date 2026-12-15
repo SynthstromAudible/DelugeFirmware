@@ -17,7 +17,7 @@
 
 #include "project/device_settings.h"
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "plugin/types/display_mapping.h"
 
 #include <array>
@@ -39,7 +39,7 @@ using plugin::SettingKind;
 using plugin::SettingUnits;
 
 /// How many preset scales a "disabled by default" row is kept for.
-constexpr size_t kScaleCount = music::NUM_PRESET_SCALES;
+constexpr size_t kScaleCount = music::built_in_scales().size();
 static_assert(kScaleCount <= 100, "a scale's index is written as at most two digits");
 
 /// The longest a preset scale's "disabled by default" path is: the prefix, then the index's two digits.
