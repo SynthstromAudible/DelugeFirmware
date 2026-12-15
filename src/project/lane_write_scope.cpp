@@ -10,8 +10,10 @@ namespace {
 struct WritePath {
 	LaneWriteScope* innermost{nullptr};
 	uint32_t unscoped{0};
+	uint32_t unscoped_records{0};
 	void (*unrecorded_hook)(){nullptr};
 	void (*unscoped_hook)(){nullptr};
+	void (*unscoped_record_hook)(){nullptr};
 	bool (*on_render_tier)(){nullptr};
 };
 
@@ -54,6 +56,29 @@ void note_lane_write() noexcept {
 			path.unrecorded_hook();
 		}
 	}
+}
+
+void note_record_write() noexcept {
+	WritePath& path = write_path();
+	if (path.innermost != nullptr || (path.on_render_tier != nullptr && path.on_render_tier())) {
+		return;
+	}
+	++path.unscoped_records;
+	if (path.unscoped_record_hook != nullptr) {
+		path.unscoped_record_hook();
+	}
+}
+
+uint32_t unscoped_record_writes() noexcept {
+	return write_path().unscoped_records;
+}
+
+void reset_unscoped_record_writes() noexcept {
+	write_path().unscoped_records = 0;
+}
+
+void set_unscoped_record_write_hook(void (*hook)()) noexcept {
+	write_path().unscoped_record_hook = hook;
 }
 
 uint32_t unscoped_lane_writes() noexcept {
