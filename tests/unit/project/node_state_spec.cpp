@@ -5,7 +5,10 @@
 #include "project/node_state.h"
 #include "project/param_automation.h"
 
+#include "model_hooks_for_tests.h"
+
 #include <cstdint>
+#include <new>
 #include <string>
 
 #include "support/spec_main.h"
@@ -13,6 +16,8 @@
 using deluge::project::DocAutoParam;
 using deluge::project::encode_automation;
 using deluge::project::kUnownedFrame;
+using deluge::project::LaneNodes;
+using deluge::project::LaneVersion;
 using deluge::project::NodeStateId;
 
 namespace {
@@ -83,6 +88,56 @@ describe node_state_spec_body("a lane's node-state id", ${
 		const DocAutoParam b = lane_with_node_at(12);
 		expect(a.node_state()).not_().to_equal(b.node_state());
 		expect(encode_automation(kUnownedFrame, a, true)).to_equal(encode_automation(kUnownedFrame, b, true));
+	});
+
+	it("copies a lane's version at a write while something else holds it, and leaves the held one as it was", _ {
+		DocAutoParam lane;
+		const LaneVersion held = lane.version();
+		(void)lane.write_nodes().insertSorted(5);
+		expect(held->nodes.size()).to_equal(std::size_t{0});
+		expect(lane.nodes().size()).to_equal(std::size_t{1});
+		expect(lane.version()).not_().to_equal(held);
+	});
+
+	it("writes a version nothing else holds in place", _ {
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneNodes* before = lane.version().get();
+		(void)lane.write_nodes().insertSorted(30);
+		expect(lane.version().get()).to_equal(before);
+	});
+
+	it("gives back a restored version's nodes and id", _ {
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneVersion held = lane.version();
+		const NodeStateId id = lane.node_state();
+		(void)lane.write_nodes().insertSorted(30);
+		lane.restore(held);
+		expect(lane.node_state()).to_equal(id);
+		expect(lane.nodes().size()).to_equal(std::size_t{1});
+		expect(lane.nodes()[0].pos).to_equal(12);
+	});
+
+	it("shares its version with a copy", _ {
+		const DocAutoParam lane = lane_with_node_at(12);
+		const DocAutoParam copy = lane;
+		expect(copy.version()).to_equal(lane.version());
+	});
+
+	it("stays as it was when a write cannot copy its version", _ {
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneVersion held = lane.version();
+		const NodeStateId id = lane.node_state();
+		deluge::project::test::counts.fail_next_allocation = true;
+		bool threw = false;
+		try {
+			(void)lane.write_nodes();
+		} catch (const std::bad_alloc&) {
+			threw = true;
+		}
+		deluge::project::test::counts.fail_next_allocation = false;
+		expect(threw).to_be_true();
+		expect(lane.version()).to_equal(held);
+		expect(lane.node_state()).to_equal(id);
 	});
 });
 // clang-format on

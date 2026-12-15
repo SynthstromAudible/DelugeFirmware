@@ -22,6 +22,7 @@
 #include "project/node_state.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
+#include "project/shared.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +30,19 @@
 #include <vector>
 
 namespace deluge::project {
+
+/// @brief One state of a lane's nodes and the node-state id that names it.
+struct LaneNodes {
+	ParamNodeVector nodes; // OrderedPosVector<RelativeParamNode>
+	NodeStateId id{};
+};
+
+/// @brief A lane's nodes as an immutable version the lane and its undo records share.
+using LaneVersion = Shared<LaneNodes>;
+
+/// @brief The version every lane starts with: no nodes, no id. Constant, so a lane the render reads may be
+/// constant-initialised.
+inline constinit const LaneVersion::Immortal kNoLaneNodes{};
 
 /// @brief Value-typed document form of one `AutoParam` — the automation leaf of the param/automation DOM
 /// (docs/dev/param_automation_dom.md), in layers (docs/dev/params.md, "Param value layers").
@@ -38,31 +52,45 @@ namespace deluge::project {
 /// offsets from 0 instead: its clip value moves no node. An empty `nodes` means the param is unautomated and plays its
 /// clip value. Patch-cable lanes hold values in the patch-cable range, as before.
 ///
-/// The nodes are read through nodes() and written through write_nodes(), which gives the lane a fresh node-state id
-/// (node_state.h): an undo record checks the id it left before it moves nodes back.
+/// The nodes are a version (LaneVersion): an immutable payload an undo step may share. They are read through nodes()
+/// and written through write_nodes(), which copies the version first when anything else holds it and gives the lane a
+/// fresh node-state id (node_state.h): an undo record checks the version it left before it puts another back.
 class DocAutoParam {
 public:
 	int64_t clip_offset{0};
 	bool absolute_nodes{false};
 
 	/// @return The lane's nodes, to read.
-	[[nodiscard]] const ParamNodeVector& nodes() const { return nodes_; }
-	/// @brief The lane's nodes, to write: the lane takes a fresh node-state id. Take it once per edit.
+	[[nodiscard]] const ParamNodeVector& nodes() const { return version_->nodes; }
+	/// @brief The lane's nodes, to write: the lane takes a fresh node-state id, in a version of its own. Take it once
+	/// per edit.
 	/// @return The nodes.
+	/// @throws The model's out-of-memory exception when the version cannot be copied; the lane is then unchanged.
 	[[nodiscard]] ParamNodeVector& write_nodes() {
-		node_state_ = next_node_state();
+		LaneNodes& own = own_version();
+		own.id = next_node_state();
 		note_lane_write();
-		return nodes_;
+		return own.nodes;
 	}
-	/// @return Which state of its nodes the lane holds.
-	[[nodiscard]] NodeStateId node_state() const { return node_state_; }
+	/// @return Which state of its nodes the lane holds: its version's id.
+	[[nodiscard]] NodeStateId node_state() const { return version_->id; }
+	/// @return The lane's version, shared.
+	[[nodiscard]] LaneVersion version() const { return version_; }
+	/// @brief The lane holds @p version, its nodes and id. For undo records only.
+	void restore(LaneVersion version) { version_ = std::move(version); }
 	/// @brief Gives the lane back the id its restored nodes had. For undo records only.
 	/// @param id The id.
-	void restore_node_state(NodeStateId id) { node_state_ = id; }
+	void restore_node_state(NodeStateId id) { own_version().id = id; }
 
 private:
-	ParamNodeVector nodes_; // OrderedPosVector<RelativeParamNode>
-	NodeStateId node_state_{};
+	[[nodiscard]] LaneNodes& own_version() {
+		if (!version_.unique()) {
+			version_ = LaneVersion::make(version_->nodes, version_->id);
+		}
+		return version_.mutate();
+	}
+
+	LaneVersion version_{kNoLaneNodes};
 };
 
 /// @brief Whether @p lane changes its param: a clip offset or automation. A lane that does not reads as its owner's

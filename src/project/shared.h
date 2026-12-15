@@ -20,9 +20,39 @@ namespace deluge::project {
 ///        it is given and holds none.
 template <class T>
 class Shared {
+	struct ImmortalTag {};
+	static constexpr ImmortalTag kImmortal{};
+
+	struct Block {
+		template <class... Args>
+		explicit Block(Args&&... args) : value(std::forward<Args>(args)...) {}
+		template <class... Args>
+		constexpr explicit Block(ImmortalTag /*tag*/, Args&&... args) noexcept(noexcept(T(std::forward<Args>(args)...)))
+		    : count{2}, immortal{true}, value(std::forward<Args>(args)...) {}
+
+		std::atomic<std::uint32_t> count{1};
+		bool immortal{false}; ///< in static memory: never counted, never freed
+		T value;
+	};
+
 public:
+	/// @brief A payload in static memory that is never freed: a constant every holder may start from. Its holders
+	///        are never its sole holder, so each copies it before a write.
+	class Immortal {
+	public:
+		template <class... Args>
+		constexpr explicit Immortal(Args&&... args) noexcept(noexcept(T(std::forward<Args>(args)...)))
+		    : block_{kImmortal, std::forward<Args>(args)...} {}
+
+	private:
+		friend Shared;
+		Block block_;
+	};
+
 	/// @brief Holds nothing.
 	Shared() = default;
+	/// @brief Holds @p payload, which is never freed and never written: its holders copy it before a write.
+	constexpr explicit Shared(const Immortal& payload) noexcept : block_{const_cast<Block*>(&payload.block_)} {}
 
 	/// @brief A fresh payload built from @p args, in model memory.
 	/// @throws Whatever model_out_of_memory() throws when there is no room, or what @p T's constructor throws.
@@ -76,24 +106,16 @@ public:
 	friend bool operator==(const Shared& a, const Shared& b) noexcept { return a.block_ == b.block_; }
 
 private:
-	struct Block {
-		template <class... Args>
-		explicit Block(Args&&... args) : value(std::forward<Args>(args)...) {}
-
-		std::atomic<std::uint32_t> count{1};
-		T value;
-	};
-
 	explicit Shared(Block* block) noexcept : block_{block} {}
 
 	void hold() noexcept {
-		if (block_ != nullptr) {
+		if (block_ != nullptr && !block_->immortal) {
 			block_->count.fetch_add(1, std::memory_order_relaxed);
 		}
 	}
 
 	void release() noexcept {
-		if (block_ != nullptr && block_->count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+		if (block_ != nullptr && !block_->immortal && block_->count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
 			deluge_model_retire(block_, &destroy);
 		}
 		block_ = nullptr;
