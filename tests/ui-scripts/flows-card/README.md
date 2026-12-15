@@ -86,4 +86,4 @@ shows the mode) and opens the recorder from its page, which draws the level mete
 with the file selector focused.
 
 `c34-drum-record` loads a kit and presses RECORD with row 0's audition pad held, which makes a drum and opens the
-recorder on it; its (17,0) colour differs on ours as D11 says.
+recorder on it; its (17,0) colour differs on ours, where `main` draws a random one.

@@ -358,7 +358,7 @@
 # new, empty kit (with a note in it, KIT refuses: "CLIP NOT EMPTY"). A new kit runs
 # `InstrumentClipView::enterDrumCreator` on its row 0 (`completeNewInstrument`): a new drum and the sample browser open
 # on it -- the "NEW KIT CREATED" popup over "AUDIO FILES"; here the browser opens on the new drum's file
-# selector. The new drum's audition-pad colour is random (D11). BACK with no file chosen is `main`'s
+# selector. The new drum's audition-pad colour is random. BACK with no file chosen is `main`'s
 # `SampleBrowser::exitAction` drum-creator arm, which deletes the drum only while the kit holds another drum no row
 # uses -- this kit holds none, so the drum stays and the clip view shows KIT 1.
 27200  pad 2 4 down

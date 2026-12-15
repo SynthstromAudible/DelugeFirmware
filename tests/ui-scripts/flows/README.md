@@ -9,7 +9,7 @@ milliseconds after boot settles, and a snapshot waits for both panels to settle.
 (`p18`), the cable menus (`p19`), learn (`p20`), MIDI follow's CCs (`p21`), the mod knobs (`p22`), the performance view
 (`p23`), param undo (`p24`), the gold knobs pressed with a menu up (`p25`), a learned CC (`p26`) and the gold knobs at
 the root views (`p27`). They make an input every 250 ms (a press held 120 ms), and each snapshot is a 1 s
-window. Their results are in `DIFFERENCES.md`'s `p16`–`p24` section.
+window.
 
 Each flow's `# card:` lines name the cards it runs on, and `tools/ui_flows.py` plays it on each. Scripts named `sm*` enter the menus through SelectEnc, which opens the menu.
 
@@ -39,7 +39,7 @@ after the press.
 the BACKs after it: the claim returns to the SAMPLE page and the first BACK leaves the menu, on both images, with
 Horizontal Menus on. It converts the boot song's empty clip to audio (a held clip pad + SELECT), so it needs a content
 card's presets. The OLED, LEDs and UI stack agree at every snapshot; `claimed`, `back1` and `back2` differ only in the
-colour of the waveform row (y 4, 16 pads), the new audio clip's random hue (D11).
+colour of the waveform row (y 4, 16 pads), the new audio clip's random hue.
 
 `sm35-toggle-words` covers the words a toggle draws, with HorizontalMenus off (where a shortcut opens its item alone): a
 Community Feature's row is a checkbox SELECT flips in place, OSC SYNC's page lists Disabled and Enabled as `main`'s
@@ -74,7 +74,7 @@ Fill) SYNC-SCALING holds fill and lights its LED.
 
 `sm29-audition-shortcut` covers the shortcut pads with an audition held inside the sound menu, on a synth and on a kit
 row (the edit stays on the row the menu opened for, and so does the kit's selection), and the sequence-direction pad's
-note-row editor. It stops on the note-row editor: BACK there sticks on `main` (D92).
+note-row editor. It stops on the note-row editor: BACK there sticks on `main`.
 
 `sm19-sample-browser-preview`, `sm20-sample-browser-waveform`, `sm21-sample-browser-buttons` and
 `sm22-sample-browser-favourites` cover the sample browser that SHIFT + BROWSE opens from the synth clip: the greyed root
@@ -138,7 +138,7 @@ cables' columns from their shortcut pads (the SIDECHAIN page's DUCK meter, the M
 each into its strength page and on to MODULATE DEPTH, and BACK out again. `sm25` drives a strength page: the cursor
 across the places, MIDI and CV and a turn under a held Select switching the polarity with their LEDs, a plain and a
 SHIFT turn. Both read values `main` draws exactly: `main`'s build truncates a non-zero strength whose zero places are
-hidden (D71), so a strength is read with the cursor on its hundredths, or at 0. `sm30-cable-column-midi-cv` presses
+hidden, so a strength is read with the cursor on its hundredths, or at 0. `sm30-cable-column-midi-cv` presses
 MIDI and CV with each column focused, before its strength page is open: neither switches the cable's polarity.
 
 `sm31-automation-note-editor` opens the note editor from the automation view (pad selection on, a grid pad held,
@@ -168,7 +168,7 @@ of the feedback; the kit affect-entire section shows only error-popup frames, on
 script does not see the affect-entire choice of `midi::followFocus` (`controls::resolve_follow`). That choice is pinned
 by `tests/unit/ui/controls/follow_spec.cpp` and `tests/integration/ui/scenes/midi_follow_spec.cpp`. No script sends a pitch bend (the
 runner has no bend verb) or unlearns a knob on a sound with a non-zero pitch adjust, so the two accepted learned-MIDI
-differences (D164, D165 in `DIFFERENCES.md`) are pinned by specs.
+differences are pinned by specs.
 
 `p27-root-knob-views` pins the gold knobs at the root views, in the order its sections run:
 - note tails (`tail_*`, `menu_tail_*`): a long note on the boot synth, envelope-1 sustain set to its minimum from the menu

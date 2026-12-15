@@ -679,7 +679,7 @@ const std::vector<CaseSpec>& cases() {
 		add("synth_to_kit_refused", s).has_note = true;
 		s.clear();
 		click(s, ButtonId::Midi);
-		// D223: legacy loads a switched type's first preset twice, the first copy left hibernating; the scene once.
+		// Legacy loads a switched type's first preset twice, the first copy left hibernating; the scene once.
 		add("synth_to_midi", s).c.mask.model_d_row = 223;
 		s.clear();
 		click(s, ButtonId::Cv);
@@ -748,7 +748,7 @@ const std::vector<CaseSpec>& cases() {
 		s.clear();
 
 		// Revert after a session both changed the clip's instrument (it shared it) and replaced the whole instrument.
-		// Both clips are active, so neither side may put the clip back on the shared instrument (D222).
+		// Both clips are active, so neither side may put the clip back on the shared instrument.
 		turn(s, EncoderRole::Select, 1);
 		turn(s, EncoderRole::Select, 1);
 		click(s, ButtonId::Back);

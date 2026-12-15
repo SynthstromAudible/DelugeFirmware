@@ -1994,7 +1994,7 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 		expect(r.browser_on_stack()).to_be_false();
 	});
 
-	it("searches for the remembered file by its stored name, extension included (D230)", _ {
+	it("searches for the remembered file by its stored name, extension included", _ {
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_midi_song();

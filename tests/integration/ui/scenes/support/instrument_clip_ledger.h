@@ -377,7 +377,7 @@ inline std::vector<LedgerCase> cases() {
 	    Steps{}.hold(ButtonId::Shift).idle(300).pad(0, 7).release(ButtonId::Shift).back());
 	add(out, "session_held_sidebar", K::SYNTH, 11,
 	    Steps{}.hold(ButtonId::Session).wait(600).down(kMute, s.r2).up(kMute, s.r2).release(ButtonId::Session));
-	// Every row on screen holds a drum: main's learn flash reads a missing row's drum (QI20)
+	// Every row on screen holds a drum: main's learn flash reads a missing row's drum
 	add(out, "learn_held_audition_kit", K::KIT_SIXTEEN_ROWS, 11,
 	    Steps{}.hold(ButtonId::Learn).down(kAudition, 1).up(kAudition, 1).release(ButtonId::Learn));
 
@@ -574,11 +574,11 @@ inline std::vector<LedgerCase> cases() {
 		               .song = song,
 		               .ledger_row = 12});
 		if (seed == 8) {
-			// D290: a menu a shortcut opened over a held audition closes with it still held, which `main` then forgets
+			// A menu a shortcut opened over a held audition closes with it still held, which `main` then forgets
 			out.back().c.mask.stop_d_row = 290;
 			out.back().c.mask.stop_at_step = 8;
 		}
-		// D291: a gold knob over the clip's automated filter edits the clip value in an undo step of its own (#5425's
+		// A gold knob over the clip's automated filter edits the clip value in an undo step of its own (#5425's
 		// layered editing), where legacy's turn joined the step before or recorded none
 		if (const size_t layered = seed == 1 ? 75 : seed == 6 || seed == 7 ? 146 : 0; layered != 0) {
 			out.back().c.mask.stop_d_row = 291;

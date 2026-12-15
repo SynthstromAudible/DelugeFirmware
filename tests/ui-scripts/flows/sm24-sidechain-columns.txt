@@ -3,7 +3,7 @@
 # VIBRATO column draws its strength as `0.00` in the column face (`Decimal::renderInHorizontalMenu`), and SELECT on
 # either column opens that cable's own strength page (`allowToBeginSessionFromHorizontalMenu`, #4854), whose SELECT goes
 # on to the MODULATE DEPTH picker; BACK walks back through the strength page to the column. The strength pages hold 0,
-# which `main` draws exactly (a non-zero value with hidden zero places truncates there, D71).
+# which `main` draws exactly (a non-zero value with hidden zero places truncates there).
 # card: content/bare.img
 # card: content/card.img
 100   snapshot boot

@@ -517,7 +517,7 @@ inline constexpr const Node* kUsbAudioChildren[] = {&usb_audio_enabled, &usb_aud
 inline constexpr Node usb_audio_settings = submenu(sid(String::STRING_FOR_USB_AUDIO), kUsbAudioChildren);
 
 /// What the USB port is for: Auto (host first, then the computer's if nothing connects), Computer or Devices. The
-/// device port's store applies it at once. `main` has no such row, so it comes after `main`'s own (D282).
+/// device port's store applies it at once. `main` has no such row, so it comes after `main`'s own.
 inline constexpr Node kUsbPort =
     setting_item(sid(String::STRING_FOR_USB_PORT), Kind::Enum, device_row(project::device_path::kUsbRole));
 

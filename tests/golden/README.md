@@ -66,9 +66,8 @@ The rows were frozen from `next`'s legacy menu at 16b2d012b, before it was delet
 settings was reviewed, the other 114 such commits were scanned for changes to titles, options, ranges, relevance and
 learn, and a sample of items was checked against `main`'s source. Refactors were assumed to preserve behaviour where
 their diffs changed no answer. Rows changed since the freeze followed `main` (`b0aee86a8`, `cb63476d1`). The rows hold
-`main`'s answer except where they differ from `main` and the difference is accepted, each a row of
-`tests/ui-scripts/flows/DIFFERENCES.md`: the sample repeat titles (D149), the delay's three types (D155), the
-community features `main` has and `next` removed (D156) and the audio clip attack's write (D157).
+`main`'s answer except where they differ from `main` and the difference is accepted: the sample repeat titles, the
+delay's three types, the community features `main` has and `next` removed, and the audio clip attack's write.
 
 Where an answer is a model value main's item left behind rather than text the item returned, the row is that value as
 the port's `bindings::read` reads it after main's write: the first value of every `write/<v>` row, and the

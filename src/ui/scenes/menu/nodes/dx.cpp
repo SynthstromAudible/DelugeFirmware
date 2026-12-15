@@ -582,7 +582,7 @@ const Node* mode_chain(const MenuContext& ctx, const MenuState& /*state*/) {
 
 const Node* dx_shortcut_fallback(const Node& refused, const MenuContext& ctx, uint8_t x) {
 	// Legacy tests `soundEditor.currentSource`, which the refused `setup()` has not yet set, so it is the source the
-	// previous menu left; this tests the pad's own source, oscillator 1's being the DX7's (DIFFERENCES D90).
+	// previous menu left; this tests the pad's own source, oscillator 1's being the DX7's.
 	if ((x & 1) != 0 || !sound_is_dx7(ctx)) {
 		return nullptr;
 	}

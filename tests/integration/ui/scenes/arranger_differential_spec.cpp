@@ -104,7 +104,7 @@ struct PadChange {
 ///        against legacy's frames so changed, and each change must still find legacy's text where it says, so a frozen
 ///        frame that moves shows.
 struct Fix {
-	/// The Q row it fixes (the spec's "Fixed quirks"), "oracle gap" (what the frames lack), or "rig frame" (a redraw
+	/// The case's label for the difference it pins, "oracle gap" (what the frames lack), or "rig frame" (a redraw
 	/// legacy's rig frames show a frame late).
 	std::string_view q;
 	bool playing = false;
@@ -1235,11 +1235,11 @@ std::optional<std::string> last_touched(const std::string& model) {
 	return model.substr(at, model.find(' ', at) - at);
 }
 
-/// @brief @p frames of a walk over @p steps with QA2 applied: legacy moves the last touched position by every time
-/// edit,
-///        the scene only one at or after the edit point, none staying none. A time edit is a SHIFT-held horizontal
-///        turn after which legacy's position moved by exactly the turn's time, at the scroll its frame shows; the
-///        scene's position then follows legacy's again at the next touch that changes legacy's entry.
+/// @brief @p frames of a walk over @p steps with the last-touched-position difference applied: legacy moves the last
+///        touched position by every time edit, the scene only one at or after the edit point, none staying none. A time
+///        edit is a SHIFT-held horizontal turn after which legacy's position moved by exactly the turn's time, at the
+///        scroll its frame shows; the scene's position then follows legacy's again at the next touch that changes
+///        legacy's entry.
 std::vector<diff::Frame> qa2_walk(const std::vector<diff::Step>& steps, std::vector<diff::Frame> frames) {
 	if (frames.empty()) {
 		return frames;

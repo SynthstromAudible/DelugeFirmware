@@ -875,7 +875,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 
 	it("swallows a REGION main pad, which main hands to the sample browser beneath", _ {
 		// Main's `Slicer::padAction` hands it to `SampleBrowser::padAction`, whose keyboard would move the file under a
-		// slicer that is slicing another: swallowed here (DIFFERENCES D57, accepted for the main pads).
+		// slicer that is slicing another: swallowed here (accepted for the main pads).
 		Rig r;
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);
@@ -1152,7 +1152,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 	});
 
 	it("leaves the REGION count as it was after a manual commit", _ {
-		// Main's MANUAL Select writes `numClips = numManualSlice`: not copied, recorded in DIFFERENCES.
+		// Main's MANUAL Select writes `numClips = numManualSlice`: not copied.
 		Rig r;
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);

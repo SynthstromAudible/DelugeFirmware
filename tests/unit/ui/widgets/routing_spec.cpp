@@ -166,7 +166,7 @@ Rect diagram_rect() {
 
 /// @brief `PatchCableStrength::renderOLED`'s number block
 ///        (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`), transcribed with the division exact
-///        (legacy's GCC build truncates it under fast-math: DIFFERENCES.md D71) and the blink drawn lit.
+///        (legacy's GCC build truncates it under fast-math) and the blink drawn lit.
 ///
 /// @param c        Canvas to draw into, in canvas-absolute coordinates.
 /// @param topmost  `OLED_MAIN_TOPMOST_PIXEL`.

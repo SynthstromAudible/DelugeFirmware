@@ -422,7 +422,7 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 
 	it("declares the settings root with the legacy child count", _ {
 		// `origin/main:src/deluge/gui/ui/menus.cpp`'s `settingsRootMenu` literal: fifteen children. The port's USB port
-		// row (D282) comes after them.
+		// row comes after them.
 		expect(spec::main_children(nodes::root_settings)).to_equal(size_t(15));
 		expect(std::to_string(spec::main_children(nodes::root_settings))).to_equal(table().value("settings", "kids"));
 		expect(nodes::root_settings.children.size()).to_equal(size_t(16));
@@ -1757,8 +1757,8 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 
 	it("from the list, a CC learns the row under the cursor as the item itself does", _ {
 		// Main's `Submenu` has no `learnCC`, so main's list drops a CC a command would learn; the port forwards it to
-		// the row, as entering the row and learning there does (an accepted difference, `tests/ui-scripts/flows/DIFFERENCES.md`). The
-		// row is what the item itself learns.
+		// the row, as entering the row and learning there does (an accepted difference). The row is
+		// what the item itself learns.
 		const TablesRoot& settings = roots().back();
 		install(settings.ctx, settings.song);
 		const CommandSlots saved = CommandSlots::capture();
