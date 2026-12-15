@@ -4600,7 +4600,13 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			noteRow->ignoreNoteOnsBefore_ = quantizedPos + 1;
+			// Counted in the direction the row plays, as its playback counts it (NoteRow::processCurrentPos()):
+			// reversed, the note is reached at quantizedPos, length - quantizedPos - 1 into the loop, and note ons are
+			// ignored up to there. At 0 it's reached as the next loop starts, as it is playing forward, and past the
+			// end, as linear recording can place it, it's as it is playing forward too.
+			noteRow->ignoreNoteOnsBefore_ = (reversed && quantizedPos > 0 && quantizedPos < effectiveLength)
+			                                    ? effectiveLength - quantizedPos
+			                                    : quantizedPos + 1;
 			expectEvent();
 		}
 	}

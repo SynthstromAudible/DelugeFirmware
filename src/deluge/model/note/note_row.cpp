@@ -1041,17 +1041,19 @@ thatsDone:
 
 void NoteRow::recordNoteOff(uint32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity) {
 
-	// If we're just about to pass the actual recorded note, though, don't do it.
-	if (noteOffPos < ignoreNoteOnsBefore_) {
+	int32_t effectiveLength = modelStack->getLoopLength();
+	bool reversed = modelStack->isCurrentlyPlayingReversed();
+
+	// If we're just about to pass the actual recorded note, though, don't do it. Counted in the direction the row
+	// plays, as recordNoteOn() sets ignoreNoteOnsBefore_.
+	int32_t noteOffPosPlayed = reversed ? effectiveLength - (int32_t)noteOffPos - 1 : (int32_t)noteOffPos;
+	if (noteOffPosPlayed < static_cast<int32_t>(ignoreNoteOnsBefore_)) {
 		return;
 	}
 
 	if (!notes.getNumElements()) {
 		return;
 	}
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	Note* note;
 	int32_t newLength;
 	int32_t newNoteLeftPos;
