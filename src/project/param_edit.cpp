@@ -161,18 +161,18 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 
 namespace {
 
-void insert_time(DocAutoParam& p, int32_t pos, int32_t lengthToInsert, LaneRecord* record) {
+void insert_time(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 	nodes.move(nodes.first_at_or_after(pos), nodes.size(), lengthToInsert);
 }
 
-void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength, LaneRecord* record) {
+void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength) {
 	if (p.nodes().empty()) {
 		return; // nothing to shift, nothing written
 	}
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 
 	// The song's automation runs on past the arrangement, so it can hold nodes at or past the length shifted over (a
 	// region entered on the arrangement's last step ends there). Those stay put, and only the nodes within the length
@@ -224,7 +224,7 @@ void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength
 } // namespace
 
 void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
-	insert_time(p, pos, lengthToInsert, nullptr);
+	insert_time(p, pos, lengthToInsert);
 }
 
 void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
@@ -239,7 +239,7 @@ void remove_inserted_time(DocAutoParam& lane, int32_t pos, int32_t length) {
 }
 
 void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength) {
-	shift_horizontally(p, amount, effectiveLength, nullptr);
+	shift_horizontally(p, amount, effectiveLength);
 }
 
 namespace {
@@ -377,10 +377,9 @@ void pingpong_repeats(NodeWriter& nodes, uint32_t oldLength, uint32_t newLength)
 	nodes.truncate(highestNodeIndex + 1);
 }
 
-void generate_repeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bool shouldPingpong,
-                      LaneRecord* record) {
+void generate_repeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bool shouldPingpong) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 	if (nodes.empty()) {
 		return;
 	}
@@ -397,7 +396,7 @@ void generate_repeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, b
 } // namespace
 
 void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bool shouldPingpong) {
-	generate_repeats(p, oldLength, newLength, shouldPingpong, nullptr);
+	generate_repeats(p, oldLength, newLength, shouldPingpong);
 }
 
 namespace {
@@ -615,7 +614,7 @@ int32_t rewrite_cut(NodeWriter& nodes, int32_t start, int32_t end, bool next_ram
 	return i;
 }
 
-void delete_time(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32_t loopLength, LaneRecord* record) {
+void delete_time(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32_t loopLength) {
 	// #5425's arranger cut. The curve plays (offsetAtPos): before its first node, the first node's value if that is a
 	// ramp, else the last node's; between two nodes, the left one's, or a ramp into the right one if that is a ramp (a
 	// ramp between equal values holds still); after its last node, the last node's. The cut keeps each tick before it
@@ -626,7 +625,7 @@ void delete_time(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int3
 	//   value other than the last node's;
 	// - at the cut point, a step holding the value at the cut's far edge, unless a node is there, which becomes a step.
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 	const int32_t endPos = startPos + lengthToDelete;
 	const int32_t numNodes = nodes.size();
 	int32_t start = nodes.first_at_or_after(startPos);
@@ -646,7 +645,7 @@ void delete_time(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int3
 } // namespace
 
 void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32_t loopLength) {
-	delete_time(p, startPos, lengthToDelete, loopLength, nullptr);
+	delete_time(p, startPos, lengthToDelete, loopLength);
 }
 
 namespace {
@@ -746,15 +745,14 @@ void move_region_left(NodeWriter& nodes, RegionIndexes at, int32_t pos, int32_t 
 	nodes.move(at.after_wrap, at.before_wrap, -1);
 }
 
-void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_t offset, int32_t lengthBeforeLoop,
-                              LaneRecord* record) {
+void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_t offset, int32_t lengthBeforeLoop) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 	if (nodes.empty()) {
 		return;
 	}
 	if (length == lengthBeforeLoop) {
-		shift_horizontally(p, offset, lengthBeforeLoop, record);
+		shift_horizontally(p, offset, lengthBeforeLoop);
 		return;
 	}
 
@@ -764,7 +762,7 @@ void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int3
 		const RegionIndexes at{.after_wrap = nodes.first_at_or_after(endPos),
 		                       .before_wrap = nodes.first_at_or_after(pos)};
 		if (at.after_wrap == at.before_wrap) {
-			shift_horizontally(p, offset, lengthBeforeLoop, record);
+			shift_horizontally(p, offset, lengthBeforeLoop);
 		}
 		else if (offset == 1) {
 			move_wrapping_region_right(nodes, at, endPos, lengthBeforeLoop);
@@ -778,7 +776,7 @@ void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int3
 	// No wrap
 	RegionIndexes at{.after_wrap = nodes.first_at_or_after(pos), .before_wrap = nodes.first_at_or_after(endPos)};
 	if (at.after_wrap == 0 && at.before_wrap == nodes.size()) {
-		shift_horizontally(p, offset, lengthBeforeLoop, record);
+		shift_horizontally(p, offset, lengthBeforeLoop);
 		return;
 	}
 	if (at.before_wrap == at.after_wrap) {
@@ -800,7 +798,7 @@ void move_region_horizontally(DocAutoParam& p, int32_t pos, int32_t length, int3
 } // namespace
 
 void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_t offset, int32_t lengthBeforeLoop) {
-	move_region_horizontally(p, pos, length, offset, lengthBeforeLoop, nullptr);
+	move_region_horizontally(p, pos, length, offset, lengthBeforeLoop);
 }
 
 void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength) {
@@ -900,10 +898,9 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 
 namespace {
 
-void trim_to_length(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing,
-                    LaneRecord* record) {
+void trim_to_length(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 
 	// If no nodes, nothing to do.
 	if (nodes.empty()) {
@@ -946,7 +943,7 @@ void trim_to_length(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t
 } // namespace
 
 void trimToLength(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing) {
-	trim_to_length(frame, p, newLength, loopLength, playing, nullptr);
+	trim_to_length(frame, p, newLength, loopLength, playing);
 }
 
 void appendParam(LaneFrame frame, DocAutoParam& dest, const DocAutoParam& src, int32_t oldLength,
@@ -1064,10 +1061,9 @@ void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldL
 
 namespace {
 
-void nudge_non_interpolating_nodes_at_pos(DocAutoParam& p, int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
-                                          LaneRecord* record) {
+void nudge_non_interpolating_nodes_at_pos(DocAutoParam& p, int32_t pos, int32_t offset, int32_t lengthBeforeLoop) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 
 	const int32_t nodeI = nodes.first_at_or_after(pos);
 	if (nodeI >= nodes.size() || nodes[nodeI].pos != pos) {
@@ -1134,7 +1130,7 @@ void nudge_non_interpolating_nodes_at_pos(DocAutoParam& p, int32_t pos, int32_t 
 } // namespace
 
 void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offset, int32_t lengthBeforeLoop) {
-	nudge_non_interpolating_nodes_at_pos(p, pos, offset, lengthBeforeLoop, nullptr);
+	nudge_non_interpolating_nodes_at_pos(p, pos, offset, lengthBeforeLoop);
 }
 
 std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam& p, uint32_t pos, uint32_t length,
@@ -1355,9 +1351,9 @@ void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t end
 namespace {
 
 void steal_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
-                 StolenNodes* outStolen, LaneRecord* record) {
+                 StolenNodes* outStolen) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 
 	int32_t stopAt = pos + regionLength;
 	int32_t durationAfterWrap = stopAt - loopLength;
@@ -1414,12 +1410,12 @@ void steal_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLe
 }
 
 void insert_stolen_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
-                         const StolenNodes& stolenNodes, LaneRecord* record) {
+                         const StolenNodes& stolenNodes) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	// First, clear the destination area (an un-recorded steal).
-	steal_nodes(frame, p, pos, regionLength, loopLength, nullptr, record);
+	steal_nodes(frame, p, pos, regionLength, loopLength, nullptr);
 
-	NodeWriter nodes{p.write_nodes(), record};
+	NodeWriter nodes{p.write_nodes()};
 	// This is really inefficient.
 	for (const ParamNode& stolenNode : stolenNodes) {
 		if (stolenNode.pos >= regionLength) {
@@ -1440,31 +1436,26 @@ void insert_stolen_nodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t 
 	}
 }
 
-/// @brief Run @p kernel, which makes its changes into the record it is given, on @p lane.
-/// @return The record, or nullopt when the lane is as it was (its node-state id with it).
+/// @brief Run @p kernel on @p lane, keeping the lane's version and clip offset either side.
+/// @return The record, or nullopt when the lane is as it was (its version with it).
 template <class Kernel>
 std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
-	LaneRecord record;
-	record.clip_before = lane.clip_offset;
-	record.state_before = lane.node_state();
+	LaneRecord record{.before = lane.version(), .after = {}, .clip_before = lane.clip_offset};
 	try {
-		std::forward<Kernel>(kernel)(&record);
+		std::forward<Kernel>(kernel)();
 	} catch (...) {
-		// No room partway through: what the kernel changed goes back, so the lane is as no record holds it otherwise
-		(void)undo(lane, record);
-		lane.clip_offset = record.clip_before;
+		// No room partway through: the lane goes back to its version from before, which the record holds
+		undo(lane, record);
 		throw;
 	}
 	record.clip_after = lane.clip_offset;
-	if (record.steps.empty()) {
-		lane.restore_node_state(record.state_before); // the nodes are as they were
+	if (std::ranges::equal(lane.nodes(), record.before->nodes)) {
+		lane.restore(record.before); // the nodes are as they were
 		if (record.clip_after == record.clip_before) {
 			return std::nullopt;
 		}
 	}
-	record.state_after = lane.node_state();
-	record.steps.shrink_to_fit(); // held for as long as the undo step is: no spare room
-	record.kept.shrink_to_fit();
+	record.after = lane.version();
 	return record;
 }
 
@@ -1472,66 +1463,60 @@ std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
 
 void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                 StolenNodes* outStolen) {
-	steal_nodes(frame, p, pos, regionLength, loopLength, outStolen, nullptr);
+	steal_nodes(frame, p, pos, regionLength, loopLength, outStolen);
 }
 
 void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                        const StolenNodes& stolenNodes) {
-	insert_stolen_nodes(frame, p, pos, regionLength, loopLength, stolenNodes, nullptr);
+	insert_stolen_nodes(frame, p, pos, regionLength, loopLength, stolenNodes);
 }
 
 std::optional<LaneRecord> shift_recorded(DocAutoParam& lane, int32_t amount, int32_t length) {
-	return recorded(lane, [&](LaneRecord* record) { shift_horizontally(lane, amount, length, record); });
+	return recorded(lane, [&] { shift_horizontally(lane, amount, length); });
 }
 
 std::optional<LaneRecord> insert_time_recorded(DocAutoParam& lane, int32_t pos, int32_t length) {
-	return recorded(lane, [&](LaneRecord* record) { insert_time(lane, pos, length, record); });
+	return recorded(lane, [&] { insert_time(lane, pos, length); });
 }
 
 std::optional<LaneRecord> delete_time_recorded(DocAutoParam& lane, int32_t pos, int32_t length_to_delete,
                                                int32_t loop_length) {
-	return recorded(lane, [&](LaneRecord* record) { delete_time(lane, pos, length_to_delete, loop_length, record); });
+	return recorded(lane, [&] { delete_time(lane, pos, length_to_delete, loop_length); });
 }
 
 std::optional<LaneRecord> trim_recorded(LaneFrame frame, DocAutoParam& lane, int32_t new_length, int32_t loop,
                                         int32_t playing) {
-	return recorded(lane, [&](LaneRecord* record) { trim_to_length(frame, lane, new_length, loop, playing, record); });
+	return recorded(lane, [&] { trim_to_length(frame, lane, new_length, loop, playing); });
 }
 
 std::optional<LaneRecord> repeats_recorded(DocAutoParam& lane, uint32_t old_length, uint32_t new_length,
                                            bool pingpong) {
-	return recorded(lane,
-	                [&](LaneRecord* record) { generate_repeats(lane, old_length, new_length, pingpong, record); });
+	return recorded(lane, [&] { generate_repeats(lane, old_length, new_length, pingpong); });
 }
 
 std::optional<LaneRecord> nudge_recorded(DocAutoParam& lane, int32_t pos, int32_t offset, int32_t length) {
-	return recorded(
-	    lane, [&](LaneRecord* record) { nudge_non_interpolating_nodes_at_pos(lane, pos, offset, length, record); });
+	return recorded(lane, [&] { nudge_non_interpolating_nodes_at_pos(lane, pos, offset, length); });
 }
 
 std::optional<LaneRecord> region_move_recorded(DocAutoParam& lane, int32_t pos, int32_t length, int32_t offset,
                                                int32_t length_before_loop) {
-	return recorded(lane, [&](LaneRecord* record) {
-		move_region_horizontally(lane, pos, length, offset, length_before_loop, record);
-	});
+	return recorded(lane, [&] { move_region_horizontally(lane, pos, length, offset, length_before_loop); });
 }
 
 std::optional<LaneRecord> steal_recorded(LaneFrame frame, DocAutoParam& lane, int32_t pos, int32_t region_length,
                                          int32_t loop, StolenNodes* out_stolen) {
-	return recorded(
-	    lane, [&](LaneRecord* record) { steal_nodes(frame, lane, pos, region_length, loop, out_stolen, record); });
+	return recorded(lane, [&] { steal_nodes(frame, lane, pos, region_length, loop, out_stolen); });
 }
 
 std::optional<LaneRecord> insert_stolen_recorded(LaneFrame frame, DocAutoParam& lane, int32_t pos,
                                                  int32_t region_length, int32_t loop, const StolenNodes& stolen) {
-	return recorded(
-	    lane, [&](LaneRecord* record) { insert_stolen_nodes(frame, lane, pos, region_length, loop, stolen, record); });
+	return recorded(lane, [&] { insert_stolen_nodes(frame, lane, pos, region_length, loop, stolen); });
 }
 
 std::optional<LaneRecord> clear_recorded(DocAutoParam& lane, int64_t clip_after) {
-	return recorded(lane, [&](LaneRecord* record) {
+	return recorded(lane, [&] {
 		EditGuard guard{ModelEdit::NODE_KERNEL};
-		NodeWriter nodes{lane.write_nodes(), record};
+		NodeWriter nodes{lane.write_nodes()};
 		nodes.erase(0, nodes.size());
 		lane.clip_offset = clip_after;
 	});

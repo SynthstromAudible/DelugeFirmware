@@ -28,8 +28,8 @@ struct LaneEntry {
 /// @brief Which way LaneRecords takes its lanes.
 enum class LaneDirection : uint8_t { Undo, Redo };
 
-/// @brief Lanes an edit changed, taken back (or forward again) exactly: each lane's record replayed against the state
-///        it left, refused whole where any lane no longer holds that state.
+/// @brief Lanes an edit changed, taken back (or forward again) exactly: each lane given back the version its record
+///        holds, refused whole where any lane no longer holds the version the record left it at.
 ///
 /// Entries run in order; a run merged into one record holds the newest edit's entries first on the way back. A value:
 /// the edits that change lanes hold one for their way back.

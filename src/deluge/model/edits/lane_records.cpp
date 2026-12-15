@@ -41,11 +41,11 @@ Error RecordedLanes::refusal(Context& ctx) const {
 			return Error::UNSPECIFIED;
 		}
 		const std::optional<project::NodeStateId> meets = held != nullptr ? held->id : lane->node_state();
-		const project::NodeStateId left = undoing ? entry.record.state_after : entry.record.state_before;
+		const project::NodeStateId left = undoing ? entry.record.after->id : entry.record.before->id;
 		if (meets != left) {
 			return Error::UNSPECIFIED;
 		}
-		states.set(entry.address, undoing ? entry.record.state_before : entry.record.state_after);
+		states.set(entry.address, undoing ? entry.record.before->id : entry.record.after->id);
 	}
 	return Error::NONE;
 }
@@ -62,13 +62,17 @@ bool RecordedLanes::run(Context& ctx) {
 			whole = false;
 			break;
 		}
-		// Each entry meets its lane as the record left it, or none is replayed past it: a replay indexes the nodes
-		const bool took = direction_ == LaneDirection::Undo
-		                      ? project::undoable(*lane, entry.record) && project::undo(*lane, entry.record)
-		                      : project::redoable(*lane, entry.record) && project::redo(*lane, entry.record);
-		if (!took) {
+		// Each entry meets its lane at the version the record left it at, or none is put back past it
+		const bool undoing = direction_ == LaneDirection::Undo;
+		if (undoing ? !project::undoable(*lane, entry.record) : !project::redoable(*lane, entry.record)) {
 			whole = false;
 			break;
+		}
+		if (undoing) {
+			project::undo(*lane, entry.record);
+		}
+		else {
+			project::redo(*lane, entry.record);
 		}
 	}
 	for (const project::OwnerKey& owner : owners) {
@@ -90,7 +94,7 @@ void RecordedLanes::absorb_newer(RecordedLanes&& newer) {
 	newer.entries_.insert(newer.entries_.end(), std::make_move_iterator(entries_.begin()),
 	                      std::make_move_iterator(entries_.end()));
 	entries_ = std::move(newer.entries_);
-	entries_.shrink_to_fit(); // a run's step holds no spare room, as each record holds none
+	entries_.shrink_to_fit(); // a run's step holds no spare room
 }
 
 void RecordedLanes::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
