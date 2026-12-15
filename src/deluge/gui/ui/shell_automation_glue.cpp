@@ -29,7 +29,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -223,11 +223,10 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 						automation_opened_in_background();
 					}
 					else {
-						swapOutRootUILowLevel(&instrumentClipView);
-						instrumentClipView.openedInBackground();
+						instrumentClipSwapInBackground();
 					}
 				}
-				else if (root == &instrumentClipView) {
+				else if (instrumentClipIs(root)) {
 					swapOutRootUILowLevel(&keyboardScreen);
 					keyboardOpenedInBackground();
 				}
@@ -260,21 +259,6 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	}
 	currentSong->changeFillMode(on);
 	return ActionResult::DEALT_WITH;
-}
-
-ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
-	if (surface == note_edit::Surface::AUTOMATION_NOTES || surface == note_edit::Surface::AUTOMATION_PARAMS) {
-		// Taken now, whether or not a UI is over the view: the caller reads the audition ended.
-		ShellRuntime& rt = shellRuntime();
-		(void)rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-		                                                          .x = static_cast<uint8_t>(kDisplayWidth + 1),
-		                                                          .y = y,
-		                                                          .velocity = 0,
-		                                                          .on = false},
-		                               rt.nowMs());
-		return ActionResult::DEALT_WITH;
-	}
-	return instrumentClipView.auditionPadAction(0, y, true);
 }
 
 bool automationEditorTakesKnobs() {
@@ -371,13 +355,13 @@ std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	const deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
 	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &browser
 	    || browser.browser_id() != deluge::ui::scenes::browser::BrowserId::Sample || Buttons::isShiftButtonPressed()
-	    || getRootUI() != &instrumentClipView) {
+	    || !instrumentClipIs(getRootUI())) {
 		return std::nullopt;
 	}
 	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
 		return ActionResult::DEALT_WITH;
 	}
-	return instrumentClipView.verticalEncoderAction(offset);
+	return instrumentClipRootView().verticalEncoderAction(offset);
 }
 
 std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
@@ -389,11 +373,11 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 	    || clip->type == ClipType::AUDIO) {
 		return ActionResult::DEALT_WITH;
 	}
-	const ActionResult result = instrumentClipView.verticalEncoderAction(offset);
+	instrumentClipVertical(offset);
 	if (getRootUI() == &keyboardScreen) {
 		uiNeedsRendering(&shellHostUI, 0, 0xFFFFFFFF);
 	}
-	return result;
+	return ActionResult::DEALT_WITH;
 }
 
 namespace {

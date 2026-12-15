@@ -21,6 +21,9 @@ inline constexpr size_t kMaxEditPresses = 8;
 inline constexpr size_t kNoteRowsOnScreen = 8;
 /// @brief How long an edit pad must be down to count as held rather than a tap or chord.
 inline constexpr uint32_t kEditPadHoldMs = 80;
+/// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
+///        second of 44.1 kHz samples at 44 a millisecond.
+inline constexpr uint32_t kEditPadTapMs = 501;
 
 /// @brief Which surface takes note edits now. A root surface (`CLIP_GRID`, `AUTOMATION_NOTES`, `AUTOMATION_PARAMS`) is
 ///        set by the clip view that is the root; a menu surface (`MENU_NOTE`, `MENU_NOTE_ROW`) lies over it while the
@@ -117,9 +120,14 @@ public:
 	/// @brief The root surface when row @p y's held audition began: its release goes to that surface's handler.
 	[[nodiscard]] std::optional<NoteSurface> audition_owner(uint8_t y) const;
 	void end_auditions();
+	/// @brief The audition mode ended under audition pads still held (the sound editor leaves with no UI mode set):
+	///        the rows stay held, but `auditioning()` is false until a press begins a hold again or the last pad lets
+	///        go.
+	void leave_audition_mode();
 	[[nodiscard]] std::bitset<kNoteRowsOnScreen> auditioned_rows() const;
 	/// @brief The row @p y's held audition named; none where no audition is held on @p y.
 	[[nodiscard]] std::optional<project::RowAddress> auditioned_row(uint8_t y) const;
+	/// @return Whether the audition mode is on: a row is held and the mode was not left.
 	[[nodiscard]] bool auditioning() const;
 	/// @brief Select @p row at @p y without an audition (a scroll that follows the drum, a drum change).
 	void select_row(uint8_t y, project::RowAddress row);
@@ -183,6 +191,7 @@ private:
 	std::optional<SelectedRow> selected_{};
 	std::array<std::optional<uint8_t>, kNoteRowsOnScreen> row_velocity_{};
 	bool silent_ = false;
+	bool audition_mode_left_ = false;
 	bool row_edited_ = false;
 	bool blinking_ = false;
 	bool flash_on_ = false;

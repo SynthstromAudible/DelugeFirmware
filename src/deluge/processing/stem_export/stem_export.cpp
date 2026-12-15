@@ -21,6 +21,7 @@
 #include "deluge_storage_resource.h"
 #include "extern.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"

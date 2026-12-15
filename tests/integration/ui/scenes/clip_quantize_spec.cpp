@@ -8,10 +8,13 @@
 /// The synth song's rows r1, r2 and r3 are on pad rows 1, 3 and 5, a square 24 ticks: r1 has notes at 48, 72 and 336,
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
 
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -109,10 +112,18 @@ std::vector<project::NoteRowAddress> turn(std::optional<std::span<const project:
 	return deluge::gui::shell_host::clip_edits().quantize(current_clip(), rows, amount, kSquare);
 }
 
-/// @brief The clip view's quantize turns sent to @p fake while it lives.
+/// @brief The instrument clip scene's quantize turns sent to @p fake while it lives.
 struct Routed {
-	explicit Routed(RecordingClipEdits& fake) { deluge::gui::shell_host::route_clip_edits(&fake); }
-	~Routed() { deluge::gui::shell_host::route_clip_edits(nullptr); }
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	explicit Routed(RecordingClipEdits& fake) {
+		ports.clip_edits = &fake;
+		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
+	}
+	~Routed() {
+		deluge::gui::shell_host::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };
@@ -234,7 +245,7 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 		    std::format("quantize {} {} +2 24", current_clip().clip_id, r2)});
 	});
 
-	it("sends quantize-all for every row with the tempo encoder pressed, and repaints the pad rows of the rows "
+	it("sends quantize-all for every row with the tempo encoder pressed, and repaints the grid for the rows "
 	   "answered", _ {
 		const QuantizeOn quantize;
 		ne::TwinRun run{ne::SongKind::SYNTH};
@@ -245,12 +256,13 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 
 		run.feed({Step::pad(kAudition, 3, true), Step::press(ButtonId::TempoEnc, true),
 		          Step::turn(EncoderRole::Tempo, 1)});
-		clearPendingUIRendering();
+		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
 		run.feed({Step::turn(EncoderRole::Tempo, 1)});
 
 		expect(fake.calls).to_equal(
 		    std::vector<std::string>{std::format("quantize {} all +1 24", current_clip().clip_id)});
-		expect(whichMainRowsNeedRendering).to_equal(uint32_t{0b100010});
+		// The scene draws the whole grid from the model, so the answered rows are in the grid it draws after the turn.
+		expect(deluge::gui::ui::shellRuntime().shell().grid_renders()).not_().to_equal(renders);
 	});
 });
 // clang-format on

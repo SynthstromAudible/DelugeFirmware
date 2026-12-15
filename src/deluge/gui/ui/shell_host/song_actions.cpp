@@ -19,8 +19,9 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
+#include "model/clip/instrument_clip_minder.h"
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
@@ -77,6 +78,8 @@ public:
 
 	void start_stem_export() override { shell_host::start_stem_export(); }
 
+	void start_drum_stem_export() override { stemExport.startStemExportProcess(StemExportType::DRUM); }
+
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		if (!sessionEnterMidiLearnMode()) {
 			return std::unexpected(deluge::ui::scenes::bind::Refusal::ModeNotAvailable);
@@ -96,14 +99,14 @@ public:
 		// The instrument clip minder shows the new scale's name (or that it can't be used), the keyboard's or the clip
 		// view's alike; the view beneath then redraws with the new colours
 		const bool inKeyboard = getRootUI() == &keyboardScreen;
-		if (!static_cast<InstrumentClipMinder&>(instrumentClipView).setScale(chosen)) {
+		if (!instrumentClipMinder().setScale(chosen)) {
 			return;
 		}
 		if (inKeyboard) {
 			keyboardScaleChanged();
 		}
 		else {
-			instrumentClipView.onScaleChanged();
+			instrumentClipOnScaleChanged();
 		}
 	}
 

@@ -4,10 +4,11 @@
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/storage_manager.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
@@ -86,9 +87,9 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		parse(R"(<setting name="legacyMenu" value="1" />)" "\n");
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
-		(void)instrumentClipView.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)instrumentClipView.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		deluge::ui::test::root_input::open();
+		(void)deluge::ui::test::root_input::button(deluge::hid::button::SELECT_ENC, true);
+		(void)deluge::ui::test::root_input::button(deluge::hid::button::SELECT_ENC, false);
 		expect(getCurrentUI()).to_equal(&shellHostUI);
 		nullifyUIs();
 	});

@@ -529,7 +529,7 @@ fail:
 			preLoadedSong = nullptr;
 		}
 
-		// If we already deleted the old song, make a new blank one. This will take us back to InstrumentClipView.
+		// If we already deleted the old song, make a new blank one. This will take us back to the instrument clip view.
 		if (!currentSong) {
 			setupBlankSong();
 			audioFileManager.deleteAnyTempRecordedSamplesFromMemory();

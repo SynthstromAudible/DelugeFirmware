@@ -52,7 +52,7 @@
                                  # gate). `displayScrollPos()` fires anyway, because legacy's call
                                  # sits OUTSIDE the `if (newXScroll != ...)` guard --
                                  # `TimelineView::horizontalEncoderAction` puts the guard at
-                                 # `timeline_view.cpp` and the call after it; the port
+                                 # `origin/main:src/deluge/gui/views/timeline_view.cpp` and the call after it; the port
                                  # transcribes the placement and argues it at
                                  # `AudioClipScene::nav_horizontal_encoder_action`
                                  # (`audio_clip_scene.cpp`). So the
@@ -94,7 +94,7 @@
                                  # encoder is held clears the clip -- the sample is detached, so the pads go dark -- and
                                  # files the CLEARED popup
 # Snapshotted BEFORE the X-encoder is released, deliberately: the release arm takes the popup down again
-# (`TimelineView::buttonAction`'s `display->cancelPopup()` in `timeline_view.cpp`, ported as a `CancelPopup` notice), so
+# (`TimelineView::buttonAction`'s `display->cancelPopup()` in `origin/main:src/deluge/gui/views/timeline_view.cpp`, ported as a `CancelPopup` notice), so
 # a frame taken after it records the clear with no popup and says nothing about the popup at all.
 2300  button XEnc up
 2400  quit

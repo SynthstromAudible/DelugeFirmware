@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <optional>
 #include <span>
 
@@ -189,6 +190,11 @@ public:
 	/// @brief Select @p drum's row (nullptr for none): the kit's record holds the selection by the drum's id.
 	/// @param drum The drum, one of this kit's, or nullptr.
 	void select_drum(Drum* drum);
+	/// @brief Posts @p drum as the row the kit's MIDI input selected (the latest wins) and raises
+	///        `Dirty::SelectedDrum`; the UI applies it at its next drain. Safe on any tier.
+	void post_midi_selection(Drum* drum);
+	/// @return The posted drum, clearing the post; nullptr when none.
+	[[nodiscard]] Drum* take_midi_selection() { return midi_selection_.exchange(nullptr, std::memory_order_acq_rel); }
 	/// @brief The kit's own rows record: its rows while no track's record holds them (a preset read, a hibernating or
 	///        replaced kit, a kit with no id), and what a track's record takes them from when the kit joins it.
 	[[nodiscard]] const deluge::project::Kit& own_rows() const noexcept { return own_rows_; }
@@ -213,7 +219,8 @@ public:
 	}
 	/// @brief [interaction] The drum of the row at @p index, or nullptr past the rows or for a row with none.
 	[[nodiscard]] Drum* drum_at(int32_t index) const;
-	/// @brief Whether @p drum is one of the kit's.
+	/// @brief Whether @p drum is one of the kit's. Compares the pointer alone, never reading through it: a drum freed
+	///        since a MIDI post named it may be asked about.
 	[[nodiscard]] bool holds(const Drum* drum) const noexcept;
 	/// @brief [interaction] The place of @p drum's row, or nullopt when the kit holds no row for it.
 	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;
@@ -297,7 +304,6 @@ private:
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
-	void possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum);
 
 	// Kit Arp
 	void setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
@@ -307,6 +313,8 @@ private:
 
 	/// The selected row's drum, as the kit's record names it (`DocOutput::selected_drum`).
 	Drum* selected_drum_{nullptr};
+	/// The row MIDI input selected, waiting for the UI's drain; null when none. A drum leaving the kit clears it.
+	std::atomic<Drum*> midi_selection_{nullptr};
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.

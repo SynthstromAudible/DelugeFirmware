@@ -7,10 +7,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/views/audio_clip_sidebar.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 
 namespace deluge::gui::shell_host {
@@ -26,10 +28,22 @@ void clip_context() {
 ///        share with the instrument clip view's; cleared for an audio clip.
 void off_screen_rows(const ::Clip& clip) {
 	if (clip.type == ClipType::INSTRUMENT) {
-		instrumentClipView.fillOffScreenImageStores();
+		instrumentClipTransitionImage(static_cast<const ::InstrumentClip&>(clip), {.off_screen = true});
 	}
 	else {
 		PadLEDs::clearTransitionStoreOffScreenRows();
+	}
+}
+
+/// @brief The clip's sidebar for its kind in the screen's store rows: an instrument clip's mute and audition columns
+///        from the instrument clip scene's image, or the audio clip's into @p image (occupancy @p occupancy).
+void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
+                  uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
+	if (clip.type == ClipType::INSTRUMENT) {
+		instrumentClipTransitionImage(static_cast<const ::InstrumentClip&>(clip), {.sidebar = true});
+	}
+	else {
+		(void)renderAudioClipSidebar(0xFFFFFFFF, image, occupancy);
 	}
 }
 
@@ -42,26 +56,25 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	switch (use) {
 	case FrameUse::EXPLODE:
 		clip_context();
-		// The pads recalculate the clip's row colours, which its off-screen rows are drawn in.
 		automation_transition_pads(image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::EXPAND:
 		clip_context();
 		automation_transition_pads(image, occupancy);
-		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
+		clip_sidebar(clip, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::COLLAPSE:
 		automation_transition_pads(image, occupancy);
-		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
+		clip_sidebar(clip, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::IMPLODE:
 		copy_image_into_store();
 		// The off-screen rows come from the view only while it is the UI the user sees.
 		if (clip.type == ClipType::INSTRUMENT && automation_is(getCurrentUI())) {
-			instrumentClipView.fillOffScreenImageStores();
+			off_screen_rows(clip);
 		}
 		break;
 	}

@@ -30,8 +30,8 @@ class InstrumentClip;
 class Output;
 class ModelStack;
 
-// This class performs operations on an InstrumentClip that are common to both the InstrumentClipView,
-// AutomationInstrumentClipView and KeyboardView.
+// This class performs operations on an InstrumentClip that are common to the instrument clip view, the automation
+// view and the keyboard view.
 
 class InstrumentClipMinder : public ClipMinder {
 public:
@@ -57,8 +57,8 @@ public:
 	/// @brief Ask InstrumentLoad for new-instrument creation. Non-virtual, matching
 	///        changeOutputType()'s shape and for the same reason: an unqualified call from a derived
 	///        class's own scope resolves to THIS version, which is exactly why `consumer` defaults to
-	///        the base tail (`MinderNewInstrument`) rather than InstrumentClipView's fuller one;
-	///        InstrumentClipView::createNewInstrument() passes `ViewNewInstrument`/`KeyboardNewInstrument`
+	///        the base tail (`MinderNewInstrument`) rather than the clip view's fuller one; the clip
+	///        view's and the keyboard's new-instrument gestures pass `ViewNewInstrument`/`KeyboardNewInstrument`
 	///        explicitly instead.
 	///
 	/// Reads getCurrentInstrumentClip() exactly ONCE, here, at dispatch time -- the one legitimate live
@@ -86,8 +86,7 @@ public:
 	void setLedStates();
 	virtual void focusRegained();
 	virtual ActionResult buttonAction(deluge::hid::Button b, bool on);
-	void calculateDefaultRootNote();
-	void drawActualNoteCode(int16_t noteCode);
+	static void drawActualNoteCode(int16_t noteCode);
 	void cycleThroughScales();
 	bool setScale(deluge::music::Scale newScale);
 	void displayScaleName(deluge::music::Scale scale);
@@ -98,8 +97,8 @@ public:
 	/// @brief Change the current clip's output type. Non-virtual: an unqualified call from a derived
 	///        class's own scope (e.g. KeyboardScreen's MIDI/CV buttons, which do not override this)
 	///        resolves to THIS version, not a derived override -- which is exactly why `consumer`
-	///        defaults to the base tail (`ViewChangeTypeMinder`) rather than InstrumentClipView's fuller
-	///        one; InstrumentClipView::changeOutputType() passes `ViewChangeType` explicitly instead.
+	///        defaults to the base tail (`ViewChangeTypeMinder`) rather than the clip view's fuller
+	///        one; the clip view's output-type gestures pass `ViewChangeType` explicitly instead.
 	/// @param newOutputType The type to switch to.
 	/// @param consumer Which completion runs once the swap (if any) actually happens; see
 	///        `PresetConsumer`.

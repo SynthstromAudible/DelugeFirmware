@@ -1,5 +1,7 @@
 #include "ui/scenes/services/clip_controls.h"
 
+#include "ui/scenes/services/global_controls.h"
+
 namespace deluge::ui::scenes::services {
 
 namespace {
@@ -55,14 +57,38 @@ void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, con
 	}
 }
 
+bind::SaveLoadHold ClipControls::hold() const {
+	if (const bind::ClipScreen* s = screen(); s != nullptr) {
+		if (const bind::SaveLoadHold host = s->hold(); host != bind::SaveLoadHold::None) {
+			return host;
+		}
+	}
+	if (controls_ == nullptr) {
+		return bind::SaveLoadHold::None;
+	}
+	if (controls_->holding_save()) {
+		return bind::SaveLoadHold::Save;
+	}
+	return controls_->holding_load() ? bind::SaveLoadHold::Load : bind::SaveLoadHold::None;
+}
+
+void ClipControls::end_hold() const {
+	if (bind::ClipScreen* s = screen(); s != nullptr && s->hold() != bind::SaveLoadHold::None) {
+		s->end_hold();
+	}
+	if (controls_ != nullptr) {
+		controls_->end_load_save_hold();
+	}
+}
+
 bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle) {
 	bind::ClipScreen* const s = screen();
-	const bind::SaveLoadHold hold = s != nullptr ? s->hold() : bind::SaveLoadHold::None;
+	const bind::SaveLoadHold hold = this->hold();
 	const bool midi = clip.kind == TrackKind::MIDI_OUT;
 
 	// SAVE held: the next press says what to save, and ends the hold whatever it is.
 	if (hold == bind::SaveLoadHold::Save && on) {
-		s->end_hold();
+		end_hold();
 		if (midi && is_mod_encoder(b)) {
 			(void)s->open_midi_device_browser(true);
 		}
@@ -78,15 +104,15 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 	// LOAD held: only a load's own buttons end the hold.
 	if (hold == bind::SaveLoadHold::Load && on) {
 		if (midi && is_mod_encoder(b)) {
-			s->end_hold();
+			end_hold();
 			(void)s->open_midi_device_browser(false);
 		}
 		else if (b == ButtonId::XEnc) {
-			s->end_hold();
+			end_hold();
 			open_pattern_browser(*s, hold, ctx);
 		}
 		else if (b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) {
-			s->end_hold();
+			end_hold();
 			(void)s->open_preset_load(b == ButtonId::Synth ? TrackKind::SYNTH
 			                          : b == ButtonId::Kit ? TrackKind::KIT
 			                                               : TrackKind::MIDI_OUT);

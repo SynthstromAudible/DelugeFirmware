@@ -2,19 +2,23 @@
 /// @brief The host's ClipCommands: each command resolved from its clip's or row's address and run on the song, so both
 ///        clip views' pad, button and encoder arms run this one body.
 ///
-/// The clip screen's display facts a command shows itself through stay the screen's (`instrument_clip_helpers.h`): its
-/// colours and its zoom.
+/// The clip screen's own movements a command asks for stay the clip root's (`instrument_clip_root.h`): its zoom and the
+/// menu note editors' entries.
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_note_mode.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -33,11 +37,13 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "util/menu_entry.h"
 
 #include <cstdint>
 #include <optional>
@@ -91,7 +97,7 @@ public:
 		    != Error::NONE) {
 			return false; // out of range: nothing changed and no undo step was made
 		}
-		views::clip_recalculate_colours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0xFFFFFFFF);
 		return true;
 	}
@@ -128,6 +134,15 @@ public:
 		}
 	}
 
+	void start_quantize(project::ClipAddress clip) override {
+		if (current_clip_at(clip) == nullptr) {
+			return;
+		}
+		deluge::gui::ui::note_edit::set_silent(true);
+		auditions().reassess_all(current_audition_clip());
+		enterUIMode(UI_MODE_QUANTIZE);
+	}
+
 	void stop_quantize(project::ClipAddress clip) override {
 		// Quantize stays while another audition is held
 		if (current_clip_at(clip) == nullptr || deluge::gui::ui::note_edit::auditioned_count() != 0) {
@@ -137,6 +152,46 @@ public:
 			display->cancelPopup();
 		}
 		exitUIMode(UI_MODE_QUANTIZE);
+	}
+
+	bool open_note_editor(project::ClipAddress clip) override {
+		::Clip* current = current_clip_at(clip);
+		// Site 12 of `gui/ui/menu_entry.cpp`'s table: the note editor named as `NoteMode::NoteEditor`, `openMenu`
+		// clearing a kit's affect-entire itself
+		return current != nullptr
+		       && deluge::gui::ui::openMenu(current, /*sourceIndex=*/0, /*performanceView=*/false,
+		                                    /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
+		                                    /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::ContextRoot,
+		                                    deluge::gui::ui::NoteMode::NoteEditor);
+	}
+
+	bool open_note_row_editor(project::ClipAddress clip, bool play_direction) override {
+		::Clip* current = current_clip_at(clip);
+		// Site 13 of `gui/ui/menu_entry.cpp`'s table; with the guest open it re-roots the open menu
+		return current != nullptr && deluge::gui::ui::openShellNoteRowEditor(current, play_direction);
+	}
+
+	void refresh_note_menu(bind::NoteMenuRefresh what) override {
+		if (deluge::gui::ui::activeNoteMode() == deluge::gui::ui::NoteModeKind::None) {
+			return;
+		}
+		switch (what) {
+		case bind::NoteMenuRefresh::ReadAgain:
+			deluge::gui::ui::noteModeReadValueAgain();
+			break;
+		case bind::NoteMenuRefresh::ParamMenuOn:
+			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(1);
+			break;
+		case bind::NoteMenuRefresh::ParamMenuOff:
+			deluge::gui::ui::noteModeToggleNoteEditorParamMenu(0);
+			break;
+		case bind::NoteMenuRefresh::ReadAgainOffRoot:
+			if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On
+			    || !deluge::gui::ui::noteModeCurrentMenuItemIs(deluge::gui::ui::NoteModeMenuItem::NoteRowEditorRoot)) {
+				deluge::gui::ui::noteModeReadValueAgain();
+			}
+			break;
+		}
 	}
 
 	bool double_length(project::ClipAddress clip) override {
@@ -159,12 +214,12 @@ public:
 			display->displayError(error);
 			return false;
 		}
-		(void)views::clip_zoom_to_max(false);
+		(void)instrumentClipZoomToMax(false);
 		if (step != nullptr) {
 			step->xZoomClip[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 		}
-		views::clip_display_zoom_level();
+		instrumentClipDisplayZoomLevel();
 		display->consoleText("Clip multiplied");
 		return true;
 	}

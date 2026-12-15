@@ -2,11 +2,12 @@
 /// @brief The host's `ClipNotes`: a scene's pad notes on the current song's clips, sounded and recorded through the
 ///        live-note entry, with what legacy's keyboard did around each note.
 
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -49,12 +50,21 @@ bool sequenced(Instrument& instrument, int32_t note) {
 	return row != nullptr && row->sequenced;
 }
 
-/// @brief A kit row's audition, through the clip view's audition pad (its drum selection, recording and render), with
-///        the clip scrolled so the row is on screen for it and the scroll put back.
+/// @brief A kit row's audition, as its audition pad's (its drum selection, recording and render), with the clip
+///        scrolled so the row is on screen for it and the scroll put back.
 void kit_audition(InstrumentClip& clip, int32_t velocity, int32_t row) {
 	const int32_t y_scroll = clip.yScroll;
 	clip.yScroll = (row / 8) * 8;
-	(void)instrumentClipView.auditionPadAction(velocity, row % 8, false);
+	const deluge::ui::scenes::bind::AuditionPress press{
+	    .clip = {.clip_id = clip.id()},
+	    .y = static_cast<uint8_t>(row % 8),
+	    .on = velocity != 0,
+	    .velocity = velocity == USE_DEFAULT_VELOCITY ? std::nullopt : std::optional{static_cast<uint8_t>(velocity)},
+	};
+	const deluge::ui::scenes::services::AuditionOutcome done = auditions().press(press);
+	if (done.alert_session) {
+		audition_voices().alert_session();
+	}
 	clip.yScroll = y_scroll;
 }
 
@@ -137,7 +147,7 @@ public:
 			return;
 		}
 		Drum* drum = static_cast<Kit*>(clip->output)->getDrumFromNoteCode(clip, note.note);
-		instrumentClipView.setSelectedDrum(drum, true, nullptr, /*shouldSendMidiFeedback=*/false);
+		shell_host::select_drum(drum, true, nullptr, /*send_midi_feedback=*/false);
 	}
 
 	void set_auditioning(bool on) override {

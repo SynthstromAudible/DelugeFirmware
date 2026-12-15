@@ -17,6 +17,7 @@ struct ClipNameScreen {
 	std::string_view type_text; ///< The output's type, as `track_kind_name` gives it.
 	std::string_view name;      ///< The output's name; empty for an unnamed output.
 	std::string_view info;      ///< The clip's line: "Section N" for an unnamed clip, "N: name" for a named one.
+	bool still = false;         ///< A clock runs: a name or line too wide stays at its start, as `main`'s do.
 };
 
 /// @brief `View::drawOutputNameFromDetails`' AUDIO arm with no blink: `output_name` with `name_empty` false (an

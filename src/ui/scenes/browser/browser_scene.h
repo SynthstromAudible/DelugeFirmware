@@ -439,7 +439,8 @@ public:
 	BrowserPads pads() const { return pads_; }
 	/// @brief Which BROWSE blink runs.
 	BrowseBlink browse_blink() const { return browse_blink_; }
-	/// @brief Whether the next `on_enter` is the drum creator's: `InstrumentClipView::enterDrumCreator` opens the
+	/// @brief Whether the next `on_enter` is the drum creator's: `main`'s `InstrumentClipView::enterDrumCreator` opens
+	/// the
 	///        browser with no `SoundEditor::beginScreen` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) after it,
 	///        so only the browser's own blink runs.
 	void set_drum_creator_next(bool from_creator) { drum_creator_next_ = from_creator; }

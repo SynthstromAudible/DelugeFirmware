@@ -47,6 +47,7 @@ struct ClipSidebarRowFact {
 	PadColour colour{};             ///< the row's colour, which its audition pad shows
 	bool root_note{false};          ///< a melodic clip's pitch here is the song's root note
 	bool default_root_flash{false}; ///< SCALE held, the default root note's flash on, and this pitch is that note
+	bool default_root{false};       ///< a melodic clip's pitch here is the default root note SCALE's hold flashes
 	bool selected_drum{false};      ///< a kit's row whose drum is the kit's selected drum
 	bool mute_learned{false};       ///< the row's drum has a MIDI mute command
 	bool mute_learn_held{false};    ///< the row's drum's mute command is the one held for MIDI learn

@@ -9,7 +9,7 @@
 
 #include "gui/ui/save/document_saver.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
@@ -269,7 +269,7 @@ describe document_saver("the document saver", $ {
 	it("writes a pattern of the clip's notes and says PATTERN SAVED, with no read-back", _ {
 		Scope scope;
 		UI* const root = getRootUI();
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		const int32_t verified = documentSaver.savesVerified();
 		PopupCapture popups;
 		expect(documentSaver.beginSave(request_for("PATTERN1", false),

@@ -39,19 +39,30 @@ void clip_name_screen(widgets::oled::OledFrame& f, const ClipNameScreen& d, widg
 	const bool tall = f.style.menu_base_y == widgets::core::kMenuBaseY64;
 	const int32_t name_y = f.bounds().y + (tall ? widgets::core::kOutputNameY64 : widgets::core::kOutputNameY48);
 
+	// While a clock runs `main`'s side scrollers stand at their start, their timer still running at the end pause:
+	// the scroll takes up again a pause after the clocks stop.
+	const auto scroll = [&](gfx::oled::Rect rect, std::string_view text, gfx::oled::FontId font,
+	                        widgets::core::ScrollText& state) {
+		(void)widgets::oled::scroll_text(f, rect, text, font, state, /*allow_motion=*/!d.still);
+		if (d.still) {
+			state.next_step_ms = f.now_ms() + widgets::core::kScrollTime;
+			f.gate().request_repaint_after(widgets::core::kScrollTime, f.now_ms());
+		}
+	};
+
 	// A name too wide for the panel scrolls, as legacy's side-scroller 0 does; one that fits stays as the widget
 	// centred it.
 	const int32_t name_h = widgets::oled::text_height_for(f.style.title_font);
 	if (gfx::oled::string_width_px(d.name, name_h) > f.bounds().w) {
-		(void)widgets::oled::scroll_text(f, gfx::oled::Rect{f.bounds().x, name_y, f.bounds().w, name_h}, d.name,
-		                                 f.style.title_font, name_scroll);
+		scroll(gfx::oled::Rect{.x = f.bounds().x, .y = name_y, .w = f.bounds().w, .h = name_h}, d.name,
+		       f.style.title_font, name_scroll);
 	}
 
 	// Centred when it fits; side-scroller 1 when it does not.
 	const int32_t row_h = widgets::oled::text_height_for(f.style.row_font);
-	const gfx::oled::Rect info_rect{f.bounds().x, name_y + 14, f.bounds().w, row_h};
-	if (gfx::oled::string_width_px(d.info, row_h) > info_rect.w) {
-		(void)widgets::oled::scroll_text(f, info_rect, d.info, f.style.row_font, info_scroll);
+	const gfx::oled::Rect info_rect{.x = f.bounds().x, .y = name_y + 14, .w = f.bounds().w, .h = row_h};
+	if (gfx::oled::scroll_width_px(d.info, row_h) > info_rect.w) {
+		scroll(info_rect, d.info, f.style.row_font, info_scroll);
 		return;
 	}
 	widgets::oled::text(f, info_rect, d.info,

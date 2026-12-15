@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
+#include "model/instrument/audition_holds.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <span>
@@ -220,9 +221,9 @@ void horizontal_released() {
 	session().horizontal_released(now_ms());
 }
 
-bool horizontal_quiet_for(uint32_t ms) {
+bool horizontal_quiet_for(uint32_t ms, uint32_t now_ms) {
 	const std::optional<uint32_t> released = session().horizontal_released_ms();
-	return !released.has_value() || now_ms() - *released >= ms;
+	return !released.has_value() || now_ms - *released >= ms;
 }
 
 void audition_press(uint8_t y, project::ClipId clip, std::optional<project::NoteRowId> row,
@@ -249,10 +250,16 @@ void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::Not
 
 void audition_release(uint8_t y) {
 	session().audition_release(y);
+	model::live_note::audition_release(y);
+}
+
+void leave_audition_mode() {
+	session().leave_audition_mode();
 }
 
 void end_auditions() {
 	session().end_auditions();
+	model::live_note::audition_release_all();
 }
 
 bool row_auditioned(uint8_t y) {

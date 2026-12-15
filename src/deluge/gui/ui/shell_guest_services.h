@@ -95,9 +95,18 @@ void forgetShellServicesSong();
 ///        own changes move it, so a learn a legacy view began is left alone.
 void mirrorShellLearnUiMode();
 
+/// @brief `mirrorShellLearnUiMode` for a learn service @p active now, @p was_active at the last mirror (updated): a
+///        learn begun puts `currentUIMode` in learn from none and clears the legacy views' held learn target, as
+///        `View::startMIDILearn` does, which their learn pads and sidebar read; a learn ended leaves the mode.
+void mirrorLearnUiMode(bool active, bool& was_active);
+
 /// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song and the root view now, before a root view's gesture
 ///        reads them: `currentSong` and `currentUIMode` move between events, with no menu open to re-read them.
 void refreshKnobsForRoot();
+
+/// @brief Whether the root is one of `main`'s timeline views: the instrument clip, automation, audio clip or arranger
+///        view, each hosted by the shell.
+[[nodiscard]] bool rootIsTimelineView();
 
 /// @brief After a guest tick, re-render the root's audition column (or the keyboard) when the menu's selected
 ///        range or the source's number of ranges changed (`SoundEditor::possibleChangeToCurrentRangeDisplay`, which
@@ -141,7 +150,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool on);
 
 /// @brief Whether a scene of kind @p kind frontmost on the guest stands for one of the three UIs under which
-///        `InstrumentClipView::setSelectedDrum` keeps the kit's selection: the sample browser, the sample marker
+///        a drum selection (`shell_host::select_drum`) keeps the kit's selection: the sample browser, the sample marker
 ///        editor and the drum rename.
 /// @param kind  The scene's `SceneKind`, as its underlying integer (this header names no port type).
 /// @param which The browser's `BrowserId` or the rename's `TargetId`; ignored for every other kind.

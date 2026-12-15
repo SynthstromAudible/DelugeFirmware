@@ -3,9 +3,9 @@
 ///        navigation's time window every body answers.
 
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -57,7 +57,8 @@ void copy_image_into_store() {
 
 ClipTimeWindow clip_time_window() {
 	// The instrument clip view's columns are the clip navigation's: its scroll and zoom, triplets included.
-	return {.start = instrumentClipView.getPosFromSquare(0), .end = instrumentClipView.getPosFromSquare(kDisplayWidth)};
+	const deluge::ui::scenes::timeline::TimelineState timeline = song_clip_timeline();
+	return {.start = timeline.pos_from_square(0), .end = timeline.pos_from_square(kDisplayWidth)};
 }
 
 } // namespace deluge::gui::shell_host

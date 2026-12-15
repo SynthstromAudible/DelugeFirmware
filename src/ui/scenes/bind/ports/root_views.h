@@ -41,6 +41,9 @@ struct ShortcutPad {
 	bool operator==(const ShortcutPad&) const = default;
 };
 
+/// @brief The velocity shortcut: with a row auditioned, its press opens the automation view's note editor on velocity.
+inline constexpr ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
+
 /// @brief How the automation view opens.
 struct AutomationEntry {
 	/// @brief Where the view opens: on the current clip, or on the song's arrangement.
@@ -76,6 +79,8 @@ public:
 	/// @brief The instrument clip view, its colours worked out again (the keyboard's KEYBOARD release, the automation
 	///        view's CLIP back).
 	virtual void to_instrument_clip() = 0;
+	/// @brief The keyboard screen on the current clip (KEYBOARD over an instrument clip, or its automation view).
+	virtual void to_keyboard() = 0;
 	/// @brief Offer a main pad to the menu's shortcuts, as `menuShortcutPadAction` does, press and release alike: the
 	///        host decides from the shortcut settings and the menu's tables whether the pad is a shortcut.
 	/// @param x The pad's column. @param y The pad's row. @param on True for a press.

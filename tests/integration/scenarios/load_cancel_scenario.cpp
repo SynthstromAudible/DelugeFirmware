@@ -52,7 +52,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -60,6 +60,7 @@
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -410,7 +411,7 @@ void stepFixture() {
 		return;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	currentUIMode = UI_MODE_NONE;
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
 	const bool opened =
@@ -652,10 +653,11 @@ void stepRefusedStart() {
 	// Closed as its long-press BACK closes it: LCF stays, as nothing of the browser's is still loading.
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	currentUIMode = UI_MODE_NONE;
 	mark();
-	(void)instrumentClipView.createNewInstrument(OutputType::SYNTH, false);
+	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
+	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
 	const LoadTicket ticket = instrumentLoad.currentTicket();
 	const CancelResult result = instrumentLoad.cancel(ticket);
 	const bool stillInFlight =

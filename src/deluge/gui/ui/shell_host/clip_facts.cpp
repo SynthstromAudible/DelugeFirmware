@@ -26,7 +26,8 @@ PadColour pad_colour(RGB c) {
 	return PadColour{.r = c.r, .g = c.g, .b = c.b};
 }
 
-/// @brief The sidebar's facts of @p clip, as `InstrumentClipView::drawMuteSquare` and `drawAuditionSquare` read them.
+/// @brief The sidebar's facts of @p clip, as main's `InstrumentClipView::drawMuteSquare` and `drawAuditionSquare` read
+/// them.
 deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	const bool kit = clip.output->type == OutputType::KIT;
 	const bool selecting_ranges = deluge::gui::ui::rangeDependentMenuOpen();
@@ -55,6 +56,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote),
 		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
 		                          && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
+		    .default_root = !kit && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
 		    .mute_learn_held = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr

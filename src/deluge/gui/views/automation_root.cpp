@@ -24,6 +24,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -31,10 +32,10 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
+#include "gui/views/randomize_drums.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -43,10 +44,12 @@
 #include "io/midi/midi_transpose.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/cable_model.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -191,10 +194,57 @@ void audio_clip_cursor(::Clip& clip) {
 	}
 }
 
+/// @brief An instrument clip's tick squares, as its clip view sends them each frame: the column the clip plays at,
+///        a row playing at a position of its own at that position's column (the note editor shows its one row's on
+///        every row), none while stopped, the clip inactive, an animation runs or a count-in plays; a muted row's
+///        square dimmed, every other row's red while the clip records linearly.
+void instrument_clip_cursor(::InstrumentClip& clip) {
+	if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
+	    || PadLEDs::flashCursor == FLASH_CURSOR_OFF) {
+		return;
+	}
+	constexpr auto kNone = static_cast<uint8_t>(deluge::ui::widgets::grid::kNoTickSquare);
+	const bool no_square = !playbackHandler.isEitherClockActive() || !currentSong->isClipActive(&clip)
+	                       || currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
+	                       || playbackHandler.ticksLeftInCountIn != 0;
+	deluge::ui::scenes::timeline::TimelineState timeline{};
+	const auto& view_state = currentSong->persistentView;
+	timeline.adopt({.x_scroll = view_state.xScroll[NAVIGATION_CLIP],
+	                .x_zoom = view_state.xZoom[NAVIGATION_CLIP],
+	                .triplets_on = view_state.tripletsOn,
+	                .triplets_level = view_state.tripletsLevel});
+	const auto column = [&](int32_t pos) {
+		const int32_t square = timeline.square_from_pos(pos);
+		return square >= 0 && square < kDisplayWidth ? static_cast<uint8_t>(square) : kNone;
+	};
+	std::array<uint8_t, kDisplayHeight> squares{};
+	squares.fill(no_square ? kNone : column(static_cast<int32_t>(clip.getLivePos())));
+	std::array<uint8_t, kDisplayHeight> colours{};
+	const uint8_t playing_colour = clip.getCurrentlyRecordingLinearly() ? 2 : 0;
+	const std::optional<uint8_t> editor_y =
+	    automation_notes_root() ? std::optional<uint8_t>{deluge::gui::ui::note_edit::selected_y().value_or(0)}
+	                            : std::nullopt;
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		NoteRow* const row = clip.getNoteRowOnScreen(editor_y.has_value() ? *editor_y : y, currentSong);
+		colours[y] = row != nullptr && row->muted() ? 1 : playing_colour;
+		if (no_square || row == nullptr) {
+			continue;
+		}
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(clip, *row);
+		const std::optional<int32_t> pos =
+		    address ? deluge::bridge::independent_play_pos(*currentSong, *address) : std::nullopt;
+		if (pos) {
+			squares[y] = column(*pos);
+		}
+	}
+	PadLEDs::setTickSquares(squares.data(), colours.data());
+}
+
 /// @brief The view's own graphics routine outside the scene: an instrument clip's tick squares as its clip view sends
-///        them, an audio clip's play cursor. The arrangement's frame is the scene's own.
+///        them (a drum randomize's walk first), an audio clip's play cursor. The arrangement's frame is the scene's
+///        own.
 void automation_graphics_routine() {
-	if (automation_on_arranger_view()) {
+	if (automation_on_arranger_view() || currentSong == nullptr) {
 		return;
 	}
 	Clip* const clip = getCurrentClip();
@@ -202,7 +252,8 @@ void automation_graphics_routine() {
 		return;
 	}
 	if (clip->type == ClipType::INSTRUMENT) {
-		instrumentClipView.graphicsRoutine();
+		deluge::gui::randomizeDrums.routine();
+		instrument_clip_cursor(static_cast<::InstrumentClip&>(*clip));
 		return;
 	}
 	audio_clip_cursor(*clip);
@@ -338,7 +389,9 @@ void automation_focus_regained() {
 	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(clip);
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
-	instrumentClipView.setLedStates();
+	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+	instrumentClipMinderSetLedStates(instrumentClipMinder());
 	pads_into_fade_store();
 }
 
@@ -404,6 +457,19 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 
 void AutomationRootHooks::focus_regained() {
 	automation_focus_regained();
+}
+
+ActionResult AutomationRootHooks::tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed) {
+	// The note editor's scene quantizes over the auditions held there, the turn reaching it through the shell (the
+	// encoder held is its own held button); the param editor leaves the encoder to the tempo.
+	(void)encoder_pressed;
+	(void)shift_pressed;
+	if (!scene().takes_tempo_turn()) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	deluge::gui::ui::shellRuntime().feedDetents(deluge::ui::widgets::core::EncoderRole::Tempo, offset);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
+	return ActionResult::DEALT_WITH;
 }
 
 // The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
@@ -480,7 +546,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 
 void automation_reset_shortcut_blinking() {
 	scene().reset_shortcut_blinking();
-	instrumentClipView.resetSelectedNoteRowBlinking();
+	deluge::gui::ui::note_edit::stop_blink();
 }
 
 bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project::ParamAddress& address) {
@@ -541,9 +607,15 @@ void automation_leave_menu_view() {
 	scene().set_menu_view(false);
 	RootUI* const previous = g_menu_view_previous;
 	g_menu_view_previous = nullptr;
-	swapOutRootUILowLevel(previous);
-	// The swap gives the automation surface up; the clip view takes its own when it is the root it went back to.
-	instrumentClipView.take_note_edits();
+	// The swap gives the automation surface up; the clip's root, when it is the root it went back to, seats its scene
+	// again and takes its own.
+	if (instrumentClipIs(previous)) {
+		instrumentClipSwapInBackground();
+		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
+	}
+	else {
+		swapOutRootUILowLevel(previous);
+	}
 	uiNeedsRendering(previous);
 	view.setKnobIndicatorLevels();
 }
@@ -556,7 +628,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
 	scene().stop_toggle_blinks();
-	instrumentClipView.resetSelectedNoteRowBlinking();
+	deluge::gui::ui::note_edit::stop_blink();
 	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();
 	PadLEDs::reassessGreyout();
@@ -598,12 +670,6 @@ void automation_audio_clip_length_to_sample() {
 
 void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
-	// The clip's row colours, which the clip's sidebar and its off-screen rows beside these pads are drawn in.
-	if (!automation_on_arranger_view()) {
-		if (::Clip* const clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-		}
-	}
 	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
 	::Clip* const current = getCurrentClip();
 	const deluge::ui::gfx::grid::PadGrid pads =
@@ -616,4 +682,15 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 			occupancy[y][x] = image[y][x] != RGB{} ? 64 : 0;
 		}
 	}
+}
+
+bool automation_current() {
+	const std::optional<deluge::gui::ui::note_edit::Surface> owner = deluge::gui::ui::note_edit::owner();
+	return getCurrentUI() == getRootUI()
+	       && (owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES
+	           || owner == deluge::gui::ui::note_edit::Surface::AUTOMATION_PARAMS);
+}
+
+bool automation_notes_root() {
+	return deluge::gui::ui::note_edit::root_surface() == deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES;
 }

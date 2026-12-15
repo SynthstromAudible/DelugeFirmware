@@ -6,7 +6,9 @@
 /// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -14,7 +16,6 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -44,6 +45,7 @@
 #include "util/string.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -165,8 +167,8 @@ public:
 			return out;
 		}
 		::NoteRow& row = *target->row;
-		SquareInfo info[kDisplayWidth];
-		row.getRowSquareInfo(length, info);
+		std::array<SquareInfo, kDisplayWidth> info{};
+		row.getRowSquareInfo(length, song_clip_timeline().square_edges(), info);
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			bind::VelocitySquare& square = out.squares[x];
 			if (out.past_end[x] || info[x].numNotes == 0 || info[x].firstNote == nullptr) {
@@ -243,7 +245,7 @@ public:
 	}
 
 	[[nodiscard]] project::RowAddress row_at(project::ClipAddress /*clip*/, uint8_t y) const override {
-		return instrumentClipView.row_address_at(y);
+		return shown_row_address(y);
 	}
 
 	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address, bind::LaneWindow window) const override {
@@ -267,6 +269,7 @@ public:
 			return;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
+		const deluge::ui::scenes::timeline::SquareEdges edges = song_clip_timeline().square_edges();
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); ++i) {
 			::NoteRow& row = clip->noteRows[i];
 			const std::optional<project::NoteRowAddress> named =
@@ -275,8 +278,8 @@ public:
 			if (!target) {
 				continue;
 			}
-			SquareInfo info[kDisplayWidth];
-			row.getRowSquareInfo(bridge::loop_length_of(*target), info);
+			std::array<SquareInfo, kDisplayWidth> info{};
+			row.getRowSquareInfo(bridge::loop_length_of(*target), edges, info);
 			// The clip view's colour for the row: a kit's by its index, a melodic row's by its pitch.
 			const int32_t hue_index = (kit ? i : row.y()) + clip->colourOffset() + row.getColourOffset(clip);
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -308,7 +311,7 @@ public:
 		const bool changed = apply_velocities(note.row, std::move(entries));
 		if (changed) {
 			show_velocity(velocity != 0 ? ShownVelocity{velocity} : std::nullopt, 0);
-			instrumentClipView.reassessAllAuditionStatus();
+			auditions().reassess_all(current_audition_clip());
 		}
 		return changed;
 	}
@@ -325,7 +328,7 @@ public:
 		}
 		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
 		show_velocity(count > 1 ? ShownVelocity{MixedVelocities{}} : mean != 0 ? ShownVelocity{mean} : std::nullopt, 0);
-		instrumentClipView.reassessAllAuditionStatus();
+		auditions().reassess_all(current_audition_clip());
 		return mean;
 	}
 
@@ -438,7 +441,7 @@ public:
 		::NoteRow& row = *target->row;
 		::InstrumentClip* clip = target->clip;
 		if (clip->output->type == OutputType::KIT) {
-			instrumentClipView.setSelectedDrum(row.drum);
+			shell_host::select_drum(row.drum);
 		}
 		// The knobs on the held notes' region: from the first note to the next note after the last, at least the
 		// square.
@@ -454,111 +457,57 @@ public:
 			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
 			                  bridge::address_of(*clip, row));
 		}
-		instrumentClipView.reassessAuditionStatus(held.y);
+		// The MPE played while the note is held edits it.
+		if (held.slot.has_value()) {
+			shell_host::forget_held_note_expression(*held.slot);
+			shell_host::mpe_capture_begin(*held.slot);
+		}
+		auditions().reassess(current_audition_clip(), held.y);
+		// The squares under the held presses, as the clip screen reads them for the note editor's values
+		shell_host::read_press_squares(row, bridge::loop_length_of(*target), held.y);
+	}
+
+	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
+		::InstrumentClip* found = instrument_clip(project::ClipId{clip.clip_id});
+		if (found != nullptr) {
+			static_cast<Instrument*>(found->output)->setDefaultVelocity(velocity);
+		}
+	}
+
+	void press_without_row(project::ClipAddress clip) override {
+		::InstrumentClip* found = instrument_clip(project::ClipId{clip.clip_id});
+		if (found != nullptr && found->output->type == OutputType::KIT) {
+			shell_host::select_drum(nullptr);
+		}
+	}
+
+	[[nodiscard]] bool note_from(project::NoteRowAddress row, uint32_t pos) const override {
+		const std::optional<bridge::RowTarget> target = row_of(row);
+		return target
+		       && target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(pos))) != nullptr;
 	}
 
 	void release(uint8_t y, bool last) override {
 		// The probability editor's permanent popup goes with the press.
 		display->cancelPopup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
+		forget_ended_presses();
 		if (last) {
-			instrumentClipView.checkIfAllEditPadPressesEnded();
+			close_edit_presses_if_none();
 		}
-		instrumentClipView.reassessAuditionStatus(y);
+		auditions().reassess(current_audition_clip(), y);
 	}
 
-	bind::AuditionResult audition(const bind::AuditionPress& press) override {
-		::InstrumentClip* clip = instrument_clip(project::ClipId{press.clip.clip_id});
-		if (clip == nullptr) {
-			return {};
+	void end_press(uint8_t y) override {
+		forget_ended_presses();
+		close_edit_presses_if_none();
+		if (!playbackHandler.isEitherClockActive()) {
+			auditions().reassess(current_audition_clip(), y);
 		}
-		// A press while the tempo encoder quantizes sounds nothing.
-		const bool silent = press.silent || isUIModeActive(UI_MODE_QUANTIZE);
-		// The legacy audition's strike: 0 for a release, 255 for the instrument's default.
-		const int32_t strike = !press.on ? 0 : press.velocity.value_or(255);
-		const ClipAudition done =
-		    audition_clip_row(*clip, press.y, strike, silent, !press.note_editor, !press.keep_row);
-		if (!done.row_found) {
-			return {};
-		}
-		renderingNeededRegardlessOfUI(0, 1 << press.y);
-		last_ = done;
-		last_y_ = press.y;
-		return {.row_changed = done.row_changed, .drum_changed = done.drum_changed};
 	}
-
-	void show_audition() override {
-		// The caller's reaction to a drum change first (its selection cleared queues its popup's cancel), as `main`
-		// cancels before `drawNoteCode` draws.
-		if (last_.drum_changed) {
-			showQueuedNotices();
-		}
-		show_clip_audition(last_, last_y_);
-		last_ = {};
-	}
-
-private:
-	ClipAudition last_{};
-	uint8_t last_y_ = 0;
 };
 
 } // namespace
-
-ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
-                               bool change_row_selection) {
-	if (playbackHandler.shouldRecordNotesNow()) {
-		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
-	}
-	if (note_edit::row_edited() && velocity == 0) {
-		// The row's quantize or humanize edit ends with its audition.
-		actionLogger.closeAction(ActionType::NOTE_NUDGE);
-	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const bool active_on_instrument =
-	    InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(setupModelStackWithSong(memory, currentSong));
-	auto* output = static_cast<Instrument*>(clip.output);
-	const bool kit = output->type == OutputType::KIT;
-	ModelStackWithNoteRow* with_row = bridge::row_stack_on_screen(memory, *currentSong, clip, y);
-	ModelStackWithTimelineCounter* with_clip = with_row->toWithTimelineCounter();
-
-	ClipAudition out{.row_found = true};
-	Drum* drum = nullptr;
-	if (kit) {
-		// A kit's empty pad row has no drum to sound, and makes none.
-		if (with_row->getNoteRowAllowNull() == nullptr) {
-			return {};
-		}
-		drum = with_row->getNoteRow()->drum;
-		out.drum_changed = static_cast<Kit*>(output)->selected_drum() != drum;
-	}
-	else if (output->type == OutputType::SYNTH) {
-		instrumentClipView.potentiallyUpdateMultiRangeMenu(velocity, y, output);
-	}
-	instrumentClipView.potentiallyRecordAuditionPadAction(active_on_instrument, velocity, y, output, kit, with_clip,
-	                                                      with_row, drum);
-	NoteRow* on_active = instrumentClipView.getNoteRowOnActiveClip(y, output, active_on_instrument, with_row, drum);
-	if (velocity != 0) {
-		const uint8_t selected_before = InstrumentClipView::selected_row_y();
-		(void)instrumentClipView.startAuditioningRow(velocity, y, silent, kit, on_active, drum, draw_note_code);
-		out.row_changed = !kit && InstrumentClipView::selected_row_y() != selected_before;
-	}
-	else {
-		instrumentClipView.finishAuditioningRow(y, with_row, on_active, change_row_selection);
-	}
-	out.note_code = draw_note_code && velocity != 0;
-	out.alert_session = !active_on_instrument && velocity != 0;
-	return out;
-}
-
-void show_clip_audition(const ClipAudition& done, int32_t y) {
-	if (done.note_code) {
-		instrumentClipView.drawNoteCode(static_cast<uint8_t>(y));
-	}
-	// After the drum's selection, which resets the LEDs.
-	if (done.alert_session) {
-		indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
-	}
-}
 
 const bind::VelocityFacts& velocity_facts() {
 	static constinit const HostVelocityFacts facts;

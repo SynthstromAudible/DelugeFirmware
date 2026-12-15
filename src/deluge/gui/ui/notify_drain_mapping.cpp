@@ -12,8 +12,8 @@ LegacyRedraw legacy_redraw_for(const deluge::base::notify::DirtySet& d) {
 	};
 	r.main_rows = any({Dirty::GridMain, Dirty::ClipContent, Dirty::NoteRows, Dirty::SampleReady, Dirty::PlaybackState,
 	                   Dirty::SongSwapped, Dirty::OutputChanged, Dirty::SelectedDrum});
-	// ClipContent/NoteRows also mark the sidebar dirty: InstrumentClipView::clipNeedsReRendering()
-	// re-renders its sidebar too, and SessionView's grid layout re-renders main + sidebar together.
+	// ClipContent/NoteRows also mark the sidebar dirty: the instrument clip view re-renders its sidebar
+	// with its rows, and SessionView's grid layout re-renders main + sidebar together.
 	// Over-invalidation for the layouts that only wanted main rows, never loss.
 	r.sidebar_rows = any({Dirty::GridSidebar, Dirty::OutputChanged, Dirty::SelectedDrum, Dirty::PlaybackState,
 	                      Dirty::MidiLearn, Dirty::ClipContent, Dirty::NoteRows});

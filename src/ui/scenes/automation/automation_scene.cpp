@@ -23,6 +23,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
 
@@ -117,7 +118,8 @@ void AutomationScene::reset() {
 	restart_blink();
 	stop_toggle_blinks();
 	interpolation_blink_off_ = false;
-	row_blink_.reset();
+	row_blink_.stop();
+	quantize_.reset();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
 	probability_popup_until_ms_.reset();
@@ -169,7 +171,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	                                        project::device_path::kAutomationInterpolate);
 	pad_selection_mode_ = false;
 	editor_ = Overview{};
-	row_blink_.reset();
+	row_blink_.stop();
 	restart_blink();
 	stop_toggle_blinks();
 	seen_drum_.reset();
@@ -192,9 +194,9 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 			}
 			ports_->automation_selection->select_note_velocity(
-			    context_.owner, entry.velocity_shortcut.value_or(bind::ShortcutPad{.x = 15, .y = 1}));
+			    context_.owner, entry.velocity_shortcut.value_or(bind::kVelocityShortcut));
 			editor_ = NoteEditor{};
-			row_blink_.reset();
+			row_blink_.stop();
 		}
 		break;
 	}
@@ -224,7 +226,7 @@ void AutomationScene::refresh() {
 	    || (was_param != nullptr && param != nullptr && was_param->address != param->address)) {
 		restart_blink();
 		if (mode() == Mode::Note) {
-			row_blink_.reset();
+			row_blink_.stop();
 		}
 	}
 	// A melodic clip's note editor edits the row its selected pad row shows: a scroll made under it (an undo putting
@@ -459,8 +461,8 @@ Result AutomationScene::leave(Leave to) {
 		}
 		break;
 	case Leave::Keyboard:
-		if (leaves != nullptr) {
-			leaves->to_keyboard();
+		if (views != nullptr) {
+			views->to_keyboard();
 		}
 		break;
 	case Leave::Refused:
@@ -510,7 +512,13 @@ void AutomationScene::on_resume() {
 	// Back over the view, as `main`'s focus coming back (`focusRegained` → `blinkShortcuts`, every blink flag cleared
 	// first): the selected param's shortcut blinks afresh, the note editor's row blinks afresh, on, the toggles'
 	// shortcuts flash at once, and the mod LEDs are set again.
-	row_blink_.reset();
+	// An instrument clip's view comes back through `InstrumentClipMinder::focusRegained`, which draws its screen
+	// afresh, so no press's straight-drawn value stays; an audio clip's or the arrangement's draws nothing.
+	if (context_.kind == ContextKind::InstrumentClip) {
+		held_screen_.reset();
+		press_screen_.reset();
+	}
+	row_blink_.stop();
 	restart_blink();
 	stop_toggle_blinks();
 	blink_shortcuts();
@@ -857,7 +865,7 @@ std::optional<uint8_t> AutomationScene::sole_auditioned_y() const {
 void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
 	if (ctx.held.has(ButtonId::Learn)) {
-		(void)scale.learn_user_scale(clip);
+		services::show_scale_outcome(scale.learn_user_scale(clip), ports_->clip_screen);
 		return;
 	}
 	if (in_scale && ctx.shift) {
@@ -872,10 +880,11 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 			ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
 		}
 		if (in_scale) {
-			(void)scale.root_from_row(clip, *y);
+			services::show_scale_outcome(scale.root_from_row(clip, *y), ports_->clip_screen);
 		}
 		else {
-			(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y));
+			services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(y)),
+			                             ports_->clip_screen);
 		}
 		return;
 	}
@@ -900,7 +909,8 @@ void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, co
 		(void)scale.exit_scale_mode(clip, bind::ScalePresentation::ClipScreen);
 	}
 	else {
-		(void)scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt));
+		services::show_scale_outcome(scale.enter_scale_mode(clip, bind::ScaleEntry::clip_screen_on(std::nullopt)),
+		                             ports_->clip_screen);
 	}
 }
 
@@ -1007,6 +1017,8 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		return vertical(event.delta, ctx);
 	case EncoderRole::Select:
 		return select_turn(event.delta, ctx);
+	case EncoderRole::Tempo:
+		return note_tempo(event.delta, ctx);
 	default:
 		return Result::unhandled();
 	}
@@ -1087,12 +1099,20 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 }
 
 Result AutomationScene::cross_screen(bool on, const UiContext& /*ctx*/) {
-	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap) {
-		// Wrap editing is the note editor's; the overview and the param editor refuse it.
-		return mode() != Mode::Note ? handled() : Result::unhandled();
-	}
 	if (on) {
 		cross_screen_alone_ = true;
+		return handled();
+	}
+	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap) {
+		// Wrap editing is the note editor's, a row longer than the clip counting; the overview and the param editor
+		// refuse it.
+		bind::ClipEdits* edits = ports_ != nullptr ? ports_->clip_edits : nullptr;
+		if (std::exchange(cross_screen_alone_, false) && mode() == Mode::Note && idle() && context_.clip
+		    && edits != nullptr) {
+			const std::optional<services::SelectedRow> selected = selected_row();
+			edits->toggle_wrap_editing(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+			return repainted();
+		}
 		return handled();
 	}
 	// A release with nothing else pressed since its press, and nothing held: the follow mode toggled.

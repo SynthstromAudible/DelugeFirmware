@@ -231,8 +231,6 @@ public:
 	virtual void back_to_arranger() = 0;
 	/// @brief The audio clip view on the current clip (CLIP in an audio clip's context).
 	virtual void to_audio_clip() = 0;
-	/// @brief The keyboard screen on the current clip (KEYBOARD in an instrument clip's context).
-	virtual void to_keyboard() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

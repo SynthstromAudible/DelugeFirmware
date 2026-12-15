@@ -22,6 +22,7 @@
 ///        view feeds it, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -81,6 +82,9 @@ struct GraphicsRoutine;
 struct AffectEntire;
 struct PadTaken;
 struct FocusRegained;
+struct TempoEncoder;
+struct ButtonTaken;
+struct PlaybackChanged;
 } // namespace root_hook
 
 /// @brief A hooks type's list of the hooks it provides (`root_hook` names).
@@ -120,6 +124,14 @@ struct RootHookList {};
 /// * `static void focus_regained()` (`root_hook::FocusRegained`) -- the view's half of its focus coming back on the
 ///   shared legacy `View` (the knobs onto its clip), which the scene, below `View`, cannot take; after the shell's
 ///   held buttons are brought to the hardware's. Else nothing.
+/// * `static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed)`
+///   (`root_hook::TempoEncoder`) -- the view's use of a tempo encoder turn while it is the current UI
+///   (`UI::tempoEncoderAction`); NOT_DEALT_WITH leaves it to the tempo. Else NOT_DEALT_WITH.
+/// * `static bool button_taken(deluge::hid::Button b, bool on)` (`root_hook::ButtonTaken`) -- a button the scene takes
+///   whole while the view is the current UI, so legacy's tail after the view (`Buttons::buttonAction`'s own arms) does
+///   not run; asked after the press is fed to the shell. Else none.
+/// * `static void playback_changed()` (`root_hook::PlaybackChanged`) -- the view's half of playback beginning or
+///   ending (`notifyPlaybackBegun`, `playbackEnded`), whether or not it is the current UI. Else nothing.
 ///
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
@@ -179,6 +191,18 @@ template <typename H>
 concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
 	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
 };
+template <typename H>
+concept HasTempoEncoder = requires(int8_t offset, bool encoder_pressed, bool shift_pressed) {
+	{ H::tempo_encoder(offset, encoder_pressed, shift_pressed) } -> std::same_as<ActionResult>;
+};
+template <typename H>
+concept HasButtonTaken = requires(deluge::hid::Button b, bool on) {
+	{ H::button_taken(b, on) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasPlaybackChanged = requires {
+	{ H::playback_changed() } -> std::same_as<void>;
+};
 
 /// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
 template <typename Hook, typename H>
@@ -205,6 +229,12 @@ template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::FocusRegained, H> = HasFocusRegained<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::TempoEncoder, H> = HasTempoEncoder<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ButtonTaken, H> = HasButtonTaken<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::PlaybackChanged, H> = HasPlaybackChanged<H>;
 
 /// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
 template <typename Hook, typename H>
@@ -231,6 +261,12 @@ template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
 template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::FocusRegained, H> = requires { &H::focus_regained; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::TempoEncoder, H> = requires { &H::tempo_encoder; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ButtonTaken, H> = requires { &H::button_taken; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::PlaybackChanged, H> = requires { &H::playback_changed; };
 
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
@@ -256,7 +292,8 @@ inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
 using AllRootHooks =
     RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
                  root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
-                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained>;
+                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained,
+                 root_hook::TempoEncoder, root_hook::ButtonTaken, root_hook::PlaybackChanged>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
@@ -285,8 +322,7 @@ concept RootSceneMembers =
 /// is open over it, the input the guest passes down to the root view (the menu's vertical turns, a button it hands on)
 /// reaches the root scene alone; a pad the menu leaves closes the menu, as `main`'s does. The gold
 /// knobs and the mod buttons are `root_knobs`' (the `UI` defaults), as under every legacy root view.
-/// It is not a `TimelineView`: `toTimelineView()` answers null, so legacy's timeline arms (undo's scroll animation,
-/// the triplets LED) are told apart and answered by the scene instead.
+/// Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline views, are the scene's.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the
@@ -438,9 +474,29 @@ public:
 		}
 		runtime_().feed(ev);
 		ShellRuntime::armTickSoon();
+		if constexpr (HasButtonTaken<Hooks>) {
+			if (Hooks::button_taken(b, on)) {
+				return ActionResult::DEALT_WITH;
+			}
+		}
 		// As the guest: the transport and SHIFT arms after the current UI's are legacy's tail, which the shell does
 		// not take.
 		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
+		noteTouched();
+		if constexpr (HasTempoEncoder<Hooks>) {
+			return Hooks::tempo_encoder(offset, encoderButtonPressed, shiftButtonPressed);
+		}
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	/// @brief A mod button, which `Buttons::buttonAction` takes before the current UI's `buttonAction`: legacy's own
+	///        handling of it (`root_knobs`), with the touch noted as every other control's is.
+	void modButtonAction(uint8_t whichButton, bool on) override {
+		noteTouched();
+		RootUI::modButtonAction(whichButton, on);
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
@@ -462,7 +518,7 @@ public:
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
 			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .velocity = padVelocity(velocity),
 			                               .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
@@ -481,7 +537,7 @@ public:
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
 			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .velocity = padVelocity(velocity),
 			                               .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
@@ -490,8 +546,7 @@ public:
 		const auto px = static_cast<uint8_t>(x);
 		const auto py = static_cast<uint8_t>(y);
 		if (runtime_().shell().live_pad_open(px, py, velocity != 0)) {
-			(void)runtime_().shell().route_live_pad(px, py, static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
-			                                        runtime_().nowMs());
+			(void)runtime_().shell().route_live_pad(px, py, padVelocity(velocity), runtime_().nowMs());
 			ShellRuntime::armTickSoon();
 			return ActionResult::DEALT_WITH;
 		}
@@ -607,6 +662,7 @@ public:
 	}
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
+		noteTouched();
 		if constexpr (HasModEncoderClaimed<Hooks>) {
 			if (Hooks::mod_encoder_claimed(whichModEncoder, offset)) {
 				ShellRuntime::armTickSoon();
@@ -622,6 +678,7 @@ public:
 	}
 
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
+		noteTouched();
 		if constexpr (HasModEncoderPushed<Hooks>) {
 			if (Hooks::mod_encoder_pushed(whichModEncoder, on)) {
 				return;
@@ -686,9 +743,17 @@ public:
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
 	/// @{
+	void notifyPlaybackBegun() override {
+		if constexpr (HasPlaybackChanged<Hooks>) {
+			Hooks::playback_changed();
+		}
+	}
 	void playbackEnded() override {
 		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
 			scene().playback_ended(current());
+		}
+		if constexpr (HasPlaybackChanged<Hooks>) {
+			Hooks::playback_changed();
 		}
 		ShellRuntime::armTickSoon();
 	}
@@ -734,11 +799,16 @@ public:
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
 		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
+		bool changed = false;
 		if constexpr (requires(SceneT& s) { s.whole_screen_rendered(); }) {
-			if (scene().whole_screen_rendered()) {
-				deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-				ShellRuntime::armTickSoon();
-			}
+			changed = scene().whole_screen_rendered();
+		}
+		else if constexpr (requires(SceneT& s, uint32_t now) { s.whole_screen_rendered(now); }) {
+			changed = scene().whole_screen_rendered(runtime_().nowMs());
+		}
+		if (changed) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+			ShellRuntime::armTickSoon();
 		}
 		runtime_().copyOled(canvas);
 	}
@@ -753,7 +823,44 @@ public:
 		}
 	}
 
+	/// @name The root scene's own input, from a UI over the view that hands it on (the menu's note editors)
+	/// @{
+	/// @return Whether the root scene took the button's press (@p on) or release.
+	bool routeButtonToScene(deluge::hid::Button b, bool on) {
+		const Cartesian xy = deluge::hid::button::toXY(b);
+		return routeToScene(deluge::ui::shell::UiEvent{
+		    .kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = buttonAt(xy.x, xy.y)});
+	}
+	/// @return Whether the root scene took the turn.
+	bool routeTurnToScene(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
+		return routeToScene(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+		                               .encoder = role,
+		                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+	}
+	/// @brief A pad's velocity as the scene reads it: the strike's own, or `USE_DEFAULT_VELOCITY` left whole so the
+	///        instrument's default velocity sounds.
+	static uint8_t padVelocity(int32_t velocity) {
+		return velocity == USE_DEFAULT_VELOCITY ? static_cast<uint8_t>(USE_DEFAULT_VELOCITY)
+		                                        : static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127));
+	}
+	/// @return Whether the root scene took the pad.
+	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) {
+		return routeToScene(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+		                                               .x = static_cast<uint8_t>(x),
+		                                               .y = static_cast<uint8_t>(y),
+		                                               .velocity = padVelocity(velocity),
+		                                               .on = velocity != 0});
+	}
+	/// @}
+
 private:
+	bool routeToScene(const deluge::ui::shell::UiEvent& event) {
+		const bool handled = deliverToScene(event);
+		ShellRuntime::armTickSoon();
+		return handled;
+	}
+
 	/// @return The profile's button at matrix cell (@p x, @p y), or `None`.
 	[[nodiscard]] deluge::ui::shell::ButtonId buttonAt(int32_t x, int32_t y) const {
 		const deluge::ui::shell::BoardProfile& p = runtime_().shell().lowering().profile();
@@ -798,6 +905,11 @@ private:
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
 	}
 
+	/// @brief A control the shell is not fed through was touched: the screensaver wakes and re-arms as for the ones it
+	/// is
+	///        (`Shell::note_activity`), where legacy's `dispatchInputEvent` and `interpretEncoders` note every one.
+	void noteTouched() { runtime_().shell().note_activity(runtime_().nowMs()); }
+
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
 	void feedTurn(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
 		if (!current()) {
@@ -810,6 +922,27 @@ private:
 		}
 		runtime_().feedDetents(role, offset);
 		ShellRuntime::armTickSoon();
+	}
+
+	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view
+	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
+	///        view is the root (the preset browser's and the marker editor's clip view over the keyboard).
+	/// @return Whether the scene took it.
+	bool deliverToScene(const deluge::ui::shell::UiEvent& event) {
+		ShellRuntime& rt = runtime_();
+		if (getRootUI() == this) {
+			return rt.shell().route_to_root(event, rt.nowMs());
+		}
+		if (currentSong == nullptr) {
+			return false;
+		}
+		::Clip* clip = currentSong->getCurrentClip();
+		const std::optional<deluge::project::ClipAddress> at =
+		    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
+		if (at != scene().clip()) {
+			scene().open(at, &currentSong->project);
+		}
+		return rt.shell().route_to(scene(), event, rt.nowMs());
 	}
 
 	SceneT& (*scene_)();

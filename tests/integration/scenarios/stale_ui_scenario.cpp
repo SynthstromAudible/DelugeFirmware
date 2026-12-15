@@ -81,7 +81,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -412,7 +412,7 @@ Clip* frontClip(const char* stage) {
 		return nullptr;
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	return clip;
 }
 

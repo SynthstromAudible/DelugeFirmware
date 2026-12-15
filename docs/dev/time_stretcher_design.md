@@ -48,7 +48,7 @@ The differences accepted by name; everything else stays bit-identical, and the c
 
 The goldens that pin the stretcher are the `sample/ts_*` and `sample/timestretch` render-preset cases and the
 `RS_AUDIO_STRETCH*` render-song gates (`tests/integration/checks/render_song_cases.md`). A host coverage build of them
-(`scripts/tasks/stretcher_coverage.py`) reaches 1,295 of the 1,650 branch sides of the stretcher, the time-stretch and
+(`scripts/tasks/source_coverage.sh stretcher`) reaches 1,295 of the 1,650 branch sides of the stretcher, the time-stretch and
 sample-read components, the stretch port, the read lease and their users' stretcher functions.
 [time_stretcher_coverage.md](time_stretcher_coverage.md) lists the 355 it does not reach, keyed by function and
 condition, each with a category, a reason where the category's meaning does not already give it, and what pins it:

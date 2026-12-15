@@ -181,6 +181,19 @@ constexpr std::array<diff::Mask::OledArea, 2> kLateNoticeAreas{
     diff::Mask::OledArea{.x0 = 0, .x1 = 24, .y0 = 28, .y1 = 48},
     diff::Mask::OledArea{},
 };
+/// @brief The D-row the root's notices raised under a menu stand for: legacy's clip view put its scroll position on
+///        the popup layer, out of the main panel's frame, where the scene's notice is drawn into the guest's panel,
+///        and recorded again when the menu closes and legacy's display shows the queued notice.
+constexpr uint16_t kRootPopupOverMenuRow = 322;
+/// @brief The box of a one-line popup across the panel's middle.
+constexpr std::array<diff::Mask::OledArea, 2> kPopupBoxArea{
+    diff::Mask::OledArea{.x0 = 31, .x1 = 98, .y0 = 13, .y1 = 35},
+    diff::Mask::OledArea{},
+};
+/// @brief Walk 7's horizontal turn under the note editor, which shows the scroll position.
+constexpr std::array<size_t, 1> kWalk7ScrollPopupSteps{99};
+/// @brief Walk 7's BACK out of the note editor, after which the scene's side records the queued notice again.
+constexpr size_t kWalk7MenuClosed = 100;
 /// @brief A legacy model with a menu over the clip view.
 constexpr std::string_view kMenuOverClipView = " root=i ui=m ";
 /// @brief The mute column and the audition column.
@@ -989,6 +1002,15 @@ std::vector<LedgerCase> walks() {
 			mask.oled_areas = kLateNoticeAreas;
 			mask.oled_area_when = kMenuOverClipView;
 		}
+		if (seed == 7) {
+			mask.oled_area_d_row = kRootPopupOverMenuRow;
+			mask.oled_areas = kPopupBoxArea;
+			mask.oled_area_when = kMenuOverClipView;
+			mask.oled_area_steps = kWalk7ScrollPopupSteps;
+			mask.popups_d_row = kRootPopupOverMenuRow;
+			mask.masks_from_step = kWalk7MenuClosed;
+			mask.masks_until_step = kWalk7MenuClosed + 1;
+		}
 	}
 	return out;
 }
@@ -1019,6 +1041,7 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 	rig.prepare = lc.prepare;
 	rig.playing = playing;
 	rig.record_store = lc.group == Group::TRANSITIONS;
+	rig.flash_cursor = FLASH_CURSOR_OFF;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, default_quantize());
 }
 

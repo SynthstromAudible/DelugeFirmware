@@ -39,7 +39,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "io/file.hpp"
@@ -246,7 +246,7 @@ bool frontClip(const char* marker) {
 		return false;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	return true;
 }
 
@@ -459,7 +459,8 @@ void stepRefuseStart() {
 		g_stage = Stage::Report;
 		return;
 	}
-	(void)instrumentClipView.createNewInstrument(OutputType::SYNTH, false);
+	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
+	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
 	const bool loading = deluge::gui::instrumentLoad.inFlight();
 	// An undo-log entry the refusal must leave alone: the recorder's other opens wipe the log.
 	if (actionLogger.firstAction[BEFORE] == nullptr) {
@@ -508,7 +509,7 @@ void stepClosedRun() {
 		return;
 	}
 	nullifyUIs();
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	startSettleWait("CLOSED the take settling");
 	g_stage = Stage::ClosedWait;
 }
@@ -577,7 +578,7 @@ void stepNulledWait() {
 	if (g_recordingPath.empty() || leases > 0) {
 		g_report.fail("NULLED a take whose UI stack was nullified under it was attached to something");
 	}
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	g_stage = startTake("RT-REPLACED") ? Stage::ReplacedRun : Stage::Report;
 }
 
@@ -595,8 +596,8 @@ void stepReplacedRun() {
 	static_cast<Instrument*>(g_outputBefore)->editedByUser = true;
 	deluge::storage::AcquireResult acquired;
 	acquired.name = "SYNT999";
-	(void)instrumentClipView.InstrumentClipMinder::createNewInstrument(static_cast<InstrumentClip*>(g_clip),
-	                                                                   OutputType::SYNTH, false, acquired);
+	(void)instrumentClipMinder().createNewInstrument(static_cast<InstrumentClip*>(g_clip), OutputType::SYNTH, false,
+	                                                 acquired);
 	if (guestTop(kRecorderSceneKind)) {
 		pressBack();
 	}

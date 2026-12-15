@@ -71,18 +71,21 @@ struct RecordingNotes final : bind::ClipNotes {
 /// @brief Clip edits that record which view the clip goes back to, and do nothing else.
 struct ViewEdits final : bind::ClipEdits {
 	std::string log;
-	bool enter_scale_mode(deluge::project::ClipAddress, bind::ScaleEntry) override { return false; }
+	bind::ScaleOutcome enter_scale_mode(deluge::project::ClipAddress, bind::ScaleEntry) override {
+		return {.ran = false};
+	}
 	bool exit_scale_mode(deluge::project::ClipAddress, bind::ScalePresentation) override { return false; }
 	bool hold_scale_button(deluge::project::ClipAddress) override { return false; }
 	void release_scale_button() override {}
-	bool root_from_row(deluge::project::ClipAddress, uint8_t) override { return false; }
-	bool learn_user_scale(deluge::project::ClipAddress) override { return false; }
+	bind::ScaleOutcome root_from_row(deluge::project::ClipAddress, uint8_t) override { return {.ran = false}; }
+	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = false}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return false; }
 	bool cycle_scale() override { return false; }
 	bool set_scale(deluge::music::Scale) override { return false; }
 	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
 	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
 	void set_affect_entire(deluge::project::ClipAddress, bool) override {}
+	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
 	void set_on_automation(deluge::project::ClipAddress, bool on) override { log += on ? "automation;" : "clip;"; }
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}

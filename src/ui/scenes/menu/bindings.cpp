@@ -611,8 +611,9 @@ bool has_instrument_clip(const MenuContext& ctx) {
 
 // `getIndividualNoteRow`'s non-kit auditioned-row arm (`origin/main:src/deluge/gui/menu_item/sequence/direction.h`),
 // gated as legacy gates it by `soundEditor.selectedNoteRow` -- `MenuContext::selected_note_row`. Under
-// `Root::NoteRowEditor` the latch is always true: `InstrumentClipView::enterNoteRowEditor` (`instrument_clip_view.cpp`)
-// opens only with one row auditioning, and the editor's sidebar arm never ends that mode while it stays open
+// `Root::NoteRowEditor` the latch is always true: `InstrumentClipView::enterNoteRowEditor`
+// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`) opens only with one row auditioning, and the editor's
+// sidebar arm never ends that mode while it stays open
 // (`InstrumentClipView::handleNoteRowEditorPadAction`), so the root answers for it. The row is the session's selected
 // row; none outside the arm.
 std::optional<deluge::project::RowAddress> direction_row(const MenuContext& ctx) {

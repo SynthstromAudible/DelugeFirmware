@@ -20,7 +20,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"

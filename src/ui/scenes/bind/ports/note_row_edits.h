@@ -21,8 +21,9 @@ class NoteRowEdits {
 public:
 	virtual ~NoteRowEdits() = default;
 	/// @brief The row's length by @p offset squares (creating a `PitchRow`'s row), the screen scrolled to its end
-	/// first.
-	virtual void change_length(project::RowAddress row, int32_t offset) = 0;
+	///        first; a turn at @p now_ms soon after the horizontal encoder's release is taken for the rotation before
+	///        it, and changes nothing.
+	virtual void change_length(project::RowAddress row, int32_t offset, uint32_t now_ms) = 0;
 	/// @brief The row's notes rotated by @p offset squares; a `PitchRow` shows the direction popup only.
 	virtual void rotate(project::RowAddress row, int32_t offset) = 0;
 	/// @brief Euclidean events by @p offset (0 shows the count).

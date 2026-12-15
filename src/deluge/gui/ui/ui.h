@@ -28,7 +28,6 @@ class Device;
 class GroupRef;
 } // namespace deluge::midi
 class RootUI;
-class TimelineView;
 
 extern uint32_t currentUIMode;
 
@@ -113,6 +112,15 @@ public:
 	virtual ActionResult horizontalEncoderAction(int32_t offset) { return ActionResult::DEALT_WITH; }
 	virtual ActionResult verticalEncoderAction(int32_t offset) { return ActionResult::DEALT_WITH; }
 	virtual void selectEncoderAction(int8_t offset) {}
+	/// @brief The tempo encoder turned. A UI that uses it (quantize over held auditions) answers DEALT_WITH; the
+	/// default
+	///        leaves it to the playback handler's tempo.
+	/// @param offset The detents turned.
+	/// @param encoderButtonPressed Whether the tempo encoder is held down.
+	/// @param shiftButtonPressed Whether SHIFT is held.
+	virtual ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
 	virtual void modEncoderAction(int32_t whichModEncoder, int32_t offset);
 	virtual void modButtonAction(uint8_t whichButton, bool on);
 	virtual void modEncoderButtonAction(uint8_t whichModEncoder, bool on);
@@ -138,11 +146,6 @@ public:
 	/// Convert this clip to a clip minder. Returns true for views which manage a single clip,
 	/// false for song level views
 	virtual ClipMinder* toClipMinder() { return nullptr; }
-
-	/// \brief Convert this view to a TimelineView
-	///
-	/// \return \c nullptr if the view is not a TimelineView, otherwise \c this cast to a TimelineView
-	virtual TimelineView* toTimelineView() { return nullptr; }
 
 	virtual void scrollFinished() {}
 	/// @name MIDI learn
@@ -259,6 +262,9 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
+/// @brief The TRIPLETS LED as @p ui shows it, where @p ui is the root and one of `main`'s timeline views; nothing
+///        otherwise.
+void refreshTripletsLed(UI& ui);
 void setRootUILowLevel(UI* newUI);
 void swapOutRootUILowLevel(UI* newUI);
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.

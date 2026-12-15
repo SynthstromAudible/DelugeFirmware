@@ -281,28 +281,28 @@ P1hex 128 48
 7f30c183e01f18cc1830cfc000000000
 6f30c183001818cc1830cf8000000000
 6739c183001819cc1839cd8000000000
-671f81bffffffffffffffffffe000000
-630f01c0000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040e45138045178f7de01000000
-0003c041145144045145041101000000
-0007e041029940065145041101e7df00
-00066040e11540055145079101141000
-0006604011134004d145341101141000
-00066041111144045145141101179e00
-00066040e11138044e78f7de01141000
-00066040000000000000000001141000
-0007e040000000000000000001e41000
-0003c040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-00000040000000000000000001000000
-0000003ffffffffffffffffffe000000
+671f8183f01f9f8c181f8cc000000000
+630f0183f01f9f0c180f0cc000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+0003c000000000000000000000000000
+0007e000001d800000e7df0000e7df00
+00066000002388000114100001141000
+00066000002610000114100001141000
+00066000002a200001179e0001179e00
+00066000003240000114100001141000
+0006600000228c000114100001141000
+0007e000001c0c0000e4100000e41000
+0003c000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
 00000000000000000000000000000000
 08be81c00f3c73c0073efbc00f9c8200
 08a0822008a28a200208822008088200
@@ -1840,8 +1840,8 @@ clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0
 model 785
 clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=02 sel=1 drum=- mode=40000000 root=i ui=m auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b6 b9 b10 b11 b18 m1 
 @ 143
-model 781
-clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=02 sel=1 drum=- mode=40000000 root=i ui=m auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b6 b9 b10 b11 m1 
+model 785
+clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=02 sel=1 drum=- mode=40000000 root=i ui=m auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b6 b9 b10 b11 b18 m1 
 @ 144
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 064108 800080
@@ -1853,14 +1853,14 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 064108 000000
 000000 000000 270404 270404 0a0101 0a0101 0a0101 0a0101 0a0101 000000 000000 000000 000000 000000 270404 000000 064108 ff0000
 
-model 774
-clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=m auto=- clip=0 | repaint main=00000000 side=00000002 stale=00/00 | leds=b1 b3 b6 b9 b10 b11 m1 
+model 778
+clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=m auto=- clip=0 | repaint main=00000000 side=00000002 stale=00/00 | leds=b1 b3 b6 b9 b10 b11 b18 m1 
 popups 7
 cancel
 
 @ 145
-model 774
-clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=m auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b6 b9 b10 b11 m1 
+model 778
+clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=m auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b6 b9 b10 b11 b18 m1 
 @ 152
 oled 1597
 P1hex 128 48
@@ -1878,6 +1878,58 @@ f7c30ff0c30dd74355fdfff387ffffff
 f7df7ff7d77d575f65fdf7eff7ffffff
 f7df7ff7db7db75f75ddffdfefffffff
 f05f7ff7dd0658c1763dffc11fffffff
+ffffffffffffffffffffffffffffffff
+7ffffffffffffffffffffffffffffffe
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000001000000000000
+00000000000000000001000000000000
+000000001ffffff01ffffff000000000
+0722f3e0100000101000001000010e00
+08a2888017fffc101001c01000031100
+0822888017fffc101001c01000010100
+0722f08017fffc101001c01001f10600
+00a2888017fffc101001c01000010800
+08a2888017fffc101001c01000011000
+071cf080100000101000001000039f00
+000000001ffffff01ffffff000000000
+00000000000000000001000000000000
+00000000000000000001000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+07228be0089c822001e111000fbc2220
+08a2888008a282200112910002225220
+0814c88008a282200114590002228b20
+0708a88008a2822001e45500023c8aa0
+0088988008a282200107d3000228fa60
+08888880052282200104510002248a20
+07088880021cf9c00104510002228a20
+00000000000000000000000000000000
+00000000000000000000000000000000
+0000000000000000fffffffe00000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+
+@ 154
+oled 1597
+P1hex 128 48
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+00000000000000000000000000000000
+ffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffff
+f7c307f04306374176377fe38fffffff
+f7dd7ff7dd7dd75f75d77fdd77ffffff
+f7dd7ff7dd7dd75f35faf7fd77ffffff
+f7c30ff0c30dd74355fdfff38fffffff
+f7df7ff7d77d575f65fdf7ef77ffffff
+f7df7ff7db7db75f75ddffdf77ffffff
+f05f7ff7dd0658c1763dffc18fffffff
 ffffffffffffffffffffffffffffffff
 7ffffffffffffffffffffffffffffffe
 00000000000000000000000000000000
@@ -1975,11 +2027,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 766
-clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 770
+clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 157
-model 766
-clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 770
+clip0 rows=8 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 158
 pads 1008
 000000 000000 000000 6b006b 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 800080
@@ -1991,14 +2043,14 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 836
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000080 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 840
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000080 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 159
-model 836
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 840
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 162
-model 836
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 840
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 163
 pads 1008
 000000 000000 000000 6b006b 000000 000000 000000 6b006b 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 800080
@@ -2010,8 +2062,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 854
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000080 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 858
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000080 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 164
 pads 1008
 000000 000000 000000 6b006b 000000 000000 000000 6b006b 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 800080
@@ -2023,20 +2075,23 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 871
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000020 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 875
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000020 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 165
-model 871
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 875
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+popups 18
+popup Sync nudged
+
 @ 166
-model 871
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 875
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 23
 popup Probability 100%
 
 @ 167
-model 871
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 875
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 7
 cancel
 
@@ -2051,8 +2106,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 889
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000020 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 893
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000020 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 170
 model 893
 clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
@@ -2073,11 +2128,11 @@ pads 1008
 model 910
 clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=4 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000002 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 173
-model 906
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=4 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 910
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=4 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 174
-model 906
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 910
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=3 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 7
 cancel
 
@@ -2086,8 +2141,8 @@ popups 7
 cancel
 
 @ 179
-model 906
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 910
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/24/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 7
 cancel
 
@@ -2102,62 +2157,62 @@ pads 1008
 000000 000000 000000 000000 d40002 280102 280102 280102 280102 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 9b0000 9b0000 290101 290101 290101 290101 290101 000000 000000 000000 000000 000000 9b0000 000000 00ff06 ff0000
 
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000002 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000002 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 182
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 183
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 20
 popup Velocity: 100
 
 @ 184
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 186
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000020 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000020 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 7
 cancel
 
 @ 187
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 @ 188
-model 907
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000080 stale=00/00 | leds=b1 b3 b4 b9 m1 
+model 911
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000080 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
 popups 7
 cancel
 
 @ 189
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
 @ 190
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
 @ 191
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=2 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
 @ 192
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=1 held=00 sel=1 drum=- mode=c root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
 popups 7
 cancel
 
 @ 195
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=00000000 stale=00/00 | leds=b1 b3 b4 b9 m1 
 popups 7
 cancel
 
 @ 201
-model 911
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 907
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=00000000 side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
 @ 202
-model 9031
-clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 b18 m1 
+model 9027
+clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 96/120/100/20/0/0] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/100/20/0/0 192/24/100/20/0/0] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 168/24/100/20/0/0] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=6 last=1 | presses=0 held=00 sel=1 drum=- mode=0 root=i ui=i auto=- clip=0 | repaint main=ffffffff side=ffffffff stale=00/00 | leds=b1 b3 b4 b9 m1 
 undo log: depth=6 redo=0 steps=1,1,1,0,7,1
 undo 1: clip0 rows=9 [r4 y=0 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=1 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=2 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=4 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=5 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=6 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=7 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r8 y=8 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 96/24/100/20/0/0 144/24/100/20/0/0] | undo=5 last=1
 undo 2: clip0 rows=9 [r4 y=-1 p60 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 48/24/60/20/0/0 72/144/60/20/0/0 336/24/60/20/0/0] [r1 y=0 p62 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r5 y=1 p64 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 288/216/80/20/0/0] [r2 y=2 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r6 y=3 p67 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 216/264/100/20/0/0] [r3 y=4 p69 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r7 y=5 p71 prob=20 it=0 fill=0 dir=3 len=0 mute=1: 216/288/100/20/0/0] [r9 y=6 p72 prob=20 it=0 fill=0 dir=3 len=0 mute=0:] [r8 y=7 p74 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 72/24/100/20/0/0 144/24/100/20/0/0] | undo=4 last=1

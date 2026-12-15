@@ -198,7 +198,7 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 /// `renderMainShortcutsOnly` and `getCurrentHorizontalMenusChain` read `setupKitGlobalFXMenu`.
 bool menuKitGlobalFx();
 
-/// @brief Clear the latch, as the editor's `exitCompletely` and `enterDrumCreator` do.
+/// @brief Clear the latch, as the editor's `exitCompletely` and the drum creator's entry do.
 void clearMenuKitGlobalFx();
 
 /// @brief Set the latch, for a spec that sets it as a shortcut press would, or puts it back after one.
@@ -249,7 +249,8 @@ bool openShellDxColumn(int32_t op);
 /// @return Whether the note-row editor is now the menu's root.
 bool openShellNoteRowEditor(Clip* clip, bool onPlayDirection = false);
 
-/// @brief `InstrumentClipView::enterDrumCreator`'s fallback for the ported take: should the recorder the open guest is
+/// @brief `main`'s `InstrumentClipView::enterDrumCreator` fallback for the ported take: should the recorder the open
+/// guest is
 ///        about to push refuse, the menu lands on `nodes::file0_selector` instead of going up, as legacy opens the
 ///        editor on `file0SelectorMenu` after `openUI(&audioRecorder)` refused; that item's hook then pushes the
 ///        browser. Call it right after the open that will push the recorder.

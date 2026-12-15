@@ -41,7 +41,8 @@
 ///     `numFlashes == 0` makes `persistent` true (`popupText`'s `bool persistent = !numFlashes` at the call site,
 ///     `OLED::displayPopup` in `oled.h`), which takes the `else` branch (`OLED::popupText` in `oled.cpp`) and *cancels*
 ///     any pending timeout. `grep -rn blinkSpeed src/deluge` turns up no reader anywhere in the tree, and
-///     `alignRight`'s only other use is an unrelated local in `instrument_clip_view.cpp`.
+///     `alignRight`'s only other use is an unrelated local in
+///     `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`.
 ///
 ///   So on the shipped OLED-only build the digit is centred, not right-aligned, and it never
 ///   blinks. This scene reproduces the real, observable behaviour -- centred, static -- not the

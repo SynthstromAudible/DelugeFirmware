@@ -16,7 +16,6 @@
  */
 #include "model/note/note_row.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
@@ -263,20 +262,20 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 }
 
 // initialize row square info array before we iterate through the note row to store square info
-void NoteRow::initRowSquareInfo(SquareInfo rowSquareInfo[kDisplayWidth], bool anyNotes) {
+void NoteRow::initRowSquareInfo(std::span<SquareInfo, kDisplayWidth> rowSquareInfo, bool anyNotes, SquareEdges edges) {
 	for (int32_t x = 0; x < kDisplayWidth; x++) {
-		initSquareInfo(rowSquareInfo[x], anyNotes, x);
+		initSquareInfo(rowSquareInfo[x], anyNotes, x, edges);
 	}
 }
 
-void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x) {
+void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x, SquareEdges edges) {
 	squareInfo.firstNote = nullptr;
 	// if there's notes, get square boundaries (start and end pos)
 	// so that we can compare where notes are relative to the square
 	// e.g. are they inside the square, extending into the square (tail), etc.
 	if (anyNotes) {
-		squareInfo.squareStartPos = instrumentClipView.getPosFromSquare(x);
-		squareInfo.squareEndPos = instrumentClipView.getPosFromSquare(x + 1);
+		squareInfo.squareStartPos = edges[x];
+		squareInfo.squareEndPos = edges[x + 1];
 	}
 	// if there's no notes, no need to get square position info
 	// because we won't be checking for note placement relative to square
@@ -295,10 +294,11 @@ void NoteRow::initSquareInfo(SquareInfo& squareInfo, bool anyNotes, int32_t x) {
 }
 
 /// get info about squares for display at current zoom level
-void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo[kDisplayWidth]) {
+void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareEdges edges,
+                               std::span<SquareInfo, kDisplayWidth> rowSquareInfo) {
 	bool anyNotes = std::ssize(notes);
 
-	initRowSquareInfo(rowSquareInfo, anyNotes);
+	initRowSquareInfo(rowSquareInfo, anyNotes, edges);
 
 	// if there are notes, we'll iterate through the note row to store info about each note found
 	// in each square of the note row currently displayed on the grid
@@ -306,11 +306,12 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo
 	if (anyNotes) {
 		// find the end position of the last square at current xZoom and xScroll resolution
 		// it will be the minimum of the width of the grid (kDisplayWidth) or the note row length
-		int32_t lastNoteSquareEndPos = std::min(instrumentClipView.getPosFromSquare(kDisplayWidth), effectiveLength);
+		int32_t lastNoteSquareEndPos = std::min(edges[kDisplayWidth], effectiveLength);
 
-		// find the last square that we will iterate from
-		int32_t lastSquare = instrumentClipView.getSquareFromPos(lastNoteSquareEndPos - 1, NULL,
-		                                                         currentSong->persistentView.xScroll[NAVIGATION_CLIP]);
+		// find the last square that we will iterate from: the last whose left edge is at or before the tick before
+		// that end (a column of no time shares its left edge with the next, which is the one found)
+		const int32_t lastSquare =
+		    static_cast<int32_t>(std::ranges::upper_bound(edges, lastNoteSquareEndPos - 1) - edges.begin()) - 1;
 
 		// Start by finding the last note to begin *before the right-edge* of the note row displayed
 		int32_t i = notes.firstAtOrAfter(lastNoteSquareEndPos) - 1;
@@ -336,10 +337,10 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareInfo rowSquareInfo
 }
 
 /// get info about the notes in this square at current zoom level
-void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo) {
+void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edges, SquareInfo& squareInfo) {
 	bool anyNotes = std::ssize(notes);
 
-	initSquareInfo(squareInfo, anyNotes, x);
+	initSquareInfo(squareInfo, anyNotes, x, edges);
 
 	if (anyNotes) {
 		// don't process this square if the note row is shorter
@@ -1586,150 +1587,6 @@ void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool a
 		playNote(false, modelStack, note);
 	}
 	sequenced = false;
-}
-
-// occupancyMask now optional!
-void NoteRow::renderRow(TimelineView* editorScreen, RGB rowColour, RGB rowTailColour, RGB rowBlurColour, RGB* image,
-                        uint8_t occupancyMask[], bool overwriteExisting, uint32_t effectiveRowLength,
-                        bool allowNoteTails, int32_t renderWidth, int32_t xScroll, uint32_t xZoom, int32_t xStartNow,
-                        int32_t xEnd, bool drawRepeats) {
-
-	if (overwriteExisting) {
-		memset(image, 0, renderWidth * 3);
-		if (occupancyMask) {
-			memset(occupancyMask, 0, renderWidth);
-		}
-	}
-
-	if (notes.empty()) {
-		return;
-	}
-
-	int32_t squareEndPos[kMaxImageStoreWidth];
-	int32_t searchTerms[kMaxImageStoreWidth];
-
-	int32_t whichRepeat = 0;
-
-	int32_t xEndNow;
-
-	do {
-		// Start by presuming we'll do all the squares now... though we may decide in a second to do a smaller number
-		// now, and come back for more batches
-		xEndNow = xEnd;
-
-		// For each square we might do now...
-		for (int32_t square = xStartNow; square < xEndNow; square++) {
-
-			// Work out its endPos...
-			int32_t thisSquareEndPos =
-			    editorScreen->getPosFromSquare(square + 1, xScroll, xZoom) - effectiveRowLength * whichRepeat;
-
-			// If we're drawing repeats and the square ends beyond end of Clip...
-			if (drawRepeats && thisSquareEndPos > effectiveRowLength) {
-
-				// If this is the first square we're doing now, we can take a shortcut to skip forward some repeats
-				if (square == xStartNow) {
-					int32_t numExtraRepeats = (uint32_t)(thisSquareEndPos - 1) / effectiveRowLength;
-					whichRepeat += numExtraRepeats;
-					thisSquareEndPos -= numExtraRepeats * effectiveRowLength;
-				}
-
-				// Otherwise, we'll come back in a moment to do the rest of the repeats - just record that we want to
-				// stop rendering before this square until then
-				else {
-					xEndNow = square;
-					break;
-				}
-			}
-
-			squareEndPos[square - xStartNow] = thisSquareEndPos;
-		}
-
-		memcpy(searchTerms, squareEndPos, sizeof(squareEndPos));
-
-		notes.searchMultiple(searchTerms, xEndNow - xStartNow);
-
-		int32_t squareStartPos =
-		    editorScreen->getPosFromSquare(xStartNow, xScroll, xZoom) - effectiveRowLength * whichRepeat;
-
-		for (int32_t xDisplay = xStartNow; xDisplay < xEndNow; xDisplay++) {
-			if (xDisplay != xStartNow) {
-				squareStartPos = squareEndPos[xDisplay - xStartNow - 1];
-			}
-			int32_t i = searchTerms[xDisplay - xStartNow];
-			bool drewNote = false;
-			Note* note = notes.tryGet(i - 1); // Subtracting 1 to do "LESS"
-
-			RGB& pixel = image[xDisplay];
-
-			// If Note starts somewhere within square, draw the blur colour
-			if (note && note->pos > squareStartPos) {
-				drewNote = true;
-				pixel = rowBlurColour;
-				if (occupancyMask) {
-					occupancyMask[xDisplay] = 64;
-				}
-			}
-
-			// Or if Note starts exactly on square...
-			else if (note && note->pos == squareStartPos) {
-				drewNote = true;
-				// this is just colour * (0.25 + 0.75 * velocity) but in fixed point, i.e. it'll go linearly from 0.25
-				// to max brightness with velocity
-				pixel = rowColour.adjustFractional((65 + note->velocity + (note->velocity / 2)) << 8, 255 << 8);
-				if (occupancyMask) {
-					occupancyMask[xDisplay] = 64;
-				}
-			}
-
-			// Draw wrapped notes
-			else if (!drawRepeats || whichRepeat) {
-
-				bool wrapping = (i == 0); // Subtracting 1 to do "LESS"
-				if (wrapping) {
-					note = notes.tryGetLast();
-				}
-				int32_t noteEnd = note->pos + note->length;
-				if (wrapping) {
-					noteEnd -= effectiveRowLength;
-				}
-				if (noteEnd > squareStartPos && allowNoteTails) {
-					drewNote = true;
-					pixel = rowTailColour;
-					if (occupancyMask) {
-						occupancyMask[xDisplay] = 64;
-					}
-				}
-			}
-			// if we're not dealing with a blurred note or a note tail
-			if (pixel != rowBlurColour && pixel != rowTailColour) {
-				// if fill mode is active, identify the notes that are fill or not-fill
-				if (drewNote && currentSong->isFillModeActive()) {
-					if (note->fill == std::to_underlying(deluge::project::FillMode::FILL)) {
-						pixel = deluge::gui::colours::blue;
-					}
-					else if (note->fill == std::to_underlying(deluge::project::FillMode::NOT_FILL)) {
-						pixel = deluge::gui::colours::red;
-					}
-				}
-				// if you're in the note editor, identify the notes that have non-default parameters
-				else if (drewNote && deluge::gui::ui::noteEditorOpen()) {
-					// if note has non-default settings for probability, iterance or fill
-					if (note->getProbability() != deluge::project::kProbabilityValueCount
-					    || note->getIterance() != deluge::project::kIteranceOff
-					    || note->getFill() != std::to_underlying(deluge::project::FillMode::OFF)) {
-						pixel = deluge::gui::colours::yellow;
-					}
-				}
-			}
-		}
-
-		xStartNow = xEndNow;
-		whichRepeat++;
-		// TODO: if we're gonna repeat, we probably don't need to do the multi search again...
-	} while (
-	    xStartNow
-	    != xEnd); // This will only do another repeat if we'd modified xEndNow, which can only happen if drawRepeats
 }
 
 SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteRow const* modelStack) {

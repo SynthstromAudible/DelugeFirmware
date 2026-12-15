@@ -25,7 +25,7 @@
 
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "processing/players/playing_value.h"
 
@@ -40,6 +40,7 @@
 #include "model/edits/set_kit_setting.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/setting_edit.h"
+#include "model/instrument/create_drum.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -65,6 +66,7 @@
 #include "support/popup_capture.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_pair_printer.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -362,7 +364,7 @@ int32_t record_mode(Song& song, Output& output) {
 void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params) {
 	deluge::ui::scenes::spec::PopupCapture popups;
 	deluge::ui::scenes::spec::make_current(f.song);
-	setRootUILowLevel(&instrumentClipView);
+	deluge::ui::test::root_input::open();
 	// Lit first, so zero is what the knobs' owner leaves them at.
 	indicator_leds::setKnobIndicatorLevel(0, 100, false);
 	indicator_leds::setKnobIndicatorLevel(1, 100, false);
@@ -376,8 +378,10 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	const std::vector<int32_t> row_before = param_snapshot(row_params);
 
 	for (int32_t knob = 0; knob < 2; knob++) {
-		instrumentClipView.modEncoderAction(knob, 5);
-		instrumentClipView.modEncoderAction(knob, -3);
+		instrumentClipRootView().modEncoderAction(knob, 5);
+		deluge::ui::test::root_input::tick();
+		instrumentClipRootView().modEncoderAction(knob, -3);
+		deluge::ui::test::root_input::tick();
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
 	deluge::gui::ui::root_knobs::mod_button(2, false);
@@ -413,6 +417,7 @@ T* kit_with_drum(spec::SongFixture& f) {
 	f = spec::make_kit_song();
 	T* drum = spec::add_drum<T>(f);
 	f.clip->affectEntire = false;
+	f.clip->yScroll = 0; // the drum's row at the bottom of the screen, where its audition pad is
 	make_active(f);
 	return drum;
 }
@@ -420,7 +425,8 @@ T* kit_with_drum(spec::SongFixture& f) {
 /// @brief Turn knob @p knob of the clip view one value's worth up (`NonAudioDrum::modChange` steps once per four).
 void turn_one_step(int32_t knob) {
 	for (int32_t i = 0; i < 4; i++) {
-		instrumentClipView.modEncoderAction(knob, 1);
+		instrumentClipRootView().modEncoderAction(knob, 1);
+		deluge::ui::test::root_input::tick();
 	}
 }
 
@@ -592,7 +598,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 	});
 
 	context("a kit row made from a sample (Sound::setupAsSample)", _ {
-		it("gives a new row from the clip view the pitch adjust on mod button 6, which keeps it from being zeroed", _ {
+		it("gives a new sample row the pitch adjust on mod button 6, which keeps it from being zeroed", _ {
 			deluge::ui::scenes::spec::PopupCapture popups;
 			spec::SongFixture f = spec::make_kit_song();
 			deluge::ui::scenes::spec::make_current(f.song);
@@ -601,7 +607,10 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 			int32_t index = 0;
 			NoteRow* row = f.clip->createNewNoteRowForKit(stack, /*atStart=*/false, &index);
-			SoundDrum* drum = instrumentClipView.createDrumForRow(stack->addNoteRow(index, row), false);
+			SoundDrum* drum =
+			    row != nullptr && deluge::model::create_drum(*f.song, *f.clip, *row, false) == Error::NONE
+			        ? static_cast<SoundDrum*>(row->drum)
+			        : nullptr;
 			expect(drum).not_().to_be_null("the row's new drum");
 			if (drum == nullptr) {
 				return;
@@ -654,15 +663,15 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
-			setRootUILowLevel(&instrumentClipView);
+			deluge::ui::test::root_input::open();
 			view.setActiveModControllableTimelineCounter(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const uint8_t note = drum->note();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			currentUIMode = UI_MODE_AUDITIONING;
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			currentUIMode = UI_MODE_NONE;
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % 16);
 			expect(static_cast<int32_t>(drum->note())).to_equal((note + 1) % 128);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
@@ -679,14 +688,14 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
-			setRootUILowLevel(&instrumentClipView);
+			deluge::ui::test::root_input::open();
 			view.setActiveModControllableTimelineCounter(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			currentUIMode = UI_MODE_AUDITIONING;
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			currentUIMode = UI_MODE_NONE;
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % NUM_GATE_CHANNELS);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
 			nullifyUIs();

@@ -35,7 +35,9 @@ public:
 	int32_t getNumChannels() override { return 16; }
 	void killAllVoices() override;
 
-	int8_t modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) override;
+	/// @brief As a non-audio drum's; the upper knob steps its note.
+	[[nodiscard]] bool modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset,
+	                                    uint8_t whichModEncoder) override;
 
 	void expressionEvent(int32_t newValue, int32_t expressionDimension) override;
 

@@ -39,6 +39,10 @@ struct ZoomTransition {
 	uint32_t start_ms = 0;
 	/// How long it slides.
 	uint32_t length_ms = kZoomSpeed;
+	/// When `out` was last composed, valid once @ref stepped.
+	uint32_t stepped_ms = 0;
+	/// Whether `out` holds a composed step.
+	bool stepped = false;
 	/// Whether it is still sliding.
 	bool active = false;
 };

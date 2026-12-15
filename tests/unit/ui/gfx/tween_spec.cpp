@@ -406,7 +406,7 @@ describe tween("gfx::grid tweens", $ {
 	});
 
 	// The third legacy caller: `renderNoteRowExpandOrCollapse` sets `animatedRowGoingTo[i]`
-	// per note row (`instrument_clip_view.cpp`), which the scalar `row_to` cannot express.
+	// per note row (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), which the scalar `row_to` cannot express.
 	it("expand_collapse follows per-row destinations, as renderNoteRowExpandOrCollapse needs", _ {
 		PadGrid src = make_test_grid(2), dest = make_test_grid(7);
 		RGB store[8][18];

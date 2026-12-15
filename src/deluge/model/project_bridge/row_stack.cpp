@@ -20,6 +20,7 @@
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -106,6 +107,75 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	}
 	return stack.addNoteRow(row != nullptr ? clip->getNoteRowId(row, index) : 0, row)
 	    ->addOtherTwoThings(model::owner_of(*drum), params);
+}
+
+bool turn_drum_knob(::Song& song, ::Kit& kit, ::NonAudioDrum& drum, int32_t which, int32_t offset) {
+	::Clip* const active = kit.getActiveClip();
+	if (active == nullptr || !drum.lane().has_value()) {
+		return false;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithThreeMainThings* const stack =
+	    drum_stack_at(memory, song, kit, static_cast<::InstrumentClip*>(active), *drum.lane());
+	return stack != nullptr && drum.modEncoderAction(stack, static_cast<int8_t>(offset), which);
+}
+
+bool row_draws_tails(::Song& song, ::InstrumentClip& clip, ::NoteRow* row) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithNoteRow* stack = row != nullptr ? row_stack_of(memory, song, clip, *row) : nullptr;
+	if (stack == nullptr) {
+		stack = setupModelStackWithTimelineCounter(memory, &song, &clip)->addNoteRow(0, nullptr);
+	}
+	return clip.allowNoteTails(stack);
+}
+
+std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddress address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	::ModelStackWithNoteRow* stack = row_stack_at(memory, song, address);
+	::NoteRow* row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
+	if (row == nullptr || !row->hasIndependentPlayPos()) {
+		return std::nullopt;
+	}
+	return static_cast<int32_t>(row->getLivePos(stack));
+}
+
+int32_t distance_to_next_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Note& note) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	return clip.getDistanceToNextNote(&note, row_stack_of(memory, song, clip, row));
+}
+
+void reread_after_note_move(::Song& song, ::InstrumentClip& clip) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	clip.expectEvent();
+	clip.reGetParameterAutomation(setupModelStackWithTimelineCounter(memory, &song, &clip));
+}
+
+void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* drum) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		row.setDrum(drum, static_cast<::Kit*>(clip.output), stack);
+	}
+}
+
+void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		row.stopCurrentlyPlayingNote(stack);
+	}
+}
+
+void with_clip_stack(::Song& song, ::InstrumentClip& clip,
+                     base::function_ref<void(::ModelStackWithTimelineCounter*)> use) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	use(setupModelStackWithTimelineCounter(memory, &song, &clip));
+}
+
+void with_row_stack(::Song& song, ::InstrumentClip& clip, ::NoteRow& row,
+                    base::function_ref<void(::ModelStackWithNoteRow*)> use) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		use(stack);
+	}
 }
 
 } // namespace deluge::bridge

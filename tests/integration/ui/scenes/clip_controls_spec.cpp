@@ -69,12 +69,14 @@ struct RecordingScreen final : bind::ClipScreen {
 struct RecordingEdits final : bind::ClipEdits {
 	Log& log;
 	explicit RecordingEdits(Log& l) : log(l) {}
-	bool enter_scale_mode(deluge::project::ClipAddress, bind::ScaleEntry) override { return true; }
+	bind::ScaleOutcome enter_scale_mode(deluge::project::ClipAddress, bind::ScaleEntry) override {
+		return {.ran = true};
+	}
 	bool exit_scale_mode(deluge::project::ClipAddress, bind::ScalePresentation) override { return true; }
 	bool hold_scale_button(deluge::project::ClipAddress) override { return true; }
 	void release_scale_button() override {}
-	bool root_from_row(deluge::project::ClipAddress, uint8_t) override { return true; }
-	bool learn_user_scale(deluge::project::ClipAddress) override { return true; }
+	bind::ScaleOutcome root_from_row(deluge::project::ClipAddress, uint8_t) override { return {.ran = true}; }
+	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = true}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return true; }
 	bool cycle_scale() override { return true; }
 	bool set_scale(deluge::music::Scale) override { return true; }
@@ -85,6 +87,7 @@ struct RecordingEdits final : bind::ClipEdits {
 	void set_affect_entire(deluge::project::ClipAddress, bool on) override {
 		log.add(std::string{"affect_entire:"} + (on ? "1" : "0"));
 	}
+	void toggle_wrap_editing(deluge::project::ClipAddress, std::optional<deluge::project::RowAddress>) override {}
 	void set_on_keyboard(deluge::project::ClipAddress, bool) override {}
 	void set_on_automation(deluge::project::ClipAddress, bool) override {}
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}

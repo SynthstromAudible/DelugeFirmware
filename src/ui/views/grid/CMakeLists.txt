@@ -17,6 +17,7 @@ add_library(deluge_ui_views_grid STATIC
   pad_image.cpp
   performance.cpp
   playhead.cpp
+  row_composite.cpp
   scroll_slide.cpp
   slicer.cpp
   waveform.cpp

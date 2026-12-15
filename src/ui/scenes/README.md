@@ -51,7 +51,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
 | `FirstApp + 16` | `session::SessionScene` (root) |
 | `FirstApp + 17` | `arranger::ArrangerScene` (root) |
-| `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
+| `FirstApp + 18` | `instrument_clip::InstrumentClipScene` (root) |
 | `FirstApp + 19` | `automation::AutomationScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
 
@@ -882,6 +882,44 @@ across the main pads, and its status and audition pads beside them.
   `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
   D262 are its differences from `main`, proposed to Kate.
 
+### The instrument clip view (`instrument_clip/`)
+
+`InstrumentClipScene` is the instrument clip view, kind `FirstApp + 18`, rooted by `gui/views/instrument_clip_root.h`
+(`instrumentClipView`, a `ShellRootView`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
+row's mute and audition pads in the sidebar.
+
+* **The rows are facts.** `bind::ClipRowFacts` (`bind/ports/clip_rows.h`) answers a clip's rows by address: the pad
+  rows at a row scroll, each row's cells over the scene's window (`clip_row_cells`, `row_cells`), the rows just off
+  the screen (`off_screen_rows`), their colours and their sidebar pads. The model draws nothing. A change raises a
+  `Dirty` flag (`ClipContent`, `NoteRows`, `RowColours`, `ClipNavigation`), and the scene reads the facts again.
+* **The writes are ports.** Notes, rows and kit rows go through the hosts on P5's Edits: `NoteEdits`, `NoteRowEdits`,
+  `NoteWrites`, `ClipCommands`, `ClipEdits`, `NoteClipboard`, `DrumCreator`. Auditions go through
+  `services::Auditions` with `bind::AuditionVoices`, which sounds and records by address. The held notes and rows
+  are the shared `NoteEditSession`'s, so the automation view's note editor and the menu's editors see the same holds.
+* **The files:**
+  - `instrument_clip/rows.cpp`: the mute and audition pads.
+  - `edit_pads.cpp`: the edit pads.
+  - `kit_rows.cpp`: the kit rows' drag, flip and drum creator.
+  - `navigation.cpp`: scroll, zoom, transposes, colour, quantize, clipboard, double and triplets.
+  - `scale.cpp`: SCALE and the row collapse.
+  - `note_editors.cpp`: the menu's note and note-row editors.
+  - `clip_buttons.cpp`: the mode switches.
+  - `instrument_clip/present.cpp` and `instrument_clip/present_oled.cpp`: drawing.
+  - `instrument_clip_state.h`: the state the scene keeps between ticks.
+* **The tempo encoder's quantize** is `services::QuantizeGesture` (`services/quantize_gesture.h`), shared with the
+  automation view's note editor.
+* **The model never names a root view.** Five inversions made that true before the scene was written:
+  - the square edges went into `NoteRow`;
+  - audition holds went into `live_note`;
+  - a MIDI drum selection is posted to the drain;
+  - row colours and the MIDI-transpose scale exit became facts;
+  - the tempo encoder goes through the UI.
+
+  A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
+* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`).
+  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are D290, D291
+  and QI20-QI24 in `tests/ui-scripts/parity/DIFFERENCES.md`.
+
 ### The automation view (`automation/`)
 
 `AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `gui/views/automation_root.h`. It edits one
@@ -905,12 +943,15 @@ note editor is the instrument clip's alone.
   Every write joins the hold's open step until `end_step`. A kit under affect entire folds its rows into one, through
   `FoldStep` and `FoldBars`.
 * **The present steps** are `present_grid.cpp` (the pads, through `views::grid::automation_main` and
-  `automation_sidebar`) and `present_oled.cpp` (the screen, through `views::oled::value_editor`).
+  `automation_sidebar`) and `automation/present_oled.cpp` (the screen, through `views::oled::value_editor`).
 * **Shared shapes** the rest of the tree calls:
   - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
     `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
-    current clip. `ScalePresentation` says who presents a scale-mode change: the keyboard scene (`Scene`) redraws
-    itself, the automation view (`ClipScreen`) takes the clip screen's whole entry or exit.
+    current clip: the model's Edits and the device hook (`shell_host/scale_commands.h`), nothing shown. The entry, the
+    root from a row and the learn answer a `bind::ScaleOutcome`, which the instrument clip and automation scenes show
+    with `services::show_scale_outcome` (the refusal, the key, then "USER"). `ScalePresentation` says whose entry it
+    is: the keyboard scene's (`Scene`) keeps its own pad row and shows the key itself; the clip screens'
+    (`ClipScreen`) refuse a MIDI-transpose clip.
   - `services::RecordArming` (`services/record_arming.h`, on `Ports::record_arming`): one record-arming state for the
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
@@ -982,6 +1023,13 @@ notes the note editor remembers after their pads are let go, and which surface o
 the clip grid, the automation view's note editor or param editor, or the menu's note or note-row editor over one).
 Every surface asks the owner, never which view is current. Model edits do not happen here: they leave through the
 note ports below. The legacy clip views reach it through `gui/ui/note_edit_seam.h`, which names no scene type.
+
+`Auditions` (`services/auditions.h`) is not a router service either: it is an audition pad's decisions over the
+session — whether a press sounds (SHIFT, the Y encoder, a quantize and a sequenced row playing hold it silent), the
+velocity a row sounds at while edit pads are held on it, the row a release reselects, when a release leaves the note
+to the sequence. It keeps nothing: a scene makes one over `Ports::note_session` and `Ports::audition_voices`, the
+host's primitives (sound, silence, record a pad row, the screen around it), and the legacy views' audition members
+use the firmware's (`shell_host::auditions()`).
 
 **They live here, not in `src/ui/shell/`**, because they touch the model, and `shell-includes-outside`
 keeps the shell driveable by a fake surface set with no model linked. The `Service` interface is the
@@ -1259,7 +1307,6 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 | the remaining root views | the instrument clip view, `AutomationScene` | a scene each |
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
-| clip-row rendering | the session's rows read a clip's row image through `SessionFacts::row_image`, which the host draws with the clips' own `renderAsSingleRow` (the audio clip's includes the legacy waveform renderer) | drawing the row in `SessionScene` from the model |
 | pad MIDI learn | no scene answers `learnable_at(pad)`, so `MidiLearn::thing_pressed` gets only its own TAP/PLAY/RECORD arms | the root scenes answering it |
 | `Submenu::shouldForwardButtons`' `buttonAction` (`origin/main:src/deluge/gui/menu_item/submenu.h`) | `main` forwards a horizontal page's buttons to its focused value column; the menu routes `CustomItem::handle` to the focused node, which on a horizontal page is the page | forwarding `handle` to a focused custom column; `tests/ui-scripts/parity/DIFFERENCES.md` D95 |
 | the timeline's scroll and zoom animations | `TimelineState` takes the arithmetic of `initiateXScroll`/`initiateXZoom`, not the `PadLEDs` animation | the zoom through `ui::widgets::grid::ZoomTransition`, as the marker editor's; a scroll transition |

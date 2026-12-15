@@ -9,13 +9,13 @@ namespace deluge::ui::widgets::oled {
 
 using gfx::oled::FontId;
 using gfx::oled::Rect;
-using gfx::oled::string_width_px;
+using gfx::oled::scroll_width_px;
 
 core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId font, core::ScrollText& state,
                            bool allow_motion, bool highlight, int32_t clear_pad_x) {
 	const int32_t height = text_height_for(font);
 	const int32_t spacing = spacing_x_for(font);
-	const int32_t width = string_width_px(s, height);
+	const int32_t width = scroll_width_px(s, height);
 
 	// The label or its box changed since the last call (or this is the very first call a
 	// fresh ScrollText ever sees, since both *_last fields default to 0): treat it as a
@@ -78,6 +78,17 @@ core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId f
 		f.invert(rect);
 	}
 	return {};
+}
+
+bool restart_scroll(core::ScrollText& state, uint32_t now_ms) {
+	if (state.text_w_last == 0) {
+		return false;
+	}
+	const bool moved = state.offset != 0 || state.dir != 1;
+	state.offset = 0;
+	state.dir = 1;
+	state.next_step_ms = now_ms + core::kScrollTime;
+	return moved;
 }
 
 } // namespace deluge::ui::widgets::oled

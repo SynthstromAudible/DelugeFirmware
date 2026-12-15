@@ -7,6 +7,7 @@
 ///        `kPatternFileVersion` names, and read back into it.
 
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "board_config.h"
@@ -16,9 +17,9 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_helpers.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -488,8 +489,8 @@ private:
 			    || (width < notes_.width && notes_.width > 0)) {
 				set_clip_length(*clip, notes_.width);
 			}
-			(void)views::clip_zoom_to_max();
-			end = views::clip_pos_from_square(kDisplayWidth);
+			(void)instrumentClipZoomToMax();
+			end = song_clip_timeline().pos_from_square(kDisplayWidth);
 		}
 
 		Action* const step = from_file
@@ -576,8 +577,8 @@ private:
 			}
 		}
 
-		instrumentClipView.recalculateColours();
-		uiNeedsRendering(&instrumentClipView);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		uiNeedsRendering(&instrumentClipRootView());
 		if (paste_as.preview_only) {
 			show_preview_widths();
 		}
@@ -687,8 +688,8 @@ void route_note_clipboard(bind::NoteClipboard* clipboard) {
 bind::ClipWindow shown_clip_window() {
 	const Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 	return {.clip = {.clip_id = clip != nullptr ? clip->id() : 0},
-	        .start = views::clip_pos_from_square(0),
-	        .end = views::clip_pos_from_square(kDisplayWidth)};
+	        .start = song_clip_timeline().pos_from_square(0),
+	        .end = song_clip_timeline().pos_from_square(kDisplayWidth)};
 }
 
 bool copy_shown_notes() {

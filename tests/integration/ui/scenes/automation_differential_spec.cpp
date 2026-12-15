@@ -22,7 +22,7 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip_writes.h"
@@ -93,6 +93,11 @@ int square_velocity(K k, size_t row, uint8_t x) {
 bool affect_entire_lit(const std::string& model) {
 	const std::string led = std::format("b{} ", static_cast<int>(ButtonId::AffectEntire));
 	return model.find(" " + led) != std::string::npos || model.find("=" + led) != std::string::npos;
+}
+
+/// @brief Whether CROSS SCREEN's LED is lit, which the frame's model leaves out.
+bool cross_screen_lit() {
+	return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CROSS_SCREEN_EDIT)];
 }
 
 using am::nodes_of;
@@ -460,7 +465,7 @@ describe automation_differential("scenes/automation the automation view against 
 		scene.enter();
 		expect(pin_colour()).to_be_true("the row pinned again");
 		auto& session = deluge::gui::ui::shared_note_edit_session();
-		session.audition_press(y, instrumentClipView.row_address_at(y));
+		session.audition_press(y, deluge::gui::shell_host::shown_row_address(y));
 		uint32_t at = diff::kFirstFrameMs;
 		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
 		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
@@ -643,7 +648,7 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		expect(static_cast<int>(am::ShimSide::scene().mode()))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the view resumed into the note editor");
-		const uint8_t selected = InstrumentClipView::selected_row_y();
+		const uint8_t selected = deluge::gui::ui::note_edit::selected_y().value_or(0);
 		expect(getCurrentInstrumentClip()->getNoteRowOnScreen(selected, currentSong))
 		    .not_()
 		    .to_be_null("the selected pad row's pitch has its row");
@@ -1295,7 +1300,7 @@ describe automation_differential("scenes/automation the automation view against 
 		// The instrument clip view's shortcut, through the host's `NOTE_VELOCITY` entry.
 		RootRun clip{K::KIT_AFFECT_ENTIRE};
 		clip.feed(Steps{}.tap(ButtonId::Clip));
-		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipView), "the instrument clip view");
+		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipRootView()), "the instrument clip view");
 		clip.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&automationView), "the clip view's shortcut opens the view");
 		expect(clip.last.model).to_contain(std::string{" mode=n "}, "on the note editor");
@@ -1651,6 +1656,24 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(off_interp).to_contain(std::string{" interp=0 "}, "interpolation toggled");
 		expect(on_lane).not_().to_contain(std::string{"@6,3"}, "the pad is an edit with the shortcuts disabled");
 		expect(on_interp).to_contain(std::string{" interp=1 "}, "interpolation left alone");
+	});
+
+	// CROSS_SCREEN alone in the note editor toggles the clip's wrap editing, at the screen's width, when the clip spans
+	// more than one screen, as `main`'s `handleCrossScreenButtonAction`; another press while it is held keeps it.
+	it("toggles wrap editing from the note editor on CROSS_SCREEN alone, as main does", _ {
+		RootRun run{K::SYNTH};
+		run.feed(note_editor(K::SYNTH));
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = clip->loopLength() / (2 * kDisplayWidth);
+		run.feed(Steps{}.tap(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_true("two screens: wrap on");
+		expect(cross_screen_lit()).to_be_true("its LED lit");
+		expect(clip->wrapEditLevel).to_equal(static_cast<uint32_t>(clip->loopLength() / 2));
+		run.feed(Steps{}.hold(ButtonId::CrossScreen).tap(ButtonId::AffectEntire).release(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_true("another press kept the toggle");
+		run.feed(Steps{}.tap(ButtonId::CrossScreen));
+		expect(clip->wrapEditing).to_be_false("wrap off");
+		expect(cross_screen_lit()).to_be_false("its LED out");
 	});
 
 	// An empty arrangement row's audition press is the arranger's: once the track it makes has landed, the arranger

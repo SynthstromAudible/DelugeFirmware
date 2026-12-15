@@ -29,7 +29,7 @@
 #include "gui/ui/shell_note_mode.h"       // activeNoteMode(), noteModeLegacyCalls()
 #include "gui/ui/ui.h"                    // getRootUI(), currentUIMode, UI_MODE_NONE
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "memory/heaps.h"
@@ -113,7 +113,7 @@ void performForward(PadForwardTarget target, int32_t x, int32_t y, int32_t veloc
 		keyboardScreen.padAction(x, y, velocity); // `SoundEditor::padAction`'s keyboard arm
 		break;
 	case PadForwardTarget::AuditionColumn:
-		instrumentClipView.padAction(x, y, velocity); // `SoundEditor::padAction`'s audition-column arm
+		instrumentClipRootView().padAction(x, y, velocity); // `SoundEditor::padAction`'s audition-column arm
 		break;
 	case PadForwardTarget::Automation:
 		automation_root_view().padAction(x, y, velocity); // main's `SoundEditor::handleAutomationViewPadAction`
@@ -161,7 +161,7 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 	if (root == &keyboardScreen) {
 		target = PadForwardTarget::Keyboard; // `SoundEditor::padAction`'s keyboard arm
 	}
-	else if (root == &instrumentClipView && noteMode == NoteModeKind::NoteEditor) {
+	else if (instrumentClipIs(root) && noteMode == NoteModeKind::NoteEditor) {
 		// `SoundEditor::padAction`'s note-editor arm: the main grid to the note editor's edit action, the sidebar --
 		// both columns, the audition column included -- to `exitCompletely()`. Neither half tests `on` or
 		// `currentUIMode`, so neither does this, and the tail's `currentUIMode == UI_MODE_NONE && on` is never reached:
@@ -169,11 +169,11 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 		// `automationView` arm below gives.
 		target = x < kDisplayWidth ? PadForwardTarget::NoteEditorEdit : PadForwardTarget::Exit;
 	}
-	else if (root == &instrumentClipView && noteMode == NoteModeKind::NoteRowEditor) {
+	else if (instrumentClipIs(root) && noteMode == NoteModeKind::NoteRowEditor) {
 		// The note-row-editor arm: every pad to the note-row editor's handler, which decides the exit itself.
 		target = PadForwardTarget::NoteRowEditor;
 	}
-	else if (root == &instrumentClipView && x == kDisplayWidth + 1) {
+	else if (instrumentClipIs(root) && x == kDisplayWidth + 1) {
 		// The audition-column arm, below the two note arms, as in main.
 		target = PadForwardTarget::AuditionColumn;
 	}
@@ -181,7 +181,7 @@ PadForwardTarget forwardGridPad(int32_t x, int32_t y, int32_t velocity) {
 		// The automation arm, whose body is main's `SoundEditor::handleAutomationViewPadAction`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): the sidebar half needs no param agreement, the main-grid
 		// half needs the menu to be showing the very param automation view is editing. The claim test is folded into
-		// THIS `else if`'s own condition, the same shape `instrumentClipView`'s arm above uses -- a bare
+		// THIS `else if`'s own condition, the same shape the clip screen's arms above use -- a bare
 		// `else if (root == &automationView) { if (claim) {...} }` would make this branch of the chain "taken" the
 		// moment the root matched, even when the inner claim failed, and the chain would never reach the tail below.
 		// `NOT_DEALT_WITH` from `handleAutomationViewPadAction` does not return in legacy either -- it falls to the
@@ -219,12 +219,12 @@ void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
 }
 
 bool rootTakesAuditionPad() {
-	return getRootUI() == &instrumentClipView;
+	return instrumentClipIs(getRootUI());
 }
 
 ShortcutPadGate shortcutPadGate(bool shift) {
 	// `potentialShortcutPadAction`'s `ignoreAction`: with SHIFT up, only an audition over the instrument clip view.
-	if (!shift && !(isUIModeActive(UI_MODE_AUDITIONING) && getRootUI() == &instrumentClipView)) {
+	if (!shift && !(isUIModeActive(UI_MODE_AUDITIONING) && instrumentClipIs(getRootUI()))) {
 		return ShortcutPadGate::Forward;
 	}
 	static constexpr uint32_t kShortcutPadUIModes[] = {UI_MODE_AUDITIONING,
@@ -238,7 +238,8 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	const auto& scene = deluge::ui::scenes::menu_scene();
 	const Clip* clip = getCurrentClip();
-	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || automation_is(getRootUI())
+	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || !instrumentClipIs(getRootUI())
 	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
 	    || deluge::gui::ui::note_edit::auditioned_count() != 1) {
 		return false;
@@ -250,7 +251,7 @@ bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
 	if (item != &deluge::ui::scenes::menu::nodes::sequence_direction) {
 		return false;
 	}
-	(void)instrumentClipView.enterNoteRowEditor(/*onPlayDirection=*/true);
+	(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
 	return true;
 }
 
@@ -263,7 +264,7 @@ bool renderClipViewSidebarUnderMarker(uint32_t whichRows, RGB image[][kDisplayWi
 	if (getRootUI() != &keyboardScreen) {
 		return false;
 	}
-	return instrumentClipView.renderSidebar(whichRows, image, occupancyMask);
+	return instrumentClipRenderSidebar(whichRows, image, occupancyMask);
 }
 
 } // namespace deluge::gui::ui

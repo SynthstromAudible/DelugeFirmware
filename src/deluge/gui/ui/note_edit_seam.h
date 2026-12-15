@@ -100,8 +100,9 @@ void unblock_turns(Axis axis);
 [[nodiscard]] bool turns_blocked(Axis axis);
 /// @brief The horizontal encoder's button was let go now.
 void horizontal_released();
-/// @brief Whether the horizontal encoder's button has been up for @p ms; true when it has not been let go yet.
-[[nodiscard]] bool horizontal_quiet_for(uint32_t ms);
+/// @brief Whether the horizontal encoder's button has been up for @p ms at @p now_ms; true when it has not been let
+///        go yet.
+[[nodiscard]] bool horizontal_quiet_for(uint32_t ms, uint32_t now_ms);
 
 /// @brief How many pad rows a clip shows: the rows auditions, row velocities and the selected row are kept over.
 inline constexpr uint8_t kRows = 8;
@@ -120,6 +121,8 @@ void audition_resume(uint8_t y, project::ClipId clip, std::optional<project::Not
 void audition_release(uint8_t y);
 /// @brief Let go of every audition pad.
 void end_auditions();
+/// @brief The audition mode ended with audition pads still held: see `NoteEditSession::leave_audition_mode`.
+void leave_audition_mode();
 [[nodiscard]] bool row_auditioned(uint8_t y);
 /// @brief The rows whose audition is held, row 0 lowest.
 [[nodiscard]] std::bitset<kRows> auditioned_rows();

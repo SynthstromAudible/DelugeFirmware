@@ -27,6 +27,8 @@ public:
 	/// @brief Whether the pad at (@p x, @p y) is down on the matrix and no UI is open over the root view: a pad whose
 	///        release will reach the root, whatever routed its press.
 	[[nodiscard]] virtual bool root_pad_held(uint8_t x, uint8_t y) const = 0;
+	/// @brief Whether no UI is open over the root view: the root is the current UI.
+	[[nodiscard]] virtual bool root_current() const = 0;
 	/// @brief The performance view's editing mode, which the performance-editing page's cursor starts on.
 	[[nodiscard]] virtual PerformanceEditing performance_editing_mode() const = 0;
 	/// @brief The battery's voltage as the ADC last reported it, which the settings page's battery item shows.

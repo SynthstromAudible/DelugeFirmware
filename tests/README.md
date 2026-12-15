@@ -372,14 +372,17 @@ Running `cargo` by hand without the runner's target directory creates a local `t
 up to tens of gigabytes. Prefer `./dbt test <name>`;
 `./dbt test --clean` drops every tree the runner builds.
 
-`scripts/tasks/stretcher_coverage.sh [out-dir]` is the one build outside the runner: it compiles the host app with
-clang source coverage into its own trees under `out-dir` (default `build/stretcher-coverage`), links its own
-`golden_vt_render`, runs golden-synth and every render-song gate compared with songs.json on it through their own
-checks, and reports the line and branch coverage of the time stretcher and of its users' functions that call into it
-(`scripts/tasks/stretcher_coverage.py`'s `SCOPE`). Only renders compared with a record count. Run it again after a
-change to the stretcher or its callers, to see which branches the goldens still pin; `llvm-profdata` and `llvm-cov`
-must be the version of the `clang` on the path. Its trees are its own: `./dbt test --clean` does not remove
-`build/stretcher-coverage` (or another `out-dir`); delete it by hand.
+`scripts/tasks/source_coverage.sh <profile> [out-dir]` is the one build outside the runner: it compiles the host app
+with clang source coverage into its own trees (`build/coverage`, shared by every profile), links its own
+`golden_vt_render`, plays the profile's runs on it, and reports line and branch coverage per function for the profile's
+files, one report per pool the profile names (default out-dir `build/coverage/<profile>`). A profile is a module in
+`scripts/tasks/coverage_profiles/` with `SCOPE` (the files and functions reported), `POOLS` and `run`:
+`stretcher` runs golden-synth and every render-song gate compared with songs.json through their own checks (only
+renders compared with a record count); `instrument_clip` runs the specs and parity scripts that drive the legacy
+instrument clip view, split into the runs a frozen oracle records, the other specs, and the x86 parity scripts.
+Coverage shows what ran, never that its effect was compared with anything: a count is a lead, not a verdict, and a
+function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` must be the version of the
+`clang` on the path. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.
 
 ## Adding a test
 

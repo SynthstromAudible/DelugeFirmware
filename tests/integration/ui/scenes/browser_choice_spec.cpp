@@ -66,7 +66,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/sound_target.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -1361,7 +1361,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1434,7 +1434,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1541,7 +1541,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1567,7 +1567,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		currentUIMode = UI_MODE_NONE;
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1597,7 +1597,8 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
+		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		currentUIMode = UI_MODE_NONE;
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {

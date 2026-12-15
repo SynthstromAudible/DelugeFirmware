@@ -423,6 +423,16 @@ void InputLowering::note_live_pad(uint8_t x, uint8_t y, uint8_t velocity) {
 	held_pads_.set(x, y, velocity != 0);
 }
 
+void InputLowering::note_routed_button(ButtonId b, bool on, uint32_t now_ms) {
+	if (on) {
+		adopt_held(b, now_ms);
+		return;
+	}
+	if (b != ButtonId::None && static_cast<size_t>(b) < kButtonCount) {
+		held_.set(b, false);
+	}
+}
+
 void InputLowering::on_matrix(uint8_t x, uint8_t y, bool on, uint32_t now_ms) {
 	if (x >= profile_.button_cols || y >= profile_.button_rows) {
 		return;
@@ -452,6 +462,11 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 		press_time_[i] = now_ms;
 		ever_pressed_.set(b, true);
 		used_up_.set(b, false);
+		// Any other press while CROSS_SCREEN is held keeps its release from toggling (`buttonAction`'s
+		// `considerCrossScreenReleaseForCrossScreenMode`)
+		if (b != ButtonId::CrossScreen) {
+			used_up_.set(ButtonId::CrossScreen, true);
+		}
 	}
 	else {
 		held_.set(b, false);

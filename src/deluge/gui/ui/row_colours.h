@@ -1,0 +1,18 @@
+#pragma once
+
+/// @file
+/// @brief The clips' row colours as the device follows them: the hook that tells a connected controller (Lumi Keys)
+///        the current clip's colours.
+
+#include <cstdint>
+
+namespace deluge::gui::ui {
+
+/// @brief The current clip's row colours changed: the device hook that follows a colour change fires once (a Lumi
+///        Keys takes the bottom row's colour). The drain of `Dirty::RowColours` calls it.
+void row_colours_changed();
+
+/// @brief How many times the hook has fired since the process started, for a spec.
+[[nodiscard]] uint32_t row_colour_hook_count();
+
+} // namespace deluge::gui::ui

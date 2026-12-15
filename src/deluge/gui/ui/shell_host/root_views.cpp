@@ -11,7 +11,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -39,15 +39,7 @@ namespace deluge::gui::shell_host {
 namespace {
 
 using deluge::ui::scenes::bind::AutomationEntry;
-
-/// The pad that, with an audition held, opens the automation view's note editor on velocity.
-constexpr deluge::ui::scenes::bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
-
-/// Open the instrument clip view on the current clip, now, its colours worked out again.
-void open_instrument_clip_now() {
-	instrumentClipView.recalculateColours();
-	changeRootUI(&instrumentClipView);
-}
+using deluge::ui::scenes::bind::kVelocityShortcut;
 
 /// The other root views and the menu, each reached as the audio clip view's own arm reaches it.
 static_assert(deluge::ui::scenes::bind::kOverviewColumns == kDisplayWidth
@@ -204,7 +196,7 @@ bool velocity_shortcut_at(int32_t x, int32_t y) {
 }
 
 void open_instrument_clip() {
-	open_instrument_clip_now();
+	instrumentClipOpenNow();
 }
 
 void automation_params_drum_changed() {
@@ -332,7 +324,7 @@ void dispatchRootViewOpens() {
 		automation_set_entry(host.pending_entry);
 		break;
 	case HostRootViews::Open::INSTRUMENT_CLIP:
-		open_instrument_clip_now();
+		instrumentClipOpenNow();
 		break;
 	case HostRootViews::Open::CLIP_MENU:
 		// Site 5 of `gui/ui/menu_entry.cpp`'s table: an audio clip under a clip-minder root. The view drops its marker

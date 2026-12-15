@@ -23,7 +23,6 @@
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -423,15 +422,9 @@ bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::st
 
 	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
 	// would read the OLD output type. It runs from View::completeChangeOutputTypeFor()'s
-	// ViewChangeTypeMinder (or, via InstrumentClipView, ViewChangeType) arm instead, once the swap (if
+	// ViewChangeTypeMinder (or, from the clip view's gestures, ViewChangeType) arm instead, once the swap (if
 	// any) has actually happened.
 	return view.changeOutputType(newOutputType, modelStack, /*doBlink=*/false, consumer);
-}
-
-void InstrumentClipMinder::calculateDefaultRootNote() {
-	// Entering scale mode keeps the song's key: the root changes only when the user picks one (audition pad + scale).
-	// Guessing it from the clip's notes would let notes outside the scale (accidentals) change the key.
-	defaultRootNote = currentSong->project.scale.key.rootNote;
 }
 
 void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {

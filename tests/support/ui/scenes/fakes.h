@@ -76,12 +76,14 @@ struct FakeUiFacts final : UiFacts {
 	bool auditioning_now{false};                                  ///< what `auditioning` answers
 	bool popup{false};                                            ///< what `popup_showing` answers
 	deluge::ui::widgets::core::PadMask root_pads{};               ///< what `root_pad_held` answers
+	bool root_is_current{true};                                   ///< what `root_current` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
 	[[nodiscard]] bool auditioning() const override { return auditioning_now; }
 	[[nodiscard]] bool popup_showing() const override { return popup; }
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
+	[[nodiscard]] bool root_current() const override { return root_is_current; }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
@@ -190,12 +192,12 @@ struct RecordingClipWrites final : ClipWrites {
 	/// @brief One recorded request: its kind and its arguments.
 	struct Call {
 		/// @brief Which request it was.
-		enum class Kind : uint8_t { RECOLOUR, CLEAR, MARKER, RESIZE, LENGTH, UNDO_SCROLL, NAVIGATION, SHIFT };
+		enum class Kind : uint8_t { RECOLOUR, CLEAR, MARKER, RESIZE, LENGTH, UNDO_SCROLL, NAVIGATION, SHIFT, TRIPLETS };
 		Kind kind{Kind::RECOLOUR};   ///< which request it was
 		project::ClipAddress clip{}; ///< the clip it named
 		int64_t value{0};   ///< RECOLOUR's offset, MARKER's value, RESIZE's and LENGTH's new length, UNDO_SCROLL's and
-		                    ///< NAVIGATION's scroll, SHIFT's amount
-		uint32_t x_zoom{0}; ///< NAVIGATION's zoom
+		                    ///< NAVIGATION's scroll, SHIFT's amount, TRIPLETS' on (1) or off
+		uint32_t x_zoom{0}; ///< NAVIGATION's zoom, TRIPLETS' level
 		int32_t old_length{0};              ///< RESIZE's length the gesture started from
 		ResizeKind resize{ResizeKind::END}; ///< RESIZE's kind
 		std::string path;                   ///< MARKER's row
@@ -212,6 +214,7 @@ struct RecordingClipWrites final : ClipWrites {
 	bool resize_clip(project::ClipAddress clip, int32_t new_length) override;
 	void set_undo_scroll_after(project::ClipAddress clip, int32_t x_scroll) override;
 	void set_clip_navigation(int32_t x_scroll, uint32_t x_zoom) override;
+	void set_triplets(bool on, uint32_t level) override;
 	bool shift_clip_horizontally(project::ClipAddress clip, int32_t amount) override;
 };
 
@@ -332,9 +335,11 @@ struct FakeMidiDevices final : MidiDevices {
 /// @brief SongActions that records the scales it is asked to set, and does nothing else.
 struct RecordingSongActions final : SongActions {
 	std::vector<uint8_t> scales; ///< every select_scale, in order
+	int drum_stem_exports = 0;   ///< every start_drum_stem_export
 	void clear_song() override {}
 	void cancel_stem_export() override {}
 	void start_stem_export() override {}
+	void start_drum_stem_export() override { ++drum_stem_exports; }
 	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override {}
 	void enter_macros_config() override {}
@@ -719,6 +724,7 @@ struct RecordingRootViews final : RootViews {
 		calls.push_back(std::move(call));
 	}
 	void to_instrument_clip() override { calls.emplace_back("instrument clip"); }
+	void to_keyboard() override { calls.emplace_back("keyboard"); }
 	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
 		calls.push_back(std::format("shortcut {} {} {}", x, y, on ? "on" : "off"));
 		return takes_shortcuts;

@@ -53,33 +53,27 @@ enum class PresetConsumer : uint8_t {
 	                        ///< `targetSection`; the scene takes it when it lands.
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
 	                        ///< which has to acquire an instrument for the new track.
-	ViewChangeType,         ///< View::changeOutputType(), reached via InstrumentClipView::changeOutputType()
-	                        ///< -- the KIT/SYNTH buttons on InstrumentClipView, the automation view and
-	                        ///< KeyboardScreen all route through it (handleInstrumentChange()), as do
-	                        ///< InstrumentClipView's own MIDI/CV buttons. Runs InstrumentClipView's full
-	                        ///< tail: InstrumentClipMinder's LEDs, plus recolour + repaint.
+	ViewChangeType,         ///< View::changeOutputType(), from the clip view's output-type gestures -- the
+	                        ///< KIT/SYNTH and MIDI/CV buttons on the instrument clip view and the automation
+	                        ///< view. Runs the clip view's full tail (instrumentClipCompleteChangeOutputType):
+	                        ///< InstrumentClipMinder's LEDs, plus recolour + repaint.
 	ViewNavigateClipPreset, ///< View::navigateThroughPresetsForInstrumentClip()
 	SessionRowsChangeType,  ///< SessionView's Rows-layout output-type gesture (`:620`) -- distinct from
 	                        ///< SessionChangeType, which is the Grid-layout call site at `:626`; the two
 	                        ///< reach the directory through different functions with different tails.
 	ViewChangeTypeMinder,   ///< View::changeOutputType() reached via InstrumentClipMinder::changeOutputType()
-	                        ///< DIRECTLY, bypassing InstrumentClipView -- today only KeyboardScreen's own
-	                        ///< MIDI/CV buttons (keyboard_screen.cpp does not override changeOutputType(),
-	                        ///< so the unqualified call there resolves to the base). Runs
-	                        ///< InstrumentClipMinder's LEDs ONLY: InstrumentClipView was never in this
-	                        ///< call chain, so its recolour/repaint never ran for this path either.
+	                        ///< DIRECTLY, with no clip view tail -- today only the keyboard's own MIDI/CV
+	                        ///< buttons. Runs InstrumentClipMinder's LEDs ONLY: the clip view's
+	                        ///< recolour/repaint never ran for this path.
 	MinderNewInstrument,    ///< InstrumentClipMinder::buttonAction()'s own SYNTH branch (FM/shift),
-	                        ///< reached DIRECTLY the same way ViewChangeTypeMinder is -- InstrumentClipView
-	                        ///< was never in this call chain. No extra tail: the direct call sites this
-	                        ///< replaces discarded createNewInstrument()'s bool too.
-	ViewNewInstrument,      ///< InstrumentClipView::createNewInstrument(), reached via
-	                        ///< handleInstrumentChange() -- the shift/FM new-instrument buttons on
-	                        ///< InstrumentClipView and the automation view route through it (KeyboardScreen's
-	                        ///< own shift/FM buttons use KeyboardNewInstrument instead). Runs
-	                        ///< InstrumentClipView's full tail: recolour + repaint, plus
-	                        ///< enterDrumCreator() for a new Kit.
-	KeyboardNewInstrument,  ///< InstrumentClipView::createNewInstrument(), reached via
-	                        ///< handleInstrumentChange() from KeyboardScreen's own shift/FM buttons.
+	                        ///< reached DIRECTLY the same way ViewChangeTypeMinder is, with no clip view
+	                        ///< tail. No extra tail: the direct call sites this replaces discarded
+	                        ///< createNewInstrument()'s bool too.
+	ViewNewInstrument,      ///< The shift/FM new-instrument buttons on the instrument clip view and the
+	                        ///< automation view (the keyboard's own use KeyboardNewInstrument instead).
+	                        ///< Runs the clip view's full tail: recolour + repaint, plus
+	                        ///< the drum creator (shell_host::enter_drum_creator) for a new Kit.
+	KeyboardNewInstrument,  ///< A new instrument from KeyboardScreen's own shift/FM buttons.
 	                        ///< Runs ViewNewInstrument's exact tail, PLUS KeyboardScreen::selectLayout() --
 	                        ///< a shared ViewNewInstrument arm has no KeyboardScreen instance to call
 	                        ///< KeyboardScreen::selectLayout() on, so this exists to give the layout
@@ -88,8 +82,8 @@ enum class PresetConsumer : uint8_t {
 	                        ///< preset, asked for by InstrumentLoad::routine() when it sees
 	                        ///< Song::blankPresetPending. No gesture and no view -- the follow-up is the song's own
 	                        ///< completeBlankPreset().
-	KeyboardChangeType,     ///< View::changeOutputType(), reached via InstrumentClipView::changeOutputType()
-	                        ///< from KeyboardScreen's own KIT/SYNTH buttons when NEITHER shift nor FM is
+	KeyboardChangeType,     ///< View::changeOutputType(), from KeyboardScreen's own KIT/SYNTH buttons when
+	                        ///< NEITHER shift nor FM is
 	                        ///< held. Runs ViewChangeType's exact tail, PLUS KeyboardScreen::selectLayout()
 	                        ///< -- the exact counterpart of KeyboardNewInstrument, and it exists for the
 	                        ///< same reason: keyboard_screen.cpp gated that layout refresh on

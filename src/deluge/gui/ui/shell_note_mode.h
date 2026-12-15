@@ -33,11 +33,11 @@
 /// @par Why this is its own translation unit, and why it is in `gui/ui/`
 ///
 /// `shell_pad_forward.h`'s two reasons. **In `gui/ui/`** because the half that forwards gets to name
-/// `instrumentClipView`, which `src/ui/scenes` may not. **Its own translation unit** because
-/// `exitNoteModeBeforeClose` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure the host
-/// spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the
-/// four functions, and `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes them. This header names no
-/// `ui/scenes/` or `ui/shell/` type, so it is not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
+/// the instrument clip root (`gui/views/instrument_clip_root.h`), which `src/ui/scenes` may not. **Its own translation
+/// unit** because `exitNoteModeBeforeClose` reads `deluge::ui::scenes::menu_scene()` -- the `deluge_ui_scenes` closure
+/// the host spec suite never builds (`tests/trees/host/CMakeLists.txt`) -- so `shell_host_ui.cpp` names only the four
+/// functions, and `tests/unit/deluge/gui/support/fake_legacy_ui.cpp` fakes them. This header names no `ui/scenes/` or
+/// `ui/shell/` type, so it is not a `LEGACY_PORT_SEAMS` entry; its `.cpp` is.
 
 #include "definitions_cxx.hpp" // ActionResult
 #include "hid/button.h"
@@ -94,7 +94,7 @@ void exitNoteModeBeforeClose();
 
 /// @name The note-mode handlers' own menu calls, ported
 ///
-/// Several `InstrumentClipView` functions the note mode forwards into talk to `soundEditor`'s
+/// Several of main's `InstrumentClipView` functions the note mode forwards into talk to `soundEditor`'s
 /// navigation record directly. Under the guest that record is never
 /// written, so each such statement is a gated pair at its call site -- `activeNoteMode() !=
 /// NoteModeKind::None` takes the port, the `else` keeps main's statement -- and these are the ports.
@@ -123,7 +123,8 @@ void noteModeReadValueAgain();
 ///        velocity column reads live.
 bool noteModeVelocityShown();
 
-/// @brief `potentiallyRefreshNoteRowMenu`'s test (`gui/views/instrument_clip_view.cpp`), asked of the menu
+/// @brief `potentiallyRefreshNoteRowMenu`'s test (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), asked
+/// of the menu
 ///        outside the note modes: `getCurrentUI() == &soundEditor && soundEditor.selectedNoteRow` with Play
 ///        Direction the current item.
 bool portedMenuOnAuditionedRowDirection();
@@ -136,31 +137,35 @@ void noteModeToggleNoteEditorParamMenu(int32_t on);
 
 /// @}
 
-/// @brief Every legacy call the note mode makes into `instrumentClipView`, as replaceable pointers.
+/// @brief Every call the note mode makes into the instrument clip root, as replaceable pointers; each names the
+///        `main` handler it stands for.
 ///
 /// `shell_pad_forward.h`'s `setPadForwardPerform`, for the same reason: the decisions around these calls are what a
 /// spec pins through them. The handlers themselves need no stand-in: each of their navigation-record calls is one of
 /// the `noteMode*` functions above, and `tests/integration/ui/scenes/note_mode_reads_spec.cpp` drives them for real.
 struct NoteModeLegacyCalls {
-	/// `InstrumentClipView::handleNoteEditorButtonAction`.
+	/// `instrumentClipNoteEditorButton` (`main`'s `InstrumentClipView::handleNoteEditorButtonAction`).
 	ActionResult (*noteEditorButton)(deluge::hid::Button b, bool on);
-	/// `InstrumentClipView::handleNoteRowEditorButtonAction`.
+	/// `instrumentClipNoteRowEditorButton` (`main`'s `InstrumentClipView::handleNoteRowEditorButtonAction`).
 	ActionResult (*noteRowEditorButton)(deluge::hid::Button b, bool on);
-	/// `InstrumentClipView::handleNoteEditorHorizontalEncoderAction`.
+	/// `instrumentClipNoteEditorHorizontal` (`main`'s `InstrumentClipView::handleNoteEditorHorizontalEncoderAction`).
 	ActionResult (*noteEditorHorizontal)(int32_t offset);
-	/// `InstrumentClipView::handleNoteRowEditorHorizontalEncoderAction`.
+	/// `instrumentClipNoteRowEditorHorizontal` (`main`'s
+	/// `InstrumentClipView::handleNoteRowEditorHorizontalEncoderAction`).
 	ActionResult (*noteRowEditorHorizontal)(int32_t offset);
-	/// `InstrumentClipView::handleNoteEditorVerticalEncoderAction`.
+	/// `instrumentClipNoteEditorVertical` (`main`'s `InstrumentClipView::handleNoteEditorVerticalEncoderAction`).
 	ActionResult (*noteEditorVertical)(int32_t offset);
-	/// `InstrumentClipView::handleNoteRowEditorVerticalEncoderAction`.
+	/// `instrumentClipNoteRowEditorVertical` (`main`'s `InstrumentClipView::handleNoteRowEditorVerticalEncoderAction`).
 	ActionResult (*noteRowEditorVertical)(int32_t offset);
-	/// `InstrumentClipView::handleNoteEditorEditPadAction`, for `shell_pad_forward.cpp`.
+	/// `instrumentClipNoteEditorPad` (`main`'s `InstrumentClipView::handleNoteEditorEditPadAction`), for
+	/// `shell_pad_forward.cpp`.
 	void (*noteEditorEditPad)(int32_t x, int32_t y, int32_t on);
-	/// `InstrumentClipView::handleNoteRowEditorPadAction`, for `shell_pad_forward.cpp`.
+	/// `instrumentClipNoteRowEditorPad` (`main`'s `InstrumentClipView::handleNoteRowEditorPadAction`), for
+	/// `shell_pad_forward.cpp`.
 	bool (*noteRowEditorPad)(int32_t x, int32_t y, int32_t on);
-	/// `InstrumentClipView::exitNoteEditor`.
+	/// `instrumentClipExitNoteEditor` (`main`'s `InstrumentClipView::exitNoteEditor`).
 	void (*exitNoteEditor)();
-	/// `InstrumentClipView::exitNoteRowEditor`.
+	/// `instrumentClipExitNoteRowEditor` (`main`'s `InstrumentClipView::exitNoteRowEditor`).
 	void (*exitNoteRowEditor)();
 };
 

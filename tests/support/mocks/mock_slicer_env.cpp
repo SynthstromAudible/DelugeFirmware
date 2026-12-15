@@ -20,8 +20,9 @@
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/sound_target.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_engine_setting.h"
@@ -261,10 +262,62 @@ AsyncSampleLoad::OutstandingRequests::~OutstandingRequests() = default;
 
 } // namespace deluge::storage
 
-void InstrumentClipView::sendAuditionNote(bool on, uint8_t yDisplay, uint8_t velocity, uint32_t sampleSyncLength) {
-	deluge::test::auditionNoteCount++;
-	deluge::test::lastAuditionOn = on ? 1 : 0;
+namespace {
+
+/// The audition's sound: counts its notes, the rest inert.
+class CountingVoices final : public deluge::ui::scenes::bind::AuditionVoices {
+public:
+	[[nodiscard]] deluge::ui::scenes::bind::AuditionFacts facts(deluge::project::ClipAddress /*clip*/) const override {
+		return {};
+	}
+	void prepare(deluge::project::ClipAddress /*clip*/, bool /*close_nudge*/) override {}
+	bool make_active(deluge::project::ClipAddress /*clip*/) override { return true; }
+	[[nodiscard]] deluge::ui::scenes::bind::AuditionTarget target(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/,
+	                                                              bool /*active*/) const override {
+		return {};
+	}
+	void range_follow(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void record(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, std::optional<uint8_t> /*velocity*/,
+	            bool /*early*/) override {}
+	void hold(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void select(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void let_go(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*forget*/) override {}
+	void sound(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, uint8_t /*velocity*/,
+	           uint32_t /*sync_length*/) override {
+		deluge::test::auditionNoteCount++;
+		deluge::test::lastAuditionOn = 1;
+	}
+	void silence(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {
+		deluge::test::auditionNoteCount++;
+		deluge::test::lastAuditionOn = 0;
+	}
+	void preview(bool /*allowed*/) override {}
+	void enter_auditioning() override {}
+	void pressed(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
+	void show(deluge::project::ClipAddress /*clip*/, uint8_t /*y*/) override {}
+	void cancel_popup() override {}
+	void auditions_ended() override {}
+	void close_row_edits() override {}
+	void auditions_cancelled() override {}
+	void render_sidebar(uint32_t /*rows*/) override {}
+	void flush_notices() override {}
+	void alert_session() override {}
+};
+
+} // namespace
+
+namespace deluge::gui::shell_host {
+
+deluge::ui::scenes::bind::AuditionVoices& audition_voices() {
+	static CountingVoices voices;
+	return voices;
 }
+
+project::ClipAddress current_audition_clip() {
+	return {};
+}
+
+} // namespace deluge::gui::shell_host
 
 // ---------------------------------------------------------------------------------------------
 // Everything else `slice_core.cpp` references. None of it runs in the audition specs -- these exist so
@@ -323,7 +376,9 @@ DELUGE_STUB_FN(stub_sampleHolderSetAudioFile, "_ZN12SampleHolder12setAudioFileEP
 
 DELUGE_STUB_FN(stub_instrumentClipAssignDrums,
                "_ZN14InstrumentClip21assignDrumsToNoteRowsEP29ModelStackWithTimelineCounterbi")
-DELUGE_STUB_FN(stub_instrumentClipViewRecalculateColours, "_ZN18InstrumentClipView18recalculateColoursEv")
+// A slice's new rows raise the row-colour notice; no drain runs here.
+DELUGE_STUB_RET(stub_notifyDirty, "_ZN6deluge4base6notify5dirtyEv", void*, nullptr)
+DELUGE_STUB_FN(stub_notifyDirtySetRaise, "_ZN6deluge4base6notify8DirtySet5raiseENS1_5DirtyE")
 // ~Sound gives its delay's tapes back, ends the song's stutter if its chain plays it, and destroys its chain, whose mod
 // FX and granular free their blocks.
 DELUGE_STUB_FN(stub_releaseDelayMemory, "_ZN6deluge5model18releaseDelayMemoryERNS_7effects5DelayE")

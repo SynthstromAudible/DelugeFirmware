@@ -59,11 +59,9 @@ enum class TimerName {
 	SYSEX_DISPLAY,
 	METER_INDICATOR_BLINK,
 	SEND_MIDI_FEEDBACK_FOR_AUTOMATION,
-	NOTE_ROW_BLINK,
 	LOADING_ANIMATION,
 	MOD_ENCODER_POPUP_FLUSH,
 	SELECTED_CLIP_PULSE,
-	SELECTED_NOTE_PULSE,
 	/// Idle countdown before the screensaver appears, then its frame clock while it shows
 	SCREENSAVER,
 	/// Total number of timers

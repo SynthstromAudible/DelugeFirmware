@@ -694,7 +694,8 @@ void KeyboardScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFram
 	views::oled::clip_name_screen(frame,
 	                              {.type_text = name.type_text,
 	                               .name = name.name,
-	                               .info = name_only_ ? std::string_view{} : std::string_view{name.info}},
+	                               .info = name_only_ ? std::string_view{} : std::string_view{name.info},
+	                               .still = ports_->transport != nullptr && ports_->transport->clocks_active()},
 	                              name_scroll_, info_scroll_);
 }
 

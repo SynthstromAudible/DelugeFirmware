@@ -19,12 +19,15 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
+#include "model/song/song.h"
 #include "util/misc.h"
 #include <utility>
 
@@ -168,8 +171,8 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 	return success;
 }
 
-// Called when we navigate between "root" UIs, like sessionView, instrumentClipView, automationView,
-// performanceView, etc.
+// Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
+// the keyboard.
 void changeRootUI(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
@@ -321,6 +324,14 @@ bool openUI(UI* newUI) {
 	}
 	renderUIsForOled();
 	return success;
+}
+
+void refreshTripletsLed(UI& ui) {
+	RootUI* const root = getRootUI();
+	if (&ui == root && deluge::gui::ui::rootIsTimelineView()) {
+		indicator_leds::setLedState(IndicatorLED::TRIPLETS,
+		                            root->supportsTriplets() && currentSong->persistentView.tripletsOn);
+	}
 }
 
 bool isUIOpen(UI* ui) {

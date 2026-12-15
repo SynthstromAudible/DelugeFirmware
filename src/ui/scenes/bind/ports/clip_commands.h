@@ -17,6 +17,16 @@ namespace deluge::ui::scenes::bind {
 ///        `exit_scale_mode`, `change_root_note`, `change_device`, `shift_colour`).
 ///
 /// A clip that is not the current one is left alone. Each command that edits the song is one undo step.
+/// @brief What the open note or note-row editor's menu does after a gesture under it.
+enum class NoteMenuRefresh : uint8_t {
+	ReadAgain,    ///< the focused item reads its value again: the selection it edits changed
+	ParamMenuOn,  ///< a note now held under the note-row editor: the focused row param's note param opened
+	ParamMenuOff, ///< no note held any more: back up to the row param
+	/// the rows scrolled under the note-row editor: the focused item reads its value again, unless it is the
+	/// editor's root drawn as a list
+	ReadAgainOffRoot,
+};
+
 class ClipCommands {
 public:
 	virtual ~ClipCommands() = default;
@@ -32,12 +42,24 @@ public:
 	/// @param on Whether the pad is pressed.
 	virtual void learn_mute_pad(project::RowAddress row, bool on) = 0;
 	virtual void learn_audition_pad(project::RowAddress row, bool on) = 0;
+	/// @brief The tempo encoder's quantize started over held auditions: they go silent, and the audition pads pressed
+	///        while it runs add rows to it, silent too.
+	virtual void start_quantize(project::ClipAddress clip) = 0;
 	/// @brief The tempo encoder's quantize ended (its audition pad let go). The audition's own release is the caller's.
 	///        Quantize stays while another audition is held.
 	virtual void stop_quantize(project::ClipAddress clip) = 0;
 	/// @brief @p clip's length doubled, its notes repeated (SHIFT + the length's shortcut).
 	/// @return Whether it doubled; false at the longest a clip may be, which shows the limit instead.
 	virtual bool double_length(project::ClipAddress clip) = 0;
+	/// @brief The menu opened at the note editor on @p clip; the scene does what goes with it.
+	/// @return Whether the menu opened.
+	virtual bool open_note_editor(project::ClipAddress clip) = 0;
+	/// @brief The menu opened at the note-row editor on @p clip (focused on the play direction with
+	///        @p play_direction), or the open menu re-rooted there; the scene does what goes with it.
+	/// @return Whether the menu opened.
+	virtual bool open_note_row_editor(project::ClipAddress clip, bool play_direction) = 0;
+	/// @brief The open note or note-row editor's menu follows a gesture under it (@p what); nothing with neither open.
+	virtual void refresh_note_menu(NoteMenuRefresh what) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

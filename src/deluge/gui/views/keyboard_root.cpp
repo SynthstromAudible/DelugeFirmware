@@ -93,9 +93,9 @@ void keyboardScaleChanged() {
 }
 
 void keyboardLayoutRefresh() {
-	// The current clip's layout, whichever view is the root: legacy's `selectLayout(0)` ran from the clip's change.
-	keyboard_scene().refresh_layout();
-	redraw_if_root();
+	// `main` picks a layout the clip's kind can show from the keyboard's own KIT button (`selectLayout(0)`); from the
+	// clip view the keyboard picks it when it next opens (`focusRegained`), which is where its popup shows.
+	on_root([](auto& scene) { scene.refresh_layout(); });
 }
 
 void keyboardInstrumentChanged(Instrument* instrument) {

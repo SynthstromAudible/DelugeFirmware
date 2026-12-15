@@ -231,6 +231,10 @@ public:
 	/// @brief Record a pad the shell handed to the root at the press (`Shell::route_live_pad`): its level, and the
 	///        sticky-shift rule a pad press applies (`on_pad`), with no event queued and no tick window opened.
 	void note_live_pad(uint8_t x, uint8_t y, uint8_t velocity);
+	/// @brief Record a button a UI over the root handed straight to it (`Shell::route_to_root`): held from its press
+	///        (used up, as the root took it) to its release, with no event queued, so the root reads it held as the
+	///        hardware has it.
+	void note_routed_button(ButtonId b, bool on, uint32_t now_ms);
 	/// @brief Drop what was lowered and not yet routed: the queue, the events carried to the next tick, and this
 	///        tick's detent sums, edges and pads. The held buttons and pads, the shift machine and each encoder's
 	///        partial detent stay, as a physical encoder's remainder does. Of the events held back while the card is

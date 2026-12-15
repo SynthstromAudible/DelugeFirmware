@@ -2,7 +2,8 @@
 
 /// @file
 /// @brief What a clip screen's held pads do beyond the note-edit session's record of them: an edit pad's hold on its
-///        notes (the knobs, the sound, the undo step) and an audition pad's press and release on its row.
+///        notes (the knobs, the sound, the undo step). An audition pad's press is `services::Auditions`'; its press
+///        and result types live here.
 ///
 /// The session keeps who holds what; this port is the model and the sound around it, which the session does not
 /// touch. Velocities are MIDI velocities (1..127); ticks are the clip's.
@@ -21,8 +22,13 @@ struct HeldNotes {
 	uint32_t first_note = 0;   ///< ticks: the first note's start
 	uint32_t width = 0;        ///< ticks: the square's width
 	uint8_t y = 0;             ///< the pad's row
+	/// The press's slot in the session, whose held note the MPE played while it is held edits; none for none.
+	std::optional<uint8_t> slot;
 	bool operator==(const HeldNotes&) const = default;
 };
+
+/// @brief A pad event's velocity standing for the instrument's default: velocity-insensitive pads.
+inline constexpr uint8_t kDefaultStrike = 255;
 
 /// @brief An audition pad pressed or released.
 struct AuditionPress {
@@ -54,13 +60,17 @@ public:
 	///        row's sound reassessed; with @p last (no press left), the knobs back on the whole clip and the hold's
 	///        `NOTE_EDIT` step closed.
 	virtual void release(uint8_t y, bool last) = 0;
-	/// @brief An audition pad pressed or released on its clip's row: the row sounded or stopped, recorded while the
-	///        song records (what the render changed in the take recorded first), the row selected in the session.
-	/// @return What the press changed of the selection; nothing for a kit row with no drum, which does nothing.
-	virtual AuditionResult audition(const AuditionPress& press) = 0;
-	/// @brief The last audition press's note code or drum name on the screen, and SESSION's LED alerted while another
-	///        clip of the instrument plays: after the caller's own reaction (a selection cleared takes its popup down).
-	virtual void show_audition() = 0;
+	/// @brief The press on pad row @p y ended by a scale change, the session no longer holding it: with no press left
+	///        the hold's `NOTE_EDIT` step closed and the knobs back on the whole clip, and while no clock runs the
+	///        row's sound reassessed. No popup or nudge is touched.
+	virtual void end_press(uint8_t y) = 0;
+	/// @brief An edit pad let go without deleting: its note's velocity becomes the instrument's default.
+	virtual void set_default_velocity(project::ClipAddress clip, uint8_t velocity) = 0;
+	/// @brief An edit pad pressed on a kit's pad row with no row: no drum is selected.
+	virtual void press_without_row(project::ClipAddress clip) = 0;
+	/// @return Whether a note of @p row starts at or after @p pos ticks: a press released under the note editor is
+	///         remembered only then.
+	[[nodiscard]] virtual bool note_from(project::NoteRowAddress row, uint32_t pos) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

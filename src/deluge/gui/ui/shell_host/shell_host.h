@@ -5,6 +5,7 @@
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
 #include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
@@ -301,6 +302,9 @@ void remove_drum(project::ClipAddress clip, project::KitRowId drum);
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
+/// @brief The instrument clip root's main pad rows @p main_rows and sidebar rows @p side_rows (a bit each) asked to
+///        draw again at once, as `main` asks; nothing while the root is not open (`shell_host/clip_screen.cpp`).
+void redraw_clip_grid(uint32_t main_rows = 0xFFFFFFFF, uint32_t side_rows = 0xFFFFFFFF);
 /// @brief The session's clip menus' actions (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionMenus& session_menus();
 /// @brief A note's and a row's own params (`shell_host/note_edits.cpp`).
@@ -334,6 +338,11 @@ bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits:
 [[nodiscard]] std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset);
 /// @brief The held-audition row edits (`shell_host/note_row_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteRowEdits& note_row_edits();
+/// @brief @p row's colour offset moved by @p offset, wrapping within the 72 colours, as `main` moves it (no undo step);
+///        `Dirty::RowColours` raised (`shell_host/note_row_edits.cpp`).
+/// @return The pad row the moved row shows on, which may lie off screen; none for a row the current clip does not
+///         hold, which is left alone.
+std::optional<int32_t> shift_row_colour(project::RowAddress row, int32_t offset);
 /// @name The automation view's held-audition row edits, through `note_row_edits()`
 /// @{
 void change_note_row_length(project::RowAddress row, int32_t offset);
@@ -390,6 +399,29 @@ enum class SquarePress : uint8_t {
 /// @return Whether a note moved; the error that stopped the nudge, which the caller shows.
 [[nodiscard]] std::expected<bool, Error> nudge_held_notes(int32_t offset);
 /// @}
+/// @name The squares under the held edit pads, as the clip screen last read them (`shell_host/note_edits.cpp`)
+/// @{
+/// @brief The square under a held press.
+struct PressSquare {
+	std::optional<uint8_t> velocity{}; ///< its notes' mean velocity; none for a square not read or with no notes
+	bool has_note = false;             ///< a note starts in it
+	bool operator==(const PressSquare&) const = default;
+};
+/// @brief Each press on pad row @p y reads the square it holds on @p row, @p length ticks long.
+void read_press_squares(::NoteRow& row, int32_t length, uint8_t y);
+/// @return The square the press in @p slot holds, as last read.
+[[nodiscard]] PressSquare press_square(uint8_t slot);
+/// @brief The press in @p slot begins or ends: its square is unread.
+void forget_press_square(uint8_t slot);
+/// @brief The edit press in @p slot let go, its square and its note's kept expression forgotten.
+void end_edit_press(uint8_t slot);
+/// @brief Every empty slot's square and kept expression forgotten: the presses a scene let go of itself.
+void forget_ended_presses();
+/// @brief Once no edit press is held: the notes-pressed mode left, the knobs back on the clip, the NOTE_EDIT step
+///        closed.
+void close_edit_presses_if_none();
+/// @}
+
 /// @name The held notes riding the clip view's scroll, through `note_writes.cpp`'s one body
 /// @{
 /// @brief The ride's start, before the scroll: a press on a blurred square, or whose row is gone, let go; the others
@@ -413,6 +445,17 @@ void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
 /// @}
 /// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
+/// @return The drum creator, for the current kit clip.
+[[nodiscard]] deluge::ui::scenes::bind::DrumCreator& drum_creator();
+/// @brief The drum creator opened on a new sample drum for @p row of the current kit clip, the drum selected: the
+///        sample browser, or for @p record the recorder. A creator that refuses to open says so, and the drum stays
+///        as an ordinary empty drum (`shell_host/drum_creator.cpp`).
+/// @return Whether the drum was made; an error made none, and says so.
+bool enter_drum_creator(project::NoteRowAddress row, bool record);
+/// @brief The current kit clip's row at pad row @p y if it plays no drum, else a new row at that end of its rows
+///        (below the rows for @p y under them), the selection kept on its row (`shell_host/drum_creator.cpp`).
+/// @return The row; none when no row could be had.
+[[nodiscard]] std::optional<project::NoteRowAddress> empty_kit_row(int32_t y);
 /// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
 ///        automation view asks. Nothing outside a spec calls this.
 /// @param commands The commands, or null to put the host's back.
@@ -507,6 +550,8 @@ void forget_automation_clipboard();
 /// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
 ///        screen (`shell_host/automation_facts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();
+/// @brief What an instrument clip's rows show on the main pads (`shell_host/clip_rows.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::ClipRowFacts& clip_row_facts();
 /// @brief The velocity editor's reads of a row's squares (`shell_host/velocity_edits.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
 /// @brief The velocity editor's sets, scales and ramps, in the hold's `NOTE_EDIT` step
@@ -514,22 +559,6 @@ void forget_automation_clipboard();
 [[nodiscard]] deluge::ui::scenes::bind::VelocityEdits& velocity_edits();
 /// @brief The model and the sound around a clip screen's held pads (`shell_host/velocity_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteHolds& note_holds();
-/// @brief What an audition pad's press or release did on its clip.
-struct ClipAudition {
-	bool row_found = false;     ///< false: a kit pad row with no row, which does nothing
-	bool drum_changed = false;  ///< a kit press on another drum than the selected one
-	bool row_changed = false;   ///< a melodic press that selected another row
-	bool note_code = false;     ///< the press's note code or drum name is to show, once the caller has redrawn
-	bool alert_session = false; ///< another clip of the instrument plays: SESSION's LED alerts
-};
-/// @brief An audition pad on pad row @p y of @p clip pressed (@p velocity) or released (0): the take committed first
-///        while the song records notes, the row sounded or stopped and recorded, the row selected (a release keeps the
-///        selection unless @p change_row_selection). The one audition body the automation view's legacy root and its
-///        scene share; `show_clip_audition` finishes it once the caller has redrawn.
-ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
-                               bool change_row_selection);
-/// @brief An audition's note code (@p done's `note_code`) on the screen and the SESSION LED's alert.
-void show_clip_audition(const ClipAudition& done, int32_t y);
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

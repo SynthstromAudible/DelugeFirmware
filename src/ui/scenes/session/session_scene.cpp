@@ -640,16 +640,8 @@ void SessionScene::show_scroll_position(int32_t x_scroll) const {
 	if (model_ == nullptr || x_scroll < 0) {
 		return;
 	}
-	const uint32_t one_bar =
-	    static_cast<uint32_t>(gfx::grid::increase_magnitude(96, model_->transport.input_tick_magnitude()));
-	if (one_bar == 0) {
-		return;
-	}
-	const timeline::BarsBeats b =
-	    timeline::TimelineState::bars_and_beats(static_cast<uint32_t>(x_scroll), one_bar, /*count_from_one=*/true);
-	using widgets::oled::detail::int_text;
-	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
-	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
+	timeline::show_bars_and_beats(static_cast<uint32_t>(x_scroll), /*count_from_one=*/true,
+	                              model_->transport.input_tick_magnitude());
 }
 
 Result SessionScene::rows_horizontal(int8_t offset, const UiContext& ctx) {

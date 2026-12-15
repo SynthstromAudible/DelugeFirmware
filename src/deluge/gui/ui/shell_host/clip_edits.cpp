@@ -4,24 +4,30 @@
 ///        each, so the scene and the legacy clip screens share it. A quantize turn applies `QuantizeRow` to each row it
 ///        reaches and answers the rows it changed; the screen's transpose moves the screen's notes with `MoveNotes`. A
 ///        kit's rows are resolved from their addresses and written through their Edits (`model/edits/kit_row_edits.h`);
-///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's drawing a gesture
-///        asks for stays the screen's (`instrument_clip_helpers.h`).
+///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's redraw a gesture
+///        asks for is the clip root's (`redraw_clip_grid`).
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/views/instrument_clip_helpers.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/scale_commands.h"
+#include "gui/ui_timer_manager.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/clip/scale_mode.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/edit.h"
@@ -243,22 +249,29 @@ private:
 
 class HostClipEdits final : public bind::ClipEdits {
 public:
-	bool enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
+	bind::ScaleOutcome enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
 		if (entry.presentation == bind::ScalePresentation::ClipScreen) {
 			if (!current_instrument_clip(clip)) {
-				return false;
+				return {};
 			}
-			// 255: the default root note, pinned where it shows.
-			instrumentClipView.enterScaleMode(entry.pad_row.value_or(255));
-			return true;
+			InstrumentClip& ic = *getCurrentInstrumentClip();
+			if (scale_commands::refused(ic)) {
+				return {.ran = true, .refused = true};
+			}
+			ic.yScroll = scale_commands::enter(ic, *currentSong, entry.pad_row);
+			scale_commands::entered();
+			return {.ran = true, .key = true};
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr) {
-			return false;
+			return {};
 		}
-		ic->yScroll = instrumentClipView.setupForEnteringScaleMode(entry.root_note ? *entry.root_note
-		                                                                           : kDefaultCalculateRootNote);
-		return true;
+		// The keyboard keeps its own pad row: a root it names is pinned at the middle row.
+		uiTimerManager.unsetTimer(TimerName::DEFAULT_ROOT_NOTE);
+		ic->yScroll = entry.root_note
+		                  ? model::enter_scale_mode(*ic, *currentSong, *entry.root_note, kDisplayHeight / 2)
+		                  : model::enter_scale_mode(*ic, *currentSong, scale_commands::default_root(), std::nullopt);
+		return {.ran = true};
 	}
 
 	bool exit_scale_mode(project::ClipAddress clip, bind::ScalePresentation presentation) override {
@@ -266,14 +279,14 @@ public:
 			if (!current_instrument_clip(clip)) {
 				return false;
 			}
-			instrumentClipView.exitScaleMode();
+			(void)scale_commands::exit(*getCurrentInstrumentClip(), *currentSong);
 			return true;
 		}
 		InstrumentClip* ic = instrument_clip_at(clip);
 		if (ic == nullptr) {
 			return false;
 		}
-		ic->yScroll += instrumentClipView.setupForExitingScaleMode();
+		(void)model::exit_scale_mode(*ic, *currentSong);
 		return true;
 	}
 
@@ -282,33 +295,47 @@ public:
 			return false;
 		}
 		currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
-		(void)instrumentClipView.commandFlashRootNote();
+		scale_commands::flash_root();
 		return true;
 	}
 
 	void release_scale_button() override { exitUIMode(UI_MODE_SCALE_MODE_BUTTON_PRESSED); }
 
-	bool root_from_row(project::ClipAddress clip, uint8_t y) override {
+	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		if (!current_instrument_clip(clip)) {
-			return false;
+			return {};
 		}
-		(void)instrumentClipView.commandChangeRootNote(y);
-		return true;
+		if (isUIModeActive(UI_MODE_AUDITIONING)) {
+			auditions().cancel_all(current_audition_clip());
+		}
+		scale_commands::root_from_row(*getCurrentInstrumentClip(), *currentSong, y);
+		return {.ran = true, .key = true};
 	}
 
-	bool learn_user_scale(project::ClipAddress clip) override {
+	bind::ScaleOutcome learn_user_scale(project::ClipAddress clip) override {
 		if (!current_instrument_clip(clip)) {
-			return false;
+			return {};
 		}
-		(void)instrumentClipView.commandLearnUserScale();
-		return true;
+		InstrumentClip& ic = *getCurrentInstrumentClip();
+		bind::ScaleOutcome out{.ran = true, .user = true};
+		if (!ic.inScaleMode) {
+			out.refused = scale_commands::refused(ic);
+			if (!out.refused) {
+				ic.yScroll = scale_commands::enter(ic, *currentSong, std::nullopt);
+				scale_commands::entered();
+				out.key = true;
+			}
+		}
+		scale_commands::learn(*currentSong);
+		return out;
 	}
 
 	bool change_root_note(project::ClipAddress clip, int8_t root) override {
-		if (instrument_clip_at(clip) == nullptr) {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr) {
 			return false;
 		}
-		instrumentClipView.setupChangingOfRootNote(root);
+		(void)model::change_root_note(*ic, *currentSong, root, kDisplayHeight / 2);
 		return true;
 	}
 
@@ -317,27 +344,33 @@ public:
 		       && deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{}) == Error::NONE;
 	}
 
-	bool set_scale(deluge::music::Scale scale) override {
-		return static_cast<InstrumentClipMinder&>(instrumentClipView).setScale(scale);
-	}
+	bool set_scale(deluge::music::Scale scale) override { return instrumentClipMinder().setScale(scale); }
 
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
 		if (instrument_clip_at(clip) == nullptr) {
 			return false;
 		}
+		InstrumentClipMinder& minder = instrumentClipMinder();
+		const auto change = [&](OutputType type) {
+			// SHIFT makes a new instrument rather than changing the clip's, an FM synth with MOD7 held too. Either
+			// completes when the preset acquirer lands it.
+			const bool fm = type == OutputType::SYNTH && Buttons::isButtonPressed(deluge::hid::button::MOD7);
+			if (fm || Buttons::isShiftButtonPressed()) {
+				(void)minder.beginNewInstrumentAcquisition(type, fm,
+				                                           deluge::storage::PresetConsumer::KeyboardNewInstrument);
+				return false;
+			}
+			return minder.changeOutputType(type, deluge::storage::PresetConsumer::KeyboardChangeType);
+		};
 		switch (kind) {
 		case project::TrackKind::KIT:
-			return instrumentClipView.handleInstrumentChange(OutputType::KIT,
-			                                                 deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                 deluge::storage::PresetConsumer::KeyboardChangeType);
+			return change(OutputType::KIT);
 		case project::TrackKind::SYNTH:
-			return instrumentClipView.handleInstrumentChange(OutputType::SYNTH,
-			                                                 deluge::storage::PresetConsumer::KeyboardNewInstrument,
-			                                                 deluge::storage::PresetConsumer::KeyboardChangeType);
+			return change(OutputType::SYNTH);
 		case project::TrackKind::MIDI_OUT:
-			return static_cast<InstrumentClipMinder&>(instrumentClipView).changeOutputType(OutputType::MIDI_OUT);
+			return minder.changeOutputType(OutputType::MIDI_OUT);
 		case project::TrackKind::CV:
-			return static_cast<InstrumentClipMinder&>(instrumentClipView).changeOutputType(OutputType::CV);
+			return minder.changeOutputType(OutputType::CV);
 		case project::TrackKind::AUDIO:
 			return false;
 		}
@@ -451,8 +484,8 @@ public:
 		if (row == nullptr) {
 			return false;
 		}
-		instrumentClipView.enterDrumCreator(row, false);
-		return true;
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*ic, *row->getNoteRow());
+		return address.has_value() && enter_drum_creator(*address, false);
 	}
 
 	void set_affect_entire(project::ClipAddress clip, bool on) override {
@@ -462,6 +495,23 @@ public:
 		}
 		ic->affectEntire = on;
 		view.setActiveModControllableTimelineCounter(ic);
+	}
+
+	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr) {
+			return;
+		}
+		if (ic->wrapEditing) {
+			ic->wrapEditing = false;
+			return;
+		}
+		ic->wrapEditLevel = currentSong->persistentView.xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+		const auto* address = row.has_value() ? std::get_if<project::NoteRowAddress>(&*row) : nullptr;
+		const std::optional<deluge::bridge::RowTarget> target =
+		    address != nullptr ? deluge::bridge::row_target(*currentSong, *address) : std::nullopt;
+		const auto level = static_cast<int32_t>(ic->wrapEditLevel);
+		ic->wrapEditing = level < ic->loopLength() || (target && level < deluge::bridge::loop_length_of(*target));
 	}
 
 	void set_on_automation(project::ClipAddress clip, bool on) override {
@@ -577,9 +627,9 @@ public:
 		if (y < kHalfHeight ? (index == 0 || half_full) : (index == 0 && !half_full)) {
 			clip.yScroll--;
 		}
-		deluge::gui::views::clip_set_selected_drum(nullptr, true);
-		deluge::gui::views::clip_recalculate_colours();
-		deluge::gui::views::clip_needs_rendering();
+		select_drum(nullptr, true);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		redraw_clip_grid();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		return true;
 	}
@@ -610,9 +660,9 @@ public:
 			row = below;
 		}
 		ic->yScroll = 0;
-		deluge::gui::views::clip_set_selected_drum(nullptr, true);
-		deluge::gui::views::clip_recalculate_colours();
-		deluge::gui::views::clip_needs_rendering();
+		select_drum(nullptr, true);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
+		redraw_clip_grid();
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
 		return true;
 	}
@@ -657,7 +707,7 @@ public:
 		if (step.apply(deluge::edits::MoveNoteRow{row.clip, row.row, place->index}) != Error::NONE) {
 			return false;
 		}
-		deluge::gui::views::clip_reselect_display_row();
+		reselect_shown_row();
 		return true;
 	}
 
@@ -680,7 +730,7 @@ public:
 			}
 		}
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-		deluge::gui::views::clip_set_selected_drum(played.drum, true);
+		select_drum(played.drum, true);
 		return kit_row_of(played.drum);
 	}
 
@@ -732,8 +782,8 @@ private:
 			display->displayError(Error::INSUFFICIENT_RAM);
 			return false;
 		}
-		deluge::gui::views::clip_draw_drum_name(made);
-		deluge::gui::views::clip_set_selected_drum(made, true);
+		show_drum_name(made);
+		select_drum(made, true);
 		return true;
 	}
 

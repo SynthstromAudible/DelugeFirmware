@@ -717,3 +717,9 @@ bool isButtonPressed(deluge::hid::Button b) {
 	return false; // no button held: the suite drives the shell, never legacy's matrix
 }
 } // namespace Buttons
+
+// The note-edit seam the host's guest close tells that held auditions leave the audition mode: the suite holds none.
+namespace deluge::gui::ui::note_edit {
+void leave_audition_mode() {
+}
+} // namespace deluge::gui::ui::note_edit

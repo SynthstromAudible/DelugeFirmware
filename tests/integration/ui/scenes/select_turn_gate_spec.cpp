@@ -9,7 +9,7 @@
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 
 #include "ui/scenes/menu/context.h"
@@ -43,7 +43,7 @@ struct UiModeGuard {
 
 /// @brief Open the follow CHANNEL list on the global guest over the instrument clip view, and let it draw.
 bool open_follow_list(spec::SongFixture& fx) {
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	shellHostUI.setInitialScene(

@@ -17,29 +17,35 @@
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
@@ -54,6 +60,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -66,14 +73,19 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
+#include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -111,14 +123,14 @@ enum class Start : uint8_t { CLIP, AUTOMATION, SESSION_ROWS, SESSION_GRID, ARRAN
 ///        view.
 enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 
-/// @brief Seed the two legacy globals `InstrumentClipView::editPadAction`'s regular create-or-select press needs
-///        outside a booted UI, place and select one note through it, and undo all of it on scope exit.
+/// @brief Seed the two legacy globals a main pad's create-or-select press on the clip's root needs outside a booted
+///        UI, place and select one note through it, and undo all of it on scope exit.
 ///
-/// That press calls `reassessAuditionStatus`, which reaches `InstrumentClipMinder::makeCurrentClipActiveOnInstrument
+/// That press reassesses the auditions, which reaches `InstrumentClipMinder::makeCurrentClipActiveOnInstrument
 /// IfPossible`, which dereferences `currentPlaybackMode`: a global only `deluge_boot()` sets. The guard seeds it with
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
-/// global into the next. `instrumentClipView` is a process-wide singleton; releasing the press in the destructor (the
-/// call a real pad-up makes) puts its press buffer back as the next example expects it.
+/// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
+/// as the next example expects them.
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
@@ -131,30 +143,36 @@ struct RealNoteSelectionGuard {
 		display = &oled_display;
 	}
 
-	/// @brief Add one note to a fresh note row at `yDisplay` 0 on a non-kit clip, and select it the way
-	///        `InstrumentClipView::editPadAction` does on a regular create-or-select press.
+	/// @brief Add one note to a fresh note row at pad row 0 on a non-kit clip, and select it with a press of its pad on
+	///        the clip's root, as a regular create-or-select press does.
 	/// @param velocity The note's velocity.
 	void select_note(int32_t velocity) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-		ModelStackWithNoteRow* modelStackWithNoteRow = instrumentClipView.createNoteRowForYDisplay(modelStack, 0);
-		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-		(void)noteRow->attemptNoteAdd(
-		    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
-		    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
-		    std::to_underlying(deluge::project::FillMode::OFF), modelStackWithNoteRow);
-
-		// Square 0 at the clip's zoom, where the note above was placed, as the view's own callers pass it.
-		instrumentClipView.editPadAction(/*state=*/true, /*yDisplay=*/0, /*xDisplay=*/0,
-		                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		InstrumentClip* const clip = getCurrentInstrumentClip();
+		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+		    {.clip = deluge::project::ClipId{clip->id()},
+		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(0, currentSong))});
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
+		if (row != nullptr) {
+			(void)row->getNoteRow()->attemptNoteAdd(
+			    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
+			    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
+			    std::to_underlying(deluge::project::FillMode::OFF), row);
+		}
+		// Square 0, where the note above was placed
+		(void)instrumentClipRootView().padAction(0, 0, velocity);
 		pressed = true;
+	}
+
+	/// @brief The pressed note's pad let go.
+	void release() {
+		(void)instrumentClipRootView().padAction(0, 0, 0);
+		pressed = false;
 	}
 
 	~RealNoteSelectionGuard() {
 		if (pressed) {
-			instrumentClipView.editPadAction(/*state=*/false, /*yDisplay=*/0, /*xDisplay=*/0,
-			                                 currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+			release();
 		}
 		currentPlaybackMode = saved_playback_mode;
 		display = saved_display;
@@ -306,7 +324,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		mode |= kLegacyArrangerInstanceHold;
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
-	                   held, InstrumentClipView::selected_row_y(), drum, mode, ui_letter(getRootUI()),
+	                   held, deluge::gui::ui::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
 	                   current_ui_letter(), editor, current);
 }
 
@@ -365,7 +383,8 @@ inline void add_note(ModelStackWithNoteRow* row, int32_t x, int32_t velocity) {
 ///        if the clip has none: the fixture's clip need not be the one the view edits.
 inline ModelStackWithNoteRow* melodic_row_on_screen(ModelStackWithTimelineCounter* stack, InstrumentClip& clip,
                                                     int32_t y_display) {
-	const int32_t pitch = clip.getYNoteFromYVisual(instrumentClipView.getYVisualFromYDisplay(y_display), stack->song);
+	// The pad row's place at the current clip's scroll, as the clip's screen reads it
+	const int32_t pitch = clip.getYNoteFromYVisual(y_display + getCurrentInstrumentClip()->yScroll, stack->song);
 	NoteRow* row = clip.getNoteRowForYNote(pitch);
 	if (row == nullptr) {
 		row = clip.create_note_row_for_pitch(pitch);
@@ -409,6 +428,13 @@ struct Rig {
 	bool playing = false;
 	/// Whether each frame's model carries the transition store's rows (`store_digest`).
 	bool record_store = false;
+	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
+	/// device. Off where frozen frames recorded without it are compared.
+	bool tempo_button_arm = false;
+	/// The play cursor setting (`PadLEDs::flashCursor`) a case runs under while the clip scene is the root, when it
+	/// sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
+	/// the process has it, as do the other roots.
+	std::optional<uint8_t> flash_cursor{};
 	/// Run on the fresh song before the case begins, when a case sets it.
 	void (*prepare)() = nullptr;
 
@@ -580,16 +606,16 @@ inline void explode_frame() {
 	if (PadLEDs::explodeAnimationDirection == 1) {
 		if (clip->onAutomationClipView) {
 			changeRootUI(&automation_root_view());
-			zoomed = instrumentClipView.zoomToMax(true);
+			zoomed = deluge::gui::shell_host::clip_arrival_zoom(true);
 			if (zoomed) {
 				uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 			}
 		}
 		else if (clip->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipView);
-			zoomed = instrumentClipView.zoomToMax(true);
+			changeRootUI(&instrumentClipRootView());
+			zoomed = deluge::gui::shell_host::clip_arrival_zoom(true);
 			if (zoomed) {
-				uiNeedsRendering(&instrumentClipView, 0, 0xFFFFFFFF);
+				uiNeedsRendering(&instrumentClipRootView(), 0, 0xFFFFFFFF);
 			}
 		}
 		else {
@@ -653,7 +679,7 @@ inline void step_animation() {
 
 /// @brief The legacy UI timers the note-editing views and the transitions arm, each run as `UITimerManager::routine`
 ///        runs it once due (the animation frames as `step_animation` runs them): the guest's and the views' own tick,
-///        the selected row's blink and the selected note's pulse, the shortcut blinks, the root note's flash, a mod
+///        the shortcut blinks, the root note's flash, a mod
 ///        knob's pending popup, the automation display and
 ///        `PadLEDs`' animation frames.
 inline void run_timer(TimerName name) {
@@ -661,16 +687,10 @@ inline void run_timer(TimerName name) {
 	case TimerName::UI_SPECIFIC:
 		(void)getCurrentUI()->timerCallback();
 		break;
-	case TimerName::NOTE_ROW_BLINK:
-		instrumentClipView.blinkSelectedNoteRow();
-		break;
-	case TimerName::SELECTED_NOTE_PULSE:
-		instrumentClipView.pulseSelectedNote();
-		break;
 	case TimerName::DEFAULT_ROOT_NOTE:
 		// The keyboard never arms it; the automation view's context is the instrument clip's.
 		if (getCurrentUI() != &keyboardScreen && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-			instrumentClipView.flashDefaultRootNote();
+			deluge::gui::shell_host::scale_commands::toggle_root_flash();
 		}
 		break;
 	case TimerName::MOD_ENCODER_POPUP_FLUSH:
@@ -691,16 +711,19 @@ inline void run_timer(TimerName name) {
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
+	case TimerName::MIDI_LEARN_FLASH:
+		view.midiLearnFlash();
+		break;
 	default:
 		break;
 	}
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,         TimerName::NOTE_ROW_BLINK,
-                                       TimerName::SELECTED_NOTE_PULSE, TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::SHORTCUT_BLINK,      TimerName::MOD_ENCODER_POPUP_FLUSH,
-                                       TimerName::DISPLAY_AUTOMATION,  TimerName::MATRIX_DRIVER};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,        TimerName::DEFAULT_ROOT_NOTE,
+                                       TimerName::SHORTCUT_BLINK,     TimerName::MOD_ENCODER_POPUP_FLUSH,
+                                       TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,
+                                       TimerName::MIDI_LEARN_FLASH};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
@@ -732,7 +755,38 @@ inline void run_timers_until(uint32_t now) {
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
 	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
-	       || ui == &arrangerView || automation_is(ui);
+	       || ui == &arrangerView || automation_is(ui) || ui == &instrumentClipView;
+}
+
+/// @brief The UI mode legacy holds while the clip scene is the root: the global controls' SAVE and LOAD holds, the
+///        learn, the scene's SESSION hold and its row collapse at @p now_ms read as the modes legacy enters for them
+///        (the scene leaves the holds and the learn to the services and draws the collapse itself, setting no legacy
+///        mode), `currentUIMode` otherwise.
+[[nodiscard]] inline uint32_t clip_scene_ui_mode(uint32_t now_ms) {
+	const uint32_t mode = currentUIMode;
+	if (mode != UI_MODE_NONE) {
+		return mode;
+	}
+	const deluge::ui::shell::Services& services = deluge::gui::ui::shellRuntime().shell().services();
+	const auto& controls = *static_cast<const deluge::ui::scenes::services::GlobalControls*>(services.global_controls);
+	const auto& learn = *static_cast<const deluge::ui::scenes::services::MidiLearn*>(services.midi_learn);
+	const auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+	if (controls.holding_save()) {
+		return UI_MODE_HOLDING_SAVE_BUTTON;
+	}
+	if (controls.holding_load()) {
+		return UI_MODE_HOLDING_LOAD_BUTTON;
+	}
+	if (learn.active()) {
+		return UI_MODE_MIDI_LEARN;
+	}
+	if (scene.session_held()) {
+		return UI_MODE_HOLDING_SONG_BUTTON;
+	}
+	if (scene.collapsing(now_ms)) {
+		return UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
+	}
+	return mode;
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -747,6 +801,7 @@ public:
 	}
 	~LiveSide() override {
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		::PadLEDs::flashCursor = saved_flash_cursor_;
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
@@ -781,7 +836,10 @@ public:
 		for (const TimerName t : kRigTimers) {
 			uiTimerManager.unsetTimer(t);
 		}
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
+		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
+		view.thingPressedForMidiLearn = MidiLearn::NONE;
+		view.shouldSaveSettingsAfterMidiLearn = false;
+		view.endMIDILearn();
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -796,11 +854,10 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		// The views' latches (the note-edit session's presses, auditions, selected row, blink and remembered targets,
-		// the automation scene's editor and toggles): a fresh session, a fresh clip view and the automation scene as a
-		// boot finds it, on the host's ports.
+		// the automation scene's editor and toggles): a fresh session, and the clip and automation scenes as a boot
+		// finds them, on the host's ports.
 		deluge::gui::ui::shared_note_edit_session().reset();
-		std::destroy_at(&instrumentClipView);
-		std::construct_at(&instrumentClipView);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 		deluge::ui::scenes::automation::automation_scene().reset();
 		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
 		// No mod region, as at boot: a press the case before ended holding leaves none behind.
@@ -847,11 +904,13 @@ public:
 				break;
 			}
 			session::legacy_hold(s.button, s.down);
-			if (s.button == ButtonId::Play) {
+			// Under MIDI learn PLAY is a learn target, the view's learn arm's
+			if (s.button == ButtonId::Play && currentUIMode != UI_MODE_MIDI_LEARN) {
 				// The transport's own button, as the session rig's sides run it.
 				if (s.down) {
 					if (playbackHandler.playbackState != 0) {
-						playbackHandler.endPlayback();
+						// The handler's own press: X held restarts the playhead rather than stopping
+						playbackHandler.playButtonPressed(0);
 					}
 					else {
 						Rig::play();
@@ -859,7 +918,19 @@ public:
 				}
 				break;
 			}
-			(void)ui->buttonAction(session::legacy_button(s.button), s.down);
+			if (ui->buttonAction(session::legacy_button(s.button), s.down) != ActionResult::DEALT_WITH
+			    && rig_.tempo_button_arm && s.button == ButtonId::TempoEnc && s.down) {
+				// The tempo button's own arm, which `Buttons::buttonAction` runs when the view leaves the press
+				if (Buttons::isShiftButtonPressed()) {
+					playbackHandler.commandClearTempoAutomation();
+				}
+				else if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
+					playbackHandler.commandDisplaySwingInterval();
+				}
+				else if (getCurrentUI() != &sessionView && !arrangerIs(getCurrentUI())) {
+					playbackHandler.commandDisplayTempo();
+				}
+			}
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
@@ -874,8 +945,10 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		advance(at_ms);
+		follow_cursor_setting();
 		run_timers_until(AudioEngine::audioSampleTimer);
 		settle();
+		finish_clip_slides();
 		diff::Frame out;
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
@@ -894,7 +967,25 @@ public:
 		}
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		if (root != nullptr) {
+		// The rows sliding to their scale-mode places: the step the matrix driver's timer draws on the device, which
+		// ends the mode once they have arrived
+		if (currentUIMode == UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
+			PadLEDs::renderNoteRowExpandOrCollapse();
+		}
+		if (root == &instrumentClipView
+		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+			// A scene over the clip view (the menu) draws its own pads on the shell; the frozen frames hold the clip
+			// view's, which it draws alone.
+			deluge::ui::test::GridRig g;
+			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
+			deluge::ui::scenes::instrument_clip::instrument_clip_scene().render_grid(g.frame);
+			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
+				for (uint8_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+					PadLEDs::image[y][x] = g.grid.at(x, y);
+				}
+			}
+		}
+		else if (root != nullptr && currentUIMode != UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
@@ -907,7 +998,15 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		out.model = model_digest() + " | " + ui_digest();
+		{
+			// The clip scene's holds as the UI modes legacy enters for them
+			const uint32_t mode = currentUIMode;
+			if (root == &instrumentClipView) {
+				currentUIMode = clip_scene_ui_mode(deluge::gui::ui::shellRuntime().nowMs());
+			}
+			out.model = model_digest() + " | " + ui_digest();
+			currentUIMode = mode;
+		}
 		if (rig_.record_store) {
 			out.model += "\n" + store_digest();
 		}
@@ -935,7 +1034,7 @@ private:
 		auto& song = *currentSong;
 		switch (rig_.start) {
 		case Start::CLIP:
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 			break;
 		case Start::AUTOMATION:
 			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
@@ -982,26 +1081,47 @@ private:
 			ui.modEncoderAction(1, detents);
 			break;
 		case EncoderRole::Tempo:
-			if ((&ui == &instrumentClipView || (automation_is(&ui) && automation_in_note_editor()))
-			    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize) == RuntimeFeatureStateToggle::On) {
-				instrumentClipView.tempoEncoderAction(detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-				                                      Buttons::isShiftButtonPressed());
-			}
-			else {
-				playbackHandler.tempoEncoderAction(detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-				                                   Buttons::isShiftButtonPressed());
-			}
+			deluge::hid::encoders::tempoTurned(ui, detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			                                   Buttons::isShiftButtonPressed());
 			break;
 		default: // `kIdle`: no input
 			break;
 		}
 	}
 
+	/// @brief The play cursor setting the rig's case asks for while the clip scene is the root (its tick squares are
+	///        drawn on the pads the frames read), the process's own under every other root.
+	void follow_cursor_setting() const {
+		const uint8_t wanted =
+		    rig_.flash_cursor && getRootUI() == &instrumentClipView ? *rig_.flash_cursor : saved_flash_cursor_;
+		if (::PadLEDs::flashCursor != wanted) {
+			::PadLEDs::flashCursor = wanted;
+			// The tick squares the scene drew under the setting before come off, or go on, with the next draw
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		}
+	}
+
+	/// @brief A scroll or zoom slide the clip scene began on the frame's tick ended at once and the pads drawn again,
+	///        as the frozen frames hold the settled view.
+	static void finish_clip_slides() {
+		auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
+		if (!scene.sliding()) {
+			return;
+		}
+		scene.finish_slides();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		UI* const ui = getCurrentUI();
+		if (shell_drawn(ui)) {
+			(void)ui->timerCallback();
+		}
+	}
+
 	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick (their
 	///        input waits for it), the root opens a press asked for, and the scroll and zoom slides ended (`PadLEDs`
 	///        ends them within a frame or two; nothing here runs those frames, and legacy refuses input meanwhile).
-	static void settle() {
+	void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
+			follow_cursor_setting();
 			UI* const ui = getCurrentUI();
 			if (shell_drawn(ui)) {
 				(void)ui->timerCallback();
@@ -1022,7 +1142,12 @@ private:
 		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
 		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes
 		// down the popup the display holds, as the device's pass does: a later swing turn reads whether one is up.
-		if (getCurrentUI() != &shellHostUI) {
+		// The instrument clip scene hosted as the root leaves its notices to legacy's display, whose popup the next
+		// gesture reads (a velocity turn's first detent changes the notes only with one up): they are shown.
+		if (getCurrentUI() == &instrumentClipView) {
+			showQueuedNotices();
+		}
+		else if (getCurrentUI() != &shellHostUI) {
 			deluge::base::notify::Notice n;
 			while (deluge::base::notify::notices().pop(n)) {
 				if (n.kind == deluge::base::notify::Notice::Kind::CancelPopup) {
@@ -1038,6 +1163,7 @@ private:
 	uint8_t strike_ = 64;
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
+	uint8_t saved_flash_cursor_ = ::PadLEDs::flashCursor;
 	uint32_t base_samples_ = 0;
 };
 

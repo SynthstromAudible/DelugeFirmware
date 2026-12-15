@@ -29,6 +29,10 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
+#include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -94,10 +98,11 @@ public:
 		if (getRootUI() == &sessionView) {
 			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
-		else if (getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr) {
+		else if (rootIsTimelineView()) {
 			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 		}
 	}
+
 	/// @brief A mod button's popup, or a push's with its button held (main's
 	/// `ModControllableAudio::displayFilterSettings`
 	///        and its siblings): up until the release cancels it.

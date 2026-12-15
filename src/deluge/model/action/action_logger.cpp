@@ -20,7 +20,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -495,7 +495,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// We only want to display one animation
 
 		// A browser can undo its preview while still open. Restore the data underneath it without navigating
-		// away or treating the overlay as a TimelineView for scroll/zoom animations. A step whose clip the song does
+		// away or treating the overlay as a timeline screen for scroll/zoom animations. A step whose clip the song does
 		// not hold now (the revert may bring it back) takes no animation: they enter or change to that clip
 		const bool step_clip_held = !action->current_clip || step_clip != nullptr;
 		if (updateVisually && getCurrentUI() == getRootUI() && step_clip_held) {
@@ -708,7 +708,7 @@ currentClipSwitchedOver:
 			changeRootUI(&automation_root_view());
 		}
 		else {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 	}
 
@@ -719,7 +719,7 @@ currentClipSwitchedOver:
 	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
 		automation_reset_shortcut_blinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 		else {
 			changeRootUI(&audioClipView);
@@ -754,7 +754,7 @@ currentClipSwitchedOver:
 			changeRootUI(&automation_root_view());
 		}
 		else {
-			changeRootUI(&instrumentClipView);
+			changeRootUI(&instrumentClipRootView());
 		}
 	}
 
@@ -769,11 +769,11 @@ currentClipSwitchedOver:
 	if (updateVisually) {
 		UI* currentUI = getCurrentUI();
 
-		if (currentUI == &instrumentClipView) {
+		if (instrumentClipIs(currentUI)) {
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				instrumentClipView.recalculateColours();
+				deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 				if (whichAnimation == Animation::NONE) {
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
@@ -785,7 +785,7 @@ currentClipSwitchedOver:
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
 				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					instrumentClipView.recalculateColours();
+					deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 				}
 				if (whichAnimation == Animation::NONE) {
 					deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
@@ -838,15 +838,13 @@ currentClipSwitchedOver:
 			ClipMinder* clipMinder = getCurrentUI()->toClipMinder();
 			if (clipMinder) {
 				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-					((InstrumentClipMinder*)clipMinder)->setLedStates();
+					instrumentClipMinderSetLedStates(*clipMinder);
 				}
 			}
 			else if (getCurrentUI() == &sessionView) {
 				sessionSetLedStates();
 			}
-			if (auto* timelineView = getCurrentUI()->toTimelineView()) {
-				timelineView->setTripletsLEDState();
-			}
+			refreshTripletsLed(*getCurrentUI());
 		}
 	}
 

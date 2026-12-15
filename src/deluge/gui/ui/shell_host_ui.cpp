@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -788,7 +789,7 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// handler's own `ActionResult`, returned as it is.
 	//
 	// Below the gold-knob early return rather than above it: those two are `std::nullopt` either way
-	// (`InstrumentClipView::buttonAction`), and above it the drop's own
+	// (main's `InstrumentClipView::buttonAction`), and above it the drop's own
 	// argument would have to be made twice.
 	//
 	// **The handler may have opened or closed a UI by the time it returns**, so nothing after it
@@ -933,6 +934,24 @@ void ShellHostUI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
 	(void)shell().route_lowered_turn(whichModEncoder == 0 ? EncoderRole::GoldLower : EncoderRole::GoldUpper,
 	                                 static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127)), nowMs());
 	armTickSoon();
+}
+
+ActionResult ShellHostUI::tempoEncoderAction(int8_t offset, bool /*encoderButtonPressed*/,
+                                             bool /*shiftButtonPressed*/) {
+	// Only the root scene's, with no scene over it, as only the current view's `tempoEncoderAction` is asked; the
+	// lowering holds the tempo button and SHIFT as the scene reads them
+	if (shell().stack().has_input_scene_above_root()) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	deluge::ui::shell::UiEvent turn{deluge::ui::shell::UiEvent::Kind::Encoder};
+	turn.encoder = EncoderRole::Tempo;
+	turn.delta = offset;
+	turn.lowered = true;
+	if (!shell().route_to_root(turn, nowMs())) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	armTickSoon();
+	return ActionResult::DEALT_WITH;
 }
 
 void ShellHostUI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
@@ -1281,7 +1300,7 @@ void ShellHostUI::closeGuest() {
 	indicator_leds::clearKnobIndicatorLevels();
 
 	// **Then the note mode's own exit, which `SoundEditor::exitCompletely` runs before its `close()`**:
-	// `instrumentClipView.exitNoteEditor()` and a grid repaint, or `exitNoteRowEditor()`
+	// main's `instrumentClipView.exitNoteEditor()` and a grid repaint, or `exitNoteRowEditor()`
 	// and `close()`. `exitNoteModeBeforeClose`
 	// (`gui/ui/shell_note_mode.h`) is that arm. It keys on the menu's root rather than on the stack,
 	// because on both paths into this function the menu has already left the stack. Here, below the
@@ -1348,6 +1367,8 @@ void ShellHostUI::closeGuest() {
 	if (!std::exchange(visitWithoutEditor_, false)) {
 		currentUIMode =
 		    (currentUIMode & EXCLUSIVE_UI_MODES_MASK) == UI_MODE_STEM_EXPORT ? UI_MODE_STEM_EXPORT : UI_MODE_NONE;
+		// The audition pads still held stay held, out of the audition mode: a main pad then edits notes again.
+		note_edit::leave_audition_mode();
 	}
 }
 

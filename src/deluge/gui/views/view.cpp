@@ -16,6 +16,8 @@
  */
 
 #include "gui/views/view.h"
+#include "base/notify/dirty_set.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/edits/param_address_for.h"
 #include "model/fx/song_stutter.h"
 #include "model/project_bridge/lane_target.h"
@@ -39,7 +41,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/performance_root.h"
@@ -130,9 +131,6 @@ View::View() {
 
 void View::focusRegained() {
 	uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK);
-	if (auto* timeline = getCurrentUI()->toTimelineView()) {
-		timeline->setTripletsLEDState();
-	}
 
 	indicator_leds::setLedState(IndicatorLED::LOAD, false);
 	indicator_leds::setLedState(IndicatorLED::SAVE, false);
@@ -2274,8 +2272,8 @@ getOut:
 		}
 
 		RootUI* rootUI = getRootUI();
-		if (rootUI == &instrumentClipView || automation_is(rootUI)) {
-			instrumentClipView.recalculateColours();
+		if (instrumentClipIs(rootUI) || automation_is(rootUI)) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 
 			uiNeedsRendering(rootUI);
 		}
@@ -2365,39 +2363,33 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
                                        const deluge::storage::AcquireResult* acquired) {
 	using deluge::storage::PresetConsumer;
 	// Exhaustive, deliberately no `default:` -- a `default:` here would silently route any consumer a
-	// future task adds into InstrumentClipView's tail instead of failing to build, which is precisely
+	// future task adds into the clip view's tail instead of failing to build, which is precisely
 	// the failure this switch exists to prevent.
 	switch (consumer) {
 	case PresetConsumer::ViewChangeType:
-		// InstrumentClipView::changeOutputType() -- the KIT/SYNTH buttons on InstrumentClipView,
-		// the automation view and KeyboardScreen, plus InstrumentClipView's own MIDI/CV buttons. Runs the
-		// full tail: InstrumentClipMinder's LEDs, plus recolour + repaint.
-		return instrumentClipView.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
+		// The clip view's output-type gestures -- the KIT/SYNTH and MIDI/CV buttons on the instrument clip
+		// view and the automation view. Runs the full tail: InstrumentClipMinder's LEDs, plus recolour +
+		// repaint.
+		return instrumentClipCompleteChangeOutputType(newOutputType, clip, doBlink, acquired);
 	case PresetConsumer::ViewChangeTypeMinder: {
-		// InstrumentClipMinder::changeOutputType() reached DIRECTLY, bypassing InstrumentClipView --
-		// today only KeyboardScreen's own MIDI/CV buttons (keyboard_screen.cpp:525,533 call the
-		// unqualified, non-virtual changeOutputType(), which resolves to InstrumentClipMinder's own
-		// version since KeyboardScreen never overrides it). InstrumentClipView was never in that call
-		// chain, so its recolour/repaint never ran for this path either -- only the LEDs did.
+		// InstrumentClipMinder::changeOutputType() reached DIRECTLY, with no clip view tail -- today only
+		// the keyboard's own MIDI/CV buttons. The clip view's recolour/repaint never ran for this path --
+		// only the LEDs did.
 		bool success = completeChangeOutputType(newOutputType, clip, doBlink, acquired);
 		if (success) {
 			// InstrumentClipMinder::setLedStates() reads only global state (getCurrentOutputType(),
-			// getCurrentInstrumentClip(), getCurrentUI()) -- it never touches `this` -- so which
-			// InstrumentClipMinder-derived instance runs it is interchangeable. instrumentClipView is
-			// used here only because it is already referenced nearby, NOT because this path runs
-			// through it; the explicit `InstrumentClipMinder::` qualifier is load-bearing the same way
-			// it is in InstrumentClipView::completeChangeOutputType() -- an unqualified call would
-			// resolve to instrumentClipView's own (different) setLedStates() override.
-			instrumentClipView.InstrumentClipMinder::setLedStates();
+			// getCurrentInstrumentClip(), getCurrentUI()), never `this`, so the clip screen's minder runs it
+			// whichever view hosts the clip.
+			instrumentClipMinder().InstrumentClipMinder::setLedStates();
 		}
 		return success;
 	}
 	case PresetConsumer::KeyboardChangeType: {
 		// KeyboardScreen's own KIT/SYNTH buttons with neither shift nor FM held. Identical to
-		// ViewChangeType -- the call chain really does go through InstrumentClipView -- PLUS the
+		// ViewChangeType -- the clip view's full tail -- PLUS the
 		// keyboard layout refresh. Its own consumer rather than a flag on ViewChangeType, because
 		// every other caller of that arm has no keyboard layout to refresh and must not get one.
-		bool success = instrumentClipView.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
+		bool success = instrumentClipCompleteChangeOutputType(newOutputType, clip, doBlink, acquired);
 		// Gated on the clip still being current, exactly as the KeyboardNewInstrument arm is: unlike
 		// the LED/redraw tail beside it, selectLayout() both READS and WRITES per-clip model state
 		// (keyboardState.layout) through getCurrentInstrumentClip(). `clip` already survived

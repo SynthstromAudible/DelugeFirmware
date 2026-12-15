@@ -12,6 +12,8 @@ gfx::grid::PadGrid& begin_zoom(ZoomTransition& z, const gfx::grid::PadGrid& from
 	z.out.emplace(from.dims());
 	z.params = params;
 	z.start_ms = now_ms;
+	z.stepped_ms = 0;
+	z.stepped = false;
 	z.active = true;
 	return *z.to;
 }
@@ -27,8 +29,15 @@ bool zoom_transition(GridFrame& f, ZoomTransition& z) {
 		z.active = false;
 		return false;
 	}
-	z.params.t = static_cast<uint16_t>(progress);
-	gfx::grid::zoom(*z.from, *z.to, z.params, *z.out);
+	// The step is drawn when `renderZoom`'s refresh timer is due, not on every frame the shell draws for another
+	// reason; the frames between show the step the timer last drew.
+	const bool due = !z.stepped || now - z.stepped_ms >= kZoomStepMs;
+	if (due) {
+		z.params.t = static_cast<uint16_t>(progress);
+		gfx::grid::zoom(*z.from, *z.to, z.params, *z.out);
+		z.stepped_ms = now;
+		z.stepped = true;
+	}
 
 	const gfx::grid::GridDimensions d = z.out->dims();
 	const int32_t w = std::min<int32_t>(f.bounds().w, d.cols());
@@ -38,7 +47,7 @@ bool zoom_transition(GridFrame& f, ZoomTransition& z) {
 			(void)f.pad(x, y, z.out->at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)));
 		}
 	}
-	f.grid_gate().request_repaint_after(kZoomStepMs, now);
+	f.grid_gate().request_repaint_after(due ? kZoomStepMs : kZoomStepMs - (now - z.stepped_ms), now);
 	return true;
 }
 

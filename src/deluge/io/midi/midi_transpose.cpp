@@ -1,13 +1,13 @@
 #include "midi_transpose.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "memory/heaps.h"
 #include "midi_device.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/scale_mode.h"
 #include "model/edits/change_scale.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
@@ -121,8 +121,8 @@ void exitScaleModeForMIDITransposeClips() {
 			if (clip->output->type == OutputType::MIDI_OUT
 			    && MIDITranspose::controlMethod == MIDITransposeControlMethod::CHROMATIC
 			    && ((NonAudioInstrument*)clip->output)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
-				instrumentClipView.exitScaleMode();
-				clip->inScaleMode = false;
+				(void)deluge::model::exit_scale_mode(*clip, *currentSong);
+				deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
 			}
 		}
 	}

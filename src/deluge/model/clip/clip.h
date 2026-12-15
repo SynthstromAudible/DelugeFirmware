@@ -44,7 +44,6 @@ class Output;
 class AudioClip;
 class InstrumentClip;
 class Action;
-class TimelineView;
 class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;
 class Serializer;
@@ -125,19 +124,12 @@ public:
 	                              bool shouldGrabMidiCommands = false, bool shouldBackUpExpressionParamsToo = true) = 0;
 
 	virtual Error undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack);
-	virtual bool renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, TimelineView* editorScreen,
-	                               int32_t xScroll, uint32_t xZoom, RGB* image, uint8_t occupancyMask[],
-	                               bool addUndefinedArea = true, int32_t noteRowIndexStart = 0,
-	                               int32_t noteRowIndexEnd = 2147483647, int32_t xStart = 0,
-	                               int32_t xEnd = kDisplayWidth, bool allowBlur = true, bool drawRepeats = false);
 
 	// To be called after Song loaded, to link to the relevant Output object
 	virtual Error claimOutput(ModelStackWithTimelineCounter* modelStack) = 0;
 	virtual void finishLinearRecording(ModelStackWithTimelineCounter* modelStack, Clip* nextPendingLoop = nullptr,
 	                                   int32_t buttonLatencyForTempolessRecord = 0) = 0;
 	virtual Error beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) = 0;
-	void drawUndefinedArea(int32_t localScroll, uint32_t, int32_t lengthToDisplay, RGB* image, uint8_t[],
-	                       int32_t imageWidth, TimelineView* editorScreen, bool tripletsOnHere);
 	bool opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounter* modelStack, bool* newOutputCreated,
 	                                              int32_t buttonPressLatency);
 	virtual Clip* cloneAsNewOverdub(ModelStackWithTimelineCounter* modelStack, OverDubType newOverdubNature) = 0;
@@ -322,8 +314,6 @@ public:
 
 	virtual bool isEmpty(bool displayPopup = true) = 0;
 
-	virtual bool renderSidebar(uint32_t whichRows = 0, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                           uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) = 0;
 	// Setup the name per clip on session/song/grid view and to be selectable on the arranger
 	std::string name{};
 

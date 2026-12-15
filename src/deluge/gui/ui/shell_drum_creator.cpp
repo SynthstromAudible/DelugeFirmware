@@ -21,7 +21,7 @@
 #include "gui/ui/shell_host_ui.h"
 
 #include "gui/ui/ui.h" // uiNeedsRendering
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -110,7 +110,7 @@ void discardShellDrumCreatorBeforeClose() {
 	// chosen, and only while the kit holds a drum no row uses.
 	if (kit->getFirstUnassignedDrum(clip) != nullptr && !fileChosen(*drum) && drum->id()) {
 		shell_host::remove_drum(project::ClipAddress{.clip_id = clip->id()}, project::KitRowId{*drum->id()});
-		uiNeedsRendering(&instrumentClipView);
+		uiNeedsRendering(&instrumentClipRootView());
 	}
 }
 

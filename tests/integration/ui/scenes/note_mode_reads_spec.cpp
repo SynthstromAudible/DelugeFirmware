@@ -2,12 +2,11 @@
 /// @brief Legacy's own "is a note editor open?" reads, and the note-mode handlers' own menu
 ///        calls, against the note mode.
 ///
-/// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the real `instrumentClipView`,
-/// the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
-/// `instrumentClipView` with `openUI` -- production's shape, which is what makes
-/// `ActionLogger::getNewAction`'s current-UI gate a real question. No recorder: the forwarded
-/// handlers run for real. Without that, every navigation-record example below would dereference
-/// `soundEditor`'s null record or run legacy's `exitCompletely`.
+/// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
+/// (`instrumentClipRootView()`), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over the
+/// clip's root with `openUI` -- production's shape, which is what makes `ActionLogger::getNewAction`'s current-UI gate
+/// a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record example
+/// below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
 ///
 /// **What is pinned:** `noteEditorOpen()`/`noteRowEditorOpen()` per root, closed and open; each gated
 /// pair's port observed through the menu's own state (its depth, its focused node, the value its edit
@@ -15,12 +14,13 @@
 /// spec can reach, the legacy arm with the menu closed. The offset gate's note-mode arm is
 /// `note_edits_port_spec.cpp`'s.
 ///
-/// **Not reachable here, argued per site instead:** `timeline_view.cpp`'s zoom read (its
-/// arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a
-/// playback-state edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
+/// **Not reachable here, argued per site instead:** `origin/main:src/deluge/gui/views/timeline_view.cpp`'s zoom read
+/// (its arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a playback-state
+/// edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_note_mode.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -32,7 +32,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -46,6 +46,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
@@ -64,6 +65,7 @@
 #include "support/feature_setting.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -104,6 +106,7 @@ using deluge::ui::shell::SceneId;
 using deluge::ui::shell::SceneKind;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace guest = deluge::gui::ui;
+namespace root_input = deluge::ui::test::root_input;
 
 namespace {
 
@@ -207,10 +210,10 @@ struct LegacyViewGuard {
 	~LegacyViewGuard() {
 		for (const Square& sq : pressed) {
 			if (deluge::gui::ui::note_edit::count() > 0) {
-				instrumentClipView.editPadAction(false, sq.y, sq.x, currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+				(void)root_input::pad(sq.x, sq.y, 0);
 			}
 		}
-		instrumentClipView.exitNoteEditor(); // clears the note editor's remembered selection
+		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor(); // clears the note editor's remembered selection
 		deluge::gui::ui::shared_note_edit_session() = saved_session;
 		currentUIMode = UI_MODE_NONE;
 		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.
@@ -227,13 +230,14 @@ struct LegacyViewGuard {
 
 	/// @brief The note row at @p y, created if the clip has none there.
 	NoteRow* row_at(int32_t y) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		ModelStackWithNoteRow* with_row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, stack);
-		if (with_row->getNoteRowAllowNull() == nullptr) {
-			with_row = instrumentClipView.createNoteRowForYDisplay(stack, y);
+		InstrumentClip* const clip = getCurrentInstrumentClip();
+		if (NoteRow* const row = clip->getNoteRowOnScreen(y, currentSong); row != nullptr) {
+			return row;
 		}
-		return with_row->getNoteRowAllowNull();
+		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
+		    {.clip = deluge::project::ClipId{clip->id()},
+		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+		return made ? deluge::bridge::row_at(*currentSong, *made) : nullptr;
 	}
 
 	/// @brief One note at tick @p pos on row @p y, @p length ticks long.
@@ -255,9 +259,12 @@ struct LegacyViewGuard {
 		add_note(y, x * zoom, zoom, probability);
 	}
 
-	/// @brief Press (@p x, @p y) the way `InstrumentClipView` presses a pad, and remember to release it.
+	/// @brief Press (@p x, @p y) on the clip's root, and remember to release it.
 	void press(int32_t x, int32_t y) {
-		instrumentClipView.editPadAction(true, y, x, currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		if (getRootUI() != &instrumentClipRootView()) {
+			root_input::open();
+		}
+		(void)root_input::pad(x, y, 64);
 		pressed.push_back({x, y});
 	}
 
@@ -265,7 +272,7 @@ struct LegacyViewGuard {
 	///        directly (the row held in the note-edit session and the UI mode entered), because a real audition press
 	///        would sound the synth.
 	static void audition_row(int32_t y) {
-		instrumentClipView.select_display_row(static_cast<uint8_t>(y));
+		deluge::gui::shell_host::select_shown_row(static_cast<uint8_t>(y));
 		deluge::ui::scenes::services::NoteEditSession& session = deluge::gui::ui::shared_note_edit_session();
 		if (const std::optional<deluge::ui::scenes::services::SelectedRow> selected = session.selected_row()) {
 			session.audition_press(selected->y, selected->row);
@@ -278,6 +285,48 @@ struct LegacyViewGuard {
 		while (deluge::base::notify::notices().pop(n)) {}
 	}
 };
+
+/// @brief The note editor's edit-pad handler, as the menu calls it, then the root's tick that takes the pad.
+void editor_pad(int32_t x, int32_t y, int32_t velocity) {
+	guest::noteModeLegacyCalls().noteEditorEditPad(x, y, velocity);
+	root_input::tick();
+}
+
+/// @brief The note-row editor's pad handler, as the menu calls it, then the root's tick that takes the pad.
+bool row_editor_pad(int32_t x, int32_t y, int32_t velocity) {
+	const bool handled = guest::noteModeLegacyCalls().noteRowEditorPad(x, y, velocity);
+	root_input::tick();
+	return handled;
+}
+
+/// @brief The guest's vertical turn for a note mode, then the root's tick that takes it.
+std::optional<ActionResult> forward_vertical(int32_t offset) {
+	const std::optional<ActionResult> result = guest::forwardNoteVerticalEncoder(offset);
+	root_input::tick();
+	return result;
+}
+
+/// @brief The guest's horizontal turn for a note mode, then the root's tick that takes it.
+std::optional<ActionResult> forward_horizontal(int32_t offset) {
+	const std::optional<ActionResult> result = guest::forwardNoteHorizontalEncoder(offset);
+	root_input::tick();
+	return result;
+}
+
+/// @brief A grid pad the guest forwards to the root, then the root's tick that takes it.
+auto forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
+	const auto target = deluge::gui::ui::forwardGridPad(x, y, velocity);
+	root_input::tick();
+	return target;
+}
+
+/// @brief The note mode @p root opened over the clip view, the clip view's scene opened first so it holds the clip.
+bool open_note_mode(SongFixture& fx, Root root) {
+	if (getRootUI() != &instrumentClipRootView()) {
+		root_input::open();
+	}
+	return open_note_mode_over_clip_view(fx, root);
+}
 
 /// @brief The clip's own play direction, through the clip-setting edit the model reads it back from.
 void set_clip_direction(SongFixture& fx, SequenceDirection direction) {
@@ -316,11 +365,11 @@ describe note_mode_reads_predicates("util/note_editor_open.h -- legacy's questio
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		root_input::open();
 		expect(guest::noteEditorOpen()).to_be_false();
 		expect(guest::noteRowEditorOpen()).to_be_false();
 
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		expect(guest::noteEditorOpen()).to_be_false();
 		expect(guest::noteRowEditorOpen()).to_be_false();
 	});
@@ -331,13 +380,13 @@ describe note_mode_reads_predicates("util/note_editor_open.h -- legacy's questio
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		expect(guest::noteEditorOpen()).to_be_true();
 		expect(guest::noteRowEditorOpen()).to_be_false();
 
 		nullifyUIs();
 		GlobalGuestGuard::empty_guest_stack();
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		expect(guest::noteEditorOpen()).to_be_false();
 		expect(guest::noteRowEditorOpen()).to_be_true();
 	});
@@ -347,7 +396,7 @@ describe note_mode_reads_predicates("util/note_editor_open.h -- legacy's questio
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(guest::noteEditorOpen()).to_be_false();
@@ -365,11 +414,11 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_editor_probability);
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 
-		(void)guest::forwardNoteVerticalEncoder(0);
+		(void)forward_vertical(0);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
@@ -384,9 +433,9 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
-		(void)guest::forwardNoteVerticalEncoder(0);
+		(void)forward_vertical(0);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
@@ -400,7 +449,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_velocity);
 
 		guest::noteModeGoUpOneLevel();
@@ -421,15 +470,15 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.add_square_note(1, 0, 10);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_editor_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{deluge::project::kProbabilityValueCount});
 
 		// Release the first pad -- the note editor remembers it -- then press the other: a fresh press
 		// replaces the remembered selection, and the item re-reads for the note now held.
-		guest::noteModeLegacyCalls().noteEditorEditPad(0, 0, 0);
+		editor_pad(0, 0, 0);
 		legacy.pressed.clear();
-		guest::noteModeLegacyCalls().noteEditorEditPad(1, 0, 1);
+		editor_pad(1, 0, 1);
 		legacy.pressed.push_back({1, 0});
 
 		const std::optional<uint8_t> held = deluge::gui::ui::note_edit::leftmost();
@@ -449,11 +498,11 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.add_square_note(1, 0, 10);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_editor_probability);
 
 		// The second press is the later one and the rightmost; the item still reads the leftmost.
-		guest::noteModeLegacyCalls().noteEditorEditPad(1, 0, 1);
+		editor_pad(1, 0, 1);
 		legacy.pressed.push_back({1, 0});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{deluge::project::kProbabilityValueCount});
 	});
@@ -466,7 +515,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount); // velocity 80
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_velocity);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{80});
 		deluge::hid::display::OLED::removePopup();
@@ -486,7 +535,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		deluge::hid::display::OLED::removePopup();
 		(void)deluge::base::notify::dirty().drain();
 
@@ -507,7 +556,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		deluge::hid::display::OLED::removePopup();
 
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
@@ -528,17 +577,17 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true();
+		expect(row_editor_pad(0, 0, 1)).to_be_true();
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
 		expect(menu_scene().menu_context().root).to_equal(Root::NoteRowEditor);
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 0)).to_be_true();
+		expect(row_editor_pad(0, 0, 0)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
 		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
@@ -552,16 +601,16 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true();
+		expect(row_editor_pad(0, 0, 1)).to_be_true();
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{2});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 0)).to_be_true();
+		expect(row_editor_pad(0, 0, 0)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_probability);
 		expect(guest::activeNoteMode()).to_equal(NoteModeKind::NoteRowEditor);
@@ -576,9 +625,9 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true();
+		expect(row_editor_pad(0, 0, 1)).to_be_true();
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
@@ -592,16 +641,16 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true();
+		expect(row_editor_pad(0, 0, 1)).to_be_true();
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 
 		exitUIMode(UI_MODE_AUDITIONING);
 		deluge::gui::ui::shared_note_edit_session().end_auditions();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 0)).to_be_true();
+		expect(row_editor_pad(0, 0, 0)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(popups.last_popup()).to_equal(std::string{"Select Row"});
 	});
@@ -613,7 +662,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 		expect(deluge::gui::ui::note_edit::note_targets().empty()).to_be_true();
 		deluge::ui::scenes::spec::PopupCapture popups;
@@ -639,17 +688,17 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.add_square_note(1, 0, 10);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true(); // the toggle: into the note item
+		expect(row_editor_pad(0, 0, 1)).to_be_true(); // the toggle: into the note item
 		legacy.pressed.push_back({0, 0});
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(1, 0, 1)).to_be_true(); // still holding: a re-read
+		expect(row_editor_pad(1, 0, 1)).to_be_true(); // still holding: a re-read
 		legacy.pressed.push_back({1, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{deluge::project::kProbabilityValueCount});
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 0)).to_be_true(); // one released, one held
+		expect(row_editor_pad(0, 0, 0)).to_be_true(); // one released, one held
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{10});
 	});
@@ -663,13 +712,13 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.row_at(0)->probabilityValue = 5;
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{5});
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth + 1, 1, 1)).to_be_true();
+		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
-		expect(InstrumentClipView::selected_row_y()).to_equal(uint8_t{1});
+		expect(deluge::gui::ui::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{legacy.row_at(1)->probabilityValue});
 		expect(menu_scene().state().edit_int).not_().to_equal(5);
 	});
@@ -681,7 +730,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		NoteRow* row = legacy.row_at(0);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		const int32_t before = menu_scene().state().enum_index;
 
@@ -693,7 +742,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		                              SequenceDirection::PINGPONG);
 		expect(static_cast<int32_t>(row->sequenceDirectionMode())).not_().to_equal(before);
 
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(row->sequenceDirectionMode()));
 	});
 
@@ -706,12 +755,12 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		NoteRow* row = legacy.row_at(0);
 		row->probabilityValue = 5;
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{5});
 
 		row->probabilityValue = 7; // behind the menu's back
-		(void)guest::forwardNoteVerticalEncoder(0);
+		(void)forward_vertical(0);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{7});
 	});
 
@@ -727,15 +776,15 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		Drum* const other = row_drum == first ? static_cast<Drum*>(second) : static_cast<Drum*>(first);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
 		kit->select_drum(other);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth, 1, 1)).to_be_true();
+		expect(row_editor_pad(kDisplayWidth, 1, 1)).to_be_true();
 		expect(kit->selected_drum()).to_equal(other);
 	});
 
 	it("a main pad on a kit y with no NoteRow creates no row and leaves the selected drum alone -- editPadAction's "
 	   "`inNoteRowEditor`", _ {
-		// the `inNoteRowEditor` arm of `InstrumentClipView::editPadAction` (`gui/views/instrument_clip_view.cpp`)
+		// the `inNoteRowEditor` arm of `InstrumentClipView::editPadAction` (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`)
 		// returns before it creates a row (or, failing that, clears the kit's selected drum).
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
@@ -748,9 +797,9 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		const auto rows = std::ssize(fx.clip->noteRows);
 		expect(fx.clip->getNoteRowOnScreen(1, currentSong)).to_be_null();
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 1, 1)).to_be_true();
+		expect(row_editor_pad(0, 1, 1)).to_be_true();
 		legacy.pressed.push_back({0, 1});
 
 		expect(std::ssize(fx.clip->noteRows)).to_equal(rows);
@@ -770,31 +819,31 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		(void)deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		expect(fx.clip->getNoteRowOnScreen(2, currentSong)).to_be_null();
 		LegacyViewGuard::audition_row(1);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		(void)guest::forwardNoteVerticalEncoder(1);
+		(void)forward_vertical(1);
 		expect(fx.clip->yScroll).to_equal(int32_t{0});
 	});
 
 	it("SHIFT with a vertical turn does not shift the clip's colour -- verticalEncoderAction's `inNoteRowEditor`", _ {
-		// `InstrumentClipView::verticalEncoderAction` (`gui/views/instrument_clip_view.cpp`): no colour shifting in the
+		// `InstrumentClipView::verticalEncoderAction` (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`): no colour shifting in the
 		// note-row editor; the turn falls to the scroll arm instead of `commandShiftColour`'s whole-clip shift.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		const auto colour = fx.clip->colourOffset();
 		HeldShift shift;
 
-		(void)guest::forwardNoteVerticalEncoder(1);
+		(void)forward_vertical(1);
 		expect(fx.clip->colourOffset()).to_equal(colour);
 	});
 
 	it("an audition on another drum's row gives the gold knobs that drum -- setSelectedDrum's "
 	   "`inNoteOrNoteRowEditor`", _ {
-		// `startAuditioningRow` selects the row's drum (`gui/views/instrument_clip_view.cpp`), and
+		// `startAuditioningRow` selects the row's drum (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), and
 		// `InstrumentClipView::setSelectedDrum` then re-targets the active mod-controllable.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
@@ -814,11 +863,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		// and faults in a spec process, as `note_edits_port_spec.cpp`'s `ActionLogGuard` records.
 		ActiveClipSeed active_clip(*kit, fx.clip);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		view.setActiveModControllableTimelineCounter(fx.clip, false);
 		expect(knobs_move(deluge::model::owner_of(*row0))).to_be_true();
 
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(kDisplayWidth + 1, 1, 1)).to_be_true();
+		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
 
 		expect(kit->selected_drum()).to_equal(row1);
 		expect(knobs_move(deluge::model::owner_of(*row1))).to_be_true();
@@ -832,15 +881,17 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.add_note(0, /*pos=*/0, /*length=*/1, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
-		expect(guest::noteModeLegacyCalls().noteRowEditorPad(0, 0, 1)).to_be_true(); // the toggle: into the note root
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
+		expect(row_editor_pad(0, 0, 1)).to_be_true(); // the toggle: into the note root
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 
 		HeldButton x_enc(deluge::hid::button::X_ENC);
+		(void)guest::forwardNoteButton(deluge::hid::button::X_ENC, true); // the root's scene sees X held too
+		root_input::tick();
 		// Nudged left from tick 0, the note wraps to the row's end (`nudgeNotes`' `newPos +=
 		// noteRowEffectiveLength`), which leaves square 0 empty.
-		(void)guest::forwardNoteHorizontalEncoder(-1);
+		(void)forward_horizontal(-1);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
@@ -887,7 +938,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		root_input::open();
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
 		expect(menu_on_guest_stack()).to_be_false();
@@ -911,14 +962,15 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		fx.clip->yScroll = 0;
 		auto* first = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
 		auto* second = deluge::ui::scenes::spec::add_drum<GateDrum>(fx);
-		setRootUILowLevel(&instrumentClipView);
+		root_input::open();
 		Drum* const row_drum = fx.clip->getNoteRowOnScreen(1, currentSong)->drum;
 		Drum* const other = row_drum == first ? static_cast<Drum*>(second) : static_cast<Drum*>(first);
 		Kit* const kit = static_cast<Kit*>(fx.clip->output);
 		kit->select_drum(other);
 		expect(menu_on_guest_stack()).to_be_false();
 
-		instrumentClipView.mutePadPress(1);
+		(void)root_input::pad(kDisplayWidth, 1, 64);
+		(void)root_input::pad(kDisplayWidth, 1, 0);
 		expect(kit->selected_drum()).to_equal(row_drum);
 	});
 
@@ -929,13 +981,13 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		root_input::open();
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 
 		// The guest current over the root, the menu then taken off its stack: a current UI that is neither
 		// the root, the sound editor nor `loadPatternUI`.
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(getCurrentUI()).to_equal(static_cast<UI*>(&shellHostUI));
@@ -949,12 +1001,12 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard legacy;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_be_null();
 
 		nullifyUIs();
 		GlobalGuestGuard::empty_guest_stack();
-		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 	});
 
@@ -964,7 +1016,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard legacy;
 		FeatureSetting fill(RuntimeFeatureSettingType::SyncScalingAction, RuntimeFeatureStateSyncScalingAction::Fill);
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipView);
+		root_input::open();
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 
@@ -981,7 +1033,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
-		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
+		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
 		(void)view.buttonAction(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
@@ -998,8 +1050,8 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
-		instrumentClipView.select_display_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		deluge::gui::shell_host::select_shown_row(0);
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
 	});
@@ -1012,7 +1064,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 	});
@@ -1025,7 +1077,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		currentUIMode = UI_MODE_NONE;
 		menu_scene().read_value_again();
@@ -1041,13 +1093,13 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_row_direction(legacy, 0, SequenceDirection::PINGPONG);
 		set_row_direction(legacy, 1, SequenceDirection::FORWARD);
 		LegacyViewGuard::audition_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 
 		(void)deluge::base::notify::dirty().drain();
-		instrumentClipView.select_display_row(1);
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::select_shown_row(1);
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
 		// `Value::readValueAgain`'s `renderUIsForOled()` (`origin/main:src/deluge/gui/menu_item/value.h`): a re-read
 		// value is shown on the shell's next tick, which a pending fact asks for, whatever the legacy drain takes
@@ -1069,16 +1121,16 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 4, SequenceDirection::PINGPONG);
 		set_row_direction(legacy, 5, SequenceDirection::FORWARD);
-		instrumentClipView.select_display_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
-		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 64);
+		deluge::gui::shell_host::select_shown_row(0);
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
+		(void)forward_grid_pad(kDisplayWidth + 1, 4, 64);
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 
-		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 4, 0);
-		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 5, 64);
+		(void)forward_grid_pad(kDisplayWidth + 1, 4, 0);
+		(void)forward_grid_pad(kDisplayWidth + 1, 5, 64);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
-		(void)deluge::gui::ui::forwardGridPad(kDisplayWidth + 1, 5, 0);
+		(void)forward_grid_pad(kDisplayWidth + 1, 5, 0);
 	});
 
 	it("entered with no audition, a later audition does not move it off the clip", _ {
@@ -1088,11 +1140,11 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 1, SequenceDirection::FORWARD);
-		instrumentClipView.select_display_row(0);
-		expect(open_note_mode_over_clip_view(fx, Root::Sound)).to_be_true();
+		deluge::gui::shell_host::select_shown_row(0);
+		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		LegacyViewGuard::audition_row(1);
-		instrumentClipView.potentiallyRefreshNoteRowMenu();
+		deluge::gui::shell_host::refresh_row_direction_menu();
 		menu_scene().read_value_again();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::REVERSE));
 	});

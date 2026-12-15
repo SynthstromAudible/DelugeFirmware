@@ -8,17 +8,19 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/save/save_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -119,19 +121,19 @@ struct QuantizeOn {
 	QuantizeOn& operator=(const QuantizeOn&) = delete;
 };
 
-/// @brief The automation view's clip commands sent to @p fake for one example, the host's put back when it ends.
-///        The clip view's go through the host's routing; the automation scene's port is the fake in a copy of the
-///        host's ports.
+/// @brief The clip commands of the instrument clip scene (the root) and the automation scene sent to @p fake for one
+///        example, the host's ports put back when it ends: both scenes hold a copy of the host's ports with the fake in
+///        it.
 struct Routed {
 	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
 	explicit Routed(RecordingClipCommands& fake) {
-		deluge::gui::shell_host::route_clip_commands(&fake);
 		ports.clip_commands = &fake;
 		deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
 	~Routed() {
-		deluge::gui::shell_host::route_clip_commands(nullptr);
 		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
@@ -395,7 +397,9 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_true();
 
 		// the audition's own release is the caller's
-		(void)deluge::gui::ui::audition_release_on(deluge::gui::ui::note_edit::Surface::CLIP_GRID, kRow);
+		exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
+		(void)deluge::gui::shell_host::auditions().press(
+		    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = kRow, .on = false, .silent = true});
 		deluge::gui::shell_host::clip_commands().stop_quantize(current_clip());
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
@@ -530,7 +534,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(ne::model_digest()).to_equal(legacy);
 	});
 
-	// The instrument clip view's own arms reach the port, so each command has the host's one body.
+	// The instrument clip scene (the root) reaches the port, so each command has the host's one body.
 	it("receives the clip view's key transpose: the vertical encoder pressed and turned", _ {
 		RecordingClipCommands fake;
 		ne::TwinRun run{ne::SongKind::SYNTH};

@@ -12,14 +12,18 @@
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "project/device_settings.h"
+#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <array>
@@ -41,13 +45,7 @@ using shell::UiEvent;
 /// @brief The sidebar's columns: the mute pads, then the audition pads.
 constexpr uint8_t kMuteX = 16;
 constexpr uint8_t kAuditionX = 17;
-/// @brief The pad event's velocity for a strike at the instrument's default.
-constexpr uint8_t kDefaultStrike = 255;
-/// @brief The velocity shortcut, which a press with a row auditioned opens the note editor from.
-constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
-/// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
-///        second of 44.1 kHz samples at 44 a millisecond.
-constexpr uint32_t kEditPadTapMs = 501;
+using bind::kVelocityShortcut;
 /// @brief How long a select turn's probability or iterance popup stays up after the last turn.
 constexpr uint32_t kProbabilityPopupMs = 500;
 
@@ -172,7 +170,7 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& ctx) {
 	const bool on = velocity != 0;
 	services::NoteEditSession* s = edit_session();
-	if (!context_.clip || s == nullptr || ports_->note_holds == nullptr) {
+	if (!context_.clip || s == nullptr || ports_->audition_voices == nullptr) {
 		return handled();
 	}
 	const bool notes = mode() == Mode::Note;
@@ -183,14 +181,17 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 			return handled();
 		}
 	}
-	const bind::AuditionResult result =
-	    ports_->note_holds->audition({.clip = *context_.clip,
-	                                  .y = y,
-	                                  .on = on,
-	                                  .velocity = velocity == kDefaultStrike ? std::nullopt : std::optional{velocity},
-	                                  .silent = ctx.shift,
-	                                  .note_editor = notes,
-	                                  .keep_row = notes && holding});
+	services::Auditions auditions{*s, *ports_->audition_voices};
+	const bind::AuditionPress press{.clip = *context_.clip,
+	                                .y = y,
+	                                .on = on,
+	                                .velocity =
+	                                    velocity == bind::kDefaultStrike ? std::nullopt : std::optional{velocity},
+	                                .silent = ctx.shift,
+	                                .note_editor = notes,
+	                                .keep_row = notes && holding};
+	const services::AuditionOutcome done = auditions.press(press);
+	const bind::AuditionResult result = done.result;
 	if (ports_->clip_notes != nullptr) {
 		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
 		ports_->clip_notes->set_auditioning(s->auditioning());
@@ -200,19 +201,20 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		// Another row or drum under the pad: the screen draws again, with the default velocity, and the row's blink
 		// starts again, on.
 		editor->shown.reset();
-		row_blink_.reset();
+		row_blink_.stop();
 	}
 	if (!notes && result.drum_changed && !affect_entire) {
 		// Another drum selected from the overview or the param editor: back to the overview over its row, as `main`'s
-		// `initParameterSelection` goes, its popup cancelled before `show_audition` draws the drum's name below. Its
+		// `initParameterSelection` goes, its popup cancelled before `Auditions::show` draws the drum's name below. Its
 		// blinks stop, and none starts again until the next selection's `blinkShortcuts`.
 		to_overview();
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
-		ports_->clip_commands->stop_quantize(*context_.clip);
+		const services::NoteEditSession* s = session();
+		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
-	ports_->note_holds->show_audition();
+	auditions.show(press, done, /*again=*/true);
 	follow_model();
 	return repainted();
 }
@@ -246,7 +248,7 @@ Result AutomationScene::enter_note_editor() {
 	// the knobs' own params, not the lane's.
 	pad_selection_mode_ = false;
 	editor_ = NoteEditor{};
-	row_blink_.reset();
+	row_blink_.stop();
 	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
 	s->take(services::NoteSurface::AUTOMATION_NOTES);
 	restart_blink();
@@ -436,7 +438,7 @@ void AutomationScene::end_press(services::PressSlot slot, const UiContext& ctx) 
 	if (!released) {
 		return;
 	}
-	if (alone && released->delete_on_release && ctx.now_ms - last_press.value_or(0) < kEditPadTapMs
+	if (alone && released->delete_on_release && ctx.now_ms - last_press.value_or(0) < services::kEditPadTapMs
 	    && ports_->note_writes != nullptr) {
 		const bool blurred = released->kind == services::PressKind::BLURRED_SQUARE;
 		(void)ports_->note_writes->remove(
@@ -505,6 +507,28 @@ Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 	return repainted();
 }
 
+bool AutomationScene::takes_tempo_turn() const {
+	if (mode() != Mode::Note || !context_.clip || ports_ == nullptr || ports_->clip_edits == nullptr
+	    || !bind::read_device_flag(ports_->device, project::device_path::feature(project::Feature::QUANTIZE))) {
+		return false;
+	}
+	const services::NoteEditSession* s = session();
+	return s != nullptr && (quantize_.running() || s->auditioning());
+}
+
+Result AutomationScene::note_tempo(int8_t offset, const UiContext& ctx) {
+	const std::optional<project::ClipAddress> clip = context_.clip;
+	if (!clip || !takes_tempo_turn()) {
+		return Result::unhandled();
+	}
+	quantize_.tempo_turn(
+	    offset, ctx.held.has(ButtonId::TempoEnc) ? services::QuantizeReach::All : services::QuantizeReach::Held, *clip,
+	    *edit_session(), timeline_.pos_from_square(1) - timeline_.pos_from_square(0), *ports_->clip_edits,
+	    ports_->clip_commands);
+	// The pads draw the notes the turn moved
+	return repainted();
+}
+
 Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	services::NoteEditSession* s = edit_session();
 	if (s == nullptr || ports_ == nullptr) {
@@ -529,7 +553,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	if (auditioning && !pressed) {
 		// The auditioned row's length.
 		if (selected && ports_->note_row_edits != nullptr) {
-			ports_->note_row_edits->change_length(selected->row, offset);
+			ports_->note_row_edits->change_length(selected->row, offset, ctx.now_ms);
 		}
 		return repainted();
 	}

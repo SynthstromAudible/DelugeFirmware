@@ -39,7 +39,7 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "modulation/patch/patch_cable_set.h"
 
 #include "model/clip/instrument_clip.h"
@@ -1033,7 +1033,7 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 	it("plans the blinks main's updatePadLightsFor plans, for every patched and patch-cable item", _ {
 		const MenuContext& ctx = install_sound_context();
 		UiStackGuard ui;
-		setRootUILowLevel(&instrumentClipView);
+		setRootUILowLevel(&instrumentClipRootView());
 		expect(seed_blink_cables(ctx)).to_be_true();
 		namespace p = deluge::modulation::params;
 		spec::OracleTable& t = table();
@@ -1155,7 +1155,7 @@ describe shortcut_overlay_colours("scenes::menu SHIFT overlay colours against ma
 	it("paints main's shortcut colours cell by cell for the sound root", _ {
 		const MenuContext& ctx = install_sound_context();
 		UiStackGuard ui;
-		setRootUILowLevel(&instrumentClipView); // the sound tables are a clip view's
+		setRootUILowLevel(&instrumentClipRootView()); // the sound tables are a clip view's
 		spec::OracleTable& t = table();
 		deluge::ui::test::GridRig rig;
 		deluge::ui::views::grid::PadImage image{};

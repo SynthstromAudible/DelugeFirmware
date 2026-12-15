@@ -16,13 +16,14 @@
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
-#include "gui/views/accidental_rows.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
@@ -98,6 +99,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -2608,14 +2610,16 @@ void quantizeRunTarget(Song* song) {
 	song->setCurrentClip(clip);
 	const auto row = [&] { return clip->find_row(address->row); };
 	first->notes[0].pos += 20; // a note off the grid
+	// A quantize-all run as the tempo encoder's gesture makes it: each turn quantizes every row at the run's amount
+	// so far, from no amount, one column of the clip's zoom being the grid
 	const auto turns = [&](std::initializer_list<int8_t> offsets) {
-		instrumentClipView.checkIfAllEditPadPressesEnded(false); // the quantize amount back at none
-		enterUIMode(UI_MODE_QUANTIZE);
+		const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+		const auto square = static_cast<uint32_t>(timeline.pos_from_square(1) - timeline.pos_from_square(0));
+		int8_t amount = 0;
 		for (const int8_t offset : offsets) {
-			instrumentClipView.tempoEncoderAction(offset, /*encoderButtonPressed=*/true, false);
+			amount = static_cast<int8_t>(amount + offset);
+			(void)deluge::gui::shell_host::quantize({.clip_id = clip->id()}, std::nullopt, amount, square);
 		}
-		exitUIMode(UI_MODE_QUANTIZE);
-		display->cancelPopup();
 	};
 
 	actionLogger.deleteAllLogs();
@@ -2636,7 +2640,6 @@ void quantizeRunTarget(Song* song) {
 	check(notePositions(row()) == after, "quantize run: +3 then +3 lands where one +6 does");
 	revert_checked(BEFORE, false, false);
 	actionLogger.deleteAllLogs();
-	instrumentClipView.checkIfAllEditPadPressesEnded(false);
 }
 
 /// Every row's notes by y, for comparing a clip before and after an edit across its rows.
@@ -2682,7 +2685,10 @@ void transposeScreenTarget(Song* song) {
 	}
 	actionLogger.deleteAllLogs();
 	const auto before = notes_by_y(clip);
-	instrumentClipView.commandTransposeScreen(1, false);
+	const int32_t screen_start = song->persistentView.xScroll[NAVIGATION_CLIP];
+	(void)deluge::gui::shell_host::transpose_screen(
+	    {.clip_id = clip->id()}, screen_start,
+	    screen_start + static_cast<int32_t>(song->persistentView.xZoom[NAVIGATION_CLIP] * kDisplayWidth), 1, false);
 	const auto after = notes_by_y(clip);
 	if (after == before) {
 		std::fprintf(io.out, "# no-transpose-screen: nothing on screen moves\n"); // no note on screen, or out of range
@@ -2710,10 +2716,10 @@ void padEntryTarget(Song* song) {
 	}
 	song->setCurrentClip(clip);
 	RootUI* const root = getRootUI();
-	setRootUILowLevel(&instrumentClipView);
+	// Opened as the firmware opens it, so its scene shows the clip
+	changeRootUI(&instrumentClipRootView());
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
-	const uint32_t zoom = song->persistentView.xZoom[NAVIGATION_CLIP];
 	// A shown row with notes, and two empty squares side by side after a gap
 	int32_t y = -1;
 	int32_t x = -1;
@@ -2721,12 +2727,14 @@ void padEntryTarget(Song* song) {
 		ModelStackWithNoteRow* with_row = clip->getNoteRowOnScreen(row_y, stack);
 		NoteRow* row = with_row->getNoteRowAllowNull();
 		if (row == nullptr || row->notes.empty() || !clip->allowNoteTails(with_row)
-		    || AccidentalRows::Layout{}.hiddenYNotes(static_cast<uint8_t>(row_y))) {
+		    || deluge::gui::shell_host::host_ports()
+		           .clip_rows->rows_on_screen(deluge::project::ClipAddress{.clip_id = clip->id()}, clip->yScroll)[row_y]
+		           ->hidden) {
 			continue; // a row showing accidentals routes a press to their rows
 		}
 		for (int32_t square = 0; square + 2 < kDisplayWidth; square++) {
 			const auto empty = [&](int32_t at) {
-				const int32_t start = instrumentClipView.getPosFromSquare(at);
+				const int32_t start = deluge::gui::shell_host::song_clip_timeline().pos_from_square(at);
 				const int32_t width = deluge::gui::shell_host::square_width(at, with_row->getLoopLength());
 				const auto kind =
 				    deluge::edits::classify_square(*row, with_row->getLoopLength(), start, width, true).kind;
@@ -2746,8 +2754,16 @@ void padEntryTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target pad-entry\n");
+	// The clip root's scene takes what is fed to it on its tick, which the device's UI routine runs and this driver
+	// does
+	const auto tick = [] { (void)instrumentClipRootView().timerCallback(); };
 	const auto press = [&](int32_t at, bool on) {
-		instrumentClipView.editPadAction(on, static_cast<uint8_t>(y), static_cast<uint8_t>(at), zoom);
+		(void)instrumentClipRootView().padAction(at, y, on ? 64 : 0);
+		tick();
+	};
+	const auto x_button = [&](bool on) {
+		(void)Buttons::buttonAction(deluge::hid::button::X_ENC, on);
+		tick();
 	};
 	const auto later = [] { AudioEngine::audioSampleTimer += 44100; }; // a second passes: a held press is held
 	const auto check_step = [&](const char* what, const std::map<int32_t, std::vector<int32_t>>& before) {
@@ -2798,9 +2814,9 @@ void padEntryTarget(Song* song) {
 
 	// X held on the empty square after it: the note extended into the square
 	actionLogger.deleteAllLogs();
-	enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	x_button(true);
 	press(x + 1, true);
-	exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+	x_button(false);
 	press(x + 1, false);
 	check(lengths().size() == short_lengths.size(), "pad extend: no note added");
 	check(lengths() != short_lengths, "pad extend: the note's length changes");
@@ -2809,7 +2825,6 @@ void padEntryTarget(Song* song) {
 	check(lengths() == short_lengths, "pad extend: undone");
 	revert_checked(BEFORE, false, false); // and the note added first
 	actionLogger.deleteAllLogs();
-	instrumentClipView.checkIfAllEditPadPressesEnded(false);
 	setRootUILowLevel(root);
 }
 
@@ -3556,7 +3571,8 @@ void passViewChangeTarget(Song* song) {
 	}
 	std::fprintf(io.out, "# target pass-view-change\n");
 	RootUI* const root = getRootUI();
-	RootUI* const other = root == &instrumentClipView ? static_cast<RootUI*>(&sessionView) : &instrumentClipView;
+	RootUI* const other =
+	    root == &instrumentClipRootView() ? static_cast<RootUI*>(&sessionView) : &instrumentClipRootView();
 	const TakeState before = take_state(clip);
 	live_on(song, clip, 60, 0);
 	live_off(song, clip, 60, 24);
@@ -5585,7 +5601,7 @@ void currentClipGoneTarget(Song* song) {
 	if (overdub_again != nullptr && overdub_again != a) {
 		RootUI* const root_before = getRootUI();
 		song->setCurrentClip(overdub_again);
-		setRootUILowLevel(&instrumentClipView); // the step made in the clip's view
+		setRootUILowLevel(&instrumentClipRootView()); // the step made in the clip's view
 		Action* drawn = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
 		(void)deluge::channel::note_dropped_clip(*overdub_again);
 		deluge::channel::remove_dropped_clips(*song);

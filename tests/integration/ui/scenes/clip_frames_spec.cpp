@@ -147,11 +147,21 @@ struct Walk {
 	}
 };
 
+/// @brief The play cursor off while a case runs: the frozen frames hold the clip view's pads without its tick column.
+struct FlashCursorOff {
+	uint8_t saved = PadLEDs::flashCursor;
+	FlashCursorOff() { PadLEDs::flashCursor = FLASH_CURSOR_OFF; }
+	~FlashCursorOff() { PadLEDs::flashCursor = saved; }
+	FlashCursorOff(const FlashCursorOff&) = delete;
+	FlashCursorOff& operator=(const FlashCursorOff&) = delete;
+};
+
 } // namespace
 
 // clang-format off
 describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn by its destination's host function", $ {
 	it("draws each instrument clip destination's open and back as legacy drew them, stopped and playing", _ {
+		const FlashCursorOff cursor_off;
 		Walk w;
 		for (const bool playing : {false, true}) {
 			for (const K k : {K::SYNTH, K::KIT, K::MIDI}) {

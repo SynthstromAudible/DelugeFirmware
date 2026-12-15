@@ -35,6 +35,7 @@ struct SessionClipFact {
 	bool recording = false;           ///< records linearly now
 	bool overdub_clone = false;       ///< an audio clip whose overdubs clone its output
 	bool pending_overdub = false;     ///< a pending overdub, not yet recording
+	uint32_t loop_length = 0;         ///< ticks: the clip's loop
 	bool has_mute_command = false;    ///< a MIDI command is learned to its launch
 	bool input_learned = false;       ///< its instrument's MIDI input is learned
 	int16_t output_hue = 0;           ///< the track's hue, 0 while none is set
@@ -119,8 +120,9 @@ public:
 	[[nodiscard]] virtual std::optional<SessionClipFact> clip_at(uint32_t output_id, uint8_t section) const = 0;
 	/// @brief Section @p s's pad.
 	[[nodiscard]] virtual SectionFact section(uint8_t s) const = 0;
-	/// @brief @p clip's single row (an instrument clip's notes, an audio clip's waveform) at the song's clip scroll and
-	///        zoom, each clip scrolled into its own loop as the rows layout draws it.
+	/// @brief Audio clip @p clip's waveform as one row at the song's clip zoom, scrolled into its own loop as the rows
+	///        layout draws it, the columns past its end left black; any pending overdub's row, its own red. Black for
+	///        an instrument clip, whose row is drawn from its notes (`ClipRowFacts::clip_row_cells`).
 	[[nodiscard]] virtual RowImage row_image(project::ClipAddress clip) const = 0;
 	/// @brief The resting screen's text.
 	[[nodiscard]] virtual SessionScreen screen() const = 0;

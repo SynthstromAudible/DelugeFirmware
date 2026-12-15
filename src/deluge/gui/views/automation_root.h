@@ -46,7 +46,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
 	    deluge::gui::ui::root_hook::ModEncoderClaimed, deluge::gui::ui::root_hook::ModEncoderPushed,
 	    deluge::gui::ui::root_hook::GraphicsRoutine, deluge::gui::ui::root_hook::AffectEntire,
-	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained>;
+	    deluge::gui::ui::root_hook::PadTaken, deluge::gui::ui::root_hook::FocusRegained,
+	    deluge::gui::ui::root_hook::TempoEncoder>;
 	/// @brief The song's knobs in the arrangement, the clip's otherwise.
 	static UIModControllableContext knobs_now();
 	/// @brief A clip screen except in the arrangement.
@@ -70,6 +71,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
 	/// @brief `main`'s `focusRegained` statements on the shared legacy state.
 	static void focus_regained();
+	/// @brief The tempo encoder in the note editor: its quantize over held auditions (the feature on), else the tempo.
+	static ActionResult tempo_encoder(int8_t offset, bool encoder_pressed, bool shift_pressed);
 };
 
 /// @brief The automation scene as a legacy root view.
@@ -97,6 +100,11 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{
+/// @brief Whether the view takes the note edits (its note editor or its params) and is the current UI: nothing at all
+///        lies over it, not even a menu that is no note editor.
+[[nodiscard]] bool automation_current();
+/// @brief Whether the view's note editor is the root, whatever lies over it.
+[[nodiscard]] bool automation_notes_root();
 /// @brief Whether the view shows the note editor (`inNoteEditor`).
 [[nodiscard]] bool automation_in_note_editor();
 /// @brief Whether the view shows a param's editor (`inAutomationEditor`): the owner has a param selected.

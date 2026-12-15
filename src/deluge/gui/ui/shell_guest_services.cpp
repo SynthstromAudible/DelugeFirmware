@@ -17,6 +17,8 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/song_menus.h"
+#include "gui/views/instrument_clip_root.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "processing/stem_export/stem_export.h"
 
 #include "board_config.h"
@@ -38,8 +40,8 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -60,6 +62,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -135,7 +138,7 @@ void setKnobViewState(GuestServices& services) {
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
-	knobView.root_is_timeline_view = getRootUI() != nullptr && getRootUI()->toTimelineView() != nullptr;
+	knobView.root_is_timeline_view = rootIsTimelineView();
 	services.knobs.set_view_state(knobView);
 }
 
@@ -198,6 +201,11 @@ deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
 	return session;
 }
 
+bool rootIsTimelineView() {
+	UI* const root = getRootUI();
+	return instrumentClipIs(root) || automation_is(root) || arrangerIs(root) || root == &audioClipView;
+}
+
 void refreshKnobsForRoot() {
 	GuestServices& services = guestServices();
 	services.knobs.set_ports(&deluge::gui::shell_host::host_ports());
@@ -226,9 +234,15 @@ PLACE_SDRAM_BSS bool g_learn_was_active = false;
 } // namespace
 
 void mirrorShellLearnUiMode() {
-	const bool active = guestServices().learn.active();
-	if (active == std::exchange(g_learn_was_active, active)) {
+	mirrorLearnUiMode(guestServices().learn.active(), g_learn_was_active);
+}
+
+void mirrorLearnUiMode(bool active, bool& was_active) {
+	if (active == std::exchange(was_active, active)) {
 		return;
+	}
+	if (active) {
+		view.thingPressedForMidiLearn = MidiLearn::NONE;
 	}
 	if (active && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_MIDI_LEARN;
@@ -352,7 +366,10 @@ bool noteWithinCurrentRange(int32_t untransposed) {
 	if (std::ssize(source.ranges) <= 1 || ctx.range_index >= std::ssize(source.ranges)) {
 		return false;
 	}
-	return source.getRange(untransposed + sound->getTranspose()) == source.ranges.getElement(ctx.range_index);
+	// `getRangeIndex`, not `getRange`: this runs for every visible pad on each redraw, and `getRange` also moves the
+	// source's `defaultRangeI`, which the picker opens on.
+	return source.ranges.getElement(source.getRangeIndex(untransposed + sound->getTranspose()))
+	       == source.ranges.getElement(ctx.range_index);
 }
 
 void changeRangeForNote(int32_t note) {
@@ -517,7 +534,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 		}
 		return ActionResult::DEALT_WITH;
 	}
-	const ActionResult result = instrumentClipView.InstrumentClipMinder::buttonAction(b, on);
+	const ActionResult result = instrumentClipMinder().InstrumentClipMinder::buttonAction(b, on);
 	menu.set_clip_affect_entire(static_cast<const InstrumentClip*>(clip)->affectEntire);
 	shellHostUI.refreshRootFacts();
 	return result;
@@ -589,6 +606,9 @@ void wireShellGuestServices() {
 	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
 	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
 	deluge::ui::scenes::automation::automation_scene().set_controls(&services.controls);
+	// The instrument clip view offers its pads and the shortcuts to learn, and reads the SAVE and LOAD holds.
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_learn(&services.learn);
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

@@ -28,7 +28,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // uiNeedsRendering
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h" // menuCurrent
@@ -48,59 +48,18 @@ using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-// The real calls, one per `instrumentClipView` member `SoundEditor` names for the mode.
-
-ActionResult realNoteEditorButton(deluge::hid::Button b, bool on) {
-	return instrumentClipView.handleNoteEditorButtonAction(b, on);
-}
-
-ActionResult realNoteRowEditorButton(deluge::hid::Button b, bool on) {
-	return instrumentClipView.handleNoteRowEditorButtonAction(b, on);
-}
-
-ActionResult realNoteEditorHorizontal(int32_t offset) {
-	return instrumentClipView.handleNoteEditorHorizontalEncoderAction(offset);
-}
-
-ActionResult realNoteRowEditorHorizontal(int32_t offset) {
-	return instrumentClipView.handleNoteRowEditorHorizontalEncoderAction(offset);
-}
-
-ActionResult realNoteEditorVertical(int32_t offset) {
-	return instrumentClipView.handleNoteEditorVerticalEncoderAction(offset);
-}
-
-ActionResult realNoteRowEditorVertical(int32_t offset) {
-	return instrumentClipView.handleNoteRowEditorVerticalEncoderAction(offset);
-}
-
-void realNoteEditorEditPad(int32_t x, int32_t y, int32_t on) {
-	instrumentClipView.handleNoteEditorEditPadAction(x, y, on);
-}
-
-bool realNoteRowEditorPad(int32_t x, int32_t y, int32_t on) {
-	return instrumentClipView.handleNoteRowEditorPadAction(x, y, on);
-}
-
-void realExitNoteEditor() {
-	instrumentClipView.exitNoteEditor();
-}
-
-void realExitNoteRowEditor() {
-	instrumentClipView.exitNoteRowEditor();
-}
-
+// The real calls: the clip screen's, whichever view hosts it
 constexpr NoteModeLegacyCalls kRealCalls{
-    .noteEditorButton = realNoteEditorButton,
-    .noteRowEditorButton = realNoteRowEditorButton,
-    .noteEditorHorizontal = realNoteEditorHorizontal,
-    .noteRowEditorHorizontal = realNoteRowEditorHorizontal,
-    .noteEditorVertical = realNoteEditorVertical,
-    .noteRowEditorVertical = realNoteRowEditorVertical,
-    .noteEditorEditPad = realNoteEditorEditPad,
-    .noteRowEditorPad = realNoteRowEditorPad,
-    .exitNoteEditor = realExitNoteEditor,
-    .exitNoteRowEditor = realExitNoteRowEditor,
+    .noteEditorButton = instrumentClipNoteEditorButton,
+    .noteRowEditorButton = instrumentClipNoteRowEditorButton,
+    .noteEditorHorizontal = instrumentClipNoteEditorHorizontal,
+    .noteRowEditorHorizontal = instrumentClipNoteRowEditorHorizontal,
+    .noteEditorVertical = instrumentClipNoteEditorVertical,
+    .noteRowEditorVertical = instrumentClipNoteRowEditorVertical,
+    .noteEditorEditPad = instrumentClipNoteEditorPad,
+    .noteRowEditorPad = instrumentClipNoteRowEditorPad,
+    .exitNoteEditor = instrumentClipExitNoteEditor,
+    .exitNoteRowEditor = instrumentClipExitNoteRowEditor,
 };
 
 const NoteModeLegacyCalls* installed = &kRealCalls;
@@ -163,15 +122,15 @@ std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {
 	// (`InstrumentClipView::handleNoteEditorButtonAction`, `handleNoteRowEditorButtonAction`,
 	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`, `util::one_of(b, {SYNTH, KIT, MIDI, CV})`), whose
 	// target is the horizontal menu's column focus, which `MenuScene` carries. The handlers here have no such arm
-	// (`gui/views/instrument_clip_view.cpp`), so forwarding these buttons would swallow them as `DEALT_WITH`; the
-	// menu takes them instead.
+	// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), so forwarding these buttons would swallow them as
+	// `DEALT_WITH`; the menu takes them instead.
 	if (b == SYNTH || b == KIT || b == MIDI || b == CV) {
 		return std::nullopt;
 	}
 
 	// **PLAY, SHIFT and the two gold-knob pushes: `NOT_DEALT_WITH`** in both handlers (the `NOT_DEALT_WITH` returns of
 	// `InstrumentClipView::handleNoteEditorButtonAction` and `handleNoteRowEditorButtonAction`,
-	// `gui/views/instrument_clip_view.cpp`), which is exactly what the guest's fed path already
+	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), which is exactly what the guest's fed path already
 	// returns -- so feeding them keeps that answer and also keeps the shell's own shift latch fed. (The gold-knob
 	// pushes never get here: `ShellHostUI::buttonAction` returns for them first.)
 	if (b == PLAY || b == SHIFT || b == MOD_ENCODER_0 || b == MOD_ENCODER_1) {
@@ -183,9 +142,9 @@ std::optional<ActionResult> forwardNoteButton(deluge::hid::Button b, bool on) {
 	// `SoundEditor::buttonAction`, `origin/main:src/deluge/gui/ui/sound_editor.cpp`). In the handlers, X_ENC and
 	// SYNC_SCALING reach `InstrumentClipView::buttonAction` through their `return buttonAction(...)` arms
 	// (`InstrumentClipView::handleNoteEditorButtonAction` and `InstrumentClipView::handleNoteRowEditorButtonAction` in
-	// `gui/views/instrument_clip_view.cpp`); AFFECT_ENTIRE toggles a kit clip's `affectEntire` in the note-row editor
-	// and is swallowed in the note editor; every other button, CROSS_SCREEN and SCALE included, is swallowed as
-	// `DEALT_WITH` (the final `return` of each handler).
+	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`); AFFECT_ENTIRE toggles a kit clip's `affectEntire`
+	// in the note-row editor and is swallowed in the note editor; every other button, CROSS_SCREEN and SCALE included,
+	// is swallowed as `DEALT_WITH` (the final `return` of each handler).
 	const NoteModeLegacyCalls& calls = noteModeLegacyCalls();
 	if (mode == NoteModeKind::NoteEditor) {
 		return calls.noteEditorButton(b, on); // `SoundEditor::buttonAction`

@@ -26,8 +26,9 @@
 /// view
 /// (`performance::kPerformanceSceneKind`), `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`) and
 /// `FirstApp + 16` the session view (`session::kSessionSceneKind`), `FirstApp + 17` the arranger
-/// (`arranger::kArrangerSceneKind`) and `FirstApp + 19` the automation view (`automation::kAutomationSceneKind`).
-/// `FirstApp + 18` (the instrument clip view) is reserved for the root scene still to port; it registers its own kind.
+/// (`arranger::kArrangerSceneKind`), `FirstApp + 18` the instrument clip view
+/// (`instrument_clip::kInstrumentClipSceneKind`) and `FirstApp + 19` the automation view
+/// (`automation::kAutomationSceneKind`).
 
 #include "ui/shell/scene.h"
 

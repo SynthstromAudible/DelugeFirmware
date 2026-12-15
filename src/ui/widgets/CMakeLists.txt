@@ -72,6 +72,7 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/selection_pulse.cpp
   grid/accidental_rows.cpp
   grid/row_blink.cpp
+  grid/row_collapse.cpp
   grid/launch_countdown.cpp
   grid/waveform.cpp
   grid/zoom_transition.cpp

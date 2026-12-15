@@ -2,7 +2,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -18,12 +18,12 @@ public:
 		switch (how) {
 		case AuditionEnd::ClipViewWhenAuditioning:
 			if (currentUIMode == UI_MODE_AUDITIONING) {
-				instrumentClipView.cancelAllAuditioning();
+				instrumentClipCancelAllAuditioning();
 			}
 			break;
 		case AuditionEnd::ClipViewForInstrumentClip:
 			if (::Clip* clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-				instrumentClipView.cancelAllAuditioning();
+				instrumentClipCancelAllAuditioning();
 			}
 			break;
 		case AuditionEnd::KeyboardWhenAuditioning:

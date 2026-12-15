@@ -21,7 +21,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -984,11 +983,8 @@ bool allowResyncingDuringClipLengthChange = true;
 void Song::changeFillMode(bool on) {
 	runtimeView.fillModeActive = on;
 
-	UI* root_ui = getRootUI();
-	if (root_ui == &instrumentClipView) {
-		// we peek fill notes when fill is held so need to re render rows
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-	}
+	// A clip view peeks fill notes while fill is held: its rows draw again.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::FillMode);
 
 	if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::SyncScalingAction)
 	     == RuntimeFeatureStateSyncScalingAction::Fill)) {
@@ -5587,7 +5583,7 @@ void Song::removeSessionClip(Clip* clip, int32_t clipIndex, bool forceClipsAbove
 	};
 	const deluge::project::TrackId track{clip->output->id().value_or(0)};
 
-	// If this is the current Clip for the ClipView...
+	// If this is the clip the clip screens show...
 	if (runtimeView.currentClip == clip) {
 		runtimeView.currentClip = nullptr;
 	}

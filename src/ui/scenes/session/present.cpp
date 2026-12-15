@@ -8,6 +8,7 @@
 #include "project/device_settings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/services/clip_composite.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/peak_retry.h"
@@ -24,7 +25,10 @@
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
+#include <algorithm>
 #include <array>
+#include <bitset>
+#include <optional>
 #include <string>
 
 namespace deluge::ui::scenes::session {
@@ -35,6 +39,15 @@ using widgets::oled::detail::int_text;
 
 RGB rgb(bind::PadColour c) {
 	return RGB{c.r, c.g, c.b};
+}
+
+/// @brief Grey each of @p pads' columns @p columns marks.
+void grey(std::array<RGB, kMainColumns>& pads, std::bitset<kMainColumns> columns) {
+	for (size_t x = 0; x < kMainColumns; ++x) {
+		if (columns.test(x)) {
+			pads[x] = gui::colours::grey;
+		}
+	}
 }
 
 widgets::grid::LaunchStyle launch_style(project::LaunchStyle style) {
@@ -124,6 +137,34 @@ views::grid::TrackSidebar SessionScene::present_rows_sidebar() const {
 	return d;
 }
 
+std::array<RGB, kMainColumns> SessionScene::clip_row_pads(const bind::SessionClipFact& c, bool& loading) const {
+	std::array<RGB, kMainColumns> out{};
+	const bind::SessionFacts* const f = facts();
+	// The clip at the song's zoom and its own scroll, its columns measured as the clip screen measures them
+	timeline::TimelineState at{};
+	at.adopt(f->navigation().clip);
+	at.x_scroll = at.clip_local_scroll(c.loop_length);
+	const bind::ClipRowFacts* const rows = bind::port_of(ports_, &bind::Ports::clip_rows);
+	if (c.audio || c.pending_overdub || rows == nullptr) {
+		const bind::RowImage image = f->row_image(c.clip);
+		loading = loading || !image.complete;
+		std::ranges::transform(image.pads, out.begin(), rgb);
+		if (c.audio && !c.pending_overdub) {
+			grey(out, at.columns_past(c.loop_length));
+		}
+		return out;
+	}
+	if (const std::optional<std::array<bind::PadColour, kMainColumns>> gradient = rows->keyboard_gradient(c.clip)) {
+		std::ranges::transform(*gradient, out.begin(), rgb);
+		return out;
+	}
+	const std::optional<bind::ClipScreenFacts> screen = rows->screen(c.clip);
+	views::grid::RowComposite composite =
+	    services::clip_composite(*rows, c.clip, bind::RowSpan::All, at, screen && screen->fill_mode);
+	composite.grey(at.undefined_columns(c.loop_length));
+	return composite.pads();
+}
+
 views::grid::SessionRows SessionScene::present_rows(bool& loading) const {
 	loading = false;
 	views::grid::SessionRows d{};
@@ -142,11 +183,7 @@ views::grid::SessionRows SessionScene::present_rows(bool& loading) const {
 		}
 		const bind::SessionClipFact& c = clips[index];
 		views::grid::SessionRow row{};
-		const bind::RowImage image = f->row_image(c.clip);
-		loading = loading || !image.complete;
-		for (size_t x = 0; x < kMainColumns; ++x) {
-			row.pads[x] = rgb(image.pads[x]);
-		}
+		row.pads = clip_row_pads(c, loading);
 		// Learn's on phase: a track whose input is learned at half pink, the one being learned at half.
 		row.input_learned_flash = flash && !c.audio && c.input_learned;
 		row.input_learning_dim = flash && !c.audio && learning(services::LearnTarget::instrument_input(c.output_id));
@@ -192,7 +229,8 @@ views::oled::SessionMain SessionScene::present_oled() const {
 			return views::oled::ClipNameScreen{
 			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.kind_detail),
 			    .name = w.track_name,
-			    .info = w.info};
+			    .info = w.info,
+			    .still = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active()};
 		}
 	}
 	w.tempo = screen.tempo;

@@ -59,10 +59,10 @@ extern Sample* g_preview_sample;
 /// card: the core's `LatestSampleLoad` ticks a load of one holder, and this decides what that tick finds.
 extern LoadAnswer loadAnswer;
 
-/// How many times `InstrumentClipView::sendAuditionNote()` has been called.
+/// How many notes the audition sounded or stopped (`shell_host::audition_voices()`'s `sound` and `silence`).
 extern int32_t auditionNoteCount;
 
-/// The `on` argument of the most recent `sendAuditionNote()` call (1 = note-on, 0 = note-off).
+/// The most recent of them: 1 sounded, 0 stopped.
 extern int32_t lastAuditionOn;
 
 /// The ranges the most recent `bridge::applyRanges()` was handed: what the slicer's zone edits ask the drum to play.

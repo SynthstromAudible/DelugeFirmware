@@ -39,6 +39,7 @@ these differences.
 | `marker` | `marker_overlay` (`MarkerOverlay`: each column's markers, their colours, the blink's suppression and flood) | the marker editor |
 | `slicer` | `slice_marks` (`SliceMarks`: the manual mode's squashed waveform, each slice's mark, and the 64 slots) | the slicer |
 | `keyboard` | `keyboard` (`KeyboardPads`: the text keyboard's layout and home row, optionally painted dark; the keyboard's state is the trailing `kb`) | the rename editor, the file browser |
+| `row_composite` | `RowComposite` (a clip's note rows laid into one pad row, later rows over earlier ones where they have a note, the undefined columns greyed, with each column's occupancy) | the session's rows, the instrument clip scene's off-screen rows |
 | `pad_image` | `pads` (`PadImage`: the 16x8 main pads as a scene kept them, painted back) | the file browser, the audio clip view's SHIFT overview |
 | `zoom_slide` | `zoom_slide` (a horizontal zoom's running step over the main pads; the slide is the trailing `z`) | the marker editor, the audio clip view |
 | `scroll_slide` | `scroll_slide` (a horizontal scroll's running step over the main pads; the slide is the trailing `s`) | the audio clip view |

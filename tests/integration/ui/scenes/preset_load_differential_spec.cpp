@@ -20,6 +20,7 @@
 #include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/preset_load_answers.h"
+#include "support/root_input.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
 
@@ -32,7 +33,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -386,7 +387,11 @@ public:
 		nullifyUIs();
 		switch (spec_.root) {
 		case Root::Clip:
-			setRootUILowLevel(&instrumentClipView);
+			deluge::ui::test::root_input::open();
+			// The frozen frames' sidebar is the one nothing had drawn: the open's own frame is not part of them.
+			for (auto& row : PadLEDs::image) {
+				std::ranges::fill(row, RGB{});
+			}
 			break;
 		case Root::Session:
 			setRootUILowLevel(&sessionView);
@@ -462,6 +467,9 @@ public:
 		// The scene closed: the guest goes, and the view beneath has its focus back.
 		if (shell_.stack().depth() == 0 && isUIOpen(&g_guest)) {
 			g_guest.close();
+			if (spec_.root == Root::Clip) {
+				deluge::ui::test::root_input::tick(); // the root takes its focus back on its tick
+			}
 		}
 		diff::Frame f;
 		const std::string_view top = top_name();

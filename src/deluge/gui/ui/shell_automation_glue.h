@@ -78,12 +78,6 @@ void forwardAutomationGoldTurn(int32_t whichModEncoder, int32_t offset);
 /// @brief A gold knob's push into the automation view's editor, then the menu re-reads its value.
 void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on);
 
-/// @brief Let go of row @p y's held audition through @p surface's view, the one that took the press: the automation
-///        view's handler for its surfaces, else the instrument clip view's. Both views call it, so neither names the
-///        other.
-/// @return The handler's answer.
-ActionResult audition_release_on(note_edit::Surface surface, uint8_t y);
-
 /// @brief `SoundEditor::selectEncoderAction`'s forward: with a note held in the automation view's editor, on the menu's
 ///        own param and not a multi-pad press, a select turn fine-tunes that step, five times as far with SHIFT.
 /// @return Whether the view took the turn; false leaves it to the menu.

@@ -28,6 +28,19 @@ namespace deluge::ui::gfx::grid {
 ///       legacy's only precedent for a pre-drawn destination pad.
 using OccupancyMask = std::span<const uint32_t>;
 
+/// @brief Draw @p square_colour at @p intensity over @p square, legacy `drawSquare`: what the pad already holds gives
+///        way in proportion to how much colour the new one adds, and @p occupancy_mask tracks how full the pad is.
+///
+/// Legacy's fifth parameter, `occupancyFromWhichColourCame`, is dropped: legacy's own use of it is dead (it leaves the
+/// intensity unchanged).
+///
+/// @param square_colour The colour drawn in.
+/// @param intensity How much of it, 0..65535 (Q16).
+/// @param square What the pad holds now.
+/// @param occupancy_mask The pad's occupancy, 0..64; updated.
+/// @return The pad's new colour.
+[[nodiscard]] RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occupancy_mask);
+
 /// @brief Blend `from` toward `to`.
 ///
 /// @param from Source frame at `t == 0`.

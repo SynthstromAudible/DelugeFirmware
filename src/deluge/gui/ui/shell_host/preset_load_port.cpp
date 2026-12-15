@@ -2,6 +2,7 @@
 /// @brief The host's `PresetLoad`: the preset load browser's loads, through `instrumentLoad` and the browse session.
 ///        See `ui/scenes/bind/ports/preset_load.h`.
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -10,7 +11,7 @@
 #include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -98,7 +99,7 @@ public:
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
 		if (deluge::gui::rootShowsAuditionPads()) {
-			instrumentClipView.recalculateColours();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 	}
@@ -143,10 +144,8 @@ public:
 
 	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
 	[[nodiscard]] bool root_shows_audition() const override { return deluge::gui::rootShowsAuditionPads(); }
-	void audition(uint8_t y, int32_t velocity) override {
-		(void)instrumentClipView.padAction(kDisplayWidth + 1, y, velocity);
-	}
-	void vertical(int32_t offset) override { (void)instrumentClipView.verticalEncoderAction(offset); }
+	void audition(uint8_t y, int32_t velocity) override { instrumentClipAuditionPad(y, velocity); }
+	void vertical(int32_t offset) override { instrumentClipVertical(offset); }
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
 		// `LoadInstrumentPresetUI::renderSidebar`: over the keyboard, the clip view's sidebar.
 		if (getRootUI() != &keyboardScreen) {
@@ -155,7 +154,7 @@ public:
 		// The clip view's render takes its own array shapes, and writes the occupancy as it draws.
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
+		(void)instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy);
 		deluge::ui::scenes::bind::ClipSidebar pads{};
 		for (size_t y = 0; y < pads.size(); ++y) {
 			for (size_t x = 0; x < pads[y].size(); ++x) {
@@ -225,7 +224,7 @@ void HostPresetLoad::committed(Error error) {
 	}
 	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
-		instrumentClipView.recalculateColours();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 	}
 	ended(LoadEnd::Committed, error);
 }

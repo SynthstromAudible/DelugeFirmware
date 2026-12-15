@@ -453,11 +453,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	if (arrangerRoot) {
 		navSys = NAVIGATION_ARRANGEMENT;
 	}
-	else if (rootUI && rootUI->toTimelineView()) {
-		navSys = ((TimelineView*)rootUI)->getNavSysId();
-	}
 	else {
-		navSys = NAVIGATION_CLIP; // Keyboard view will cause this case
+		navSys = NAVIGATION_CLIP;
 	}
 
 	// playback restart command - restart should always restart, regardless of what else you're doing. playback

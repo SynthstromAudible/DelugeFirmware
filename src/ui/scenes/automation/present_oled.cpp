@@ -6,6 +6,7 @@
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/views/oled/value_editor.h"
@@ -172,6 +173,19 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
+	// An instrument clip's scale mode, as the clip screens light it; a kit has none.
+	if (const std::optional<bind::KeyboardClip> clip =
+	        instrument && ports_ != nullptr && ports_->keyboard != nullptr ? ports_->keyboard->current() : std::nullopt;
+	    clip.has_value()) {
+		(void)frame.set(led(shell::ButtonId::Scale),
+		                clip->in_scale_mode && clip->kind != project::TrackKind::KIT ? kOn : kOff);
+	}
+	// The clip's wrap editing, as the clip screens light it
+	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap && instrument && context_.clip && ports_ != nullptr
+	    && ports_->clip_screen != nullptr) {
+		(void)frame.set(led(shell::ButtonId::CrossScreen),
+		                ports_->clip_screen->wrap_editing(*context_.clip) ? kOn : kOff);
+	}
 	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params. The note editor's
 	// shows its fold.
 	const bind::AutomationFacts* f = facts();

@@ -19,12 +19,13 @@
 /// @brief The audio clip view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
+#include "base/notify/notice_queue.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
@@ -32,9 +33,10 @@
 
 namespace {
 
-/// @brief `AudioClipView::opened` and `focusRegained`'s statements on the shared legacy state: the clip is off the
-///        automation view, the shared `View` takes its focus and puts the knobs on the clip, and the TRIPLETS LED is
-///        off, which `View::focusRegained` sets only for a `TimelineView` (an audio clip is never in triplets view).
+/// @brief `main`'s `AudioClipView::opened` and `focusRegained` statements on the shared legacy state: the clip is off
+///        the automation view, the shared `View` takes its focus and puts the knobs on the clip, and the TRIPLETS LED
+///        is off, which `main`'s `View::focusRegained` sets only for a timeline view (an audio clip is never in
+///        triplets view).
 void audioClipFocusRegained() {
 	::Clip* clip = getCurrentClip();
 	if (clip != nullptr) {
@@ -64,10 +66,7 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::A
                                                   .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
-	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {
-		timeline->initiateXScroll(scroll);
-	}
-	else if (getCurrentUI() == &audioClipView) {
+	if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
@@ -75,13 +74,15 @@ void undoClipScroll(int32_t scroll) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
+	else if (instrumentClipIs(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		instrumentClipNavigationRestored();
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }
 
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
-	if (TimelineView* timeline = getCurrentUI()->toTimelineView(); timeline != nullptr) {
-		timeline->initiateXZoom(zoomMagnitude, scroll, zoomBefore);
-	}
-	else if (getCurrentUI() == &audioClipView) {
+	if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
@@ -89,4 +90,9 @@ void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
+	else if (instrumentClipIs(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		instrumentClipNavigationRestored();
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
 }

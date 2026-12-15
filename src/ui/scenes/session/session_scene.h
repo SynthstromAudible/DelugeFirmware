@@ -183,6 +183,10 @@ public:
 	/// @brief The rows layout as the present step draws it.
 	/// @param[out] loading Set when a row on screen is not whole yet (its samples are still being read).
 	[[nodiscard]] views::grid::SessionRows present_rows(bool& loading) const;
+	/// @brief Clip @p c's single row on the rows layout: an audio clip's waveform (or a pending overdub's red) from its
+	///        picture, an instrument clip's notes composited, each greyed past its end.
+	/// @param[out] loading Set when the row is not whole yet.
+	[[nodiscard]] std::array<RGB, kMainColumns> clip_row_pads(const bind::SessionClipFact& c, bool& loading) const;
 	/// @brief The rows layout's sidebar alone.
 	[[nodiscard]] views::grid::TrackSidebar present_rows_sidebar() const;
 	/// @brief Main's screen as the present step draws it.

@@ -1,45 +1,37 @@
 /// @file
 /// @brief The instrument clip view's transition frame: its pads, its sidebar where the use takes it, and the rows just
-///        off its screen, drawn by the legacy view.
+///        off its screen, drawn from the instrument clip scene's image.
 
 #include "gui/ui/shell_host/clip_frames.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
+#include "model/clip/instrument_clip.h"
+#include "model/song/song.h"
 
 namespace deluge::gui::shell_host {
 
 ClipFrame instrument_clip_frame(project::ClipAddress /*clip*/, FrameUse use) {
-	RGB(*const image)[kDisplayWidth + kSideBarWidth] = &PadLEDs::imageStore[1];
-	uint8_t(*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
-	switch (use) {
-	case FrameUse::EXPLODE:
-		instrumentClipView.recalculateColours();
-		instrumentClipView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
-		instrumentClipView.fillOffScreenImageStores();
-		break;
-	case FrameUse::EXPAND:
-		instrumentClipView.recalculateColours();
-		instrumentClipView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
-		instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
-		instrumentClipView.fillOffScreenImageStores();
-		break;
-	case FrameUse::COLLAPSE:
-		instrumentClipView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
-		instrumentClipView.renderSidebar(0xFFFFFFFF, image, occupancy);
-		// The off-screen rows come from the view only while it is the UI the user sees.
-		if (getCurrentUI() == &instrumentClipView) {
-			instrumentClipView.fillOffScreenImageStores();
+	if (const ::InstrumentClip* const clip = getCurrentInstrumentClip(); clip != nullptr) {
+		// The off-screen rows of a going back come from the view only while it is the UI the user sees
+		const bool seen = instrumentClipIs(getCurrentUI());
+		switch (use) {
+		case FrameUse::EXPLODE:
+			instrumentClipTransitionImage(*clip, {.pads = true, .off_screen = true});
+			break;
+		case FrameUse::EXPAND:
+			instrumentClipTransitionImage(*clip, {.pads = true, .sidebar = true, .off_screen = true});
+			break;
+		case FrameUse::COLLAPSE:
+			instrumentClipTransitionImage(*clip, {.pads = true, .sidebar = true, .off_screen = seen});
+			break;
+		case FrameUse::IMPLODE:
+			copy_image_into_store();
+			instrumentClipTransitionImage(*clip, {.off_screen = seen});
+			break;
 		}
-		break;
-	case FrameUse::IMPLODE:
-		copy_image_into_store();
-		if (getCurrentUI() == &instrumentClipView) {
-			instrumentClipView.fillOffScreenImageStores();
-		}
-		break;
 	}
 	return {.destination = ClipDestination::INSTRUMENT_CLIP, .window = clip_time_window()};
 }

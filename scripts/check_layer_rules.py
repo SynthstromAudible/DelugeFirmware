@@ -278,8 +278,8 @@ LEGACY_PORT_SEAMS = (
     # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
     # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
     # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
-    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so `instrument_clip_view.cpp`
-    # and the legacy views include it without an exclusion, and this seam too is one translation unit wide.
+    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so the legacy views include it
+    # without an exclusion, and this seam too is one translation unit wide.
     "src/deluge/gui/ui/note_edit_seam.cpp",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
@@ -627,16 +627,6 @@ RULES = [
         "2026-12-01-p5-2d-kit-row-stacks-design.md",
     ),
     (
-        # The instrument clip view switches to the automation view through the root views' host (shell_host::open_*
-        # over bind::RootViews) and reads the note-edit session and the clip helpers, never the automation view's
-        # object, class or header. The row counts its `#include` lines too.
-        "clip-views-name-each-other",
-        "src/deluge/gui/views/instrument_clip_view.*",
-        "symbol-or-include",
-        AUTOMATION_VIEW_NAMES,
-        "2026-12-02-note-edit-session-design.md",
-    ),
-    (
         # The clip lists are the model's: the clips stage (model/clip/clip_reconciler) writes the runtime lists to
         # match. The writers counted here still change a runtime list themselves and record it after (a load, a take,
         # a pending overdub, the gestures that make or drop a track). Counted per file: the count may only fall, and
@@ -982,6 +972,25 @@ RULES = [
         "symbol",
         r"\barrangerView\.",
         "2026-12-02-root-arranger.md",
+    ),
+    (
+        # The shell host reports what happened and the instrument clip scene decides what the clip screen does: a host
+        # call into the clip root (its scroll, zoom, note editors' entries, the drum creator's preview) is counted per
+        # file and may only fall, to none once the scene drives the screen.
+        "host-drives-clip-root",
+        ("src/deluge/gui/ui/shell_host/**",),
+        "symbol",
+        r"\binstrumentClip[A-Z]\w*\(",
+        "2026-12-13-instrument-clip-port.md",
+    ),
+    (
+        # The automation root draws its instrument clip's tick squares, quantizes in its note editor and blinks without
+        # the instrument clip view: it names the clip's root (`instrument_clip_root.h`), never the legacy view.
+        "automation-root-no-clip-view",
+        ("src/deluge/gui/views/automation_root.cpp",),
+        "symbol-or-include",
+        INSTRUMENT_CLIP_VIEW_NAMES,
+        "2026-12-13-instrument-clip-port.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.

@@ -154,6 +154,10 @@ void RecordingClipWrites::set_clip_navigation(int32_t x_scroll, uint32_t x_zoom)
 	calls.push_back({.kind = Call::Kind::NAVIGATION, .value = x_scroll, .x_zoom = x_zoom});
 }
 
+void RecordingClipWrites::set_triplets(bool on, uint32_t level) {
+	calls.push_back({.kind = Call::Kind::TRIPLETS, .value = on ? 1 : 0, .x_zoom = level});
+}
+
 bool RecordingClipWrites::shift_clip_horizontally(project::ClipAddress clip, int32_t amount) {
 	calls.push_back({.kind = Call::Kind::SHIFT, .clip = clip, .value = amount});
 	return accept;

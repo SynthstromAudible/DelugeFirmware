@@ -85,6 +85,14 @@ int32_t kerning_px(uint8_t previous_char, uint8_t current_char, int32_t text_hei
 /// @param text_height Font height to measure at.
 /// @return Width in pixels.
 int32_t string_width_px(std::string_view str, int32_t text_height);
+
+/// @brief Width in pixels a side scroller scrolls a string over: each character's width plus its
+///        spacing, the last character's included, with no kerning. Main's side scroller measures
+///        so, which makes a scrolled label travel a few pixels past its drawn width.
+/// @param str String to measure.
+/// @param text_height Font height to measure at.
+/// @return Width in pixels.
+int32_t scroll_width_px(std::string_view str, int32_t text_height);
 /// @}
 
 } // namespace deluge::ui::gfx::oled

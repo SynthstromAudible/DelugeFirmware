@@ -354,10 +354,26 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	if (root == nullptr || !root->is_root()) {
 		return false;
 	}
+	return route_to(*root, event, now_ms);
+}
+
+bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
 	screensaver_.note_activity(now_ms);
-	const Result r = root->handle(event, make_context(now_ms));
+	// The root reads what is held as the hardware has it, though the UI over it saw these first
+	if (event.kind == UiEvent::Kind::Button) {
+		lowering_.note_routed_button(event.button, event.on, now_ms);
+	}
+	else if (event.kind == UiEvent::Kind::Pad) {
+		lowering_.note_live_pad(event.x, event.y, event.velocity);
+	}
+	const UiContext ctx = make_context(now_ms);
+	const Result r = scene.handle(event, ctx);
 	router_.apply(r);
-	return r.handled;
+	if (r.handled) {
+		return true;
+	}
+	// A root view's own button handler ends in `View::buttonAction`'s arms, which a handed-down button reaches too.
+	return event.kind == UiEvent::Kind::Button && router_.offer_view_arms(event, ctx);
 }
 
 bool Shell::live_pad_open(uint8_t x, uint8_t y, bool on) {

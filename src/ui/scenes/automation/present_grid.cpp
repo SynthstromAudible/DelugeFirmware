@@ -31,9 +31,6 @@ using bind::ParamSource;
 ///        whose second and fourth bits are clear.
 constexpr uint8_t kParamBlinkFrequency = 10;
 
-/// @brief How long the note editor's selected row stays on or off as it blinks (legacy's `NOTE_ROW_BLINK` timer).
-constexpr uint32_t kRowBlinkMs = 180;
-
 /// @brief A track row's status pad: green while it plays, the muted colour while muted, blue soloing (the others dulled
 ///        then); armed in the arming view, bright red when it would begin recording into the arrangement, else dull.
 constexpr widgets::grid::StatusColours kTrackStatusColours = [] {
@@ -184,7 +181,7 @@ views::grid::ClipSidebar AutomationScene::present_clip_sidebar() const {
 	}
 	// An audio clip has no rows: both columns stay black.
 	const std::optional<bind::ClipSidebarFact> fact = clips->clip_sidebar(*context_.clip);
-	return fact ? services::clip_sidebar_of(*fact, *s, in_note_editor(), row_blink_ && row_blink_->on,
+	return fact ? services::clip_sidebar_of(*fact, *s, in_note_editor(), row_blink_.on(),
 	                                        learn_ != nullptr && learn_->flash_on())
 	            : views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
 }
@@ -216,17 +213,17 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 
 void AutomationScene::blink_selected_row(widgets::grid::GridFrame& frame) {
 	if (!in_note_editor()) {
-		row_blink_.reset();
+		row_blink_.stop();
 		return;
 	}
 	const uint32_t now = frame.now_ms();
-	if (!row_blink_) {
-		row_blink_ = RowBlink{.since_ms = now, .on = true};
+	if (!row_blink_.blinking()) {
+		row_blink_.start(now);
 	}
-	else if (now - row_blink_->since_ms >= kRowBlinkMs) {
-		row_blink_ = RowBlink{.since_ms = now, .on = !row_blink_->on};
+	else {
+		(void)row_blink_.tick(now);
 	}
-	frame.grid_gate().request_repaint_after(kRowBlinkMs - (now - row_blink_->since_ms), now);
+	frame.grid_gate().request_repaint_after(row_blink_.next(now).value_or(services::kRowBlinkMs), now);
 }
 
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {

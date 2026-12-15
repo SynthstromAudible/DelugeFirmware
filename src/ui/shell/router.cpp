@@ -19,7 +19,7 @@ namespace {
 /// reached only past the `getCurrentUI()->buttonAction` call), and the line it runs there is
 /// `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
 /// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `gui/ui/ui.cpp`'s calls
-/// `root_knobs::push`), and which five UIs override (`gui/views/instrument_clip_view.h`,
+/// `root_knobs::push`), and which five UIs override (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
 /// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
 /// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
 /// `origin/main:src/deluge/gui/views/automation_view.h`). Scene first, then here.
@@ -98,6 +98,12 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 
 	dropped_++;
 	return false;
+}
+
+bool Router::offer_view_arms(const UiEvent& event, const UiContext& ctx) {
+	Result r = services_.global_controls->handed_down_button(event, ctx);
+	apply(r);
+	return r.handled;
 }
 
 bool Router::route(const UiEvent& event, const UiContext& ctx) {

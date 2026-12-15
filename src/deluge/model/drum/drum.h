@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "model/instrument/audition_holds.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "project/topology/ids.h"
@@ -54,7 +55,8 @@ struct DocDrum;
 class Drum : public virtual Voiced {
 public:
 	Drum(DrumType newType);
-	~Drum() override = default;
+	/// @brief Ends any audition hold of this drum, so no hold outlives it.
+	~Drum() override { deluge::model::live_note::audition_forget(*this); }
 
 	Kit* kit;
 

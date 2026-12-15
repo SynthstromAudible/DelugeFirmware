@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
@@ -18,10 +19,12 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
@@ -130,6 +133,7 @@ struct Ports {
 	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
 	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
 	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
+	DrumCreator* drum_creator{nullptr};               ///< a kit clip's drum creator
 	NoteClipboard* note_clipboard{nullptr};           ///< copy and paste of a clip's notes and knob automation
 	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
 	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
@@ -145,6 +149,7 @@ struct Ports {
 	const VelocityFacts* velocity_facts{nullptr};           ///< what the velocity editor reads of a row's squares
 	VelocityEdits* velocity_edits{nullptr};                 ///< the velocity editor's sets, scales and ramps
 	NoteHolds* note_holds{nullptr};                         ///< the model and the sound around held pads
+	AuditionVoices* audition_voices{nullptr}; ///< the sound, the recording and the screen around audition pads
 	/// @brief The shell's one arrangement follow. Not a port: the play-cursor follow the arranger and the automation
 	///        view's arranger context share, which the host owns and hands every scene with the ports.
 	services::Follow* follow{nullptr};
@@ -152,6 +157,7 @@ struct Ports {
 	///        automation view's arranger context share, which the host owns and hands every scene with the ports.
 	services::RecordArming* record_arming{nullptr};
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
+	const ClipRowFacts* clip_rows{nullptr};       ///< what an instrument clip's rows show on the main pads
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

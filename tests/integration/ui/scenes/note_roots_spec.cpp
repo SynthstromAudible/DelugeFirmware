@@ -327,7 +327,7 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 
 	it("on a kit with affectEntire true, leaves affectEntire false in both the clip and the "
 	   "installed context", _ {
-		// `InstrumentClipView::handleNoteEditorEditPadAction` (`instrument_clip_view.cpp`): a note is selected on a kit
+		// `InstrumentClipView::handleNoteEditorEditPadAction` (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`): a note is selected on a kit
 		// row (so `context_for` resolves through the drum arm, not the kit-global-fx one -- `kitGlobalFx` here is
 		// false, exactly as the kit-row shortcut path's own call is), while the clip's OWN `affectEntire` is
 		// independently true. Both facts at once is the case `menu/context.h`'s own note on `affect_entire` names.
@@ -404,7 +404,7 @@ describe note_roots_undo_log("openMenu's NoteMode must not wipe the undo log", $
 	// `SoundEditor::setup`'s undo-log wipe (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) is inside its
 	// `item == nullptr` arm only. `enterNoteEditor`/`enterNoteRowEditor` never take that arm -- each calls
 	// `soundEditor.setup(clip, &noteEditorRootMenu)` / `soundEditor.setup(clip, &noteRowEditorRootMenu)`
-	// (`instrument_clip_view.cpp`), an explicit item -- so legacy never wipes on a
+	// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), an explicit item -- so legacy never wipes on a
 	// note-editor/note-row-editor open. `openMenu`'s own wipe (`gui/ui/menu_entry.cpp`)
 	// is conditioned on `noteMode == NoteMode::None` as well as `node == MenuNode::ContextRoot
 	// && clip != nullptr`: the first two hold for every `NoteMode` call too (neither note root has

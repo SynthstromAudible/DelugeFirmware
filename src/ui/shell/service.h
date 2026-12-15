@@ -27,6 +27,11 @@ public:
 	/// @param ctx   The world around it.
 	/// @return Whether the event was handled, and what should happen next.
 	virtual Result handle(const UiEvent& event, const UiContext& ctx) { return {}; }
+	/// @brief A button a UI over the root handed down to it, which the root scene declined (`Shell::route_to_root`).
+	/// @param event The button.
+	/// @param ctx   The world around it.
+	/// @return Whether the service took it.
+	virtual Result handed_down_button(const UiEvent& /*event*/, const UiContext& /*ctx*/) { return {}; }
 	/// @brief Declare this service's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, composed alongside every scene's.
 	virtual void leds(widgets::core::LedFrame& frame) {}

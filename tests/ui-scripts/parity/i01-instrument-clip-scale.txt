@@ -1,0 +1,48 @@
+# Scale mode in the instrument clip view, on the ce01 notes clip (a scale-mode synth clip): SCALE out of scale mode
+# with notes on screen (the rows' expand) and back in (the collapse), each undone with BACK and redone with SHIFT +
+# BACK; a new root by an audition pad held + SCALE and its undo; SCALE out and in on a scrolled clip. SCALE is pressed
+# for 20 ms (a longer press is a hold). (SCALE refused on a kit is in the kit script.) Every snapshot has a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1100  pad 2 1 down
+1220  pad 2 1 up
+1350  pad 5 3 down
+1470  pad 5 3 up
+1600  pad 9 5 down
+1720  pad 9 5 up
+1850  pad 12 3 down
+1970  pad 12 3 up
+2100  pad 8 6 down
+2220  pad 8 6 up
+2350  pad 9 6 down
+2470  pad 9 6 up
+2600  snapshot notes
+3600  button Scale down
+3620  button Scale up
+3850  snapshot chromatic
+4850  button Back down
+4970  button Back up
+5100  snapshot chromatic_undone
+6100  button Shift down
+6350  button Back down
+6470  button Back up
+6600  button Shift up
+6850  snapshot chromatic_redone
+7850  button Scale down
+7870  button Scale up
+8100  snapshot scale_again
+9100  pad 17 2 down
+9350  button Scale down
+9370  button Scale up
+9600  pad 17 2 up
+9850  snapshot new_root
+10850 button Back down
+10970 button Back up
+11100 snapshot new_root_undone
+12100 encoder Vertical +3
+12350 button Scale down
+12370 button Scale up
+12600 snapshot chromatic_scrolled
+13600 button Scale down
+13620 button Scale up
+13850 snapshot scale_scrolled

@@ -38,7 +38,10 @@ public:
 
 	virtual int32_t getNumChannels() = 0;
 
-	virtual int8_t modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder);
+	/// @brief A gold knob turned over the drum's held audition in the clip view: the lower knob steps its channel.
+	/// @return Whether a value the drum's name shows moved, for the view to show the name.
+	[[nodiscard]] virtual bool modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset,
+	                                            uint8_t whichModEncoder);
 
 	uint8_t lastVelocity{};
 
@@ -65,6 +68,9 @@ public:
 	void writeArpeggiatorToFile(Serializer& writer);
 
 protected:
-	void modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset, uint8_t* value,
+	/// @brief A gold knob's turn by @p offset, gathered in @p encoderOffset: at four detents either way it steps
+	///        @p value by one (wrapping in @p numValues), retriggering the drum's sounding note on the new value.
+	/// @return Whether @p value stepped.
+	bool modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset, uint8_t* value,
 	               int32_t numValues);
 };

@@ -280,7 +280,11 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 				const std::string section = int_text(record->section + 1);
 				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
 			}
-			return views::oled::ClipNameScreen{.type_text = type_text_, .name = name_text_, .info = info_text_};
+			return views::oled::ClipNameScreen{.type_text = type_text_,
+			                                   .name = name_text_,
+			                                   .info = info_text_,
+			                                   .still = ports_ != nullptr && ports_->transport != nullptr
+			                                            && ports_->transport->clocks_active()};
 		}
 	}
 	const bind::SessionFacts* const f = session();

@@ -24,13 +24,17 @@
 /// in the clip. Code that still needs a note-row stack for an engine call asks here, uses the stack at once and keeps
 /// only the address. The stack return is transitional: it goes with the engine methods that take one.
 
+#include "base/function_ref.h"
 #include "project/note_address.h"
 
 #include <cstdint>
 #include <optional>
 
+class Drum;
 class InstrumentClip;
 class Kit;
+class NonAudioDrum;
+class Note;
 class NoteRow;
 class Song;
 class ModelStackWithNoteRow;
@@ -112,5 +116,48 @@ namespace deluge::bridge {
 /// @return The stack; nullptr when @p kit holds no such lane.
 [[nodiscard]] ::ModelStackWithThreeMainThings* drum_stack_on(::ModelStackWithTimelineCounter& stack, ::Kit& kit,
                                                              ::InstrumentClip* clip, project::KitRowId lane);
+
+/// @brief A gold knob's turn on @p kit's selected MIDI or gate drum, on the clip the kit plays (the drum's channel or
+///        note, or the knob's other value).
+/// @param song The song.
+/// @param kit The kit.
+/// @param drum The drum, one of @p kit's.
+/// @param which The knob, 0 or 1.
+/// @param offset The turn, in detents.
+/// @return Whether the drum took the turn, so its name shows.
+[[nodiscard]] bool turn_drum_knob(::Song& song, ::Kit& kit, ::NonAudioDrum& drum, int32_t which, int32_t offset);
+
+/// @brief Whether @p row's notes draw their tails in @p clip: always for a MIDI or CV track, else as the row's sound (a
+///        kit row's drum, a synth's sound) sustains.
+/// @param song The song.
+/// @param clip The clip.
+/// @param row The row, which may be null: then a synth's own sound decides, and a kit draws tails.
+[[nodiscard]] bool row_draws_tails(::Song& song, ::InstrumentClip& clip, ::NoteRow* row);
+
+/// @brief The play position @p address's row is at, in ticks, while it plays at a position of its own (its own loop
+///        length or direction).
+/// @return The position; nullopt for no such row, or a row the clip's position stands for.
+[[nodiscard]] std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddress address);
+
+/// @brief Ticks from @p note on @p row to the next note the knobs' region stops at: on a kit's row with affect-entire
+///        off, the row's next note; otherwise the next note of any row of @p clip.
+[[nodiscard]] int32_t distance_to_next_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Note& note);
+
+/// @brief @p clip's notes moved while it plays: its next event and its automation read again.
+void reread_after_note_move(::Song& song, ::InstrumentClip& clip);
+
+/// @brief @p row of @p clip, a kit clip, plays @p drum (`NoteRow::setDrum`).
+void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* drum);
+
+/// @brief @p row of @p clip stops the note it sounds now.
+void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
+
+/// @brief @p use run on a stack for @p clip in @p song, for a legacy body that takes one.
+void with_clip_stack(::Song& song, ::InstrumentClip& clip,
+                     base::function_ref<void(::ModelStackWithTimelineCounter*)> use);
+
+/// @brief @p use run on a stack for @p row of @p clip in @p song; not run for a row the clip does not hold.
+void with_row_stack(::Song& song, ::InstrumentClip& clip, ::NoteRow& row,
+                    base::function_ref<void(::ModelStackWithNoteRow*)> use);
 
 } // namespace deluge::bridge

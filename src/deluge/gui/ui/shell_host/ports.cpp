@@ -13,6 +13,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
@@ -77,6 +78,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_row_edits = &gui::shell_host::note_row_edits(),
 	    .note_writes = &gui::shell_host::note_writes(),
 	    .clip_commands = &gui::shell_host::clip_commands(),
+	    .drum_creator = &gui::shell_host::drum_creator(),
 	    .note_clipboard = &gui::shell_host::note_clipboard(),
 	    .arrangement = &gui::shell_host::arrangement_rows(),
 	    .arrangement_scroll = &gui::shell_host::arrangement_scroll(),
@@ -90,9 +92,11 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .velocity_facts = &gui::shell_host::velocity_facts(),
 	    .velocity_edits = &gui::shell_host::velocity_edits(),
 	    .note_holds = &gui::shell_host::note_holds(),
+	    .audition_voices = &gui::shell_host::audition_voices(),
 	    .follow = &gui::shared_arrangement_follow(),
 	    .record_arming = &gui::shell_host::shared_record_arming(),
 	    .automation_leaves = &gui::shell_host::automation_leaves(),
+	    .clip_rows = &gui::shell_host::clip_row_facts(),
 	};
 	return ports;
 }
@@ -116,6 +120,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::session::session_scene().set_ports(&ports);
 	deluge::ui::scenes::arranger::arranger_scene().set_ports(&ports);
 	deluge::ui::scenes::automation::automation_scene().set_ports(&ports);
+	deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

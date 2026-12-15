@@ -372,10 +372,16 @@ public:
 	bool route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms);
 	/// @brief Hand @p event to the stack's root scene alone, applying its result: the input a host above the root
 	///        passed down because none of its own scenes takes it (a pad outside the menu's regions). Like
-	///        `route_midi`, it does not enter the lowering or open its tick window.
+	///        `route_midi`, it queues nothing in the lowering and opens no tick window; a button or pad is recorded
+	///        held or let go there, so the root's context reads it as the hardware has it.
 	/// @param event The event. @param now_ms The wall clock, for the `UiContext` and the screensaver.
 	/// @return True if the root scene reported `handled`; false with no root scene stacked.
 	bool route_to_root(const UiEvent& event, uint32_t now_ms);
+	/// @brief `route_to_root` for @p scene, a root scene that need not be the stack's: the input a host hands to a root
+	///        view by name while another view is the root (`main`'s UIs drive the clip view whichever view is root).
+	/// @param scene The scene. @param event The event. @param now_ms The wall clock.
+	/// @return True if @p scene reported `handled`.
+	bool route_to(Scene& scene, const UiEvent& event, uint32_t now_ms);
 	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
 	///
 	/// A press may when the root takes the input (no scene over it), claims the pad (`Scene::claims_live_pad`), and
@@ -397,6 +403,10 @@ public:
 	/// @param now_ms The wall clock.
 	/// @return True when the release went to the root; false, doing nothing, when the press did not go live.
 	bool release_live_pad(uint8_t x, uint8_t y, uint32_t now_ms);
+	/// @brief The presses that went live to the root stay held there, and their releases go to whatever takes the input
+	///        then: a screen opened over the root that reads the root's held presses itself (the note-row editor, whose
+	///        audition pads select its row) takes their releases as `main`'s current UI does.
+	void forget_live_pads() { live_pads_ = widgets::core::PadMask{}; }
 	/// @}
 
 	/// @brief Take or release the host's hold on the SD-routine lock, deferring board input while it is held.

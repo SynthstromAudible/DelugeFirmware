@@ -1,12 +1,17 @@
 #include "gui/ui/notify_drain.h"
+
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/row_colours.h"
+#include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -24,11 +29,35 @@ static PopupType popup_type_of(const deluge::base::notify::Notice& n) {
 	return n.popup_type ? static_cast<PopupType>(n.popup_type) : PopupType::GENERAL;
 }
 
+void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
+	using namespace deluge::base::notify;
+	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before
+	// the redraws read them.
+	if (d.has(Dirty::SelectedDrum)) {
+		deluge::gui::shell_host::apply_midi_drum_selections();
+	}
+	// A clip's row colours changed (an undo, a scale change, new rows, a row's colour): where a root draws an
+	// instrument clip's rows, the device hook that follows them fires once.
+	if (d.has(Dirty::RowColours)) {
+		const RootUI* drawing = getRootUI();
+		const Clip* clip = getCurrentClip();
+		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
+		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
+			deluge::gui::ui::row_colours_changed();
+		}
+	}
+	// The clip view peeks fill notes while fill is held.
+	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+	}
+}
+
 void drain_notifications() {
 	using namespace deluge::base::notify;
 	// A clear the song menu asked for, outside any tick, before anything below reads the song it replaces.
 	deluge::gui::shell_host::runPendingSongActions();
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
+	apply_drained_facts(d);
 	// The shell keeps its own copy of every fact; a guest asleep when one arrives is woken for it.
 	shellHostUI.wakeForPendingFacts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it.

@@ -23,28 +23,6 @@ bool occupied(OccupancyMask mask, const PadGrid& g, uint8_t x, uint8_t y) {
 	return is_lit(g.at(x, y));
 }
 
-/// Port of legacy `drawSquare`, which every animation that accumulates several source pads into
-/// one destination pad goes through.
-///
-/// Legacy's fifth parameter, `occupancyFromWhichColourCame`, is dropped: legacy's own use of it is
-/// dead (it unconditionally leaves the intensity unchanged), so it has no effect on the result.
-/// The occupancy the callers *do* need is the running destination mask, which stays.
-RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occupancy_mask) {
-	int32_t modified_intensity = intensity;
-	int32_t colour_remaining_amount = 65536;
-	int32_t max_old_occupancy = (65536 - modified_intensity) >> 10;
-	if (*occupancy_mask > max_old_occupancy) {
-		colour_remaining_amount = (max_old_occupancy << 16) / *occupancy_mask;
-	}
-	int32_t new_occupancy_mask_value =
-	    static_cast<int32_t>(detail::rshift_round(
-	        static_cast<uint32_t>(*occupancy_mask) * static_cast<uint32_t>(colour_remaining_amount), 16))
-	    + static_cast<int32_t>(detail::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
-	*occupancy_mask = static_cast<uint8_t>(std::min<int32_t>(64, new_occupancy_mask_value));
-	return RGB::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
-	                   static_cast<uint32_t>(modified_intensity));
-}
-
 /// Port of the SDK's `get_source_color`, restricted to the main columns of a `PadGrid` pair.
 RGB smear_sample_col(const PadGrid& from, const PadGrid& incoming, int32_t x, uint8_t y, int32_t main) {
 	if (x >= 0 && x < main) {
@@ -69,6 +47,22 @@ RGB smear_sample_row(const PadGrid& from, const PadGrid& incoming, uint8_t x, in
 }
 
 } // namespace
+
+RGB draw_square(RGB square_colour, int32_t intensity, RGB square, uint8_t* occupancy_mask) {
+	int32_t modified_intensity = intensity;
+	int32_t colour_remaining_amount = 65536;
+	int32_t max_old_occupancy = (65536 - modified_intensity) >> 10;
+	if (*occupancy_mask != 0 && *occupancy_mask > max_old_occupancy) {
+		colour_remaining_amount = (max_old_occupancy << 16) / *occupancy_mask;
+	}
+	int32_t new_occupancy_mask_value =
+	    static_cast<int32_t>(detail::rshift_round(
+	        static_cast<uint32_t>(*occupancy_mask) * static_cast<uint32_t>(colour_remaining_amount), 16))
+	    + static_cast<int32_t>(detail::rshift_round(static_cast<uint32_t>(modified_intensity), 10));
+	*occupancy_mask = static_cast<uint8_t>(std::min<int32_t>(64, new_occupancy_mask_value));
+	return RGB::blend2(square, square_colour, static_cast<uint32_t>(colour_remaining_amount),
+	                   static_cast<uint32_t>(modified_intensity));
+}
 
 void fade(const PadGrid& from, const PadGrid& to, uint16_t t, PadGrid& out) {
 	const auto d = from.dims();

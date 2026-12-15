@@ -6,6 +6,7 @@
 
 #include "support/automation_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/root_input.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -412,16 +413,58 @@ describe velocity_edits("velocity editor ports", ${
 		expect(highest_on(ne::kKitRows[0])[14]).to_equal(60);
 	});
 
+	it("forgets the square a press read once its slot is let go", _ {
+		OnView rig{K::SYNTH};
+		namespace note_edit = deluge::gui::ui::note_edit;
+		const uint8_t y = ne::kNoteRows[0];
+		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const std::optional<uint8_t> slot = note_edit::press({.x = 3, .y = y});
+		expect(slot.has_value()).to_equal(true);
+		deluge::gui::shell_host::read_press_squares(*clip->getNoteRowOnScreen(y, currentSong), clip->loopLength(), y);
+		expect(deluge::gui::shell_host::press_square(*slot).has_note).to_equal(true);
+		(void)note_edit::release(*slot);
+		deluge::gui::shell_host::note_holds().release(y, true);
+		expect(deluge::gui::shell_host::press_square(*slot)).to_equal(deluge::gui::shell_host::PressSquare{});
+	});
+
 	// A pad strikes at 255, the instrument's default; the audition sounds that default, not a fixed velocity.
 	it("auditions a row at the instrument's default velocity for a default strike", _ {
 		OnView rig{K::SYNTH};
 		auto* instrument = static_cast<Instrument*>(currentSong->getCurrentClip()->output);
 		instrument->setDefaultVelocity(100);
 		const uint8_t y = ne::kNoteRows[0];
-		bind::NoteHolds& holds = deluge::gui::shell_host::note_holds();
-		(void)holds.audition({.clip = current_clip(), .y = y, .on = true});
+		deluge::ui::scenes::services::Auditions auditions = deluge::gui::shell_host::auditions();
+		(void)auditions.press({.clip = current_clip(), .y = y, .on = true});
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(y)).to_equal(std::optional<uint8_t>{100});
-		(void)holds.audition({.clip = current_clip(), .y = y});
+		(void)auditions.press({.clip = current_clip(), .y = y});
+	});
+
+	// The song recording: a row's audition is recorded into the clip, its note-on at the strike, its note-off ending it.
+	it("records an audition into the clip while the song records, synth and kit", _ {
+		for (const K kind : {K::SYNTH, K::KIT}) {
+			OnView rig{kind};
+			InstrumentClip* clip = getCurrentInstrumentClip();
+			clip->armedForRecording = true;
+			const uint8_t y = kind == K::KIT ? ne::kKitRows[0] : ne::kNoteRows[0];
+			const NoteRow* before = clip->getNoteRowOnScreen(y, currentSong);
+			const auto had = before != nullptr ? std::ssize(before->notes) : 0;
+			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+			playbackHandler.recording = RecordingMode::NORMAL;
+			const bool recording = playbackHandler.shouldRecordNotesNow();
+			deluge::ui::test::root_input::open();
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 90);
+			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 0);
+			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.playbackState = 0;
+			expect(recording).to_be_true("the song records notes");
+			const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
+			expect(row).not_().to_be_null("the row is there");
+			if (row != nullptr) {
+				expect(std::ssize(row->notes)).to_equal(had + 1);
+				const bool struck = std::ranges::any_of(row->notes, [](const Note& n) { return n.velocity == 90; });
+				expect(struck).to_be_true("a note at the strike");
+			}
+		}
 	});
 });
 // clang-format on

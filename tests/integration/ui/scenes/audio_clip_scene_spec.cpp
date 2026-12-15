@@ -46,6 +46,7 @@
 #include "support/audio_clip_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
@@ -107,10 +108,11 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(audio_clip_scene().kind()).to_equal(kAudioClipSceneKind);
 	});
 
-	it("is one of the registry's six root scenes, with the performance, keyboard, session, arranger and automation views",
+	it("is one of the registry's seven root scenes, with the performance, keyboard, session, arranger, instrument clip "
+	   "and automation views",
 	   _ {
 		// `AudioClipView` -> ... -> `TimelineView : public RootUI`, and `PerformanceView`, `KeyboardScreen`,
-		// the session's, the arranger's and the automation view's are roots too; every other
+		// the session's, the arranger's, the instrument clip view's and the automation view's are roots too; every other
 		// registered scene is a plain `UI` in legacy -- asserted over the whole table so a later scene claiming it
 		// wrongly shows up here.
 		const deluge::ui::shell::SceneRegistry reg = scene_registry();
@@ -123,12 +125,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 				                   || s->kind() == deluge::ui::scenes::keyboard::kKeyboardSceneKind
 				                   || s->kind() == deluge::ui::scenes::session::kSessionSceneKind
 				                   || s->kind() == deluge::ui::scenes::arranger::kArrangerSceneKind
+				                   || s->kind() == deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind
 				                   || s->kind() == deluge::ui::scenes::automation::kAutomationSceneKind;
 				expect(std::to_string(static_cast<int>(s->kind())) + (known ? " known" : " unknown"))
 				    .to_equal(std::to_string(static_cast<int>(s->kind())) + " known");
 			}
 		}
-		expect(roots).to_equal(6);
+		expect(roots).to_equal(7);
 	});
 
 	it("is the grid base, occludes what is beneath, dims nothing and takes input", _ {
@@ -743,7 +746,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		currentUIMode = UI_MODE_NONE;
 
 		// Press: both sides reach `TimelineView::buttonAction`'s X_ENC arm
-		// (`gui/views/timeline_view.cpp`) and enter the mode.
+		// (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and enter the mode.
 		(void)in.press(ButtonId::XEnc, true);
 		expect(int64_t{r.scene().ui_mode()}).to_equal(number_answer("x_enc_mode", "pressed"));
 		expect(r.scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeHoldingHorizontalEncoder);
@@ -901,7 +904,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// Legacy clears
 		// `xScrollBeforeFollowingAutoExtendingLinearRecording` as the FIRST statement of
 		// `ClipNavigationTimelineView::horizontalEncoderAction`
-		// (`clip_navigation_timeline_view.cpp`), above `TimelineView`'s gates -- so a turn
+		// (`origin/main:src/deluge/gui/views/clip_navigation_timeline_view.cpp`), above `TimelineView`'s gates -- so a turn
 		// those gates refuse still forgets it. With `UI_MODE_HOLDING_SONG_BUTTON` set, neither
 		// `TimelineView::horizontalEncoderAction`'s arm that wants the
 		// horizontal-encoder flag nor its arm that wants no mode at all matches, so nothing moves.
@@ -935,7 +938,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// The other half of the placement, and the reason the clear is not the first statement of
 		// `AudioClipView::horizontalEncoderAction`: legacy's clear lives in `ClipNavigationTimelineView`,
 		// reached only through `ClipView`'s THIRD arm (`ClipView::horizontalEncoderAction` in
-		// `gui/views/clip_view.cpp`). A shift length edit takes the FIRST (`clip_view.cpp`) and never reaches
+		// `origin/main:src/deluge/gui/views/clip_view.cpp`). A shift length edit takes the FIRST (`origin/main:src/deluge/gui/views/clip_view.cpp`) and never reaches
 		// it.
 		Rig r;
 		Input in;
@@ -1385,7 +1388,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		Input in;
 
-		// --- scroll: no mode, no shift (`TimelineView::horizontalEncoderAction` in `timeline_view.cpp`) ---
+		// --- scroll: no mode, no shift (`TimelineView::horizontalEncoderAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
 		// A 4096-tick clip, so one screen right (48 * 16 = 768 ticks) is genuinely inside
 		// `getMaxLength()` and the turn is ALLOWED. At the sentinel's own 768 it would be
 		// refused, which is the other example's subject rather than this one's.
@@ -1398,7 +1401,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(r.scene().timeline().x_scroll).to_equal(48 * kDisplayWidth); // one screen
 
 		// --- zoom: the horizontal encoder's button held (`TimelineView::horizontalEncoderAction` in
-		// `timeline_view.cpp`) ---
+		// `origin/main:src/deluge/gui/views/timeline_view.cpp`) ---
 		const int64_t legacy_zoom = number_answer("plain_turn", "zoom");
 		expect(legacy_zoom).to_equal(int64_t{96}); // zoomed OUT one step
 

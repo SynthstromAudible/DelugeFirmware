@@ -18,8 +18,8 @@
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/pad_shortcut_blink.h"
+#include "gui/ui/shell_host/scale_commands.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -83,7 +83,7 @@ void UITimerManager::routine() {
 					// The keyboard never arms this timer (its root-note flash was never wired).
 					if (getCurrentUI() != &keyboardScreen
 					    && getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-						instrumentClipView.flashDefaultRootNote();
+						deluge::gui::shell_host::scale_commands::toggle_root_flash();
 					}
 					break;
 
@@ -124,14 +124,6 @@ void UITimerManager::routine() {
 
 				case TimerName::SELECTED_CLIP_PULSE:
 					break; // the session's selected clip pulses from its scene's own timer
-
-				case TimerName::NOTE_ROW_BLINK:
-					instrumentClipView.blinkSelectedNoteRow();
-					break;
-
-				case TimerName::SELECTED_NOTE_PULSE:
-					instrumentClipView.pulseSelectedNote();
-					break;
 
 				case TimerName::MATRIX_DRIVER:
 					PadLEDs::timerRoutine();

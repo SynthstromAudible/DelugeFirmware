@@ -6,11 +6,11 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
 
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/create_drum.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -80,7 +80,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 
-	it("a drum made in the clip view finds its backed-up params under its own id", _ {
+	it("a drum made for a kit row finds its backed-up params under its own id", _ {
 		display = &deluge::ui::scenes::spec::quiet_display();
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		Song* const saved = currentSong;
@@ -88,11 +88,10 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 		NoteRow* row = f.clip->noteRows.insertNoteRowAtIndex(0);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
-			alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithNoteRow* stack =
-			    setupModelStackWithSong(memory, f.song)->addTimelineCounter(f.clip)->addNoteRow(0, row);
 			f.song->setCurrentClip(f.clip);
-			SoundDrum* drum = instrumentClipView.createDrumForRow(stack, false);
+			SoundDrum* drum = deluge::model::create_drum(*f.song, *f.clip, *row, false) == Error::NONE
+			                      ? static_cast<SoundDrum*>(row->drum)
+			                      : nullptr;
 			expect(drum).not_().to_be_null();
 			if (drum != nullptr) {
 				expect(row->drum).to_equal(drum);

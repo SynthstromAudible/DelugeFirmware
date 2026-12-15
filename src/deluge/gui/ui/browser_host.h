@@ -215,8 +215,9 @@ void publishMenuTarget();
 ///        or a slice started from the menu acts on.
 deluge::gui::SoundTarget menuTarget();
 
-/// @brief Tell the browser scene whether its next open is the drum creator's: `InstrumentClipView::enterDrumCreator`
-///        opens the browser with no `SoundEditor::beginScreen` after it, so only the browser's own BROWSE blink runs.
+/// @brief Tell the browser scene whether its next open is the drum creator's: the drum creator
+///        (`shell_host::enter_drum_creator`) opens the browser with no `SoundEditor::beginScreen` after it, so only the
+///        browser's own BROWSE blink runs.
 /// @param fromCreator True for the drum creator's open; false to forget it.
 void setShellBrowserFromDrumCreator(bool fromCreator);
 

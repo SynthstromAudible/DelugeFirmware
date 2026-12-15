@@ -10,7 +10,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
@@ -70,7 +70,7 @@ void activate(spec::SongFixture& f) {
 
 /// @brief Open @p node with @p ctx on the global guest over the instrument clip view, and let it draw.
 bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
-	setRootUILowLevel(&instrumentClipView);
+	setRootUILowLevel(&instrumentClipRootView());
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
 	shellHostUI.setInitialScene(

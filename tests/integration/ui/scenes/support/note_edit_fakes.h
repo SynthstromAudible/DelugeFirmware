@@ -13,13 +13,17 @@
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
 #include <array>
@@ -169,7 +173,7 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	std::vector<std::string> calls;
 	std::map<project::PitchRow, project::NoteRowAddress> made_rows;
 
-	void change_length(project::RowAddress row, int32_t offset) override {
+	void change_length(project::RowAddress row, int32_t offset, uint32_t /*now_ms*/) override {
 		calls.push_back(std::format("change_length {} {:+}", describe(row), offset));
 	}
 	void rotate(project::RowAddress row, int32_t offset) override {
@@ -195,12 +199,88 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	}
 };
 
+/// @brief A recording `bind::NoteHolds`: every call is a line in `calls`.
+struct RecordingNoteHolds final : bind::NoteHolds {
+	std::vector<std::string> calls;
+
+	void hold(const bind::HeldNotes& held) override {
+		calls.push_back(std::format("hold {} y{} w{}{}", describe(held.notes), held.y, held.width,
+		                            held.slot.has_value() ? std::format(" s{}", *held.slot) : std::string{}));
+	}
+	void release(uint8_t y, bool last) override {
+		calls.push_back(std::format("release y{}{}", y, last ? " last" : ""));
+	}
+	void end_press(uint8_t y) override { calls.push_back(std::format("end_press y{}", y)); }
+	void set_default_velocity(project::ClipAddress clip, uint8_t velocity) override {
+		calls.push_back(std::format("default_velocity {} v{}", clip.clip_id, velocity));
+	}
+	void press_without_row(project::ClipAddress clip) override {
+		calls.push_back(std::format("press_without_row {}", clip.clip_id));
+	}
+	bool note_after = true; ///< what `note_from` answers
+	[[nodiscard]] bool note_from(project::NoteRowAddress /*row*/, uint32_t /*pos*/) const override {
+		return note_after;
+	}
+};
+
+/// @brief A recording `bind::AuditionVoices`: the sound and the screen are lines in `calls`; a hold and a selection
+///        name row @p row in the session as the host does. Its facts and target answer from its public fields.
+struct RecordingAuditionVoices final : bind::AuditionVoices {
+	std::vector<std::string> calls;
+	services::NoteEditSession* session = nullptr;
+	project::RowAddress row{};
+	bind::AuditionFacts answered_facts{};
+	bind::AuditionTarget answered_target{.found = true};
+
+	[[nodiscard]] bind::AuditionFacts facts(project::ClipAddress /*clip*/) const override { return answered_facts; }
+	void prepare(project::ClipAddress /*clip*/, bool /*close_nudge*/) override {}
+	bool make_active(project::ClipAddress /*clip*/) override { return true; }
+	[[nodiscard]] bind::AuditionTarget target(project::ClipAddress /*clip*/, uint8_t /*y*/,
+	                                          bool /*active*/) const override {
+		return answered_target;
+	}
+	void range_follow(project::ClipAddress /*clip*/, uint8_t y) override {
+		calls.push_back(std::format("range y{}", y));
+	}
+	void record(project::ClipAddress /*clip*/, uint8_t y, std::optional<uint8_t> velocity, bool /*early*/) override {
+		calls.push_back(std::format("record y{} {}", y, velocity ? "on" : "off"));
+	}
+	void hold(project::ClipAddress /*clip*/, uint8_t y) override {
+		if (session != nullptr) {
+			session->audition_press(y, row);
+		}
+	}
+	void select(project::ClipAddress /*clip*/, uint8_t y) override {
+		if (session != nullptr) {
+			session->select_row(y, row);
+		}
+	}
+	void let_go(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*forget*/) override {}
+	void sound(project::ClipAddress /*clip*/, uint8_t y, uint8_t velocity, uint32_t /*sync_length*/) override {
+		calls.push_back(std::format("sound y{} v{}", y, velocity));
+	}
+	void silence(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("silence y{}", y)); }
+	void preview(bool /*allowed*/) override {}
+	void enter_auditioning() override {}
+	void pressed(project::ClipAddress /*clip*/, uint8_t /*y*/, bool /*row_changed*/) override {}
+	void show(project::ClipAddress /*clip*/, uint8_t y) override { calls.push_back(std::format("show y{}", y)); }
+	void cancel_popup() override {}
+	void auditions_ended() override { calls.push_back("ended"); }
+	void close_row_edits() override {}
+	void auditions_cancelled() override { calls.push_back("cancelled"); }
+	void render_sidebar(uint32_t /*rows*/) override {}
+	void flush_notices() override {}
+	void alert_session() override { calls.push_back("alert"); }
+};
+
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.
 struct RecordingNoteWrites final : bind::NoteWrites {
 	std::vector<std::string> calls;
-	std::optional<bind::PlacedNote> placed; ///< what `place` answers
-	bool written = true;                    ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
-	std::optional<bind::MovedNotes> moved;  ///< what `move_by_semitone` and `ride_scroll` answer
+	std::optional<bind::PlacedNote> placed;  ///< what `place` answers
+	bool written = true;                     ///< what `remove`, `set_tail`, `change_lengths` and `nudge` answer
+	std::optional<bind::MovedNotes> moved;   ///< what `move_by_semitone` and `ride_scroll` answer
+	std::optional<bind::SquareHold> pressed; ///< what `press_square` answers
+	std::optional<uint32_t> tailed;          ///< what `press_tail` answers
 
 	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
@@ -233,6 +313,22 @@ struct RecordingNoteWrites final : bind::NoteWrites {
 		calls.push_back(std::format("ride_scroll {} {} {:+}", describe(notes), clip.clip_id, rows));
 		return moved;
 	}
+	std::optional<bind::SquareHold> press_square(project::NoteRowAddress row, uint32_t start, uint32_t end,
+	                                             bool extend_previous) override {
+		calls.push_back(std::format("press_square {} {}..{}{}", describe(project::RowAddress{row}), start, end,
+		                            extend_previous ? " extend" : ""));
+		return pressed;
+	}
+	std::optional<uint32_t> press_tail(project::NoteRowAddress row, bool blurred, uint32_t pos, uint32_t length,
+	                                   uint32_t square_start, uint32_t square_end) override {
+		calls.push_back(std::format("press_tail {}{} {}+{} {}..{}", describe(project::RowAddress{row}),
+		                            blurred ? " blurred" : "", pos, length, square_start, square_end));
+		return tailed;
+	}
+	std::optional<bool> nudge_held(int32_t offset) override {
+		calls.push_back(std::format("nudge_held {:+}", offset));
+		return written;
+	}
 };
 
 /// @brief A recording `bind::ClipCommands`: every call is a line in `calls`; each answers `done`.
@@ -254,8 +350,23 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	void learn_audition_pad(project::RowAddress row, bool on) override {
 		calls.push_back(std::format("learn_audition_pad {} {}", describe(row), on ? "on" : "off"));
 	}
+	void start_quantize(project::ClipAddress clip) override {
+		calls.push_back(std::format("start_quantize {}", clip.clip_id));
+	}
 	void stop_quantize(project::ClipAddress clip) override {
 		calls.push_back(std::format("stop_quantize {}", clip.clip_id));
+	}
+	bool open_note_editor(project::ClipAddress clip) override {
+		calls.push_back(std::format("open_note_editor {}", clip.clip_id));
+		return done;
+	}
+	void refresh_note_menu(bind::NoteMenuRefresh what) override {
+		calls.push_back(std::format("refresh_note_menu {}", std::to_underlying(what)));
+	}
+	bool open_note_row_editor(project::ClipAddress clip, bool play_direction) override {
+		calls.push_back(
+		    std::format("open_note_row_editor {}{}", clip.clip_id, play_direction ? " play_direction" : ""));
+		return done;
 	}
 	bool double_length(project::ClipAddress clip) override {
 		calls.push_back(std::format("double_length {}", clip.clip_id));
@@ -300,14 +411,15 @@ struct RecordingNoteClipboard final : bind::NoteClipboard {
 struct RecordingClipEdits final : bind::ClipEdits {
 	std::vector<std::string> calls;
 	bool done = true;                                 ///< what the calls that say whether they did it answer
+	std::optional<bind::ScaleOutcome> scale_outcome;  ///< what the scale commands answer; none: `ran` as `done`
 	project::NoteRowAddress made{};                   ///< the row `create_drum_row` answers it made, when `done`
 	std::optional<project::KitRowId> flipped{};       ///< the kit row `flip_drum` answers
 	std::vector<project::NoteRowAddress> quantized{}; ///< the rows `quantize` answers it changed
 
-	bool enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
+	bind::ScaleOutcome enter_scale_mode(project::ClipAddress clip, bind::ScaleEntry entry) override {
 		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id,
 		                            entry.root_note ? std::to_string(*entry.root_note) : "-"));
-		return done;
+		return scale_outcome.value_or(bind::ScaleOutcome{.ran = done});
 	}
 	bool exit_scale_mode(project::ClipAddress clip, bind::ScalePresentation) override {
 		calls.push_back(std::format("exit_scale_mode {}", clip.clip_id));
@@ -318,13 +430,13 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		return done;
 	}
 	void release_scale_button() override { calls.push_back("release_scale_button"); }
-	bool root_from_row(project::ClipAddress clip, uint8_t y) override {
+	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		calls.push_back(std::format("root_from_row {} {}", clip.clip_id, y));
-		return done;
+		return scale_outcome.value_or(bind::ScaleOutcome{.ran = done});
 	}
-	bool learn_user_scale(project::ClipAddress clip) override {
+	bind::ScaleOutcome learn_user_scale(project::ClipAddress clip) override {
 		calls.push_back(std::format("learn_user_scale {}", clip.clip_id));
-		return done;
+		return scale_outcome.value_or(bind::ScaleOutcome{.ran = done});
 	}
 	bool change_root_note(project::ClipAddress clip, int8_t root) override {
 		calls.push_back(std::format("change_root_note {} {}", clip.clip_id, root));
@@ -345,6 +457,10 @@ struct RecordingClipEdits final : bind::ClipEdits {
 	bool add_kit_row(project::ClipAddress clip) override {
 		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
 		return done;
+	}
+	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {
+		calls.push_back(
+		    std::format("toggle_wrap_editing {}{}", clip.clip_id, row.has_value() ? " " + describe(*row) : ""));
 	}
 	void set_affect_entire(project::ClipAddress clip, bool on) override {
 		calls.push_back(std::format("set_affect_entire {} {}", clip.clip_id, on ? "on" : "off"));
@@ -586,6 +702,61 @@ struct RecordingTrackAudition final : bind::TrackAudition {
 	}
 	void point_knobs(project::TrackId track) override {
 		calls.push_back(std::format("point_knobs {}", std::to_underlying(track)));
+	}
+};
+
+/// @brief A recording `bind::DrumCreator`: every call is a line in `calls`; `next_unused_drum` steps a drum id by the
+///        offset, from none to 1; `create_drum` and `open` answer `done`.
+struct RecordingDrumCreator final : bind::DrumCreator {
+	std::vector<std::string> calls;
+	bool done = true;
+
+	[[nodiscard]] bool may_open() const override { return true; }
+
+	[[nodiscard]] std::optional<project::KitRowId>
+	next_unused_drum(project::ClipAddress, std::optional<project::KitRowId> from, int8_t offset) const override {
+		const int32_t at = from ? static_cast<int32_t>(std::to_underlying(*from)) : 0;
+		const int32_t next = std::max(0, at + offset);
+		return next != 0 ? std::optional{project::KitRowId{static_cast<uint32_t>(next)}} : std::nullopt;
+	}
+	void show_drum(project::ClipAddress, std::optional<project::KitRowId> drum) override {
+		calls.push_back(drum ? std::format("show_drum {}", std::to_underlying(*drum)) : "show_drum none");
+	}
+	void release(project::ClipAddress, int16_t y, std::optional<project::KitRowId> drum) override {
+		calls.push_back(drum ? std::format("release y{} drum {}", y, std::to_underlying(*drum))
+		                     : std::format("release y{}", y));
+	}
+	bool create_drum(project::ClipAddress, int16_t y, project::DrumType type) override {
+		calls.push_back(std::format("create_drum y{} type {}", y, std::to_underlying(type)));
+		return done;
+	}
+	void replace_drum(project::ClipAddress, project::DrumType type) override {
+		calls.push_back(std::format("replace_drum type {}", std::to_underlying(type)));
+	}
+	bool open(project::ClipAddress, int16_t y, bool record, bool quiet) override {
+		calls.push_back(std::format("open y{}{}{}", y, record ? " record" : "", quiet ? " quiet" : ""));
+		return done;
+	}
+	bool open_on_audition(project::ClipAddress, bool record) override {
+		calls.push_back(record ? "open_on_audition record" : "open_on_audition");
+		return done;
+	}
+	std::optional<uint8_t> flip_auditioned(project::ClipAddress, int8_t offset) override {
+		calls.push_back(std::format("flip_auditioned {:+}", offset));
+		return flipped;
+	}
+	std::optional<uint8_t> flipped; ///< The pad row `flip_auditioned` answers.
+	bool randomize(project::ClipAddress) override {
+		calls.emplace_back("randomize");
+		return randomizable;
+	}
+	bool randomizable = true;
+	void delete_row(project::NoteRowAddress row, uint8_t y) override {
+		calls.push_back(std::format("delete_row {} y={}", describe(project::RowAddress{row}), y));
+	}
+	void hold_mode(bind::KitRowMode mode, bool held) override {
+		calls.push_back(
+		    std::format("{} {}", mode == bind::KitRowMode::AddingRow ? "adding" : "dragging", held ? "on" : "off"));
 	}
 };
 

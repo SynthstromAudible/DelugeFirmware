@@ -20,8 +20,6 @@
 #include "extern.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_view.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/encoders.h"
@@ -29,7 +27,6 @@
 #include "hid/matrix/matrix_driver.h"
 #include "libdeluge/encoder_io.h"
 #include "model/action/action_logger.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -71,6 +68,12 @@ static void takeTimedEdges(ContinuousEncoder& encoder, uint8_t index) {
 
 void interpretEncodersTask() {
 	interpretEncoders();
+}
+
+void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_pressed) {
+	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH) {
+		playbackHandler.tempoEncoderAction(detents, encoder_pressed, shift_pressed);
+	}
 }
 
 bool interpretEncoders() {
@@ -140,19 +143,8 @@ bool interpretEncoders() {
 				break;
 
 			case 2: // tempo
-				if ((getCurrentUI() == &instrumentClipView
-				     || (automation_is(getCurrentUI()) && automation_in_note_editor()))
-				    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize)
-				           == RuntimeFeatureStateToggle::On) {
-					instrumentClipView.tempoEncoderAction(saturatedDelta,
-					                                      Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-					                                      Buttons::isShiftButtonPressed());
-				}
-				else {
-					playbackHandler.tempoEncoderAction(saturatedDelta,
-					                                   Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-					                                   Buttons::isShiftButtonPressed());
-				}
+				tempoTurned(*getCurrentUI(), saturatedDelta, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+				            Buttons::isShiftButtonPressed());
 				break;
 			}
 		}

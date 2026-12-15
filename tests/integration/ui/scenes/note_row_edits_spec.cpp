@@ -7,6 +7,7 @@
 /// The kit song's three drums are on pad rows 0 to 2.
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
@@ -15,9 +16,10 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -32,6 +34,7 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/root_input.h"
 
 #include "cppspec.hpp"
 
@@ -182,8 +185,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 		expect(positions(row)).to_equal(squares({2, 3, 14}));
 
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(14 * square());
 		expect(positions(row)).to_equal(squares({2, 3}));
@@ -196,9 +199,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, kRow, true)});
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRow));
 
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), 1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), 1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(15 * square());
 		expect(positions(row)).to_equal(squares({2, 3, 14}));
@@ -214,8 +217,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const auto rows = std::ssize(clip->noteRows);
 		expect(std::holds_alternative<project::PitchRow>(selected())).to_be_true();
 
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
 
 		expect(std::ssize(clip->noteRows)).to_equal(rows + 1);
 		const NoteRow* made = clip->getNoteRowForYNote(pitch);
@@ -233,7 +236,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, 0, true)});
 		const NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(0));
 
-		deluge::gui::shell_host::note_row_edits().change_length(selected(), -1);
+		deluge::gui::shell_host::change_note_row_length(selected(), -1);
 
 		expect(row->loopLengthIfIndependent()).to_equal(15 * square());
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT)});
@@ -417,7 +420,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin({Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(5));
+		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(5));
 
 		expect(ne::ui_digest()).to_contain(std::string{"drum=-"});
 	});
@@ -429,11 +432,12 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(row).not_().to_be_null();
 		expect(row->muted()).to_be_false();
 
-		instrumentClipView.mutePadPress(1);
+		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 64);
+		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 0);
 		expect(row->muted()).to_be_true();
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 
-		deluge::gui::shell_host::note_row_edits().mute_pad(instrumentClipView.row_address_at(1));
+		deluge::gui::shell_host::note_row_edits().mute_pad(deluge::gui::shell_host::shown_row_address(1));
 		expect(row->muted()).to_be_false();
 	});
 
@@ -601,9 +605,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			const std::optional<int32_t> expected = drawn_on(accidental);
 			expect(expected).to_equal(std::optional<int32_t>{flats ? y + 1 : y});
 
-			expect(instrumentClipView.row_display_y(pitch)).to_equal(expected);
+			expect(deluge::gui::shell_host::row_display_y(pitch)).to_equal(expected);
 			const project::NoteRowAddress own = add_row(accidental, {8});
-			expect(instrumentClipView.row_display_y(own)).to_equal(expected);
+			expect(deluge::gui::shell_host::row_display_y(own)).to_equal(expected);
 		}
 		key.rootNote = root;
 	});
@@ -615,12 +619,27 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		run.begin();
 		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
 
-		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1),
-		          Step::turn(EncoderRole::Horizontal, -1), Step::pad(kAudition, kRow, false)});
+		// The screen slides to the row's new end; the turn back comes once it is there.
+		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1)});
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().finish_slides();
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::pad(kAudition, kRow, false)});
 
 		expect(ne::undo_steps()).to_equal(1);
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT)});
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
+	// `main` takes a length turn only while auditioning is its one UI mode, which the scroll to the row's end is not.
+	it("leaves a row's length alone for a turn while the screen slides to the row's end", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+
+		run.feed({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Horizontal, 1)});
+		const std::string lengthened = ne::clip_digest(*getCurrentInstrumentClip());
+		expect(deluge::ui::scenes::instrument_clip::instrument_clip_scene().sliding()).to_equal(true);
+		run.feed({Step::turn(EncoderRole::Horizontal, 1), Step::pad(kAudition, kRow, false)});
+
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(lengthened);
 	});
 
 	it("keeps the rotation step of a run that returns to its start, the row as it was", _ {
@@ -638,7 +657,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 	});
 
 	// The host builds each row edit, the mute pad's included, from the row's address and its Edit, so its object names
-	// no instrument clip view member: the clip screen's facts come through the `views::clip_*` shims.
+	// no instrument clip view member: the clip screen's movements come through the clip root's `instrumentClip*` calls.
 	it("links against no instrument clip view member", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_row_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
@@ -734,7 +753,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const project::PitchRow pitch{.clip = project::ClipId{1}, .pitch = 64};
 		edits.made_rows[pitch] = row;
 
-		edits.change_length(row, -1);
+		edits.change_length(row, -1, 0);
 		edits.rotate(pitch, 2);
 		edits.change_euclidean_events(row, 0);
 		edits.change_note_repeat(row, 1);

@@ -12,10 +12,12 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -35,6 +37,7 @@
 #include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
+#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -275,6 +278,17 @@ inline void settle_loads() {
 ///        colour (0 normal, 1 muted, 2 recording).
 [[nodiscard]] inline std::string ticks_digest() {
 	std::string out = "ticks=";
+	if (instrumentClipIs(getRootUI())) {
+		// The clip's scene draws its playhead in its own frame, not into the pad driver's squares: its squares are
+		// the ones it draws.
+		deluge::ui::scenes::instrument_clip::GridCells cells;
+		const auto grid = deluge::ui::scenes::instrument_clip::instrument_clip_scene().present_grid(cells);
+		for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			out += std::format("{}{}/{}", y == 0 ? "" : " ", grid.ticks[y].col,
+			                   static_cast<int32_t>(grid.ticks[y].colour));
+		}
+		return out;
+	}
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		out += std::format("{}{}/{}", y == 0 ? "" : " ", PadLEDs::slowFlashSquares[y], PadLEDs::slowFlashColours[y]);
 	}
@@ -459,9 +473,8 @@ private:
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
 /// @brief The legacy UI timers the arranger and the views it opens arm, beyond the note-editing views' own
-///        (`note_edit::kRigTimers`): learn's flash and the LED blinks.
-inline constexpr std::array kArrangerTimers{TimerName::MIDI_LEARN_FLASH, TimerName::LED_BLINK,
-                                            TimerName::LED_BLINK_TYPE_1};
+///        (`note_edit::kRigTimers`): the LED blinks.
+inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED_BLINK_TYPE_1};
 
 /// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
 ///        timer routine would have run them across the wait.
@@ -487,9 +500,6 @@ inline void run_timers_until(uint32_t now) {
 		timer.active = false;
 		Rig::run_ticks_until(timer.triggerTime + 1);
 		switch (*earliest) {
-		case TimerName::MIDI_LEARN_FLASH:
-			view.midiLearnFlash();
-			break;
 		case TimerName::LED_BLINK:
 		case TimerName::LED_BLINK_TYPE_1:
 			indicator_leds::ledBlinkTimeout(std::to_underlying(*earliest) - std::to_underlying(TimerName::LED_BLINK));
@@ -661,6 +671,11 @@ public:
 				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
 			}
 		}
+		else if (getRootUI() == &instrumentClipRootView()) {
+			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
+			getRootUI()->graphicsRoutine();
+			deluge::ui::test::root_input::tick();
+		}
 		diff::Frame out;
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
@@ -760,8 +775,7 @@ private:
 			ui.modEncoderAction(1, detents);
 			break;
 		case EncoderRole::Tempo:
-			// The tempo encoder goes to the transport, not the view, in the arranger.
-			playbackHandler.tempoEncoderAction(detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
+			deluge::hid::encoders::tempoTurned(ui, detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
 			                                   ::Buttons::isShiftButtonPressed());
 			break;
 		default:
@@ -788,12 +802,7 @@ private:
 			exitUIMode(UI_MODE_HORIZONTAL_ZOOM);
 		}
 		if (isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)) {
-			if (TimelineView* const timeline = getRootUI() != nullptr ? getRootUI()->toTimelineView() : nullptr) {
-				timeline->scrollFinished();
-			}
-			else {
-				exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
-			}
+			exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		}
 	}
 

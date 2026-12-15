@@ -65,13 +65,13 @@ namespace deluge::gui::ui {
 /// | `~UI` | `ui.h` | Defaulted. This class owns its members by value; the implicit destructor is correct. |
 /// | `graphicsRoutine` | `ui.h` | **Deliberately kept.** The base runs the *root* view's per-frame animation whenever `canSeeViewUnderneath()` (`UI::graphicsRoutine` in `ui.cpp`), and `SoundEditor` does not override it either -- so the clip view under an open menu keeps its playhead moving. Overriding it would stop that. |
 /// | `toClipMinder` | `ui.h` | Null, as `SoundEditor` leaves it. A guest is not a clip minder; `currentUIIsClipMinderScreen()` must keep answering about the view underneath. |
-/// | `toTimelineView` | `ui.h` | Null, as `SoundEditor` leaves it, for the same reason. |
 /// | `getUI` | `ui.h` | Returns `this`, which is right: the guest is not a chooser that opens a different UI. |
 /// | `getUIContextType` | `ui.h` | Defaults to `getUIType()`, as `SoundEditor` leaves it. |
 /// | `getUIModControllableContext` | `ui.h` | `NONE`, as `SoundEditor` leaves it. |
 /// | `canDisplayFavourites` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isFavouritesVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
+/// | `favouritesBankApplied` | `ui.h` | Ignored, as `SoundEditor` leaves it: a guest shows no favourites. |
 /// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
 /// | `refuses_record_toggle` | `ui.h` | False, likewise. |
 // clang-format on
@@ -264,6 +264,9 @@ public:
 	void selectEncoderAction(int8_t offset) override;
 	/// @brief Route legacy's lowered gold turn to the knobs' service; @see `@par The gold knobs`.
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
+	/// The tempo turn goes to the root scene first when no scene is over it (the instrument clip scene's quantize);
+	/// one it does not take is the tempo's, as `tempoTurned` falls back to `PlaybackHandler::tempoEncoderAction`.
+	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override;
 	/// @brief Nothing: `buttonAction` already fed the press (`Buttons` delivers it twice).
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
 	/// @brief Feed mod button @p whichButton as its matrix button.

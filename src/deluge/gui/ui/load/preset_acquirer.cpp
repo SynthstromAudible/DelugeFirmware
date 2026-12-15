@@ -6,12 +6,13 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -205,16 +206,13 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		deluge::gui::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
 		break;
 	case PresetConsumer::MinderNewInstrument:
-		// InstrumentClipMinder::completeNewInstrument() (the leaf underneath) reads only its `clip`
-		// parameter and global Song state, never `this` -- so which InstrumentClipMinder-derived
-		// instance runs it is interchangeable; instrumentClipView is used here only because it is
-		// already referenced nearby, the same idiom completeChangeOutputTypeFor()'s ViewChangeTypeMinder
-		// arm uses for setLedStates().
-		instrumentClipView.InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType, request.isDx,
-		                                                               acquired);
+		// InstrumentClipMinder::completeNewInstrument() reads only its `clip` parameter and global Song state, never
+		// `this`, so the clip screen's minder runs it whichever view hosts the clip.
+		instrumentClipMinder().InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType,
+		                                                                   request.isDx, acquired);
 		break;
 	case PresetConsumer::ViewNewInstrument:
-		instrumentClipView.completeNewInstrument(request.clip, request.outputType, request.isDx, acquired);
+		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
 		break;
 	case PresetConsumer::KeyboardNewInstrument:
 		// Same tail as ViewNewInstrument, plus the layout refresh keyboard_screen.cpp needs -- see
@@ -228,7 +226,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		// completion running, writing through getCurrentInstrumentClip() would set the layout on the
 		// WRONG clip. request.clip already survived the liveness guard above; comparing it against
 		// what's current now is what makes the write itself safe, not just the pointer.
-		if (instrumentClipView.completeNewInstrument(request.clip, request.outputType, request.isDx, acquired)
+		if (instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired)
 		    && getCurrentInstrumentClip() == request.clip) {
 			keyboardLayoutRefresh();
 		}

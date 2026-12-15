@@ -8,12 +8,14 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -126,10 +128,18 @@ void undo() {
 	(void)actionLogger.undo();
 }
 
-/// @brief The clip view's kit-row gestures sent to @p fake while it lives.
+/// @brief The instrument clip scene's kit-row gestures sent to @p fake while it lives.
 struct Routed {
-	explicit Routed(RecordingClipEdits& fake) { deluge::gui::shell_host::route_clip_edits(&fake); }
-	~Routed() { deluge::gui::shell_host::route_clip_edits(nullptr); }
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	explicit Routed(RecordingClipEdits& fake) {
+		ports.clip_edits = &fake;
+		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
+	}
+	~Routed() {
+		deluge::gui::shell_host::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };
@@ -424,8 +434,10 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Kit, true),
 		          Step::press(ButtonId::Save, true)});
 
-		expect(fake.calls).to_equal(
-		    std::vector<std::string>{std::format("delete_unused_kit_rows {}", current_clip().clip_id)});
+		// The KIT press is the instrument change first, which a kit clip takes as it is
+		expect(fake.calls).to_equal(std::vector<std::string>{
+		    std::format("change_device {} {}", current_clip().clip_id, static_cast<int32_t>(project::TrackKind::KIT)),
+		    std::format("delete_unused_kit_rows {}", current_clip().clip_id)});
 	});
 
 	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
@@ -442,8 +454,8 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		    std::format("remove_drum {} k{}", current_clip().clip_id, made.value_or(0))});
 	});
 
-	// The host builds each kit-row edit from the row's address and its Edit, so its object names no instrument clip
-	// view member beyond those its scale, instrument and drum-creator members forward to.
+	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip
+	// view member.
 	it("links against no instrument clip view member for the kit rows", _ {
 		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
@@ -458,12 +470,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 			}
 			pclose(nm);
 		}
-		expect(members).to_equal(std::vector<std::string>{
-		    "InstrumentClipView::exitScaleMode", "InstrumentClipView::enterScaleMode",
-		    "InstrumentClipView::enterDrumCreator", "InstrumentClipView::commandFlashRootNote",
-		    "InstrumentClipView::commandChangeRootNote", "InstrumentClipView::commandLearnUserScale",
-		    "InstrumentClipView::handleInstrumentChange", "InstrumentClipView::setupChangingOfRootNote",
-		    "InstrumentClipView::setupForExitingScaleMode", "InstrumentClipView::setupForEnteringScaleMode"});
+		expect(members).to_equal(std::vector<std::string>{});
 	});
 });
 // clang-format on

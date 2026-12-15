@@ -49,9 +49,9 @@
 /// `UI::modEncoderAction`/`modButtonAction`/`modEncoderButtonAction`, which hand every root view's
 /// gold knobs and mod buttons on (`gui/ui/root_knobs`), which is why `ModKnobs` really is a
 /// base-class fallback. `View::buttonAction` has exactly
-/// two callers, `TimelineView::buttonAction`'s final `else` (`gui/views/timeline_view.cpp`)
+/// two callers, `TimelineView::buttonAction`'s final `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`)
 /// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and
-/// `grep "public RootUI"` finds exactly those two classes (`gui/views/timeline_view.h`,
+/// `grep "public RootUI"` finds exactly those two classes (`origin/main:src/deluge/gui/views/timeline_view.h`,
 /// `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`). So "the current UI is the root UI" is not an
 /// approximation of the rule; it **is** the rule.
 ///
@@ -128,9 +128,9 @@
 ///     note-editor test needs no port here: it holds only in a note mode, and the note mode never lets this
 ///     service see the press -- `gui::ui::forwardNoteButton` hands it to the mode's own handler, whose
 ///     `return buttonAction(b, on, inCardRoutine)` reaches legacy's test itself, which asks
-///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()` . The two fill adjustments name `instrumentClipView`, on
-///     `scenes-no-root-ui`'s list, and `InstrumentClipScene` is not ported. What survives is the arm's "otherwise",
-///     fill mode, `bind::TransportActions::fill`.
+///     `gui::ui::noteEditorOpen()`/`noteRowEditorOpen()`. The two fill adjustments stay with legacy's `View`, which
+///     writes them through `shell_host::change_notes` and `change_row`. What this service ports is the arm's
+///     "otherwise", fill mode, `bind::TransportActions::fill`.
 ///   * **`deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)`** (`PlaybackHandler::setLedStates`).
 ///     The external-clock LED is a board *signal*, not an `IndicatorLED`, so it has no `ButtonId`
 ///     and therefore no `ui::LedId` (`ui/shell/profiles/deluge.h`: "LedId values = ButtonId values").
@@ -150,8 +150,9 @@
 ///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` long-press, whose callback is
 ///     `getCurrentUI()->exitUI()` (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`) -- **not ported**. It is a
 ///     scene-exit gesture, so it belongs to whoever owns "hold BACK to leave", not here.
-///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` --
-///     **not ported**. Cross-screen mode is a clip-view fact.
+///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` -- ported to `InputLowering`,
+///     which uses up CROSS_SCREEN's press when another button is pressed; the scenes that toggle on its release read
+///     it.
 ///   * `selectButtonPressUsedUp = false` -- ported, and generalised: `InputLowering` clears the used-up bit for
 ///     **every** button on its own press (`InputLowering::on_button`), which subsumes both this and the `RECORD` arm of
 ///     `Buttons::buttonAction` (`buttons.cpp`): `recordButtonPressUsedUp = false`.
@@ -364,6 +365,15 @@ public:
 	bool clip_arm_flash_on() const { return clip_arm_flash_on_; }
 
 	/// @}
+
+	/// @brief A button a UI over the root handed down to it and the root scene declined: `View::buttonAction`'s arms
+	///        alone, which main's root views fall through to from their own `buttonAction`. The `Buttons` tail is not
+	///        run: the UI that handed the button down answered it for the tail.
+	/// @param event The button.
+	/// @param ctx   The world around it.
+	/// @return `handled` when an arm took it; a learn arm's button is reported unhandled.
+	deluge::ui::shell::Result handed_down_button(const deluge::ui::shell::UiEvent& event,
+	                                             const deluge::ui::shell::UiContext& ctx) override;
 
 	/// @name `shell::Service`
 	/// @{

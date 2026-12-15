@@ -5,8 +5,8 @@
 ///        has this one body: the first-turn gate, the value from the model's turn queries, the Edit, the readout, and
 ///        the held presses following their notes.
 ///
-/// The clip screen's own facts a turn shows itself through stay the screen's (`instrument_clip_helpers.h`): the square
-/// a held press last read, whether the automation view takes the turn, and its pads redrawn.
+/// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
+/// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -14,8 +14,12 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -49,6 +53,9 @@ namespace {
 
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
+
+/// @brief Each press slot's square as the clip screen last read it (`read_press_squares`).
+std::array<PressSquare, note_edit::kSlots> press_squares{};
 
 /// @brief The row @p span is on and the index of its first note there; none with no song, no row or no note.
 struct SpanNotes {
@@ -86,6 +93,23 @@ struct SpanNotes {
 	return deluge::bridge::row_at(*currentSong, *address);
 }
 
+/// @brief The mean velocity of the notes @p span holds, as the clip screen reads a square; none when it holds none.
+[[nodiscard]] std::optional<uint8_t> span_mean_velocity(const project::NoteSpan& span) {
+	const std::optional<SpanNotes> found = notes_of(span);
+	if (!found.has_value()) {
+		return std::nullopt;
+	}
+	uint32_t sum = 0;
+	uint32_t count = 0;
+	int32_t index = found->first;
+	for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, span);
+	     note = found->row->notes.tryGet(++index)) {
+		sum += note->getVelocity();
+		++count;
+	}
+	return count != 0 ? std::optional{note_edit::mean_velocity(sum, count)} : std::nullopt;
+}
+
 /// @brief The velocity a held press on @p span shows: its square's mean as the clip screen last read it, else the
 ///        press's own; none when no press holds the span.
 [[nodiscard]] std::optional<uint8_t> held_velocity(const project::NoteSpan& span) {
@@ -94,7 +118,15 @@ struct SpanNotes {
 		if (!press.has_value() || note_edit::span_of(*press) != span) {
 			continue;
 		}
-		return views::clip_press_square_velocity(slot).value_or(press->velocity);
+		if (!press_squares[slot].velocity.has_value()) {
+			// A square holding several notes shows their mean, as the clip screen reads it. With no press down, a
+			// remembered square whose notes have gone shows nothing.
+			const std::optional<uint8_t> mean = span_mean_velocity(span);
+			if (press->blurred || (!mean.has_value() && note_edit::count() == 0)) {
+				return mean;
+			}
+		}
+		return press_squares[slot].velocity.value_or(press->velocity);
 	}
 	return std::nullopt;
 }
@@ -287,7 +319,7 @@ void show_fill(int32_t fill) {
 void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	Targets targets = targets_for(notes);
 	// the automation view and the menu's editors show the velocity as it changes, so their first detent changes it
-	const bool changes = display->hasPopup() || views::clip_automation_current() || menu_note_editor_owns();
+	const bool changes = display->hasPopup() || automation_current() || menu_note_editor_owns();
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = offset}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -331,10 +363,11 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 			}
 			shown = shown_velocity(shown, press.velocity);
 		}
-		if (const std::optional<uint8_t> slot = targets.slots[i]) {
-			views::clip_set_press_square_velocity(*slot, press.velocity);
+		// A read square shows the turned notes' velocity; an unread one stays unread
+		if (const std::optional<uint8_t> slot = targets.slots[i]; slot && press_squares[*slot].velocity) {
+			press_squares[*slot].velocity = press.velocity;
 		}
-		views::clip_needs_rendering(0xFFFFFFFF, 0);
+		redraw_clip_grid(0xFFFFFFFF, 0);
 	}
 	store(targets);
 
@@ -351,7 +384,7 @@ void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	else if (const auto* velocity = std::get_if<uint8_t>(&*shown)) {
 		getCurrentInstrument()->setDefaultVelocity(*velocity);
 	}
-	views::clip_reassess_all_audition_status();
+	auditions().reassess_all(current_audition_clip());
 }
 
 /// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed (one
@@ -412,7 +445,7 @@ void turn_note_params(std::span<const project::NoteSpan> notes, const project::N
 		}
 		// the menu's editor may have edited notes across rows: the whole grid shows them
 		if (deluge::gui::ui::noteEditorOpen()) {
-			views::clip_needs_rendering(0xFFFFFFFF, 0);
+			redraw_clip_grid(0xFFFFFFFF, 0);
 		}
 	}
 	store(targets);
@@ -521,19 +554,8 @@ public:
 		if (const std::optional<uint8_t> held = held_velocity(notes)) {
 			return held;
 		}
-		const std::optional<SpanNotes> found = notes_of(notes);
-		if (!found.has_value()) {
-			return std::nullopt;
-		}
-		uint32_t sum = 0;
-		uint32_t count = 0;
-		int32_t index = found->first;
-		for (Note* note = found->row->notes.tryGet(index); note != nullptr && note_edit::in_span(note->pos, notes);
-		     note = found->row->notes.tryGet(++index)) {
-			sum += note->getVelocity();
-			++count;
-		}
-		return note_edit::mean_velocity(sum, count);
+		// notes the span no longer holds (a remembered square whose note went) leave the value unread
+		return span_mean_velocity(notes);
 	}
 
 	[[nodiscard]] std::optional<uint8_t> probability(project::NoteSpan notes) const override {
@@ -583,7 +605,7 @@ public:
 		// the row editor's fill: a row's fill changes which of its notes fill mode plays, which the grid shows
 		if (turn_row(row, row_change_here(change)).has_value() && change.param == project::RowParam::FILL
 		    && currentSong->isFillModeActive()) {
-			views::clip_needs_rendering();
+			redraw_clip_grid();
 		}
 	}
 
@@ -635,7 +657,7 @@ void show_velocity(ShownVelocity shown, int32_t change) {
 		return;
 	}
 	// the automation view's velocity editor draws the value itself
-	if (!views::clip_automation_current()) {
+	if (!automation_current()) {
 		std::array<char, 22> buffer{};
 		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
 		display->popupText(buffer.data());
@@ -673,6 +695,52 @@ std::optional<project::RowParam> probability_or_iterance_row_turn(int32_t offset
 		return std::nullopt;
 	}
 	return *param == project::NoteParam::PROBABILITY ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
+}
+
+void read_press_squares(::NoteRow& row, int32_t length, uint8_t y) {
+	std::array<SquareInfo, kDisplayWidth> squares{};
+	row.getRowSquareInfo(length, song_clip_timeline().square_edges(), squares);
+	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+		if (const std::optional<note_edit::Press> press = note_edit::at(slot);
+		    press && press->y == y && press->x < kDisplayWidth) {
+			const SquareInfo& square = squares[press->x];
+			press_squares[slot] = {
+			    .velocity = square.isValid ? std::optional{static_cast<uint8_t>(square.averageVelocity)} : std::nullopt,
+			    .has_note = square.firstNote != nullptr};
+		}
+	}
+}
+
+PressSquare press_square(uint8_t slot) {
+	return press_squares[slot];
+}
+
+void forget_press_square(uint8_t slot) {
+	press_squares[slot] = {};
+}
+
+void end_edit_press(uint8_t slot) {
+	if (gui::ui::note_edit::release(slot).has_value()) {
+		forget_press_square(slot);
+		forget_held_note_expression(slot);
+	}
+}
+
+void forget_ended_presses() {
+	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+		if (!note_edit::at(slot).has_value()) {
+			forget_press_square(slot);
+			forget_held_note_expression(slot);
+		}
+	}
+}
+
+void close_edit_presses_if_none() {
+	if (gui::ui::note_edit::count() == 0) {
+		view.setModRegion();
+		exitUIMode(UI_MODE_NOTES_PRESSED);
+		actionLogger.closeAction(ActionType::NOTE_EDIT);
+	}
 }
 
 } // namespace deluge::gui::shell_host

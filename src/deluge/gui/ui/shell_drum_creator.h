@@ -21,7 +21,8 @@ class InstrumentClip;
 class SoundDrum;
 
 /// @file
-/// @brief The drum creator through the guest: `InstrumentClipView::enterDrumCreator`'s sample browser, ported, and
+/// @brief The drum creator through the guest: `main`'s `InstrumentClipView::enterDrumCreator` sample browser, ported,
+/// and
 ///        the drum `SampleBrowser::exitAction` deletes when it is backed out of with no file.
 
 namespace deluge::gui::ui {

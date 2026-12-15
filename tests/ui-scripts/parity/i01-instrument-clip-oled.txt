@@ -1,0 +1,50 @@
+# The instrument clip view's screens: resting on the synth, MIDI, CV and kit clips; an audition pad's name on the
+# synth and the MIDI clip; a held note's velocity; a held audition pad's row length; the zoom popup. (The kit's screens
+# are in the kit script.) Popups are read 100 ms after their input; resting screens have a 1 s window.
+# card: content/bare.img
+100   snapshot boot
+1100  pad 2 1 down
+1220  pad 2 1 up
+1350  pad 5 3 down
+1470  pad 5 3 up
+1600  pad 9 5 down
+1720  pad 9 5 up
+1850  pad 12 3 down
+1970  pad 12 3 up
+2100  pad 8 6 down
+2220  pad 8 6 up
+2350  pad 9 6 down
+2470  pad 9 6 up
+2600  snapshot notes
+3600  pad 17 3 down
+3700  snapshot synth_audition_name
+3950  pad 17 3 up
+4200  snapshot synth_audition_released
+5200  pad 5 3 down
+5450  encoder Horizontal +1
+5550  snapshot held_velocity
+6700  pad 5 3 up
+6950  snapshot held_velocity_released
+7950  pad 17 1 down
+8200  encoder Horizontal -1
+8300  snapshot row_length
+9450  pad 17 1 up
+9700  snapshot row_length_released
+10700 button Back down
+10820 button Back up
+10950 snapshot row_length_undone
+11950 button XEnc down
+12200 encoder Horizontal +1
+12300 snapshot zoom_popup
+13450 encoder Horizontal -1
+13700 button XEnc up
+13950 snapshot zoom_back
+14950 button Midi down
+15070 button Midi up
+15200 snapshot midi_resting
+16200 pad 17 3 down
+16300 snapshot midi_audition_name
+16550 pad 17 3 up
+16800 button Cv down
+16920 button Cv up
+17050 snapshot cv_resting

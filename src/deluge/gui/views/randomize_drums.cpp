@@ -22,8 +22,9 @@
 #include "libdeluge/file_directory.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h"
+#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
@@ -37,6 +38,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "util/functions.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -193,7 +195,7 @@ bool RandomizeDrums::stepScanRow() {
 			phase_ = Phase::Finish;
 			return true;
 		}
-		if (!InstrumentClipView::drumIsRandomizable(drum)) {
+		if (!drum_is_randomizable(drum)) {
 			continue;
 		}
 		auto* soundDrum = static_cast<SoundDrum*>(drum);
@@ -350,6 +352,66 @@ void RandomizeDrums::drainScan(deluge::io::Directory& dir) {
 		}
 	}
 	scan.done = true;
+}
+
+bool drum_is_randomizable(Drum* drum) {
+	// Only a sound drum has a sample
+	if (drum == nullptr || drum->type != DrumType::SOUND) {
+		return false;
+	}
+	MultiRange* range = static_cast<SoundDrum*>(drum)->sourceResources[0].getRange(0);
+	AudioFileHolder* holder = range != nullptr ? range->getAudioFileHolder() : nullptr;
+	return holder != nullptr && !holder->filePath.empty();
+}
+
+RandomizeRequest randomize_request() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	auto* kit = static_cast<Kit*>(clip->output);
+	return RandomizeRequest{
+	    .kit = kit,
+	    .instrumentClip = clip,
+	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
+	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
+	    .auditioned = ui::note_edit::auditioned_rows(),
+	    .selectedDrum = kit->selected_drum(),
+	};
+}
+
+ActionResult randomize_drum_samples() {
+	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
+		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
+	}
+
+	// The rows are chosen as the gesture is pressed: the walk spans ticks, and never reads the live state again
+	const RandomizeRequest request = randomize_request();
+	InstrumentClip& clip = *request.instrumentClip;
+
+	// Whether any row the walk would take could be randomized, without the card: none, and the press is an ordinary
+	// edit pad press
+	bool any = false;
+	if (request.randomizeAll) {
+		any = std::ranges::any_of(clip.noteRows, [](NoteRow& row) {
+			return !row.muted() && !row.hasNoNotes() && drum_is_randomizable(row.drum);
+		});
+	}
+	else if (request.auditioning) {
+		for (int32_t y = 0; y < kDisplayHeight && !any; y++) {
+			NoteRow* row = request.auditioned[y] ? clip.getNoteRowOnScreen(y, currentSong) : nullptr;
+			any = row != nullptr && drum_is_randomizable(row->drum);
+		}
+	}
+	else {
+		any = drum_is_randomizable(request.selectedDrum);
+	}
+	if (!any) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	// The gate, until the walk ends: a repeat gesture is refused by this mode, and edit, mute and audition pad presses
+	// by their allowed-mode lists, which do not include it
+	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	randomizeDrums.request(request);
+	return ActionResult::DEALT_WITH;
 }
 
 } // namespace deluge::gui

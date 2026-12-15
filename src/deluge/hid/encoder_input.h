@@ -19,6 +19,8 @@
 
 #include <cstdint>
 
+class UI;
+
 namespace deluge::hid::encoders {
 
 /// @brief When the board decoded the select turn being actioned, on `getSystemTime()`'s clock in microseconds.
@@ -28,6 +30,13 @@ namespace deluge::hid::encoders {
 /// is timed on, as `main`'s `HorizontalMenu::calcNextKnobSpeed` times each turn its encoder task takes as the edges
 /// arrive. 0 outside such a call.
 uint64_t selectTurnTimeUs();
+
+/// @brief A tempo encoder turn: @p ui's first (`UI::tempoEncoderAction`), else the playback handler's tempo.
+/// @param ui The current UI.
+/// @param detents The detents turned.
+/// @param encoder_pressed Whether the tempo encoder is held down.
+/// @param shift_pressed Whether SHIFT is held.
+void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_pressed);
 
 /// Translate accumulated encoder ticks into UI actions.
 ///

@@ -8,7 +8,8 @@
 /// writes lane and velocity edits through `bind::AutomationEdits` and `bind::VelocityEdits`, and records the param
 /// selection through `bind::AutomationSelection`. Its context (`AutomationContext`) is rebuilt from the model whenever
 /// it acts or draws, so a track's type or a kit's row changed under it moves the lanes it names. What a context allows
-/// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and `present_oled.cpp`.
+/// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and
+/// `automation/present_oled.cpp`.
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
@@ -21,6 +22,8 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/quantize_gesture.h"
+#include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
@@ -196,6 +199,9 @@ public:
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
 	/// @brief The slide asked for or running ends at once, as its last step would.
 	void finish_slides() { slides_.finish(); }
+	/// @brief Whether the tempo encoder's turn is the note editor's quantize: the feature on, and an audition held or
+	///        a quantize running.
+	[[nodiscard]] bool takes_tempo_turn() const;
 	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'), as `main`'s
 	///        `resetShortcutBlinking`: an undo's way out of the view, and the overview's selection reset.
 	void reset_shortcut_blinking() {
@@ -406,6 +412,8 @@ private:
 	/// @brief A horizontal turn in the note editor: the row rotated or its length changed under its audition, the
 	///        held notes' velocity nudged, else the timeline scrolled or zoomed.
 	shell::Result note_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief A tempo turn in the note editor: the held auditions' quantize (every row's with the encoder held).
+	shell::Result note_tempo(int8_t offset, const shell::UiContext& ctx);
 	/// @brief The row the note editor edits: the session's selected row.
 	[[nodiscard]] std::optional<services::SelectedRow> selected_row() const;
 	[[nodiscard]] NoteEditor* note_editor() { return std::get_if<NoteEditor>(&editor_); }
@@ -511,7 +519,7 @@ private:
 	///        draw as the editor's (`main` keeps the blink through the fold).
 	[[nodiscard]] bool in_note_editor() const { return mode() == Mode::Note; }
 	/// @brief The note editor's selected row blinking on its audition pad: on at once when the editor opens or its row
-	///        changes, then flipping every `kRowBlinkMs`; stopped outside the editor.
+	///        changes, then flipping every `services::kRowBlinkMs`; stopped outside the editor.
 	void blink_selected_row(widgets::grid::GridFrame& frame);
 	/// @brief The instrument clip's sidebar: its rows' mute and audition pads; black for an audio clip.
 	[[nodiscard]] views::grid::ClipSidebar present_clip_sidebar() const;
@@ -543,13 +551,10 @@ private:
 	widgets::grid::Slides slides_;
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
-	/// The note editor's selected row's blink: when it last flashed on or off, and whether it is on.
-	struct RowBlink {
-		uint32_t since_ms = 0;
-		bool on = false;
-	};
-	/// None while the row does not blink: the next note editor frame starts it, on.
-	std::optional<RowBlink> row_blink_;
+	/// The note editor's selected row's blink (legacy's `NOTE_ROW_BLINK` timer): stopped while the row does not blink,
+	/// the next note editor frame starting it, on.
+	services::RowBlink row_blink_{services::kRowBlinkMs};
+	services::QuantizeGesture quantize_;
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
 	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;

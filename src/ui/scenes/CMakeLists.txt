@@ -121,13 +121,19 @@ add_library(deluge_ui_scenes STATIC
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
+    # A clip drawn as one row from its notes, for the session's rows and the clip screen's slides. See
+    # `services/clip_composite.h`.
+    services/clip_composite.cpp
     # RECORD's record-arming view; the arranger and the automation view's arranger context share one. See
     # `services/record_arming.h`.
     services/record_arming.cpp
     # The arrangement's play-cursor follow, one per shell. See `services/follow.h`.
     services/follow.cpp
     # Who holds what for note editing: presses, auditions, the selected row and which surface owns note edits.
+    services/auditions.cpp
     services/note_edit_session.cpp
+    # The tempo encoder's quantize gesture. See `services/quantize_gesture.h`.
+    services/quantize_gesture.cpp
     services/track_ops.cpp
     # The session view, a root scene. See `ui/scenes/session/session_scene.h`.
     session/session_scene.cpp
@@ -176,6 +182,19 @@ add_library(deluge_ui_scenes STATIC
     # `audio_clip/audio_clip_scene.h`.
     audio_clip/audio_clip_scene.cpp
     audio_clip/present.cpp
+    # The instrument clip view, a root scene, and the words it pops up. See
+    # `instrument_clip/instrument_clip_scene.h`.
+    instrument_clip/edit_pads.cpp
+    instrument_clip/instrument_clip_scene.cpp
+    instrument_clip/note_editors.cpp
+    instrument_clip/present.cpp
+    instrument_clip/present_oled.cpp
+    instrument_clip/rows.cpp
+    instrument_clip/kit_rows.cpp
+    instrument_clip/scale.cpp
+    instrument_clip/navigation.cpp
+    instrument_clip/clip_buttons.cpp
+    instrument_clip/words.cpp
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp
     automation/note_gestures.cpp

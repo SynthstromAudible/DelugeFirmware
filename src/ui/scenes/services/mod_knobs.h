@@ -188,7 +188,7 @@ public:
 		bool root_is_clip_minder = false;
 		/// `View::modButtonUIModeInRange`: true with no UI mode active.
 		bool mod_button_ui_mode_in_range = true;
-		/// The root is a timeline view (`UI::toTimelineView`, `View::modEncoderAction_existentParam`
+		/// The root is one of `main`'s timeline views (`View::modEncoderAction_existentParam`
 		/// (`origin/main:src/deluge/gui/views/view.cpp`)): a turn that changes a sound's note tails repaints the root's
 		/// pads only then.
 		bool root_is_timeline_view = false;

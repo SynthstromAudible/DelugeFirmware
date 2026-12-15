@@ -5,7 +5,7 @@
 #include "effects/reverb.h"
 #include "extern.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
@@ -233,9 +233,7 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("sets a note row's direction in its record and on the row", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = f.song->setupModelStackWithCurrentClip(memory);
-		NoteRow* row = instrumentClipView.createNoteRowForYDisplay(stack, 0)->getNoteRowAllowNull();
+		NoteRow* row = f.clip->create_note_row_for_pitch(f.clip->getYNoteFromYDisplay(0, f.song));
 		expect(row).not_().to_be_null();
 		const auto address = deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song);
 		expect(address.has_value()).to_be_true();
@@ -265,9 +263,7 @@ describe song_settings_edit("SetSetting", $ {
 	});
 	it("turns a row obeying its clip to reverse from the mirror of the clip's position, as the row's setter does", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = f.song->setupModelStackWithCurrentClip(memory);
-		NoteRow* row = instrumentClipView.createNoteRowForYDisplay(stack, 0)->getNoteRowAllowNull();
+		NoteRow* row = f.clip->create_note_row_for_pitch(f.clip->getYNoteFromYDisplay(0, f.song));
 		expect(deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song).has_value()).to_be_true();
 		f.clip->lastProcessedPos = 10;
 		row->lastProcessedPosIfIndependent = 999; // stale: the row has been following its clip

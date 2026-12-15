@@ -645,11 +645,12 @@ public:
 	///   * `View::buttonAction` is reached only from a **root view**. `UI::buttonAction`'s base implementation is
 	///     `return ActionResult::NOT_DEALT_WITH` (`gui/ui/ui.h`) -- it does *not* forward to `view`, unlike main's
 	///     three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do (`gui/ui/ui.cpp`'s hooks call
-	///     `root_knobs::turn`/`mod_button`/`push` instead). `grep "public RootUI"` finds exactly two classes in the
-	///     tree, `TimelineView` (`gui/views/timeline_view.h`) and `KeyboardScreen`
+	///     `root_knobs::turn`/`mod_button`/`push` instead). In `main`, `grep "public RootUI"` finds exactly two
+	///     classes, `TimelineView` (`origin/main:src/deluge/gui/views/timeline_view.h`) and `KeyboardScreen`
 	///     (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), and **both** forward to `View::buttonAction`
-	///     (`TimelineView::buttonAction` in `gui/views/timeline_view.cpp`, `KeyboardScreen::buttonAction`). So "is the
-	///     current UI the root UI" is not an approximation of that reachability rule -- it **is** the rule, exactly.
+	///     (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
+	///     `KeyboardScreen::buttonAction`). So "is the current UI the root UI" is not an approximation of that
+	///     reachability rule -- it **is** the rule, exactly.
 	///
 	/// `services::GlobalControls` ports both groups and gates only the second on
 	/// `SceneStack::input_top().is_root()`. `services::MidiLearn` ports only arms of the second

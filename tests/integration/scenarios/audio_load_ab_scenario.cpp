@@ -49,7 +49,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_view.h" // fileBrowserShouldNotPreview
+#include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename
 #include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
 #include "memory/heaps.h"                   // failNextAllocationOfSize
@@ -781,7 +781,7 @@ bool openGuestBrowser() {
 	}
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipView);
+	changeRootUI(&instrumentClipRootView());
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                                              /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);
@@ -1691,7 +1691,7 @@ void deluge_scenario_audio_load_ab_begin(void) {
 	// The preview stage must not start a voice: this harness has no audio path driving it, and the
 	// property under test is that a DEFERRED preview is asked for again, which is upstream of
 	// sounding. This is the same flag the UI itself sets to suppress preview audio.
-	instrumentClipView.fileBrowserShouldNotPreview = true;
+	instrumentClipSetFileBrowserShouldNotPreview(true);
 
 	// The state a song load starts from, which is the only state in which the alternate-dir ordering
 	// this compares means anything: the directory MIGHT exist, and nothing has probed it yet.
