@@ -118,26 +118,6 @@ IGNORE_TEST(FreezeTests, AKnobRecordedJustAfterAPlayingClipIsShortenedPastThePla
 	STRCMP_EQUAL("", editor.nodesMisplaced().c_str());
 }
 
-// Automation shifted so its first node is after the clip's start and a node falls on the step a shortening removes:
-// to keep the value at the clip's start, the shortening reads it (AutoParam::trimToLength()) at the new length while
-// the node past it is still there, interpolating between two nodes no distance apart. That divides by zero, which
-// kills the tests with SIGFPE; the device's division gives a wrong value instead.
-IGNORE_TEST(FreezeTests, ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart) {
-	Instruments world;
-	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
-	longPress(0, 1, 6, 1);
-	shiftAuto(-1);
-	zoom(1);
-	shiftAuto(-1);
-	zoom(-1);
-	const int32_t at_start = editor.at(0);
-	shorten(-1);
-
-	LONGS_EQUAL(180, world.synth_clip->loopLength);
-	LONGS_EQUAL(at_start, editor.at(0));
-	STRCMP_EQUAL("", editor.nodesMisplaced().c_str());
-}
-
 // A drum row's depth route shown in the automation editor, then AFFECT ENTIRE pressed: before the editor chooses one of
 // the kit's own parameters, the gold knobs' indicators read the route's value from the kit's parameters, where its id
 // is no parameter's index (View::setActiveModControllableTimelineCounter(), ParamSet::getValueForControl()). The

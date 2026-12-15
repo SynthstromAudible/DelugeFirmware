@@ -118,6 +118,7 @@ a MIDI clip's CC and the arrangement.
 | `ShiftAndAGoldKnobsPressDeleteAutomation` | Shift and a gold knob's press delete automation, leaving the last pad's value |
 | `TheHorizontalEncoderAndBackDeleteAutomation` | The horizontal encoder held and back pressed delete automation too |
 | `ShiftAndTheHorizontalEncoderChangeTheClipsLength` | Shift and the horizontal encoder shorten and lengthen the clip a step at a time, the grid greying past its end |
+| `ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart` | Shortening a clip whose shifted automation starts after the clip's start, with a node on the step removed, keeps the value at the clip's start |
 | `ShiftAndTheHorizontalEncodersPressDoubleTheClip` | Shift and the horizontal encoder's press double the clip, its automation repeated |
 | `SelectAndShortcutPadsChooseTheParameter` | Select and a parameter's shortcut pad choose the parameter shown, and Affect Entire goes back to the overview |
 | `AnOverviewPadOpensItsParameter` | On the overview, a parameter's pad opens it in the editor |
