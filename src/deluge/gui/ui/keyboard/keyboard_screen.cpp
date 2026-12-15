@@ -311,11 +311,14 @@ void KeyboardScreen::updateActiveNotes() {
 			}
 		}
 
-		// Ensure the note the user is trying to sound isn't already sounding
-		NoteRow* noteRow = ((InstrumentClip*)activeInstrument->getActiveClip())->getNoteRowForYNote(newNote);
-		if (noteRow) {
-			if (noteRow->sequenced) {
-				continue;
+		// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
+		// note, so this one sounds, and is recorded if recording. A kit's pads are the clip view's, which do that.
+		if (activeInstrument->type != OutputType::KIT) {
+			auto* activeClip = (InstrumentClip*)activeInstrument->getActiveClip();
+			ModelStackWithNoteRow* modelStackWithNoteRow =
+			    activeClip->getNoteRowForYNote(newNote, modelStack->addTimelineCounter(activeClip));
+			if (NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull()) {
+				noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 			}
 		}
 

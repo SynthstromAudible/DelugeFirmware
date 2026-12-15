@@ -128,11 +128,14 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			    modelStackWithNoteRow,
 			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
 
-			// NoteRow must not already be sounding a note
-			const bool alreadySounding = noteRow && noteRow->sequenced;
+			// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
+			// note, so this one sounds, and is recorded if recording
+			if (noteRow) {
+				noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+			}
 
 			// If we wanna record...
-			if (!alreadySounding && instrumentClip && shouldRecordNotes && instrumentClip->armedForRecording) {
+			if (instrumentClip && shouldRecordNotes && instrumentClip->armedForRecording) {
 				// Special case - if recording session to arrangement, then yes we do want to record to the Clip always
 				// (even if not designated as "active")
 				const bool toArrangement =
@@ -187,10 +190,8 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			    }
 			}
 			*/
-			if (!alreadySounding) {
-				beginAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
-				                        note, velocity, mpeValues, midiChannel);
-			}
+			beginAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
+			                        note, velocity, mpeValues, midiChannel);
 		}
 
 		// Note-off

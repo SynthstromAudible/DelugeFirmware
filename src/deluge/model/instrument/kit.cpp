@@ -1538,31 +1538,34 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		// this note-on.
 		instrumentClipView.reportMPEInitialValuesForNoteEditing(modelStackWithNoteRow, mpeValues);
 
-		if (!thisNoteRow || !thisNoteRow->sequenced) {
-
-			if (thisNoteRow && shouldRecordNoteOn) {
-
-				int16_t const* mpeValuesOrNull = nullptr;
-
-				if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
-					mpeValuesOrNull = mpeValues;
-				}
-
-				instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull);
-				if (getRootUI()) {
-					getRootUI()->noteRowChanged(instrumentClip, thisNoteRow);
-				}
-			}
-			// TODO: possibly should change the MPE params' currentValue to the initial values, since that usually does
-			// get updated by the subsequent MPE that will come in. Or does that not matter?
-
-			if (thisNoteRow && thisDrum->type == DrumType::SOUND
-			    && !thisNoteRow->paramManager.containsAnyMainParamCollections()) {
-				FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
-			}
-
-			beginAuditioningforDrum(modelStackWithNoteRow, thisDrum, velocity, mpeValues, channel);
+		// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
+		// note, so this one sounds, and is recorded if recording
+		if (thisNoteRow) {
+			thisNoteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 		}
+
+		if (thisNoteRow && shouldRecordNoteOn) {
+
+			int16_t const* mpeValuesOrNull = nullptr;
+
+			if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
+				mpeValuesOrNull = mpeValues;
+			}
+
+			instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull);
+			if (getRootUI()) {
+				getRootUI()->noteRowChanged(instrumentClip, thisNoteRow);
+			}
+		}
+		// TODO: possibly should change the MPE params' currentValue to the initial values, since that usually does
+		// get updated by the subsequent MPE that will come in. Or does that not matter?
+
+		if (thisNoteRow && thisDrum->type == DrumType::SOUND
+		    && !thisNoteRow->paramManager.containsAnyMainParamCollections()) {
+			FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
+		}
+
+		beginAuditioningforDrum(modelStackWithNoteRow, thisDrum, velocity, mpeValues, channel);
 	}
 
 	// Note-off
