@@ -27,6 +27,8 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
 #include <cstddef>
 #include <new>
@@ -82,6 +84,53 @@ void PublishCase::block(std::size_t /*n*/) {
 	const modulation::LaneSnapshot* next = snapshot_of(r);
 	if (next != nullptr) {
 		modulation::discardSnapshot(next, r.published);
+	}
+}
+
+namespace {
+
+/// The lane the edit cases write: kEditNodes nodes over a loop of kEditLoop.
+constexpr int32_t kEditNodes = 64;
+constexpr int32_t kEditLoop = 384;
+
+deluge::project::DocAutoParam& edit_lane() {
+	static auto* lane =
+	    new (deluge::memory::alloc_fast(sizeof(deluge::project::DocAutoParam), alignof(deluge::project::DocAutoParam)))
+	        deluge::project::DocAutoParam{};
+	return *lane;
+}
+
+} // namespace
+
+void LaneEditCase::setup(std::size_t /*n*/) {
+	deluge::project::DocAutoParam& lane = edit_lane();
+	if (!lane.nodes().empty()) {
+		return;
+	}
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
+	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	for (int32_t i = 0; i < kEditNodes; ++i) {
+		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, lane, i * (kEditLoop / kEditNodes), i << 20,
+		                                    false);
+	}
+}
+
+void LaneEditCase::block(std::size_t /*n*/) {
+	deluge::project::DocAutoParam& lane = edit_lane();
+	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
+	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	switch (kind_) {
+	case LaneEdit::WriteOwn:
+		lane.write_nodes()[0].set_offset(++value_);
+		break;
+	case LaneEdit::WriteHeld: {
+		const deluge::project::DocAutoParam held = lane; // what an undo step's snapshot of the lane holds
+		lane.write_nodes()[0].set_offset(++value_);
+		break;
+	}
+	case LaneEdit::ShiftRecorded:
+		(void)deluge::project::shift_recorded(lane, 1, kEditLoop);
+		break;
 	}
 }
 

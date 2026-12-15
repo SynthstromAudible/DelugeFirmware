@@ -1000,6 +1000,9 @@ std::span<const Case> mod_matrix_list() {
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		DELUGE_BENCH_CASE(list, publish_patched_set, PublishCase{});
+		DELUGE_BENCH_CASE(list, lane_write_own, LaneEditCase{LaneEdit::WriteOwn});
+		DELUGE_BENCH_CASE(list, lane_write_held, LaneEditCase{LaneEdit::WriteHeld});
+		DELUGE_BENCH_CASE(list, lane_shift_recorded, LaneEditCase{LaneEdit::ShiftRecorded});
 		return list;
 	}();
 	return mod_matrix.cases();
