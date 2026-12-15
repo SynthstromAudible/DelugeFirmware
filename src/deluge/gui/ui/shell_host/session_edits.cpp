@@ -4,6 +4,7 @@
 ///        so the view and the session scene run one copy.
 
 #include "gui/ui/shell_host/session_model.h"
+#include "project/lane_write_scope.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -593,6 +594,7 @@ float last_hue = kFirstHue;
 } // namespace
 
 void give_track_a_hue(Output& output) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a new track's first hue
 	if (output.colour != 0) {
 		return;
 	}

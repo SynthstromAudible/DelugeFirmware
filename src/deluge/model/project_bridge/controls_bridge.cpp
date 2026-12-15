@@ -107,7 +107,7 @@ bool writeKnobPairs(
     deluge::base::function_ref<deluge::instruments::classic::KnobPairs(const deluge::instruments::classic::KnobPairs&)>
         change) {
 	const std::optional<deluge::project::ControlsAddress> address = controlsAddressOf(sound);
-	std::vector<ControllerMapping>* record = address ? song.project.resolveControls(*address) : nullptr;
+	const std::vector<ControllerMapping>* record = address ? song.project.controls(*address) : nullptr;
 	// A record not holding all the mod knobs would read the missing ones as param id 0: the engine's knobs stand in.
 	const bool whole = record != nullptr && record->size() == kNumModButtons * kNumPhysicalModKnobs;
 	const std::vector<ControllerMapping> before = whole ? *record : controlsOf(sound);
@@ -143,7 +143,7 @@ bool writeKnobPairs(
 		// The record resolved but its owner did not: write both copies, so they stay equal.
 		D_PRINTLN("controls refused: knobs written directly");
 		applyControls(sound, controls);
-		*record = std::move(controls);
+		*song.project.resolveControls(*address) = std::move(controls);
 	}
 	return true;
 }

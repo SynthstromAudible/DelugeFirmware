@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/set_baseline.h"
+#include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
 #include "model/edits/cable_model.h"
@@ -139,6 +140,8 @@ bool SetBaseline::may_refuse() const noexcept {
 }
 
 void SetBaseline::end_baselines(const project::Baselines& from, project::Baselines& into) const {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a copy of the baselines being built for a check
 	if (!is_route(at_)) {
 		return;
 	}

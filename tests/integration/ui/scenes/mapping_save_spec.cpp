@@ -15,6 +15,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
@@ -74,6 +75,7 @@ std::optional<Value> elementOf(std::optional<Value> items) {
 std::optional<Value> savedOutput(Output& output, ::Song& song) {
 	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
 	{
+		const deluge::project::LaneWriteScope save{deluge::project::LaneWrite::Fresh}; // a save, as the song's does
 		ActiveWriterScope scope(writer);
 		output.writeToFile(nullptr, &song);
 	}
@@ -84,6 +86,7 @@ std::optional<Value> savedOutput(Output& output, ::Song& song) {
 std::optional<Value> savedClip(Clip& clip, ::Song& song) {
 	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
 	{
+		const deluge::project::LaneWriteScope save{deluge::project::LaneWrite::Fresh}; // a save, as the song's does
 		ActiveWriterScope scope(writer);
 		writer.writeOpeningTagBeginning("clip", true);
 		writer.writeAttribute("id", clip.id());
@@ -156,8 +159,11 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 	it("saves a knob the table holds: its channel, CC, flag and param", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(2, 74), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(2, 74), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		}
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();
 		const Value* knob = knobAt(*saved, 0);
@@ -173,14 +179,20 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
 		OwnerParamTarget outside{owner, patched(params::LOCAL_VOLUME)};
 		outside.param.space = deluge::project::ParamSpace::MIDI_CC;
-		f.song->project.mappings.learn(Mapping{.source = command(2, 74), .target = outside});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = command(2, 74), .target = outside});
+		}
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();
 		if (saved.has_value()) {
 			expect(saved->find("midiKnobs")).to_be_null();
 		}
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(0, 10), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(0, 10), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
+		}
 		saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();
 		if (saved.has_value()) {
@@ -196,10 +208,13 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(0, 11), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(0, 10), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(0, 11), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(0, 10), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		}
 		sound.effectsOwner()->knobs->loaded.push_back(Mapping{.source = command(5, 99), // as a file read it, which no table took
 		                                     .target = OwnerParamTarget{{}, patched(params::LOCAL_PITCH_ADJUST)}});
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
@@ -213,7 +228,10 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command mute = command(3, 40);
 		mute.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "No Such Device", .vendor_id = 0x1234, .product_id = 0x5678}};
-		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		}
 		f.clip->muteMIDICommand.clear();
 		std::optional<Value> saved = savedClip(*f.clip, *f.song);
 		expect(saved.has_value()).to_be_true();
@@ -230,7 +248,10 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		(void)endpoint_ports("MS-TWO-PORTS", 0x5501, 2);
 		Command mute = command(3, 40);
 		mute.device = hosted_ref("MS-TWO-PORTS", 0x5501, 2);
-		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		}
 		f.clip->muteMIDICommand.clear();
 		std::optional<Value> saved = savedClip(*f.clip, *f.song);
 		const Value* written = saved ? saved->find("muteMidiCommand") : nullptr;
@@ -244,7 +265,10 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		(void)endpoint_ports("MS-ANY-PORT", 0x5502, 2);
 		Command mute = command(3, 41);
 		mute.device = hosted_ref("MS-ANY-PORT", 0x5502, std::nullopt);
-		f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = mute, .target = ClipMuteTarget{f.clip->id()}});
+		}
 		f.clip->muteMIDICommand.clear();
 		std::optional<Value> saved = savedClip(*f.clip, *f.song);
 		const Value* written = saved ? saved->find("muteMidiCommand") : nullptr;
@@ -316,10 +340,13 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		Command input = command(4, 51);
 		input.device = MidiDeviceRef{deluge::project::MidiDin{}};
-		f.song->project.mappings.learn(Mapping{.source = command(1, 50), .target = DrumMuteTarget{*drum->id()}});
-		f.song->project.mappings.learn(Mapping{.source = input, .target = LaneInputTarget{*drum->id()}});
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(5, 36), .target = TrackInputTarget{*f.instrument->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = command(1, 50), .target = DrumMuteTarget{*drum->id()}});
+			f.song->project.mappings.learn(Mapping{.source = input, .target = LaneInputTarget{*drum->id()}});
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(5, 36), .target = TrackInputTarget{*f.instrument->id()}});
+		}
 		drum->muteMIDICommand.clear();
 		drum->midiInput.clear();
 		f.instrument->midiInput.clear();
@@ -341,8 +368,11 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		const spec::SongFixture current = spec::make_synth_song(); // the most recently built song is current
 		expect(currentSong).to_equal(current.song);
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *f.instrument->id()};
-		f.song->project.mappings.learn(
-		    Mapping{.source = command(2, 74), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(
+			    Mapping{.source = command(2, 74), .target = OwnerParamTarget{owner, patched(params::LOCAL_VOLUME)}});
+		}
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();
 		expect(text(saved ? knobAt(*saved, 0) : nullptr, "ccNumber")).to_equal(std::string{"74"});
@@ -353,8 +383,11 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		const spec::SongFixture current = spec::make_kit_song();
 		expect(currentSong).to_equal(current.song);
-		f.song->project.mappings.learn(Mapping{.source = command(1, 50), .target = DrumMuteTarget{*drum->id()}});
-		f.song->project.mappings.learn(Mapping{.source = command(4, 51), .target = LaneInputTarget{*drum->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = command(1, 50), .target = DrumMuteTarget{*drum->id()}});
+			f.song->project.mappings.learn(Mapping{.source = command(4, 51), .target = LaneInputTarget{*drum->id()}});
+		}
 		drum->muteMIDICommand.clear();
 		drum->midiInput.clear();
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
@@ -370,9 +403,12 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		auto& sound = *static_cast<SoundInstrument*>(other.instrument);
 		const ControlsAddress owner{ControlsAddress::Kind::OUTPUT, *other.instrument->id()};
 		// The saving song's table names the same id, with other bindings: none of them is this owner's to write.
-		saving.song->project.mappings.learn(
-		    Mapping{.source = command(0, 11), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
-		saving.song->project.mappings.learn(Mapping{.source = command(3, 36), .target = TrackInputTarget{owner.id}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			saving.song->project.mappings.learn(
+			    Mapping{.source = command(0, 11), .target = OwnerParamTarget{owner, patched(params::LOCAL_PAN)}});
+			saving.song->project.mappings.learn(Mapping{.source = command(3, 36), .target = TrackInputTarget{owner.id}});
+		}
 		expect(sound.effectsOwner()->knobs->loaded.empty()).to_be_true(); // it holds no knob outside a table
 		other.instrument->midiInput.channelOrZone = 6;
 		std::optional<Value> saved = savedOutput(*other.instrument, *saving.song);
@@ -406,7 +442,10 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);
 		input.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 3}};
-		f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		}
 		f.instrument->midiInput.clear();
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();
@@ -417,7 +456,10 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		Command input = command(MIDI_CHANNEL_MPE_LOWER_ZONE, Command::kNone);
 		input.device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}};
-		f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.mappings.learn(Mapping{.source = input, .target = TrackInputTarget{*f.instrument->id()}});
+		}
 		f.instrument->midiInput.clear();
 		std::optional<Value> saved = savedOutput(*f.instrument, *f.song);
 		expect(saved.has_value()).to_be_true();

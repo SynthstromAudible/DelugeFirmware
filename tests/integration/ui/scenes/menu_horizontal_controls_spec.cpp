@@ -14,6 +14,7 @@
 /// toolkit-level counterpart `unit/ui/widgets/columns_spec.cpp` already established the pattern for.
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -390,11 +391,17 @@ struct Rig {
 	SoundInstrument* without_ranges() {
 		auto* sound = static_cast<SoundInstrument*>(song.instrument);
 		for (int32_t s = 0; s < kNumSources; s++) {
-			deluge::test::set(sound->writeRecord().state(), "osc" + std::to_string(s + 1) + "/type", "square");
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::test::set(sound->writeRecord().state(), "osc" + std::to_string(s + 1) + "/type", "square");
+			}
 			sound->sourceResources[s].ranges.clear();
 		}
 		sound->deriveConfig();
-		deluge::bridge::recordLoadedSound(*sound, *song.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordLoadedSound(*sound, *song.song);
+		}
 		return sound;
 	}
 	/// @brief `open` on a context whose sound port refuses every write, as `main`'s `getOrCreateFirstRange` fails

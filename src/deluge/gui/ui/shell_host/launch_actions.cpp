@@ -4,6 +4,7 @@
 ///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -210,6 +211,8 @@ void every_other_output(const ::Output& except, void (Arrangement::*step)(::Outp
 } // namespace
 
 bool mute_track_in_arrangement(project::TrackId track) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Unrecorded}; // a mute pad: no Edit records it yet
 	::Output* const output = output_for(track);
 	if (output == nullptr) {
 		return false;
@@ -244,6 +247,8 @@ bool mute_track_in_arrangement(project::TrackId track) {
 }
 
 bool solo_track_in_arrangement(project::TrackId track) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Unrecorded}; // a solo pad: no Edit records it yet
 	::Output* const output = output_for(track);
 	if (output == nullptr) {
 		return false;
@@ -267,6 +272,8 @@ bool solo_track_in_arrangement(project::TrackId track) {
 }
 
 void arm_track(project::TrackId track) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Unrecorded}; // arming a track: no Edit records it yet
 	if (::Output* output = output_for(track)) {
 		output->setArmedForRecording(!output->armedForRecording);
 	}

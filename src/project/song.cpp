@@ -109,6 +109,22 @@ std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
 	return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 }
 
+const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) const {
+	switch (address.kind) {
+	case ControlsAddress::Kind::OUTPUT: {
+		const DocOutput* output = output_structure.find(address.id);
+		return output != nullptr ? &output->controls : nullptr;
+	}
+	case ControlsAddress::Kind::DRUM: {
+		const DocDrum* drum = drum_structure.find(address.id);
+		return drum != nullptr ? &drum->controls : nullptr;
+	}
+	case ControlsAddress::Kind::SONG:
+		break;
+	}
+	return nullptr;
+}
+
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {

@@ -24,6 +24,7 @@
 #include "instruments/classic/params.h"
 #include "model/baselines.h"
 #include "music/preset_scales.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -1163,7 +1164,10 @@ describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 		reset_globals();
 		spec::SongFixture f = spec::make_synth_song();
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
-		deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		}
 		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
 		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
 		expect(lane->clip_offset).not_().to_equal(int64_t{0});
@@ -1181,7 +1185,10 @@ describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 		reset_globals();
 		spec::SongFixture f = spec::make_synth_song();
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(*f.instrument->id());
-		deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*f.song, owner, deluge::instruments::classic::param::kLpfFrequency, 0x10000000);
+		}
 		const deluge::project::DocAutoParam* lane = f.song->project.backed_params.find(owner, f.clip->id())
 		                                                ->findEngineParam(deluge::instruments::classic::param::kLpfFrequency);
 		const int64_t before = lane->clip_offset;

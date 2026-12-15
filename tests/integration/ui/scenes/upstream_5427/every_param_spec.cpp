@@ -249,6 +249,7 @@ void set_all(Song& song) {
 		owners.push_back(owner);
 	}
 	for (const project::OwnerId& owner : owners) {
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const project::RecordWriter<project::DocBaselines> baselines = song.project.baselines.by_owner.write(owner);
 		for (auto& [id, value] : baselines->params) {
 			if (has_param(song, owner, id)) {

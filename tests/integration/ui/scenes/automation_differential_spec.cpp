@@ -11,6 +11,7 @@
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
 /// the digests they read there.
 
+#include "project/lane_write_scope.h"
 #include "support/automation_ledger.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
@@ -170,7 +171,10 @@ void learn_lpf() {
 
 /// @brief `kLearnedCc` at @p value on DIN, as the app's MIDI input hands it over.
 void send_learned_cc(uint8_t value) {
-	deluge::midi::refreshMappingIndex();
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::midi::refreshMappingIndex();
+	}
 	bool thru = false;
 	deluge::test::received::cc(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
 	                           value, &thru);

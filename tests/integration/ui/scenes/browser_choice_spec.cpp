@@ -36,6 +36,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -349,8 +350,11 @@ struct SongRig {
 	SongRig() {
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
-		deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
-		deluge::test::set(sound->writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+			deluge::test::set(sound->writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+		}
 		sound->deriveConfig();
 		Sample* sample = make_sample();
 		range = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
@@ -359,7 +363,10 @@ struct SongRig {
 		sample->filePath = std::string{kChosenPath}; // the record names the range's file by its sample
 		range->sampleHolder.startPos = 0;
 		range->sampleHolder.endPos = sample->lengthInSamples;
-		deluge::bridge::recordLoadedSound(*sound, *song.song); // set field by field: recorded as a load does
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordLoadedSound(*sound, *song.song); // set field by field: recorded as a load does
+		}
 	}
 
 	/// @brief The context `SoundEditor::setup` would have resolved for source 0.
@@ -717,7 +724,10 @@ void give_three_ranges(SongRig& model) {
 		range->sampleHolder.endPos = sample->lengthInSamples;
 	}
 	model.range = static_cast<MultisampleRange*>(model.source->ranges.getElement(0));
-	deluge::bridge::recordLoadedSound(*sound, *model.song.song);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::recordLoadedSound(*sound, *model.song.song);
+	}
 }
 
 /// @brief Shift + (0,5) on @p r's several ranges: the note-range picker, standing in for the file selector. Turn it to

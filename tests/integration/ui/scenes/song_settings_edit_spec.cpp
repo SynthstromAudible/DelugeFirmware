@@ -25,6 +25,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
@@ -415,7 +416,10 @@ describe song_settings_edit("SetSetting", $ {
 		const SettingAddress input{SettingGroupId::AUDIO_INPUT, *deluge::bridge::trackAddressOf(*f.output, *f.song)};
 		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::makeScalar("specificTrack"));
 		deluge::edits::audioInputSettingFor(*f.output, "outputRecordingFrom", Value::makeNumber(*source->id()));
-		f.song->clearRecordingFromReferencesTo(source);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->clearRecordingFromReferencesTo(source);
+		}
 		expect(recorded(*f.song, input, "outputRecordingFrom")).to_equal(std::string{"-1"});
 		expect(f.output->getOutputRecordingFrom()).to_be_null();
 	});
@@ -666,7 +670,10 @@ describe song_settings_edit("SetSetting", $ {
 	it("records a hibernating kit row's arp", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
-		f.song->moveInstrumentToHibernationList(f.instrument);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->moveInstrumentToHibernationList(f.instrument);
+		}
 		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/numOctaves", Value::makeNumber(4));
 		const auto lane = deluge::bridge::laneAddressOf(*drum, *f.song);
 		expect(lane.has_value()).to_be_true();

@@ -2,6 +2,7 @@
 /// @brief Scale mode on an instrument clip: the model's entry, exit and root change keep a pitch on its pad row; the
 ///        host's clip-screen commands answer what the scene shows.
 
+#include "project/lane_write_scope.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
@@ -158,14 +159,20 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
 		const int32_t channel = midi.getChannel();
 		const MIDITransposeControlMethod method = MIDITranspose::controlMethod;
-		midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		}
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
 		clip.inScaleMode = false;
 		const bind::ScaleOutcome entry = deluge::gui::shell_host::clip_edits().enter_scale_mode(
 		    current_address(), bind::ScaleEntry::clip_screen_on(std::nullopt));
 		const bool in_scale = clip.inScaleMode;
 		MIDITranspose::controlMethod = method;
-		midi.setChannel(channel);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(channel);
+		}
 		expect(entry).to_equal(bind::ScaleOutcome{.ran = true, .refused = true});
 		expect(in_scale).to_equal(false, "still chromatic");
 	});

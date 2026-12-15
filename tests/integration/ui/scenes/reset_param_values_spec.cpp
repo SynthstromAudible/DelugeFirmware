@@ -24,6 +24,7 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
 #include "support/menu_context.h"
@@ -130,7 +131,10 @@ std::optional<int64_t> cable_offset(Song& song, const OwnerKey& key) {
 spec::SongFixture edited_synth() {
 	spec::SongFixture f = spec::make_synth_song();
 	spec::make_current(f.song);
-	deluge::model::set_baseline(*f.song, key_of(f).owner, ip::kLpfFrequency, kBaseline);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::model::set_baseline(*f.song, key_of(f).owner, ip::kLpfFrequency, kBaseline);
+	}
 	(void)set(*f.song, lpf_of(key_of(f)), kBaseline + 0x01000000);
 	deluge::edits::Context ctx = context_of(*f.song);
 	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar};
@@ -214,8 +218,11 @@ describe reset_param_values("Reset Param Values", ${
 		spec::SongFixture f = edited_synth();
 		const OwnerKey key = key_of(f);
 		const deluge::plugin::ParamId depth = resonance_cable(key).id;
-		(*f.song->project.baselines.by_owner.write(key.owner)).routes[depth] =
-		    deluge::project::RouteBaseline{.amount = kRoute, .polarity = 0};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(*f.song->project.baselines.by_owner.write(key.owner)).routes[depth] =
+			    deluge::project::RouteBaseline{.amount = kRoute, .polarity = 0};
+		}
 		deluge::model::follow_baselines(*f.song, key.owner);
 		deluge::modulation::followPendingStructure(*f.song).finish();
 		expect(reset(*f.song, key)).to_equal(Error::NONE);

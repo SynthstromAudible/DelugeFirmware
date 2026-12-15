@@ -67,6 +67,7 @@
 /// reachability rule.
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "support/received_midi.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -1953,6 +1954,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		clone_onto(arranged);
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(deluge::edits::writes::insert(ctx, *synth, arranged, 0, arranged->loopLength()).has_value())
 		    .to_be_true();
 		expect(arranged->isArrangementOnlyClip()).to_be_true();

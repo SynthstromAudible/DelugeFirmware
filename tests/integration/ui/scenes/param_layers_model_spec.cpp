@@ -44,6 +44,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
@@ -304,8 +305,11 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const project::OwnerId kit_owner = project::OwnerId::instrument(*kit.instrument->id());
 		const project::OwnerKey row{.owner = drum_owner, .clip_id = kit.clip->id()};
 		expect(project::baseline_owner_of(kit.song->project, row)).to_equal(std::optional{drum_owner});
-		(*kit.song->project.baselines.by_owner.write(kit_owner)).params[ip::kLpfFrequency] = 111;
-		(*kit.song->project.baselines.by_owner.write(drum_owner)).params[ip::kLpfFrequency] = 222;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(*kit.song->project.baselines.by_owner.write(kit_owner)).params[ip::kLpfFrequency] = 111;
+			(*kit.song->project.baselines.by_owner.write(drum_owner)).params[ip::kLpfFrequency] = 222;
+		}
 		const project::ParamAddress row_lpf{.owner = drum_owner,
 		                                    .space = project::ParamSpace::ENGINE,
 		                                    .id = ip::kLpfFrequency,
@@ -317,7 +321,10 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const project::OwnerId track = project::OwnerId::instrument(*audio.output->id());
 		const project::OwnerKey clip_key{.owner = project::OwnerId::clip(audio.clip->id()), .clip_id = std::nullopt};
 		expect(project::baseline_owner_of(audio.song->project, clip_key)).to_equal(std::optional{track});
-		(*audio.song->project.baselines.by_owner.write(track)).params[ip::kLpfFrequency] = 333;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(*audio.song->project.baselines.by_owner.write(track)).params[ip::kLpfFrequency] = 333;
+		}
 		const project::ParamAddress clip_lpf{.owner = project::OwnerId::clip(audio.clip->id()),
 		                                     .space = project::ParamSpace::ENGINE,
 		                                     .id = ip::kLpfFrequency,
@@ -342,16 +349,25 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const ParamCollection& row_set = *row->paramManager.getPatchedParamSet();
 		// A drum's filter starts open, at the top: lowered first, so a move up shows
 		const int32_t drum_low = kit.song->project.baselines.param(drum_owner, ip::kLpfFrequency) - (1 << 24);
-		deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 		const int32_t row_before = deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ);
 		// The kit's own baseline is not the row's: moving it leaves the row where it was
-		deluge::model::set_baseline(*kit.song, kit_owner, ip::kLpfFrequency,
-		                            kit.song->project.baselines.param(kit_owner, ip::kLpfFrequency) + 5000);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*kit.song, kit_owner, ip::kLpfFrequency,
+			                            kit.song->project.baselines.param(kit_owner, ip::kLpfFrequency) + 5000);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 		expect(deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ)).to_equal(row_before);
 		// The drum's is: the row moves with it
-		deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low + 1000);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low + 1000);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 		expect(deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ)).to_equal(row_before + 1000);
 		spec::make_current(previous);
@@ -363,10 +379,16 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const ParamCollection& clip_set = *audio.clip->paramManager.getUnpatchedParamSet();
 		const deluge::plugin::ParamId track_lpf = deluge::host::chains::param::kLpfFrequency;
 		const int32_t track_low = audio.song->project.baselines.param(track, track_lpf) - (1 << 24);
-		deluge::model::set_baseline(*audio.song, track, track_lpf, track_low);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*audio.song, track, track_lpf, track_low);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 		const int32_t clip_before = deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ);
-		deluge::model::set_baseline(*audio.song, track, track_lpf, track_low + 3000);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*audio.song, track, track_lpf, track_low + 3000);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 		expect(deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ)).to_equal(clip_before + 3000);
 		spec::make_current(previous);
@@ -406,9 +428,12 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const int32_t played = active != nullptr ? lane_at(active, 0) : 0;
 		const deluge::plugin::ParamId route =
 		    deluge::bridge::cable_depth(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
-		deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, baseline + 0x1000);
-		deluge::model::set_route_baseline(*loaded.song, loaded.owner, route,
-		                                  project::RouteBaseline{.amount = 0x08000000, .polarity = 1});
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, baseline + 0x1000);
+			deluge::model::set_route_baseline(*loaded.song, loaded.owner, route,
+			                                  project::RouteBaseline{.amount = 0x08000000, .polarity = 1});
+		}
 		deluge::modulation::followPendingStructure(*loaded.song).finish();
 		deluge::modulation::publishDirtyLanes(true);
 		for (std::size_t c = 0; c < loaded.clips.size(); c++) {
@@ -479,8 +504,11 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const int32_t played = lane_at(loaded.clips[0], 0);
 		const uint32_t built = deluge::modulation::publishedLaneCopies();
 
-		deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency,
-		                            loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency) + 4096);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency,
+			                            loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency) + 4096);
+		}
 		deluge::modulation::publishDirtyLanes(true);
 
 		const deluge::modulation::LaneSnapshot* after = set.published();
@@ -506,6 +534,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(again.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		// A baseline of 0 is no entry; every param reads the baseline it had
 		for (const auto& [id, value] : before.params) {
@@ -545,6 +574,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
+		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		expect(before.routes.size()).to_equal(std::size_t{2});
 		const Loaded again = load_json(saved(*first.song));
@@ -569,6 +599,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
+		const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
 		expect(before.routes.size()).to_equal(std::size_t{1});
 		const Loaded again = load_json(saved(*first.song));

@@ -245,6 +245,8 @@ void drumRecordWritten(const uint32_t& id, void* context) {
 } // namespace
 
 Song::Song() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
@@ -461,6 +463,8 @@ void Song::takeSongBaselines() {
 }
 
 void Song::setupDefault() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a new song's defaults: nothing holds its records yet
 	runtimeView.inClipMinderViewOnLoad = true;
 
 	seedRandom();
@@ -1399,6 +1403,8 @@ void Song::assignMissingIds() {
 // Idempotent: a drum already bound returns immediately, so the assignMissingIds and Kit::addDrum call sites compose
 // without double-binding or double-minting.
 void Song::adoptDrum(Drum* drum, bool arrive) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
 	if (drum->doc() != nullptr) {
 		return;
 	}
@@ -1471,6 +1477,8 @@ bool Song::bind_drum_record(Drum& drum) {
 }
 
 void Song::drum_arrived(Drum& drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an arriving drum's records take what it read
 	if (readingFromFile_) {
 		return; // a song's own read records its rows, and its bindings wait for the sweep once every id is final
 	}
@@ -1510,6 +1518,8 @@ static_assert(!std::is_copy_constructible_v<AudioOutput> && !std::is_copy_assign
 // seedDocOutputIdentity(), and bind it to the song's model. Idempotent: an output already bound returns immediately, so
 // the assignMissingIds call site composes without double-binding or double-minting.
 void Song::adoptOutput(Output* output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an output joining the song: its records take what it holds
 	if (output->doc() != nullptr) {
 		return;
 	}
@@ -1570,6 +1580,8 @@ void Song::adoptOutput(Output* output) {
 // (as removeDocDrum does): during whole-song teardown currentSong is nulled first and the whole project — the
 // output_structure with it — is destroyed wholesale, so no per-output removal is needed then.
 void Song::removeDocOutput(Output* output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow an output leaving the song
 	// Only the output's own record: an output of another song may share its id.
 	if (output->id() && output->model() == &project && project.output_structure.find(*output->id()) != nullptr) {
 		if (output->type == OutputType::SYNTH) {
@@ -3731,6 +3743,8 @@ void Song::moveOutput(Output* output, int32_t direction) {
 }
 
 void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an instrument taking another's place adopts its records
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
 	deluge::modulation::LaneOperation operation;
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
@@ -3991,6 +4005,8 @@ void Song::retargetRecordingFromReferences(Output* oldOutput, Output* newOutput)
 }
 
 void Song::deleteOutput(Output* output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow an output leaving the song
 	clearRecordingFromReferencesTo(output);
 	if (output->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
@@ -5020,6 +5036,8 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 }
 
 Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset, Clip* displayClip) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
@@ -5334,6 +5352,8 @@ AudioOutput* Song::getFirstAudioOutput() {
 AudioInputChannel defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
 
 AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a new audio output
 	int32_t highestNumber = 0;
 
 	// Find highest number existent so far
@@ -6132,6 +6152,8 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 }
 
 Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
 
 	// Allocate memory for audio clip
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));

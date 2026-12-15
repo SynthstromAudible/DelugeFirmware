@@ -104,6 +104,8 @@ Kit::Kit() : Instrument(OutputType::KIT), arpeggiator(), defaultArpSettings() {
 }
 
 void Kit::select_drum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the kit's selected row: a view state no history holds
 	selected_drum_ = drum;
 	if (doc() != nullptr) {
 		writeDoc()->selected_drum = drum != nullptr ? drum->id() : std::nullopt;
@@ -199,6 +201,8 @@ void Kit::relink_drums(std::span<Drum* const> drums, const Song& song) {
 }
 
 Kit::~Kit() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a kit going
 #if ALPHA_OR_BETA_VERSION
 	// A drum still in the rendering list here would be walked by the render after it is destroyed below.
 	if (!renderingDrums.empty()) {
@@ -578,6 +582,8 @@ deluge::storage::Walk Kit::walkCrucialSampleDemands(deluge::storage::SampleLoadV
 }
 
 void Kit::addDrum(Drum* newDrum, Song* adoptSong) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum joining it
 	if (holds(newDrum)) {
 		return; // the kit's already: its row is, and nothing may keep it as a drum whose row went
 	}
@@ -656,6 +662,8 @@ void Kit::rederive_arp() {
 }
 
 void Kit::removeDrum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
 	// A kit the records hold rows for loses the row; the reconciler detaches the drum, which the caller takes back
 	if (currentSong != nullptr && drum->id().has_value() && deluge::model::kit_record(*currentSong, *this) != nullptr) {
 		const deluge::project::KitRowId row{*drum->id()};
@@ -687,6 +695,8 @@ void Kit::remove_from_pool(Drum* drum) {
 }
 
 void Kit::drumRemoved(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
 	Drum* posted = drum;
 	(void)midi_selection_.compare_exchange_strong(posted, nullptr, std::memory_order_acq_rel);
 	// Drop the drum's DOM structural record on genuine removal. Guarded on currentSong && doc() so

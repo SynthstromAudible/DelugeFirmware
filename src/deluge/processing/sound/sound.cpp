@@ -2590,6 +2590,8 @@ MultiRange* Sound::getOrCreateFirstRange(int32_t s) {
 }
 
 void Sound::recordHeldRanges(int32_t s) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the ranges the engine holds as it plays
 	const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 	if (std::vector held = sourceResources[s].heldRanges();
 	    !std::ranges::equal(held, deluge::instruments::classic::source_ranges(state(), id))) {
@@ -2714,6 +2716,8 @@ void Sound::applyRouting() {
 void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* knobsSong,
                         ArpeggiatorSettings* arpSettings, const deluge::project::ArpRecord* arpRecord,
                         const char* pathAttribute) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a save captures the sound's values into its record
 	// The instrument writes its own settings; the effects', the params, the arpeggiator and the mod knobs sit between
 	// its pieces in the file.
 	const deluge::project::SoundRouting& record = this->routing();

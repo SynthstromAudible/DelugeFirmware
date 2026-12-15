@@ -5,6 +5,7 @@
 ///        row's pad). The views call these, so each has one copy.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "project/lane_write_scope.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
@@ -216,6 +217,7 @@ public:
 			if (output->id() != std::optional<uint32_t>{output_id}) {
 				continue;
 			}
+			const project::DefaultWriteScope record_scope{project::LaneWrite::Unrecorded}; // no Edit records a hue yet
 			if (fine) {
 				// A hue step at a time; 0 means "no colour yet", so the step passes over it.
 				auto colour = static_cast<int16_t>(output->colour + offset);
@@ -491,6 +493,7 @@ std::expected<void, EditRefusal> delete_track(project::TrackId track) {
 	// that was on it), so they can't outlive it. As with the other track deletions, this isn't undoable.
 	actionLogger.deleteAllLogs();
 	{
+		const project::LaneWriteScope scope{project::LaneWrite::Unrecorded}; // the history is cleared above
 		edits::Context ctx{*currentSong, currentSong->project};
 		edits::writes::clear(ctx, *output); // none of its instances has a clip, so none is lost
 	}

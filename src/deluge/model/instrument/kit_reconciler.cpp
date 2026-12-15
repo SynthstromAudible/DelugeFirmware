@@ -18,6 +18,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
+#include "project/lane_write_scope.h"
 
 #include "io/midi/mapping_index_stale.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -122,6 +123,8 @@ bool DrumHibernation::holds(project::KitRowId id) const {
 }
 
 void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a drum the history lets go
 	Drum* drum = take(id);
 	if (drum == nullptr) {
 		return;
@@ -228,6 +231,8 @@ void forget_kit_rows(::Song& song, project::TrackId track) {
 }
 
 void reconcile_kit(::Song& song, ::Kit& kit) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the kit's records follow what the kit holds
 	const project::Kit* record = kit_record(song, kit);
 	if (record == nullptr) {
 		return;

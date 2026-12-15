@@ -32,6 +32,12 @@ LaneWriteScope::~LaneWriteScope() {
 	write_path().innermost = outer_;
 }
 
+DefaultWriteScope::DefaultWriteScope(LaneWrite kind) noexcept {
+	if (write_path().innermost == nullptr) {
+		scope_.emplace(kind);
+	}
+}
+
 std::optional<LaneWrite> current_lane_write() noexcept {
 	const LaneWriteScope* const scope = write_path().innermost;
 	return scope != nullptr ? std::optional<LaneWrite>{scope->kind_} : std::nullopt;

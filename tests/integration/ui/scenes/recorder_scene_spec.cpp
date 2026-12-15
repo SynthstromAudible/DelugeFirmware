@@ -40,6 +40,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
+#include "project/lane_write_scope.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -354,7 +355,10 @@ Kit* loose_kit(::Song& song) {
 	params.setupUnpatched();
 	deluge::model::initGlobalParams(&params);
 	auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
-	deluge::bridge::hold_params(kit, nullptr, &params, true);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::hold_params(kit, nullptr, &params, true);
+	}
 	return kit;
 }
 
@@ -363,7 +367,10 @@ SoundInstrument* loose_synth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	deluge::bridge::hold_params(synth, nullptr, &params, true);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::hold_params(synth, nullptr, &params, true);
+	}
 	return synth;
 }
 
@@ -545,7 +552,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	it("keeps the sound's record current: the attached sample is in the record a save writes", _ {
 		Guards g;
 		Rig r;
-		deluge::bridge::recordLoadedSound(*r.sound, *r.song.song); // the square source, as a load records it
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordLoadedSound(*r.sound, *r.song.song); // the square source, as a load records it
+		}
 		expect(deluge::harness::soundIncoherence(*r.sound, *r.song.song)).to_equal(std::string{});
 		r.open();
 		r.tick(0);
@@ -606,7 +616,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	it("refuses an attach whose path names no take in memory, and nothing changes", _ {
 		Guards g;
 		Rig r;
-		deluge::bridge::recordLoadedSound(*r.sound, *r.song.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordLoadedSound(*r.sound, *r.song.song);
+		}
 		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(), 0, 0, "SAMPLES/RECORD/NOWHERE.WAV")).to_be_false();
 		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(r.range->getAudioFileHolder()->audioFile).to_be_null();
@@ -1762,6 +1775,7 @@ struct FakesRig {
 	RecorderScene scene;
 
 	FakesRig() {
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
 		output.instrument = deluge::project::InstrumentSlot{.plugin = "deluge.instrument"};
 		host.sound.take = 0; // the range the take began on is still there

@@ -8,6 +8,7 @@
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "gui/ui/load/instrument_load.h"
+#include "project/lane_write_scope.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"
@@ -582,8 +583,11 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		layouts.absent = true;
 		PerformancePorts ports{layouts};
 		r.seed(Sentinel{});
-		deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
-		                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
+			                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		}
 		view.setActiveModControllableTimelineCounter(r.f.clip); // the knobs on a clip until the view's focus
 		setRootUILowLevel(&performanceView);
 		expect(performanceView.opened()).to_be_true();

@@ -22,6 +22,7 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "support/main_numbering.h"
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
@@ -1571,7 +1572,10 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 			menu::bindings::write(nodes::mod_fx_type, f.ctx, static_cast<int32_t>(ModFXType::FLANGER));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod)->binding->renderEffects().mod_fx.type)
 			    .to_equal(ModFXType::FLANGER);
-			deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });
+			}
 			covered++;
 		}
 

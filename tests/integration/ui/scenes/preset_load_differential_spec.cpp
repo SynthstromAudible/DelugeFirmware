@@ -13,6 +13,7 @@
 /// the instrument load's job after every step, and the long-press deadline where a case holds a button.
 
 #include "model/project_bridge/param_held.h"
+#include "project/lane_write_scope.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -138,7 +139,10 @@ struct SongScope {
 		}
 		if (spec.opens == Opens::SynthToRow) {
 			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
-			drum->set_path(spec.dir);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				drum->set_path(spec.dir);
+			}
 			row = song.clip->getNoteRowForDrum(drum, &row_index);
 			song.instrument->name = "KIT000";
 			song.instrument->dirPath = "KITS";
@@ -166,9 +170,15 @@ struct SongScope {
 			sleeper->name = spec.hibernating;
 			sleeper->setupAsDefaultSynth(&params);
 			// A hibernating synth keeps its params backed up with the song, as one that lost its last clip does.
-			deluge::bridge::hold_params(sleeper, nullptr, &params, true);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::bridge::hold_params(sleeper, nullptr, &params, true);
+			}
 			song.song->addOutput(sleeper);
-			song.song->moveInstrumentToHibernationList(sleeper);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				song.song->moveInstrumentToHibernationList(sleeper);
+			}
 		}
 		if (spec.shared) {
 			// A second clip on the browsed instrument, so a load changes the browsed clip's instrument alone.

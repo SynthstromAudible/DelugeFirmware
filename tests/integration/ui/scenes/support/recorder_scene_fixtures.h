@@ -8,6 +8,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/edits/setting_edit.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -89,7 +90,9 @@ struct Rig {
 
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{}, ShellConfig{}) {
-		currentSong = song.song; // the app's ports resolve addresses in the current song
+		const deluge::project::LaneWriteScope seed1{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
+		currentSong = song.song;                // the app's ports resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
 		deluge::test::set(sound->writeRecord().state(), "osc1/type",

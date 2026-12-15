@@ -38,6 +38,22 @@ private:
 	friend std::optional<LaneWrite> current_lane_write() noexcept;
 };
 
+/// @brief A LaneWriteScope of its kind only where no scope is open. An entry point reached both from inside a scope
+/// (an Edit, an undo, a load) and from none says how the history holds its writes for the latter alone: the scope
+/// already open keeps saying it for the former.
+class DefaultWriteScope {
+public:
+	explicit DefaultWriteScope(LaneWrite kind) noexcept;
+	~DefaultWriteScope() = default;
+	DefaultWriteScope(const DefaultWriteScope&) = delete;
+	DefaultWriteScope& operator=(const DefaultWriteScope&) = delete;
+	DefaultWriteScope(DefaultWriteScope&&) = delete;
+	DefaultWriteScope& operator=(DefaultWriteScope&&) = delete;
+
+private:
+	std::optional<LaneWriteScope> scope_;
+};
+
 /// @return The innermost scope's kind, or nullopt outside every scope.
 [[nodiscard]] std::optional<LaneWrite> current_lane_write() noexcept;
 

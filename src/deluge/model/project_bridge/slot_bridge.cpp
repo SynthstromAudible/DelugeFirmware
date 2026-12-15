@@ -22,6 +22,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
+#include "project/lane_write_scope.h"
 
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
@@ -290,6 +291,7 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 }
 
 void recordLoadedOutput(::Output& output, ::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read output's records
 	auto record = [&](::Sound& sound) { recordLoadedSound(sound, song); };
 	if (output.type == OutputType::SYNTH) {
 		record(*static_cast<SoundInstrument*>(&output));

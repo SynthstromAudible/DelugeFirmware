@@ -1,6 +1,7 @@
 #include "model/project_bridge/setting_projection.h"
 #include "arp/params.h"
 #include "modulation/params/arp_param_set.h"
+#include "project/lane_write_scope.h"
 
 #include "effects/reverb.h"
 #include "model/clip/audio_clip.h"
@@ -620,6 +621,8 @@ const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::Setting
 }
 
 void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // an arp's record seeded from the arp before its first write
 	if (const auto* lane = std::get_if<project::LaneAddress>(&address.owner);
 	    lane != nullptr && address.group == project::SettingGroupId::LANE_ARP) {
 		::Drum* drum = drumWithId(song, lane->drum_id);

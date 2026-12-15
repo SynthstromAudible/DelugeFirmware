@@ -450,7 +450,10 @@ describe knob_records("the knob records, by Edit", ${
 		}
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		}
 		const auto keyOf = [](InstrumentClip* clip) {
 			return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clip->id())};
 		};

@@ -25,6 +25,7 @@
 #include "model/model_stack.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
@@ -78,6 +79,8 @@ void Instrument::setDirPath(std::string_view newPath) {
 	}
 }
 void Instrument::setDefaultVelocity(uint8_t v) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the velocity the instrument remembers as it is played
 	defaultVelocity = v;
 	if (doc() != nullptr) {
 		writeDoc()->default_velocity = v;

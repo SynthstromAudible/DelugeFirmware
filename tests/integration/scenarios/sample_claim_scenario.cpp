@@ -929,7 +929,7 @@ std::string knobName(const deluge::modulation::KnobTarget& target) {
 bool recordMatches(Sound& sound) {
 	const std::optional<deluge::project::ControlsAddress> address = deluge::bridge::controlsAddressOf(sound);
 	const std::vector<deluge::project::ControllerMapping>* record =
-	    address ? currentSong->project.resolveControls(*address) : nullptr;
+	    address ? currentSong->project.controls(*address) : nullptr;
 	return record != nullptr && *record == deluge::bridge::controlsOf(sound);
 }
 

@@ -10,6 +10,7 @@
 /// transition's state, the transport's flags tick by tick, a stem export's screen) is in the frozen facts beside them
 /// (`support/arranger_facts.h`).
 
+#include "project/lane_write_scope.h"
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
@@ -216,6 +217,7 @@ diff::Mask guest_keys() {
 ///        scene reads the name it edits from the record.
 void records_named() {
 	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		if (deluge::project::DocOutput* const record =
 		        output->id() ? currentSong->project.output_structure.writable(*output->id()) : nullptr) {
 			record->name = output->name.c_str();

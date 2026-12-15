@@ -3,6 +3,7 @@
 ///        saver's endings reaches the browser, and the folder it makes. On `tests/fixtures/card-preset-browsers.card`;
 ///        the saves run through the document save's seam, so nothing is written but the folder.
 
+#include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/save/document_jobs.h"
@@ -127,7 +128,10 @@ describe preset_save_port("the host's preset saver", $ {
 		fx::make_current(kit.song);
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
 		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(std::string{"KICK"}));
-		drum->set_path("SYNTHS/DRUMS");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			drum->set_path("SYNTHS/DRUMS");
+		}
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
 		deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::KitRow,
 		                                           .output_type = OutputType::SYNTH,

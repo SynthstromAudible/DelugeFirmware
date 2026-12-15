@@ -19,6 +19,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "storage/storage_manager.h"
 
 #include <functional>
@@ -145,7 +146,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const EffectsOwner owner = *loose->effectsOwner();
 			const deluge::effects::EffectStates base = owner.effects();
 			for (const SettingCase& c : settingCases()) {
-				deluge::model::storeEffects(owner, base);
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					deluge::model::storeEffects(owner, base);
+				}
 				deluge::effects::EffectStates expected = base;
 				c.field(expected);
 				expect(c.path + (deluge::bridge::applyEffectSetting(owner, c.path, c.value) == Error::NONE ? " ok" : " refused"))
@@ -161,7 +165,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const EffectsOwner owner = *static_cast<Kit*>(f.instrument)->effectsOwner();
 			const deluge::project::FxChain* record = owner.view->bound();
 			expect(record).not_().to_be_null("the bound record");
-			deluge::model::setChainView(owner, ModFXParam::OFFSET, FilterType::HPF);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::setChainView(owner, ModFXParam::OFFSET, FilterType::HPF);
+			}
 			if (record != nullptr) {
 				expect(int(record->mod_fx_param)).to_equal(int(ModFXParam::OFFSET), "the record's mod FX view");
 				expect(int(record->filter_type)).to_equal(int(FilterType::HPF), "the record's filter view");
@@ -172,13 +179,22 @@ describe effects_owner("an owner's EffectsOwner", ${
 		it("seeds a record it binds from what it plays, and takes it back when unbound", _ {
 			spec::SongFixture f = spec::make_kit_song();
 			const EffectsOwner owner = *static_cast<Kit*>(f.instrument)->effectsOwner();
-			deluge::model::unbindChain(owner);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::unbindChain(owner);
+			}
 			expect(owner.view->bound()).to_be_null("the record bound before binding");
-			deluge::model::setChainView(owner, ModFXParam::DEPTH, FilterType::LPF);
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_BAND; });
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::setChainView(owner, ModFXParam::DEPTH, FilterType::LPF);
+				deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_BAND; });
+			}
 
 			deluge::project::Song model; // another model, whose master chain record the kit's chain binds
-			deluge::model::bindChain(owner, model, {.kind = deluge::project::ChainAddress::Kind::SONG});
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::bindChain(owner, model, {.kind = deluge::project::ChainAddress::Kind::SONG});
+			}
 			const deluge::project::FxChain& chain = *model.master_effects.get();
 			expect(owner.view->bound()).to_equal(&chain, "the bound record");
 			expect(int(chain.mod_fx_param)).to_equal(int(ModFXParam::DEPTH), "the seeded mod FX view");
@@ -187,10 +203,13 @@ describe effects_owner("an owner's EffectsOwner", ${
 			if (seeded != nullptr) {
 				expect(int(seeded->filter.lpf_mode)).to_equal(int(FilterMode::SVF_BAND), "the seeded LPF mode");
 			}
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; });
-			deluge::model::setChainView(owner, ModFXParam::FEEDBACK, FilterType::HPF);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; });
+				deluge::model::setChainView(owner, ModFXParam::FEEDBACK, FilterType::HPF);
 
-			deluge::model::unbindChain(owner);
+				deluge::model::unbindChain(owner);
+			}
 			expect(owner.view->bound()).to_be_null("the record bound after unbinding");
 			expect(int(owner.effects().filter.lpf_mode)).to_equal(int(FilterMode::SVF_NOTCH), "the LPF mode taken back");
 			expect(int(owner.view->modFXParam())).to_equal(int(ModFXParam::FEEDBACK), "the mod FX view taken back");
@@ -290,7 +309,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			deluge::effects::EffectStates next = owner.effects();
 			next.filter.lpf_mode = FilterMode::SVF_NOTCH;
 			next.stutter.reversed = true;
-			deluge::model::storeEffects(owner, next);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::storeEffects(owner, next);
+			}
 			expect(owner.effects()).to_equal(next, "the stored settings");
 			expect(owner.binding->renderEffects()).to_equal(next, "the render's settings");
 		});
@@ -299,7 +321,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			spec::SongFixture f = spec::make_kit_song();
 			auto& kit = *static_cast<Kit*>(f.instrument);
 			const EffectsOwner owner = *kit.effectsOwner();
-			kit.channel().view().write(ModFXParam::DEPTH, kit.channel().view().filterType());
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				kit.channel().view().write(ModFXParam::DEPTH, kit.channel().view().filterType());
+			}
 			deluge::model::projectEffects(owner);
 			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::DEPTH), "the render's mod FX view");
 		});
@@ -312,7 +337,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			                                 "the settings it plays are its record's");
 			deluge::effects::EffectStates next = owner.effects();
 			next.stutter.quantized = !next.stutter.quantized;
-			deluge::model::storeEffects(owner, next);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::storeEffects(owner, next);
+			}
 			expect(deluge::instruments::classic::sound_effects(sound.state())).to_equal(next, "its record after a store");
 			expect(owner.binding->renderEffects()).to_equal(next, "the render's copy");
 

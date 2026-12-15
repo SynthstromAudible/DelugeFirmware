@@ -146,6 +146,7 @@ void AudioOutput::seedDocOutputIdentity() {
 }
 
 void AudioOutput::cloneFrom(AudioOutput* other) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a clone being built
 	channel_.cloneFrom(other->channel_);
 	setInputChannel(other->inputChannel);
 

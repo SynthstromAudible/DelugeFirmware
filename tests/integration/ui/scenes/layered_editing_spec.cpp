@@ -213,7 +213,10 @@ std::optional<uint8_t> route_polarity(Song& song, const Loaded& loaded, const Cl
 Loaded fixture() {
 	Loaded loaded = open({lpf(0x20000000)});
 	if (loaded.clips.size() == 1) {
-		deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, 100);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, 100);
+		}
 		seed(*loaded.song, lpf_of(loaded, loaded.clips[0]), 125, {{0, 10}, {16, 30, true}});
 	}
 	return loaded;
@@ -251,7 +254,10 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.write(*output.id())->track_link = on;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		song.project.output_structure.write(*output.id())->track_link = on;
+	}
 }
 
 /// Whether the lane's player holds an override (a knob's value over the automation it plays).
@@ -693,7 +699,10 @@ describe layered_editing("Layered editing", ${
 			Song& song = *loaded.song;
 			const project::ParamAddress route = route_of(loaded, loaded.clips[0]);
 			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, 0)).to_be_true();
-			project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100});
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100});
+			}
 			deluge::model::follow_baselines(song, loaded.owner);
 			seed(song, route, 125, {{0, 20}});
 			expect(value_at(song, route, 0)).to_equal(145);

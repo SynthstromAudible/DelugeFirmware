@@ -18,6 +18,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
@@ -55,7 +56,10 @@ Loaded open(const std::vector<std::string>& clips) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.write(*output.id())->track_link = on;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		song.project.output_structure.write(*output.id())->track_link = on;
+	}
 }
 
 project::ParamAddress lpf_of(const Loaded& loaded, const Clip* clip) {

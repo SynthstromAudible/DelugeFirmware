@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/mapping_bridge.h"
+#include "project/lane_write_scope.h"
 
 #include "io/midi/mapping_index.h"
 #include "libdeluge/system.h"
@@ -554,6 +555,8 @@ void cloneOutputMappings(const ::Output& from, ::Output& to, ::Song& song) {
 }
 
 void forgetClipMappings(::Song& song, uint32_t clip) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Unrecorded}; // a deleted clip's bindings go: no Edit records them yet
 	if (holdForAppLoop(song, {.kind = PendingOp::Kind::FORGET_CLIP, .id = clip})) {
 		return;
 	}
@@ -667,7 +670,9 @@ void discardPendingMappingOps() {
 }
 
 void handOverInstrument(::Song& song, uint32_t from, uint32_t to, bool knobs) {
-	applyPendingMappingOps(song); // a write the render made first lands first
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an instrument taking another's place adopts its bindings
+	applyPendingMappingOps(song);          // a write the render made first lands first
 	tableEdited(song);
 	MappingTable& mappings = song.project.mappings;
 	if (knobs) {
@@ -748,6 +753,8 @@ RowCommandMoves::RowCommandMoves(::Song& song) : song_(song) {
 }
 
 RowCommandMoves::~RowCommandMoves() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // moved rows' commands land in the records
 	rowCommandMovesOpen--;
 	applyPendingMappingOps(song_);
 }
@@ -769,6 +776,8 @@ void recordMovedDrumCommands(::Kit& kit, std::span<const Mapping> before, std::s
 }
 
 void mappingNoLongerRelative(const deluge::project::OwnerParamTarget& target, const MidiCommand& source, ::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // a knob found sending absolute values as it is played
 	requireAppLoop();
 	const std::span<const Mapping> entries = song.project.mappings.entries();
 	for (size_t i = 0; i < entries.size(); i++) {
@@ -806,6 +815,8 @@ MidiCommand sectionCommand(const MappingTable& mappings, uint8_t section) {
 }
 
 void setSectionCommand(MappingTable& mappings, uint8_t section, const MidiCommand& command) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Unrecorded}; // a section command learned: no Edit records it yet
 	if (command.contains_something()) {
 		mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}});
 	}

@@ -16,6 +16,7 @@
  */
 
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -545,6 +546,7 @@ bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId 
 
 bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner, plugin::ParamId depth,
                         RouteBaseline route, std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
+	const DefaultWriteScope record_scope{LaneWrite::Fresh}; // a trial copy for a check
 	Baselines trial = baselines; // shares every owner's table; only the owner's is copied, by the write
 	trial.by_owner.write(owner)->routes[depth] = route;
 	return std::ranges::all_of(cleared, [&](const ClearedCable& entry) {

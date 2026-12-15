@@ -170,7 +170,7 @@ std::string soundIncoherence(::Sound& sound, ::Song& song, CoherenceChecks check
 	if (checks.controls) {
 		const std::optional<deluge::project::ControlsAddress> owner = deluge::bridge::controlsAddressOf(sound);
 		const std::vector<deluge::project::ControllerMapping>* controls =
-		    owner ? song.project.resolveControls(*owner) : nullptr;
+		    owner ? song.project.controls(*owner) : nullptr;
 		if (controls == nullptr || *controls != deluge::bridge::controlsOf(sound)) {
 			return "controls";
 		}

@@ -1107,7 +1107,7 @@ void testSetControls(deluge::edits::Context& ctx) {
 	deluge::edits::SetControls edit{address, controls};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "controls: a mapping list is applied");
 	check(sound.modKnobs[2][1].target == resonance, "controls: the runtime's mod knob follows");
-	check(*ctx.model.resolveControls(address) == controls, "controls: the record holds the list");
+	check(*ctx.model.controls(address) == controls, "controls: the record holds the list");
 	const std::vector<deluge::project::Mapping> knobs = ctx.model.mappings.params_of(address);
 	check(knobs.size() == 1 && knobs[0].source.note_or_cc == 74 && knobs[0].relative
 	          && std::get<deluge::project::OwnerParamTarget>(knobs[0].target).param

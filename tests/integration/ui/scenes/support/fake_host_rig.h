@@ -7,6 +7,7 @@
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "project/instrument_slot.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -66,6 +67,8 @@ struct FakeHostRig {
 	/// The clip gets no arp record: the sound root's arpeggiator page lists the same rows without one.
 	/// @param state The synth's state.
 	void hold_synth(const instruments::classic::SoundState& state) {
+		const deluge::project::LaneWriteScope seed1{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		host.sound.states[kSynthSlot.id] = state;
 		(*model.output_structure.write(kSynthSlot.id)).instrument = project::InstrumentSlot{
 		    .plugin = "deluge.instrument", .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(state)};

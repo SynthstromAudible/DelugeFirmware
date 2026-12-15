@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/baseline_codec.h"
+#include "project/lane_write_scope.h"
 
 #include "base/panic.h"
 #include "definitions.h"
@@ -353,6 +354,7 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 }
 
 project::model_map<project::OwnerId, project::NamedBaselines> installBaselines(::Song& song, LayeredRead& read) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read
 	NamedByOwner named;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		installOutput(song, read, *output, named);

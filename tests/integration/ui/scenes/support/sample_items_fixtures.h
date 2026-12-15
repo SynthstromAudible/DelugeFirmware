@@ -13,6 +13,7 @@
 #include "peak_seed.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/lane_write_scope.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 #include "support/record_state.h"
@@ -74,6 +75,8 @@ inline constexpr OscCase kOscCases[] = {
 /// as
 ///        a load does, so the record the menu reads is the sound's truth.
 inline void seed_osc_case(Sound& sound, Song& song, Sample* sample, const OscCase& c, int32_t which) {
+	const deluge::project::LaneWriteScope seed1{
+	    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 	// The kinds and the engine go in through their rules, as a load reaches them: a file can hold ring mod or FM over a
 	// sample or wavetable kind, which the menus refuse to write
 	for (int32_t i = 0; i < 2; i++) {

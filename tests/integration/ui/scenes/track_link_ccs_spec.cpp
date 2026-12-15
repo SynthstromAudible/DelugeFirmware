@@ -12,6 +12,7 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -72,7 +73,10 @@ MidiSong open() {
 	}
 	loaded.clips = clips_of(*loaded.song, loaded.midi);
 	loaded.owner = project::OwnerId::instrument(*loaded.midi->id());
-	loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
+	}
 	changeRootUI(&sessionView);
 	return loaded;
 }

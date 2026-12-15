@@ -6,6 +6,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "project/instrument_slot.h"
+#include "project/lane_write_scope.h"
 #include "support/learned_fixture.h"
 #include "support/printers/sound_routing_printer.h"
 #include "support/song_fixture.h"
@@ -53,7 +54,10 @@ describe sound_routing_lifetime("a sound's routing, from its own to its kit row'
 		SoundDrum* drum = row_holding(f, kRouted);
 		static_cast<Kit*>(f.instrument)->addDrum(drum);
 		const deluge::project::SoundRouting* slot = &drum->doc()->instrument->routing;
-		f.song->removeDocDrum(drum);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->removeDocDrum(drum);
+		}
 		expect(&drum->routing()).not_().to_equal(slot);
 		expect(drum->routing()).to_equal(kRouted);
 		expect(drum->sideChainSendLevel).to_equal(int32_t{123456});

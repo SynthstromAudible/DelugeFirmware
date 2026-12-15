@@ -40,6 +40,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value.h"
@@ -388,6 +389,7 @@ paramManagersMissing:
 Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDocument& document,
                                                         MIDIInstrument* midiInstrument, std::string* fileName,
                                                         bool updateFileName) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read
 	AudioEngine::logAction("readMidiDeviceDefinitionFile");
 
 	Error error = midiInstrument->readDeviceDefinitionFile(document.reader());

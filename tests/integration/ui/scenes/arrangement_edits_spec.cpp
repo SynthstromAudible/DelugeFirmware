@@ -281,6 +281,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		// remove.
 		deluge::project::Topology& topology = currentSong->project.topology;
 		expect(std::ranges::count(topology.tracks(), ar::track(0), &deluge::project::Track::id)).to_equal(std::ptrdiff_t{1});
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		std::optional<deluge::project::RecordWriter<deluge::project::Track>> writer = topology.write_track(ar::track(0));
 		deluge::project::Track* record = writer ? &**writer : nullptr;
 		if (record == nullptr) {

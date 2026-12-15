@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/song_serialization.h"
+#include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
 
@@ -59,6 +60,8 @@ namespace deluge::bridge {
 using namespace deluge::project;
 
 void saveSong(::Song& song, Serializer& out) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a save captures the runtime into the records: no history holds it
 	{
 		ActiveWriterScope scope(out); // the song's nested writers (outputs, drums) write through `out` too
 		// A song saves its param layers: each track's baselines, and each clip's lanes as offsets from them
@@ -165,6 +168,8 @@ bool isDecodedSongTag(char const* tagName) {
 }
 
 Error loadSong(::Song& song, Deserializer& in) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::ValueTreeDeserializer& tree = deluge::storage::treeReaderOf(in);
 	const deluge::serialization::Value* songNode = tree.currentValue();
 	if (songNode == nullptr || !songNode->isMap()) {

@@ -18,6 +18,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/track_link.h"
 #include "storage/storage_manager.h"
@@ -60,6 +61,7 @@ std::string fixture(std::string_view name) {
 }
 
 deluge::project::DocOutput& record_of(Song& song, const Output& output) {
+	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 	return *song.project.output_structure.writable(*output.id());
 }
 
@@ -101,7 +103,10 @@ SoundInstrument* loose_synth() {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	deluge::bridge::hold_params(synth, nullptr, &params, true);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::hold_params(synth, nullptr, &params, true);
+	}
 	return synth;
 }
 

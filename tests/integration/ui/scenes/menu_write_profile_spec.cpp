@@ -4,6 +4,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
@@ -93,6 +94,8 @@ std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t st
 /// SetEngineSetting::apply's phases on @p slot, as it runs them.
 void commit_phased(Phases& phases, Song& song, deluge::project::SlotAddress address, std::string_view path,
                    const Value& wanted) {
+	const deluge::project::LaneWriteScope seed1{
+	    deluge::project::LaneWrite::Fresh}; // the profiled commit writes as the spec's seed
 	const deluge::project::InstrumentSlot* slot =
 	    phases.time("resolve_slot", [&] { return song.project.resolveSlot(address); });
 	::Sound* sound = phases.time("sound_at", [&] { return deluge::bridge::soundAt(song, address); });

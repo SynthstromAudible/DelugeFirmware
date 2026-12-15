@@ -77,6 +77,11 @@ public:
 	/// @param address The controls' address.
 	/// @return The mappings, or nullptr.
 	std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
+	/// @brief The controls @p address names, to read; nullptr where resolveControls finds none. Valid until the owner's
+	/// record is next written.
+	/// @param address The controls' address.
+	/// @return The mappings, or nullptr.
+	[[nodiscard]] const std::vector<ControllerMapping>* controls(ControlsAddress address) const;
 	/// @brief The chain @p address names, to read: a kit's or an audio track's, or the master's; nullptr for an output
 	/// this song has no record of or whose record holds no chain. Valid until the owner's record is next written.
 	/// @param address The chain's address.
