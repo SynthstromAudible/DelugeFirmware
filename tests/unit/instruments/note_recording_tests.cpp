@@ -647,3 +647,79 @@ TEST(NoteRecordingTests, AReleaseWhosePressWasntRecordedLeavesTheNotesAlone) {
 	}
 	CHECK((notesOf(world) == Notes{{48, 6}}));
 }
+
+// In reverse, a long note held round the loop's end, which then wraps round the row's end, plays on the next loop, from
+// where it starts, near the loop's start, round the loop's end to where it was released: before, the row never started
+// it, as it looked for no note round the loop's end.
+TEST(NoteRecordingTests, ALongNoteRecordedInReverseRoundTheLoopsEndPlays) {
+	Instruments world;
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+	                                         SequenceDirection::REVERSE);
+	Notes notes;
+	std::array<bool, 3> playing{}; // Near the loop's start, past its end, and once it's ended
+	{
+		Recording recording(world);
+		Recording::play(1);
+		// Pressed on the step at 12 and held round the loop's end
+		for (int32_t ticks = 0; clip_view.rowPos() != 12 && ticks < 200; ++ticks) {
+			Recording::play(1);
+		}
+		holdAudition();
+		Recording::play(30);
+		releaseAudition();
+		notes = notesOf(world);
+		// The next loop
+		int32_t k = 0;
+		for (int32_t pos : {6, 85, 70}) {
+			for (int32_t ticks = 0; clip_view.rowPos() != pos && ticks < 200; ++ticks) {
+				Recording::play(1);
+			}
+			playing[k++] = world.row->sequenced;
+		}
+	}
+
+	CHECK((notes == Notes{{78, 30}}));
+	CHECK(playing[0]);
+	CHECK(playing[1]);
+	CHECK(!playing[2]);
+}
+
+// In reverse, a long note held round the loop's end and released inside itself, with no other note in its row, plays
+// from where it starts, near the loop's start: before, the row, which wasn't playing it, stepped back from it to the
+// note before it to look for the next note to start, found none and waited for the loop's end, past where the note
+// starts.
+TEST(NoteRecordingTests, ALongNoteRecordedInReverseAndReleasedInsideItselfPlays) {
+	Instruments world;
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+	                                         SequenceDirection::REVERSE);
+	Notes notes;
+	std::array<bool, 3> playing{}; // Near the loop's start, past its end, and once it's ended
+	{
+		Recording recording(world);
+		Recording::play(1);
+		// Pressed just before the step at 12 and held round the loop's end, to just inside where the note ends
+		for (int32_t ticks = 0; clip_view.rowPos() != 15 && ticks < 200; ++ticks) {
+			Recording::play(1);
+		}
+		holdAudition();
+		Recording::play(64);
+		releaseAudition();
+		notes = notesOf(world);
+		int32_t k = 0;
+		for (int32_t pos : {6, 85, 40}) {
+			for (int32_t ticks = 0; clip_view.rowPos() != pos && ticks < 200; ++ticks) {
+				Recording::play(1);
+			}
+			playing[k++] = world.row->sequenced;
+		}
+	}
+
+	CHECK((notes == Notes{{44, 64}}));
+	CHECK(playing[0]);
+	CHECK(playing[1]);
+	CHECK(!playing[2]);
+}
