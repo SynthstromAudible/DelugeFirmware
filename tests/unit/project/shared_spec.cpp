@@ -1,5 +1,5 @@
-// A shared payload: copies share one immutable value, and the last holder to go hands it to the host's retire hook, so
-// memory the render may still be reading is freed only once the render has moved past it.
+// A shared payload: copies share one immutable value, and the last holder to go hands it to the host's retire hook,
+// which frees it once nothing can still be reading it.
 #include "project/shared.h"
 
 #include "model_hooks_for_tests.h"

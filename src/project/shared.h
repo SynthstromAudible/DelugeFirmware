@@ -14,7 +14,7 @@ namespace deluge::project {
 
 /// @brief An immutable @p T that copies share. A holder writes it only through mutate(), and only while it is the
 ///        sole holder; anyone else copies it first. The last holder to go hands it to deluge_model_retire(), which
-///        frees it once the render can no longer be reading it.
+///        frees it once nothing can still be reading it.
 ///
 ///        The count changes only on the tiers that edit the model, never on the render: the render reads a payload
 ///        it is given and holds none.

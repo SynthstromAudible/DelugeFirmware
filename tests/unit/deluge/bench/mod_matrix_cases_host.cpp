@@ -19,6 +19,10 @@ void PublishCase::setup(std::size_t /*n*/) {
 }
 void PublishCase::block(std::size_t /*n*/) {
 }
+void LaneEditCase::setup(std::size_t /*n*/) {
+}
+void LaneEditCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

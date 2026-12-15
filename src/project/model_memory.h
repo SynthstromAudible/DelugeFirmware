@@ -31,8 +31,9 @@ extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) no
 /// @param alignment The alignment passed to the matching deluge_model_alloc.
 extern "C" void deluge_model_free(void* p, std::size_t alignment) noexcept;
 
-/// @brief Free @p p with @p destroy once nothing can still be reading it: the device waits until the render has moved
-/// past it (it may be reading the model in the block it is in), a host tool frees it at once.
+/// @brief Free @p p with @p destroy once nothing can still be reading it. Every host frees it at once while the render
+/// reads only published copies of the model; a host whose render reads the payloads themselves waits until the render
+/// has moved past it.
 /// @param p       The memory, holding a payload no holder reaches any more.
 /// @param destroy Destroys the payload and frees @p p.
 extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept;
