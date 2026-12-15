@@ -19,7 +19,8 @@
 // settings. Run as the midi_settings_reference scenario (scenarios/drivers/driver.h):
 //
 //   midi_settings_reference reference <out.json>
-//       the factory follow map, each old follow-file tag's params and the settings documents' schema revisions
+//       the factory follow map, each old follow-file tag's params, each device's factory settings, MIDI follow's
+//       default settings and the settings documents' schema revisions
 //
 // The expected behaviour of the old XML files (tests/golden/midi/expected/) was recorded by next's readers before
 // stage 3 deleted them, and is fixed from here on.
@@ -29,6 +30,7 @@
 #include "arp/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
 #include "project/midi_settings_codec.h"
@@ -148,6 +150,22 @@ Value params_json() {
 	return params;
 }
 
+/// Each kind of device's factory settings, as a device file's body: DIN, the three upstream USB ports and a hosted
+/// device (any hosted device's are the same).
+Value factory_devices_json() {
+	using namespace deluge::project;
+	Value devices = Value::makeArray();
+	for (const MidiDeviceRef& device :
+	     {MidiDeviceRef{MidiDin{}}, MidiDeviceRef{MidiUsbUpstream{.port = 1}},
+	      MidiDeviceRef{MidiUsbUpstream{.port = 2}}, MidiDeviceRef{MidiUsbUpstream{.port = 3}},
+	      MidiDeviceRef{MidiUsbDownstream{.name = "hosted", .vendor_id = 0, .product_id = 0, .port = std::nullopt}}}) {
+		const Value file = encode_midi_device(deluge::midi::settings::factory_device(device), "reference");
+		const Value* body = file.find("midiDevice");
+		devices.append(body != nullptr ? *body : Value::makeMap());
+	}
+	return devices;
+}
+
 /// The header a settings document of @p kind is written with.
 Value header_of(const Value& document) {
 	const Value* header = document.find("deluge");
@@ -166,6 +184,10 @@ Value reference_json() {
 	const Value* bindings = body != nullptr ? body->find("bindings") : nullptr;
 	reference.set("factory", bindings != nullptr ? *bindings : Value::makeArray());
 	reference.set("params", params_json());
+	reference.set("devices", factory_devices_json());
+	const Value follow = deluge::project::encode_midi_follow({}, "reference");
+	const Value* follow_body = follow.find("midiFollow");
+	reference.set("followDefaults", follow_body != nullptr ? *follow_body : Value::makeMap());
 	return reference;
 }
 

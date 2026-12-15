@@ -2853,5 +2853,162 @@
 				"scope": "global"
 			}
 		}
+	},
+	"devices": [
+		{
+			"device": {
+				"kind": "din"
+			},
+			"connection": {
+				"sendClock": true,
+				"receiveClock": true,
+				"thru": false,
+				"relative": false,
+				"velocityToLevel": 0
+			},
+			"zones": {
+				"in": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				},
+				"out": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				}
+			},
+			"mappings": []
+		},
+		{
+			"device": {
+				"kind": "usbUpstream",
+				"port": 1
+			},
+			"connection": {
+				"sendClock": true,
+				"receiveClock": true,
+				"thru": false,
+				"relative": false,
+				"velocityToLevel": 0
+			},
+			"zones": {
+				"in": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				},
+				"out": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				}
+			},
+			"mappings": []
+		},
+		{
+			"device": {
+				"kind": "usbUpstream",
+				"port": 2
+			},
+			"connection": {
+				"sendClock": true,
+				"receiveClock": false,
+				"thru": false,
+				"relative": false,
+				"velocityToLevel": 0
+			},
+			"zones": {
+				"in": {
+					"lowerMembers": 7,
+					"upperMembers": 7
+				},
+				"out": {
+					"lowerMembers": 7,
+					"upperMembers": 7
+				}
+			},
+			"mappings": []
+		},
+		{
+			"device": {
+				"kind": "usbUpstream",
+				"port": 3
+			},
+			"connection": {
+				"sendClock": true,
+				"receiveClock": false,
+				"thru": false,
+				"relative": false,
+				"velocityToLevel": 0
+			},
+			"zones": {
+				"in": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				},
+				"out": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				}
+			},
+			"mappings": []
+		},
+		{
+			"device": {
+				"kind": "usbDownstream",
+				"name": "hosted",
+				"vendorId": "0x0000",
+				"productId": "0x0000",
+				"port": null
+			},
+			"connection": {
+				"sendClock": true,
+				"receiveClock": true,
+				"thru": false,
+				"relative": false,
+				"velocityToLevel": 0
+			},
+			"zones": {
+				"in": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				},
+				"out": {
+					"lowerMembers": 0,
+					"upperMembers": 0
+				}
+			},
+			"mappings": []
+		}
+	],
+	"followDefaults": {
+		"channels": {
+			"a": null,
+			"b": null,
+			"c": null,
+			"track1": null,
+			"track2": null,
+			"track3": null,
+			"track4": null,
+			"track5": null,
+			"track6": null,
+			"track7": null,
+			"track8": null,
+			"track9": null,
+			"track10": null,
+			"track11": null,
+			"track12": null,
+			"track13": null,
+			"track14": null,
+			"track15": null,
+			"track16": null
+		},
+		"kitRootNote": 36,
+		"feedback": {
+			"channel": "none",
+			"automation": "disabled",
+			"filter": false
+		},
+		"displayParamPopup": false,
+		"mappings": [],
+		"flashImported": false,
+		"legacyNoticeShown": false
 	}
 }

@@ -4,12 +4,18 @@
 //! its path relative to the input it was found under, with `.json` for its extension. `--card` is the card root the
 //! files' samples are found under; `--report` keeps what could not be converted as JSON.
 //!
+//! A directory that is a card root (or its `SETTINGS` folder) also has its old MIDI settings converted in place:
+//! `SETTINGS/MIDIDevices.XML` (or the card root's) and `SETTINGS/MIDIFollow.XML` become `SETTINGS/MIDI/`, and the XML
+//! is left as it is.
+//!
 //! A file saved with param layers (#5425's firmware) is converted by the firmware's own reader: the host harness
 //! (`--harness`, else `DELUGE_HARNESS`, else `build/cargo-harness/harness/golden_vt_render`) loads it and saves the
 //! firmware's JSON (its `convert_layered` scenario). With no harness, that file is refused and the others upgrade.
 #![forbid(unsafe_code)]
 
+use deluge_upgrade::documents;
 use deluge_upgrade::report::Report;
+use deluge_upgrade::settings::{Reference, convert_settings};
 use deluge_upgrade::tree::Node;
 use deluge_upgrade::upgrade::{Context, is_layered, layered_reader_input, upgrade_bytes};
 use std::path::{Path, PathBuf};
@@ -53,32 +59,6 @@ fn parse_args() -> Result<Args, String> {
         report,
         harness,
     })
-}
-
-/// Every XML document under `input` (or `input` itself), with its path relative to where it was found.
-fn documents(input: &Path) -> std::io::Result<Vec<(PathBuf, PathBuf)>> {
-    if input.is_file() {
-        let name = input.file_name().map(PathBuf::from).unwrap_or_default();
-        return Ok(vec![(input.to_path_buf(), name)]);
-    }
-    let mut found = Vec::new();
-    let mut pending = vec![input.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(&dir)? {
-            let path = entry?.path();
-            if path.is_dir() {
-                pending.push(path);
-            } else if path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("xml"))
-            {
-                let relative = path.strip_prefix(input).unwrap_or(&path).to_path_buf();
-                found.push((path, relative));
-            }
-        }
-    }
-    found.sort();
-    Ok(found)
 }
 
 /// The host harness that runs the firmware's reader: `--harness`, else `DELUGE_HARNESS`, else the harness build's,
@@ -174,6 +154,20 @@ fn main() -> ExitCode {
     let mut report = Report::default();
     let mut failed = 0;
     for input in &args.inputs {
+        if input.is_dir() {
+            match convert_settings(input, Reference::bundled()) {
+                Ok(settings) => {
+                    for written in settings.written {
+                        eprintln!("SETTINGS {}", written.display());
+                    }
+                }
+                Err(why) => {
+                    eprintln!("deluge-upgrade: {}: MIDI settings: {why}", input.display());
+                    report.note(&input.display().to_string(), "settings", why.to_string());
+                    failed += 1;
+                }
+            }
+        }
         let found = match documents(input) {
             Ok(found) => found,
             Err(e) => {
