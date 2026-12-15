@@ -1,6 +1,6 @@
 #pragma once
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h" // Scale (return type of getCurrentScale)
 #include <cstdint>
 
@@ -36,7 +36,7 @@ public:
 	Scale getCurrentScale() const;
 
 	// TODO: make these private later, and maybe rename modeNotes
-	NoteSet modeNotes;
+	PitchClassSet modeNotes;
 	int16_t rootNote{};
 
 	bool operator==(const MusicalKey&) const = default;

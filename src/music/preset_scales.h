@@ -1,6 +1,6 @@
 #pragma once
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 
 #include <array>
 #include <bitset>
@@ -26,7 +26,7 @@ namespace deluge::music {
  * DEF_NOTES keeps the notes array intact on the trip through the preprocessor, since
  * cpp doesn't understand arrays, seeing { and } as a normal tokens.
  */
-#define DEF_NOTES(...) NoteSet({__VA_ARGS__})
+#define DEF_NOTES(...) PitchClassSet({__VA_ARGS__})
 
 // Note: Value of note intervals taken from here: https://www.apassion4jazz.net/scales2.html
 #define DEF_SCALES()                                                                                                   \
@@ -95,14 +95,14 @@ enum Scale : uint8_t {
 #define OFFICIAL_FIRMWARE_RANDOM_SCALE_INDEX 7
 #define OFFICIAL_FIRMWARE_NONE_SCALE_INDEX 8
 
-extern const NoteSet presetScaleNotes[NUM_PRESET_SCALES];
+extern constinit const PitchClassSet presetScaleNotes[NUM_PRESET_SCALES];
 extern std::array<char const*, NUM_SCALELIKE> scalelikeNames;
 
 const char* getScaleName(Scale scale);
 
-Scale getScale(NoteSet notes);
+Scale getScale(PitchClassSet notes);
 
-bool isUserScale(NoteSet notes);
+bool isUserScale(PitchClassSet notes);
 
 void ensureNotAllPresetScalesDisabled(std::bitset<NUM_PRESET_SCALES>& disabled);
 

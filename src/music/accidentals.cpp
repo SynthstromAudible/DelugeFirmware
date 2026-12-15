@@ -95,7 +95,8 @@ NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 }
 
 /// Nothing moves; only the scale around the notes changes.
-NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, NoteSet target_scale) {
+NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key,
+                              PitchClassSet target_scale) {
 	// A marked note keeps its marker, as the anchor it names is the one it hangs off.
 	if (!marker.is_derived()) {
 		return {.pitch = pitch, .anchor = lineage_anchor(pitch, marker, old_key)};
@@ -106,8 +107,8 @@ NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledK
 	// themselves, so those which land outside the new key come back to it unmarked.
 	const int32_t derived_anchor = old_key.display_anchor(pitch);
 	const bool anchor_stays = derived_anchor != pitch
-	                          && !target_scale.has(static_cast<int8_t>(old_key.key.intervalOf(pitch)))
-	                          && target_scale.has(static_cast<int8_t>(old_key.key.intervalOf(derived_anchor)));
+	                          && !target_scale.contains(static_cast<int8_t>(old_key.key.intervalOf(pitch)))
+	                          && target_scale.contains(static_cast<int8_t>(old_key.key.intervalOf(derived_anchor)));
 	return {.pitch = pitch, .anchor = anchor_stays ? derived_anchor : pitch};
 }
 
@@ -131,7 +132,7 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 	if (!is_in_key(key, anchor)) {
 		return {.pitch = pitch, .anchor = pitch}; // no anchor to follow
 	}
-	const int32_t new_anchor = anchor + change[static_cast<uint8_t>(key.degreeOf(anchor))];
+	const int32_t new_anchor = anchor + change.offsets[static_cast<uint8_t>(key.degreeOf(anchor))];
 	return {.pitch = new_anchor + (pitch - anchor), .anchor = new_anchor};
 }
 

@@ -2,7 +2,7 @@
 
 #include "music/letter_mapping.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 
 #include <cstdint>
@@ -18,7 +18,7 @@ namespace deluge::music {
 /// #2), and one letter per note preferred.
 /// @param scale Intervals above the root; the root is counted whether or not @p scale has it.
 /// @return The letters, or none for a scale of more than seven notes or one no spelling fits.
-[[nodiscard]] std::optional<DegreeLetters> degree_letters(NoteSet scale);
+[[nodiscard]] std::optional<DegreeLetters> degree_letters(PitchClassSet scale);
 
 /// @return The letter @p interval (0..11) is spelled with outside any scale: the major-scale letter at or below it in
 ///         Sharps, at or above it in Flats.
@@ -42,6 +42,6 @@ struct LetterNotes {
 /// @brief The change that takes @p key's scale to @p target by degree letter (the 3rd to the 3rd, and so on).
 /// @param target Intervals above the root; the root is added.
 /// @return The change, or none when either scale has no letters (more than seven notes).
-[[nodiscard]] std::optional<ScaleChange> letter_change(const MusicalKey& key, NoteSet target);
+[[nodiscard]] std::optional<ScaleChange> letter_change(const MusicalKey& key, PitchClassSet target);
 
 } // namespace deluge::music

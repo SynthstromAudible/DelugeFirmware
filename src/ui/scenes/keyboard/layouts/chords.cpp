@@ -50,8 +50,8 @@ constexpr std::array<music::Scale, 7> kChordScales{music::MAJOR_SCALE,    music:
                                                    music::LOCRIAN_SCALE};
 
 /// @brief The quality of the chord built on the scale degree @p steps semitones above the root.
-ChordQuality quality_on(music::NoteSet scale, int32_t steps) {
-	return music::chord_quality(scale.modulateByOffset(static_cast<uint8_t>(kOctave - steps)));
+ChordQuality quality_on(music::PitchClassSet scale, int32_t steps) {
+	return music::chord_quality(scale.rotated(static_cast<uint8_t>(kOctave - steps)));
 }
 
 } // namespace
@@ -101,7 +101,7 @@ int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const 
 	const int32_t count = scale_note_count();
 	const int32_t degree = y + kRowSteps[x] + s.scale_offset;
 	const int32_t octave = s.auto_voice_leading ? 0 : static_cast<int32_t>(base::floor_div(degree, count));
-	return static_cast<uint8_t>(root + scale_notes()[wrap(degree, count)] + octave * kOctave);
+	return static_cast<uint8_t>(root + scale_notes().at(wrap(degree, count)) + octave * kOctave);
 }
 
 void ChordKeyboardLayout::evaluate_row(const PressedPad& pad) {
@@ -126,11 +126,11 @@ void ChordKeyboardLayout::evaluate_row(const PressedPad& pad) {
 
 void ChordKeyboardLayout::evaluate_column(const PressedPad& pad) {
 	const project::KeyboardChordState& s = state().chord;
-	const music::NoteSet scale = scale_notes();
+	const music::PitchClassSet scale = scale_notes();
 	const int32_t count = scale.count();
 	const int32_t degree = pad.x + s.scale_offset;
 	const auto octave = static_cast<int32_t>(base::floor_div(degree, count));
-	const int32_t steps = scale[wrap(degree, count)];
+	const int32_t steps = scale.at(wrap(degree, count));
 	const std::span<const music::Chord, music::kChordsPerQuality> row = music::chords_of(quality_on(scale, steps));
 	const music::Chord& chord = row[pad.y % row.size()];
 	if (chord.name.empty()) {
@@ -215,10 +215,10 @@ void ChordKeyboardLayout::precalculate() {
 		return;
 	}
 	last_scale_ = scale;
-	const music::NoteSet notes = scale_notes();
+	const music::PitchClassSet notes = scale_notes();
 	const int32_t count = notes.count();
 	for (size_t i = 0; i < qualities_.size(); ++i) {
-		qualities_[i] = quality_on(notes, notes[wrap(static_cast<int32_t>(i), count)]);
+		qualities_[i] = quality_on(notes, notes.at(wrap(static_cast<int32_t>(i), count)));
 	}
 }
 
@@ -322,13 +322,7 @@ void ChordLibraryLayout::precalculate() {
 
 void ChordLibraryLayout::render(PadImage& image) {
 	const bool in_scale = scale_mode();
-	music::NoteSet octave_scale;
-	if (in_scale) {
-		const music::NoteSet notes = scale_notes();
-		for (uint8_t i = 0; i < scale_note_count(); ++i) {
-			octave_scale.add(notes[i]);
-		}
-	}
+	const music::PitchClassSet octave_scale = in_scale ? scale_notes() : music::PitchClassSet{};
 	for (int32_t x = 0; x < kWidth; x++) {
 		const int32_t root = root_at(x);
 		const auto in_octave = static_cast<uint16_t>(static_cast<uint16_t>((root + kOctave) - root_note()) % kOctave);
@@ -337,9 +331,9 @@ void ChordLibraryLayout::render(PadImage& image) {
 			const int32_t chord_no = chord_at(y);
 			RGB& pad = image[y][x];
 			if (in_scale) {
-				const music::NoteSet chord =
-				    music::chord_library()[chord_no].intervals().modulateByOffset(static_cast<uint8_t>(in_octave));
-				pad = chord.isSubsetOf(octave_scale) ? colour : colour.dim(4);
+				const music::PitchClassSet chord =
+				    music::chord_library()[chord_no].intervals().rotated(static_cast<uint8_t>(in_octave));
+				pad = chord.is_subset_of(octave_scale) ? colour : colour.dim(4);
 			}
 			// Outside scale mode the last two columns show the page, for finding the way through the library.
 			else if (x >= kWidth - 2) {

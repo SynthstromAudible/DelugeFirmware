@@ -15,8 +15,8 @@ enum class Spelling : uint8_t {
 /// @brief Whether @p key is written with flats.
 ///
 /// Flats when the key's relative major is F, B♭, E♭, A♭ or D♭; sharps otherwise, C and F♯/G♭ included. A scale that is
-/// no mode of the major scale takes the relative major of its root when it is major-ish (NoteSet::majorness), or of its
-/// root + 3 when minor-ish.
+/// no mode of the major scale takes the relative major of its root when it is major-ish (PitchClassSet::majorness), or
+/// of its root + 3 when minor-ish.
 /// @param key The key; its root may lie outside 0..11.
 [[nodiscard]] bool prefers_flats(const MusicalKey& key);
 

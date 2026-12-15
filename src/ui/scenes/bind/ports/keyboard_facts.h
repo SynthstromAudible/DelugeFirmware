@@ -4,7 +4,7 @@
 /// @brief What the keyboard reads of the clip it plays and the notes around it: the clip's instrument and key, its
 ///        keyboard state, its colours, and the notes incoming MIDI lights.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/spelling.h"
 #include "project/clip_address.h"
@@ -22,7 +22,7 @@ struct KeyboardClip {
 	project::ClipAddress clip;
 	project::TrackKind kind{project::TrackKind::SYNTH};
 	bool in_scale_mode = false;
-	music::NoteSet scale_notes;
+	music::PitchClassSet scale_notes;
 	int8_t root_note = 0;          ///< the song's root, normalised to one octave
 	uint8_t default_velocity = 64; ///< the instrument's
 	int32_t kit_rows = 0;          ///< a kit clip's rows

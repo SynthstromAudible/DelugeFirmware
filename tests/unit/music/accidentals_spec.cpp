@@ -1,7 +1,7 @@
 #include "music/accidentals.h"
 #include "music/anchor_marker.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_changes.h"
@@ -41,7 +41,7 @@ struct SimSong {
 	std::vector<SimNote> notes;
 	int pitch_preserving = 0; ///< How many scale changes left every note on its pitch
 
-	SimSong(NoteSet scale, int16_t root, std::initializer_list<int32_t> pitches = {}) {
+	SimSong(PitchClassSet scale, int16_t root, std::initializer_list<int32_t> pitches = {}) {
 		key.modeNotes = scale;
 		key.rootNote = root;
 		for (int32_t p : pitches) {
@@ -80,7 +80,7 @@ struct SimSong {
 		key.rootNote = static_cast<int16_t>(key.rootNote + t.semitones);
 	}
 
-	bool set_scale(NoteSet scale) {
+	bool set_scale(PitchClassSet scale) {
 		NotesInUse in_use;
 		const SpelledKey spelled{key};
 		for (const SimNote& n : notes) {
@@ -167,12 +167,12 @@ std::string pitch_mismatch(const std::vector<int32_t>& expected, const std::vect
 	return mismatch(e, a);
 }
 
-const NoteSet kMajor{0, 2, 4, 5, 7, 9, 11};
-const NoteSet kMinor{0, 2, 3, 5, 7, 8, 10};
-const NoteSet kPentMinor{0, 3, 5, 7, 10};
+const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
+const PitchClassSet kMinor{0, 2, 3, 5, 7, 8, 10};
+const PitchClassSet kPentMinor{0, 3, 5, 7, 10};
 constexpr std::initializer_list<int32_t> kAllDegrees = {60, 62, 64, 65, 67, 69, 71};
 
-MusicalKey key_of(NoteSet scale, int16_t root = 0) {
+MusicalKey key_of(PitchClassSet scale, int16_t root = 0) {
 	MusicalKey key;
 	key.modeNotes = scale;
 	key.rootNote = root;
@@ -253,7 +253,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("chooses markers against the final key in an in-key transpose", _ {
-		const NoteSet lydian{0, 2, 4, 6, 7, 9, 11};
+		const PitchClassSet lydian{0, 2, 4, 6, 7, 9, 11};
 		SimSong song(lydian, 5, {72});
 		song.notes.emplace_back(71, 1);
 		const auto original = song.sorted();
@@ -289,7 +289,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("round-trips the pentatonic scales with accidentals in their gaps", _ {
-		for (const NoteSet target : {NoteSet{0, 2, 4, 7, 9}, kPentMinor}) {
+		for (const PitchClassSet target : {PitchClassSet{0, 2, 4, 7, 9}, kPentMinor}) {
 			SimSong song(kMajor, 0, {60, 61, 62, 63, 64, 67, 68, 69, 70});
 			const auto original = song.sorted();
 			expect(song.set_scale(target)).to_equal(true);
@@ -407,7 +407,7 @@ describe accidentals("accidentals across scale changes", ${
 			SimSong song(kMajor, root);
 			song.add(kAllDegrees, root);
 			const auto original = song.sorted();
-			for (const NoteSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
+			for (const PitchClassSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
 			                            presetScaleNotes[WHOLE_TONE_SCALE], kPentMinor, kMajor}) {
 				expect(song.set_scale(scale)).to_equal(true);
 				expect(song.notes.size()).to_equal(kAllDegrees.size());
@@ -419,7 +419,7 @@ describe accidentals("accidentals across scale changes", ${
 	it("restores pitches through several small scales from C", _ {
 		SimSong song(kMajor, 0, kAllDegrees);
 		const auto original = song.sorted();
-		for (const NoteSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
+		for (const PitchClassSet scale : {kPentMinor, presetScaleNotes[HIRAJOSHI_SCALE], presetScaleNotes[BLUES_SCALE],
 		                            presetScaleNotes[WHOLE_TONE_SCALE], kPentMinor, kMajor}) {
 			expect(song.set_scale(scale)).to_equal(true);
 		}
@@ -436,7 +436,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("maps blues onto major by degree, b5 hanging off the 5th", _ {
-		const NoteSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
 		SimSong song(blues, 0, {60, 63, 65, 66, 67, 70});
 		expect(song.set_scale(kMajor)).to_equal(true);
 		expect(pitch_mismatch({60, 64, 65, 66, 67, 71}, song.pitches())).to_equal(std::string{});
@@ -446,7 +446,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("round-trips major through blues, with and without accidentals", _ {
-		const NoteSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
 		for (int16_t root : {0, 5, 66}) {
 			for (bool with_accidentals : {false, true}) {
 				SimSong song(kMajor, root);
@@ -465,7 +465,7 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("round-trips a full blues state through major", _ {
-		const NoteSet blues = presetScaleNotes[BLUES_SCALE];
+		const PitchClassSet blues = presetScaleNotes[BLUES_SCALE];
 		for (int16_t root : {0, 5, 66}) {
 			SimSong song(blues, root);
 			song.add({60, 63, 65, 66, 67, 70}, root);
@@ -477,11 +477,11 @@ describe accidentals("accidentals across scale changes", ${
 	});
 
 	it("maps a user scale of more than seven notes with the mapper, or keeps pitch when it cannot fit", _ {
-		const NoteSet eight{0, 1, 2, 3, 4, 5, 7, 9};
+		const PitchClassSet eight{0, 1, 2, 3, 4, 5, 7, 9};
 		SimSong song(kMajor, 0, {60, 62, 64});
 		expect(song.set_scale(eight)).to_equal(true);
 		expect(song.key.modeNotes == eight).to_equal(true);
-		const NoteSet three{0, 4, 7};
+		const PitchClassSet three{0, 4, 7};
 		SimSong crowded(kMajor, 0, kAllDegrees);
 		expect(crowded.set_scale(eight)).to_equal(true);
 		expect(crowded.set_scale(three)).to_equal(true);

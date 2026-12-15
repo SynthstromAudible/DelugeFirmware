@@ -1,29 +1,24 @@
 #include "music/scale_change.h"
-#include "music/note_set.h"
+
+#include <algorithm>
 
 namespace deluge::music {
 
-NoteSet ScaleChange::applyTo(NoteSet notes) const {
-	NoteSet newSet;
-	for (int i = 0; i < source.count(); i++) {
-		uint8_t note = source[i];
-		if (notes.has(note)) {
-			newSet.add(note + degreeOffset[i]);
+PitchClassSet ScaleChange::apply_to(PitchClassSet notes) const {
+	PitchClassSet moved_notes;
+	uint8_t degree = 0;
+	for (const uint8_t note : source) {
+		const int32_t moved = note + offsets[degree];
+		if (notes.contains(note) && moved >= 0 && moved < PitchClassSet::kSize) {
+			moved_notes.add(static_cast<uint8_t>(moved));
 		}
+		++degree;
 	}
-	return newSet;
+	return moved_notes;
 }
 
 bool ScaleChange::is_identity() const {
-	if (letter_mapping) {
-		return false;
-	}
-	for (int8_t offset : degreeOffset) {
-		if (offset != 0) {
-			return false;
-		}
-	}
-	return true;
+	return !letter_mapping && std::ranges::all_of(offsets, [](int8_t offset) { return offset == 0; });
 }
 
 } // namespace deluge::music

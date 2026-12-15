@@ -114,12 +114,9 @@ void setRootNote(Device& device, int16_t rootNote) {
 }
 
 // Efficient binary comparison of notes to Lumi builtin scales
-Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::NoteSet& modeNotes) {
+Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::PitchClassSet& modeNotes) {
 	// Turn notes in octave into 12 bit binary
-	uint16_t noteInt = 0;
-	for (uint8_t note = 0; note < modeNotes.count(); note++) {
-		noteInt |= 1 << modeNotes[note];
-	}
+	const uint16_t noteInt = modeNotes.bits();
 	// Compare with Lumis pre-built binary list of scales
 	for (uint8_t scale = 0; scale < MIDI_DEVICE_LUMI_KEYS_SCALE_COUNT; scale++) {
 		if (noteInt == scaleNotes[scale]) {

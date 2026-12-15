@@ -150,7 +150,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 	it("changes the scale from the SCALE list as one undo step, which undoes", _ {
 		Over over;
 		actionLogger.deleteAllLogs();
-		const deluge::music::NoteSet before = currentSong->project.scale.key.modeNotes;
+		const deluge::music::PitchClassSet before = currentSong->project.scale.key.modeNotes;
 		expect(openSongMenu(SongMenu::SelectScale)).to_be_true();
 		expect(showing(cm::DescriptorId::SelectScale)).to_be_true();
 		// The list's accept, with the menu still up over the view

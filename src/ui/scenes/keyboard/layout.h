@@ -5,7 +5,7 @@
 ///        every call.
 
 #include "gui/l10n/strings.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "project/keyboard_state.h"
 #include "ui/gfx/grid/rgb.h"
@@ -117,7 +117,7 @@ protected:
 	[[nodiscard]] int16_t root_note() const { return ctx_->clip.root_note; }
 	[[nodiscard]] bool scale_mode() const { return ctx_->clip.in_scale_mode; }
 	[[nodiscard]] uint8_t scale_note_count() const { return static_cast<uint8_t>(ctx_->clip.scale_notes.count()); }
-	[[nodiscard]] music::NoteSet scale_notes() const { return ctx_->clip.scale_notes; }
+	[[nodiscard]] music::PitchClassSet scale_notes() const { return ctx_->clip.scale_notes; }
 	[[nodiscard]] uint8_t default_velocity() const { return ctx_->clip.default_velocity; }
 	[[nodiscard]] static int32_t lowest_clip_note() { return 0; }
 	/// @brief A kit's last row, otherwise the keyboard's top note.

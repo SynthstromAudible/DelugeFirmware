@@ -1,6 +1,6 @@
 #include "music/accidental_display.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/spelling.h"
 
@@ -16,14 +16,14 @@ using namespace deluge::music;
 
 namespace {
 
-SpelledKey key_of(int16_t root, NoteSet scale) {
+SpelledKey key_of(int16_t root, PitchClassSet scale) {
 	MusicalKey key;
 	key.rootNote = root;
 	key.modeNotes = scale;
 	return SpelledKey{key};
 }
 
-const NoteSet kMajor{0, 2, 4, 5, 7, 9, 11};
+const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
 
 bool same(std::optional<PitchRange> range, int32_t first, int32_t last) {
 	return range.has_value() && range->first == first && range->last == last;
@@ -44,7 +44,7 @@ describe accidental_display("what the clip view shows of accidentals, and what a
 	});
 
 	it("hides two semitones behind one row of a pentatonic scale", _ {
-		expect(same(hidden_pitches(key_of(0, NoteSet{0, 2, 4, 7, 9}), 64), 65, 66)).to_equal(true);
+		expect(same(hidden_pitches(key_of(0, PitchClassSet{0, 2, 4, 7, 9}), 64), 65, 66)).to_equal(true);
 	});
 
 	it("gives a square shared by an in-scale note and an accidental to the in-scale note", _ {

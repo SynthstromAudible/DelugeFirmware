@@ -8,14 +8,13 @@ add_library(deluge_music STATIC
     musical_key.cpp
     note_length.cpp
     chords.cpp
-    note_set.cpp
+    pitch_class_set.cpp
     preset_scales.cpp
     regroup.cpp
     scale_change.cpp
     scale_changes.cpp
     scale_mapper.cpp
     spelling.cpp
-    utils.cpp
 )
 # Scale and key queries run per gesture or per note-on, not per sample.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)

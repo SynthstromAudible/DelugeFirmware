@@ -9,7 +9,7 @@
 #include "model/edits/change_scale.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/utils.h"
+#include "music/pitch.h"
 #include "util/notify.h"
 
 namespace deluge::model {
@@ -19,8 +19,8 @@ int32_t exit_scale_mode(InstrumentClip& clip, Song& song) {
 	int32_t adjust = clip.getYNoteFromYVisual(clip.yScroll + 1, &song) - 1 - clip.yScroll;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		const int32_t pitch = clip.getYNoteFromYDisplay(y, &song);
-		if (deluge::music::isSameNote(static_cast<int16_t>(song.project.scale.key.rootNote),
-		                              static_cast<int16_t>(pitch))) {
+		if (deluge::music::same_pitch_class(static_cast<int16_t>(song.project.scale.key.rootNote),
+		                                    static_cast<int16_t>(pitch))) {
 			adjust = pitch - y - clip.yScroll;
 			break;
 		}
@@ -42,8 +42,8 @@ int32_t enter_scale_mode(InstrumentClip& clip, Song& song, int32_t root, std::op
 	if (!pin_row) {
 		// The lowest row showing the root (in any octave) stays put, else row 2.
 		for (int32_t y = 0; y < kDisplayHeight && !pin_row; ++y) {
-			if (deluge::music::isSameNote(static_cast<int16_t>(root),
-			                              static_cast<int16_t>(clip.getYNoteFromYDisplay(y, &song)))) {
+			if (deluge::music::same_pitch_class(static_cast<int16_t>(root),
+			                                    static_cast<int16_t>(clip.getYNoteFromYDisplay(y, &song)))) {
 				pin_row = y;
 			}
 		}

@@ -34,7 +34,7 @@ inline constexpr int8_t kMaj13 = kMaj6 + kOct;
 using namespace interval;
 constexpr int8_t X = kNoChordNote;
 
-/// @brief The degrees @p notes name, as a `NoteSet`'s bits.
+/// @brief The degrees @p notes name, as a `PitchClassSet`'s bits.
 constexpr uint16_t degrees(std::initializer_list<int8_t> notes) {
 	uint16_t bits = 0;
 	for (const int8_t n : notes) {
@@ -220,20 +220,20 @@ constexpr std::array<Chord, kChordsPerQuality> kOtherChords{kSus2,  kSus4,  kEmp
 
 } // namespace
 
-ChordQuality chord_quality(NoteSet notes) {
+ChordQuality chord_quality(PitchClassSet notes) {
 	if (notes.count() < 3) {
 		return ChordQuality::Other;
 	}
-	if (notes.has(kMaj3) && notes.has(kP5)) {
-		return notes.has(kMin7) ? ChordQuality::Dominant : ChordQuality::Major;
+	if (notes.contains(kMaj3) && notes.contains(kP5)) {
+		return notes.contains(kMin7) ? ChordQuality::Dominant : ChordQuality::Major;
 	}
-	if (notes.has(kMin3) && notes.has(kP5)) {
+	if (notes.contains(kMin3) && notes.contains(kP5)) {
 		return ChordQuality::Minor;
 	}
-	if (notes.has(kMin3) && notes.has(kDim5)) {
+	if (notes.contains(kMin3) && notes.contains(kDim5)) {
 		return ChordQuality::Diminished;
 	}
-	if (notes.has(kMaj3) && notes.has(kAug5)) {
+	if (notes.contains(kMaj3) && notes.contains(kAug5)) {
 		return ChordQuality::Augmented;
 	}
 	return ChordQuality::Other;

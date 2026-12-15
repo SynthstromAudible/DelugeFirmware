@@ -10,14 +10,14 @@ using namespace deluge::music;
 
 namespace {
 
-MusicalKey key_of(int16_t root, NoteSet notes) {
+MusicalKey key_of(int16_t root, PitchClassSet notes) {
 	MusicalKey key;
 	key.rootNote = root;
 	key.modeNotes = notes;
 	return key;
 }
 
-bool flats(int16_t root, NoteSet notes) {
+bool flats(int16_t root, PitchClassSet notes) {
 	return prefers_flats(key_of(root, notes));
 }
 
@@ -39,8 +39,8 @@ describe spelling("key-based spelling", ${
 		expect(flats(7, presetScaleNotes[MIXOLYDIAN_SCALE])).to_equal(false); // G mixolydian (parent C)
 		expect(flats(6, presetScaleNotes[MAJOR_SCALE])).to_equal(false);      // F# major
 		expect(flats(1, presetScaleNotes[MAJOR_SCALE])).to_equal(true);       // Db major
-		expect(flats(10, NoteSet({0, 3, 5, 7, 10}))).to_equal(true);          // Bb pentatonic minor (parent Db)
-		expect(flats(0, NoteSet({0, 2, 3, 5, 7, 8, 11}))).to_equal(true);     // C harmonic minor
+		expect(flats(10, PitchClassSet({0, 3, 5, 7, 10}))).to_equal(true);          // Bb pentatonic minor (parent Db)
+		expect(flats(0, PitchClassSet({0, 2, 3, 5, 7, 8, 11}))).to_equal(true);     // C harmonic minor
 	});
 
 	it("reads a root outside 0..11 by its pitch class", _ {
@@ -64,7 +64,7 @@ describe spelling("key-based spelling", ${
 		expect(accidental_anchor(key, 71, Spelling::Flats)).to_equal(71);
 		expect(accidental_anchor(key, 71, Spelling::Sharps)).to_equal(71);
 
-		key.modeNotes = NoteSet({0, 3, 5, 7, 10}); // C pentatonic minor
+		key.modeNotes = PitchClassSet({0, 3, 5, 7, 10}); // C pentatonic minor
 		expect(accidental_anchor(key, 61, Spelling::Sharps)).to_equal(60);
 		expect(accidental_anchor(key, 62, Spelling::Sharps)).to_equal(60);
 		expect(accidental_anchor(key, 61, Spelling::Flats)).to_equal(63);

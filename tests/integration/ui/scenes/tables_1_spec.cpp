@@ -21,7 +21,7 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "gui/ui/menu_view_of.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "support/fake_ports.h"
 #include "ui/scenes/menu/bindings.h"
@@ -618,7 +618,7 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 		const int16_t tops[] = {46, 70, 32767}; // A#1/Bb1, A#3/Bb3, the top
 		f.set_tops(tops);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		f.ctx.model = &model;
 
 		const std::string flat_b3 = std::string{"B"} + deluge::ui::gfx::oled::kFlatGlyph + "3";

@@ -7,12 +7,12 @@ using namespace deluge::music;
 // clang-format off
 describe chords("music chords: the keyboard's library, its qualities and voicings", ${
 	it("names a chord's quality from its degrees, dominant before major", _ {
-		expect(chord_quality(NoteSet{{0, 4, 7}}) == ChordQuality::Major).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4, 7, 10}}) == ChordQuality::Dominant).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 3, 7}}) == ChordQuality::Minor).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 3, 6}}) == ChordQuality::Diminished).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4, 8}}) == ChordQuality::Augmented).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4}}) == ChordQuality::Other).to_equal(true);
+		expect(chord_quality(PitchClassSet{{0, 4, 7}})).to_equal(ChordQuality::Major);
+		expect(chord_quality(PitchClassSet{{0, 4, 7, 10}})).to_equal(ChordQuality::Dominant);
+		expect(chord_quality(PitchClassSet{{0, 3, 7}})).to_equal(ChordQuality::Minor);
+		expect(chord_quality(PitchClassSet{{0, 3, 6}})).to_equal(ChordQuality::Diminished);
+		expect(chord_quality(PitchClassSet{{0, 4, 8}})).to_equal(ChordQuality::Augmented);
+		expect(chord_quality(PitchClassSet{{0, 4}})).to_equal(ChordQuality::Other);
 	});
 
 	it("lists the library in the keyboard's order, the empty chord first", _ {
@@ -22,7 +22,7 @@ describe chords("music chords: the keyboard's library, its qualities and voicing
 		expect(std::string{library[11].name}).to_equal(std::string{"M7"});
 		expect(std::string{library[22].name}).to_equal(std::string{"-7\x81" "5\x81" "9"});
 		expect(std::string{library[32].name}).to_equal(std::string{"-13"});
-		expect(library[1].intervals().has(4)).to_equal(true);
+		expect(library[1].intervals().contains(4)).to_equal(true);
 	});
 
 	it("gives each quality ten chords, the empty chord filling the rest", _ {

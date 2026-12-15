@@ -18,7 +18,7 @@
 #pragma once
 
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 
 #include <ostream>
@@ -33,17 +33,18 @@
 /// a spec linked with others that print the same type must agree with them.
 namespace deluge::music {
 
-/// @brief Prints a set as chromatic note names from C, e.g. `NoteSet(C, E, F)`; a set does not name its root, so the
+/// @brief Prints a set as chromatic note names from C, e.g. `PitchClassSet(C, E, F)`; a set does not name its root, so
+/// the
 ///        names read as offsets from it.
 /// @param os The stream to print to.
 /// @param s The set.
 /// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const NoteSet& s) {
+inline std::ostream& operator<<(std::ostream& os, const PitchClassSet& s) {
 	static constexpr const char* kNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-	os << "NoteSet(";
+	os << "PitchClassSet(";
 	const char* separator = "";
-	for (int8_t note = 0; note < NoteSet::size; ++note) {
-		if (s.has(note)) {
+	for (int8_t note = 0; note < PitchClassSet::kSize; ++note) {
+		if (s.contains(note)) {
 			os << separator << kNames[note];
 			separator = ", ";
 		}
@@ -59,7 +60,7 @@ inline std::ostream& operator<<(std::ostream& os, Scale scale) {
 	return os << getScaleName(scale);
 }
 
-/// @brief Prints a key as its root note and its mode's notes, e.g. `{root 0, mode NoteSet(C, D, E, F, G, A, B)}`.
+/// @brief Prints a key as its root note and its mode's notes, e.g. `{root 0, mode PitchClassSet(C, D, E, F, G, A, B)}`.
 /// @param os The stream to print to.
 /// @param k The key.
 /// @return @p os.

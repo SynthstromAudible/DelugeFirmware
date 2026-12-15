@@ -34,7 +34,7 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/sync.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
@@ -176,7 +176,7 @@ public:
 	deluge::music::Scale setScale(deluge::music::Scale newScale, DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(deluge::music::NoteSet newScale, DetachedRowsSink* sink = nullptr);
+	bool setScaleNotes(deluge::music::PitchClassSet newScale, DetachedRowsSink* sink = nullptr);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
@@ -186,14 +186,14 @@ public:
 	/// accidentals, and the scale is kept whenever the notes counted fit it (even a user scale), so entering scale mode
 	/// does not change the scale. The clip's scroll is left to the caller.
 	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
-	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
-	/// root.
-	deluge::music::NoteSet notesInScaleModeClips();
-	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
+	/// Returns a PitchClassSet with every pitch in use in scale mode clips, accidentals included, as intervals above
+	/// the root.
+	deluge::music::PitchClassSet notesInScaleModeClips();
+	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
 	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
-	deluge::music::NoteSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
-	                                               InstrumentClip* clipToSkip = nullptr);
+	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+	                                                     InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();

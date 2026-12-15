@@ -335,7 +335,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		expect(std::ranges::count(std::span{listed.data(), count}, uint8_t{deluge::music::LYDIAN_SCALE}))
 		    .to_equal(std::ptrdiff_t{0});
 		expect(static_cast<int>(listed[d.initial_option(ctx)])).to_equal(static_cast<int>(deluge::music::DORIAN_SCALE));
-		model.scale.user_scale_notes = deluge::music::NoteSet{0, 1, 4, 7};
+		model.scale.user_scale_notes = deluge::music::PitchClassSet{0, 1, 4, 7};
 		expect(d.options_now(ctx, listed)).to_equal(size_t{deluge::music::NUM_PRESET_SCALES});
 	});
 

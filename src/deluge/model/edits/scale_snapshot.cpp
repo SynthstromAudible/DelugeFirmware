@@ -146,7 +146,7 @@ Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRow
 		        return Error::NONE;
 	        },
 	        [&](const scale::LearnUserScale&) {
-		        const music::NoteSet notes = song.anchorsInScaleModeClips(song.project.scale.key);
+		        const music::PitchClassSet notes = song.anchorsInScaleModeClips(song.project.scale.key);
 		        return song.setScaleNotes(notes, sink) ? Error::NONE : Error::UNSPECIFIED;
 	        },
 	        [&](const scale::RotateMode& r) {
@@ -196,11 +196,11 @@ Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRow
 
 struct ScaleSnapshot::Held {
 	music::MusicalKey key;
-	music::NoteSet user_scale;
+	music::PitchClassSet user_scale;
 	/// The key and user scale the change left. Undo's step puts the key's mode notes back before this is restored, so
 	/// the inverse takes them from here rather than from the song.
 	music::MusicalKey key_after;
-	music::NoteSet user_scale_after;
+	music::PitchClassSet user_scale_after;
 	std::vector<ClipState> clips;
 
 	/// The key and the clips a scale change can touch: the given ones when @p only is set, else every melodic clip in

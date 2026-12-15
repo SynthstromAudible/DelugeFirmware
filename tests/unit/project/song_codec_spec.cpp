@@ -96,8 +96,8 @@ describe song_codec("the song-level records", ${
 	it("round-trips the scale, and accepts mode notes out of order as addUntrusted does", _ {
 		ScaleSettings s;
 		s.key.rootNote = 9;
-		s.key.modeNotes = deluge::music::NoteSet{0, 2, 3, 5, 7, 8, 10};
-		s.user_scale_notes = deluge::music::NoteSet{0, 4, 7};
+		s.key.modeNotes = deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10};
+		s.user_scale_notes = deluge::music::PitchClassSet{0, 4, 7};
 		s.disabled_preset_scales.set(2);
 		ScaleSettings back;
 		expect(decode(as_song(encode(s)), back)).to_have_value();
@@ -107,7 +107,7 @@ describe song_codec("the song-level records", ${
 		            [&](const Value& song) {
 			ScaleSettings read;
 			(void)decode(song, read);
-			expect(read.key.modeNotes).to_equal(deluge::music::NoteSet{0, 4, 5});
+			expect(read.key.modeNotes).to_equal(deluge::music::PitchClassSet{0, 4, 5});
 		});
 	});
 

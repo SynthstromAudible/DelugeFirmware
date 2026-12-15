@@ -1477,7 +1477,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 		if (shouldPlayChordNote && degree >= 0 && musical_key.modeNotes.count() >= 5) {
 			// Play chord!
 			// Limitation: we will only try to play chords for notes in the scale, and if scale has at least 5 notes
-			const int8_t base_offset = musical_key.modeNotes[degree % musical_key.modeNotes.count()];
+			const int8_t base_offset = musical_key.modeNotes.at(degree % musical_key.modeNotes.count());
 			const uint8_t num_additional_notes_in_chord = std::min(
 			    3_i8, getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kChordPolyphony)));
 			if (num_additional_notes_in_chord > 0) {
@@ -1502,7 +1502,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 					if (n <= num_additional_notes_in_chord) {
 						// Pick the note to be added
 						int8_t target_offset =
-						    musical_key.modeNotes[(degree + degree_offsets[n - 1]) % musical_key.modeNotes.count()];
+						    musical_key.modeNotes.at((degree + degree_offsets[n - 1]) % musical_key.modeNotes.count());
 						if (target_offset <= base_offset) {
 							// If the note is lower than the base note, we need to add an octave
 							target_offset += 12;

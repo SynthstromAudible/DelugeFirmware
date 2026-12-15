@@ -14,7 +14,7 @@
 #include "model/clip/scale_mode.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/utils.h"
+#include "music/pitch.h"
 
 #include "cppspec.hpp"
 
@@ -46,8 +46,8 @@ namespace {
 /// @brief The lowest pad row showing the song's root note, if any.
 [[nodiscard]] std::optional<int32_t> root_row(InstrumentClip& clip) {
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		if (deluge::music::isSameNote(static_cast<int16_t>(currentSong->project.scale.key.rootNote),
-		                              static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong)))) {
+		if (deluge::music::same_pitch_class(static_cast<int16_t>(currentSong->project.scale.key.rootNote),
+		                                    static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong)))) {
 			return y;
 		}
 	}

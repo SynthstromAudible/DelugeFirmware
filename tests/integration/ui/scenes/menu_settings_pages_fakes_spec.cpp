@@ -3,7 +3,7 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -353,7 +353,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		MenuContext ctx = r.fakes.settings_context(/*with_model=*/false);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		ctx.addresses.slot = deluge::project::SlotAddress{.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = 7};
 		ctx.source_index = 0;
@@ -424,7 +424,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		MenuContext ctx = r.open_settings(nodes::default_key);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		std::array<char, deluge::ui::widgets::oled::kRangeTextMax> scratch{};
 		expect(std::string{nodes::format_range_key(1, &ctx, scratch)}).to_equal(std::string{"C#"});

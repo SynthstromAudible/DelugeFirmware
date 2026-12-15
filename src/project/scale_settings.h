@@ -18,7 +18,7 @@
 #pragma once
 
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_mapper.h"
 #include "serialization/schema/extras.h"
@@ -33,14 +33,14 @@ struct ScaleSettings {
 	deluge::music::MusicalKey key;
 	std::bitset<deluge::music::NUM_PRESET_SCALES> disabled_preset_scales;
 	/// The song's user scale (empty when none is defined). Serialized as the "userScale" tag.
-	deluge::music::NoteSet user_scale_notes;
+	deluge::music::PitchClassSet user_scale_notes;
 	/// Computes per-note remappings when the scale changes; effectively private state of that path.
 	deluge::music::ScaleMapper scale_mapper;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
 	/// @brief Whether a user scale is currently defined.
-	[[nodiscard]] bool hasUserScale() const { return !user_scale_notes.isEmpty(); }
+	[[nodiscard]] bool hasUserScale() const { return !user_scale_notes.empty(); }
 
 	/// @brief Equal when the persistent fields are; the mapper's transition state is runtime.
 	bool operator==(const ScaleSettings& other) const {

@@ -100,7 +100,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		const bind::ClipSidebarFact held = sidebar();
 		expect(held.scale_mode_button).to_equal(true, "SCALE held");
 		// `commandFlashRootNote` takes the song's root (`scale_commands::default_root`: C) and turns its flash on at the
-		// press; `drawAuditionSquare` lights the rows whose note `isSameNote` as it: rows 0 to 7 play 60 to 72 in C
+		// press; `drawAuditionSquare` lights the rows whose note `same_pitch_class` as it: rows 0 to 7 play 60 to 72 in C
 		// major, so C4 (row 0) and C5 (row 7).
 		expect(currentSong->project.scale.key.rootNote % 12).to_equal(0, "the song in C");
 		expect(flash_rows(held)).to_equal(std::string{"#......#"}, "rows 0 and 7");

@@ -1,5 +1,5 @@
 #include "music/preset_scales.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 
 namespace deluge::music {
 
@@ -14,7 +14,7 @@ std::array<char const*, NUM_SCALELIKE> scalelikeNames = {
     // clang-format on
 };
 
-const NoteSet presetScaleNotes[NUM_PRESET_SCALES] = {
+constinit const PitchClassSet presetScaleNotes[NUM_PRESET_SCALES] = {
 #define DEF(id, name, notes) notes,
     DEF_SCALES()
 #undef DEF
@@ -29,7 +29,7 @@ const char* getScaleName(Scale scale) {
 	}
 }
 
-Scale getScale(NoteSet notes) {
+Scale getScale(PitchClassSet notes) {
 	for (int32_t p = 0; p < NUM_PRESET_SCALES; p++) {
 		if (notes == presetScaleNotes[p]) {
 			return static_cast<Scale>(p);
@@ -38,7 +38,7 @@ Scale getScale(NoteSet notes) {
 	return USER_SCALE;
 }
 
-bool isUserScale(NoteSet notes) {
+bool isUserScale(PitchClassSet notes) {
 	return USER_SCALE == getScale(notes);
 }
 

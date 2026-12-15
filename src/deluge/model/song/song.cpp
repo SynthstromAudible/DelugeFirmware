@@ -86,10 +86,10 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
+#include "music/pitch.h"
 #include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/scale_changes.h"
-#include "music/utils.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -739,8 +739,8 @@ bool Song::anyScaleModeClips() {
 	return false;
 }
 
-deluge::music::NoteSet Song::notesInScaleModeClips() {
-	deluge::music::NoteSet notes;
+deluge::music::PitchClassSet Song::notesInScaleModeClips() {
+	deluge::music::PitchClassSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatNotesWithinOctaveArePresent(notes, project.scale.key);
@@ -749,9 +749,9 @@ deluge::music::NoteSet Song::notesInScaleModeClips() {
 	return notes;
 }
 
-deluge::music::NoteSet Song::anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
-                                                     InstrumentClip* clipToSkip) {
-	deluge::music::NoteSet notes;
+deluge::music::PitchClassSet Song::anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+                                                           InstrumentClip* clipToSkip) {
+	deluge::music::PitchClassSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip != clipToSkip && instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatAnchorsWithinOctaveArePresent(notes, project.scale.key, lineageKey);
@@ -777,7 +777,7 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	project.scale.key.rootNote = newRootNote;
 
 	int32_t oldNumModeNotes = project.scale.key.modeNotes.count();
-	deluge::music::NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
+	deluge::music::PitchClassSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
 	if (clipEnteringScaleMode != nullptr) {
 		// A clip entering scale mode takes on the key: its notes outside it become accidentals rather than changing
 		// the scale. They are judged against the new root, the key the clip is entering.
@@ -789,9 +789,9 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	// notes present in the clips, go back to it. Entering scale mode keeps a user scale too.
 	bool previousScaleFits =
 	    (project.scale.key.getCurrentScale() < deluge::music::NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
-	    && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
+	    && notesWithinOctavePresent.is_subset_of(project.scale.key.modeNotes);
 	if (!previousScaleFits) {
-		project.scale.key.modeNotes = notesWithinOctavePresent.toImpliedScale();
+		project.scale.key.modeNotes = notesWithinOctavePresent.implied_scale();
 		// If this is not a preset, save as the current user scale.
 		if (isUserScale(project.scale.key.modeNotes)) {
 			project.scale.user_scale_notes = project.scale.key.modeNotes;
@@ -3249,7 +3249,7 @@ deluge::music::Scale Song::setScale(deluge::music::Scale newScale, DetachedRowsS
 	    && setScaleNotes(deluge::music::presetScaleNotes[newScale], sink)) {
 		return newScale;
 	}
-	else if (newScale == deluge::music::NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
+	else if (newScale == deluge::music::NUM_PRESET_SCALES && !project.scale.user_scale_notes.empty()
 	         && setScaleNotes(project.scale.user_scale_notes, sink)) {
 		return newScale;
 	}
@@ -3258,7 +3258,7 @@ deluge::music::Scale Song::setScale(deluge::music::Scale newScale, DetachedRowsS
 	}
 }
 
-bool Song::setScaleNotes(deluge::music::NoteSet newScaleNotes, DetachedRowsSink* sink) {
+bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRowsSink* sink) {
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale

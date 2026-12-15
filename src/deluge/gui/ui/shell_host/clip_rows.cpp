@@ -18,8 +18,8 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "music/pitch.h"
 #include "music/spelling.h"
-#include "music/utils.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
@@ -356,8 +356,8 @@ public:
 			}
 			if (!kit) {
 				const int32_t note = clip->getYNoteFromYDisplay(y_display, currentSong);
-				if (music::isSameNote(static_cast<int16_t>(note),
-				                      static_cast<int16_t>(currentSong->project.scale.key.rootNote))) {
+				if (music::same_pitch_class(static_cast<int16_t>(note),
+				                            static_cast<int16_t>(currentSong->project.scale.key.rootNote))) {
 					into[1] =
 					    pad_colour(clip->getMainColourFromY(note, edge != nullptr ? edge->getColourOffset(clip) : 0));
 				}

@@ -3,7 +3,7 @@
 /// @file
 /// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a note set and a bitset.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "plugin/types/sync.h"
 #include "project/groove.h"
 #include "project/reverb_settings.h"
@@ -38,13 +38,13 @@ read_bits(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& contex
 	return held;
 }
 
-inline void write_note_set(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(static_cast<const music::NoteSet*>(member)->toBits());
+inline void write_pitch_class_set(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(static_cast<const music::PitchClassSet*>(member)->bits());
 }
-inline std::expected<void, sch::LoadError::Kind> read_note_set(void* member, const sch::ScalarRule& rule,
-                                                               sch::Reader& in, sch::WalkContext& context) {
+inline std::expected<void, sch::LoadError::Kind> read_pitch_class_set(void* member, const sch::ScalarRule& rule,
+                                                                      sch::Reader& in, sch::WalkContext& context) {
 	return read_bits(rule, in, context).transform([&](int64_t bits) {
-		*static_cast<music::NoteSet*>(member) = music::NoteSet(static_cast<uint16_t>(bits));
+		*static_cast<music::PitchClassSet*>(member) = music::PitchClassSet::from_bits(static_cast<uint16_t>(bits));
 	});
 }
 
@@ -63,9 +63,10 @@ std::expected<void, sch::LoadError::Kind> read_bitset(void* member, const sch::S
 } // namespace settings_detail
 
 /// @brief A note set as its 12 bits, one per semitone above the root.
-inline constexpr sch::ScalarCodec kNoteSetCodec{"integer", &settings_detail::write_note_set,
-                                                &settings_detail::read_note_set};
-inline constexpr sch::ScalarRule kNoteSetBits{.min = 0, .max = 0xFFF};
+inline constexpr sch::ScalarCodec kPitchClassSetCodec{.form = "integer",
+                                                      .write = &settings_detail::write_pitch_class_set,
+                                                      .read = &settings_detail::read_pitch_class_set};
+inline constexpr sch::ScalarRule kPitchClassSetBits{.min = 0, .max = 0xFFF, .words = {}};
 
 /// @brief A bitset of @p N bits as one number.
 template <std::size_t N>
@@ -104,10 +105,10 @@ inline constexpr std::size_t kPresetScales = DisabledScales{}.size();
 
 inline constexpr std::array kScaleFields{
     sch::scalar_at<ScaleSettings, ScaleSettings, kRoot>("rootNote"),
-    sch::scalar_with_at<ScaleSettings, ScaleSettings, kModeNotes>("modeNotes", kNoteSetCodec, kNoteSetBits),
+    sch::scalar_with_at<ScaleSettings, ScaleSettings, kModeNotes>("modeNotes", kPitchClassSetCodec, kPitchClassSetBits),
     sch::scalar_with<&ScaleSettings::disabled_preset_scales>("disabledPresetScales", kBitsetCodec<kPresetScales>,
                                                              bitset_bits<kPresetScales>()),
-    sch::scalar_with<&ScaleSettings::user_scale_notes>("userScaleNotes", kNoteSetCodec, kNoteSetBits),
+    sch::scalar_with<&ScaleSettings::user_scale_notes>("userScaleNotes", kPitchClassSetCodec, kPitchClassSetBits),
 };
 
 inline constexpr std::array kReverbFields{

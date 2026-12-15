@@ -9,7 +9,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
@@ -113,7 +113,7 @@ struct RangeStorageGuard {
 /// C major: a key spelled with sharps.
 deluge::music::MusicalKey c_major_key() {
 	deluge::music::MusicalKey key;
-	key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+	key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 	return key;
 }
 
@@ -398,7 +398,7 @@ describe menu_range_text("scenes::menu Kind::Range -- the spellings", $ {
 		char scratch[deluge::ui::widgets::oled::kRangeTextMax];
 		MenuContext ctx = host_context();
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		for (const bool sharps : {true, false}) {
 			model.scale.key.rootNote = sharps ? 0 : 5; // C major, F major

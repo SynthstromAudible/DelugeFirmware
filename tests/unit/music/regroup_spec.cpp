@@ -1,7 +1,7 @@
 #include "music/accidentals.h"
 #include "music/degree_letters.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/regroup.h"
 #include "music/scale_changes.h"
 
@@ -33,7 +33,7 @@ struct Rows {
 
 static_assert(RowSource<Rows>);
 
-const NoteSet kMajor{0, 2, 4, 5, 7, 9, 11};
+const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
 
 MusicalKey c_major() {
 	MusicalKey key;
@@ -57,8 +57,8 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 		const InKeyTranspose t = in_key_transpose(kMajor, 1);
 		const RegroupPlanner planner{c_major(), t.change, AccidentalHandling::FollowAnchor, t.semitones};
 		expect(planner.moves_whole_rows(rows_of({60, 62, 64}))).to_equal(true);
-		expect(planner.whole_row_pitch(60)).to_equal(60 + t.change[0]);
-		expect(planner.whole_row_pitch(64)).to_equal(64 + t.change[2]);
+		expect(planner.whole_row_pitch(60)).to_equal(60 + t.change.offsets[0]);
+		expect(planner.whole_row_pitch(64)).to_equal(64 + t.change.offsets[2]);
 	});
 
 	it("does not move whole rows when a row is an accidental", _ {
@@ -76,7 +76,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 	});
 
 	it("does not move whole rows for a change by letter", _ {
-		const ScaleChange change = letter_change(c_major(), NoteSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		expect(planner.moves_whole_rows(rows_of({60, 62}))).to_equal(false);
 	});
@@ -90,7 +90,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 
 	it("moves a row with its unmarked notes, and a marked note by its own destination", _ {
 		// C major to C minor: the D# row (61 + 2 = 63) hangs off D, which stays; A# (70) hangs off A, which goes to Ab
-		const ScaleChange change = letter_change(c_major(), NoteSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		const RegroupPlanner::RowPlan a_sharp = planner.plan_row(70, std::nullopt);
 		expect(a_sharp.new_pitch).to_equal(69);
@@ -104,7 +104,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 	});
 
 	it("moves a row whose notes are all marked to its first note's destination", _ {
-		const ScaleChange change = letter_change(c_major(), NoteSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		const RegroupPlanner::RowPlan plan = planner.plan_row(64, AnchorMarker::offset(-2));
 		expect(plan.new_pitch).to_equal(64);

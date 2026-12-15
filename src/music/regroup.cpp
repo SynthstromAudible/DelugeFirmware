@@ -23,7 +23,7 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 	if (degree < 0) {
 		return std::nullopt;
 	}
-	const int32_t moved = pitch + change_[static_cast<uint8_t>(degree)];
+	const int32_t moved = pitch + change_.offsets[static_cast<uint8_t>(degree)];
 	if (!is_in_key(final_key_.key, moved + pending_transpose_)) {
 		return std::nullopt;
 	}
@@ -31,7 +31,7 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 }
 
 int32_t RegroupPlanner::whole_row_pitch(int32_t pitch) const {
-	return pitch + change_[static_cast<uint8_t>(old_key_.key.degreeOf(pitch))];
+	return pitch + change_.offsets[static_cast<uint8_t>(old_key_.key.degreeOf(pitch))];
 }
 
 RegroupPlanner::RowPlan RegroupPlanner::plan_row(int32_t pitch, std::optional<AnchorMarker> lead_marker) const {

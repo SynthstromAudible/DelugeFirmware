@@ -1,5 +1,7 @@
 #pragma once
 
+#include "music/pitch.h"
+
 /// @file
 /// @brief Notes named as the menus and popups spell them: a letter, an accidental on the black keys, and an octave
 ///        number on which MIDI note 60 is C3.
@@ -39,14 +41,6 @@ inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
     {.sharp_letter = 'A', .flat_letter = 'B', .black_key = true},
     {.sharp_letter = 'B', .flat_letter = 'B', .black_key = false},
 }};
-
-/// @brief A note's pitch class, 0 (C) to 11 (B).
-/// @param note The note number (MIDI numbering). A note below 0 takes the class it would have counting down from C,
-///             so -1 is B.
-/// @return The pitch class.
-[[nodiscard]] constexpr int32_t pitch_class(int32_t note) {
-	return ((note % 12) + 12) % 12;
-}
 
 /// @brief The letter of a note's pitch class.
 /// @param note The note number (MIDI numbering); a note below 0 is read as pitch_class() reads it.

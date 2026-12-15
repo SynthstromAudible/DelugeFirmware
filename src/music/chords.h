@@ -3,7 +3,7 @@
 /// @brief The chords the keyboard plays: the chord library's 33 in order, the chord keyboard's ten per quality, each
 ///        with up to four voicings, and the quality a set of scale degrees makes.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 
 #include <array>
 #include <cstddef>
@@ -44,11 +44,11 @@ struct Chord {
 	std::string_view name; ///< "M7", "-9" + the display's flat + "5"
 	uint16_t interval_bits = 0;
 	std::array<ChordVoicing, kChordVoicings> voicings{};
-	[[nodiscard]] NoteSet intervals() const { return NoteSet(interval_bits); }
+	[[nodiscard]] PitchClassSet intervals() const { return PitchClassSet::from_bits(interval_bits); }
 };
 
 /// @brief The quality of a chord with @p notes' degrees: dominant before major, and other for fewer than three notes.
-[[nodiscard]] ChordQuality chord_quality(NoteSet notes);
+[[nodiscard]] ChordQuality chord_quality(PitchClassSet notes);
 
 /// @brief The chord library's chords, in the order its rows list them (the empty chord first).
 [[nodiscard]] std::span<const Chord, kChordLibrarySize> chord_library();

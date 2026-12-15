@@ -85,14 +85,14 @@ Value encode(const ScaleSettings& scale) {
 	auto map = Value::makeMap();
 	map.set("rootNote", Value::makeNumber(scale.key.rootNote));
 	auto modeNotes = Value::makeArray();
-	for (int32_t i = 0; i < scale.key.modeNotes.count(); i++) {
+	for (const uint8_t note : scale.key.modeNotes) {
 		auto box = Value::makeMap();
-		box.set("modeNote", Value::makeNumber(scale.key.modeNotes[i]));
+		box.set("modeNote", Value::makeNumber(note));
 		modeNotes.append(std::move(box));
 	}
 	map.set("modeNotes", std::move(modeNotes));
 	auto scales = Value::makeMap();
-	scales.set("userScale", Value::makeNumber(scale.user_scale_notes.toBits()));
+	scales.set("userScale", Value::makeNumber(scale.user_scale_notes.bits()));
 	scales.set("disabledPresetScales",
 	           Value::makeNumber(static_cast<int64_t>(scale.disabled_preset_scales.to_ulong())));
 	map.set("scales", std::move(scales));
@@ -109,12 +109,12 @@ std::expected<void, LoadError> decode(const Value& song, ScaleSettings& scale) {
 	if (const Value* modeNotes = song.find("modeNotes")) {
 		scale.key.modeNotes.clear();
 		for (const Value* note : serialization::elements_named(*modeNotes, "modeNote")) {
-			scale.key.modeNotes.addUntrusted(static_cast<uint8_t>(int_of(note).value_or(0)));
+			scale.key.modeNotes.add_ascending(static_cast<uint8_t>(int_of(note).value_or(0)));
 		}
 	}
 	if (const Value* scales = song.find("scales"); scales != nullptr && scales->isMap()) {
 		if (auto bits = int_of(scales->find("userScale"))) {
-			scale.user_scale_notes = music::NoteSet(static_cast<uint16_t>(*bits));
+			scale.user_scale_notes = music::PitchClassSet::from_bits(static_cast<uint16_t>(*bits));
 		}
 		if (auto bits = int_of(scales->find("disabledPresetScales"))) {
 			scale.disabled_preset_scales =

@@ -21,8 +21,8 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/transport.h"
-#include "support/printers/note_set_printer.h"
 #include "support/printers/optional_printer.h"
+#include "support/printers/pitch_class_set_printer.h"
 
 #include <format>
 #include <ostream>
@@ -54,7 +54,8 @@ inline std::ostream& operator<<(std::ostream& os, const Transport& t) {
 
 /// @brief Prints the scale settings its `operator==` compares: the key, the disabled preset scales as bits and the
 ///        user scale, e.g.
-///        `{key {root 0, mode NoteSet(C, D, E, F, G, A, B)}, disabled_preset_scales 0000…, user_scale NoteSet()}`.
+///        `{key {root 0, mode PitchClassSet(C, D, E, F, G, A, B)}, disabled_preset_scales 0000…, user_scale
+///        PitchClassSet()}`.
 /// @param os The stream to print to.
 /// @param s The settings.
 /// @return @p os.

@@ -61,11 +61,11 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "music/accidentals.h"
-#include "music/note_set.h"
+#include "music/pitch.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_change.h"
 #include "music/spelling.h"
-#include "music/utils.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -1525,8 +1525,8 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::musi
 		return restructured; // the clip's notes stay where they were
 	}
 
-	uint8_t oldSize = changes.source.scaleSize();
-	uint8_t newSize = changes.target.scaleSize();
+	uint8_t oldSize = changes.source.scale_size();
+	uint8_t newSize = changes.target.scale_size();
 
 	// Which octave & scale degree was at the bottom of the view before scale change?
 	int yOctave = yScroll / oldSize;
@@ -1536,7 +1536,7 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::musi
 	return restructured;
 }
 
-void InstrumentClip::seeWhatNotesWithinOctaveArePresent(deluge::music::NoteSet& notesWithinOctavePresent,
+void InstrumentClip::seeWhatNotesWithinOctaveArePresent(deluge::music::PitchClassSet& notesWithinOctavePresent,
                                                         deluge::music::MusicalKey key) const {
 	for (const NoteRow& row : noteRows) {
 		if (!row.hasNoNotes()) {
@@ -1545,7 +1545,7 @@ void InstrumentClip::seeWhatNotesWithinOctaveArePresent(deluge::music::NoteSet& 
 	}
 }
 
-void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::NoteSet& anchorsWithinOctavePresent,
+void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchClassSet& anchorsWithinOctavePresent,
                                                           const deluge::music::MusicalKey& key,
                                                           const deluge::music::MusicalKey& lineageKey) const {
 	const deluge::music::SpelledKey spelledLineageKey{lineageKey};
@@ -1641,22 +1641,22 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	else {
 		// Scale clip changing less than an octave, transpose by scale note jumps
 		for (int32_t interval = 0; interval < 12; interval++) {
-			int32_t degree = key.modeNotes.degreeOf(interval);
-			if (degree < 0) {
+			const std::optional<uint8_t> degree = key.modeNotes.degree_of(interval);
+			if (!degree) {
 				continue; // accidentals follow their display anchor, below
 			}
-			int32_t newDegree = degree + change;
+			int32_t newDegree = *degree + change;
 			// A degree outside the scale's bounds wraps into the octave above or below.
 			int32_t wrappedDegree = mod(newDegree, numModeNotes);
 			int32_t octaves = (newDegree - wrappedDegree) / numModeNotes;
-			shiftForInterval[interval] = key.modeNotes[wrappedDegree] + 12 * octaves - interval;
+			shiftForInterval[interval] = key.modeNotes.at(wrappedDegree) + 12 * octaves - interval;
 		}
 
 		// Out-of-scale rows (accidentals) move by the same number of semitones as the in-scale row they are displayed
 		// on, so they keep their place beside it.
 		const deluge::music::SpelledKey spelled{key};
 		for (int32_t interval = 0; interval < 12; interval++) {
-			if (key.modeNotes.has(static_cast<int8_t>(interval))) {
+			if (key.modeNotes.contains(static_cast<int8_t>(interval))) {
 				continue;
 			}
 			const int32_t anchorNote = spelled.display_anchor(key.rootNote + interval);
@@ -1752,7 +1752,8 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 		nudge.source = key.modeNotes;
 		nudge.target = key.modeNotes;
 		for (int32_t degree = 0; degree < numModeNotes; degree++) {
-			nudge[static_cast<uint8_t>(degree)] = static_cast<int8_t>(shiftForInterval[key.modeNotes[degree]]);
+			nudge.offsets[static_cast<uint8_t>(degree)] =
+			    static_cast<int8_t>(shiftForInterval[key.modeNotes.at(degree)]);
 		}
 		if (!NoteRegrouper{*this, modelStack}.regroup(nudge, deluge::music::AccidentalHandling::FollowAnchor, 0,
 		                                              detached)) {
@@ -3446,7 +3447,7 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 					uint8_t yNoteWithinOctave = key.intervalOf(thisNoteRow->y());
 
 					// Make sure this yNote fits the scale/mode
-					if (!song->project.scale.key.modeNotes.has(yNoteWithinOctave)) {
+					if (!song->project.scale.key.modeNotes.contains(yNoteWithinOctave)) {
 						goto noteRowFailed;
 					}
 				}

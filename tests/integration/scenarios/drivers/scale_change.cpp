@@ -44,7 +44,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "music/preset_scales.h"
 #include "music/scale_changes.h"
 #include "playback/playback_handler.h"
@@ -64,7 +64,7 @@
 namespace {
 
 using deluge::music::MusicalKey;
-using deluge::music::NoteSet;
+using deluge::music::PitchClassSet;
 using deluge::scenarios::driver::Io;
 
 Io io{};
@@ -81,8 +81,8 @@ void check(bool ok, const char* what) {
 /// repository's root.
 constexpr const char* kFixture = "tests/golden/songs/synthetic/syncscale.XML";
 
-const NoteSet kMajor{0, 2, 4, 5, 7, 9, 11};
-const NoteSet kDorian{0, 2, 3, 5, 7, 9, 10};
+const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
+const PitchClassSet kDorian{0, 2, 3, 5, 7, 9, 10};
 
 /// The fixture, loaded fresh (currentSong set), or nullptr.
 Song* load_fixture() {
@@ -197,8 +197,8 @@ void accidentals_do_not_count_towards_the_scale() {
 	ClipStack at{song};
 	add_note(at, 61, 0);
 	add_note(at, 64, 0);
-	const NoteSet anchors = song->anchorsInScaleModeClips(song->project.scale.key);
-	check(anchors == NoteSet{0, 4}, "C, C# and E in C major count as C and E");
+	const PitchClassSet anchors = song->anchorsInScaleModeClips(song->project.scale.key);
+	check(anchors == PitchClassSet{0, 4}, "C, C# and E in C major count as C and E");
 }
 
 /// A row as compared: its pitch, and each note's pos and stored marker byte.
@@ -294,7 +294,7 @@ void major_to_pentatonic_and_back_never_refuses() {
 	}
 	ClipStack at{song};
 	const std::vector<RowShape> start = shape_of(at.clip);
-	check(song->setScaleNotes(NoteSet{0, 3, 5, 7, 10}), "major to pentatonic minor is not refused");
+	check(song->setScaleNotes(PitchClassSet{0, 3, 5, 7, 10}), "major to pentatonic minor is not refused");
 	check(song->setScaleNotes(kMajor), "and back");
 	check_shape(start, at.clip, "every note is back where it was");
 }
@@ -376,7 +376,8 @@ void undo_of_a_set_scale_is_exact() {
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
 	const std::vector<RowShape> start = shape_of(at.clip);
-	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "setting pentatonic minor applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
+	      "setting pentatonic minor applies");
 	const std::vector<RowShape> after = shape_of(at.clip);
 	check(after != start, "and moves notes");
 	check(undo_steps() == 1, "as one undo step");
@@ -385,7 +386,7 @@ void undo_of_a_set_scale_is_exact() {
 	check(song->project.scale.key.modeNotes == kMajor, "and the major scale");
 	redo();
 	check_shape(after, at.clip, "redo moves them again");
-	check(song->project.scale.key.modeNotes == (NoteSet{0, 3, 5, 7, 10}), "to pentatonic minor");
+	check(song->project.scale.key.modeNotes == (PitchClassSet{0, 3, 5, 7, 10}), "to pentatonic minor");
 	undo();
 	check_shape(start, at.clip, "and a second undo is as exact as the first");
 }
@@ -479,9 +480,10 @@ void at_the_undo_limit_older_steps_go() {
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
 	actionLogger.set_budget_for_test(1);
-	check(change(song, scale::SetScale{NoteSet{0, 2, 3, 5, 7, 8, 10}}) == Error::NONE, "a first change applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 2, 3, 5, 7, 8, 10}}) == Error::NONE, "a first change applies");
 	const std::vector<RowShape> before = shape_of(at.clip);
-	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a big change at the limit applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
+	      "a big change at the limit applies");
 	actionLogger.enforce_budget();
 	check(undo_steps() == 1, "the older step is dropped, the newest kept");
 	undo();
@@ -505,8 +507,9 @@ void with_no_room_for_its_undo_the_change_applies_and_history_goes() {
 		}
 	}
 	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note));
-	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change with no room for its undo");
-	check(song->project.scale.key.modeNotes == (NoteSet{0, 3, 5, 7, 10}), "still applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
+	      "a change with no room for its undo");
+	check(song->project.scale.key.modeNotes == (PitchClassSet{0, 3, 5, 7, 10}), "still applies");
 	check(actionLogger.history_broken(), "and breaks the history");
 	actionLogger.settle();
 	check(undo_steps() == 0, "which the next safe point drops, so no older step replays onto moved rows");
@@ -631,7 +634,7 @@ void an_undo_whose_redo_cannot_be_recorded_still_undoes() {
 	}
 	ClipStack at{song};
 	const std::vector<RowShape> start = shape_of(at.clip);
-	check(change(song, scale::SetScale{NoteSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change applies");
+	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change applies");
 	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note)); // the redo's copy of the long row
 	undo();
 	check_shape(start, at.clip, "an undo with no room for its redo still puts everything back");

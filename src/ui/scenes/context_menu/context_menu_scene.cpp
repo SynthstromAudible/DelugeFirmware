@@ -482,7 +482,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 	for (uint8_t preset = 0; preset < deluge::music::NUM_PRESET_SCALES; preset++) {
 		offer(preset, !scale.disabled_preset_scales[preset]);
 	}
-	offer(deluge::music::USER_SCALE, !scale.user_scale_notes.isEmpty());
+	offer(deluge::music::USER_SCALE, !scale.user_scale_notes.empty());
 	return count;
 }
 
