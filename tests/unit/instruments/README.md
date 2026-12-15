@@ -14,8 +14,9 @@ in `automation_region_tests.cpp`, automation written over a region of a clip, as
 in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
 `arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
 firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
-pads, MIDI input and the keyboard view during playback, notes played over the notes a row plays, and doubling the clip
-they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
+pads, MIDI input and the keyboard view during playback, forward, in reverse and ping-pong, notes played over the notes
+a row plays, and doubling the clip they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a load's
+loading animation.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.

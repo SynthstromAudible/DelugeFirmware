@@ -1081,3 +1081,128 @@ TEST(NoteRecordingTests, ANotePlayedJustBeforeACountInEndsIsRecordedAtTheClipsSt
 	}
 	world.song->setCurrentClip(nullptr);
 }
+
+namespace {
+bool playingReversed(Instruments& world) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	return world.stack(memory)
+	    ->addTimelineCounter(world.kit_clip)
+	    ->addNoteRow(0, world.row)
+	    ->isCurrentlyPlayingReversed();
+}
+
+struct PingpongPress {
+	Notes notes;
+	bool droning = false;
+	bool row_was_playing = false; // As the pad was pressed
+	bool press_sounded = false;   // Rather than auditioning silently
+	bool row_still_playing = false;
+};
+
+// The kit's clip playing ping-pong, with notes at 12 and 78 and any others given, and the row's pad pressed when the
+// row is next at press_at, on its forward pass or, if back, on its way back, and held for hold ticks.
+PingpongPress pingpongPress(Instruments& world, bool back, int32_t press_at, int32_t hold,
+                            std::initializer_list<std::pair<int32_t, int32_t>> others = {}) {
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+	                                         SequenceDirection::PINGPONG);
+	addNote(world, world.kit_clip, world.row, 0, 12, 6);
+	addNote(world, world.kit_clip, world.row, 0, 78, 6);
+	for (auto [pos, length] : others) {
+		addNote(world, world.kit_clip, world.row, 0, pos, length);
+	}
+	PingpongPress press;
+	Recording recording(world);
+	Recording::play(1);
+	for (int32_t ticks = 0; (clip_view.rowPos() != press_at || playingReversed(world) != back) && ticks < 400;
+	     ++ticks) {
+		Recording::play(1);
+	}
+	press.row_was_playing = world.row->sequenced;
+	holdAudition();
+	press.press_sounded =
+	    !instrumentClipView.auditioningSilently && instrumentClipView.lastAuditionedVelocityOnScreen[kRowY] != 255;
+	press.row_still_playing = world.row->sequenced;
+	Recording::play(hold);
+	releaseAudition();
+	press.notes = notesOf(world);
+	press.droning = world.row->isDroning(world.kit_clip->loopLength);
+	return press;
+}
+} // namespace
+
+// Playing ping-pong, every note plays both ways: going forward from its start to its end, then coming back from its
+// end to its start. A note recorded within one pass is as long as its pad was held, from where the press placed it,
+// as playing forward or in reverse records it, and replaces the notes it covers. With recording quantized, to eighths
+// here, its far end, which starts it on the other pass, rounds to the nearest step too, so it starts on a step both
+// ways.
+TEST(NoteRecordingTests, ANoteRecordedPlayingPingpongWithinAPassLastsAsLongAsItWasHeld) {
+	{
+		// Forward from 24 to the release at 39, rounded to 36: the note at 30 is replaced
+		Instruments world;
+		CHECK((pingpongPress(world, false, 24, 15, {{30, 4}}).notes == Notes{{12, 6}, {24, 12}, {78, 6}}));
+	}
+	// Back from 48 to the release at 37, rounded to 36: the note at 40 is replaced, and the note at 32 cut back to
+	// before it
+	Instruments world;
+	CHECK((pingpongPress(world, true, 48, 11, {{32, 6}, {40, 4}}).notes == Notes{{12, 6}, {32, 4}, {36, 12}, {78, 6}}));
+}
+
+// Held round a turnaround, a note covers every step the playhead passed while its pad was held: from where it was
+// pressed to the turnaround, and on back past the press if it got there, to where it was released, rounded to the
+// nearest step, or halfway, to the later one, as a press is. It replaces the notes there: their sound was taken by the
+// press's. It starts again at the turnaround, as any note ending there does.
+TEST(NoteRecordingTests, ANoteHeldRoundAPingpongTurnaroundCoversTheStepsPassed) {
+	{
+		// From 84 to the end and back to 94, rounded to the end: 84 to the end, replacing the note at 90
+		Instruments world;
+		CHECK((pingpongPress(world, false, 84, 14, {{90, 3}}).notes == Notes{{12, 6}, {78, 6}, {84, 12}}));
+	}
+	{
+		// Back to 83, rounded to 84, short of the note at 78
+		Instruments world;
+		CHECK((pingpongPress(world, false, 84, 25).notes == Notes{{12, 6}, {78, 6}, {84, 12}}));
+	}
+	{
+		// Back to 78, halfway, rounded on to 72: the note at 78 is replaced
+		Instruments world;
+		CHECK((pingpongPress(world, false, 84, 30).notes == Notes{{12, 6}, {72, 24}}));
+	}
+	{
+		// The turnaround at the start: back from 24 to it, then forward to 6, halfway, rounded on to 12. The note at
+		// 12 is replaced.
+		Instruments world;
+		CHECK((pingpongPress(world, true, 24, 30).notes == Notes{{0, 24}, {78, 6}}));
+	}
+	// Forward on to 32, rounded to 36
+	Instruments world;
+	CHECK((pingpongPress(world, true, 24, 56).notes == Notes{{0, 36}, {78, 6}}));
+}
+
+// Playing ping-pong too, a note held for the row's length becomes a drone, which keeps sounding round both turnarounds,
+// and is the only note left. Held a tick less, it's the steps passed: from 48 to the end and back to 49, rounded to 48.
+TEST(NoteRecordingTests, ANoteHeldForAPingpongRowsLengthBecomesADrone) {
+	{
+		Instruments world;
+		const PingpongPress press = pingpongPress(world, false, 48, 96);
+
+		CHECK((press.notes == Notes{{0, 96}}));
+		CHECK(press.droning);
+	}
+	Instruments world;
+	CHECK((pingpongPress(world, false, 48, 95).notes == Notes{{12, 6}, {48, 48}}));
+}
+
+// A pad pressed while a ping-pong row plays one of its notes sounds instead of it, on either pass, as it does playing
+// forward or in reverse: the row stops its note.
+TEST(NoteRecordingTests, APressOverANotePlayingPingpongSoundsInsteadOfIt) {
+	for (bool back : {false, true}) {
+		Instruments world;
+		const PingpongPress press = pingpongPress(world, back, 81, 3);
+
+		CHECK(press.row_was_playing);
+		CHECK(press.press_sounded);
+		CHECK(!press.row_still_playing);
+	}
+}
