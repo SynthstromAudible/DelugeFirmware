@@ -35,6 +35,7 @@ class TextForm(TempDir):
         )
         s.write(d, "held", snap)
         self.assertEqual(s.read(d, "held"), snap)
+        self.assertEqual((d / "held.midi").read_text(), "90 3c 64\n")
         self.assertEqual(s.names(d), ["held"])
 
     def test_reads_the_host_apps_own_files(self):
@@ -45,8 +46,13 @@ class TextForm(TempDir):
         (d / "boot.oled0.pbm").write_text(
             "P1\n128 48\n" + "\n".join(" ".join(map(str, r)) for r in ROWS) + "\n"
         )
-        (d / "boot.midi").write_bytes(b"")
+        # golden_vt_render's `.midi`: hex pairs, a newline every 32 bytes and one at the end, even with no MIDI.
+        (d / "boot.midi").write_text("\n")
         self.assertEqual(s.read(d, "boot"), s.Snapshot(panels=(panel(),)))
+        (d / "boot.midi").write_text("90 3c 64 \n")
+        self.assertEqual(s.read(d, "boot").midi, b"\x90\x3c\x64")
+        (d / "boot.midi").write_text(" ".join(["f8"] * 31) + " f8\n90 3c 64 \n")
+        self.assertEqual(s.read(d, "boot").midi, b"\xf8" * 32 + b"\x90\x3c\x64")
 
     def test_writes_the_host_apps_form_for_one_panel(self):
         d = self.dir()

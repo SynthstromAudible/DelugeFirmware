@@ -843,8 +843,9 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 * **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
   learn and macros modes, the transitions).
 * **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene
-  with it on its own shell and through the root view. Its accepted differences from `main`: the song macros window shows a selected slot's kind at once, and a pending
-  overdub's row shows dim red from the moment it is armed, where `main` redraws neither until its next draw.
+  with it on its own shell and through the root view. Its accepted differences from `main`: the song macros window shows
+  a selected slot's kind at once, and a pending overdub's row shows dim red from the moment it is armed, where `main`
+  redraws neither until its next draw.
 
 ### The arranger (`arranger/`)
 
@@ -880,9 +881,9 @@ across the main pads, and its status and audition pads beside them.
 * **The code outside the view** calls `arranger_root.h`'s functions (the rows' refill, the follow, the playback's
   start and end, the transitions, the hold handed over from the session).
 * **Legacy's side is frozen** (`tests/golden/ui/arranger_oracle/` and `arranger_oracle_facts.txt`);
-  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. Its differences from
-  `main`: the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go under the
-  preset browser it opened ends its hold, where `main`'s stays held until a pad is next pressed.
+  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. Its
+  differences from `main`: the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
+  under the preset browser it opened ends its hold, where `main`'s stays held until a pad is next pressed.
 
 ### The instrument clip view (`instrument_clip/`)
 
@@ -918,9 +919,8 @@ row's mute and audition pads in the sidebar.
   - the tempo encoder goes through the UI.
 
   A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
-* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`).
-  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are pinned by that spec and
-  its flows.
+* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`). `instrument_clip_differential_spec.cpp`
+  compares the scene with it. The scene's differences from `main` are pinned by that spec and its flows.
 
 ### The automation view (`automation/`)
 
@@ -964,8 +964,9 @@ note editor is the instrument clip's alone.
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
     `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
-* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`). `tests/integration/ui/scenes/automation_differential_spec.cpp`
-  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
+* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`).
+  `tests/integration/ui/scenes/automation_differential_spec.cpp` compares the scene with it, and
+  `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
 
 ### The waveform views
 
@@ -1296,10 +1297,10 @@ What a user can see differ from `main` today, beyond the features below that the
 
 ## Features `main` has that the scenes do not
 
-`main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or accepted by Kate and
-pinned by a spec. A feature-level `main` behaviour the scenes lag is
-listed here, and the specs over the frozen legacy rows pin each divergence by identity
-(`tests/integration/ui/scenes/support/known_differences.h`), so porting it fails that spec until the pin goes.
+`main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or
+accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here, and the specs
+over the frozen legacy rows pin each divergence by identity (`tests/integration/ui/scenes/support/known_differences.h`),
+so porting it fails that spec until the pin goes.
 
 | `main` | gap | what porting it takes |
 |---|---|---|

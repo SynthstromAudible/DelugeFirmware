@@ -62,9 +62,10 @@ scripts (`app/`, `selftest/`) name repository cards only. `tools/ui_flows.py` pl
 named `<flow>@<card label>`. `tools/ui_flows/cards.py`'s test refuses
 a script without a numbered name or a header.
 
-Steps only the emulator runner takes: `load NAME` (opens the browser with Load, types NAME on the pad keyboard and
+Steps only `tools/ui_flows.py` takes: `load NAME` (opens the browser with Load, types NAME on the pad keyboard and
 presses Select) and `random_colour X Y` (from then on pad (X, Y) compares as lit or unlit only, for a pad drawn in a
-random row colour). `ui_script.cpp` rejects both, so app scripts do not use them.
+random row colour). Its host backend turns them into steps the app takes; `ui_script.cpp` rejects both, so app
+scripts do not use them.
 
 ## Snapshot format
 

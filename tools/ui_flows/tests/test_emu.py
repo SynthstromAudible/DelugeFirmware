@@ -283,32 +283,24 @@ class Legs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             a = self._script(d, "p01-a.txt", "content/bare.img", "tests/fixtures/card")
             b = self._script(d, "p02-b.txt", "tests/fixtures/card")
-            got = emu.legs([a, b], None, None)
+            got, headerless = emu.legs([a, b])
         self.assertEqual(
             [(label, s) for label, _, s in got],
             [("content-bare", [a]), ("card", [a, b])],
         )
         self.assertEqual(got[1][1], REPO / "tests/fixtures/card")
+        self.assertEqual(headerless, [])
 
-    def test_an_explicit_card_runs_every_script_on_it(self):
+    def test_first_only_runs_each_script_on_its_first_card_as_the_rig_does(self):
         with tempfile.TemporaryDirectory() as d:
-            a = self._script(d, "p01-a.txt", "content/bare.img")
-            b = self._script(d, "p02-b.txt")
-            got = emu.legs([a, b], None, Path("/x/sweep.img"))
-        self.assertEqual(got, [("sweep", Path("/x/sweep.img"), [a, b])])
+            a = self._script(d, "p01-a.txt", "content/bare.img", "tests/fixtures/card")
+            got, _ = emu.legs([a], first_only=True)
+        self.assertEqual([(label, s) for label, _, s in got], [("content-bare", [a])])
 
-    def test_a_script_without_a_header_is_an_error(self):
-        with (
-            tempfile.TemporaryDirectory() as d,
-            self.assertRaisesRegex(ValueError, "no `# card:` header"),
-        ):
-            emu.legs([self._script(d, "p01-a.txt")], None, None)
-
-    def test_a_directory_is_its_scripts_in_name_order(self):
+    def test_a_script_without_a_header_runs_nowhere(self):
         with tempfile.TemporaryDirectory() as d:
-            b, a = self._script(d, "p02-b.txt"), self._script(d, "p01-a.txt")
-            (Path(d) / "README.md").write_text("")
-            self.assertEqual(emu.expand([Path(d)]), [a, b])
+            a = self._script(d, "p01-a.txt")
+            self.assertEqual(emu.legs([a]), ([], [a]))
 
     def test_one_script_on_two_cards_runs_on_two_monitor_sockets(self):
         a = emu.qmp_socket(Path("/runs/card-a/p01-views/ref"))
@@ -325,7 +317,7 @@ class Legs(unittest.TestCase):
         ):
             a = self._script(d, "p01-a.txt", "tests/fixtures/card")
             b = self._script(d, "p02-b.txt", f"{d}/card")
-            emu.legs([a, b], None, None)
+            emu.legs([a, b])
 
     def test_an_image_is_its_own_sd(self):
         self.assertEqual(
@@ -349,7 +341,10 @@ class Run(unittest.TestCase):
         return mock.patch.object(
             emu,
             "legs",
-            return_value=[(label, self.d / label, [self.script]) for label in labels],
+            return_value=(
+                [(label, self.d / label, [self.script]) for label in labels],
+                [],
+            ),
         )
 
     @staticmethod
@@ -398,6 +393,30 @@ class Run(unittest.TestCase):
         self.assertEqual(failed, 1)
         self.assertIn("p01-a@b error: card", printed)
         self.assertEqual(self.cards(), [])
+
+    def test_a_card_tool_missing_fails_its_legs_and_leaves_no_image(self):
+        def sd_image(card, at, delugemu):
+            if card.name == "b":
+                raise FileNotFoundError("mksd.sh")
+            return self.made(card, at, delugemu)
+
+        with (
+            self.legs("a", "b"),
+            mock.patch.object(emu, "sd_image", sd_image),
+            mock.patch.object(emu, "run_flow", return_value={}),
+        ):
+            failed, printed = self.run_quietly()
+        self.assertEqual(failed, 1)
+        self.assertIn("p01-a@b error: card", printed)
+        self.assertEqual(self.cards(), [])
+
+    def test_a_flow_with_no_header_is_a_failed_leg(self):
+        with mock.patch.object(emu, "run_flow", side_effect=AssertionError("ran")):
+            failed, printed = self.run_quietly()
+        self.assertEqual(failed, 1)
+        self.assertIn("p01-a@nocard error: no `# card:` header", printed)
+        results = emu.json.loads((self.out / "results.json").read_text())
+        self.assertEqual(results["backend"], "emu")
 
     def test_a_failed_run_is_a_failed_leg(self):
         with (

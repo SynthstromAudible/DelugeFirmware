@@ -1,9 +1,9 @@
 # UI flows
 
 Short level-3 UI scripts for `tools/ui_flows.py`, which plays each on a build (the host app, delugemu or the rig) and
-writes its panels, LEDs, pads and MIDI out at every snapshot; two runs compare snapshot by snapshot. Each flow starts from a fresh boot
-and covers one surface, so a divergence in one cannot hide the others. Format: `tests/harness/README.md`; times are
-milliseconds after boot settles, and a snapshot waits for both panels to settle.
+writes its panels, LEDs, pads and MIDI out at every snapshot; two runs compare snapshot by snapshot. Each flow starts
+from a fresh boot and covers one surface, so a divergence in one cannot hide the others. Format:
+`tests/harness/README.md`; times are milliseconds after boot settles, and a snapshot waits for both panels to settle.
 
 `p16`–`p27` are longer walks: the automation view on a kit and the song (`p16`), a MIDI clip (`p17`) and a synth
 (`p18`), the cable menus (`p19`), learn (`p20`), MIDI follow's CCs (`p21`), the mod knobs (`p22`), the performance view
@@ -11,7 +11,8 @@ milliseconds after boot settles, and a snapshot waits for both panels to settle.
 the root views (`p27`). They make an input every 250 ms (a press held 120 ms), and each snapshot is a 1 s
 window.
 
-Each flow's `# card:` lines name the cards it runs on, and `tools/ui_flows.py` plays it on each. Scripts named `sm*` enter the menus through SelectEnc, which opens the menu.
+Each flow's `# card:` lines name the cards it runs on, and `tools/ui_flows.py` plays it on each. Scripts named `sm*`
+enter the menus through SelectEnc, which opens the menu.
 
 `sm00-select-turn` checks the emulator's encoder input before anything leans on it: of five separate single Select
 detents, the first moves nothing and each of the others moves the sound menu's list one row, on both images. A black
@@ -218,8 +219,8 @@ A change meant to leave the UI as it is shows it with the host backend against i
     python3 tools/ui_flows.py compare --backend host --a <base binary> --b build/cargo-harness/harness/golden_vt_render \
       --out .superpowers/ui-flows-runs/<name> tests/ui-scripts/flows tests/ui-scripts/flows-card tests/ui-scripts/flows-songs
 
-The last line, `UI-FLOWS legs=… snapshots=… differ=0`, is the proof; any differing snapshot is either fixed or named
-in the PR as intended. A change that touches timing, the device BSP, the SDK pin, the linker scripts or placement
+The last line, `UI-FLOWS legs=… snapshots=… differ=0 failed=0`, is the proof; any differing snapshot is either fixed or
+named in the PR as intended. A change that touches timing, the device BSP, the SDK pin, the linker scripts or placement
 compares on the emulator (`--backend emu`) or the device (`--a-backend device --b-backend emu`) as well.
 
 UI changes that are meant to change the UI are reviewed on their own merits; there are no stored UI goldens to update.

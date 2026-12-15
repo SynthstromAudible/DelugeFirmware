@@ -3,7 +3,7 @@
 The form is the host app's (golden_vt_render's `ui_script` scenario) extended to a window: a snapshot's first panel is
 `<name>.oled<i>.pbm` (P1, one per display) and `<name>.state` (`led <Name> on|blink <ms>`, `pad x y r g b`,
 `indicator lower|upper a b c d`, then any backend-only lines); a further panel k the same as `<name>@w<k>.*`; the DIN
-MIDI sent since the previous snapshot is `<name>.midi`, raw bytes. The host app shows one panel per snapshot; the
+MIDI sent since the previous snapshot is `<name>.midi`, its bytes in hex separated by white space (`90 3c 64`). The host app shows one panel per snapshot; the
 emulator and the device show every distinct panel of the snapshot's window.
 """
 
@@ -104,7 +104,7 @@ def read(directory: Path, name: str) -> Snapshot:
     if not panels:
         raise FileNotFoundError(directory / f"{name}.state")
     midi = directory / f"{name}.midi"
-    return Snapshot(tuple(panels), midi.read_bytes() if midi.exists() else b"")
+    return Snapshot(tuple(panels), read_midi(midi) if midi.exists() else b"")
 
 
 def write(directory: Path, name: str, snap: Snapshot) -> None:
@@ -123,7 +123,13 @@ def write(directory: Path, name: str, snap: Snapshot) -> None:
             "".join(f"{line}\n" for line in [*lines, *p.extras])
         )
     if snap.midi:
-        (directory / f"{name}.midi").write_bytes(snap.midi)
+        (directory / f"{name}.midi").write_text(snap.midi.hex(" ") + "\n")
+
+
+def read_midi(path: Path) -> bytes:
+    """A `.midi` file's bytes: hex pairs separated by white space, as the host app writes them (an empty file, or one
+    holding only a newline, is no MIDI)."""
+    return bytes.fromhex("".join(path.read_text().split()))
 
 
 def names(directory: Path) -> list[str]:

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -153,6 +154,10 @@ def _run(
 ) -> int:
     work = out / WORK
     work.mkdir(parents=True, exist_ok=True)
+    for d in out.iterdir():
+        if d.is_dir() and not d.name.startswith("."):
+            shutil.rmtree(d)
+    (work / "flash.bin").unlink(missing_ok=True)
     try:
         header_card(scripts)
         if settings:
@@ -164,6 +169,9 @@ def _run(
             )
     except SCRIPT_FAILURES as exc:
         print(f"UI-FLOWS-ERROR device: {exc}", flush=True)
+        _write_results(
+            out, {f"{s.stem}@rig": {"status": f"error: {exc}"} for s in scripts}
+        )
         return len(scripts)
     label = cards.label(cards.cards(scripts[0])[0])
     buttons = button_table()
@@ -202,5 +210,11 @@ def _run(
                 "snapshots": len(snaps),
             }
         print(f"{leg} {results[leg]['status']}", flush=True)
-    (out / "results.json").write_text(json.dumps({"legs": results}, indent=1) + "\n")
+    _write_results(out, results)
     return sum(r["status"] != "ok" for r in results.values())
+
+
+def _write_results(out: Path, results: dict[str, dict]) -> None:
+    (out / "results.json").write_text(
+        json.dumps({"backend": "device", "legs": results}, indent=1) + "\n"
+    )

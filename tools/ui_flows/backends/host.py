@@ -40,7 +40,7 @@ import time
 from pathlib import Path
 
 from ui_flows import REPO, cards
-from ui_flows.flow import NOT_INPUT, check_steps, midi_bytes
+from ui_flows.flow import NOT_INPUT, check_steps, midi_bytes, parse_script
 
 # The host app's boot, in virtual ms: a flow's times count from the moment the panel settles after boot.
 BOOT_MS = 5000
@@ -84,21 +84,10 @@ for _y, _row in QWERTY_ROWS:
 PAD_LINE = re.compile(r"^pad (\d+) (\d+) (\d+) (\d+) (\d+)$")
 
 
-def steps_of(script: Path) -> list[tuple[int, str, list[str]]]:
-    """The (time, command, arguments) of every step of @script."""
-    out = []
-    for line in script.read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            tok = line.split()
-            out.append((int(tok[0]), tok[1], tok[2:]))
-    return out
-
-
 def translate(script: Path) -> tuple[str, set[tuple[int, int]], int]:
     """The host UI script for the flow @script, the pads its `random_colour` steps mask, and the time of
     its last step before the appended `quit`."""
-    steps = steps_of(script)
+    steps = parse_script(script)
     check_steps(script, steps)
     lines: list[str] = []
     masked: set[tuple[int, int]] = set()
@@ -466,7 +455,12 @@ def run(binary: Path, scripts: list[Path], out: Path, jobs: int, store: Path) ->
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(
         json.dumps(
-            {"total_wall_s": round(time.monotonic() - t0, 1), "legs": results}, indent=1
+            {
+                "backend": "host",
+                "total_wall_s": round(time.monotonic() - t0, 1),
+                "legs": results,
+            },
+            indent=1,
         )
         + "\n"
     )

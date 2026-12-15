@@ -1,6 +1,7 @@
 # MIDI learn onto the MIDI commands. From the song view, SHIFT + SELECT opens the settings menu: MIDI > COMMANDS. With
-# the cursor on PLAY in the list, LEARN held takes a note, a program change and a CC (main's list drops the CC), and SHIFT + LEARN forgets PLAY's command; then PLAY's own screen learns a note and a program change, FILL refuses
-# a program change, and out of the menu the learned program change starts and stops playback.
+# the cursor on PLAY in the list, LEARN held takes a note, a program change and a CC (main's list drops the CC), and
+# SHIFT + LEARN forgets PLAY's command; then PLAY's own screen learns a note and a program change, FILL refuses a
+# program change, and out of the menu the learned program change starts and stops playback.
 # card: content/bare.img
 # card: content/card.img
 100   snapshot boot

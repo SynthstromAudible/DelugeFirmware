@@ -22,13 +22,14 @@ the preset `MIDI1.XML`); the file is renamed here and changed in nothing else.
 ## Making them again
 
     python3 tests/fixtures/upstream_5425/make_sources.py .superpowers/emu-card/upstream-5425-src
-    tools/ui_flows.py run --backend emu --build $ELF --out $RUN --save-card $RUN/cards tests/ui-scripts/upstream-5425-save/u0[1-6]*
+    tools/ui_flows.py run --backend emu --build $ELF --out $RUN/first --save-card $CARDS tests/ui-scripts/upstream-5425-save/u0[1-6]*
     # the first pass's synth and cables, edited in #5425's own grammar, on a card of their own
     python3 tests/fixtures/upstream_5425/make_sources.py --edit $SAVED .superpowers/emu-card/upstream-5425-edit
     cp -r .superpowers/emu-card/upstream-5425-src/SAMPLES .superpowers/emu-card/upstream-5425-edit/
-    tools/ui_flows.py run --backend emu --build $ELF --out $RUN --save-card $RUN/cards tests/ui-scripts/upstream-5425-save/u0[78]*
+    tools/ui_flows.py run --backend emu --build $ELF --out $RUN/edit --save-card $CARDS tests/ui-scripts/upstream-5425-save/u0[78]*
 
-with `$ELF` #5425's image and `$SAVED` a directory holding u01's and u03's saves under `SONGS/`. `make_sources.py`
+with `$ELF` #5425's image, `$CARDS` a directory outside both runs that keeps each leg's card as `<leg>.img`, and
+`$SAVED` a directory holding u01's and u03's saves under `SONGS/`. `make_sources.py`
 says what each source holds and why: the first pass starts from the render songs
 (`tests/golden/render/songs/make_render_song.py`) in the format before #5425; what no such file can hold (a `w` value,
 an `absent` route) the second pass writes into #5425's own save, for #5425 to load and save again.

@@ -482,36 +482,29 @@ def run_flow(
     return {name: snapshot.from_emu(panels, names) for name, panels in snaps.items()}
 
 
-def expand(paths: list[Path]) -> list[Path]:
-    """The scripts `paths` name: each file, and each directory's `*.txt` in name order."""
-    found = []
-    for path in paths:
-        found += sorted(path.glob("*.txt")) if path.is_dir() else [path]
-    return found
-
-
 def legs(
-    scripts: list[Path], card: Path | None, sd: Path | None
-) -> list[tuple[str, Path, list[Path]]]:
-    """(label, card, scripts) for each card the scripts run on, in first-seen order: `card` or `sd` for every script
-    when given, else each script's `# card:` header (tools/ui_flows/cards.py). A script with no header, and two
-    cards with one label, are errors."""
-    if card or sd:
-        chosen = card or sd
-        return [(cards.label(str(chosen)), chosen, list(scripts))]
+    scripts: list[Path], *, first_only: bool = False
+) -> tuple[list[tuple[str, Path, list[Path]]], list[Path]]:
+    """(label, card, scripts) for each card the scripts run on, in first-seen order, from each script's `# card:`
+    header (tools/ui_flows/cards.py), only the first card of each with @first_only; and the scripts with no header,
+    which run nowhere. Two cards with one label raise ValueError."""
     grouped: dict[Path, tuple[str, list[Path]]] = {}
     # The images and the artifacts are named by label, so two cards with one label would run on one image.
     paths: dict[str, Path] = {}
+    headerless = []
     for script in scripts:
         named = cards.cards(script)
         if not named:
-            raise ValueError(f"{script}: no `# card:` header; give --card or --sd")
-        for text in named:
+            headerless.append(script)
+            continue
+        for text in named[:1] if first_only else named:
             path, name = cards.resolve(text), cards.label(text)
             if paths.setdefault(name, path) != path:
                 raise ValueError(f"{name}: one label for {paths[name]} and {path}")
             grouped.setdefault(path, (name, []))[1].append(script)
-    return [(label, path, group) for path, (label, group) in grouped.items()]
+    return [
+        (label, path, group) for path, (label, group) in grouped.items()
+    ], headerless
 
 
 def sd_image(card: Path, at: Path, delugemu: Path) -> tuple[Path, bool]:
@@ -545,13 +538,15 @@ def run(
     din_out: bool = True,
     audio_wav: bool = False,
     save_card: Path | None = None,
+    first_only: bool = False,
     delugemu: Path = DELUGEMU,
 ) -> int:
     """Every leg of @scripts on @elf in delugemu: each leg's snapshots in @out/<leg>/ (`<flow>@<card label>`), its
     emulator artifacts under @out/.work/<leg>/, every leg's result in @out/results.json; the number of failed legs.
     @flash is the settings flash the image starts from (erased when None). With @audio_wav each leg's audio goes to
     its artifacts (`run_flow`); with @save_card each leg runs on its own copy of its card, kept as
-    @save_card/<leg>.img, so what a flow saved can be read back."""
+    @save_card/<leg>.img, so what a flow saved can be read back. With @first_only each flow runs on the first card its
+    header names alone, as the rig does. A flow with no header is a failed leg `<flow>@nocard`."""
     out = out.resolve()
     elf = elf.resolve()
     work = out / WORK
@@ -559,22 +554,14 @@ def run(
     for d in out.iterdir() if out.is_dir() else ():
         if d.is_dir() and not d.name.startswith("."):
             shutil.rmtree(d)
-    plan = legs(scripts, None, None)
+    plan, headerless = legs(scripts, first_only=first_only)
     buttons = button_table()
     images: dict[str, tuple[Path, bool]] = {}
-    results: dict[str, dict] = {}
+    results: dict[str, dict] = {
+        f"{script.stem}@nocard": {"status": "error: no `# card:` header names a card"}
+        for script in headerless
+    }
     jobs_list: list[tuple[str, Path]] = []
-    for label, card, group in plan:
-        try:
-            images[label] = sd_image(card, work / "cards" / f"{label}.img", delugemu)
-        except subprocess.CalledProcessError as e:
-            remove_card(work / "cards" / f"{label}.img")
-            for script in group:
-                results[f"{script.stem}@{label}"] = {
-                    "status": f"error: card {card} did not image: {e}"
-                }
-            continue
-        jobs_list += [(label, script) for script in group]
 
     def one(job: tuple[str, Path]) -> tuple[str, dict]:
         label, script = job
@@ -603,6 +590,19 @@ def run(
         }
 
     try:
+        for label, card, group in plan:
+            try:
+                images[label] = sd_image(
+                    card, work / "cards" / f"{label}.img", delugemu
+                )
+            except (subprocess.CalledProcessError, OSError) as e:
+                remove_card(work / "cards" / f"{label}.img")
+                for script in group:
+                    results[f"{script.stem}@{label}"] = {
+                        "status": f"error: card {card} did not image: {e}"
+                    }
+                continue
+            jobs_list += [(label, script) for script in group]
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
             results.update(pool.map(one, jobs_list))
     finally:
@@ -610,7 +610,9 @@ def run(
             if made:
                 remove_card(sd)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "results.json").write_text(json.dumps({"legs": results}, indent=1) + "\n")
+    (out / "results.json").write_text(
+        json.dumps({"backend": "emu", "legs": results}, indent=1) + "\n"
+    )
     for leg, result in sorted(results.items()):
         print(f"{leg} {result['status']}", flush=True)
     return sum(r["status"] != "ok" for r in results.values())

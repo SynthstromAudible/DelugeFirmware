@@ -135,21 +135,13 @@ class Run(unittest.TestCase):
         self.script.write_text("# card: tests/fixtures/card\n100 snapshot boot\n")
         self.out = self.d / "out"
         self.parked = []
-        for name, value in (
-            (
-                "parked_after",
-                lambda host, run, *a: (run(*a), self.parked.append(host))[0],
-            ),
-            (
-                "rig_lock",
-                mock.Mock(
-                    hold=lambda *a: contextlib.nullcontext(),
-                    RigBusy=RuntimeError,
-                    RigLockError=OSError,
-                ),
-            ),
+        self.hold = mock.Mock(return_value=contextlib.nullcontext())
+        for target, name, value in (
+            (device.rig, "park", lambda host, how: self.parked.append(host)),
+            (device.rig, "stop", lambda host: None),
+            (device.rig_lock, "hold", self.hold),
         ):
-            patcher = mock.patch.object(device, name, value)
+            patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -171,6 +163,38 @@ class Run(unittest.TestCase):
         self.assertIs(run_flow.call_args.kwargs.get("din_out"), False)
         self.assertEqual(device.snapshot.read(self.out / "d01-a@card", "boot"), boot)
         self.assertEqual(self.parked, ["probe"])
+        self.assertEqual(self.hold.call_args.args[0], "probe")
+        results = device.json.loads((self.out / "results.json").read_text())
+        self.assertEqual(results["backend"], "device")
+
+    def test_the_rig_is_parked_when_a_run_is_interrupted(self):
+        with (
+            mock.patch.object(device.emu, "run_flow", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.run_quietly()
+        self.assertEqual(self.parked, ["probe"])
+
+    def test_an_earlier_runs_legs_and_flash_go(self):
+        (self.out / "d09-old@card").mkdir(parents=True)
+        (self.out / ".work").mkdir()
+        (self.out / ".work" / "flash.bin").write_bytes(b"old")
+        with mock.patch.object(device.emu, "run_flow", return_value={}):
+            self.run_quietly()
+        self.assertFalse((self.out / "d09-old@card").exists())
+        self.assertFalse((self.out / ".work" / "flash.bin").exists())
+
+    def test_unreadable_settings_fail_every_leg_in_the_results(self):
+        with (
+            mock.patch.object(device, "settings_offset", return_value=0x10),
+            mock.patch.object(
+                device, "read_device_settings", side_effect=RuntimeError("all zero")
+            ),
+        ):
+            failed, _ = self.run_quietly(settings=True)
+        self.assertEqual(failed, 1)
+        results = device.json.loads((self.out / "results.json").read_text())
+        self.assertEqual(list(results["legs"]), ["d01-a@rig"])
 
     def test_the_rigs_settings_are_kept_for_the_emulator(self):
         sector = bytes(range(256)) * 16
