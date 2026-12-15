@@ -227,20 +227,19 @@ Exit: the shell is root; `ShellHostUI` deleted.
 
 The big-views stage runs as seven sub-projects (decided 2026-12-01). Each piece lands with its first user, the
 instrument clip view's two seams move out first while the legacy views still run, and each sub-project is one branch
-merged into `next` and parity-checked on its own. The OLED views reproduce main's screens; the OLED-first designs are
+merged into `next` and checked on its own. The OLED views reproduce main's screens; the OLED-first designs are
 a later migration.
 
 | # | Sub-project | Brings | Status |
 | --- | --- | --- | --- |
-| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted (D251, D252) |
-| 2 | The arranger | `instance_row`, `Follow`, rename `Output` | Done: `ArrangerScene` is the root, the legacy `ArrangerView` and `RenameOutputUI` deleted; the performance view's arranger sidebar off the scene (D260, D262, D263 and D264 accepted; QA1, QA2, QA4, QA6, QA7, QA8, QA9, QA10, QA11 and QA12 fixed) |
-| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session` (D254; QN6 and QN8 accepted, QN7 fixed: Kate, 2026-12-03); the three lanes branch from it |
-| 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Done on `feat/clip-note-edits`: every note, row, kit-row and clipboard write of the legacy clip and automation views goes through a host on P5's Edits (`NoteEdits`, `NoteRowEdits`, `NoteWrites`, `ClipCommands` re-bodied, `NoteClipboard` added, `ClipEdits` grown); `note_grid`, `accidental_rows` and `row_blink` with goldens (D280, D281; QI2-QI4) |
-| 5 | The instrument clip view | the scene, on 4's ports, `note_grid` and widgets; first, nothing outside the UI names the view (square edges into `NoteRow`, audition holds in `live_note`, MIDI drum selection posted to the drain, row colours and the MIDI-transpose scale exit as facts, the tempo encoder through the UI); `instrument_clip_helpers.h` deleted, the quantize gesture shared with automation | Done on `feat/root-instrument-clip`: `InstrumentClipScene` is the root (`FirstApp + 18`); the legacy `InstrumentClipView`, `accidental_rows` and the timeline view family deleted; every root view is now a scene, and the shell as root is next (D290; QI20-QI24, Kate 2026-12-14) |
-| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Done: `AutomationScene` is the root (`FirstApp + 19`), its three contexts and three modes driven by one context table, its pads through `views::grid::automation_main`; frozen against legacy's (`tests/golden/ui/automation_oracle/`). D300-D319 ruled by Kate: D302, D303, D306-D310, D312, D313, D319 match main; D225, D311, D314, D317 accepted; D315 and D316 kept |
-| 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted | |
+| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted |
+| 2 | The arranger | `instance_row`, `Follow`, rename `Output` | Done: `ArrangerScene` is the root, the legacy `ArrangerView` and `RenameOutputUI` deleted; the performance view's arranger sidebar off the scene |
+| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session`; the three lanes branch from it |
+| 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Done on `feat/clip-note-edits`: every note, row, kit-row and clipboard write of the legacy clip and automation views goes through a host on P5's Edits (`NoteEdits`, `NoteRowEdits`, `NoteWrites`, `ClipCommands` re-bodied, `NoteClipboard` added, `ClipEdits` grown); `note_grid`, `accidental_rows` and `row_blink` with goldens |
+| 5 | The instrument clip view | the scene, on 4's ports, `note_grid` and widgets; first, nothing outside the UI names the view (square edges into `NoteRow`, audition holds in `live_note`, MIDI drum selection posted to the drain, row colours and the MIDI-transpose scale exit as facts, the tempo encoder through the UI); `instrument_clip_helpers.h` deleted, the quantize gesture shared with automation | Done on `feat/root-instrument-clip`: `InstrumentClipScene` is the root (`FirstApp + 18`); the legacy `InstrumentClipView`, `accidental_rows` and the timeline view family deleted; every root view is now a scene, and the shell as root is next |
+| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Done: `AutomationScene` is the root (`FirstApp + 19`), its three contexts and three modes driven by one context table, its pads through `views::grid::automation_main`; frozen against legacy's (`tests/golden/ui/automation_oracle/`). |
+| 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted, in four parts in order: D, the UI flows (`tools/ui_flows.py`; done on merge); B, `View` into services; A, the shell as root (retires the scene oracles and the differential driver); C, timers and UI modes | D in review |
 
-Reserved numbers: the base takes D254-D259 (D254 used) and QN1-QN8 (all settled by Kate). The lanes (scene kinds from `FirstApp + 17`): arranger `+ 17`, D260-D279, QA; instrument clip `+ 18`, clip-note-edits D280-D289 / QI1-QI19, then root-instrument-clip D290-D299 / QI20+; automation `+ 19`, D300-D319, QM.
 
 ## Synth line
 
@@ -377,12 +376,12 @@ nightly tier and both `DELUGE_SONG_CORPUS` and `DELUGE_LEGACY_CORPUS` set.
 
 | Line | State | Open |
 | --- | --- | --- |
-| UI parity vs `main` | `tools/emu_parity.py`; D7, D14, D17, D18 fixed | Every remaining diff needs a fix or Kate's acceptance |
+| UI flows | tools/ui_flows.py (host, emu, device); refactors prove 0 host differences against their base | — |
 | Tier invariants | A and C done and merged; cooperative cluster-loading pump removed; `audioRoutineLocked` retired (a tick hold, a re-entry guard and a tier check; 3 `races.txt` rows closed) | B (convert sync callers, then enforce); D (~130 "storage owner" comments); `changeInstrument`'s tick hold waits for M4 |
 | SD streaming | Rust async loader on; loader table-scan dropouts fixed | 12x queue wait under load from the FS lock; hardware ear-check |
 | Rust BSP, hardware | M5 code-complete | Hardware validation; flash-test async-SD and the libdeluge relocations |
 | Live bugs | USB-MIDI misdecode on device (fixed locally, unpushed) | Empty-preset heap corruption; E199 preview cluster; voice-output 2-tap low-pass |
-| Deferred | Allocator redesign, supervisor and MMU split | Gap docs: libdeluge boundary spec, component catalog, CLAP integration, SVC ABI. Backlog: immediate-mode UI |
+| Deferred | Allocator redesign, supervisor and MMU split | Gap docs: libdeluge boundary spec, component catalog, CLAP integration, SVC ABI. Backlog: immediate-mode UI; CI changed-screens report (host flows against each PR's base, informational) |
 
 ## Merge train
 

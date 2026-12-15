@@ -163,8 +163,7 @@ class ScriptCommentTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(kinds(text, path), ["history"])
 
-    def test_the_parity_ledger_and_the_checker_are_exempt(self):
-        self.assertTrue(is_exempt("tests/ui-scripts/flows/DIFFERENCES.md"))
+    def test_only_the_checker_is_exempt(self):
         self.assertTrue(is_exempt("scripts/check_doc_hygiene.py"))
         self.assertFalse(is_exempt("tests/ui-scripts/flows/README.md"))
 

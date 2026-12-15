@@ -56,9 +56,8 @@ TREES = (
     "tools",
     "scripts",
 )
-# A record by design: the parity ledger lists each accepted difference with its date and the decision taken. The
-# checker's own docstring names the breadcrumbs it refuses.
-EXEMPT = ("tests/ui-scripts/flows/DIFFERENCES.md", "scripts/check_doc_hygiene.py")
+# The checker's own docstring names the breadcrumbs it refuses.
+EXEMPT = ("scripts/check_doc_hygiene.py",)
 # The guest glue: our code that lives inside the legacy tree, as path prefixes.
 GLUE = (
     "src/deluge/gui/ui/shell_",
