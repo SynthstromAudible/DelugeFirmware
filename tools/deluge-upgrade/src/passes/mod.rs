@@ -10,6 +10,7 @@ pub mod drum_ids;
 pub mod dx7;
 pub mod params;
 pub mod samples;
+pub mod song_key;
 pub mod sound;
 
 /// One conversion: it rewrites a document in place.
@@ -140,5 +141,10 @@ pub static ALL: &[Pass] = &[
         name: "drum ids",
         before: None,
         run: drum_ids::drum_ids,
+    },    // The key and scales in next's tuning-aware shape: no pass above reads them.
+    Pass {
+        name: "song key",
+        before: None,
+        run: song_key::song_key,
     },
 ];

@@ -2586,6 +2586,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_layers"]
 
 [[harness]]
+name = "scale-ids"
+template = "unittest"
+path = "scripts"
+gates = "the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_scale_ids"]
+
+[[harness]]
 name = "gates-selftest"
 template = "unittest"
 path = "scripts"

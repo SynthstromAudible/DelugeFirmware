@@ -14,6 +14,9 @@ pub enum Node {
     Text(String),
     /// An element's entries, in document order; a key may repeat.
     Map(Vec<(String, Node)>),
+    /// Values with no names, written as a JSON array of the values themselves: the forms the upgrader makes that
+    /// main's XML never had (a song's key `mode`, its `scales`).
+    List(Vec<Node>),
 }
 
 /// The containers the firmware writes as JSON arrays: those its writers open with `writeArrayStart`, and those its
@@ -57,19 +60,19 @@ impl Node {
         .document()
     }
 
-    /// The entries of a map; none for text.
+    /// The entries of a map; none for text or a list.
     pub fn entries(&self) -> &[(String, Node)] {
         match self {
             Node::Map(entries) => entries,
-            Node::Text(_) => &[],
+            Node::Text(_) | Node::List(_) => &[],
         }
     }
 
-    /// The entries of a map, to change; none for text.
+    /// The entries of a map, to change; none for text or a list.
     pub fn entries_mut(&mut self) -> Option<&mut Vec<(String, Node)>> {
         match self {
             Node::Map(entries) => Some(entries),
-            Node::Text(_) => None,
+            Node::Text(_) | Node::List(_) => None,
         }
     }
 
@@ -77,7 +80,7 @@ impl Node {
     pub fn text(&self) -> Option<&str> {
         match self {
             Node::Text(text) => Some(text),
-            Node::Map(_) => None,
+            Node::Map(_) | Node::List(_) => None,
         }
     }
 
@@ -182,6 +185,16 @@ fn write_value(parent: &str, key: &str, value: &Node, depth: usize, out: &mut St
             out.push(']');
         }
         Node::Map(entries) => write_object(key, entries, depth, out),
+        Node::List(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                write_value(key, "", item, depth + 1, out);
+            }
+            out.push(']');
+        }
     }
 }
 
@@ -243,6 +256,19 @@ fn write_element(key: &str, value: &Node, depth: usize, out: &mut String) {
             out.push_str(">\n");
             for (name, child) in &entries[attributes..] {
                 write_element(name, child, depth + 1, out);
+            }
+            for _ in 0..depth {
+                out.push('\t');
+            }
+            out.push_str("</");
+            out.push_str(key);
+            out.push_str(">\n");
+        }
+        Node::List(items) => {
+            // No XML reader reads a list: each item an <item> child, for a readable dump.
+            out.push_str(">\n");
+            for item in items {
+                write_element("item", item, depth + 1, out);
             }
             for _ in 0..depth {
                 out.push('\t');
