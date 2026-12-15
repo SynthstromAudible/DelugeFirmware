@@ -203,7 +203,6 @@ build = []
 run = ["python3", "tests/integration/corpus/midi_settings_roundtrip_run.py"]
 builds = ["golden-vt-render"]
 requires = ["cargo"]
-baseline = ["tests/golden/midi/expected"]
 tier = "pr"
 job = "storage"
 runtime_s = 40

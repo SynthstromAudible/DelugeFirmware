@@ -31,6 +31,7 @@
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "support/midi_settings_held.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -648,10 +649,7 @@ void stepReplacedEnding() {
 void stepNextListing() {
 	nullifyUIs();
 	currentUIMode = UI_MODE_NONE;
-	auto& command = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)];
-	command.cable = nullptr;
-	command.channelOrZone = 0;
-	command.noteOrCC = kNextSongNote;
+	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 	// NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock(0, false);
 	if (!startTake("RT-NEXT")) {
