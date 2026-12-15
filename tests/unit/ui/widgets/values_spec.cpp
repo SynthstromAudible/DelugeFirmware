@@ -226,7 +226,7 @@ describe values_w("ui::widgets::oled::values", $ {
 
 		// The 64-row panel's branch (`IntegerContinuous::drawPixelsForOled` in
 		// `origin/main:src/deluge/gui/menu_item/integer.cpp`) asks `drawInteger(13, 15, 20)` for a height with no font,
-		// which garbles the glyphs; the port draws the huge face cleanly at row 20 (DIFFERENCES.md D46, accepted), with
+		// which garbles the glyphs; the port draws the huge face cleanly at row 20, with
 		// the bar inverted over the digits it overlaps.
 		uitest::Rig64 tall;
 		int32_t t = 28;

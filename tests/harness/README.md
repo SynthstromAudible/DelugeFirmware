@@ -39,12 +39,12 @@ deluge-sdk's headless format, one step per line: `<at_ms> <command> <args…>`; 
 - Unknown commands are errors, not warnings.
 - MIDI steps, channels 1..16: `note CH NOTE VEL`, `noteoff CH NOTE`, `cc CH NUMBER VALUE`, `pc CH PROGRAM`,
   `bend CH VALUE` (14 bits, 8192 centred), and `midi <hex bytes>` for any other message (e.g.
-  `2000 midi 90 3c 64`). `tools/emu_parity.py` sends them to delugemu's DIN MIDI input; on the probe rig
-  (`tools/device_parity.py`) they go to the Deluge's USB-MIDI through `amidi` on the probe host.
+  `2000 midi 90 3c 64`). `tools/ui_flows.py`'s emulator backend sends them to delugemu's DIN MIDI input; its
+  device backend sends them to the Deluge's USB-MIDI through `amidi` on the probe host.
   Of these, `ui_script.cpp` parses only `midi`, its bytes written together or apart (`903c64` or `90 3c 64`), which
-  golden_vt_render queues on the host's DIN MIDI input; `tools/x86_parity.py` writes every MIDI step as `midi HEX`.
+  golden_vt_render queues on the host's DIN MIDI input; the host backend writes every MIDI step as `midi HEX`.
 - Level-3 scripts also run on the real Deluge on the probe rig, through a `rig-harness` image and
-  `tools/device_parity.py`, compared with delugemu (`docs/dev/device_benchmarking.md`).
+  `tools/ui_flows.py`'s device backend, compared with delugemu (`docs/dev/device_benchmarking.md`).
 
 ## Cards
 
@@ -56,15 +56,16 @@ A script that runs on a card (every directory under `tests/ui-scripts` except `u
     # card: content/sweep-bare.img                  a content card: a directory or FAT image in DELUGE_CONTENT_CARDS
                                                     (default .superpowers/emu-card), on a developer's machine only
 
-Every runner reads them through `tools/ui_script_cards.py` and plays the script once per card. The `ui-scripts` gate
+Every runner reads them through `tools/ui_flows/cards.py` and plays the script once per card. The `ui-scripts` gate
 compares the first card's snapshots with the goldens and requires every further card to reproduce them, so its
-scripts (`app/`, `selftest/`) name repository cards only. `tools/emu_parity.py <dir>` compares main's image with this
-one on each card; `--card` or `--sd` runs every script on one card instead. `tools/ui_script_cards.py`'s test refuses
+scripts (`app/`, `selftest/`) name repository cards only. `tools/ui_flows.py` plays a flow once per card, a leg
+named `<flow>@<card label>`. `tools/ui_flows/cards.py`'s test refuses
 a script without a numbered name or a header.
 
-Steps only the emulator runner takes: `load NAME` (opens the browser with Load, types NAME on the pad keyboard and
+Steps only `tools/ui_flows.py` takes: `load NAME` (opens the browser with Load, types NAME on the pad keyboard and
 presses Select) and `random_colour X Y` (from then on pad (X, Y) compares as lit or unlit only, for a pad drawn in a
-random row colour, DIFFERENCES.md D11). `ui_script.cpp` rejects both, so app scripts do not use them.
+random row colour). Its host backend turns them into steps the app takes; `ui_script.cpp` rejects both, so app
+scripts do not use them.
 
 ## Snapshot format
 

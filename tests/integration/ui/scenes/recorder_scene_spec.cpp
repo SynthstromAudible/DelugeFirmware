@@ -1585,7 +1585,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(static_cast<int32_t>(menu_scene().state().columns[0].focused)).to_equal(1);
 
 		// The landing blinks the focused file selector's own pad, (0, 5). `main` goes on flashing the recorder's
-		// (0, 4) there, which its blocking recorder loop re-plans after the take: accepted as `main`'s bug (D128).
+		// (0, 4) there, which its blocking recorder loop re-plans after the take: accepted as `main`'s bug.
 		const size_t from = r.fake.flashes_sent.size();
 		for (uint32_t at = 100; at <= 500; at += 10) {
 			r.tick(at);

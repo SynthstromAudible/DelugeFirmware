@@ -1,10 +1,10 @@
-# Content-card parity scripts
+# Content-card flows
 
-Level-3 UI scripts for `tools/emu_parity.py` that need a card with content: presets, kits, samples and songs. Each
-script's `# card:` lines name its cards; `tools/emu_parity.py tests/ui-scripts/parity-card` runs them. Each starts from
-a fresh boot.
+Level-3 UI flows for `tools/ui_flows.py` that need a card with content: presets, kits, samples and songs. Each
+flow's `# card:` lines name its cards; `tools/ui_flows.py run --backend host --build BIN --out DIR
+tests/ui-scripts/flows-card` plays them. Each starts from a fresh boot.
 
-Check which UI a script reaches before trusting a MATCH from it.
+Check which UI a flow reaches before trusting a `same` from it.
 
 `c16-marker-synth` and `c17-marker-mute-exit` reach the sample marker editor with Shift + pad (0,7) after c10's BASIC
 load: a marker is held by pressing its own column (the start marker is column 0 there), and a second pad tapped while
@@ -86,4 +86,4 @@ shows the mode) and opens the recorder from its page, which draws the level mete
 with the file selector focused.
 
 `c34-drum-record` loads a kit and presses RECORD with row 0's audition pad held, which makes a drum and opens the
-recorder on it; its (17,0) colour differs on ours as D11 says.
+recorder on it; its (17,0) colour differs on ours, where `main` draws a random one.

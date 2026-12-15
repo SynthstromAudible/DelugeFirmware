@@ -1,18 +1,18 @@
-# Parity scripts
+# UI flows
 
-Short level-3 UI scripts for `tools/emu_parity.py`, which plays each on a reference image (current `main`) and the
-image under test in delugemu and requires identical panels at every snapshot. Each script starts from a fresh boot
-and covers one surface, so a divergence in one cannot hide the others. Format: `tests/harness/README.md`; times are
-milliseconds after boot settles, and a snapshot waits for both panels to settle.
+Short level-3 UI scripts for `tools/ui_flows.py`, which plays each on a build (the host app, delugemu or the rig) and
+writes its panels, LEDs, pads and MIDI out at every snapshot; two runs compare snapshot by snapshot. Each flow starts
+from a fresh boot and covers one surface, so a divergence in one cannot hide the others. Format:
+`tests/harness/README.md`; times are milliseconds after boot settles, and a snapshot waits for both panels to settle.
 
 `p16`–`p27` are longer walks: the automation view on a kit and the song (`p16`), a MIDI clip (`p17`) and a synth
 (`p18`), the cable menus (`p19`), learn (`p20`), MIDI follow's CCs (`p21`), the mod knobs (`p22`), the performance view
 (`p23`), param undo (`p24`), the gold knobs pressed with a menu up (`p25`), a learned CC (`p26`) and the gold knobs at
 the root views (`p27`). They make an input every 250 ms (a press held 120 ms), and each snapshot is a 1 s
-window. Their results are in `DIFFERENCES.md`'s `p16`–`p24` section.
+window.
 
-Each script's `# card:` lines name the cards it runs on, and `tools/emu_parity.py tests/ui-scripts/parity` runs it on
-each. Scripts named `sm*` enter the menus through SelectEnc, which opens the menu.
+Each flow's `# card:` lines name the cards it runs on, and `tools/ui_flows.py` plays it on each. Scripts named `sm*`
+enter the menus through SelectEnc, which opens the menu.
 
 `sm00-select-turn` checks the emulator's encoder input before anything leans on it: of five separate single Select
 detents, the first moves nothing and each of the others moves the sound menu's list one row, on both images. A black
@@ -40,7 +40,7 @@ after the press.
 the BACKs after it: the claim returns to the SAMPLE page and the first BACK leaves the menu, on both images, with
 Horizontal Menus on. It converts the boot song's empty clip to audio (a held clip pad + SELECT), so it needs a content
 card's presets. The OLED, LEDs and UI stack agree at every snapshot; `claimed`, `back1` and `back2` differ only in the
-colour of the waveform row (y 4, 16 pads), the new audio clip's random hue (D11).
+colour of the waveform row (y 4, 16 pads), the new audio clip's random hue.
 
 `sm35-toggle-words` covers the words a toggle draws, with HorizontalMenus off (where a shortcut opens its item alone): a
 Community Feature's row is a checkbox SELECT flips in place, OSC SYNC's page lists Disabled and Enabled as `main`'s
@@ -75,7 +75,7 @@ Fill) SYNC-SCALING holds fill and lights its LED.
 
 `sm29-audition-shortcut` covers the shortcut pads with an audition held inside the sound menu, on a synth and on a kit
 row (the edit stays on the row the menu opened for, and so does the kit's selection), and the sequence-direction pad's
-note-row editor. It stops on the note-row editor: BACK there sticks on `main` (D92).
+note-row editor. It stops on the note-row editor: BACK there sticks on `main`.
 
 `sm19-sample-browser-preview`, `sm20-sample-browser-waveform`, `sm21-sample-browser-buttons` and
 `sm22-sample-browser-favourites` cover the sample browser that SHIFT + BROWSE opens from the synth clip: the greyed root
@@ -86,9 +86,8 @@ at least 1 s; the scroll-in is read 100, 300 and 400 ms after the turn in short 
 the press, before it times out.
 
 `sm19`'s audio is checked by hand:
-`tools/emu_parity.py --audio-wav tests/ui-scripts/parity/sm19-sample-browser-preview.txt` writes each image's
-`audio.wav`/`raw.s32` for the envelope and spectrum comparison (DIFFERENCES.md Coverage); `ui-parity` does not capture
-audio.
+`tools/ui_flows.py run --backend emu --audio-wav --build ELF --out DIR tests/ui-scripts/flows/sm19-sample-browser-preview.txt`
+writes the leg's `audio.wav`/`raw.s32` under `DIR/.work/` for the envelope and spectrum; no gate captures audio.
 
 `sm23-select-in-place` covers SELECT on an item main does not enter: the arpeggiator's ENABLED row and USB AUDIO's
 INPUT toggle flip on their list, and a choice column (POLYPHONY on the VOICE page, set to MONO) stays on its page. Its
@@ -140,7 +139,7 @@ cables' columns from their shortcut pads (the SIDECHAIN page's DUCK meter, the M
 each into its strength page and on to MODULATE DEPTH, and BACK out again. `sm25` drives a strength page: the cursor
 across the places, MIDI and CV and a turn under a held Select switching the polarity with their LEDs, a plain and a
 SHIFT turn. Both read values `main` draws exactly: `main`'s build truncates a non-zero strength whose zero places are
-hidden (D71), so a strength is read with the cursor on its hundredths, or at 0. `sm30-cable-column-midi-cv` presses
+hidden, so a strength is read with the cursor on its hundredths, or at 0. `sm30-cable-column-midi-cv` presses
 MIDI and CV with each column focused, before its strength page is open: neither switches the cable's polarity.
 
 `sm31-automation-note-editor` opens the note editor from the automation view (pad selection on, a grid pad held,
@@ -170,7 +169,7 @@ of the feedback; the kit affect-entire section shows only error-popup frames, on
 script does not see the affect-entire choice of `midi::followFocus` (`controls::resolve_follow`). That choice is pinned
 by `tests/unit/ui/controls/follow_spec.cpp` and `tests/integration/ui/scenes/midi_follow_spec.cpp`. No script sends a pitch bend (the
 runner has no bend verb) or unlearns a knob on a sound with a non-zero pitch adjust, so the two accepted learned-MIDI
-differences (D164, D165 in `DIFFERENCES.md`) are pinned by specs.
+differences are pinned by specs.
 
 `p27-root-knob-views` pins the gold knobs at the root views, in the order its sections run:
 - note tails (`tail_*`, `menu_tail_*`): a long note on the boot synth, envelope-1 sustain set to its minimum from the menu
@@ -208,27 +207,20 @@ differences (D164, D165 in `DIFFERENCES.md`) are pinned by specs.
 
 `p28-metronome` covers the metronome and a recording's count-in: SHIFT+TAP TEMPO turns the metronome on and off (the
 TAP TEMPO LED), the settings menu's RECORDING page sets COUNT-IN to one bar, and RECORD then PLAY show the count-in's
-countdown popup before the take. Its settings walk is counted for the host app (`tools/x86_parity.py`), which turns the
+countdown popup before the take. Its settings walk is counted for the host app (the host backend), which turns the
 encoder by exactly its detents. On delugemu, which drops the first detent of some turns (see `sm00-select-turn`), the
 walk reaches COUNT-IN too, so both runners cover the count-in.
 
-The cards' factory presets are stamped `firmwareVersion` 4.1.3 (`tools/stamp_preset_versions.py`). `main` converts a
-preset older than official 4.1 as it loads it, and our line leaves that to `tools/deluge-upgrade`, so an unstamped
-preset shows the conversion in every comparison that touches it instead of the UI.
+## Proving a refactor changes nothing
 
-## When a change needs an emulator sweep
+A change meant to leave the UI as it is shows it with the host backend against its base:
 
-The host app plays every parity script on the virtual clock (`tools/x86_parity.py`, gate `x86-parity`). A change whose
-x86 run against its base differs in nothing keeps the base's parity with `main` for everything the host app can show,
-so the base's explained sweep carries over. The emulator sees what the host app cannot: upstream `main` itself, ARM
-code generation, the BSP and the device's timing. A change gets one sweep of its final image against `main` (read
-against `DIFFERENCES.md`) only when it:
+    python3 tools/ui_flows.py worktree <base-rev>            # prints the base's golden_vt_render
+    python3 tools/ui_flows.py compare --backend host --a <base binary> --b build/cargo-harness/harness/golden_vt_render \
+      --out .superpowers/ui-flows-runs/<name> tests/ui-scripts/flows tests/ui-scripts/flows-card tests/ui-scripts/flows-songs
 
-- merges upstream `main` (rebuild the reference image at the merged `main` first);
-- touches `src/platform/device/`, the `deluge-sdk` pin in `Cargo.lock`, `src/platform/device/linker/`, the memory
-  placement (`tools/placement_roots.toml`), or the device compiler flags and toolchain;
-- changes input or display timing: encoder or button polling, UI timers, the display flush;
-- shows any difference in x86 against its base that is meant to be there.
+The last line, `UI-FLOWS legs=… snapshots=… differ=0 failed=0`, is the proof; any differing snapshot is either fixed or
+named in the PR as intended. A change that touches timing, the device BSP, the SDK pin, the linker scripts or placement
+compares on the emulator (`--backend emu`) or the device (`--a-backend device --b-backend emu`) as well.
 
-Every other change is checked by x86 against its base (zero differences) and its host gates. ARM code generation is
-covered by `unit-arm` and `dsp-diff` under qemu-arm.
+UI changes that are meant to change the UI are reviewed on their own merits; there are no stored UI goldens to update.

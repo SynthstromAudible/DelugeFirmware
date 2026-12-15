@@ -37,7 +37,7 @@ struct TreeEntry {
 /// @brief The port's own nodes, which `main` never had, so no reference table keys them: the DX7's columns, OSC1's
 ///        in DX7 mode (`nodes/sound_dx7.h`), the settings' USB port row, #5425's Reset Param Values with the song's
 ///        Actions submenu holding it, and #5425's Track Link. The walk skips them, so no row of `main`'s moves. Each is
-///        a recorded difference (tests/ui-scripts/parity/DIFFERENCES.md).
+///        an accepted difference from `main`.
 inline constexpr std::array<const menu::Node*, 9> kPortOwnNodes{
     &menu::nodes::dx7_engine,        &menu::nodes::dx7_transpose, &menu::nodes::dx7_amp_mod,
     &menu::nodes::dx7_phase,         &menu::nodes::dx7_level,     &menu::nodes::kUsbPort,
@@ -55,8 +55,8 @@ struct MainOnlyChild {
 	std::string_view why;
 };
 
-/// @brief `main`'s children that the port drops on purpose; each is a recorded difference
-///        (tests/ui-scripts/parity/DIFFERENCES.md). The reference rows keep `main`'s positions, so the port's later
+/// @brief `main`'s children that the port drops on purpose; each is an accepted difference
+///        from `main`. The reference rows keep `main`'s positions, so the port's later
 ///        siblings are keyed one further on.
 inline constexpr std::array<MainOnlyChild, 1> kMainOnlyChildren{
     {{.parent = &menu::nodes::runtime_features, .index = 11, .why = "the DX7 engine feature: the DX7 is built in"}}};
@@ -107,9 +107,8 @@ inline std::vector<TreeEntry> tree_entries(std::string_view label, const menu::N
 }
 
 /// @brief A choice list the port shows otherwise than `main`, on purpose: the DX7 is a sound's engine, so the synth
-///        mode lists it after ring mod, and oscillator 1's type (the one `main` listed it on) does not. Each is a
-///        recorded difference
-///        (tests/ui-scripts/parity/DIFFERENCES.md).
+///        mode lists it after ring mod, and oscillator 1's type (the one `main` listed it on) does not. Each is an
+///        accepted difference from `main`.
 struct ChoiceDifference {
 	std::string_view path;   ///< the setting row whose list differs
 	std::string_view choice; ///< the choice's shown name
@@ -136,8 +135,8 @@ inline std::vector<std::string> port_choices(const menu::Node& node, std::vector
 	return main;
 }
 
-/// @brief A node the port shows where `main` hid it, on purpose; each is a recorded difference
-///        (tests/ui-scripts/parity/DIFFERENCES.md). The synth mode shows on every sound, the way into the DX7 and FM
+/// @brief A node the port shows where `main` hid it, on purpose; each is an accepted difference
+///        from `main`. The synth mode shows on every sound, the way into the DX7 and FM
 ///        whatever the oscillators play: `main` hid it while an oscillator was past a wavetable (`SynthModeSelection`).
 inline constexpr std::array<const menu::Node*, 1> kShownWhereMainHid{&menu::nodes::synth_mode};
 

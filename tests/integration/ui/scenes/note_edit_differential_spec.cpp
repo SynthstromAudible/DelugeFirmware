@@ -200,7 +200,8 @@ constexpr std::string_view kMenuOverClipView = " root=i ui=m ";
 constexpr uint8_t kMute = 16;
 constexpr uint8_t kAudition = 17;
 
-/// @brief The quantize feature as the first case found it, which every case but QN4's runs with.
+/// @brief The quantize feature as the first case found it, which every case but
+///        `qn4_quantize_audition_released_in_automation` runs with.
 uint32_t default_quantize() {
 	static const uint32_t setting = runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize);
 	return setting;
@@ -799,9 +800,9 @@ std::vector<LedgerCase> cases() {
 	        .tap(ButtonId::Synth)
 	        .up(kAudition, 7)
 	        .tap(ButtonId::Back));
-	// QN3 (dropped: legacy shows no disagreement here, nor with the audition let go first): the sound menu over the
-	// automation param editor, a held note's velocity turned through the menu's shortcut. It pins that the one owner
-	// answers as legacy's two questions did.
+	// The sound menu over the automation param editor, a held note's velocity turned through the menu's shortcut
+	// (legacy shows no disagreement here, nor with the audition let go first). It pins that the one owner answers as
+	// legacy's two questions did.
 	out.push_back({.c = {.name = "qn3_menu_over_param_velocity",
 	                     .steps = select(Steps{}.tap(ButtonId::Clip).pad(kLpfX, kLpfY))
 	                                  .down(kAudition, 3)
@@ -816,7 +817,7 @@ std::vector<LedgerCase> cases() {
 	                                  .s},
 	               .group = G::QN,
 	               .song = K::SYNTH});
-	// QN6 (candidate): what the selection carries into the next song. Row 3 auditioned and let go selects it; the song
+	// What the selection carries into the next song. Row 3 auditioned and let go selects it; the song
 	// is taken down for a fresh one; the digest's `sel` says which row the new song starts with selected.
 	out.push_back(
 	    {.c = {.name = "qn6_selection_into_next_song", .steps = Steps{}.pad(kAudition, 3).swap_song().idle(200).s},
@@ -840,7 +841,7 @@ std::vector<LedgerCase> cases() {
 	                                  .s},
 	               .group = G::AUTOMATION_NOTES,
 	               .song = K::SYNTH});
-	// QN4: the tempo encoder's quantize over an audition, the velocity shortcut into the automation view, and the
+	// The tempo encoder's quantize over an audition, the velocity shortcut into the automation view, and the
 	// audition released there.
 	out.push_back({.c = {.name = "qn4_quantize_audition_released_in_automation",
 	                     .steps = Steps{}

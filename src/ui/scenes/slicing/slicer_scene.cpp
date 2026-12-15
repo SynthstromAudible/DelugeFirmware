@@ -451,8 +451,7 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 
 	// Hands a REGION pad to `SampleBrowser::padAction`. Its mute-column arm (`possiblyExit`): a press stops the
 	// preview and exits the browser, and the slicer over it with it. Its audition column is the view beneath's
-	// (`grid_pad_claim`). Its keyboard would move the file under a slicer slicing another: swallowed instead
-	// (DIFFERENCES D57).
+	// (`grid_pad_claim`). Its keyboard would move the file under a slicer slicing another: swallowed instead.
 	r.handled = true;
 	// `possiblyExit`'s `!currentUIMode`. Under `main`'s slicer only two UI modes can be up: an audition held on the
 	// view beneath (`UI_MODE_AUDITIONING`) and a slice commit (`UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`, this scene's

@@ -441,7 +441,7 @@ std::vector<diff::Frame> without_undo(std::vector<diff::Frame> frames) {
 	return frames;
 }
 
-/// @brief D253: a turn of more than one detent with a clip held moves it that many rows, the rows between shifting (as
+/// @brief A turn of more than one detent with a clip held moves it that many rows, the rows between shifting (as
 ///        slow turns move it); legacy's frozen frames swap it with the clip that far away. From that step the two walks
 ///        that make such a turn order their clips differently, and a later press lands on another clip, so their pads,
 ///        song and screen are left out; their popups are still compared.
@@ -457,7 +457,7 @@ diff::Mask multi_row_drag() {
 	return m;
 }
 
-/// @brief The walk @p seed on @p song, with D253's mask where its steps make a multi-detent drag.
+/// @brief The walk @p seed on @p song, with the multi-detent mask where its steps make a multi-detent drag.
 diff::Mask walk_mask(uint32_t seed, ss::SongKind song) {
 	return song == ss::SongKind::EightClips && (seed == 1 || seed == 5) ? multi_row_drag() : diff::Mask{};
 }

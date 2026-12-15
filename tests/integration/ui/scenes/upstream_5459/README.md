@@ -42,7 +42,7 @@ Run one spec:
 - **The save row** is the host's JSON save and load, with the lane read from the loaded song. The rig cannot swap a
   loaded song in under a running view.
 - **Recording.** RECORD is driven through `playbackHandler.recordButtonPressed()`. The recorded lane, its playback
-  and its undo are checked on the emulator by `tests/ui-scripts/parity-5459/w04-record-knob`.
+  and its undo are checked on the emulator by `tests/ui-scripts/flows-5459/w04-record-knob`.
   `w01`–`w03` cover a cable press, a range's middle and a record arm.
 - **When the screen is checked.** Main forces `displayAutomation()` one tick on. The device redraws when the playing
   value changes, so the walk plays on until it does, at most 18 ticks.

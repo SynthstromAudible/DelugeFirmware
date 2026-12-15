@@ -386,7 +386,8 @@ inline std::string state_text(const Shell& shell, FakeSurfaceSet& fake, bool& ov
 		}
 	}
 	// A pad flash is an event, not a pixel, so a snapshot reports the set flashed since the previous
-	// one -- the level-2 twin of `tools/emu_parity.py` comparing the flashes over a window.
+	// one -- the level-2 twin of the emulator backend (`tools/ui_flows/backends/emu.py`) keeping the flashes of a
+	// window.
 	std::set<std::string> flashes;
 	for (size_t i = fake.flashes_reported; i < fake.flashes_sent.size(); i++) {
 		const deluge::ui::widgets::grid::PadFlash& f = fake.flashes_sent[i];

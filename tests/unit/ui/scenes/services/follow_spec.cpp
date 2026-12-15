@@ -74,7 +74,7 @@ describe follow_service("services::Follow", $ {
 		expect(f.squares_behind()).to_equal(1);
 	});
 
-	it("returns at playback's end to the cursor's starting screen, not to a far start scroll (QA1)", _ {
+	it("returns at playback's end to the cursor's starting screen, not to a far start scroll", _ {
 		Follow f;
 		f.playback_started(0);
 		f.reassess(true, 24 * kZoom, at(20 * kZoom)); // 4 squares behind

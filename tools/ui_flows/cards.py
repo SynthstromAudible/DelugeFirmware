@@ -8,7 +8,7 @@ A script names each card it runs on, one line each, before its first step:
                                                      directory (DELUGE_CONTENT_CARDS, default .superpowers/emu-card)
 
 A runner plays the script once per card. On golden_vt_render (the ui-scripts gate) the first card's snapshots are
-the golden's and every further card must reproduce them; tools/emu_parity.py compares the two images on each card.
+the golden's and every further card must reproduce them; tools/ui_flows.py plays it on each card it names.
 Content cards hold presets, kits, samples and songs that are not in this repository, so only a developer's machine
 has them; a script the ui-scripts gate runs (app/, selftest/) names repository cards only.
 """
@@ -21,7 +21,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+from ui_flows import REPO
+
 HEADER = re.compile(r"^# card: (?P<card>\S+)\s*$")
 CONTENT = "content/"
 CONTENT_DIR = ".superpowers/emu-card"
@@ -29,11 +30,11 @@ CONTENT_DIR = ".superpowers/emu-card"
 CARD_DIRS = (
     "app",
     "device",
-    "parity",
-    "parity-card",
-    "parity-songs",
-    "parity-5425",
-    "parity-5459",
+    "flows",
+    "flows-card",
+    "flows-songs",
+    "flows-5425",
+    "flows-5459",
     "selftest",
     "upstream-5425-save",
 )

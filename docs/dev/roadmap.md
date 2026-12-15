@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-30 (the root-view program's third root scene: the keyboard view is `KeyboardScene`, `KeyboardScreen` deleted, pads and MIDI input on one live-note entry; its second: the performance view is `PerformanceScene`, `PerformanceView` deleted; its first: the audio clip view is `AudioClipScene`, `AudioClipView` deleted; params C5b done: the model names params by target, the automation selection a plugin param; C5a done: the UI names params by plugin id; R2 done: every scene on the UI's ports, and the scenes' link to the app cut; Track A step 3, the Deluge synth's state, done: plans A to E merged into `next`; step 1b-i, instrument events, merged, ed5eb290a; P3d-1d / params C4 merged, 77a23d631; the R1 ratchet in place; D18 fixed; the root-view program placed in wave 3; 3d done; the synth line re-planned as Track A and Track B; the UI read interface as of 2026-11-21). Status marks come from the local specs, ledgers and estate captures as last recorded, not from a fresh code audit. The same material, with diagrams, is in
+Last updated 2026-11-30 (the root-view program's third root scene: the keyboard view is `KeyboardScene`, `KeyboardScreen` deleted, pads and MIDI input on one live-note entry; its second: the performance view is `PerformanceScene`, `PerformanceView` deleted; its first: the audio clip view is `AudioClipScene`, `AudioClipView` deleted; params C5b done: the model names params by target, the automation selection a plugin param; C5a done: the UI names params by plugin id; R2 done: every scene on the UI's ports, and the scenes' link to the app cut; Track A step 3, the Deluge synth's state, done: plans A to E merged into `next`; step 1b-i, instrument events, merged, ed5eb290a; P3d-1d / params C4 merged, 77a23d631; the R1 ratchet in place; the root-view program placed in wave 3; 3d done; the synth line re-planned as Track A and Track B; the UI read interface as of 2026-11-21). Status marks come from the local specs, ledgers and estate captures as last recorded, not from a fresh code audit. The same material, with diagrams, is in
 the Claude Doc "Deluge Firmware Roadmap".
 
 Items marked **(proposed)** are placements that no recorded plan or ruling fixes yet.
@@ -81,8 +81,7 @@ at language seams). That unlocks per-component language choice, CLAP, fault isol
 2. Scenes bind to schema rows: done.
 3. Scenes ship on device:
    - 3a, SDRAM placement and the device link: done; device flash-test pending.
-   - 3b, close the release blockers: done. Every difference from `main` the emulator shows is fixed or accepted
-     (`tests/ui-scripts/parity/DIFFERENCES.md`).
+   - 3b, close the release blockers: done. Every difference from `main` the emulator shows is fixed or accepted.
    - 3c, ShellMenu on by default: done.
    - 3d, delete the legacy menu: done. The legacy oracles were frozen to data first; the scenes menu is the only
      menu.
@@ -127,11 +126,11 @@ cut: 15 scene files outside `bind/` include `definitions_cxx.hpp` directly, 6 of
 | R3 | 3 | Readers re-keyed onto P5's ids (track = chain, kit = a `Kit` of `KitRow`s). The scenes' calls do not change, because addresses are already the API | P5 topology |
 | R4 | 4 | P6 closes: `UiEvent`, the readers and the ports are the UI's whole interface. The UI stays C++; a C-ABI form is built only if a non-C++ consumer appears (the model moving to Rust, or an SDK app hosting scenes) | R2, P6 |
 
-**How an R2 stage shows it changes nothing.** Each task runs the parity scripts on the x86 host build's virtual clock,
-the stage's base binary against HEAD (`tools/x86_parity.py`), and the two must agree on every snapshot: the virtual
-clock is deterministic and code layout does not move it, so any difference is behaviour. Each merge adds one
-emulator sweep against upstream main (`tools/emu_parity.py`), which alone sees real timing, ARM code generation, the
-PIC and parity with main.
+**How an R2 stage shows it changes nothing.** Each task plays the UI flows on the x86 host build's virtual clock,
+the stage's base binary against HEAD (`tools/ui_flows.py compare --backend host`), and the two must agree on every
+snapshot: the virtual clock is deterministic and code layout does not move it, so any difference is behaviour. A
+change that touches timing or the device also compares on the emulator (`--backend emu`), which alone sees real
+timing, ARM code generation and the PIC.
 
 **After R2:**
 
@@ -148,8 +147,8 @@ PIC and parity with main.
   fill folds every converted cluster into it, the recorder folds each take as it writes it, and the background scan
   reads what neither reached. Every column, through the waveforms port and the legacy views alike, is the peak of every
   frame it covers (`sample::waveform_columns`), and the bars scale to the index's range. The overview cache, the
-  host's and the clips' peak caches and the samples' running range are gone, and with them the D38 race. Its
-  differences from `main` are D188–D191.
+  host's and the clips' peak caches and the samples' running range are gone, and with them the race between the
+  caches. Its differences from `main` are accepted.
 - **Done: the peak index's sidecars** (stage 2). What the firmware works out from a sample's audio is kept beside it
   on the card, in `DELUGE/PEAKS/` (one 8.3 file per sample, keyed by its first cluster and checked against its size,
   date-time and shape): its peak index's level 1 and its detected pitches, as tagged sections (`PEAK`, `PTCH`), so
@@ -160,8 +159,8 @@ PIC and parity with main.
 - **Next: hide `DELUGE/PEAKS/`**: the FAT fork's attribute setter is ready (`deluge-sdk` branch
   `feat/fatfs-set-attributes`, version 0.2.1); once that version is released, a byte-channel call marks the folder
   hidden on its first write.
-- **Offer `main` the waveform fixes** that `next` lists as accepted differences
-  (`tests/ui-scripts/parity/DIFFERENCES.md`, the sample-view rows):
+- **Offer `main` the waveform fixes** that `next` has accepted as differences
+  from `main`:
   - the navigator's 32-bit and rounding faults, and the short-waveform and remembered-zoom clamps;
   - the bars' and brightness's divisions by zero and wraps;
   - the scan's 64-bit column bounds;
@@ -208,8 +207,8 @@ The small-UIs stage runs as five sub-projects (decided 2026-11-27):
 | # | Sub-project | Status |
 | --- | --- | --- |
 | 1 | The differential driver, the root-scene host, the audio clip view as a root scene | Done |
-| 2 | The performance view | Done: `PerformanceScene` is the performance view, frozen against legacy's (`tests/golden/ui/performance_oracle/`); the view's 45 `no-param-kind-outside-runtime` entries are gone with it; a press files no undo record of its own (the param write's is the step, and an undo re-derives the lit rows from the song: D233, D234); the menu's editing-mode item closes the menu and sets the view's mode (D236) |
-| 3 | The keyboard view | Done: `KeyboardScene` is the keyboard view, its seven layouts and eight sidebar columns rewritten under `ui/scenes/keyboard/`, frozen against legacy's (`tests/golden/ui/keyboard_oracle/`); pads and MIDI input share one live-note entry (`model/instrument/live_note.h`), the note event Track A's plan B builds on; the clip keeps a plain `project::KeyboardState`; D245 to D249 for Kate |
+| 2 | The performance view | Done: `PerformanceScene` is the performance view, frozen against legacy's (`tests/golden/ui/performance_oracle/`); the view's 45 `no-param-kind-outside-runtime` entries are gone with it; a press files no undo record of its own (the param write's is the step, and an undo re-derives the lit rows from the song); the menu's editing-mode item closes the menu and sets the view's mode |
+| 3 | The keyboard view | Done: `KeyboardScene` is the keyboard view, its seven layouts and eight sidebar columns rewritten under `ui/scenes/keyboard/`, frozen against legacy's (`tests/golden/ui/keyboard_oracle/`); pads and MIDI input share one live-note entry (`model/instrument/live_note.h`), the note event Track A's plan B builds on; the clip keeps a plain `project::KeyboardState` |
 | 4 | The load and save browsers (song, preset, pattern, kit row), a guest | 4a done: the song load and save browsers are scenes, frozen against legacy's (`tests/golden/ui/song_browser_oracle/`). 4b-1 done: the synth, kit, MIDI-preset and kit-row saves are rows of `SaveScene` on the `DocumentSaver` machine (`tests/golden/ui/preset_browser_oracle/`). 4b-2 done: the preset load browser is `PresetLoadScene` on the `PresetLoad` port, over the browse session (`PresetLoadSession`) and the preset acquirer (`PresetAcquirer`) taken out of the legacy UI (`tests/golden/ui/preset_load_oracle/`). 4c done: the pattern and MIDI device saves are `SaveScene` rows, the clip view's MIDI device load opens `BrowserScene`'s definition row, and the pattern load browser is `PatternLoadScene` on the `PatternLoad` port over `PatternLoader` (`tests/golden/ui/pattern_browser_oracle/`); `LoadUI`, `SaveUI` and `SlotBrowser` are gone |
 | 5 | The song context menus, and the context menu drawn as present step and view | Done: clear song, the stem export's two and the song menu's MIDI LEARN and SONG MACROS are context-menu descriptors. Rename and qwerty were already views; rename's remaining openers (the arranger's, clip settings', the automation view's) go with those views |
 
@@ -228,20 +227,19 @@ Exit: the shell is root; `ShellHostUI` deleted.
 
 The big-views stage runs as seven sub-projects (decided 2026-12-01). Each piece lands with its first user, the
 instrument clip view's two seams move out first while the legacy views still run, and each sub-project is one branch
-merged into `next` and parity-checked on its own. The OLED views reproduce main's screens; the OLED-first designs are
+merged into `next` and checked on its own. The OLED views reproduce main's screens; the OLED-first designs are
 a later migration.
 
 | # | Sub-project | Brings | Status |
 | --- | --- | --- | --- |
-| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted (D251, D252) |
-| 2 | The arranger | `instance_row`, `Follow`, rename `Output` | Done: `ArrangerScene` is the root, the legacy `ArrangerView` and `RenameOutputUI` deleted; the performance view's arranger sidebar off the scene (D260, D262, D263 and D264 accepted; QA1, QA2, QA4, QA6, QA7, QA8, QA9, QA10, QA11 and QA12 fixed) |
-| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session` (D254; QN6 and QN8 accepted, QN7 fixed: Kate, 2026-12-03); the three lanes branch from it |
-| 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Done on `feat/clip-note-edits`: every note, row, kit-row and clipboard write of the legacy clip and automation views goes through a host on P5's Edits (`NoteEdits`, `NoteRowEdits`, `NoteWrites`, `ClipCommands` re-bodied, `NoteClipboard` added, `ClipEdits` grown); `note_grid`, `accidental_rows` and `row_blink` with goldens (D280, D281; QI2-QI4) |
-| 5 | The instrument clip view | the scene, on 4's ports, `note_grid` and widgets; first, nothing outside the UI names the view (square edges into `NoteRow`, audition holds in `live_note`, MIDI drum selection posted to the drain, row colours and the MIDI-transpose scale exit as facts, the tempo encoder through the UI); `instrument_clip_helpers.h` deleted, the quantize gesture shared with automation | Done on `feat/root-instrument-clip`: `InstrumentClipScene` is the root (`FirstApp + 18`); the legacy `InstrumentClipView`, `accidental_rows` and the timeline view family deleted; every root view is now a scene, and the shell as root is next (D290; QI20-QI24, Kate 2026-12-14) |
-| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Done: `AutomationScene` is the root (`FirstApp + 19`), its three contexts and three modes driven by one context table, its pads through `views::grid::automation_main`; frozen against legacy's (`tests/golden/ui/automation_oracle/`). D300-D319 ruled by Kate: D302, D303, D306-D310, D312, D313, D319 match main; D225, D311, D314, D317 accepted; D315 and D316 kept |
-| 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted | |
+| 1 | The session view | `ClipLaunch`, `TrackOps`, `track_sidebar`, `section_pad`, the session grid widgets, the clip transitions through the host, Clip Settings, Launch Style and New Clip Type as context-menu descriptors, rename `Clip`; the performance view's sidebar off `sessionView` | Done: `SessionScene` is the root, the legacy `SessionView` deleted |
+| 2 | The arranger | `instance_row`, `Follow`, rename `Output` | Done: `ArrangerScene` is the root, the legacy `ArrangerView` and `RenameOutputUI` deleted; the performance view's arranger sidebar off the scene |
+| 3 | The note editing service (the shared base) | `NoteEditSession` behind a port; the legacy instrument clip and automation views and the menu's note editors use it; no view moves; declares the interfaces the three lanes code against | Done on `feat/note-edit-session`; the three lanes branch from it |
+| 4 | The instrument clip's edits behind ports | the note-param engine, nudge, quantize, copy/paste and patterns, Euclidean, kit row edits as Edits the legacy view calls | Done on `feat/clip-note-edits`: every note, row, kit-row and clipboard write of the legacy clip and automation views goes through a host on P5's Edits (`NoteEdits`, `NoteRowEdits`, `NoteWrites`, `ClipCommands` re-bodied, `NoteClipboard` added, `ClipEdits` grown); `note_grid`, `accidental_rows` and `row_blink` with goldens |
+| 5 | The instrument clip view | the scene, on 4's ports, `note_grid` and widgets; first, nothing outside the UI names the view (square edges into `NoteRow`, audition holds in `live_note`, MIDI drum selection posted to the drain, row colours and the MIDI-transpose scale exit as facts, the tempo encoder through the UI); `instrument_clip_helpers.h` deleted, the quantize gesture shared with automation | Done on `feat/root-instrument-clip`: `InstrumentClipScene` is the root (`FirstApp + 18`); the legacy `InstrumentClipView`, `accidental_rows` and the timeline view family deleted; every root view is now a scene, and the shell as root is next |
+| 6 | The automation view | `param_shortcut_overview`, the value editor, the context strategy, rename `MidiCc` | Done: `AutomationScene` is the root (`FirstApp + 19`), its three contexts and three modes driven by one context table, its pads through `views::grid::automation_main`; frozen against legacy's (`tests/golden/ui/automation_oracle/`). |
+| 7 | Shell as root | `ShellHostUI` and the legacy root-view glue deleted, in four parts in order: D, the UI flows (`tools/ui_flows.py`; done on merge); B, `View` into services; A, the shell as root (retires the scene oracles and the differential driver); C, timers and UI modes | D in review |
 
-Reserved numbers: the base takes D254-D259 (D254 used) and QN1-QN8 (all settled by Kate). The lanes (scene kinds from `FirstApp + 17`): arranger `+ 17`, D260-D279, QA; instrument clip `+ 18`, clip-note-edits D280-D289 / QI1-QI19, then root-instrument-clip D290-D299 / QI20+; automation `+ 19`, D300-D319, QM.
 
 ## Synth line
 
@@ -264,7 +262,7 @@ budget.
 | 1b-iii | The live-note entry (done, with the keyboard view): a played note's start and end, sounded and recorded, is one call for pads and MIDI input alike (`model/instrument/live_note.h`: `melodic_on`/`melodic_off`, `drum_on`/`drum_off`, `NoteOn`), no UI in it; the note event plan B builds on | 1b-i |
 | 2 | Params C2 (UI param reads by address, on the R1 inventory and ratchet: spec, conversion) and C5 (`Kind` and the enums stop being identity outside the runtime and the bridge): C5a is done (the UI names every param by its plugin and target, `project::PluginParam`; the `no-param-kind-outside-runtime` count in `scripts/check_layer_rules.py` holds the rest and may only fall), C5b is done (the model's API, the edits and the model's runtime reads name params by target, and a clip's and the song's automation selection is a `PluginParam`; the legacy views cross to it at their edges), C5d is done (the synth's words `SynthMode`, `OscType`, `LFOType`, `PolyphonyMode`, `SampleRepeatMode` and `kSourceCount` are the synth's, in `src/synth/types/`; the instrument re-exports them and keeps their file names, and the `synth-boundary` rule forbids `instruments/`), C5c (the legacy views) remains. C3 (one store per instance; `ParamBackup` retires) moves to P5, where the param value layers design puts the one param state per instance | 1 |
 | 3 | The Deluge synth's state (`instruments::classic::SoundState`, named `DelugeSynth::State` at the split; the state L3 serializes): one state composed of its components' states, one derived render config in place of `SoundSnapshot` and `VoiceConfig`'s settings, a per-block pack, the loaded resources, and one apply path. Five plans, merged: A (query surface), B (config and apply), C (per-block pack), D (resources), E (the composed state, its recorded answers, the routing on the host, the names) | 1b-i |
-| 4 | Part 1, voice ownership (done): the Deluge synth owns its voices. `instruments::classic::VoicePool` (`src/instruments/classic/voice_pool.h`) is the only code that edits a sound's voice list: note on and off with their steals and fall-backs, the render loop, and the culls the host's budget asks for; `DelugeSynth::Instance` holds a sound's derived config and its pool, and `DelugeSynth::begin_block` makes each block's values from `synth::HostBlock` and `instruments::classic::SoundBlockFacts`. The app keeps the cull policy (the voice budget) and implements the pool's host (`SoundVoiceHost`). Part 2 (done): an engine registry in place of the note-on `OscType` dispatch, and the DX7 a sound-level engine only, the synth mode DX7, always on (no community feature); a DX7 on one oscillator slot mixed with another oscillator is dropped, a known breaking change the upgrader converts (D4), and the DX7's UI is the mode's (DIFFERENCES D201–D205). Engine stacking (several engine instances per sound, as layers) is the open idea after it | 3 |
+| 4 | Part 1, voice ownership (done): the Deluge synth owns its voices. `instruments::classic::VoicePool` (`src/instruments/classic/voice_pool.h`) is the only code that edits a sound's voice list: note on and off with their steals and fall-backs, the render loop, and the culls the host's budget asks for; `DelugeSynth::Instance` holds a sound's derived config and its pool, and `DelugeSynth::begin_block` makes each block's values from `synth::HostBlock` and `instruments::classic::SoundBlockFacts`. The app keeps the cull policy (the voice budget) and implements the pool's host (`SoundVoiceHost`). Part 2 (done): an engine registry in place of the note-on `OscType` dispatch, and the DX7 a sound-level engine only, the synth mode DX7, always on (no community feature); a DX7 on one oscillator slot mixed with another oscillator is dropped, a known breaking change the upgrader converts, and the DX7's UI is the mode's. Engine stacking (several engine instances per sound, as layers) is the open idea after it | 3 |
 | 5 | Layout arc 2 (every library directly under `src/`), then the CLAP alignment arc (vendor the headers, `plugin` on CLAP's types; TODO.md) | can run beside 2 to 4 |
 | 6 | Params D (PARAM_MOD, display names, CLAP's double values) and the L3 adapter: a C-ABI `process()`, the reverb a return bus the song owns (a send is a level on a track's channel; this replaced the reverb send as a second output, 2026-12-04), the instrument exporting a `clap_plugin`; stutter decided (the synth carries it, or the host stutters after the compressor) | 1 to 5 |
 
@@ -378,12 +376,12 @@ nightly tier and both `DELUGE_SONG_CORPUS` and `DELUGE_LEGACY_CORPUS` set.
 
 | Line | State | Open |
 | --- | --- | --- |
-| UI parity vs `main` | `tools/emu_parity.py`; D7, D14, D17, D18 fixed | Every remaining diff needs a fix or Kate's acceptance |
+| UI flows | tools/ui_flows.py (host, emu, device); refactors prove 0 host differences against their base | — |
 | Tier invariants | A and C done and merged; cooperative cluster-loading pump removed; `audioRoutineLocked` retired (a tick hold, a re-entry guard and a tier check; 3 `races.txt` rows closed) | B (convert sync callers, then enforce); D (~130 "storage owner" comments); `changeInstrument`'s tick hold waits for M4 |
 | SD streaming | Rust async loader on; loader table-scan dropouts fixed | 12x queue wait under load from the FS lock; hardware ear-check |
 | Rust BSP, hardware | M5 code-complete | Hardware validation; flash-test async-SD and the libdeluge relocations |
 | Live bugs | USB-MIDI misdecode on device (fixed locally, unpushed) | Empty-preset heap corruption; E199 preview cluster; voice-output 2-tap low-pass |
-| Deferred | Allocator redesign, supervisor and MMU split | Gap docs: libdeluge boundary spec, component catalog, CLAP integration, SVC ABI. Backlog: immediate-mode UI |
+| Deferred | Allocator redesign, supervisor and MMU split | Gap docs: libdeluge boundary spec, component catalog, CLAP integration, SVC ABI. Backlog: immediate-mode UI; CI changed-screens report (host flows against each PR's base, informational) |
 
 ## Merge train
 

@@ -93,7 +93,7 @@ mod device {
         }
     }
 
-    /// The shortest gap between two OLED lines: the rate tools/emu_parity.py samples the panel at.
+    /// The shortest gap between two OLED lines: the rate tools/ui_flows/backends/emu.py samples the panel at.
     /// Frames at the app's full rate would outrun what the probe reads off the RTT buffer.
     const OLED_INTERVAL_US: u64 = 25_000;
 

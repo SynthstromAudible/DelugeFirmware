@@ -28,7 +28,7 @@ EditPress note(uint8_t x, uint8_t y, uint32_t at_ms) {
 
 // clang-format off
 describe note_edit_presses("services::NoteEditSession presses", ${
-	it("starts empty, every slot free and nothing selected, nothing blinking, no owner (QN1)", _ {
+	it("starts empty, every slot free and nothing selected, nothing blinking, no owner", _ {
 		NoteEditSession s;
 		expect(s.count()).to_equal(size_t{0});
 		expect(s.selected_row().has_value()).to_be_false();
@@ -179,7 +179,7 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(std::holds_alternative<PitchRow>(s.selected_row()->row)).to_be_true();
 	});
 
-	it("answers no velocity for a row never auditioned (QN5)", _ {
+	it("answers no velocity for a row never auditioned", _ {
 		NoteEditSession s;
 		expect(s.row_velocity(4).has_value()).to_be_false();
 		s.set_row_velocity(4, 0);
@@ -312,7 +312,7 @@ describe note_edit_owner("services::NoteEditSession owner", ${
 		expect(s.owner().has_value()).to_be_false();
 	});
 
-	it("keeps the root surface that took each held audition, for its release (QN4)", _ {
+	it("keeps the root surface that took each held audition, for its release", _ {
 		NoteEditSession s;
 		s.take(NoteSurface::CLIP_GRID);
 		s.audition_press(3, row(3));

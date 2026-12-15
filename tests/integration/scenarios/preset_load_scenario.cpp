@@ -311,7 +311,7 @@ constexpr const char* kNavPileFrom = "NAV22";
 constexpr const char* kNavPileWrapped = "NAV00";
 /// From kNavPileWrapped, on and then seventy more at once: the pile moves from the landed NAV01 by all seventy, past
 /// the folder's end to its start, which is NAV01, the clip's NAV00 left out as it plays in the session. `main` reads
-/// again at its 20-entry window's edge and takes the preset past NAV01, NAV02, dropping the rest of the pile (D242).
+/// again at its 20-entry window's edge and takes the preset past NAV01, NAV02, dropping the rest of the pile.
 constexpr const char* kNavPileReadAgain = "NAV01";
 constexpr int32_t kNavLongPile = 70;
 /// From kNavPileBackFrom, back and then three more back at once: the first lands on NAV09, the last entry of the window
@@ -322,7 +322,7 @@ constexpr const char* kNavPileBack = "NAV06";
 /// renamed kNavHibernateName and edited, hibernates when a turn back replaces it with kNavHibernateTurn. Then from
 /// kNavInstrumentFrom, on lands on NAV03; two more, made behind it, land on the hibernating kit; thirty
 /// more, made behind that, move from it by all thirty, past the folder's end to its start, NAV00. `main` reads
-/// again at its 20-entry window's edge from NAV03 and takes the first preset past it, NAV04 (D242).
+/// again at its 20-entry window's edge from NAV03 and takes the first preset past it, NAV04.
 constexpr const char* kNavHibernateName = "NAV05";
 constexpr const char* kNavHibernateTurn = "NAV04";
 constexpr const char* kNavInstrumentFrom = "NAV02";
@@ -387,7 +387,7 @@ constexpr const char* kChangeNamedLands = "NAV05";
 constexpr const char* kChangeNextLands = "NAV06";
 /// Pinned: where the whole-type Unlaunched search lands.
 constexpr const char* kChangeMissingLands = "AQKB";
-static_assert(kNavCount > 20, "the folder must overflow main's 20-entry navigation window (D242)");
+static_assert(kNavCount > 20, "the folder must overflow main's 20-entry navigation window");
 
 enum class Leg : uint8_t {
 	BlankBoot,

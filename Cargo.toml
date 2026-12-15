@@ -60,7 +60,7 @@ members = [
 #   and cargo counts a path under a member as one whatever `exclude` says;
 # - `tools/deluge-upgrade`, a desktop tool with its own workspace;
 # - `toolchain`, dbt's CARGO_HOME, whose git checkouts (deluge-sdk's) resolve their own `workspace = true` fields;
-# - `.superpowers`, tools/x86_parity.py's base-revision worktrees, whose older layouts have their own Cargo roots.
+# - `.superpowers`, tools/ui_flows.py's base-revision worktrees, whose older layouts have their own Cargo roots.
 exclude = ["src/base/alloc/fuzz", "tools/deluge-upgrade", "toolchain", ".superpowers"]
 
 # The embassy fork that ports the InterruptExecutor to platform-cortex-ar (GIC SGI pender). Same

@@ -119,7 +119,7 @@ void segmented_switch(OledFrame& f, gfx::oled::Rect area, std::span<const std::s
 ///     lit phase inverts over the tick.
 ///
 /// The digits are the exact value. Legacy's GCC build divides by `std::pow(10, hidden)` under fast-math and truncates,
-/// drawing one less for a non-zero value with hidden places (DIFFERENCES.md D71, accepted).
+/// drawing one less for a non-zero value with hidden places.
 ///
 /// Draw-only, as `show_decimal`: it reads no turn and no horizontal tick. The caller moves the value and the cursor
 /// with the decimal's arithmetic (`step_decimal_place`, then `step_decimal`, `ui/widgets/oled/value_steps.h`) and says

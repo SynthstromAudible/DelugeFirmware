@@ -192,7 +192,7 @@ std::vector<LedgerCase> cases() {
 	// A held note ends on each way out the view itself takes: a layout change, an instrument change, an undo, a load.
 	add("held_cycle", K::Synth, 18, Steps{}.down(3, 3).cycle().up(3, 3));
 	{
-		// D248: back on a layout it left with a note held, legacy still lights that note's pads (here every G#, the
+		// Back on a layout it left with a note held, legacy still lights that note's pads (here every G#, the
 		// isomorphic layout's 68 = 50 + x + 5y in its octaves); the scene lights none.
 		diff::Case c{.name = "stale_highlight", .steps = Steps{}.down(3, 3).cycle().up(3, 3).cycle(-1).s, .mask = {}};
 		for (size_t y = 0; y < 8; ++y) {

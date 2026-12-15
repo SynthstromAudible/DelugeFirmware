@@ -263,7 +263,7 @@ describe pattern_load_scene("the pattern load browser", $ {
 		expect(closes(deeper.press(ButtonId::Back, true))).to_be_false();
 	});
 
-	it("undoes the visit and closes on a sidebar pad, as BACK in the pattern folder does (D228)", _ {
+	it("undoes the visit and closes on a sidebar pad, as BACK in the pattern folder does", _ {
 		Opened o;
 		expect(closes(o.pad(16, 0, 64))).to_be_true();
 		bool undone = false;

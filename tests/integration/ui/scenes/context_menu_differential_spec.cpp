@@ -409,7 +409,7 @@ const std::vector<CaseSpec>& cases() {
 		CaseSpec& footer = add("macros_footer", Menu::SongMacros, s);
 		footer.macro_kind = "FILL";
 		footer.kind_steps = 1;
-		// D215: the kind is drawn as option_window's footer, an L arrow and the text at x 35; main's is the text alone
+		// The kind is drawn as option_window's footer, an L arrow and the text at x 35; main's is the text alone
 		// at x 22.
 		footer.c.mask.oled_d_row = 215;
 		return v;
@@ -429,7 +429,7 @@ describe context_menu_differential_body("song context menus against legacy's", $
 		select_language();
 		for (const CaseSpec& spec : cases()) {
 			if (spec.c.name == "midi_learn_refused") {
-				continue; // D214: the window does not open; its own example below
+				continue; // the window does not open; its own example below
 			}
 			const std::optional<std::string> text = diff::read_file(
 			    deluge::ui::scenes::spec::context_menu_oracle_dir() / diff::frozen_file_name(spec.c.name));
@@ -448,7 +448,7 @@ describe context_menu_differential_body("song context menus against legacy's", $
 		}
 	});
 
-	it("opens no MIDI LEARN window when the mode does not take, where legacy opened one (D214)", _ {
+	it("opens no MIDI LEARN window when the mode does not take, where legacy opened one", _ {
 		select_language();
 		for (const CaseSpec& spec : cases()) {
 			if (spec.c.name != "midi_learn_refused") {

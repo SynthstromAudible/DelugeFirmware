@@ -666,7 +666,7 @@ const std::vector<CaseSpec>& cases() {
 		turn(s, EncoderRole::Select, -1);
 		add("pattern_scroll_plain", s);
 		add("pattern_scroll_nooverwrite", s).mode = Mode::NoOverwrite;
-		// Without scaling the scene clears the clip on the move; legacy's clear leaves the notes (D232).
+		// Without scaling the scene clears the clip on the move; legacy's clear leaves the notes.
 		{
 			CaseSpec& noscaling = add("pattern_scroll_noscaling", s);
 			noscaling.mode = Mode::NoScaling;
@@ -696,7 +696,7 @@ const std::vector<CaseSpec>& cases() {
 		add("pattern_paste", s);
 		add("pattern_paste_nooverwrite", s).mode = Mode::NoOverwrite;
 		{
-			CaseSpec& noscaling = add("pattern_paste_noscaling", s); // D232, as the scroll above
+			CaseSpec& noscaling = add("pattern_paste_noscaling", s); // as the scroll above
 			noscaling.mode = Mode::NoScaling;
 			noscaling.c.mask.model_d_row = 232;
 		}
@@ -732,8 +732,8 @@ const std::vector<CaseSpec>& cases() {
 		add("pattern_delete_folder", s);
 		s.clear();
 
-		// A file that is not a pattern: legacy shows the error code for no error, the scene the read's own (D229). The
-		// sidebar's exit after a preview: legacy leaves the preview pasted, the scene undoes the visit (D228).
+		// A file that is not a pattern: legacy shows the error code for no error, the scene the read's own. The
+		// sidebar's exit after a preview: legacy leaves the preview pasted, the scene undoes the visit.
 		turn(s, EncoderRole::Select, 2);
 		click(s, ButtonId::Play);
 		add("pattern_broken", s).c.mask.popups_d_row = 229;
@@ -743,11 +743,11 @@ const std::vector<CaseSpec>& cases() {
 		add("pattern_sidebar_exit", s).c.mask.model_d_row = 228;
 		s.clear();
 
-		// The MIDI device load: linked (D230) and unlinked opens, then BACK; a load; a load that fails; input while a
+		// The MIDI device load: linked and unlinked opens, then BACK; a load; a load that fails; input while a
 		// load is out; BACK deeper is the same as at the top in a flat folder; the sidebar's exit.
 		click(s, ButtonId::Back);
 		{
-			// D230: legacy searches for the linked name with `.XML` appended again and lands on the folder's first
+			// Legacy searches for the linked name with `.XML` appended again and lands on the folder's first
 			// file; the scene lands on the linked one.
 			CaseSpec& linked = midi(add("midi_load_linked", s), Opens::LoadMidi, true);
 			linked.c.mask.oled_d_row = 230;
@@ -936,7 +936,7 @@ describe pattern_browser_differential_body("the pattern and MIDI device browsers
 		}
 	});
 
-	it("lands the MIDI device load on the track's linked file, not the folder's first (D230)", _ {
+	it("lands the MIDI device load on the track's linked file, not the folder's first", _ {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		write_card();
 		for (const CaseSpec& spec : cases()) {

@@ -85,7 +85,7 @@ void draw_int(OledFrame& f, Rect rect, int32_t value, Range range, const IntLook
 	// term, so kValueY is measured from the rect's top; with rect == f.bounds() that matches the legacy panel-relative
 	// offset and centring. `IntegerContinuous::drawPixelsForOled` (`origin/main:src/deluge/gui/menu_item/integer.cpp`)
 	// draws its digits in the Big face on the 48-row panel and the huge one on the 64-row (cleanly: main's height there
-	// has no font, DIFFERENCES.md D46), then inverts the bar over what is drawn.
+	// has no font), then inverts the bar over what is drawn.
 	const bool tall = f.canvas.geometry().height == 64;
 	const gfx::oled::FontId font = !look.continuous ? f.style.value_font
 	                               : tall           ? gfx::oled::FontId::MetricBold20

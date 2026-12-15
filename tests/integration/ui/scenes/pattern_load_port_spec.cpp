@@ -120,7 +120,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(scope.notes()).to_equal(own);
 	});
 
-	it("ends a file that is not a pattern with its own error, shown, and leaves the clip alone (D229)", _ {
+	it("ends a file that is not a pattern with its own error, shown, and leaves the clip alone", _ {
 		Scope scope;
 		const std::string own = scope.notes();
 		PopupCapture popups;
@@ -130,7 +130,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(out.has_value()).to_be_true();
 		expect(out->error.has_value()).to_be_true();
 		expect(out->error.value_or(0)).not_().to_equal(int16_t{0});
-		// The read's own error (D229): `main` shows the error code for no error.
+		// The read's own error: `main` shows the error code for no error.
 		bool shown = false;
 		for (const auto& e : popups.events()) {
 			shown = shown || (e.kind == deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE && e.text != "0");
@@ -159,7 +159,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(undo_top()).to_equal(static_cast<int>(ActionType::PATTERN_PASTE));
 	});
 
-	it("clears the clip as a visit without scaling begins and on each scroll; undoing the visit puts it back (D232)", _ {
+	it("clears the clip as a visit without scaling begins and on each scroll; undoing the visit puts it back", _ {
 		std::string own;
 		{
 			Scope probe;
@@ -176,7 +176,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(scope.notes()).to_equal(own);
 	});
 
-	it("clears only the selected drum's row on a drum's visit without scaling (D232)", _ {
+	it("clears only the selected drum's row on a drum's visit without scaling", _ {
 		fx::SongFixture kit = fx::make_kit_song();
 		Song* const saved = currentSong;
 		fx::write_card();

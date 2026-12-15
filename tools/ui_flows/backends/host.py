@@ -1,60 +1,35 @@
-#!/usr/bin/env python3
-"""x86_parity.py -- play the emulator parity scripts on two builds of the x86 host app and list every snapshot file
-the two disagree on.
+"""The host backend: play flows on the x86 host app, `golden_vt_render` run with its `ui_script` scenario.
 
-    tools/x86_parity.py --ref BIN --test BIN --out DIR [-j N] [--store DIR] SCRIPT_OR_DIR...
-    tools/x86_parity.py --worktree REV [--jobs N] [--store DIR]
-
-BIN is a `golden_vt_render` binary, run with the `ui_script` scenario. The host app runs on a virtual clock, so two
-runs of one binary are byte-identical, and any file two binaries disagree on is a difference in behaviour.
-
-Each parity script (format in tests/harness/README.md) is translated into the host's UI script:
+The host app runs on a virtual clock, so two runs of one binary are byte-identical, and any snapshot two binaries
+disagree on is a difference in behaviour. Each flow (format in tests/harness/README.md) is translated into the host's
+UI script:
   - every time is shifted by BOOT_MS, so "ms after boot settles" lands after the host app's boot;
-  - a `quit` is put after the last step when the script has none;
-  - `load NAME` is expanded into the same Load / pad-keyboard / Select presses emu_parity.py makes;
-  - `random_colour X Y` is dropped and that pad is masked to lit/unlit in every .state;
+  - a `quit` is put after the last step when the flow has none;
+  - `load NAME` is expanded into the Load / pad-keyboard / Select presses every backend makes;
+  - `random_colour X Y` is dropped and that pad reads lit or unlit only (1 1 1) in every .state;
   - an encoder turn of more than MAX_DETENTS detents is split into turns the runner takes;
   - every MIDI input step (`midi`, `note`, `noteoff`, `cc`, `pc`, `bend`) becomes `midi HEX`;
-  - the steps emu_parity passes over (`board`, `released`, `model`, `notice`) are dropped.
-Each script is first checked as emu_parity checks it (`check_steps`: no unknown command, no snapshot name twice). A
-script that fails the check or cannot be translated, a card that cannot be extracted and a script that names no card
-are reported before anything runs, and each of their legs counts as failed on both sides.
-Each script runs once per card its `# card:` header names. A FAT image (`*.img`) is extracted once with mtools into
-the store's card cache, keyed by the image's mtime; a card manifest (`*.card`) is built into DIR/cards/ from this
-checkout, so a kept base binary, whose own source tree may be gone, takes the same card; a directory card is used as it
-stands.
+  - the steps that are not panel input (`board`, `released`, `model`, `notice`) are dropped.
+Each flow is first checked (`check_steps`: no unknown command, no snapshot name twice). A flow that fails the check or
+cannot be translated, a card that cannot be extracted and a flow that names no card are reported before anything runs,
+and each of their legs fails.
 
-Results: DIR/ref/got/<leg>/ and DIR/test/got/<leg>/ hold each side's snapshots (`<snap>.oled<n>.pbm`, `.state`, and
-`.midi`, the DIN MIDI the app sent since the previous snapshot), DIR/<side>/scripts/ the translated scripts,
-DIR/<side>/logs/ each leg's output, DIR/<side>/results.json each leg's status, and DIR/diff.txt every file the two
-sides disagree on. The last line printed is `X86-PARITY legs=<n> ref_failed=<a> test_failed=<b> differ=<c>`, where
-`differ` counts files. The exit code is 0 when all three counts are 0, 2 when a leg failed, else 1.
+Each flow runs once per card its `# card:` header names. A FAT image (`*.img`) is extracted once with mtools into the
+store's card cache, keyed by the image's mtime; a card manifest (`*.card`) is built from this checkout into the run's
+work directory, so a kept base binary, whose own source tree may be gone, takes the same card; a directory card is used
+as it stands.
 
 Each run's virtual budget is its last step plus BUDGET_MARGIN_MS. Its wall-clock deadline is DEADLINE_FLOOR_S plus
 DEADLINE_FACTOR times that budget in seconds: the host app runs faster than real time when the machine is idle, and the
-factor keeps a long script inside its deadline when many legs (-j) and other builds share the machine. The app checks
-that deadline only while it plays the script, so a run still going TIMEOUT_GRACE_S past it is killed: a wedged boot
-or dispatch is a failed leg, `error: timeout`, not a hung run.
-
-A script named twice (by name and through its directory, say) runs once, and the repeat is reported up front as
-`X86-PARITY-NOTE`. Two different scripts with one name would write one leg's snapshots, so they are refused before
-anything runs. Each side's got/ is cleared before its legs run, so a reused DIR holds only this run's snapshots.
-
---worktree builds `golden_vt_render` at REV in a detached worktree and prints the binary's path as its last line.
-The store (default .superpowers/ in this checkout) holds the card cache (x86-cards/), the base worktrees (x86-wt/)
-and the base binaries (x86-bin/).
-
-Gate x86-parity:
-    every script in tests/ui-scripts/parity, parity-card and parity-songs is played on each card its `# card:` header
-    names, twice, by this checkout's golden_vt_render as both sides; every snapshot (panels, LEDs, pads and the DIN
-    MIDI sent) must be byte-identical and no leg may fail, so a base-against-head run's differences are behaviour and
-    never the host app's own nondeterminism
+factor keeps a long flow inside its deadline when many legs and other builds share the machine. The app checks that
+deadline only while it plays the flow, so a run still going TIMEOUT_GRACE_S past it is killed: a wedged boot or
+dispatch is a failed leg, `error: timeout`, not a hung run.
 """
 
-import argparse
+from __future__ import annotations
+
 import concurrent.futures
 import dataclasses
-import filecmp
 import json
 import os
 import re
@@ -64,12 +39,10 @@ import sys
 import time
 from pathlib import Path
 
-import ui_script_cards
-from emu_parity import NOT_INPUT, check_steps, midi_bytes
+from ui_flows import REPO, cards
+from ui_flows.flow import NOT_INPUT, check_steps, midi_bytes, parse_script
 
-REPO = Path(__file__).resolve().parent.parent
-
-# The host app's boot, in virtual ms: a parity script's times count from the moment the panel settles after boot.
+# The host app's boot, in virtual ms: a flow's times count from the moment the panel settles after boot.
 BOOT_MS = 5000
 # The host runner keeps an encoder's edges in an int8 accumulator, so one step turns at most this many detents.
 MAX_DETENTS = 31
@@ -77,7 +50,7 @@ MAX_DETENTS = 31
 SPLIT_GAP_MS = 10
 # After the last step, before the appended `quit`.
 QUIT_GAP_MS = 100
-# `load NAME`, as emu_parity.py presses it: Load, the browser's listing, one key per character, then Select.
+# `load NAME`, as every backend presses it: Load, the browser's listing, one key per character, then Select.
 LOAD_OPEN_MS = 1500
 LOAD_KEY_MS = 150
 LOAD_KEY_HOLD_MS = 40
@@ -90,6 +63,9 @@ DEADLINE_FLOOR_S = 120
 DEADLINE_FACTOR = 2
 # How long past its own deadline a run may go before it is killed.
 TIMEOUT_GRACE_S = 60
+
+# A run's translated scripts, logs and built cards, beside its leg directories.
+WORK = ".work"
 
 MIDI_STEPS = {"midi", "note", "noteoff", "cc", "pc", "bend"}
 # The browser's pad keyboard: (row, keys from column 3).
@@ -108,21 +84,10 @@ for _y, _row in QWERTY_ROWS:
 PAD_LINE = re.compile(r"^pad (\d+) (\d+) (\d+) (\d+) (\d+)$")
 
 
-def steps_of(script: Path) -> list[tuple[int, str, list[str]]]:
-    """The (time, command, arguments) of every step of @script."""
-    out = []
-    for line in script.read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            tok = line.split()
-            out.append((int(tok[0]), tok[1], tok[2:]))
-    return out
-
-
 def translate(script: Path) -> tuple[str, set[tuple[int, int]], int]:
-    """The host UI script for the parity script @script, the pads its `random_colour` steps mask, and the time of
+    """The host UI script for the flow @script, the pads its `random_colour` steps mask, and the time of
     its last step before the appended `quit`."""
-    steps = steps_of(script)
+    steps = parse_script(script)
     check_steps(script, steps)
     lines: list[str] = []
     masked: set[tuple[int, int]] = set()
@@ -190,9 +155,9 @@ def card_tree(card: str, cache: Path, built: Path) -> Path:
     """The directory tree the host app takes for @card: a directory card as it is, a card manifest built into @built
     from this checkout, a FAT image extracted once into @cache. A binary resolves a manifest against the tree it was
     built in, which a kept base binary no longer has, so both sides are handed the one tree built here."""
-    path = ui_script_cards.resolve(card, REPO)
+    path = cards.resolve(card, REPO)
     if path.suffix == ".card":
-        return ui_script_cards.tree(path, built / ui_script_cards.label(card))
+        return cards.tree(path, built / cards.label(card))
     if path.suffix != ".img":
         return path
     dest = cache_dir_for(path, cache)
@@ -209,7 +174,8 @@ def card_tree(card: str, cache: Path, built: Path) -> Path:
 
 
 def mask_state(snapshots: Path, masked: set[tuple[int, int]]) -> None:
-    """Rewrite each masked pad's colour in every .state under @snapshots as LIT, so a random colour compares as lit."""
+    """Rewrite each masked pad's colour in every .state under @snapshots as 1 1 1, so a random colour compares as lit,
+    as the emulator backend reads it."""
     if not masked:
         return
     for f in snapshots.glob("*.state"):
@@ -217,13 +183,13 @@ def mask_state(snapshots: Path, masked: set[tuple[int, int]]) -> None:
         for line in f.read_text().splitlines():
             m = PAD_LINE.match(line)
             if m and (int(m[1]), int(m[2])) in masked:
-                line = f"pad {m[1]} {m[2]} LIT"
+                line = f"pad {m[1]} {m[2]} 1 1 1"
             out.append(line)
         f.write_text("\n".join(out) + "\n")
 
 
 def leg_name(script: Path, card: str) -> str:
-    return f"{script.stem}@{ui_script_cards.label(card)}"
+    return f"{script.stem}@{cards.label(card)}"
 
 
 def deadline_s(last_ms: int) -> int:
@@ -266,13 +232,13 @@ def prepare(scripts: list[Path], cache: Path, built: Path) -> list[Leg]:
     trees: dict[str, Path | str] = {}
     legs = []
     for script in scripts:
-        cards = ui_script_cards.cards(script)
-        if not cards:
+        named = cards.cards(script)
+        if not named:
             legs.append(
                 Leg(f"{script.stem}@nocard", error="no `# card:` header names a card")
             )
             print(
-                f"X86-PARITY-ERROR {script.name}: no `# card:` header names a card",
+                f"UI-FLOWS-ERROR {script.name}: no `# card:` header names a card",
                 flush=True,
             )
             continue
@@ -280,16 +246,16 @@ def prepare(scripts: list[Path], cache: Path, built: Path) -> list[Leg]:
             text, masked, last = translate(script)
         except Exception as e:  # noqa: BLE001 - any failure is this script's, reported as its legs'
             text, masked, last, bad = "", set(), 0, why(e)
-            print(f"X86-PARITY-ERROR {script.name}: {bad}", flush=True)
+            print(f"UI-FLOWS-ERROR {script.name}: {bad}", flush=True)
         else:
             bad = None
-        for card in cards:
+        for card in named:
             if card not in trees:
                 try:
                     trees[card] = card_tree(card, cache, built)
                 except Exception as e:  # noqa: BLE001 - a card that cannot be extracted fails the legs on it
                     trees[card] = why(e)
-                    print(f"X86-PARITY-ERROR card {card}: {trees[card]}", flush=True)
+                    print(f"UI-FLOWS-ERROR card {card}: {trees[card]}", flush=True)
             tree = trees[card]
             error = bad or (f"card {card}: {tree}" if isinstance(tree, str) else None)
             legs.append(
@@ -305,20 +271,20 @@ def prepare(scripts: list[Path], cache: Path, built: Path) -> list[Leg]:
     return legs
 
 
-def run_leg(binary: Path, leg: Leg, side_dir: Path) -> tuple[str, dict]:
-    """Run @leg with @binary, writing its snapshots to @side_dir/got/<leg>/; the leg's name and result. A leg that
+def run_leg(binary: Path, leg: Leg, out: Path) -> tuple[str, dict]:
+    """Run @leg with @binary, writing its snapshots to @out/<leg>/; the leg's name and result. A leg that
     cannot run, or whose run raises, is a failed leg with the reason as its status."""
     if leg.error is not None:
         return leg.name, {"status": f"error: {leg.error}"}
     try:
-        return leg.name, run_prepared(binary, leg, side_dir)
+        return leg.name, run_prepared(binary, leg, out)
     except Exception as e:  # noqa: BLE001 - e.g. a missing binary: this leg failed, the others still run
         return leg.name, {"status": f"error: {why(e)}"}
 
 
-def run_prepared(binary: Path, leg: Leg, side_dir: Path) -> dict:
-    got = side_dir / "got" / leg.name
-    host = side_dir / "scripts" / f"{leg.name}.txt"
+def run_prepared(binary: Path, leg: Leg, out: Path) -> dict:
+    got = out / leg.name
+    host = out / WORK / "scripts" / f"{leg.name}.txt"
     host.parent.mkdir(parents=True, exist_ok=True)
     host.write_text(leg.text)
     env = dict(
@@ -355,8 +321,8 @@ def run_prepared(binary: Path, leg: Leg, side_dir: Path) -> dict:
         head, stdout, stderr = f"exit {r.returncode}", r.stdout, r.stderr
         status = "ok" if ok else head
     wall = time.monotonic() - t0
-    (side_dir / "logs").mkdir(parents=True, exist_ok=True)
-    (side_dir / "logs" / f"{leg.name}.log").write_text(
+    (out / WORK / "logs").mkdir(parents=True, exist_ok=True)
+    (out / WORK / "logs" / f"{leg.name}.log").write_text(
         f"{head}\n--- stdout\n{stdout}\n--- stderr\n{stderr}"
     )
     mask_state(got, leg.masked)
@@ -367,20 +333,9 @@ def run_prepared(binary: Path, leg: Leg, side_dir: Path) -> dict:
     }
 
 
-def compare(a: Path, b: Path) -> list[str]:
-    """Every file under @a or @b that is missing from the other or differs from it, byte for byte, as relative paths."""
-    fa = {p.relative_to(a) for p in a.rglob("*") if p.is_file()}
-    fb = {p.relative_to(b) for p in b.rglob("*") if p.is_file()}
-    out = sorted(str(p) for p in fa ^ fb)
-    out += sorted(
-        str(p) for p in sorted(fa & fb) if not filecmp.cmp(a / p, b / p, shallow=False)
-    )
-    return out
-
-
 def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     """Build golden_vt_render at @rev in a detached worktree under @store, with the toolchain DBT_TOOLCHAIN_PATH names
-    (else this checkout's), and copy it to @store/x86-bin/<sha>/. The worktree's own scripts/tasks/test_builds.py names
+    (else this checkout's), and copy it to @store/flows-bin/<sha>/. The worktree's own scripts/tasks/test_builds.py names
     the targets, so a base builds what its own tree builds."""
     sha = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--verify", f"{rev}^{{commit}}"],
@@ -388,7 +343,7 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    root = store / "x86-wt" / sha[:12]
+    root = store / "flows-wt" / sha[:12]
     if not root.exists():
         subprocess.run(
             ["git", "-C", str(REPO), "worktree", "add", "--detach", str(root), sha],
@@ -475,109 +430,40 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     ).stdout.split()
     if locks:
         subprocess.run(["git", "-C", str(root), "checkout", "--", *locks], check=True)
-    dest = store / "x86-bin" / sha[:12] / "golden_vt_render"
+    dest = store / "flows-bin" / sha[:12] / "golden_vt_render"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "build" / "cargo-harness" / profile / "golden_vt_render", dest)
     return dest
 
 
-def run_side(
-    binary: Path, legs: list[Leg], side_dir: Path, jobs: int
-) -> dict[str, dict]:
-    """Every leg on @binary into @side_dir, with @side_dir/results.json written; each leg's result by name."""
-    t0 = time.monotonic()
-    shutil.rmtree(side_dir / "got", ignore_errors=True)
-    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        results = dict(pool.map(lambda leg: run_leg(binary, leg, side_dir), legs))
-    side_dir.mkdir(parents=True, exist_ok=True)
-    (side_dir / "results.json").write_text(
-        json.dumps(
-            {"total_wall_s": round(time.monotonic() - t0, 1), "legs": results}, indent=1
-        )
-    )
-    return results
-
-
-def unique_scripts(named: list[Path]) -> list[Path]:
-    """Every script @named names, a directory standing for its `*.txt`, each once and in the order first named. A
-    repeat is reported as it is dropped; two different scripts with one name raise ValueError, since their legs would
-    share one name and one got/ directory."""
-    expanded: list[Path] = []
-    for s in named:
-        expanded += sorted(s.glob("*.txt")) if s.is_dir() else [s]
-    seen: dict[Path, Path] = {}
-    by_stem: dict[str, Path] = {}
-    out: list[Path] = []
-    for s in expanded:
-        key = s.resolve()
-        if key in seen:
-            print(f"X86-PARITY-NOTE {s}: named twice, runs once", flush=True)
-            continue
-        if s.stem in by_stem:
-            raise ValueError(f"{by_stem[s.stem]} and {s} share the leg name {s.stem!r}")
-        seen[key] = s
-        by_stem[s.stem] = s
-        out.append(s)
-    return out
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--ref", type=Path, help="the reference golden_vt_render")
-    ap.add_argument("--test", type=Path, help="the golden_vt_render under test")
-    ap.add_argument("--out", type=Path, help="where the results go")
-    ap.add_argument("-j", type=int, default=8, help="legs run at once")
-    ap.add_argument(
-        "--store",
-        type=Path,
-        default=REPO / ".superpowers",
-        help="the card cache, base worktrees and base binaries",
-    )
-    ap.add_argument(
-        "--worktree",
-        metavar="REV",
-        help="build golden_vt_render at REV and print its path",
-    )
-    ap.add_argument("--jobs", type=int, default=8, help="build jobs for --worktree")
-    ap.add_argument("scripts", nargs="*", type=Path)
-    a = ap.parse_args()
-    store = a.store.resolve()
-
-    if a.worktree:
-        print(build_worktree(a.worktree, a.jobs, store))
-        return 0
-    if not (a.ref and a.test and a.out and a.scripts):
-        ap.error("--ref, --test, --out and at least one script are required")
-
-    try:
-        scripts = unique_scripts(a.scripts)
-    except ValueError as e:
-        ap.error(str(e))
-    cache = store / "x86-cards"
+def run(binary: Path, scripts: list[Path], out: Path, jobs: int, store: Path) -> int:
+    """Every leg of @scripts on @binary: each leg's snapshots in @out/<leg>/, its translated script, log and card
+    tree under @out/.work/, every leg's result in @out/results.json; the number of failed legs. @out's leg
+    directories are cleared first, so a reused @out holds only this run's snapshots."""
+    cache = store / "flows-cards"
     cache.mkdir(parents=True, exist_ok=True)
-    out = a.out.resolve()
-    legs = prepare(scripts, cache, out / "cards")
-
-    ref = run_side(a.ref.resolve(), legs, out / "ref", a.j)
-    test = run_side(a.test.resolve(), legs, out / "test", a.j)
-    (out / "ref" / "got").mkdir(parents=True, exist_ok=True)
-    (out / "test" / "got").mkdir(parents=True, exist_ok=True)
-    differ = compare(out / "ref" / "got", out / "test" / "got")
-    (out / "diff.txt").write_text("".join(f"{p}\n" for p in differ))
-
-    for leg in legs:
-        print(
-            f"{leg.name} ref={ref[leg.name]['status']} test={test[leg.name]['status']}"
+    out = out.resolve()
+    work = out / WORK
+    legs = prepare(scripts, cache, work / "cards")
+    t0 = time.monotonic()
+    if out.is_dir():
+        for d in out.iterdir():
+            if d.is_dir() and not d.name.startswith("."):
+                shutil.rmtree(d)
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        results = dict(pool.map(lambda leg: run_leg(binary.resolve(), leg, out), legs))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(
+        json.dumps(
+            {
+                "backend": "host",
+                "total_wall_s": round(time.monotonic() - t0, 1),
+                "legs": results,
+            },
+            indent=1,
         )
-    ref_failed = sum(r["status"] != "ok" for r in ref.values())
-    test_failed = sum(r["status"] != "ok" for r in test.values())
-    print(
-        f"X86-PARITY legs={len(legs)} ref_failed={ref_failed} test_failed={test_failed} differ={len(differ)}"
+        + "\n"
     )
-    if ref_failed or test_failed:
-        return 2
-    return 1 if differ else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    for leg in legs:
+        print(f"{leg.name} {results[leg.name]['status']}", flush=True)
+    return sum(r["status"] != "ok" for r in results.values())

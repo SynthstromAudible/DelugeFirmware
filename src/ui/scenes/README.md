@@ -416,7 +416,7 @@ ahead of the shell from the same file, as are the sound editor's KEYBOARD, SESSI
 `nodes::PerformEditorItem` shows the performance view's editing mode, which it reads as
 `UiFacts::performance_editing_mode()`; the host answers it from the performance scene's mode
 (`gui/ui/shell_host/ui_facts.cpp`), and the item's press files `MenuAction::OpenPerformanceView`, whose dispatcher closes
-the menu and sets the mode on the scene (`PerformanceScene::set_editing_mode`; D236).
+the menu and sets the mode on the scene (`PerformanceScene::set_editing_mode`).
 
 ### The note-range picker (`menu/nodes/multi_range.h`)
 
@@ -460,10 +460,10 @@ lists the browse row,
   undo; the engine follows the bytes: an auto patch whose new algorithm needs MkI runs the MkI engine.
 * **The pad blink is the item's own** (`CustomItem::own_blink`): none as the page opens, because legacy's screen entry
   unsets the blink the page sets up; the param's pad after a horizontal step. Shift + a horizontal turn where legacy
-  searches the operators forever stays put (DIFFERENCES D87).
+  searches the operators forever stays put.
 * **Shortcut pad (4,0)** on a DX7 sound opens the parameter page on the param it showed last, from a clip view (site 9)
   and inside the menu alike; oscillator 1's type pad lands on the DX7's page, on the mode (`nodes::dx_shortcut_fallback`).
-  The DX7's differences from `main` are DIFFERENCES D201–D205.
+  The DX7's differences from `main` are pinned by `dx_pages_spec.cpp`.
 * **The parameter page has its own pads** (`main` gave them only while its DX7 engine feature was on; the DX7 is
   built in here): `DxParamItem::shortcut_pad` takes every Shift + pad before it is a shortcut
   (`CustomItem::shortcut_pad`, asked first by `menu::pads`), a pad picking its param (`dx::pad_param`, the inverse of
@@ -763,7 +763,7 @@ callers to precede it.
 * **A press is a param write and nothing else.** Pressing a column's row writes its value through
   `PerformanceParams::set_knob_pos` (`SetParamValue`, `Write::USER`), which is the step undo takes; the scene keeps no
   undo record of its own. After an undo or a redo (`PerformanceParams::undo_generation`) the pressed columns follow the
-  song: each lights the row whose value the param now has, else none (D233). Any other write to a column's param
+  song: each lights the row whose value the param now has, else none. Any other write to a column's param
   leaves its press.
 * **The columns outlive a visit.** `open` sets them up once a boot; the card's layout file is read once
   (`PerformanceLayouts`, the host's `SETTINGS/PerformanceView.XML` codec), and until it arrives the columns are the
@@ -779,7 +779,7 @@ callers to precede it.
   recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host applies a
   transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
   view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
-* **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it (D237).
+* **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it.
 * **Legacy's side is frozen** (`tests/golden/ui/performance_oracle/`): the frames of every differential case, the layout
   files legacy wrote, and its answers to outside writes and exits; `performance_differential_spec.cpp` compares the
   scene with them on its own shell and through the root view.
@@ -843,7 +843,9 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 * **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
   learn and macros modes, the transitions).
 * **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene
-  with it on its own shell and through the root view. D251 and D252 are its accepted differences from `main`.
+  with it on its own shell and through the root view. Its accepted differences from `main`: the song macros window shows
+  a selected slot's kind at once, and a pending overdub's row shows dim red from the moment it is armed, where `main`
+  redraws neither until its next draw.
 
 ### The arranger (`arranger/`)
 
@@ -879,8 +881,9 @@ across the main pads, and its status and audition pads beside them.
 * **The code outside the view** calls `arranger_root.h`'s functions (the rows' refill, the follow, the playback's
   start and end, the transitions, the hold handed over from the session).
 * **Legacy's side is frozen** (`tests/golden/ui/arranger_oracle/` and `arranger_oracle_facts.txt`);
-  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
-  D262 are its differences from `main`, proposed to Kate.
+  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. Its
+  differences from `main`: the instance pads shade slightly apart while a zoom slides, and a track's audition pad let go
+  under the preset browser it opened ends its hold, where `main`'s stays held until a pad is next pressed.
 
 ### The instrument clip view (`instrument_clip/`)
 
@@ -916,9 +919,8 @@ row's mute and audition pads in the sidebar.
   - the tempo encoder goes through the UI.
 
   A model, engine or IO caller that needs a root view is inverted the same way. It is never given a root function.
-* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`).
-  `instrument_clip_differential_spec.cpp` compares the scene with it. The scene's differences from `main` are D290, D291
-  and QI20-QI24 in `tests/ui-scripts/parity/DIFFERENCES.md`.
+* **Legacy's side is frozen** (`tests/golden/ui/instrument_clip_oracle/`). `instrument_clip_differential_spec.cpp`
+  compares the scene with it. The scene's differences from `main` are pinned by that spec and its flows.
 
 ### The automation view (`automation/`)
 
@@ -962,9 +964,9 @@ note editor is the instrument clip's alone.
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
     `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
-* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`). `tests/integration/ui/scenes/automation_differential_spec.cpp`
-  compares the scene with it, and `velocity_edits_spec.cpp` covers the velocity editor's writes. The automation view's rows in
-  `tests/ui-scripts/parity/DIFFERENCES.md` are its differences from `main`.
+* **Legacy's side is frozen** (`tests/golden/ui/automation_oracle/`).
+  `tests/integration/ui/scenes/automation_differential_spec.cpp` compares the scene with it, and
+  `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
 
 ### The waveform views
 
@@ -1282,23 +1284,23 @@ What a user can see differ from `main` today, beyond the features below that the
 | divergence | where it is recorded |
 |---|---|
 | Encoder acceleration is legacy's `EncoderAcceleration`, on a whole-millisecond clock where legacy's is finer, which caps the acceleration term. | `InputLowering::calc_next_knob_speed`, `MenuScene::apply_column_turn` |
-| For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `ShellHostUI::timerCallback`; `tests/ui-scripts/parity/DIFFERENCES.md` D99 |
-| `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `gui/ui/menu_entry.cpp`; `tests/ui-scripts/parity/DIFFERENCES.md` D99 |
+| For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `ShellHostUI::timerCallback` |
+| `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `gui/ui/menu_entry.cpp` |
 | The shell sends an LED only when its own record says it changed, and legacy writes LEDs behind that record, so an Off the shell never saw can go unsent; no case against `main` is known. | `src/ui/shell/leds.cpp`'s `led_send_needed` |
-| A RECORD press a scene takes never toggles recording on its release; `main` toggles on such a release within 500 ms of a RECORD tap the transport took. | `GlobalControls::tail_button_action`; `tests/ui-scripts/parity/DIFFERENCES.md` D127 |
-| After a sample take lands on the oscillator's page, the focused file selector's own shortcut pad blinks; `main`'s blocking recorder loop re-plans the recorder's pad after the take. | `MenuScene::on_resume`; `tests/ui-scripts/parity/DIFFERENCES.md` D128 |
-| A notification's 2000 ms starts when a consumer pops it, not when it was raised, and its title and value are fitted into 46 bytes value-first, where `OLED::displayNotification` measures the untruncated title. | `Notices::drain`, `notice_notification`; `tests/ui-scripts/parity/DIFFERENCES.md` D97 |
-| Shift + a horizontal turn on the DX7 parameter page at the pitch envelope's first rate, every operator off: legacy hangs, the port stays on the param. | `tests/ui-scripts/parity/DIFFERENCES.md` D87 |
-| The DX7 shortcut fallback tests the pad's source on this sound, where legacy tests the source the previous menu left. | `tests/ui-scripts/parity/DIFFERENCES.md` D90 |
+| A RECORD press a scene takes never toggles recording on its release; `main` toggles on such a release within 500 ms of a RECORD tap the transport took. | `GlobalControls::tail_button_action` |
+| After a sample take lands on the oscillator's page, the focused file selector's own shortcut pad blinks; `main`'s blocking recorder loop re-plans the recorder's pad after the take. | `MenuScene::on_resume`; `tests/integration/ui/scenes/recorder_scene_spec.cpp` |
+| A notification's 2000 ms starts when a consumer pops it, not when it was raised, and its title and value are fitted into 46 bytes value-first, where `OLED::displayNotification` measures the untruncated title. | `Notices::drain`, `notice_notification` |
+| Shift + a horizontal turn on the DX7 parameter page at the pitch envelope's first rate, every operator off: legacy hangs, the port stays on the param. | `tests/integration/ui/scenes/dx_pages_spec.cpp` |
+| The DX7 shortcut fallback tests the pad's source on this sound, where legacy tests the source the previous menu left. | `tests/integration/ui/scenes/menu_entry_spec.cpp`, `dx_pages_spec.cpp` |
 | The marker editor draws the h/m unit letters beside their digits; legacy draws them at a fixed `x = 6`, over the digits, past a minute. | `ui/widgets/oled/sample_position.h` |
 | Toolkit features with no legacy counterpart — `GestureEvent::Hold`, the widened `SecondPad`, `ui/widgets/oled/popup.h`'s progress bar, `ui/widgets/oled/misc.h`'s `vu`/`adsr` — have no caller here, so they ship no UX; each becomes a divergence the moment a scene calls it. | this row |
 
 ## Features `main` has that the scenes do not
 
-`main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is a
-`tests/ui-scripts/parity/DIFFERENCES.md` row, fixed or accepted. A feature-level `main` behaviour the scenes lag is
-listed here, and the specs over the frozen legacy rows pin each divergence by identity
-(`tests/integration/ui/scenes/support/known_differences.h`), so porting it fails that spec until the pin goes.
+`main` is the truth the scenes match (read with `git show origin/main:<path>`); every way they differ is fixed or
+accepted by Kate and pinned by a spec. A feature-level `main` behaviour the scenes lag is listed here, and the specs
+over the frozen legacy rows pin each divergence by identity (`tests/integration/ui/scenes/support/known_differences.h`),
+so porting it fails that spec until the pin goes.
 
 | `main` | gap | what porting it takes |
 |---|---|---|
@@ -1308,5 +1310,5 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
 | pad MIDI learn | no scene answers `learnable_at(pad)`, so `MidiLearn::thing_pressed` gets only its own TAP/PLAY/RECORD arms | the root scenes answering it |
-| `Submenu::shouldForwardButtons`' `buttonAction` (`origin/main:src/deluge/gui/menu_item/submenu.h`) | `main` forwards a horizontal page's buttons to its focused value column; the menu routes `CustomItem::handle` to the focused node, which on a horizontal page is the page | forwarding `handle` to a focused custom column; `tests/ui-scripts/parity/DIFFERENCES.md` D95 |
+| `Submenu::shouldForwardButtons`' `buttonAction` (`origin/main:src/deluge/gui/menu_item/submenu.h`) | `main` forwards a horizontal page's buttons to its focused value column; the menu routes `CustomItem::handle` to the focused node, which on a horizontal page is the page | forwarding `handle` to a focused custom column |
 | the timeline's scroll and zoom animations | `TimelineState` takes the arithmetic of `initiateXScroll`/`initiateXZoom`, not the `PadLEDs` animation | the zoom through `ui::widgets::grid::ZoomTransition`, as the marker editor's; a scroll transition |

@@ -824,7 +824,7 @@ runtime_s = 1
         self.assertEqual(problems, [])
 
 
-class RigAndParityEntryTest(unittest.TestCase):
+class RigAndFlowsEntryTest(unittest.TestCase):
     def test_every_rig_entry_runs_alone(self):
         # There is one rig: two entries driving it at once would load images over each other.
         root = Path(__file__).resolve().parents[2]
@@ -834,18 +834,17 @@ class RigAndParityEntryTest(unittest.TestCase):
             with self.subTest(h.name):
                 self.assertTrue(h.alone)
 
-    def test_every_parity_entry_keeps_its_own_artifacts(self):
-        # The parity tools default to one shared artifact directory; entries run one after another would overwrite
-        # each other's snapshots and logs, which are read by hand.
+    def test_every_ui_flows_entry_keeps_its_own_artifacts(self):
+        # Entries run one after another would overwrite each other's snapshots and logs, which are read by hand.
         root = Path(__file__).resolve().parents[2]
-        tools = {"tools/emu_parity.py", "tools/device_parity.py"}
-        parity = [h for h in hr.load_registry(root) if tools.intersection(h.run)]
-        self.assertTrue(parity)
-        for h in parity:
+        flows = [h for h in hr.load_registry(root) if "tools/ui_flows.py" in h.run]
+        self.assertTrue(flows)
+        for h in flows:
             with self.subTest(h.name):
                 self.assertIn("--out", h.run)
                 self.assertEqual(
-                    h.run[h.run.index("--out") + 1], f".superpowers/emu-runs/{h.name}"
+                    h.run[h.run.index("--out") + 1],
+                    f".superpowers/ui-flows-runs/{h.name}",
                 )
 
 
@@ -1402,21 +1401,6 @@ class ProbeTest(unittest.TestCase):
                     (emu / f).write_text("")
                 self.assertTrue(hr.probe("delugemu", Path.cwd()))
 
-    def test_parity_ref_is_mains_image(self):
-        ref = Path(tempfile.mkdtemp()) / "main.elf"
-        with mock.patch.dict(os.environ, {"DELUGE_PARITY_REF": str(ref.parent)}):
-            self.assertFalse(hr.probe("parity-ref", Path.cwd()))
-        with mock.patch.dict(os.environ, {"DELUGE_PARITY_REF": str(ref)}):
-            self.assertFalse(hr.probe("parity-ref", Path.cwd()))
-            ref.write_text("")
-            self.assertTrue(hr.probe("parity-ref", Path.cwd()))
-        root = Path(tempfile.mkdtemp())
-        with mock.patch.dict(os.environ, {"DELUGE_PARITY_REF": ""}):
-            self.assertFalse(hr.probe("parity-ref", root))
-            (root / ".superpowers/estate/emu").mkdir(parents=True)
-            (root / ".superpowers/estate/emu/main.elf").write_text("")
-            self.assertTrue(hr.probe("parity-ref", root))
-
     def test_content_card_is_the_content_directory(self):
         cards = Path(tempfile.mkdtemp())
         (cards / "a-file").write_text("")
@@ -1527,7 +1511,6 @@ class CiMatrixTest(unittest.TestCase):
                 "song-xml-corpus",
                 "legacy-corpus",
                 "delugemu",
-                "parity-ref",
                 "content-card",
                 "rig",
                 "deluge-usb",
@@ -2453,14 +2436,22 @@ class ExplanationTest(unittest.TestCase):
             module in h.run[3:] or "discover" in h.run[3:]
         )
 
+    @staticmethod
+    def module_under(h, p):
+        """`p`'s module name run from the entry's path (dotted inside a package), or None when it is not under it."""
+        rel = p.with_suffix("").relative_to(ExplanationTest.ROOT)
+        if not rel.is_relative_to(h.path):
+            return None
+        return ".".join(rel.relative_to(h.path).parts)
+
     def test_every_tools_test_module_runs_under_an_entry(self):
         entries = [h for h in hr.load_registry(self.ROOT) if h.runner == "script"]
         unrun = [
             str(p.relative_to(self.ROOT))
             for p in sorted((self.ROOT / "tools").rglob("test_*.py"))
             if not any(
-                Path(h.path) == p.parent.relative_to(self.ROOT)
-                and self.unittest_runs(h, p.stem)
+                (module := self.module_under(h, p)) is not None
+                and self.unittest_runs(h, module)
                 for h in entries
             )
         ]

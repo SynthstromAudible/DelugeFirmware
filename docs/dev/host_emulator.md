@@ -94,8 +94,9 @@ the DIN MIDI input, which the app reads as it reads a cable's. With `UI_SNAPSHOT
 `<name>.midi`, the DIN MIDI the app sent since the previous snapshot; `GOLDEN_SCENARIO_DEADLINE_S` (default 600) is
 the wall-clock seconds a run may take.
 
-`tools/x86_parity.py --ref BIN --test BIN --out DIR SCRIPT_OR_DIR...` plays the emulator parity scripts on two such
-binaries and lists every snapshot file they disagree on; `--worktree REV` builds a base binary to compare against.
+`tools/ui_flows.py compare --backend host --a BIN --b BIN --out DIR FLOW_OR_DIR...` plays the flows on two such
+binaries and lists every snapshot they disagree on; `tools/ui_flows.py worktree REV` builds a base binary to compare
+against.
 
 ## Scenes specs
 
