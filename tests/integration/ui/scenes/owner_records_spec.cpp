@@ -5,6 +5,7 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/state_access.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
@@ -13,6 +14,7 @@
 #include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "plugin/state_handle.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
@@ -133,6 +135,77 @@ describe owner_records("the engine's owner records", ${
 		expect(std::pair{f.song->live.master_channel.effectsOwner()->binding->renderEffects().stutter.quantized,
 		                 quantized_in(*held)})
 		    .to_equal(std::pair{false, true});
+		spec::make_current(nullptr);
+	});
+
+	it("a synth's setting edit on a held output record keeps its effects bound to the new record", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const auto held = f.song->project.output_structure.version(*f.instrument->id());
+		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
+		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::makeScalar("ringmod"));
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetEngineSetting edit{slot, "mode", *value};
+		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+		expect(&sound.effects()).to_equal(&classic::sound_effects(sound.state()));
+		spec::make_current(nullptr);
+	});
+
+	it("a sound whose slot holds another plugin's state plays its own", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
+		{
+			const LaneWriteScope scope{LaneWrite::Fresh};
+			f.song->project.writeSlot(slot)->slot()->state = deluge::plugin::StateHandle{};
+		}
+		{
+			const LaneWriteScope scope{LaneWrite::Fresh};
+			classic::write_setting(sound.writeRecord().state(), "mode",
+			                       deluge::serialization::Value::makeScalar("ringmod"));
+		}
+		expect(mode_of(sound.state())).to_equal(std::string{"ringmod"});
+		spec::make_current(nullptr);
+	});
+
+	it("a sound whose held record goes takes its state back and leaves the held version as it was", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		const auto held = f.song->project.output_structure.version(*f.instrument->id());
+		sound.unbindSlot();
+		expect(f.song->project.output_structure.version(*f.instrument->id()).get()).to_equal(held.get());
+		expect(mode_of(sound.state())).to_equal(mode_of(*held->instrument->state.as<classic::DelugeSynth>()));
+		spec::make_current(nullptr);
+	});
+
+	it("a drum adopted again with a record written behind its back plays the record's note", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		const auto note = static_cast<uint8_t>(drum->note() + 1);
+		{
+			// A write the drum is told of before it lands, as a row no kit of the song's lists holds is never told
+			const LaneWriteScope scope{LaneWrite::Undo};
+			f.song->project.drum_structure.writable(*drum->id())->note = note;
+		}
+		f.song->adoptDrum(drum);
+		expect(drum->note()).to_equal(note);
+		spec::make_current(nullptr);
+	});
+
+	it("an outgoing song's kit row going leaves the current song's record of the same id", _ {
+		spec::SongFixture a = spec::make_kit_song();
+		MIDIDrum* outgoing = spec::add_drum<MIDIDrum>(a);
+		spec::SongFixture b = spec::make_kit_song();
+		MIDIDrum* current = spec::add_drum<MIDIDrum>(b);
+		expect(outgoing->id()).to_equal(current->id(), "the two songs' rows share an id");
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			current->writeDoc()->name = "kept";
+		}
+		spec::make_current(b.song);
+		a.song->removeDocDrum(outgoing);
+		expect(a.song->project.drum_structure.find(*outgoing->id())).to_be_null();
+		expect(b.song->project.drum_structure.find(*current->id())->name).to_equal(std::string{"kept"});
 		spec::make_current(nullptr);
 	});
 

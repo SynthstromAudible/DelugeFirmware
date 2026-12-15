@@ -45,6 +45,8 @@ struct OutputStructure {
 	[[nodiscard]] DocOutput* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
 	/// @return The output's version, shared, or none.
 	[[nodiscard]] Shared<DocOutput> version(uint32_t id) const { return by_id.version(id); }
+	/// @return Whether something besides the store holds @p id's version.
+	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The output's record holds @p version (none erases it).
 	void restore(uint32_t id, Shared<DocOutput> version) { by_id.restore(id, std::move(version)); }
 	/// @brief Drop the output's record (on output destruction).

@@ -534,8 +534,12 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(again.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
+		const project::DocBaselines* found = first.song->project.baselines.of(first.owner);
+		expect(found).not_().to_be_null();
+		if (found == nullptr) {
+			return;
+		}
+		const project::DocBaselines before = *found;
 		// A baseline of 0 is no entry; every param reads the baseline it had
 		for (const auto& [id, value] : before.params) {
 			expect(again.song->project.baselines.param(again.owner, id)).to_equal(value);
@@ -574,8 +578,12 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
+		const project::DocBaselines* found = first.song->project.baselines.of(first.owner);
+		expect(found).not_().to_be_null();
+		if (found == nullptr) {
+			return;
+		}
+		const project::DocBaselines before = *found;
 		expect(before.routes.size()).to_equal(std::size_t{2});
 		const Loaded again = load_json(saved(*first.song));
 		if (again.clips.size() != 1) {
@@ -599,8 +607,12 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(first.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::DocBaselines before = (*first.song->project.baselines.by_owner.write(first.owner));
+		const project::DocBaselines* found = first.song->project.baselines.of(first.owner);
+		expect(found).not_().to_be_null();
+		if (found == nullptr) {
+			return;
+		}
+		const project::DocBaselines before = *found;
 		expect(before.routes.size()).to_equal(std::size_t{1});
 		const Loaded again = load_json(saved(*first.song));
 		if (again.clips.size() != 1) {

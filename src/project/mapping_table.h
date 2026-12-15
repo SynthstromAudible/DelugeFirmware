@@ -158,7 +158,7 @@ public:
 
 	/// @brief Every entry, in table order. Read-only: the table's own writes keep one source per target.
 	/// @return The entries.
-	[[nodiscard]] std::span<const Mapping> entries() const { return *entries_.get(); }
+	[[nodiscard]] std::span<const Mapping> entries() const { return list(); }
 
 	/// The table's entries, as one version.
 	using Entries = std::vector<Mapping, ModelAllocator<Mapping>>;
@@ -173,8 +173,11 @@ public:
 	bool operator==(const MappingTable& other) const { return std::ranges::equal(entries(), other.entries()); }
 
 private:
-	/// Always holds a list. A copy of the table shares it until either side writes it; a reference into it (learn,
-	/// relearn) is good until the table is next written.
+	/// @return The list: none, after the table was moved from, reads as an empty one.
+	[[nodiscard]] const Entries& list() const;
+
+	/// Holds a list, but for a table moved from, whose next write makes one. A copy of the table shares it until either
+	/// side writes it; a reference into it (learn, relearn) is good until the table is next written.
 	Record<Entries> entries_{Shared<Entries>::make()};
 };
 

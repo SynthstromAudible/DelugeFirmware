@@ -555,8 +555,8 @@ void cloneOutputMappings(const ::Output& from, ::Output& to, ::Song& song) {
 }
 
 void forgetClipMappings(::Song& song, uint32_t clip) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Unrecorded}; // a deleted clip's bindings go: no Edit records them yet
+	// A deleted clip's bindings go: no Edit records them yet, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	if (holdForAppLoop(song, {.kind = PendingOp::Kind::FORGET_CLIP, .id = clip})) {
 		return;
 	}
@@ -779,11 +779,16 @@ void mappingNoLongerRelative(const deluge::project::OwnerParamTarget& target, co
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Runtime}; // a knob found sending absolute values as it is played
 	requireAppLoop();
+	// The matches found first, then written: a write may copy the table the read was taken from
+	std::vector<size_t> matches;
 	const std::span<const Mapping> entries = song.project.mappings.entries();
 	for (size_t i = 0; i < entries.size(); i++) {
 		if (entries[i].target == deluge::project::MappingTarget{target} && entries[i].source == source) {
-			song.project.mappings.set_relative(i, false);
+			matches.push_back(i);
 		}
+	}
+	for (const size_t i : matches) {
+		song.project.mappings.set_relative(i, false);
 	}
 	// Run from the MIDI input path, maybe while it walks the index: the rebuild waits for the next message.
 	tableEdited(song);
@@ -815,8 +820,8 @@ MidiCommand sectionCommand(const MappingTable& mappings, uint8_t section) {
 }
 
 void setSectionCommand(MappingTable& mappings, uint8_t section, const MidiCommand& command) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Unrecorded}; // a section command learned: no Edit records it yet
+	// A section command learned: no Edit records it yet, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	if (command.contains_something()) {
 		mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}});
 	}

@@ -65,9 +65,6 @@ extern int16_t zeroMPEValues[];
 
 bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
                              uint8_t deluge::project::DocDrum::* field, int32_t numValues) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Unrecorded}; // a knob turn on a drum's channel or note: no Edit records it yet
-
 	*encoderOffset += offset;
 
 	int32_t valueChange;
@@ -97,6 +94,8 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 	}
 
 	{
+		// A knob turn on a drum's channel or note: no Edit records it yet, and the history stays
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 		auto record = writeDoc();
 		(*record).*field = static_cast<uint8_t>(newValue);
 	}

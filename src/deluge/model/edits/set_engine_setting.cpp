@@ -90,8 +90,8 @@ Error commitEngineSetting(::Sound& sound, const deluge::project::InstrumentSlot*
 
 Error setUnslottedSetting(::Sound& sound, std::string_view path, const deluge::serialization::Value& value,
                           ::Song& song) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Unrecorded}; // a setting on a sound outside the current song: no Edit records it
+	// A setting on a sound outside the current song: no Edit records it, and the song's history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	const std::optional<deluge::serialization::Value> canonical =
 	    deluge::instruments::classic::canonical_setting(path, value);
 	if (!canonical || !deluge::instruments::classic::takes_setting(sound.state(), path)

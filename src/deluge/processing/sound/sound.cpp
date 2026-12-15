@@ -2636,8 +2636,11 @@ void Sound::adoptState(deluge::instruments::classic::SoundState loaded) {
 
 const deluge::instruments::classic::SoundState& Sound::state() const {
 	if (slotModel_ != nullptr) {
-		if (const deluge::project::InstrumentSlot* slot = slotModel_->resolveSlot(slotAddress_)) {
-			return *slot->state.as<deluge::instruments::classic::DelugeSynth>();
+		const deluge::project::InstrumentSlot* slot = slotModel_->resolveSlot(slotAddress_);
+		// A slot holding another plugin's state leaves the sound its own
+		if (const auto* state =
+		        slot != nullptr ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
+			return *state;
 		}
 	}
 	return ownedState_;
@@ -2652,18 +2655,24 @@ const deluge::project::SoundRouting& Sound::routing() const {
 	return ownedRouting_;
 }
 
+Sound::RecordWriter::~RecordWriter() {
+	if (binding_ != nullptr && binding_->bound()) {
+		binding_->bind(&deluge::instruments::classic::sound_effects(*state_));
+	}
+}
+
 Sound::RecordWriter Sound::writeRecord() {
 	if (slotModel_ != nullptr) {
 		if (std::optional<deluge::project::SlotWriter> writer = slotModel_->writeSlot(slotAddress_)) {
-			if (std::optional<deluge::project::InstrumentSlot>& slot = writer->slot(); slot.has_value()) {
-				deluge::instruments::classic::SoundState& state =
-				    *slot->state.as<deluge::instruments::classic::DelugeSynth>();
+			std::optional<deluge::project::InstrumentSlot>& slot = writer->slot();
+			if (auto* state =
+			        slot.has_value() ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
 				deluge::project::SoundRouting& routing = slot->routing;
-				return RecordWriter{std::move(writer), state, routing};
+				return RecordWriter{std::move(writer), *state, routing, &effectsBinding_};
 			}
 		}
 	}
-	return RecordWriter{std::nullopt, ownedState_, ownedRouting_};
+	return RecordWriter{std::nullopt, ownedState_, ownedRouting_, nullptr};
 }
 
 void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress address) {
@@ -2700,16 +2709,17 @@ void Sound::unbindSlot() {
 		return;
 	}
 	{
-		// The record goes: its state moves back through a write, which copies the record first while anything else
-		// holds it, so a history holding the record finds it whole
+		// The record goes: a record nothing else holds hands its state back where it is (no allocation, as a destructor
+		// may be what removes it); one a history holds keeps its own, and the sound takes a copy of the state alone
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load};
-		std::optional<deluge::project::SlotWriter> writer = slotModel_->writeSlot(slotAddress_);
+		const bool held = slotModel_->slot_held(slotAddress_);
+		std::optional<deluge::project::SlotWriter> writer = held ? std::nullopt : slotModel_->writeSlot(slotAddress_);
 		std::optional<deluge::project::InstrumentSlot>* slot = writer ? &writer->slot() : nullptr;
-		auto* const held = slot != nullptr && slot->has_value()
-		                       ? (*slot)->state.as<deluge::instruments::classic::DelugeSynth>()
-		                       : nullptr;
-		if (held != nullptr) {
-			ownedState_ = std::move(*held);
+		auto* const moved = slot != nullptr && slot->has_value()
+		                        ? (*slot)->state.as<deluge::instruments::classic::DelugeSynth>()
+		                        : nullptr;
+		if (moved != nullptr) {
+			ownedState_ = std::move(*moved);
 			ownedRouting_ = std::move((*slot)->routing);
 		}
 		else {

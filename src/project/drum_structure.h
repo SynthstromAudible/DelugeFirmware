@@ -42,9 +42,13 @@ struct DrumStructure {
 	[[nodiscard]] RecordWriter<DocDrum> write(uint32_t id) { return by_id.write(id); }
 	/// @return The drum's record, to write in place, or nullptr when it has none: the write is noted now (copied while
 	/// anything else holds it). The pointer is valid until the record is next held or written: take it for one write.
+	/// Never for the channel or the note: the drum is told of the write as it is noted, before the change, so the
+	/// copies it plays them from would miss it; write() tells it once the write ends.
 	[[nodiscard]] DocDrum* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
 	/// @return The drum's version, shared, or none.
 	[[nodiscard]] Shared<DocDrum> version(uint32_t id) const { return by_id.version(id); }
+	/// @return Whether something besides the store holds @p id's version.
+	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The drum's record holds @p version (none erases it).
 	void restore(uint32_t id, Shared<DocDrum> version) { by_id.restore(id, std::move(version)); }
 	/// @brief Drop the drum's record (on drum destruction).

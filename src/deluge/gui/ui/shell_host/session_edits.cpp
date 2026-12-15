@@ -607,6 +607,8 @@ void restart_track_hues() {
 }
 
 void give_tracks_hues() {
+	// Tracks already in the song, shown in the grid: no step records their first hue, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	for (Clip* clip : currentSong->live.clips.session_clips) {
 		give_track_a_hue(*clip->output);
 	}

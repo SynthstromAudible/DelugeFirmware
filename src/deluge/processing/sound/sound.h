@@ -324,14 +324,25 @@ public:
 		/// @return The routing to write a change into, before applyRouting() projects it.
 		[[nodiscard]] deluge::project::SoundRouting& routing() const { return *routing_; }
 
+		RecordWriter(RecordWriter&& other) noexcept
+		    : slot_{std::move(other.slot_)}, state_{other.state_}, routing_{other.routing_},
+		      binding_{std::exchange(other.binding_, nullptr)} {}
+		RecordWriter(const RecordWriter&) = delete;
+		RecordWriter& operator=(const RecordWriter&) = delete;
+		RecordWriter& operator=(RecordWriter&&) = delete;
+		/// The sound's effects, bound into its slot's state, follow the state to where the write left it (a write of a
+		/// held record writes a copy).
+		~RecordWriter();
+
 	private:
 		friend class Sound;
 		RecordWriter(std::optional<deluge::project::SlotWriter> slot, deluge::instruments::classic::SoundState& state,
-		             deluge::project::SoundRouting& routing) noexcept
-		    : slot_{std::move(slot)}, state_{&state}, routing_{&routing} {}
+		             deluge::project::SoundRouting& routing, deluge::model::EffectsBinding* binding) noexcept
+		    : slot_{std::move(slot)}, state_{&state}, routing_{&routing}, binding_{binding} {}
 		std::optional<deluge::project::SlotWriter> slot_;
 		deluge::instruments::classic::SoundState* state_;
 		deluge::project::SoundRouting* routing_;
+		deluge::model::EffectsBinding* binding_; ///< the sound's, while the write is of its slot; else nullptr
 	};
 
 	/// @brief Bind this sound into the slot @p address names in @p model: the slot's state and routing take what the

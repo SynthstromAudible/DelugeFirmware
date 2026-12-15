@@ -1406,6 +1406,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
 	if (drum->doc() != nullptr) {
+		drum->projectRecord(); // its record may have been written while no kit of the song's lists held it
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
@@ -1494,6 +1495,8 @@ void Song::drum_arrived(Drum& drum) {
 // (as removeDocClip does): during whole-song teardown currentSong is nulled first and the whole project — the
 // drum_structure with it — is destroyed wholesale, so no per-drum removal is needed then.
 void Song::removeDocDrum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a drum leaving the song
 	// Only the drum's own record: a drum of another song (the outgoing one, torn down after a swap while this song is
 	// current) may share its id.
 	if (drum->id() && drum->model() == &project && project.drum_structure.find(*drum->id()) != nullptr) {

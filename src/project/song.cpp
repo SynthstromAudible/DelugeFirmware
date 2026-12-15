@@ -92,6 +92,11 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
 
+bool Song::slot_held(SlotAddress address) const {
+	return address.kind == SlotAddress::Kind::OUTPUT ? output_structure.held(address.id)
+	                                                 : drum_structure.held(address.id);
+}
+
 std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
 		if (output_structure.find(address.id) == nullptr) {

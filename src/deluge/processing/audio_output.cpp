@@ -146,36 +146,42 @@ void AudioOutput::seedDocOutputIdentity() {
 }
 
 void AudioOutput::cloneFrom(AudioOutput* other) {
-	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a clone being built
-	channel_.cloneFrom(other->channel_);
-	setInputChannel(other->inputChannel);
+	bool originalBecomesPlayer = false;
+	{
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a clone being built
+		channel_.cloneFrom(other->channel_);
+		setInputChannel(other->inputChannel);
 
-	auto modeInt = util::to_underlying(other->mode);
+		auto modeInt = util::to_underlying(other->mode);
 
-	mode = static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
-	outputRecordingFrom = nullptr;
-	// old style cloning overdubs
-	if (mode == AudioOutputMode::looper || mode == AudioOutputMode::sampler) {
-		// if the original track hasn't been recorded into then we'll just be a player. Avoids doubling monitoring
-		if (other->isEmpty()) {
-			mode = AudioOutputMode::player;
-		}
-		else {
-			// otherwise we'll become the new sampler/looper and the og will become a player; the clone takes the
-			// monitoring over below
-			other->mode = AudioOutputMode::player;
-			if (other->doc() != nullptr) {
-				other->writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
+		mode = static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
+		outputRecordingFrom = nullptr;
+		// old style cloning overdubs
+		if (mode == AudioOutputMode::looper || mode == AudioOutputMode::sampler) {
+			// if the original track hasn't been recorded into then we'll just be a player. Avoids doubling monitoring
+			if (other->isEmpty()) {
+				mode = AudioOutputMode::player;
+			}
+			else {
+				// otherwise we'll become the new sampler/looper and the og will become a player; the clone takes the
+				// monitoring over below
+				other->mode = AudioOutputMode::player;
+				originalBecomesPlayer = true;
 			}
 		}
-	}
-	setMode(mode);
+		setMode(mode);
 
-	if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
-		outputRecordingFrom = other->outputRecordingFrom;
-		recordRecordingFrom();
-		// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
-		updateMonitoringClaim();
+		if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
+			outputRecordingFrom = other->outputRecordingFrom;
+			recordRecordingFrom();
+			// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
+			updateMonitoringClaim();
+		}
+	}
+	if (originalBecomesPlayer && other->doc() != nullptr) {
+		// The original's record, which a history may hold: no step records the change, and the history stays
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+		other->writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
 	}
 }
 

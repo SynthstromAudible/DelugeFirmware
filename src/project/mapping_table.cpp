@@ -110,17 +110,23 @@ size_t MappingTable::unlearn(const MappingTarget& target) {
 	return std::erase_if(entries, [&](const Mapping& entry) { return entry.target == target; });
 }
 
+const MappingTable::Entries& MappingTable::list() const {
+	static const Entries none;
+	const Entries* entries = entries_.get();
+	return entries != nullptr ? *entries : none;
+}
+
 const Mapping* MappingTable::find(const MappingTarget& target) const {
-	const Entries& entries = *entries_.get();
+	const Entries& entries = list();
 	auto found = std::ranges::find_if(entries, [&](const Mapping& entry) { return entry.target == target; });
 	return found == entries.end() ? nullptr : &*found;
 }
 
 void MappingTable::retarget_output(uint32_t from, uint32_t to) {
-	Entries& entries = *entries_.write();
 	if (from == to) {
 		return;
 	}
+	Entries& entries = *entries_.write();
 	forget_output(to);
 	for (Mapping& entry : entries) {
 		if (is_output_param(entry.target, from)) {
@@ -134,10 +140,10 @@ void MappingTable::retarget_output(uint32_t from, uint32_t to) {
 }
 
 void MappingTable::copy_params(uint32_t from, uint32_t to) {
-	Entries& entries = *entries_.write();
 	if (from == to) {
 		return;
 	}
+	Entries& entries = *entries_.write();
 	std::erase_if(entries, [&](const Mapping& entry) { return is_output_param(entry.target, to); });
 	const size_t count = entries.size();
 	for (size_t i = 0; i < count; i++) {
@@ -173,7 +179,7 @@ void MappingTable::set_params(ControlsAddress owner, std::span<const Mapping> kn
 }
 
 std::vector<Mapping> MappingTable::params_of(ControlsAddress owner) const {
-	const Entries& entries = *entries_.get();
+	const Entries& entries = list();
 	std::vector<Mapping> knobs;
 	for (const Mapping& entry : entries) {
 		if (is_param_of(entry.target, owner)) {

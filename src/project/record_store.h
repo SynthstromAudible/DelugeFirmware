@@ -138,6 +138,11 @@ public:
 		const auto it = records_.find(key);
 		return it == records_.end() ? Shared<T>{} : it->second.version();
 	}
+	/// @return Whether something besides the store holds @p key's version: a write would copy it first.
+	[[nodiscard]] bool held(const Key& key) const {
+		const auto it = records_.find(key);
+		return it != records_.end() && it->second.held();
+	}
 	/// @return How many records the store holds.
 	[[nodiscard]] std::size_t size() const { return records_.size(); }
 

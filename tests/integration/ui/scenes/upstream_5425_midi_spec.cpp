@@ -105,9 +105,12 @@ std::vector<InstrumentClip*> clips_of(Song& song, const Output* output) {
 /// @p output's CC baselines, as (cc, value), in CC order.
 std::vector<std::pair<int32_t, int32_t>> cc_baselines(Song& song, const Output& output) {
 	std::vector<std::pair<int32_t, int32_t>> out;
-	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-	for (const auto& [cc, value] :
-	     (*song.project.baselines.by_owner.write(project::OwnerId::instrument(output.id().value_or(0)))).ccs) {
+	const project::DocBaselines* baselines =
+	    song.project.baselines.of(project::OwnerId::instrument(output.id().value_or(0)));
+	if (baselines == nullptr) {
+		return out;
+	}
+	for (const auto& [cc, value] : baselines->ccs) {
 		out.emplace_back(cc, value);
 	}
 	return out;
@@ -355,7 +358,6 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 		}
 		song->addOutput(preset);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const Error error = clip->changeInstrument(setupModelStackWithTimelineCounter(memory, song, clip), preset,
 		                                           nullptr, InstrumentRemoval::NONE);
 		expect(static_cast<int>(error)).to_equal(static_cast<int>(Error::NONE));
@@ -382,7 +384,6 @@ describe upstream_5425_midi("a MIDI track #5425's firmware saved", ${
 			}
 			song->addOutput(preset);
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			return clip->changeInstrument(setupModelStackWithTimelineCounter(memory, song, clip), preset, nullptr,
 			                              InstrumentRemoval::NONE);
 		};
