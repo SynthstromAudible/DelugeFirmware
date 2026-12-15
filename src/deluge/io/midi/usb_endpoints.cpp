@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/usb_endpoints.h"
+#include "board_config.h"  // PLACE_SDRAM_TEXT: a unit plugged in or pulled out
 #include "deluge/deluge.h" // usbInitializationPeriodComplete
 #include "gui/l10n/strings.h"
 #include "io/midi/mapping_index_stale.h"
@@ -115,7 +116,7 @@ void UsbEndpoints::disconnect_port(DelugeMidiPort port) {
 	}
 }
 
-bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
+PLACE_SDRAM_TEXT bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	const uint8_t cables = std::min(std::max(endpoint.cables_from_device, endpoint.cables_to_device), kMaxCables);
 	if (cables == 0) {
 		return true; // nothing to read or send
@@ -189,7 +190,7 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	return true;
 }
 
-void UsbEndpoints::disconnect(uint8_t slot) {
+PLACE_SDRAM_TEXT void UsbEndpoints::disconnect(uint8_t slot) {
 	deluge::midi::Connection& connection = connectedUSBMIDIDevices[kController][slot].connection;
 	std::array<GroupProtocol*, kMaxCables> groups{};
 	for (uint8_t cable = 0; cable < connection.cable_count(); cable++) {

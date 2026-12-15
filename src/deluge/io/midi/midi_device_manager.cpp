@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/midi_device_manager.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: connect, disconnect, boot and settings paths
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h" // setTimeUSBInitializationEnds (app-owned popup-suppression window)
 #include "gui/l10n/l10n.h"
@@ -130,12 +131,12 @@ PLACE_SDRAM_BSS Device dinMIDIPorts = dinDevice();
 namespace {
 // The live groups that outlive their connections: DIN's, and each controller's computer ports'. Plain objects, made
 // before init() attaches them, as the devices are.
-PLACE_SDRAM_BSS deluge::midi::GroupProtocol dinLiveGroup;
-PLACE_SDRAM_BSS deluge::midi::GroupProtocol computerLiveGroups[DELUGE_USB_NUM_CONTROLLERS]
-                                                              [DELUGE_USB_MIDI_DEVICE_PORTS];
+PLACE_SDRAM_DATA deluge::midi::GroupProtocol dinLiveGroup; // a group starts with bend ranges and zones: not zeros
+PLACE_SDRAM_DATA deluge::midi::GroupProtocol computerLiveGroups[DELUGE_USB_NUM_CONTROLLERS]
+                                                               [DELUGE_USB_MIDI_DEVICE_PORTS];
 } // namespace
 
-PLACE_SDRAM_BSS deluge::midi::Connection dinConnection{DELUGE_MIDI_DIN};
+PLACE_SDRAM_BSS deluge::midi::Connection dinConnection; // its port is set by init()
 
 deluge::midi::GroupProtocol& dinGroup() {
 	return dinLiveGroup;
@@ -171,7 +172,8 @@ deluge::midi::GroupProtocol* groupOn(const Device& device, deluge::midi::Route r
 	return nullptr;
 }
 
-void setPortZones(Device& device, deluge::midi::Direction direction, uint8_t lower_last, uint8_t upper_last) {
+PLACE_SDRAM_TEXT void setPortZones(Device& device, deluge::midi::Direction direction, uint8_t lower_last,
+                                   uint8_t upper_last) {
 	(void)device.expression_config().set_zones(direction, lower_last, upper_last);
 	forEachConnectedGroup(
 	    device, [&](deluge::midi::GroupProtocol& group) { (void)group.set_zones(direction, lower_last, upper_last); });
@@ -180,7 +182,7 @@ void setPortZones(Device& device, deluge::midi::Direction direction, uint8_t low
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
 
-void init() {
+PLACE_SDRAM_TEXT void init() {
 	// Assign each device slot its boundary MIDI port, then initialise the MIDI
 	// transport. Runs before the USB stack is opened, so the ports are valid
 	// before any send/receive can use them.
@@ -197,6 +199,7 @@ void init() {
 	(void)dinGroup().configure(dinMIDIPorts.expression_config());
 	const std::array<deluge::midi::Connection::Cable, 1> din{
 	    {{.device = &dinMIDIPorts, .group = &dinGroup(), .may_send = true}}};
+	dinConnection.set_port(DELUGE_MIDI_DIN);
 	dinConnection.attach(dinEndpoint, din);
 	deluge_midi_init();
 }
@@ -371,7 +374,7 @@ void forgetHeldNotes() {
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
 static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
 
-void configuredAsPeripheral(int32_t ip) {
+PLACE_SDRAM_TEXT void configuredAsPeripheral(int32_t ip) {
 	// The computer's connection carries all the upstream ports, each on the cable of its index, with its live group
 	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
 	std::array<deluge::midi::Connection::Cable, DELUGE_USB_MIDI_DEVICE_PORTS> cables{};
@@ -386,7 +389,7 @@ void configuredAsPeripheral(int32_t ip) {
 	deluge::markMappingDevicesChanged();
 }
 
-void detachedAsPeripheral(int32_t ip) {
+PLACE_SDRAM_TEXT void detachedAsPeripheral(int32_t ip) {
 	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
 	forEachComputerPort([&](Device& port) {
 		port.attachment().slots = 0;

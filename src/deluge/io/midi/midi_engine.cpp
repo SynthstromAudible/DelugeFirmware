@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/midi_engine.h"
+#include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
@@ -371,7 +372,7 @@ void MidiEngine::connection_gone(const deluge::midi::GroupProtocol& group) {
 }
 
 deluge::midi::GroupProtocol& MidiEngine::gone_group() {
-	static deluge::midi::GroupProtocol gone;
+	PLACE_SDRAM_DATA static deluge::midi::GroupProtocol gone; // a group starts with bend ranges and zones: not zeros
 	return gone;
 }
 

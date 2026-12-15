@@ -38,11 +38,12 @@ public:
 	/// @brief The most cables (USB-MIDI 1.0 jacks, or UMP groups) a link carries.
 	static constexpr uint8_t kMaxCables = 16;
 
-	/// @brief One cable: the port's device, its live group, and whether output may go on it.
+	/// @brief One cable: the port's device, its live group, and whether output may go on it. All zeros when empty, so
+	/// a connection with nothing attached can sit in memory the boot zeroes.
 	struct Cable {
 		Device* device = nullptr;
 		GroupProtocol* group = nullptr;
-		bool may_send = true;
+		bool may_send = false;
 	};
 
 	/// @brief A link on the boundary port @p port, with nothing attached.
