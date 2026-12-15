@@ -500,6 +500,9 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "lane_write_own",
     "lane_write_held",
     "lane_shift_recorded",
+    "slot_read",
+    "slot_write_own",
+    "slot_write_held",
 };
 
 /// The virtual-analog shapes list's names, in order.
