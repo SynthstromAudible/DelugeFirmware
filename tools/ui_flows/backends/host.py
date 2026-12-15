@@ -333,6 +333,12 @@ def run_prepared(binary: Path, leg: Leg, out: Path) -> dict:
     }
 
 
+def tree_defines(test_builds) -> list[str]:
+    """The CMake defines a base's own @test_builds configures its test trees with: its TEST_TREE_DEFINES, or none for a
+    tree that names none."""
+    return list(getattr(test_builds, "TEST_TREE_DEFINES", []))
+
+
 def build_worktree(rev: str, jobs: int, store: Path) -> Path:
     """Build golden_vt_render at @rev in a detached worktree under @store, with the toolchain DBT_TOOLCHAIN_PATH names
     (else this checkout's), and copy it to @store/flows-bin/<sha>/. The worktree's own scripts/tasks/test_builds.py names
@@ -378,7 +384,7 @@ def build_worktree(rev: str, jobs: int, store: Path) -> Path:
                 "Ninja",
                 "-DCMAKE_C_COMPILER=clang",
                 "-DCMAKE_CXX_COMPILER=clang++",
-                *test_builds.TEST_TREE_DEFINES,
+                *tree_defines(test_builds),
             ],
             cwd=root,
             env=env,
