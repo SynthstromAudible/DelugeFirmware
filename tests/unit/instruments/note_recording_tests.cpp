@@ -1039,3 +1039,45 @@ TEST(NoteRecordingTests, ASynthNoteHeldRoundTheLoopFromAnyInputKeepsSoundingAsAD
 		}
 	}
 }
+
+// A note played in the last 100 ms of a count-in is recorded at the clip's start, where the count-in ends, in a clip
+// with notes as in an empty one: before, only the linear recording of an empty clip took it, so in a clip with notes
+// it was lost. It's as long as it's held past the count-in, as for an empty clip.
+TEST(NoteRecordingTests, ANotePlayedJustBeforeACountInEndsIsRecordedAtTheClipsStart) {
+	{
+		Instruments world;
+		CHECK((kitPressedDuringTheCountIn(world, false, false, 1, 6) == Notes{{0, 5}}));
+	}
+	for (bool reversed : {false, true}) {
+		Instruments world;
+		const Notes notes = kitPressedDuringTheCountIn(world, reversed, true, 1, 6);
+
+		CHECK((notes == (reversed ? Notes{{48, 6}, {91, 5}} : Notes{{0, 5}, {48, 6}})));
+	}
+
+	// MIDI input into a synth
+	Instruments world;
+	world.song->setCurrentClip(world.synth_clip);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	NoteRow* row =
+	    world.synth_clip->getOrCreateNoteRowForYNote(60, world.stack(memory)->addTimelineCounter(world.synth_clip))
+	        ->getNoteRow();
+	addNote(world, world.synth_clip, row, 60, 48, 6);
+	{
+		CountIn count_in(world, world.synth_clip);
+		CountIn::playUntilTicksLeft(1);
+		auto midi = [&](bool on) {
+			bool thru = false;
+			std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+			world.synth->receivedNote(world.stack(stack_memory)->addTimelineCounter(world.synth_clip), world.cable, on,
+			                          0, MIDIMatchType::CHANNEL, 60, 100, playbackHandler.shouldRecordNotesNow(),
+			                          &thru);
+		};
+		midi(true);
+		Recording::play(6);
+		midi(false);
+		Recording::play(1);
+		CHECK((notesOf(*row) == Notes{{0, 5}, {48, 6}}));
+	}
+	world.song->setCurrentClip(nullptr);
+}
