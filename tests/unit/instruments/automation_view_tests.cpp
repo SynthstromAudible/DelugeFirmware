@@ -579,6 +579,38 @@ TEST(AutomationViewTests, ShiftAndTheHorizontalEncoderChangeTheClipsLength) {
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// Shortening a clip keeps the value its automation plays at the clip's start (AutoParam::trimToLength()), where the
+// automation, shifted, starts after it with a ramp from its last node, and a node is on the step the shortening
+// removes.
+TEST(AutomationViewTests, ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	// A ramp from the first step to the seventh: the first pad held and the seventh pressed.
+	automationView.padAction(0, 1, 127);
+	automationView.padAction(6, 1, 127);
+	automationView.padAction(6, 1, 0);
+	automationView.padAction(0, 1, 0);
+	auto shift_left = [] {
+		press(button::Y_ENC);
+		automationView.horizontalEncoderAction(-1);
+		release(button::Y_ENC);
+	};
+	shift_left();
+	zoom(1);
+	shift_left();
+	zoom(-1);
+	const int32_t at_start = editor.at(0);
+	press(button::SHIFT);
+	automationView.horizontalEncoderAction(-1);
+	release(button::SHIFT);
+	finishAnimations();
+
+	LONGS_EQUAL(180, world.synth_clip->loopLength);
+	LONGS_EQUAL(at_start, editor.at(0));
+	STRCMP_EQUAL("", editor.nodesMisplaced().c_str());
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
 // Shift and the horizontal encoder's press double the clip, its automation repeated.
 TEST(AutomationViewTests, ShiftAndTheHorizontalEncodersPressDoubleTheClip) {
 	Instruments world;
