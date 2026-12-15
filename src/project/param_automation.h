@@ -60,7 +60,8 @@ public:
 	int64_t clip_offset{0};
 	bool absolute_nodes{false};
 
-	/// @return The lane's nodes, to read.
+	/// @return The lane's nodes, to read: the version held now, which write_nodes() and restore() replace, so read them
+	/// again after either.
 	[[nodiscard]] const ParamNodeVector& nodes() const { return version_->nodes; }
 	/// @brief The lane's nodes, to write: the lane takes a fresh node-state id, in a version of its own. Take it once
 	/// per edit.

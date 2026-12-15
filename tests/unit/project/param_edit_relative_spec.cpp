@@ -148,6 +148,21 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		}
 	});
 
+	it("makes a held lane's interpolation good again as it does a lane of its own, leaving the holder alone", _ {
+		DocAutoParam own = curve(false);
+		DocAutoParam lane = curve(false);
+		const DocAutoParam held = lane;
+		const std::size_t before = held.nodes().size();
+		expect(makeInterpolationGoodAgain(LaneFrame{}, own, kLoop, 25)).to_be_true();
+		expect(makeInterpolationGoodAgain(LaneFrame{}, lane, kLoop, 25)).to_be_true();
+		expect(lane.nodes().size()).to_equal(own.nodes().size());
+		for (int32_t i = 0; i < static_cast<int32_t>(std::min(lane.nodes().size(), own.nodes().size())); i++) {
+			expect(std::pair{lane.nodes()[i].pos, node_value(0, lane, lane.nodes()[i])})
+			    .to_equal(std::pair{own.nodes()[i].pos, node_value(0, own, own.nodes()[i])}, "node " + std::to_string(i));
+		}
+		expect(held.nodes().size()).to_equal(before, "the holder keeps its nodes");
+	});
+
 	it("moves the whole curve when the clip value changes", _ {
 		DocAutoParam lane = curve(false);
 		std::vector<int64_t> offsets;

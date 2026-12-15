@@ -1575,12 +1575,13 @@ std::optional<int32_t> insert_steps(LaneFrame frame, DocAutoParam& lane, int32_t
 
 bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	const auto& nodes = p.nodes();
-	if (nodes.size() <= 1) {
+	if (p.nodes().size() <= 1) {
 		return true;
 	}
-	auto stop_at = static_cast<int32_t>(nodes.size());
+	auto stop_at = static_cast<int32_t>(p.nodes().size());
 	for (int32_t i = 0; i < stop_at; i++) {
+		// Read afresh each step: a step's write gives the lane a version of its own
+		const ParamNodeVector& nodes = p.nodes();
 		if (!nodes[i].interpolated()) {
 			continue;
 		}
@@ -1608,7 +1609,7 @@ bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLe
 		i += *moved;
 		stop_at += *moved;
 	}
-	nodes.testSequentiality("E414");
+	p.nodes().testSequentiality("E414");
 	return true;
 }
 

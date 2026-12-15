@@ -546,7 +546,6 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
                           project::Interpolation interpolation, ActionType actionType) {
 	deluge::modulation::endTake(*lane.collection); // no command the render makes to a working copy
 	deluge::project::DocAutoParam& doc = *bridge::doc_of(lane);
-	auto& nodesRef = doc.nodes();
 
 	const int32_t oldValue = shown(lane); // what plays: the player's, where one plays it
 	bool automatedBefore = is_automated(doc);
@@ -593,7 +592,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 #if ENABLE_SEQUENTIALITY_TESTS
 		// drbourbon got, when check was inside homogenizeRegion(). Now trying to work out where that came from.
 		// March 2022. Sven got, oddly while editing note velocity. Then again by "Adding some snares while playing".
-		nodesRef.testSequentiality("E441");
+		doc.nodes().testSequentiality("E441");
 #endif
 
 		const bool clockActive = playbackHandler.isEitherClockActive();
@@ -612,10 +611,12 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 			if (clockActive) {
 				// If we're in the region right now...
 				// Read inside the section: the live position moves with the render.
+				// The nodes the region wrote: a write gives the lane a version of its own
+				const deluge::project::ParamNodeVector& nodes = doc.nodes();
 				const deluge::bridge::LaneTiming timing = bridge::lane_timing(lane);
-				mostRecentI = nodesRef.firstAtOrAfter(timing.live_pos + !timing.reversed) - 1;
+				mostRecentI = nodes.firstAtOrAfter(timing.live_pos + !timing.reversed) - 1;
 				if (mostRecentI == -1) {
-					mostRecentI = std::ssize(nodesRef) - 1;
+					mostRecentI = std::ssize(nodes) - 1;
 				}
 				inRegionNow = mostRecentI == firstI;
 			}
