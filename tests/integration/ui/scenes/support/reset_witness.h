@@ -6,7 +6,8 @@
 ///
 /// One global per subsystem, chosen so that each reset moves its own and leaves the others alone:
 ///  - `midi_thru` / `analog_in_ppqn`: `FlashStorage::resetSettings`, and nothing else writes them;
-///  - `follow_root_note` / `follow_display_param`: `MidiFollow::factoryReset`, which `resetSettings` does not touch;
+///  - `follow_root_note` / `follow_display_param`: Reset MIDI Follow (main's `MidiFollow::factoryReset`, here
+///    `deluge::midi::settings::reset_follow`), which `resetSettings` does not touch;
 ///  - `drum_randomizer`: `RuntimeFeatureSettings::factoryReset`.
 /// Every reset is run from `kPerturbed`, where each field is off the value its own reset writes, so "the reset ran" and
 /// "the reset did not run" are always distinguishable. Swapping two resets' hooks changes the witness of both.
@@ -70,7 +71,7 @@ inline void restore(const ResetWitness& w) {
 inline constexpr ResetWitness kPerturbed{
     /*midi_thru=*/true,                                                        // resetSettings writes false
     /*analog_in_ppqn=*/99,                                                     // ...24
-    /*follow_root_note=*/99,                                                   // MidiFollow::factoryReset writes 36
+    /*follow_root_note=*/99,                                                   // Reset MIDI Follow writes 36
     /*follow_display_param=*/true,                                             // ...false
     /*drum_randomizer=*/static_cast<uint32_t>(RuntimeFeatureStateToggle::Off), // ...On
 };

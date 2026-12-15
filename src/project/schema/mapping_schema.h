@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -31,7 +30,14 @@ namespace mapping_detail {
 
 /// Writes a USB id as hex text, as lsusb shows it: "0x1c75".
 inline void write_usb_id(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.text(std::format("0x{:04x}", *static_cast<const uint16_t*>(member)));
+	const uint16_t id = *static_cast<const uint16_t*>(member);
+	std::array<char, 4> digits{};
+	const std::to_chars_result result = std::to_chars(digits.data(), digits.data() + digits.size(), id, 16);
+	const auto written = static_cast<size_t>(result.ptr - digits.data());
+	std::string text{"0x"};
+	text.append(digits.size() - written, '0'); // four digits, as lsusb shows them
+	text.append(digits.data(), written);
+	out.text(text);
 }
 
 /// Reads a USB id from hex text, "0x" then one to four hex digits in either case.

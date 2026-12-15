@@ -16,6 +16,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/learn_cable.h"
+#include "support/midi_live_group.h"
 #include "support/preset_card.h"
 
 #include "gui/views/arranger_root.h"
@@ -1974,7 +1975,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(arrangerView.noteOnReceivedForMidiLearn(deluge::midi::group_of(deluge::ui::test::learn_cable()), 1, 60, 100)).to_be_true("the learn took it");
+		expect(arrangerView.noteOnReceivedForMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), 1, 60, 100)).to_be_true("the learn took it");
 		expect(learned()).to_be_true("the synth's input learned");
 		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);

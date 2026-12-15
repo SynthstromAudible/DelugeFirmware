@@ -45,8 +45,8 @@ void browser_list(widgets::oled::OledFrame& f, const BrowserList& d, widgets::ol
 		const Rect rect{text_x, y, width - text_x, kTextSpacingY};
 		if (row.selected) {
 			// `drawTextForOLEDEditing(textStartX, OLED_MAIN_WIDTH_PIXELS, yPixel, maxChars, canvas)`
-			// (`qwerty_ui.cpp`): the rect's right edge is legacy's `xPixelMax` and its width in whole
-			// characters is legacy's `maxChars`.
+			// (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): the rect's right edge is legacy's `xPixelMax` and its
+			// width in whole characters is legacy's `maxChars`.
 			widgets::oled::text_edit(f, rect, d.entered, edit);
 			// A name too wide for the row side-scrolls, highlighted, over what was just drawn
 			// (`OLED::setupSideScroller`, which legacy arms only for a name that does not fit).

@@ -28,7 +28,7 @@
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/flash.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
@@ -268,12 +268,16 @@ int32_t holdTime;
 
 uint8_t defaultSwingInterval;
 
-std::bitset<deluge::music::NUM_PRESET_SCALES> defaultDisabledPresetScales;
+deluge::music::ScaleSet defaultDisabledScales;
 // We're storing the scales in a two-byte bitmask in the flash. Current intent is to not
 // add any more builtin scales, but put all future scales on the SD card, which
 // will have it's own disabled-flags. If we ever add more, we need to spend at least one byte
 // more of flash.
-static_assert(deluge::music::NUM_PRESET_SCALES <= 16);
+static_assert(deluge::music::built_in_scales().size() <= 16);
+
+/// The default-scale code this file's official-firmware import stored for "random" before the codes had a table: the
+/// runtime index random then had. A device that imported a random default still holds it in byte 148.
+constexpr uint8_t kImportedRandomScaleCode = 17;
 
 bool accessibilityShortcuts = false;
 MenuHighlighting accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
@@ -429,7 +433,7 @@ void resetSettings() {
 
 	defaultSwingInterval = 8 - defaultMagnitude; // 16th notes
 
-	defaultDisabledPresetScales = {0};
+	defaultDisabledScales = {};
 
 	accessibilityShortcuts = false;
 	accessibilityMenuHighlighting = MenuHighlighting::PARTIAL_INVERSION;
@@ -625,16 +629,16 @@ void readSettings() {
 		defaultRanges[DEFAULT_RANGE_KEY].lower = buffer[57];
 		defaultRanges[DEFAULT_RANGE_KEY].upper = buffer[58];
 
-		if (buffer[59] == OFFICIAL_FIRMWARE_RANDOM_SCALE_INDEX) {
+		if (buffer[59] == deluge::music::kOfficialFirmwareRandomScaleCode) {
 			// If the old value was set to RANDOM,
-			// import it adapting to the new RANDOM index
-			defaultScale = deluge::music::RANDOM_SCALE;
+			// import it adapting to the new RANDOM code
+			defaultScale = deluge::music::kFlashCodeRandomScale;
 		}
-		else if (buffer[59] == OFFICIAL_FIRMWARE_NONE_SCALE_INDEX) {
+		else if (buffer[59] == deluge::music::kOfficialFirmwareNoScaleCode) {
 			// If the old value is "NONE"
 			// we have already imported the old value,
 			// so we can directly load the new one
-			defaultScale = buffer[148];
+			defaultScale = buffer[148] == kImportedRandomScaleCode ? deluge::music::kFlashCodeRandomScale : buffer[148];
 		}
 		else {
 			// If the old value is between 0 and 6 (Major to Locrian),
@@ -720,8 +724,9 @@ void readSettings() {
 	// Between c1.1 and c1.2, MIDI-follow settings lived in flash bytes 126-145. c1.3 moved them into
 	// SETTINGS/MIDIFollow.XML, which left everyone upgrading from 1.2 with MIDI follow silently switched off - the new
 	// file has no record of the old settings, so every follow channel came back as MIDI_CHANNEL_NONE and nothing
-	// reached the instruments. Pull them out of flash one last time; midiFollow.readDefaultsFromFile() runs shortly
-	// after us, persists them to the XML, and only then stamps this firmware's version into flash so we stop.
+	// reached the instruments. Pull them out of flash one last time; the MIDI settings' first load runs shortly after
+	// us, imports them into SETTINGS/MIDI/Follow.json, and only once that is saved stamps this firmware's version into
+	// flash so we stop.
 	//
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the
@@ -854,10 +859,10 @@ void readSettings() {
 	}
 
 	if (savedVersion < FirmwareVersion::community({1, 2, 0})) {
-		defaultDisabledPresetScales = std::bitset<deluge::music::NUM_PRESET_SCALES>(0);
+		defaultDisabledScales = {};
 	}
 	else {
-		defaultDisabledPresetScales = std::bitset<deluge::music::NUM_PRESET_SCALES>((buffer[173] << 8) | buffer[172]);
+		defaultDisabledScales = deluge::music::built_in_scales().set_from_bits((buffer[173] << 8) | buffer[172]);
 	}
 
 	if (buffer[174] != 0 && buffer[174] != 1) {
@@ -1130,7 +1135,8 @@ void writeSettings() {
 	buffer[57] = defaultRanges[DEFAULT_RANGE_KEY].lower;
 	buffer[58] = defaultRanges[DEFAULT_RANGE_KEY].upper;
 
-	buffer[59] = OFFICIAL_FIRMWARE_NONE_SCALE_INDEX; // tombstone value for official firmware Default Scale slot
+	buffer[59] =
+	    deluge::music::kOfficialFirmwareNoScaleCode; // tombstone value for official firmware Default Scale slot
 	buffer[148] = defaultScale;
 	buffer[60] = shortcutsVersion;
 
@@ -1200,7 +1206,7 @@ void writeSettings() {
 
 	buffer[171] = defaultSwingInterval;
 
-	unsigned long disabledBits = defaultDisabledPresetScales.to_ulong();
+	const uint64_t disabledBits = deluge::music::built_in_scales().bits_of(defaultDisabledScales);
 	buffer[172] = 0xff & disabledBits;
 	buffer[173] = 0xff & (disabledBits >> 8);
 

@@ -106,7 +106,8 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
-	auto a = decode_song(*parsed, deluge::project::test::test_plugins());
+	auto a = decode_song(*parsed, isJson ? SongSource::NextJson : SongSource::MainXml,
+	                     deluge::project::test::test_plugins());
 	if (!a) {
 		return std::unexpected("has no song");
 	}
@@ -124,7 +125,7 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 	if (!reparsed) {
 		return std::unexpected("its JSON does not parse");
 	}
-	auto b = decode_song(*reparsed, deluge::project::test::test_plugins());
+	auto b = decode_song(*reparsed, SongSource::NextJson, deluge::project::test::test_plugins());
 	if (!b) {
 		return std::unexpected("its JSON has no song");
 	}
@@ -147,8 +148,10 @@ std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson,
 	if (!parsedA || !parsedB) {
 		return std::unexpected(!parsedA ? "the first does not parse" : "the second does not parse");
 	}
-	auto songA = decode_song(*parsedA, deluge::project::test::test_plugins());
-	auto songB = decode_song(*parsedB, deluge::project::test::test_plugins());
+	auto songA = decode_song(*parsedA, aIsJson ? SongSource::NextJson : SongSource::MainXml,
+	                         deluge::project::test::test_plugins());
+	auto songB = decode_song(*parsedB, bIsJson ? SongSource::NextJson : SongSource::MainXml,
+	                         deluge::project::test::test_plugins());
 	if (!songA || !songB) {
 		return std::unexpected(!songA ? "the first has no song" : "the second has no song");
 	}

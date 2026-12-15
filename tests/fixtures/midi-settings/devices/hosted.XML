@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<midiDevices
+	firmwareVersion="c2.0.0"
+	earliestCompatibleFirmware="4.0.0">
+	<upstreamUSBDevice2 port="upstreamUSB2"
+		sendClock="1"
+		receiveClock="0"
+		is_relative="0"
+		midi_thru="0">
+		<input>
+			<mpeLowerZone
+				numMemberChannels="7" />
+			<mpeUpperZone
+				numMemberChannels="7" />
+		</input>
+		<output>
+			<mpeLowerZone
+				numMemberChannels="7" />
+			<mpeUpperZone
+				numMemberChannels="7" />
+		</output>
+	</upstreamUSBDevice2>
+	<hostedUSBDevice
+		name="LPK25"
+		vendorId="0x09E8"
+		productId="0x0076"
+		sendClock="1"
+		receiveClock="1"
+		is_relative="1"
+		midi_thru="1">
+	</hostedUSBDevice>
+	<hostedUSBDevice
+		name="SQ-1"
+		vendorId="0x1C75"
+		productId="0x0288"
+		hostPort="1"
+		sendClock="0"
+		receiveClock="1"
+		is_relative="0"
+		midi_thru="0">
+	</hostedUSBDevice>
+	<hostedUSBDevice
+		name="SQ-1"
+		vendorId="0x1C75"
+		productId="0x0288"
+		hostPort="2"
+		sendClock="1"
+		receiveClock="0"
+		is_relative="0"
+		midi_thru="0">
+		<input>
+			<mpeUpperZone
+				numMemberChannels="7" />
+		</input>
+	</hostedUSBDevice>
+</midiDevices>

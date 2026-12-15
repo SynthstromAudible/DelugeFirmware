@@ -18,6 +18,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "support/midi_live_group.h"
 
 #include <algorithm>
 #include <array>
@@ -409,7 +410,7 @@ std::string knobIndexIncoherence(::Song& song) {
 	const auto played = [&](const deluge::midi::MappingIndex& index, const Mapping& entry, bool* holdsIt) {
 		const auto& knob = std::get<deluge::project::OwnerParamTarget>(entry.target);
 		std::string hits;
-		index.forEachKnob(knob.owner, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+		index.forEachKnob(knob.owner, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                  entry.source.channel_or_zone, entry.source.note_or_cc,
 		                  [&](const deluge::midi::IndexedEntry& hit) {
 			                  const auto* target = std::get_if<deluge::project::OwnerParamTarget>(&hit.target);

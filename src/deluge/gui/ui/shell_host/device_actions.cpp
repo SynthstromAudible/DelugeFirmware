@@ -1,8 +1,7 @@
 #include "deluge.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "model/action/action_logger.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h"
@@ -22,14 +21,16 @@ public:
 	// reset_settings.cpp`). The ones whose settings main reads live re-apply them, so the open guest and menu see them.
 	void reset_settings() override {
 		FlashStorage::factoryReset();
+		// The flash settings held the learned commands: they go from every map.
+		deluge::midi::settings::unlearn_all_commands();
 		gui::ui::reapplyLiveSettingsAfterReset();
 	}
 	void reset_community_features() override {
 		runtimeFeatureSettings.factoryReset();
 		gui::ui::reapplyLiveSettingsAfterReset();
 	}
-	void reset_midi_follow() override { midiFollow.factoryReset(); }
-	void reset_midi_devices() override { MIDIDeviceManager::factoryReset(); }
+	void reset_midi_follow() override { deluge::midi::settings::reset_follow(); }
+	void reset_midi_devices() override { deluge::midi::settings::reset_devices(); }
 	void factory_reset() override {
 		Deluge::factoryReset();
 		gui::ui::reapplyLiveSettingsAfterReset();

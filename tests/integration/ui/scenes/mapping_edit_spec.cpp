@@ -26,6 +26,7 @@
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/indexed_knobs.h"
+#include "support/midi_live_group.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/param_target_printer.h"
@@ -236,7 +237,7 @@ describe mapping_edit("LearnMapping", $ {
 		   deluge::midi::Device* entry = deluge::bridge::find_cable(*command.device);
 		   expect(entry).not_().to_be_null();
 		   expect(f.clip->muteMIDICommand.cable).to_equal(entry);
-		   expect(entry->connection().slots).to_equal(0);
+		   expect(entry->attachment().slots).to_equal(0);
 	   });
 
 	it("learns a sound kit row's knob as the row's, a sound's param, and not the kit's", _ {
@@ -299,7 +300,7 @@ describe mapping_edit("LearnMapping", $ {
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {
 			int32_t hits = 0;
-			deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
+			deluge::midi::mappingIndex().forEachCommand(deluge::test::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
 			                                            deluge::control::Control{.kind = deluge::control::ControlKind::Note,
 			                                                                     .channel = 2,
 			                                                                     .zone = std::nullopt,

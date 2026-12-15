@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<midiDevices firmwareVersion="4.1.0" earliestCompatibleFirmware="4.0.0">
+	<dinPorts port="din" sendClock="1" receiveClock="0" is_relative="0" midi_thru="1"/>
+</midiDevices>

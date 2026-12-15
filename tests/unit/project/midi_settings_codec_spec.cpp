@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace deluge::project;
 using deluge::serialization::parseJson;
@@ -66,12 +67,12 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	it("writes each settings document with its kind in the deluge header", _ {
 		const Value follow = encode_midi_follow(MidiFollowSettings{}, "2.0.0-test");
 		expect(json_of(follow.find("deluge")))
-		    .to_equal(json(R"({"kind": "midiFollow", "schema": 10, "firmware": "2.0.0-test"})"));
+		    .to_equal(json(R"({"kind": "midiFollow", "schema": 11, "firmware": "2.0.0-test"})"));
 		expect(json_of(follow.find("midiFollow"))).not_().to_equal(std::string{"(absent)"});
 		expect(json_of(encode_midi_device(MidiDeviceSettings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiDevice", "schema": 10, "firmware": "x"})"));
+		    .to_equal(json(R"({"kind": "midiDevice", "schema": 11, "firmware": "x"})"));
 		expect(json_of(encode_midi_mappings(MidiMappings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiMappings", "schema": 10, "firmware": "x"})"));
+		    .to_equal(json(R"({"kind": "midiMappings", "schema": 11, "firmware": "x"})"));
 	});
 
 	it("refuses a document of another kind, and one with no header", _ {
@@ -84,6 +85,18 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 		    .to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
 	});
 
+	it("drops a stack entry that is no file name", _ {
+		MidiFollowSettings follow;
+		follow.mappings = {"Mine", "../Settings", "a/b", "c\\d", "e:f", "", ".", "Bad?", "Learned DIN"};
+		const auto f = decode_midi_follow(through_text(encode_midi_follow(follow, "x")));
+		expect(f.has_value() ? f->value.mappings : std::vector<std::string>{})
+		    .to_equal(std::vector<std::string>{"Mine", "Learned DIN"});
+		MidiDeviceSettings device{.device = MidiDin{}};
+		device.mappings = {"Ok", "x/../y"};
+		const auto d = decode_midi_device(through_text(encode_midi_device(device, "x")));
+		expect(d.has_value() ? d->value.mappings : std::vector<std::string>{}).to_equal(std::vector<std::string>{"Ok"});
+	});
+
 	it("notes a document of another schema revision, and reads it", _ {
 		const auto back = decode_midi_mappings(*parseJson(
 		    R"({"deluge": {"kind": "midiMappings", "schema": 3, "firmware": "x"}, "midiMappings": {"bindings": []}})"));
@@ -93,7 +106,7 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 
 	it("keeps keys a newer firmware wrote, through a round trip", _ {
 		const auto back = decode_midi_device(*parseJson(R"({
-		    "deluge": {"kind": "midiDevice", "schema": 10, "firmware": "x"},
+		    "deluge": {"kind": "midiDevice", "schema": 11, "firmware": "x"},
 		    "midiDevice": {"device": {"kind": "din"}, "ciProfile": {"x": 1}}})"));
 		expect(back).to_have_value();
 		const Value again = encode_midi_device(back.has_value() ? back->value : MidiDeviceSettings{}, "x");

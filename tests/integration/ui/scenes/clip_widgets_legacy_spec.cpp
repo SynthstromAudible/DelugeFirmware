@@ -10,6 +10,7 @@
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
+#include "support/scale_presets.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -97,7 +98,7 @@ LegacyRow legacy_row(std::string_view path, std::string_view question) {
 }
 
 /// @brief The pitches drawn on the in-scale row at @p y of the current clip, as the port's row facts give them.
-std::optional<deluge::music::PitchRange> hidden_on(InstrumentClip* clip, int32_t y) {
+std::optional<deluge::music::western::PitchRange> hidden_on(InstrumentClip* clip, int32_t y) {
 	const auto rows = deluge::gui::shell_host::host_ports().clip_rows->rows_on_screen(
 	    deluge::project::ClipAddress{.clip_id = clip->id()}, clip->yScroll);
 	return rows[y] ? rows[y]->hidden : std::nullopt;
@@ -156,7 +157,7 @@ Comparison compare_row(std::string_view example, InstrumentClip* clip, int32_t y
 
 /// @brief The scale-mode rows' pad rows: the first on the key's root and the first not.
 std::pair<int32_t, int32_t> root_and_other_rows(InstrumentClip* clip) {
-	const int32_t root = currentSong->project.scale.key.rootNote;
+	const int32_t root = currentSong->project.scale.key.root;
 	int32_t on_root = -1;
 	int32_t off_root = -1;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
@@ -194,12 +195,10 @@ describe clip_widgets_legacy("ui::widgets::grid::accidental_row and row_blink ag
 		cn::prepare_scale_synth();
 		auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		// The minor pentatonic hides two pitches between its first and second degrees.
-		expect(currentSong->setScale(deluge::music::Scale::PENTATONIC_MINOR_SCALE))
-		    .not_()
-		    .to_equal(deluge::music::Scale::NO_SCALE);
+		expect(currentSong->setScale(deluge::test::preset("pentatonicMinor")).has_value()).to_equal(true);
 		const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		int32_t y = -1;
-		std::optional<deluge::music::PitchRange> hidden;
+		std::optional<deluge::music::western::PitchRange> hidden;
 		for (int32_t row_y = 0; row_y < kDisplayHeight && y < 0; row_y++) {
 			hidden = hidden_on(clip, row_y);
 			if (hidden && hidden->last > hidden->first) {

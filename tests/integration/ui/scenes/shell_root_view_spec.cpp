@@ -1573,7 +1573,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
 		(void)deluge::base::notify::dirty().drain();
-		currentSong->project.scale.key.rootNote = (currentSong->project.scale.key.rootNote + 1) % 12;
+		currentSong->project.scale.key.root = (currentSong->project.scale.key.root + 1) % 12;
 		expect(sessionShowRootNoteAndScale()).to_be_true();
 		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_true();
 		expect(sessionShowRootNoteAndScale()).to_be_true();

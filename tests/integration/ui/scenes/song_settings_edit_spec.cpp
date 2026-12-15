@@ -29,6 +29,7 @@
 #include "project/setting_group.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -165,9 +166,9 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting disable{kSong, "scales/disabled/3", Value::makeNumber(1)};
 		expect(static_cast<int>(deluge::edits::apply(ctx, disable))).to_equal(static_cast<int>(Error::NONE));
-		expect(f.song->project.scale.disabled_preset_scales.test(3)).to_be_true();
+		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
 		deluge::edits::songSettingFor("scales/disabled/3", Value::makeNumber(0));
-		expect(f.song->project.scale.disabled_preset_scales.test(3)).to_be_false();
+		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_false();
 	});
 	it("writes every instrument-device path into the record and onto the MIDI instrument", _ {
 		spec::SongFixture f = spec::make_midi_song();

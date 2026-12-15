@@ -2,7 +2,9 @@
 #include "port_contracts.h"
 #include "project/lane_write_scope.h"
 #include "support/cv_gate_out_tap.h"
+#include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/settings.h"
@@ -38,7 +40,7 @@
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -359,11 +361,16 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			expect(bind::contract::connected_devices_have_references(*p.midi)).to_be_true();
 			expect(bind::contract::write_to_no_device_is_refused(*p.midi)).to_be_true();
 			if (p.learn != nullptr && !p.midi->connected().empty()) {
+				// A learn keeps its device only with inputs told apart (the parent spec's Learning rule).
+				const deluge::test::midi_settings::Held held;
+				const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+				MIDIDeviceManager::differentiatingInputsByDevice = true;
 				expect(bind::contract::learns_read_back(*p.learn, *p.midi, p.midi->connected().front())).to_be_true();
 				expect(bind::contract::unknown_device_learn_is_refused(*p.learn, *p.midi)).to_be_true();
 				expect(bind::contract::follow_device_without_channel_reads_back(*p.learn, *p.midi,
 				                                                                p.midi->connected().front()))
 				    .to_be_true();
+				MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 			}
 		}
 		if (p.writes != nullptr) {
@@ -539,11 +546,12 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		    .to_equal(static_cast<int32_t>(deluge::project::ShortcutsVersion::V3));
 		FlashStorage::shortcutsVersion = version;
 		const std::string scale_path = std::string{device_path::kDisabledScalePrefix} + "3";
-		const bool disabled = FlashStorage::defaultDisabledPresetScales[3];
+		const deluge::music::ScaleSet saved = FlashStorage::defaultDisabledScales;
+		const bool disabled = saved.contains(deluge::test::preset_at(3));
 		expect(static_cast<int>(p.device->write(scale_path, disabled ? 0 : 1)))
 		    .to_equal(static_cast<int>(bind::DeviceWrite::STORED));
-		expect(static_cast<bool>(FlashStorage::defaultDisabledPresetScales[3])).to_equal(!disabled);
-		FlashStorage::defaultDisabledPresetScales[3] = disabled;
+		expect(FlashStorage::defaultDisabledScales.contains(deluge::test::preset_at(3))).to_equal(!disabled);
+		FlashStorage::defaultDisabledScales = saved;
 	});
 
 	it("does what each defaults write implies, as the defaults page's own items do", _ {
@@ -630,12 +638,12 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		// The scale is the flash setting's code: the menu's choices skip the user scale.
 		(void)p.device->write(device_path::kScale, 16);
 		expect(static_cast<int>(FlashStorage::defaultScale))
-		    .to_equal(static_cast<int>(deluge::music::scaleToFlashStorageCode(deluge::music::RANDOM_SCALE)));
+		    .to_equal(static_cast<int>(deluge::music::flash_code_of(deluge::music::RandomScale{})));
 		(void)p.device->write(device_path::kScale, 15);
 		expect(static_cast<int>(FlashStorage::defaultScale))
-		    .to_equal(static_cast<int>(deluge::music::scaleToFlashStorageCode(deluge::music::HIRAJOSHI_SCALE)));
+		    .to_equal(static_cast<int>(deluge::music::flash_code_of(deluge::test::preset("hirajoshi"))));
 		// A user scale's code reads as the slot before it, as main's item shows it.
-		FlashStorage::defaultScale = deluge::music::scaleToFlashStorageCode(deluge::music::USER_SCALE);
+		FlashStorage::defaultScale = deluge::music::flash_code_of(deluge::music::UserScale{});
 		expect(p.device->read(device_path::kScale).value_or(-1)).to_equal(15);
 
 		FlashStorage::defaultVelocity = velocity;

@@ -72,6 +72,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/midi_settings_held.h"
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
@@ -453,10 +454,7 @@ void stepLoading() {
 
 /// NEXT_SONG walks the current song's folder, which now holds the two songs it moves between.
 void stepListing() {
-	auto& command = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)];
-	command.cable = nullptr;
-	command.channelOrZone = 0;
-	command.noteOrCC = kNextSongNote;
+	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 
 	// inert_while_empty: NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock(0, false);

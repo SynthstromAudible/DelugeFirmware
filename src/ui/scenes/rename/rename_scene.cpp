@@ -192,8 +192,8 @@ constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
 
 // ---------------------------------------------------------------------------------------------
 // Small local helpers. `util/` is outside this layer's include allowance
-// (`scripts/layers.toml`'s `scenes-includes-outside`), so the two things `qwerty_ui.cpp` borrows
-// from it are spelled out here rather than included.
+// (`scripts/layers.toml`'s `scenes-includes-outside`), so the two things `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`
+// borrows from it are spelled out here rather than included.
 
 /// @brief `charCaseEqual` (`util/functions.cpp`): equal ignoring ASCII letter case.
 bool char_case_equal(char a, char b) {
@@ -227,16 +227,16 @@ bool RenameScene::on_enter(const SceneId& id) {
 	target_ = static_cast<TargetId>(id.arg);
 	const Target& t = target(target_);
 
-	// `RenameUI::opened` (`rename_ui.cpp`): refuse outright when the target says it cannot
-	// be renamed, then seed the editor with the current name.
+	// `RenameUI::opened` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`): refuse outright when the target says
+	// it cannot be renamed, then seed the editor with the current name.
 	if (!t.can(ctx_)) {
 		return false;
 	}
 
-	// `QwertyUI::opened` (`qwerty_ui.cpp`) zeroes the edit position, and `RenameUI`'s
-	// constructor zeroes the scroll (`rename_ui.cpp`); the cursor therefore starts at 0 with the
-	// *whole* existing name to its right, which is what makes typing a character that matches the
-	// one under the cursor simply step over it (see `type_char`).
+	// `QwertyUI::opened` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) zeroes the edit position, and `RenameUI`'s
+	// constructor zeroes the scroll (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`); the cursor therefore starts
+	// at 0 with the *whole* existing name to its right, which is what makes typing a character that matches the one
+	// under the cursor simply step over it (see `type_char`).
 	const std::string current = t.read(ctx_);
 	text_ = current;
 	edit_ = deluge::ui::widgets::oled::TextEditState{};
@@ -248,7 +248,8 @@ bool RenameScene::on_enter(const SceneId& id) {
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 	// Unarm the blink: the first render arms it against that tick's clock, so the cursor is lit on
 	// the frame the editor opens -- `setupBlink(..., shouldBlinkImmediately = true)`
-	// (`QwertyUI::drawTextForOLEDEditing` in `qwerty_ui.cpp`, and `hid/display/oled.cpp`).
+	// (`QwertyUI::drawTextForOLEDEditing` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`, and
+	// `hid/display/oled.cpp`).
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;
@@ -311,7 +312,7 @@ void RenameScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledF
 }
 
 void RenameScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
-	// `QwertyUI::drawKeys` (`qwerty_ui.cpp`), already ported. The sidebar is deliberately
+	// `QwertyUI::drawKeys` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), already ported. The sidebar is deliberately
 	// untouched -- legacy clears the *main* pads only.
 	resp_ = deluge::ui::views::grid::keyboard(f, present_keys(), kb_);
 	grid_pass_ = true;
@@ -353,15 +354,15 @@ Result RenameScene::after_render() {
 		const char c = static_cast<char>(resp.index);
 
 		if (c == deluge::ui::widgets::grid::kTextKeyboardEnter) {
-			// `QwertyUI::padAction`'s enter arm (`qwerty_ui.cpp`) -> `enterKeyPress()`.
+			// `QwertyUI::padAction`'s enter arm (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`) -> `enterKeyPress()`.
 			return enter_key_press();
 		}
 
 		if (c == deluge::ui::widgets::grid::kTextKeyboardBackspace) {
-			// `QwertyUI::padAction` (`qwerty_ui.cpp`): delete one character now, then arm the hold at
-			// `deluge::ui::widgets::grid::kBackspaceRepeatDelayMs` -- legacy's `processBackspace()` followed by
-			// `setTimer(UI_SPECIFIC, 500)`, with `repeat_armed_` standing in for
-			// `currentUIMode = UI_MODE_HOLDING_BACKSPACE`.
+			// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): delete one character now, then arm
+			// the hold at `deluge::ui::widgets::grid::kBackspaceRepeatDelayMs` -- legacy's `processBackspace()`
+			// followed by `setTimer(UI_SPECIFIC, 500)`, with `repeat_armed_` standing in for `currentUIMode =
+			// UI_MODE_HOLDING_BACKSPACE`.
 			backspace();
 			repeat_armed_ = true;
 			repeat_at_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatDelayMs;
@@ -412,8 +413,8 @@ Result RenameScene::handle(const UiEvent& event, const UiContext& ctx) {
 	switch (event.kind) {
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
-		// `RenameUI::buttonAction` (`rename_ui.cpp`). BACK exits without writing; the
-		// select-encoder press commits. Both arms are `on`-only and both are gated on
+		// `RenameUI::buttonAction` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`). BACK exits without writing;
+		// the select-encoder press commits. Both arms are `on`-only and both are gated on
 		// `!currentUIMode`, which this scene has no equivalent of -- the modes legacy tests for
 		// (`UI_MODE_HOLDING_BACKSPACE`, the prediction modes) are all QwertyUI's own and none of
 		// them survive the port.
@@ -505,15 +506,16 @@ Result RenameScene::handle(const UiEvent& event, const UiContext& ctx) {
 void RenameScene::type_char(char c) {
 	const int32_t pos = edit_.cursor;
 
-	// "First character must be alphanumerical" (`QwertyUI::padAction` in `qwerty_ui.cpp`).
+	// "First character must be alphanumerical" (`QwertyUI::padAction` in
+	// `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 	if (pos == 0 && !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
 		return;
 	}
 
 	// "If this char was already predicted, that's easy and we can just move forward"
-	// (`QwertyUI::padAction` in `qwerty_ui.cpp`). On a rename there is no prediction, but the editor opens with the
-	// existing name to the right of the cursor, so this is what lets a user retype the prefix of a
-	// name they are only partly changing and keep the tail.
+	// (`QwertyUI::padAction` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`). On a rename there is no prediction, but
+	// the editor opens with the existing name to the right of the cursor, so this is what lets a user retype the prefix
+	// of a name they are only partly changing and keep the tail.
 	if (pos < static_cast<int32_t>(text_.size()) && char_case_equal(text_[pos], c)) {
 		edit_.cursor = static_cast<int16_t>(pos + 1);
 		return;
@@ -521,13 +523,13 @@ void RenameScene::type_char(char c) {
 
 	char nc = c;
 	// "If char is a letter... If following another letter, make it lowercase"
-	// (`QwertyUI::padAction` in `qwerty_ui.cpp`).
+	// (`QwertyUI::padAction` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`).
 	if (nc >= 'A' && nc <= 'Z' && pos > 0 && is_ascii_letter(text_[pos - 1])) {
 		nc = static_cast<char>(nc + 32);
 	}
 
-	// `enteredText.resize(enteredTextEditPos); enteredText.append(...)` (`QwertyUI::padAction` in `qwerty_ui.cpp`):
-	// typing mid-string truncates the tail rather than inserting.
+	// `enteredText.resize(enteredTextEditPos); enteredText.append(...)` (`QwertyUI::padAction` in
+	// `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): typing mid-string truncates the tail rather than inserting.
 	text_.resize(static_cast<size_t>(pos));
 	text_ += nc;
 	edit_.cursor = static_cast<int16_t>(text_.size());
@@ -546,7 +548,7 @@ void RenameScene::backspace() {
 }
 
 Result RenameScene::enter_key_press() {
-	// `RenameUI::enterKeyPress` (`rename_ui.cpp`).
+	// `RenameUI::enterKeyPress` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`).
 	const Target& t = target(target_);
 	Result r;
 	r.handled = true;

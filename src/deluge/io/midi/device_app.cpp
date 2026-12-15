@@ -101,8 +101,7 @@ void writeReferenceAttributes(const Device& device, Serializer& writer, bool any
 		break;
 	case DeviceKind::UsbDownstream:
 		// The device's name, not its port's: a reference names the device, then (hostPort) its port
-		writer.writeAttribute("name",
-		                      device.endpoint() != nullptr ? device.endpoint()->name().c_str() : device.name().c_str());
+		writer.writeAttribute("name", device.endpoint().name().c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id(), 4);
 		writer.writeAttributeHex("productId", device.product_id(), 4);
 		// A port of a several-port device is named, from 1; a reference meaning any port names none
@@ -119,163 +118,10 @@ void writeReferenceToFile(const Device& device, Serializer& writer, char const* 
 	writer.closeTag();
 }
 
-namespace {
-/// The settings only `MIDIDevices.XML` keeps.
-void writeDefinitionAttributes(const Device& device, Serializer& writer) {
-	const deluge::midi::DeviceSettings& settings = device.settings();
-	if (settings.velocity_to_level != 0) {
-		writer.writeAttribute("defaultVolumeVelocitySensitivity", settings.velocity_to_level);
-	}
-	writer.writeAttribute("sendClock", settings.send_clock);
-	writer.writeAttribute("receiveClock", settings.receive_clock);
-	writer.writeAttribute("is_relative", settings.relative);
-	writer.writeAttribute("midi_thru", static_cast<int32_t>(settings.thru));
-}
-} // namespace
-
-void writeDeviceToFile(const Device& device, Serializer& writer, char const* tagName) {
-	writer.writeOpeningTagBeginning(tagName);
-	writeReferenceAttributes(device, writer);
-	writeDefinitionAttributes(device, writer);
-	writer.writeOpeningTagEnd();
-	writePorts(device, writer);
-	writer.writeClosingTag(tagName);
+uint8_t zoneBendRange(const deluge::midi::ExpressionConfig& config, deluge::midi::Zone zone, int32_t whichBendRange) {
+	return config.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
 }
 
-bool readDeviceTag(Device& device, char const* tagName, Deserializer& reader) {
-	deluge::midi::DeviceSettings& settings = device.settings();
-	if (!strcmp(tagName, "input")) {
-		readPort(device, reader, Direction::In);
-	}
-	else if (!strcmp(tagName, "output")) {
-		readPort(device, reader, Direction::Out);
-	}
-	else if (!strcmp(tagName, "defaultVolumeVelocitySensitivity")) {
-		settings.velocity_to_level = reader.readTagOrAttributeValueInt();
-	}
-	else if (!strcmp(tagName, "sendClock")) {
-		settings.send_clock = reader.readTagOrAttributeValueInt();
-	}
-	else if (!strcmp(tagName, "receiveClock")) {
-		settings.receive_clock = reader.readTagOrAttributeValueInt();
-	}
-	else if (!strcmp(tagName, "is_relative")) {
-		settings.relative = reader.readTagOrAttributeValueInt();
-	}
-	else if (!strcmp(tagName, "midi_thru")) {
-		settings.thru = reader.readTagOrAttributeValueInt() != 0;
-	}
-	else {
-		return false;
-	}
-	return true;
-}
-
-void readDeviceFromFile(Device& device, Deserializer& reader) {
-	char const* tagName;
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		(void)readDeviceTag(device, tagName, reader);
-		reader.exitTag();
-	}
-}
-
-bool deviceWorthWriting(const Device& device) {
-	const deluge::midi::DeviceSettings& settings = device.settings();
-	return portWorthWriting(device, Direction::In) || portWorthWriting(device, Direction::Out)
-	       || settings.velocity_to_level != 0 || !settings.send_clock || !settings.receive_clock || settings.relative
-	       || settings.thru;
-}
-
-void writePorts(const Device& device, Serializer& writer) {
-	writePort(device, writer, Direction::In, "input");
-	writePort(device, writer, Direction::Out, "output");
-}
-
-void writePort(const Device& device, Serializer& writer, Direction direction, char const* tagName) {
-	const deluge::midi::MpeZones& zones = device.group().zones(direction);
-	const uint8_t lowerLastMember = zones.lower_last_member();
-	const int32_t numUpperMemberChannels = 15 - zones.upper_last_member();
-
-	if (numUpperMemberChannels || lowerLastMember) {
-		writer.writeOpeningTag(tagName);
-		if (lowerLastMember) {
-			writer.writeOpeningTagBeginning("mpeLowerZone");
-			writer.writeAttribute("numMemberChannels", lowerLastMember);
-			writer.closeTag();
-		}
-		if (numUpperMemberChannels) {
-			writer.writeOpeningTagBeginning("mpeUpperZone");
-			writer.writeAttribute("numMemberChannels", numUpperMemberChannels);
-			writer.closeTag();
-		}
-		writer.writeClosingTag(tagName);
-	}
-}
-
-void readPort(Device& device, Deserializer& reader, Direction direction) {
-	deluge::midi::ExpressionInput& expression = device.group().expression(direction);
-	const auto lowerZoneLastMemberChannel = [&] { return expression.zones().lower_last_member(); };
-	const auto upperZoneLastMemberChannel = [&] { return expression.zones().upper_last_member(); };
-	const bool announce = direction == Direction::Out;
-	char const* tagName;
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		if (!strcmp(tagName, "mpeLowerZone")) {
-			char const* tagName;
-			while (*(tagName = reader.readNextTagOrAttributeName())) {
-				if (!strcmp(tagName, "numMemberChannels")) {
-					// If value was already set, then leave it - the user or an MCM might have changed it since the file
-					// was last read.
-					if (!lowerZoneLastMemberChannel()) {
-						int32_t newMPELowerZoneLastMemberChannel = reader.readTagOrAttributeValueInt();
-						if (newMPELowerZoneLastMemberChannel >= 0 && newMPELowerZoneLastMemberChannel < 16) {
-							// Yields: moves itself out of the other zone's way, in case the user or an MCM has set
-							// the other and that's the important one they want now.
-							(void)expression.set_zone_yielding(deluge::midi::Zone::Lower,
-							                                   static_cast<uint8_t>(newMPELowerZoneLastMemberChannel));
-							if (announce) {
-								midiEngine.send_rpn(device, 0, 6, lowerZoneLastMemberChannel());
-							}
-						}
-					}
-				}
-				reader.exitTag();
-			}
-		}
-		else if (!strcmp(tagName, "mpeUpperZone")) {
-			char const* tagName;
-			while (*(tagName = reader.readNextTagOrAttributeName())) {
-				if (!strcmp(tagName, "numMemberChannels")) {
-					// If value was already set, then leave it - the user or an MCM might have changed it since the file
-					// was last read.
-					if (upperZoneLastMemberChannel() == 15) {
-						int32_t numUpperMemberChannels = reader.readTagOrAttributeValueInt();
-						if (numUpperMemberChannels >= 0 && numUpperMemberChannels < 16) {
-							// Yields: moves itself out of the other zone's way, in case the user or an MCM has set
-							// the other and that's the important one they want now.
-							(void)expression.set_zone_yielding(deluge::midi::Zone::Upper,
-							                                   static_cast<uint8_t>(numUpperMemberChannels));
-							if (announce) {
-								midiEngine.send_rpn(device, 15, 6, 15 - upperZoneLastMemberChannel());
-							}
-						}
-					}
-				}
-				reader.exitTag();
-			}
-		}
-		reader.exitTag();
-	}
-}
-
-bool portWorthWriting(const Device& device, Direction direction) {
-	const deluge::midi::MpeZones& zones = device.group().zones(direction);
-	return zones.lower_last_member() || zones.upper_last_member() != 15;
-}
-
-uint8_t zoneBendRange(const deluge::midi::GroupProtocol& group, deluge::midi::Zone zone, int32_t whichBendRange) {
-	return group.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
-}
-
-uint8_t channelBendRange(const deluge::midi::GroupProtocol& group, int32_t channel) {
-	return group.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
+uint8_t channelBendRange(const deluge::midi::ExpressionConfig& config, int32_t channel) {
+	return config.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
 }

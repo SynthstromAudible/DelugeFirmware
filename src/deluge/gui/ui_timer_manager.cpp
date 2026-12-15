@@ -17,7 +17,6 @@
 
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
@@ -119,8 +118,7 @@ void UITimerManager::routine() {
 					break;
 
 				case TimerName::SHORTCUT_BLINK:
-					padShortcutBlink.blink();
-					break;
+					break; // nothing sets it; `View::focusRegained` unsets it, which runs this routine
 
 				case TimerName::SELECTED_CLIP_PULSE:
 					break; // the session's selected clip pulses from its scene's own timer

@@ -28,17 +28,17 @@
 /// | cable_decode         | the Deluge instrument's cable decoder against the app's reader, per element  |
 /// | clip_clone_roundtrip | InstrumentClip::clone() on a loaded song, checked deep-independent         |
 /// | convert_layered      | a song saved with param layers (#5425) loaded and saved as the firmware's JSON |
-/// | edit_cost            | a settings Edit's host cost on a new synth, timed                          |
-/// | source_memory        | a sample synth's heap across an oscillator switch away and back           |
-/// | heap_footprint       | a loaded song's param managers, unpatched and arp sets, and heaps' use    |
-/// | edit_substrate       | the Edit dispatcher and the SetParamValue edit, self-checking              |
-/// | scale_change         | scale changes on a scale-mode clip: accidentals, moves and undo, self-checking |
-/// | voice_pins           | which voice each cull, steal and admit takes, against its record           |
-/// | edit_undo_redo       | reified Edits applied, undone and redone over a loaded song, self-checking |
-/// | engine_settings      | a sound's settings through its slot: binding, every setting Edit, both equations |
-/// | host_effect_settings | a host owner's effects through its chain: every effect setting Edit, coherence |
-/// | instrument_codec_decode | the Deluge instrument's decode against the state the app's reader leaves     |
-/// | instrument_codec_encode | the Deluge instrument's encode against the elements the app writes          |
+/// | midi_settings_reference | the converter's reference from the firmware; what the app does with a card's MIDI
+/// settings | | edit_cost            | a settings Edit's host cost on a new synth, timed                          | |
+/// source_memory        | a sample synth's heap across an oscillator switch away and back           | | heap_footprint
+/// | a loaded song's param managers, unpatched and arp sets, and heaps' use    | | edit_substrate       | the Edit
+/// dispatcher and the SetParamValue edit, self-checking              | | scale_change         | scale changes on a
+/// scale-mode clip: accidentals, moves and undo, self-checking | | voice_pins           | which voice each cull, steal
+/// and admit takes, against its record           | | edit_undo_redo       | reified Edits applied, undone and redone
+/// over a loaded song, self-checking | | engine_settings      | a sound's settings through its slot: binding, every
+/// setting Edit, both equations | | host_effect_settings | a host owner's effects through its chain: every effect
+/// setting Edit, coherence | | instrument_codec_decode | the Deluge instrument's decode against the state the app's
+/// reader leaves     | | instrument_codec_encode | the Deluge instrument's encode against the elements the app writes |
 /// | instrument_state_roundtrip | a sound's written element decodes and encodes back to itself            |
 /// | json_roundtrip       | XML -> JSON -> JSON fixed point                                            |
 /// | mapping_dispatch     | the mapping index against the dispatch's scans of learned bindings, seeded |
@@ -60,6 +60,7 @@ DELUGE_SCENARIO_DECLARE(audio_clip_edit_diff);
 DELUGE_SCENARIO_DECLARE(cable_decode);
 DELUGE_SCENARIO_DECLARE(clip_clone_roundtrip);
 DELUGE_SCENARIO_DECLARE(convert_layered);
+DELUGE_SCENARIO_DECLARE(midi_settings_reference);
 DELUGE_SCENARIO_DECLARE(document_version);
 DELUGE_SCENARIO_DECLARE(edit_cost);
 DELUGE_SCENARIO_DECLARE(source_memory);

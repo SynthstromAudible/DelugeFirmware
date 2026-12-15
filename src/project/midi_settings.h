@@ -35,7 +35,7 @@
 
 namespace deluge::project {
 
-/// @brief How many member channels each MPE zone has, as MIDIDevices.XML saves them (no bend ranges).
+/// @brief How many member channels each MPE zone has, as a device file saves them (no bend ranges).
 struct MidiZoneCounts {
 	uint8_t lower_members{0};             ///< 0 to 15
 	uint8_t upper_members{0};             ///< 0 to 15

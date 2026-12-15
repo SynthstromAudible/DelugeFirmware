@@ -802,6 +802,11 @@ class JLinkRunner:
             raise RigFlashError(
                 f"no J-Link script at {self.jlinkscript}: set DELUGE_JLINKSCRIPT or pass --jlinkscript"
             )
+        try:
+            deluge_jlink.require_free_gdb_port(deluge_jlink.GDB_PORT)
+            deluge_jlink.require_free_rtt_port(deluge_jlink.default_rtt_port())
+        except deluge_jlink.TargetError as busy:
+            raise RigFlashError(str(busy)) from busy
         log: list[str] = []
         srv = subprocess.Popen(
             [
@@ -817,7 +822,7 @@ class JLinkRunner:
                     "-port",
                     str(deluge_jlink.GDB_PORT),
                     "-rtttelnetport",
-                    str(deluge_jlink.RTT_PORT),
+                    str(deluge_jlink.default_rtt_port()),
                 ),
                 *("-jlinkscriptfile", self.jlinkscript, "-select", self.select),
             ],
@@ -892,7 +897,7 @@ class JLinkRunner:
         while not stop.is_set():
             try:
                 sock = socket.create_connection(
-                    ("127.0.0.1", deluge_jlink.RTT_PORT), timeout=1.0
+                    ("127.0.0.1", deluge_jlink.default_rtt_port()), timeout=1.0
                 )
             except OSError:
                 stop.wait(0.5)

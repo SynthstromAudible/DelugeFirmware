@@ -232,5 +232,15 @@ class RunTest(TempTest):
         self.assertGreater(xp.TIMEOUT_GRACE_S, 0)
 
 
+class TreeDefinesTest(unittest.TestCase):
+    def test_a_base_whose_test_builds_names_tree_defines_configures_with_them(self):
+        module = mock.Mock(TEST_TREE_DEFINES=["-DDELUGE_VERSION_FROM_GIT=OFF"])
+        self.assertEqual(xp.tree_defines(module), ["-DDELUGE_VERSION_FROM_GIT=OFF"])
+
+    def test_a_base_whose_test_builds_has_none_configures_with_none(self):
+        module = mock.Mock(spec=["HOST_APP_TARGETS"])
+        self.assertEqual(xp.tree_defines(module), [])
+
+
 if __name__ == "__main__":
     unittest.main()

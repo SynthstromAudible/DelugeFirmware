@@ -48,12 +48,40 @@ namespace deluge::project {
 [[nodiscard]] std::expected<void, LoadError> decode(const serialization::Value& song, Groove& groove,
                                                     const DecodeContext& context);
 
-/// @brief The key and scales: `rootNote`, the `modeNotes` list and `scales` (`userScale`,
-/// `disabledPresetScales`, each as bits).
-/// @param scale The key and scales to encode.
+/// @brief Which firmware wrote a song: the shape its key and scales are in.
+enum class SongSource : uint8_t {
+	MainXml,  ///< main's XML: `rootNote`, the `modeNotes` list and `scales` (`userScale`, `disabledPresetScales`, bits)
+	NextJson, ///< next's JSON: `key` (`tuning`, `root`, `mode`) and `scales` (`user`, `disabled` scale ids)
+};
+
+/// @brief The key and scales, in next's shape: `key` {`tuning`: "12-edo", `root`, `mode`: [pitch classes]} and
+///        `scales` {`user`: [pitch classes], `disabled`: [scale ids of @p registry]}.
+/// @param scale    The key and scales to encode.
+/// @param registry The scales the disabled ones are named from.
 /// @return The record's entries, as a Map.
-[[nodiscard]] serialization::Value encode(const ScaleSettings& scale);
-[[nodiscard]] std::expected<void, LoadError> decode(const serialization::Value& song, ScaleSettings& scale);
+[[nodiscard]] serialization::Value encode(const ScaleSettings& scale, const music::ScaleRegistry& registry);
+
+/// @brief Reads the key and scales of @p song in @p source's shape, each only where present: JSON in main's shape reads
+///        as no key, so the song keeps the one it has (a new song's). A key in a tuning this firmware does not have, or
+///        one that is no map, is the new-song key; a missing tuning is 12-EDO.
+///        Mode and user notes are read ascending (PitchClassSet::add_ascending); an unknown scale id is ignored; the
+///        disabled scales are read as they are, all of them included (only a new song re-enables one).
+[[nodiscard]] std::expected<void, LoadError> decode(const serialization::Value& song, SongSource source,
+                                                    const music::ScaleRegistry& registry, ScaleSettings& scale);
+
+/// @brief A `key` value: its tuning, root and mode.
+[[nodiscard]] serialization::Value encode_key(const music::Key& key);
+/// @brief The key a `key` value holds: the new-song key for another tuning or a value that is no map; the new-song
+///        root or mode where it gives none.
+[[nodiscard]] music::Key decode_key(const serialization::Value& key);
+/// @brief Pitch classes as a list of numbers, ascending.
+[[nodiscard]] serialization::Value encode_pitch_classes(music::PitchClassSet classes);
+/// @brief The pitch classes a list of numbers holds, read ascending (PitchClassSet::add_ascending).
+[[nodiscard]] music::PitchClassSet decode_pitch_classes(const serialization::Value& list);
+/// @brief Scales of @p registry as a list of their ids, in the registry's order.
+[[nodiscard]] serialization::Value encode_scale_ids(music::ScaleSet scales, const music::ScaleRegistry& registry);
+/// @brief The scales of @p registry a list of ids names; an id it does not have is ignored.
+[[nodiscard]] music::ScaleSet decode_scale_ids(const serialization::Value& list, const music::ScaleRegistry& registry);
 
 /// @brief The reverb send, as the `reverb` Map's entries: the room, damping, width and filters as Q31 fractions,
 /// `pan`, and the `compressor` (its sync level relative to @p input_tick_magnitude). The algorithm (`model`) is

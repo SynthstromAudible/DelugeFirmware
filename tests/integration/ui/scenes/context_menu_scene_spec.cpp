@@ -23,10 +23,12 @@
 #include "hid/display/screensaver.h"
 #include "instruments/classic/params.h"
 #include "model/baselines.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
+#include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -321,23 +323,23 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("lists the song's active scales under SCALE, opening on the current one, as main's SelectScale does", _ {
 		const Descriptor& d = context_menu::descriptor(DescriptorId::SelectScale);
 		expect(static_cast<int>(d.title)).to_equal(static_cast<int>(String::STRING_FOR_SCALE));
-		expect(d.options.size()).to_equal(size_t{deluge::music::NUM_PRESET_SCALES + 1});
+		expect(d.options.size()).to_equal(size_t{deluge::test::preset_count() + 1});
 		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(String::STRING_FOR_USER_SCALE));
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::presetScaleNotes[deluge::music::DORIAN_SCALE];
-		model.scale.disabled_preset_scales[deluge::music::DORIAN_SCALE] = true; // listed anyway: it is the current one
-		model.scale.disabled_preset_scales[deluge::music::LYDIAN_SCALE] = true;
+		model.scale.key.mode = deluge::test::preset_steps("dorian");
+		model.scale.disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: it is the current one
+		model.scale.disabled_scales.add(deluge::test::preset("lydian"));
 		MenuContext ctx{};
 		ctx.model = &model;
 		std::array<uint8_t, context_menu::kMaxOptions> listed{};
 		const size_t count = d.options_now(ctx, listed);
 		// every preset but lydian, and no user scale: the song has none
-		expect(count).to_equal(size_t{deluge::music::NUM_PRESET_SCALES - 1});
-		expect(std::ranges::count(std::span{listed.data(), count}, uint8_t{deluge::music::LYDIAN_SCALE}))
+		expect(count).to_equal(size_t{deluge::test::preset_count() - 1});
+		expect(std::ranges::count(std::span{listed.data(), count}, static_cast<uint8_t>(deluge::music::built_in_scales().index_of(deluge::test::preset("lydian")))))
 		    .to_equal(std::ptrdiff_t{0});
-		expect(static_cast<int>(listed[d.initial_option(ctx)])).to_equal(static_cast<int>(deluge::music::DORIAN_SCALE));
-		model.scale.user_scale_notes = deluge::music::NoteSet{0, 1, 4, 7};
-		expect(d.options_now(ctx, listed)).to_equal(size_t{deluge::music::NUM_PRESET_SCALES});
+		expect(static_cast<int>(listed[d.initial_option(ctx)])).to_equal(static_cast<int>(deluge::music::built_in_scales().index_of(deluge::test::preset("dorian"))));
+		model.scale.user_scale_notes = deluge::music::PitchClassSet{0, 1, 4, 7};
+		expect(d.options_now(ctx, listed)).to_equal(size_t{deluge::test::preset_count()});
 	});
 
 	it("sets the chosen scale through the song actions port, and closes", _ {
@@ -345,8 +347,9 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		MenuContext ctx{};
 		ctx.ports.song_actions = &actions;
 		const Descriptor& d = context_menu::descriptor(DescriptorId::SelectScale);
-		expect(d.accept(ctx, deluge::music::BLUES_SCALE)).to_equal(context_menu::AfterAccept::Close);
-		expect(actions.scales).to_equal(std::vector<uint8_t>{deluge::music::BLUES_SCALE});
+		const auto blues = static_cast<uint8_t>(deluge::music::built_in_scales().index_of(deluge::test::preset("blues")));
+		expect(d.accept(ctx, blues)).to_equal(context_menu::AfterAccept::Close);
+		expect(actions.scales).to_equal(std::vector<deluge::music::ScaleChoice>{deluge::test::preset("blues")});
 	});
 
 	it("gives LOAD PRESET main's heading and its one option, CLONE, as a loading menu accepted on LOAD", _ {
@@ -887,8 +890,8 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		const ResetWitness entry = witness();
 		spec::SongFixture f = spec::make_synth_song();
 
-		// `MidiFollow::factoryReset` is an `unlink` (of the in-memory card's copy -- it never reaches
-		// `tests/fixtures`), five in-memory writes, and a re-read that finds nothing. All observable, all reversible.
+		// Reset MIDI Follow (`deluge::midi::settings::reset_follow`) is five in-memory writes and a save of the
+		// in-memory card's copy -- it never reaches `tests/fixtures`. All observable, all reversible.
 		const std::optional<ResetWitness> frozen = frozen_witness("midi_follow");
 		expect(frozen.has_value()).to_be_true();
 		const ResetWitness main_after = frozen.value_or(kPerturbed);
@@ -936,8 +939,8 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 		const ResetWitness entry = witness();
 		spec::SongFixture f = spec::make_synth_song();
 
-		// Driven for what it does NOT do. `MIDIDeviceManager::factoryReset` placement-news over the four global MIDI
-		// cable objects and re-reads the card; none of that reaches a witness field. The unchanged witness still
+		// Driven for what it does NOT do. Reset MIDI Devices (`deluge::midi::settings::reset_devices`) puts each
+		// device's connection and zones back to its factory settings and saves; none of that reaches a witness field. The unchanged witness still
 		// discriminates: `Deluge::factoryReset`, the one undriven reset, runs `FlashStorage::factoryReset` among its
 		// four and would move the flash fields, so a ResetMidiDevices/ResetAll swap fails here.
 		const std::optional<ResetWitness> frozen = frozen_witness("midi_devices");
@@ -955,10 +958,10 @@ describe cm_actions("scenes::context_menu::ContextMenuScene actions", $ {
 
 	it("cannot drive the full factory reset, and pins it by elimination instead", _ {
 		// **The one exclusion.** `Deluge::factoryReset()` is the other four actions back to back
-		// (`deluge/deluge.cpp`), so driving it would run `MIDIDeviceManager::factoryReset`'s
-		// placement-new over the global MIDI cables AND `FlashStorage::resetSettings`' ~60 global
+		// (`deluge/deluge.cpp`), so driving it would run `deluge::midi::settings::factory_reset` (every
+		// device back to factory, SETTINGS/MIDI emptied) AND `FlashStorage::resetSettings`' ~60 global
 		// writes in one go -- far more than `ResetWitness` restores, and it would leave this
-		// process' MIDI singletons rebuilt underneath every later example. Not driven.
+		// process' MIDI settings reset underneath every later example. Not driven.
 		//
 		// What pins it anyway: the four examples above identify their hooks behaviourally
 		// (`ResetFlash`/`ResetMidiFollow`/`ResetCommunityFeatures` each move their own subsystem;

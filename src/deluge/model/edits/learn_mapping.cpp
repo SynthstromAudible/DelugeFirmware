@@ -119,9 +119,10 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 	const deluge::midi::Device& cable = *input.cable;
 	// A CC learned as a note names no channel or zone of the cable's, so it brings no bend range.
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone);
-	const int32_t bend = zone ? zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL)
-	                     : input.channel_or_zone < IS_A_CC ? channelBendRange(cable.group(), input.channel_or_zone)
-	                                                       : 0;
+	const int32_t bend = zone ? zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_FINGER_LEVEL)
+	                     : input.channel_or_zone < IS_A_CC
+	                         ? channelBendRange(cable.expression_config(), input.channel_or_zone)
+	                         : 0;
 	::Clip* current = ctx.song.getCurrentClip();
 	if (bend != 0 && current != nullptr && current->type == ClipType::INSTRUMENT && current->output == &kit) {
 		auto* clip = static_cast<::InstrumentClip*>(current);
@@ -151,15 +152,15 @@ void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn&
 	auto* active = static_cast<::InstrumentClip*>(instrument.getActiveClip());
 	int32_t main = 0;
 	if (const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone)) {
-		main = zoneBendRange(cable.group(), *zone, BEND_RANGE_MAIN);
-		const int32_t finger = zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL);
+		main = zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_MAIN);
+		const int32_t finger = zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_FINGER_LEVEL);
 		if (finger != 0 && (active == nullptr || !active->hasAnyPitchExpressionAutomationOnNoteRows())
 		    && params != nullptr && params->getOrCreateExpressionParamSet() != nullptr) {
 			bendRangeFor(instrument, active, nullptr, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own
 		}
 	}
 	else if (input.channel_or_zone < IS_A_CC) {
-		main = channelBendRange(cable.group(), input.channel_or_zone);
+		main = channelBendRange(cable.expression_config(), input.channel_or_zone);
 	}
 	if (main != 0 && params != nullptr && !bendAutomated(*params, /*forDrum=*/false)) {
 		bendRangeFor(instrument, active, nullptr, BEND_RANGE_MAIN, main);

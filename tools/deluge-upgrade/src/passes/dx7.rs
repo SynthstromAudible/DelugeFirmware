@@ -50,11 +50,19 @@ const OSC_PARAMS: [OscParam; 3] = [
 impl OscParam {
     /// The param's value name on oscillator `osc`.
     fn value_on(&self, osc: &str) -> &'static str {
-        if osc == "osc1" { self.value_a } else { self.value_b }
+        if osc == "osc1" {
+            self.value_a
+        } else {
+            self.value_b
+        }
     }
     /// The param's name on oscillator `osc` as a cable's destination or a knob's param.
     fn param_on(&self, osc: &str) -> &'static str {
-        if osc == "osc1" { self.param_a } else { self.param_b }
+        if osc == "osc1" {
+            self.param_a
+        } else {
+            self.param_b
+        }
     }
 }
 
@@ -179,7 +187,10 @@ fn audible(sound: &Node, osc: &str) -> bool {
 fn holds_nothing(value: &Node) -> bool {
     value.text().is_some_and(|text| {
         let text = text.trim();
-        !automated(value) && text.strip_prefix("0x").map_or(text == "0", |hex| u32::from_str_radix(hex, 16) == Ok(0))
+        !automated(value)
+            && text
+                .strip_prefix("0x")
+                .map_or(text == "0", |hex| u32::from_str_radix(hex, 16) == Ok(0))
     })
 }
 
@@ -250,7 +261,11 @@ fn move_onto_dx7(params: &mut Node, osc: &str, whose: &str) -> Vec<String> {
     let at = entries
         .iter()
         .position(|(key, _)| key == "waveFold")
-        .or_else(|| entries.iter().rposition(|(_, value)| value.text().is_some()))
+        .or_else(|| {
+            entries
+                .iter()
+                .rposition(|(_, value)| value.text().is_some())
+        })
         .map_or(0, |at| at + 1);
     for (offset, entry) in moved.into_iter().enumerate() {
         entries.insert(at + offset, entry);

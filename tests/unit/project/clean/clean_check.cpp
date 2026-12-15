@@ -131,7 +131,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
-	auto legacy = decode_song(*parsed, plugins());
+	auto legacy = decode_song(*parsed, is_json ? SongSource::NextJson : SongSource::MainXml, plugins());
 	if (!legacy) {
 		return std::unexpected("has no song");
 	}

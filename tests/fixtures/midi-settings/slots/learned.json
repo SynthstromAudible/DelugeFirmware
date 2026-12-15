@@ -1,0 +1,8 @@
+[
+	{"slot": 1, "channelOrZone": 0, "noteOrCc": 60},
+	{"slot": 2, "channelOrZone": 18, "noteOrCc": 20, "device": {"port": "din"}},
+	{"slot": 4, "channelOrZone": 9, "noteOrCc": 36, "device": {"port": "upstreamUSB"}},
+	{"slot": 9, "channelOrZone": 1, "noteOrCc": 255},
+	{"slot": 5, "channelOrZone": 38, "noteOrCc": 7, "device": {"name": "SQ-1", "vendorId": "0x1C75", "productId": "0x0288", "hostPort": 2}},
+	{"slot": 6, "channelOrZone": 4, "noteOrCc": 61, "device": {"name": "SQ-1", "vendorId": "0x1C75", "productId": "0x0288"}, "anyPort": 1}
+]

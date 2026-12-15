@@ -46,7 +46,7 @@ SongDocument legacy_song() {
 	        <instrumentClip id="10" name="A"><noteRows><noteRow y="60"/></noteRows></instrumentClip>
 	    </sessionClips>
 	</song>)"),
-	                    plugins());
+	                    SongSource::MainXml, plugins());
 }
 
 Value through_text(const Value& document) {

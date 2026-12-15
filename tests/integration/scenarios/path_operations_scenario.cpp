@@ -59,6 +59,7 @@
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
 #include "storage/storage_manager.h"
+#include "support/midi_live_group.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "util/string.h"
@@ -395,7 +396,7 @@ void sendVerb(const VerbCase& verb) {
 	buffer[0] = 0;
 	buffer[1] = static_cast<uint8_t>(1 + g_verbIndex); // a distinct sequence number per verb
 	memcpy(buffer + 2, verb.json, jsonLen);
-	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
+	smSysex::sysexReceived(deluge::test::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
 }
 
 /// Feed a `ping` request in as a real SysEx message carrying `seq`, which the reply echoes back
@@ -408,7 +409,7 @@ void sendPing(uint8_t seq) {
 	buffer[0] = 0;
 	buffer[1] = seq;
 	memcpy(buffer + 2, json, jsonLen);
-	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
+	smSysex::sysexReceived(deluge::test::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
 }
 
 /// Whether `path` names a file that is there. The gate's own check, made with the synchronous API.

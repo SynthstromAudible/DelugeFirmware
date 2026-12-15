@@ -321,7 +321,7 @@ describe mapping_save("a song's save of its MIDI bindings", $ {
 		expect(two).not_().to_contain(third.cable);
 		if (third.cable != nullptr) {
 			expect(static_cast<int32_t>(third.cable->port())).to_equal(2);
-			expect(static_cast<int32_t>(third.cable->connection().slots)).to_equal(0); // no input reaches it
+			expect(static_cast<int32_t>(third.cable->attachment().slots)).to_equal(0); // no input reaches it
 		}
 		expect(port_of(deluge::bridge::command_of(third))).to_equal(std::string{"port 3"});
 	});

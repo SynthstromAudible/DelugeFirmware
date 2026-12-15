@@ -28,8 +28,8 @@
 #include "modulation/arpeggiator.h"
 #include "modulation/params/staged_repeat.h"
 #include "music/accidentals.h"
-#include "music/musical_key.h"
-#include "music/note_set.h"
+#include "music/key.h"
+#include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
@@ -98,14 +98,14 @@ public:
 	                                              int32_t pendingTranspose = 0,
 	                                              std::vector<DetachedRow>* detached = nullptr);
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
-	void seeWhatNotesWithinOctaveArePresent(deluge::music::NoteSet&, deluge::music::MusicalKey) const;
+	void seeWhatNotesWithinOctaveArePresent(deluge::music::PitchClassSet&, deluge::music::Key) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
 	///        lineage anchor under @p lineageKey (music/accidentals.h), as an interval above @p key's root. So an
 	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
 	///        counts for nothing. Changes nothing.
-	void seeWhatAnchorsWithinOctaveArePresent(deluge::music::NoteSet& anchorsWithinOctavePresent,
-	                                          const deluge::music::MusicalKey& key,
-	                                          const deluge::music::MusicalKey& lineageKey) const;
+	void seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchClassSet& anchorsWithinOctavePresent,
+	                                          const deluge::music::Key& key,
+	                                          const deluge::music::Key& lineageKey) const;
 	/// @return The pitch whose row @p yNote is drawn on: the in-key note below it in a sharp key, above it in a flat
 	///         key; @p yNote itself when in key, or when this clip is not in scale mode.
 	int32_t getDisplayAnchorYNote(int32_t yNote, Song* song);

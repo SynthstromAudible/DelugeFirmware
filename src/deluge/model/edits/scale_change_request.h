@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "music/note_set.h"
-#include "music/preset_scales.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
 #include "project/clip_address.h"
 
 #include <cstdint>
@@ -33,12 +33,12 @@ namespace deluge::edits::scale {
 /// @brief Sets the scale to @p target (the root is added). Refused only for a user scale of more than seven notes the
 ///        notes in use cannot be mapped onto.
 struct SetScale {
-	music::NoteSet target;
+	music::PitchClassSet target;
 };
 
-/// @brief Sets one of the preset scales, or the song's user scale (USER_SCALE).
+/// @brief Sets one of the preset scales, or the song's user scale.
 struct SetPresetScale {
-	music::Scale scale;
+	music::ScaleChoice scale;
 };
 
 /// @brief Moves to the next of the song's active scales (SHIFT + SCALE's cycle).

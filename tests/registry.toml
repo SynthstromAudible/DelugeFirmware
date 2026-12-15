@@ -170,6 +170,43 @@ tier = "pr"
 job = "storage"
 runtime_s = 30
 
+# The factory follow map and each follow-file tag's params, as tools/deluge-upgrade's settings pass reads them from
+# tests/golden/midi/converter_reference.json: the firmware's host build writes them, and a change to either fails here
+# until the reference is re-recorded. tests/golden/midi/expected/ holds next's MIDI settings behaviour, frozen.
+[[harness]]
+name = "midi-converter-reference"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "the converter's factory follow map and follow-file param table must be what the firmware holds"
+areas = ["upgrader", "host-app", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/midi_settings_reference_run.py"]
+builds = ["golden-vt-render"]
+baseline = ["tests/golden/midi/converter_reference.json"]
+tier = "pr"
+job = "storage"
+runtime_s = 20
+
+[[harness]]
+name = "midi-settings-roundtrip"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a card's old MIDI settings converted by deluge-upgrade must make the app do what next's XML readers made it do"
+areas = ["upgrader", "host-app", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/midi_settings_roundtrip_run.py"]
+builds = ["golden-vt-render"]
+requires = ["cargo"]
+tier = "pr"
+job = "storage"
+runtime_s = 40
+
 [[harness]]
 name = "kit-rows-differential"
 path = "."
@@ -889,7 +926,7 @@ kind = "regression"
 gates = "MIDI input on DIN and USB reaches the app as the MIDI 1.0 and USB-MIDI 1.0 specs say, each architecture bug a leg"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "midi_input"
-markers = ["MI-USB-NOTE", "MI-COMPUTER-FIRST", "MI-COMPUTER-REPLUG-INPUT", "MI-SD-BUSY", "MI-TRANSFERS", "MI-CABLE", "MI-OVERFLOW-USB", "MI-OVERFLOW-DIN", "MI-USB-CORRUPT", "MI-CIN-MISMATCH", "MI-SYSEX-RS", "MI-TUNE", "MI-STALE", "MI-MALFORMED", "MI-INTERLEAVE", "MI-DIN-REALTIME", "MI-DETACH", "MI-CLOCK-RECEIVE", "MI-CLOCK-SONG-POSITION", "MI-SYSEX-ID-LATER-7D", "MI-SYSEX-ID-LATER-DELUGE", "MI-SYSEX-ID-DIN-7D", "MI-SYSEX-ID-IDENTITY", "MI-ENDPOINT-READ", "MI-PORTS-SPLIT", "MI-PORTS-PAST-4", "MI-PORTS-REPLUG-SAME", "MI-TWIN-SYSEX", "MI-TWIN-GONE-MID-SYSEX", "MI-MCM-SNAPSHOT", "MI-FLASH-ANY-PORT", "MI-BEND-SNAPSHOT", "MI-SYSEX-AFTER-UNPLUG", "MI-SYSEX-PORT-NOTE", "MI-SYSEX-PORT-CLOCK", "MI-SYSEX-PORT-MCM", "MI-SYSEX-PORT-IDENTITY", "MI-SYSEX-PORT-JSON", "MI-SYSEX-PORT-REPLUG", "MI-FLASH-PORT-3"]
+markers = ["MI-USB-NOTE", "MI-COMPUTER-FIRST", "MI-COMPUTER-REPLUG-INPUT", "MI-SD-BUSY", "MI-TRANSFERS", "MI-CABLE", "MI-OVERFLOW-USB", "MI-OVERFLOW-DIN", "MI-USB-CORRUPT", "MI-CIN-MISMATCH", "MI-SYSEX-RS", "MI-TUNE", "MI-STALE", "MI-MALFORMED", "MI-INTERLEAVE", "MI-DIN-REALTIME", "MI-DETACH", "MI-CLOCK-RECEIVE", "MI-CLOCK-SONG-POSITION", "MI-SYSEX-ID-LATER-7D", "MI-SYSEX-ID-LATER-DELUGE", "MI-SYSEX-ID-DIN-7D", "MI-SYSEX-ID-IDENTITY", "MI-ENDPOINT-READ", "MI-PORTS-SPLIT", "MI-PORTS-PAST-4", "MI-PORTS-REPLUG-SAME", "MI-TWIN-SYSEX", "MI-TWIN-GONE-MID-SYSEX", "MI-MCM-SNAPSHOT", "MI-FLASH-ANY-PORT", "MI-BEND-SNAPSHOT", "MI-SYSEX-AFTER-UNPLUG", "MI-SYSEX-PORT-NOTE", "MI-SYSEX-PORT-CLOCK", "MI-SYSEX-PORT-MCM", "MI-SYSEX-PORT-IDENTITY", "MI-SYSEX-PORT-JSON", "MI-SYSEX-PORT-REPLUG", "MI-FLASH-PORT-3", "MI-CONN-BOOT-ZONES", "MI-CONN-DIN-MCM", "MI-CONN-REPLUG", "MI-APPLY-HOSTED", "MI-APPLY-HOSTED-HELD", "MI-APPLY-KEEPS-TWIN-ZONES"]
 result = "MI-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -902,7 +939,7 @@ kind = "regression"
 gates = "MIDI output on DIN and USB stays what the app has always sent, and no SysEx is lost to a full queue"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "midi_output"
-markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE", "MO-ROLE-COMPUTER-DEVICES", "MO-ROLE-RETURN", "MO-ROLE-AUTO", "MO-ROLE-LAST-WINS", "MO-ROLE-SAME", "MO-ROLE-AUTO-AGAIN", "MO-ENDPOINTS", "MO-COMPUTER-REPLUG", "MO-COMPUTER-QUEUE", "MO-STALE-WRITE", "MO-COMPUTER-GONE-SYSEX", "MO-NO-SEND-PORTS", "MO-LUMI-ONCE", "MO-PORTS-BROADCAST", "MO-PORTS-BROADCAST-2", "MO-PORT-CLOCK-OFF", "MO-SYSEX-PORT-BROADCAST", "MO-SYSEX-PORT-ANNOUNCE", "MO-SYSEX-PORT-RECOUNT", "MO-LUMI-BLOCK-CONFIG", "MO-FEEDBACK-BOUND-DIN", "MO-FEEDBACK-BOUND-USB", "MO-FEEDBACK-BOUND-OTHER-CABLES", "MO-FEEDBACK-UNBOUND-DIN", "MO-FEEDBACK-UNBOUND-USB", "MO-FEEDBACK-UNDIFFERENTIATED-DIN", "MO-FEEDBACK-UNDIFFERENTIATED-USB"]
+markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE", "MO-ROLE-COMPUTER-DEVICES", "MO-ROLE-RETURN", "MO-ROLE-AUTO", "MO-ROLE-LAST-WINS", "MO-ROLE-SAME", "MO-ROLE-AUTO-AGAIN", "MO-ENDPOINTS", "MO-COMPUTER-REPLUG", "MO-COMPUTER-QUEUE", "MO-STALE-WRITE", "MO-COMPUTER-GONE-SYSEX", "MO-NO-SEND-PORTS", "MO-LUMI-ONCE", "MO-PORTS-BROADCAST", "MO-PORTS-BROADCAST-2", "MO-PORT-CLOCK-OFF", "MO-SYSEX-PORT-BROADCAST", "MO-SYSEX-PORT-ANNOUNCE", "MO-SYSEX-PORT-RECOUNT", "MO-LUMI-BLOCK-CONFIG", "MO-FEEDBACK-BOUND-DIN", "MO-FEEDBACK-BOUND-USB", "MO-FEEDBACK-BOUND-OTHER-CABLES", "MO-FEEDBACK-UNBOUND-DIN", "MO-FEEDBACK-UNBOUND-USB", "MO-FEEDBACK-UNDIFFERENTIATED-DIN", "MO-FEEDBACK-UNDIFFERENTIATED-USB", "MO-APPLY-HOSTED-ANNOUNCE"]
 result = "MO-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -2549,6 +2586,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_layers"]
 
 [[harness]]
+name = "scale-ids"
+template = "unittest"
+path = "scripts"
+gates = "the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_scale_ids"]
+
+[[harness]]
 name = "gates-selftest"
 template = "unittest"
 path = "scripts"
@@ -2875,7 +2920,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/control/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",

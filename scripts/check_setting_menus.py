@@ -152,7 +152,7 @@ RECORDERS = {
 SONG_STATE_WRITES = (
     re.compile(r"project\s*\.\s*reverb\s*\.\s*\w+\s*=(?!=)"),
     re.compile(
-        r"project\s*\.\s*scale\s*\.\s*disabled_preset_scales\s*(?:\[[^\]]*\]\s*=(?!=)|\.\s*(?:set|reset|flip)\s*\(|=(?!=))"
+        r"project\s*\.\s*scale\s*\.\s*disabled_scales\s*(?:\.\s*(?:add|remove)\s*\(|=(?!=))"
     ),
     re.compile(r"(?<!\w)changeSwingInterval\s*\("),
     re.compile(r"AudioEngine::reverb\s*\.\s*set\w+\s*\("),

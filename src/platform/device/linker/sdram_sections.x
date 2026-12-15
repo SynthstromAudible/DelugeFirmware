@@ -101,6 +101,10 @@ SECTIONS {
         *libdeluge_app_gui.a:*(.text .text.*)
         /* The UI's strings code (gui/l10n), a library of its own, built without LTO for the same reason. */
         *libdeluge_l10n.a:*(.text .text.*)
+        /* libstdc++'s float to text and back (Ryu's and fast_float's tables among them, ~150 KB), which only
+         * the settings and project documents' load and save reach, through the schema walk's real scalars. */
+        *libstdc++.a:floating_to_chars.o(.text .text.* .rodata .rodata.*)
+        *libstdc++.a:floating_from_chars.o(.text .text.* .rodata .rodata.*)
         __sdram_text_end = .;
         /* The placed libraries' read-only and initialised data, their vtables among them. */
         /* BEGIN placement data */

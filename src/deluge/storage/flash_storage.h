@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/usb.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "ui/widgets/core/encoder_acceleration.h"
 #include <bitset>
 #include <cstdint>
@@ -75,7 +75,7 @@ extern int32_t holdTime;
 
 extern uint8_t defaultSwingInterval;
 
-extern std::bitset<deluge::music::NUM_PRESET_SCALES> defaultDisabledPresetScales;
+extern deluge::music::ScaleSet defaultDisabledScales;
 
 extern bool accessibilityShortcuts;
 extern MenuHighlighting accessibilityMenuHighlighting;
@@ -184,12 +184,12 @@ void resetSettings();
 void factoryReset(bool showPopup = true);
 void resetAutomationSettings();
 
-/// True when readSettings() recovered MIDI-follow settings from a pre-c1.3 save, where they lived in flash rather
-/// than in SETTINGS/MIDIFollow.XML. While this holds, the recovered values take precedence over the <settings> block
-/// of any MIDIFollow.XML on the card, and MidiFollow::readDefaultsFromFile() is responsible for persisting them.
+/// True when readSettings() recovered MIDI-follow settings from a pre-c1.3 save, where they lived in flash. While this
+/// holds, the MIDI settings' first load imports them into a card with no SETTINGS/MIDI/Follow.json and saves them
+/// (deluge::midi::settings::load).
 bool areLegacyMidiFollowSettingsPending();
 
-/// Called by MidiFollow::readDefaultsFromFile() once the recovered settings have actually reached the card.
+/// Called by the MIDI settings' save once the recovered settings have actually reached the card.
 void clearLegacyMidiFollowSettingsPending();
 
 } // namespace FlashStorage

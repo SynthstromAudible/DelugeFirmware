@@ -29,7 +29,9 @@
 #include "processing/players/playing_value.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/midi_live_group.h"
 #include "support/midi_out_tap.h"
+#include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "util/functions.h"
@@ -75,11 +77,21 @@ struct RulesDevice final : deluge::ui::test::SpecDevice {
 
 RulesDevice& deviceA() {
 	static RulesDevice instance{"rules A"};
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.own_endpoint); // a learn names it, so it is plugged in
+		return true;
+	}();
+	(void)connected;
 	return instance;
 }
 
 RulesDevice& deviceB() {
 	static RulesDevice instance{"rules B"};
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.own_endpoint); // a learn names it, so it is plugged in
+		return true;
+	}();
+	(void)connected;
 	return instance;
 }
 
@@ -98,6 +110,11 @@ struct TwoPorts {
 
 TwoPorts& twoPorts() {
 	static TwoPorts instance;
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&instance.endpoint);
+		return true;
+	}();
+	(void)connected;
 	return instance;
 }
 
@@ -105,31 +122,16 @@ deluge::midi::Device& din() {
 	return MIDIDeviceManager::dinMIDIPorts;
 }
 
-/// @brief Every global command slot cleared for one example, put back after it.
+/// @brief Every learned command gone for one example, the MIDI settings put back after it.
 struct Commands {
-	std::array<::LearnedMIDI, kNumGlobalMIDICommands> saved{};
-	Commands() {
-		for (size_t c = 0; c < kNumGlobalMIDICommands; c++) {
-			saved[c] = midiEngine.globalMIDICommands[c];
-			midiEngine.globalMIDICommands[c].clear();
-		}
-	}
-	~Commands() {
-		for (size_t c = 0; c < kNumGlobalMIDICommands; c++) {
-			midiEngine.globalMIDICommands[c] = saved[c];
-		}
-	}
-	Commands(const Commands&) = delete;
-	Commands& operator=(const Commands&) = delete;
+	deluge::test::midi_settings::Held held;
+	Commands() { deluge::test::midi_settings::clear_commands(); }
 
-	/// Learn @p command as a slot holding @p channel_or_zone and @p number from @p cable.
+	/// Learn @p command as MIDI learn would from a slot holding @p channel_or_zone and @p number from @p cable.
 	static void learn(GlobalMIDICommand command, deluge::midi::Device* cable, uint8_t channel_or_zone, uint8_t number,
 	                  bool any_port = false) {
-		::LearnedMIDI& slot = midiEngine.globalMIDICommands[util::to_underlying(command)];
-		slot.cable = cable;
-		slot.any_port = any_port;
-		slot.channelOrZone = channel_or_zone;
-		slot.noteOrCC = number;
+		deluge::test::midi_settings::learn_command(static_cast<project::GlobalCommand>(util::to_underlying(command)),
+		                                           cable, channel_or_zone, number, any_port);
 	}
 };
 
@@ -153,32 +155,36 @@ struct World {
 
 /// @brief An MPE lower zone on @p device's input for one example: channels 1..@p last are member channels.
 struct MpeZone {
-	deluge::midi::ExpressionInput& port;
+	deluge::midi::Device& device;
 	uint8_t saved;
-	MpeZone(deluge::midi::Device& device, uint8_t last)
-	    : port(device.group().expression(deluge::midi::Direction::In)), saved(port.zones().lower_last_member()) {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));
+	MpeZone(deluge::midi::Device& d, uint8_t last)
+	    : device(d), saved(d.expression_config().zones(deluge::midi::Direction::In).lower_last_member()) {
+		set(last);
 	}
-	~MpeZone() {
-		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(saved, port.zones().upper_last_member()));
-	}
+	~MpeZone() { set(saved); }
 	MpeZone(const MpeZone&) = delete;
 	MpeZone& operator=(const MpeZone&) = delete;
+
+private:
+	void set(uint8_t last) {
+		const uint8_t upper = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
+		deluge::test::set_zones(device, deluge::midi::Direction::In, last, upper);
+	}
 };
 
 void noteOn(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	deluge::test::received::note(deluge::midi::group_of(from), true, channel, note, 100, &thru);
+	deluge::test::received::note(deluge::test::group_of(from), true, channel, note, 100, &thru);
 }
 
 void noteOff(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	deluge::test::received::note(deluge::midi::group_of(from), false, channel, note, 64, &thru);
+	deluge::test::received::note(deluge::test::group_of(from), false, channel, note, 64, &thru);
 }
 
 void cc(deluge::midi::Device& from, uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	deluge::test::received::cc(deluge::midi::group_of(from), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::test::group_of(from), channel, number, value, &thru);
 }
 
 bool fill() {
@@ -192,9 +198,8 @@ bool shift() {
 /// @brief MIDI follow with channel A on DIN channel @ref kChannel and only @p cc following a synth's LPF frequency, and
 ///        that synth's clip current with its LPF at 0, for one example.
 struct Followed {
+	deluge::test::midi_settings::Held held;
 	::LearnedMIDI saved_channel = midiEngine.midiFollowChannelType[0];
-	std::array<std::optional<project::ParamTarget>, 128> saved_sound = midiFollow.ccToSoundTarget;
-	std::array<std::optional<project::ParamTarget>, 128> saved_global = midiFollow.ccToGlobalTarget;
 	MIDITakeoverMode saved_mode = midiEngine.midiTakeover;
 	MIDIFollowFeedbackChannelType saved_feedback = midiEngine.midiFollowFeedbackChannelType;
 	bool saved_display = midiEngine.midiFollowDisplayParam;
@@ -203,21 +208,21 @@ struct Followed {
 	project::ParamAddress lpf;
 
 	explicit Followed(uint8_t cc) {
+		// First: projecting the store sets the follow channels, which this then overrides.
+		const project::ParamTarget target = project::engine_target(
+		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_LPF_FREQ),
+		                                    params::Kind::UnpatchedSound)
+		        .id.value);
+		deluge::test::midi_settings::follow_nothing();
+		deluge::test::midi_settings::follow_cc(cc, target);
 		midiEngine.midiFollowChannelType[0].clear();
 		midiEngine.midiFollowChannelType[0].cable = &din();
 		midiEngine.midiFollowChannelType[0].channelOrZone = kChannel;
-		midiFollow.ccToSoundTarget.fill(std::nullopt);
-		midiFollow.ccToGlobalTarget.fill(std::nullopt);
 		std::fill(std::begin(midiFollow.previousKnobPos), std::end(midiFollow.previousKnobPos), kNoSelection);
 		std::fill(std::begin(midiFollow.timeLastCCSent), std::end(midiFollow.timeLastCCSent), 0u);
 		midiEngine.midiTakeover = MIDITakeoverMode::JUMP;
 		midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::NONE;
 		midiEngine.midiFollowDisplayParam = false;
-		const project::ParamTarget target = project::engine_target(
-		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_LPF_FREQ),
-		                                    params::Kind::UnpatchedSound)
-		        .id.value);
-		midiFollow.ccToSoundTarget[cc] = target;
 		activate(*song, *synth.instrument, *synth.clip);
 		song->setCurrentClip(synth.clip);
 		lpf = project::ParamAddress{.owner = project::OwnerId::instrument(*synth.instrument->id()),
@@ -229,8 +234,6 @@ struct Followed {
 	~Followed() {
 		song->changeFillMode(false);
 		midiEngine.midiFollowChannelType[0] = saved_channel;
-		midiFollow.ccToSoundTarget = saved_sound;
-		midiFollow.ccToGlobalTarget = saved_global;
 		midiEngine.midiTakeover = saved_mode;
 		midiEngine.midiFollowFeedbackChannelType = saved_feedback;
 		midiEngine.midiFollowDisplayParam = saved_display;
@@ -467,9 +470,10 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 	it("rule: with input differentiation off a command fires from any device; on, only from the one it was learned from", _ {
 		World world;
 		Commands commands;
-		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kChannel, kNote);
 		{
+			// Learned with inputs told apart, so the learn keeps its device (the parent spec's Learning rule).
 			Differentiation differentiation{true};
+			Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kChannel, kNote);
 			noteOn(deviceB(), kChannel, kNote);
 			expect(shift()).to_equal(false, "shift from another device, differentiating");
 			noteOn(deviceA(), kChannel, kNote);

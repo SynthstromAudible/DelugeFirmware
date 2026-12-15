@@ -142,10 +142,10 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 	if (kind == Kind::UnpatchedGlobal) {
 		const auto unpatched = static_cast<UnpatchedGlobal>(param - UNPATCHED_START);
 		if (forMidiFollowFile && unpatched == UNPATCHED_VOLUME) {
-			return "volumePostFX"; // MIDIFollow.XML's vocabulary
+			return "volumePostFX"; // the old MIDIFollow.XML's vocabulary (deluge-upgrade converts it)
 		}
 		if (forMidiFollowFile && unpatched == UNPATCHED_PITCH_ADJUST) {
-			return "pitch"; // MIDIFollow.XML's vocabulary
+			return "pitch"; // the old MIDIFollow.XML's vocabulary (deluge-upgrade converts it)
 		}
 		if (unpatched == UNPATCHED_TEMPO) {
 			// A learned knob or a MIDI follow mapping can't name the tempo; only the param block writes it, from the

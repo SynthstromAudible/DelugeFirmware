@@ -1270,11 +1270,13 @@ bool StemExport::setWavFileNameForStemExport(StemExportType stemExportType, Outp
 
 	// The song's root note, as a file name can hold it (a flat as 'b', not the display's glyph)
 	const std::string rootNote =
-	    deluge::string::noteNameForFileName(currentSong->project.scale.key.rootNote, songSpelling(), true);
+	    deluge::string::noteNameForFileName(currentSong->project.scale.key.root, songSpelling(), true);
 	const char* noteName = rootNote.c_str();
 
 	// get song scale
-	const char* scaleName = getScaleName(currentSong->project.scale.key.getCurrentScale());
+	const char* scaleName =
+	    deluge::music::choice_name(deluge::music::built_in_scales(), currentSong->project.scale.key.scale_choice())
+	        .data();
 
 	char fileName[kMaxStemFileNameChars + 1];
 	int32_t length;

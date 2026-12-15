@@ -29,6 +29,7 @@
 #include "project/mapping_table.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
+#include "project/song_codec.h"
 #include "project/transport.h"
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
@@ -101,8 +102,9 @@ struct SongDocument {
 /// the order of `instruments`), or nothing if there is none.
 /// Controls and learned knobs are named through @p plugins: a sound's and a sound kit row's by the Deluge instrument, a
 /// kit's, an audio track's and the song's by the host chain's table; with no naming for a plugin,
-/// its owners have no controls and no learned knobs.
-[[nodiscard]] std::expected<SongDocument, LoadError> decode_song(const serialization::Value& root,
+/// its owners have no controls and no learned knobs. @p source says which firmware wrote the document: the shape its
+/// key and scales are in.
+[[nodiscard]] std::expected<SongDocument, LoadError> decode_song(const serialization::Value& root, SongSource source,
                                                                  const CodecPlugins& plugins);
 
 /// @brief The document `{"song": {…}}` holding @p song's model parts in the JSON shape, recorded as written by

@@ -6,6 +6,8 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/midi_live_group.h"
+#include "support/midi_settings_held.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -289,24 +291,25 @@ inline FakeCable& fake_cable() {
 /// @brief Every `midiEngine.globalMIDICommands` entry, saved so a learn example can put them back.
 struct CommandSlots {
 	LearnedMIDI slots[kNumGlobalMIDICommands];
+	/// The MIDI settings the slots are projected from: a learn re-projects every slot from it.
+	deluge::project::MidiSettings store;
 
 	static CommandSlots capture() {
 		CommandSlots c;
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			c.slots[i] = midiEngine.globalMIDICommands[i];
 		}
+		c.store = deluge::midi::settings::store();
 		return c;
 	}
 	void restore() const {
+		deluge::midi::settings::store() = store;
+		deluge::midi::settings::apply();
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			midiEngine.globalMIDICommands[i] = slots[i];
 		}
 	}
-	static void clear_all() {
-		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
-			midiEngine.globalMIDICommands[i].clear();
-		}
-	}
+	static void clear_all() { deluge::test::midi_settings::clear_commands(); }
 	/// @brief The whole array as one comparable string: `index=cable/channelOrZone/noteOrCC`, the empty slots elided.
 	std::string describe() const {
 		std::string out;
@@ -349,31 +352,33 @@ struct CableFixture {
 
 	CableFixture() {
 		saved_hosted.assign(MIDIDeviceManager::hostedEndpoints.begin(), MIDIDeviceManager::hostedEndpoints.end());
-		saved_din = MIDIDeviceManager::dinMIDIPorts.connection().slots;
-		saved_up1 = MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots;
-		saved_up2 = MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots;
+		saved_din = MIDIDeviceManager::dinMIDIPorts.attachment().slots;
+		saved_up1 = MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots;
+		saved_up2 = MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots;
 	}
 	~CableFixture() {
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 		for (deluge::midi::Endpoint* e : saved_hosted) {
 			MIDIDeviceManager::hostedEndpoints.push_back(e);
 		}
-		MIDIDeviceManager::dinMIDIPorts.connection().slots = saved_din;
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = saved_up1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = saved_up2;
+		MIDIDeviceManager::dinMIDIPorts.attachment().slots = saved_din;
+		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = saved_up1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = saved_up2;
 	}
 	CableFixture(const CableFixture&) = delete;
 	CableFixture& operator=(const CableFixture&) = delete;
 
 	/// @brief `flags` on the three fixed cables, and one hosted cable per name in @p hosted.
 	void set(uint8_t din, uint8_t up1, uint8_t up2, std::initializer_list<const char*> hosted) {
-		MIDIDeviceManager::dinMIDIPorts.connection().slots = din;
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = up1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = up2;
+		MIDIDeviceManager::dinMIDIPorts.attachment().slots = din;
+		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = up1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = up2;
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 		for (const char* n : hosted) {
 			auto cable = std::make_unique<deluge::ui::test::SpecDevice>(n);
-			cable->connection().slots = 1;
+			cable->attachment().slots = 1;
 			MIDIDeviceManager::hostedEndpoints.push_back(&cable->own_endpoint);
 			owned.push_back(std::move(cable));
 		}

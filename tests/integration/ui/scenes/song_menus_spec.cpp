@@ -3,6 +3,8 @@
 ///        open guest in place of a context menu already up, and DONE opens from the UI's drain however the export
 ///        ends.
 
+#include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/dirty_set.h"
@@ -17,7 +19,7 @@
 #include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -150,18 +152,17 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 	it("changes the scale from the SCALE list as one undo step, which undoes", _ {
 		Over over;
 		actionLogger.deleteAllLogs();
-		const deluge::music::NoteSet before = currentSong->project.scale.key.modeNotes;
+		const deluge::music::PitchClassSet before = currentSong->project.scale.key.mode;
 		expect(openSongMenu(SongMenu::SelectScale)).to_be_true();
 		expect(showing(cm::DescriptorId::SelectScale)).to_be_true();
 		// The list's accept, with the menu still up over the view
-		deluge::gui::shell_host::song_actions().select_scale(deluge::music::BLUES_SCALE);
-		expect(currentSong->project.scale.key.modeNotes == deluge::music::presetScaleNotes[deluge::music::BLUES_SCALE])
-		    .to_equal(true);
+		deluge::gui::shell_host::song_actions().select_scale(deluge::test::preset("blues"));
+		expect(currentSong->project.scale.key.mode).to_equal(deluge::test::preset_steps("blues"));
 		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true);
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
 		actionLogger.revert(BEFORE, false, false);
-		expect(currentSong->project.scale.key.modeNotes == before).to_equal(true);
+		expect(currentSong->project.scale.key.mode).to_equal(before);
 		actionLogger.deleteAllLogs();
 	});
 

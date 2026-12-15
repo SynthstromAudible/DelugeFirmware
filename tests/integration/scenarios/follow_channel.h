@@ -26,7 +26,7 @@ namespace scenarios {
 ///
 /// The firmware follows no channel until one is set, and a scenario's DIN note script reaches the instrument in front
 /// of the user through MIDI follow. Call it just before the script starts: the startup settings reset the follow
-/// channels when the card has no MIDIFollow.XML.
+/// channels to the card's SETTINGS/MIDI/Follow.json, which sets none.
 inline void followChannelOne() {
 	midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)].channelOrZone = 0;
 }

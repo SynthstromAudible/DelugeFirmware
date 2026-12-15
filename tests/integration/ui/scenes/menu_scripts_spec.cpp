@@ -112,6 +112,8 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "project/lane_write_scope.h"
+#include "support/midi_live_group.h"
+#include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -277,6 +279,11 @@ struct FakeCable final : deluge::ui::test::SpecDevice {
 
 FakeCable& fake_cable() {
 	static FakeCable c;
+	static const bool connected = [] {
+		MIDIDeviceManager::hostedEndpoints.push_back(&c.own_endpoint); // a learn names it, so it is plugged in
+		return true;
+	}();
+	(void)connected;
 	return c;
 }
 
@@ -287,24 +294,25 @@ FakeCable& fake_cable() {
 /// mistake into the next `it` instead of failing here. (`tables_3_spec.cpp` keeps the same helper.)
 struct CommandSlots {
 	LearnedMIDI slots[kNumGlobalMIDICommands];
+	/// The MIDI settings the slots are projected from: a learn re-projects every slot from it.
+	deluge::project::MidiSettings store;
 
 	static CommandSlots capture() {
 		CommandSlots c;
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			c.slots[i] = midiEngine.globalMIDICommands[i];
 		}
+		c.store = deluge::midi::settings::store();
 		return c;
 	}
 	void restore() const {
+		deluge::midi::settings::store() = store;
+		deluge::midi::settings::apply();
 		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
 			midiEngine.globalMIDICommands[i] = slots[i];
 		}
 	}
-	static void clear_all() {
-		for (int32_t i = 0; i < kNumGlobalMIDICommands; i++) {
-			midiEngine.globalMIDICommands[i].clear();
-		}
-	}
+	static void clear_all() { deluge::test::midi_settings::clear_commands(); }
 };
 
 /// @brief Save and restore one `FlashStorage::defaultRanges` entry around a `Kind::Range` script.
@@ -450,16 +458,16 @@ struct SavedCables {
 	One b;
 
 	static One of(const deluge::midi::Device& c) {
-		return One{c.connection().slots,
-		           {c.group().zones(deluge::midi::Direction::In).lower_last_member(),
-		            c.group().zones(deluge::midi::Direction::Out).lower_last_member()},
-		           {c.group().zones(deluge::midi::Direction::In).upper_last_member(),
-		            c.group().zones(deluge::midi::Direction::Out).upper_last_member()}};
+		return One{c.attachment().slots,
+		           {c.expression_config().zones(deluge::midi::Direction::In).lower_last_member(),
+		            c.expression_config().zones(deluge::midi::Direction::Out).lower_last_member()},
+		           {c.expression_config().zones(deluge::midi::Direction::In).upper_last_member(),
+		            c.expression_config().zones(deluge::midi::Direction::Out).upper_last_member()}};
 	}
 	static void put(deluge::midi::Device& c, const One& s) {
-		c.connection().slots = s.flags;
+		c.attachment().slots = s.flags;
 		for (int32_t p = 0; p < 2; p++) {
-			(void)c.group().set_zones(midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
+			deluge::test::set_zones(c, midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
 		}
 	}
 	static SavedCables capture() {
@@ -1021,6 +1029,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const CommandSlots saved = CommandSlots::capture();
 		CommandSlots::clear_all();
+		// The readout names the cable: a learn keeps it only with inputs told apart (the parent spec's Learning rule).
+		const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
 		// Focus the item to learn onto it -- its own learn hook, as `MenuLearn::offer` reaches it -- and then
 		// re-root on the list the script actually walks. The slot itself is
 		// `midiEngine.globalMIDICommands`, a global, so the binding survives the re-rooting.
@@ -1050,6 +1061,9 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		    .to_be_false();
 		expect(menu_scene().focused()).to_equal(&nodes::midi_commands);
 		saved.restore();
+		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
+		// Leaving MIDI learn saved the MIDI settings to this file's card; the later examples check the card.
+		deluge::test::midi_settings::clear_card();
 	});
 
 	it("CvSelectionItem: the picked row becomes MenuContext::source_index before the chain reads it", _ {
@@ -1200,13 +1214,13 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// *global* cable rather than `MenuContext::midi_device` would pass a one-row list.
 		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
 		deluge::midi::Device& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
-		din.connection().slots = 1;
-		usb.connection().slots = 1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = 0;
+		din.attachment().slots = 1;
+		usb.attachment().slots = 1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = 0;
 		for (deluge::midi::Device* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
 				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.h`)
-				(void)c->group().set_zones(midiDirection(static_cast<int32_t>(p)), 0, 15);
+				deluge::test::set_zones(*c, midiDirection(static_cast<int32_t>(p)), 0, 15);
 			}
 		}
 		menu_scene().open(nodes::midi_devices, ctx);
@@ -1228,15 +1242,15 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// since `show_int` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
 		// `0 -> 4`. `commit` writes `15 - 4` into the UPPER zone's field (`ZoneNumMemberChannels::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
 		// And to that one field only. Every other one of the eight is still at its fixture value, so
 		// a hook that reached for the wrong port, the wrong zone or the wrong cable fails here rather
 		// than round-tripping through itself.
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(usb.expression_config().zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(din.expression_config().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(din.expression_config().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
 		// The `MenuState` selections the four frames above were drawn from are still the ones the write used:
 		// `mpe_direction` OUT and `mpe_zone` UPPER (`MIDI_DIRECTION_OUTPUT_FROM_DELUGE` and
 		// `MPE_ZONE_UPPER_NUMBERED_FROM_0` in `io/midi/midi_device.h`).

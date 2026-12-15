@@ -1,0 +1,40 @@
+{
+	"deluge": {
+		"kind": "midiFollow",
+		"schema": 11,
+		"firmware": "c2.0.0"
+	},
+	"midiFollow": {
+		"channels": {
+			"a": null,
+			"b": null,
+			"c": null,
+			"track1": null,
+			"track2": null,
+			"track3": null,
+			"track4": null,
+			"track5": null,
+			"track6": null,
+			"track7": null,
+			"track8": null,
+			"track9": null,
+			"track10": null,
+			"track11": null,
+			"track12": null,
+			"track13": null,
+			"track14": null,
+			"track15": null,
+			"track16": null
+		},
+		"kitRootNote": 36,
+		"feedback": {
+			"channel": "none",
+			"automation": "disabled",
+			"filter": false
+		},
+		"displayParamPopup": false,
+		"mappings": [],
+		"flashImported": true,
+		"legacyNoticeShown": false
+	}
+}

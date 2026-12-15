@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<midiDevices
+	firmwareVersion="c2.0.0"
+	earliestCompatibleFirmware="4.0.0">
+	<upstreamUSBDevice port="upstreamUSB"
+		sendClock="1"
+		receiveClock="1"
+		is_relative="0"
+		midi_thru="0">
+		<input>
+			<mpeLowerZone
+				numMemberChannels="15" />
+		</input>
+		<output>
+			<mpeLowerZone
+				numMemberChannels="15" />
+		</output>
+	</upstreamUSBDevice>
+	<upstreamUSBDevice2 port="upstreamUSB2"
+		defaultVolumeVelocitySensitivity="64"
+		sendClock="0"
+		receiveClock="1"
+		is_relative="1"
+		midi_thru="0">
+		<input>
+			<mpeLowerZone
+				numMemberChannels="7" />
+			<mpeUpperZone
+				numMemberChannels="7" />
+		</input>
+		<output>
+			<mpeLowerZone
+				numMemberChannels="7" />
+			<mpeUpperZone
+				numMemberChannels="7" />
+		</output>
+	</upstreamUSBDevice2>
+</midiDevices>

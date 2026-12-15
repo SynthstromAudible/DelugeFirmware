@@ -385,7 +385,7 @@ describe guest_surfaces("gui::ui::GuestSurfaceSet", $ {
 	// ---- ownership by region: main pads and sidebar ---------------------------------------------
 
 	it("writes a Main-only stack's pairs 0-7 and leaves pair 8 of PadLEDs::image as legacy left it", _ {
-		// `QwertyUI::drawKeys` draws the main pads only (`gui/ui/qwerty_ui.cpp`); the sidebar
+		// `QwertyUI::drawKeys` draws the main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`); the sidebar
 		// is the root view's, drawn by legacy.
 		ShellRig r;
 		r.base.regions = PadRegions::Main;

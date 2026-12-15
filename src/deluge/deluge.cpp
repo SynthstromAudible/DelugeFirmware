@@ -51,6 +51,8 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
+#include "io/midi/midi_settings_files.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
 #include "model/fx/chain_params.h"
@@ -244,8 +246,7 @@ void factoryReset() {
 	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
 	FlashStorage::factoryReset(false);
 	runtimeFeatureSettings.factoryReset(false);
-	midiFollow.factoryReset(false);
-	MIDIDeviceManager::factoryReset(false);
+	deluge::midi::settings::factory_reset();
 }
 } // namespace Deluge
 
@@ -520,6 +521,8 @@ void registerJobs() {
 		    // The favourites bank rides the same channel and applies what an operation produced on THIS tier, so
 		    // it runs straight after the channel has been driven.
 		    favouritesManager.serviceRoutine();
+		    // The MIDI settings files ride the same channel, one operation at a time.
+		    deluge::midi::settings::service();
 		    // A staged document released mid-read is parked until the byte channel lets go of it, which wakes
 		    // this job; free it then.
 		    StorageManager::reapOrphanedStaging();

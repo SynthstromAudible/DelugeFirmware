@@ -16,6 +16,7 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
@@ -24,7 +25,7 @@
 namespace deluge::gui::shell_host {
 
 /// @brief The notes the keyboard can show: twelve octaves.
-constexpr int32_t kHighestKeyboardNote = 12 * 12;
+constexpr int32_t kHighestKeyboardNote = deluge::music::octave_steps(12);
 
 static_assert(kHighestKeyboardNote == 144, "shell_host.h names the highlight arrays' size");
 
@@ -93,15 +94,15 @@ public:
 		    .clip = {.clip_id = ic.id()},
 		    .kind = kind_of(instrument.type),
 		    .in_scale_mode = ic.inScaleMode,
-		    .scale_notes = key.modeNotes,
-		    .root_note = static_cast<int8_t>(key.rootNote % kOctaveSize),
+		    .scale_notes = key.mode,
+		    .root_note = static_cast<int8_t>(key.root % kOctaveSize),
 		    .default_velocity = instrument.defaultVelocity,
 		    .kit_rows = static_cast<int32_t>(ic.noteRows.size()),
 		    .active_on_instrument = instrument.getActiveClip() == clip,
 		    .affect_entire = ic.affectEntire,
 		    .colour_offset = ic.colourOffset(),
-		    .scale = key.getCurrentScale(),
-		    .spelling = deluge::music::spelling_of(key),
+		    .scale = key.scale_choice(),
+		    .spelling = deluge::music::western::spelling_of(key),
 		    .on_automation = ic.onAutomationClipView,
 		};
 	}

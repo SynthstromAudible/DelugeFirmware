@@ -40,6 +40,7 @@
 #include "hid/display/screensaver.h" // Screensaver::settingsChanged, for reapplyLiveSettingsAfterReset
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -343,9 +344,8 @@ void saveSettingsBeforeClose() {
 	uiTimerManager.unsetTimer(TimerName::BACK_MENU_EXIT);
 	display->displayLoadingAnimationText("Saving settings");
 	FlashStorage::writeSettings();
-	MIDIDeviceManager::writeDevicesToFile();
 	runtimeFeatureSettings.writeSettingsToFile();
-	midiFollow.writeDefaultsToFile();
+	deluge::midi::settings::save();
 	display->removeWorkingAnimation();
 }
 

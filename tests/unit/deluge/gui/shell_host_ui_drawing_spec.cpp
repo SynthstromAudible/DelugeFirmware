@@ -596,7 +596,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 	});
 
 	it("answers the topmost non-empty greyout, not the OR: 0b11 over a menu's 0xFFFFFFFE", _ {
-		// `RenameUI::getGreyoutColsAndRows` (`gui/ui/rename/rename_ui.cpp`) over
+		// `RenameUI::getGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`) over
 		// `SoundEditor`'s clip-minder arm.
 		Rig r;
 		r.base.overlay = true;

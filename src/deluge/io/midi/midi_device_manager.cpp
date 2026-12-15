@@ -16,6 +16,7 @@
  */
 
 #include "io/midi/midi_device_manager.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: connect, disconnect, boot and settings paths
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h" // setTimeUSBInitializationEnds (app-owned popup-suppression window)
 #include "gui/l10n/l10n.h"
@@ -52,10 +53,6 @@
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 
 #define SETTINGS_FOLDER "SETTINGS"
-#define MIDI_DEVICES_XML "SETTINGS/MIDIDevices.XML"
-/// Where the file lived before c1.3, at the card root. Migrated into the path above on a read that
-/// finds nothing there.
-#define LEGACY_MIDI_DEVICES_XML "MIDIDevices.XML"
 
 PLACE_SDRAM_BSS ConnectedUSBMIDIDevice connectedUSBMIDIDevices[DELUGE_USB_NUM_CONTROLLERS][MAX_NUM_USB_MIDI_DEVICES];
 PLACE_SDRAM_BSS ConnectedUSBMIDIDevice peripheralConnections[DELUGE_USB_NUM_CONTROLLERS];
@@ -84,9 +81,20 @@ void insertSorted(Endpoint* endpoint) {
 } // namespace
 
 namespace {
+/// DIN's endpoint: one port, which sends and hears everything.
+Endpoint makeDinEndpoint() {
+	Endpoint din{deluge::midi::EndpointKind::Din, "DIN", 0, 0};
+	din.set_port(0, &dinMIDIPorts);
+	return din;
+}
+} // namespace
+
+PLACE_SDRAM_BSS Endpoint dinEndpoint = makeDinEndpoint();
+
+namespace {
 /// DIN, routed to the DIN port: it is always connected.
 Device dinDevice() {
-	Device device = Device::din(midiEngine.midiThru);
+	Device device = Device::din(dinEndpoint, midiEngine.midiThru);
 	(void)device.routes().add({.port = DELUGE_MIDI_DIN, .group = 0, .may_send = true});
 	return device;
 }
@@ -120,21 +128,79 @@ PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 =
 static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 3, "upstreamUSBMIDICable1, 2 and 3 are the ports the computer sees");
 PLACE_SDRAM_BSS Device dinMIDIPorts = dinDevice();
 
+namespace {
+// The live groups that outlive their connections: DIN's, and each controller's computer ports'. Plain objects, made
+// before init() attaches them, as the devices are.
+PLACE_SDRAM_DATA deluge::midi::GroupProtocol dinLiveGroup; // a group starts with bend ranges and zones: not zeros
+PLACE_SDRAM_DATA deluge::midi::GroupProtocol computerLiveGroups[DELUGE_USB_NUM_CONTROLLERS]
+                                                               [DELUGE_USB_MIDI_DEVICE_PORTS];
+} // namespace
+
+PLACE_SDRAM_BSS deluge::midi::Connection dinConnection; // its port is set by init()
+
+deluge::midi::GroupProtocol& dinGroup() {
+	return dinLiveGroup;
+}
+
+deluge::midi::GroupProtocol& computerGroup(int32_t controller, UpstreamPort port) {
+	return computerLiveGroups[controller][std::to_underlying(port)];
+}
+
+deluge::midi::GroupProtocol* groupOn(const Device& device, deluge::midi::Route route) {
+	switch (device.kind()) {
+	case deluge::midi::DeviceKind::Din:
+		return route.port == dinConnection.port() ? &dinGroup() : nullptr;
+	case deluge::midi::DeviceKind::UsbUpstream:
+		for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
+			if (peripheralConnections[ip].connection.port() == route.port) {
+				return &computerGroup(ip, device.upstream_port());
+			}
+		}
+		return nullptr;
+	case deluge::midi::DeviceKind::UsbDownstream:
+		for (auto& controller : connectedUSBMIDIDevices) {
+			for (ConnectedUSBMIDIDevice& slot : controller) {
+				if (slot.connection.port() != route.port) {
+					continue;
+				}
+				const deluge::midi::Connection::Cable* found = slot.connection.cable(route.group);
+				return found != nullptr && found->device == &device ? found->group : nullptr;
+			}
+		}
+		return nullptr;
+	}
+	return nullptr;
+}
+
+PLACE_SDRAM_TEXT void setPortZones(Device& device, deluge::midi::Direction direction, uint8_t lower_last,
+                                   uint8_t upper_last) {
+	(void)device.expression_config().set_zones(direction, lower_last, upper_last);
+	forEachConnectedGroup(
+	    device, [&](deluge::midi::GroupProtocol& group) { (void)group.set_zones(direction, lower_last, upper_last); });
+}
+
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
 
-bool anyChangesToSave = false;
-
-void init() {
+PLACE_SDRAM_TEXT void init() {
 	// Assign each device slot its boundary MIDI port, then initialise the MIDI
 	// transport. Runs before the USB stack is opened, so the ports are valid
 	// before any send/receive can use them.
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
 		for (int32_t d = 0; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			connectedUSBMIDIDevices[ip][d].port = deluge_midi_usb_host_port(d);
+			connectedUSBMIDIDevices[ip][d].connection.set_port(deluge_midi_usb_host_port(d));
 		}
-		peripheralConnections[ip].port = deluge_midi_usb_peripheral_port();
+		peripheralConnections[ip].connection.set_port(deluge_midi_usb_peripheral_port());
+		// The computer's ports' live groups start from their ports' configurations
+		forEachComputerPort(
+		    [ip](Device& port) { (void)computerGroup(ip, port.upstream_port()).configure(port.expression_config()); });
 	}
+	// DIN is always connected
+	(void)dinGroup().configure(dinMIDIPorts.expression_config());
+	const std::array<deluge::midi::Connection::Cable, 1> din{
+	    {{.device = &dinMIDIPorts, .group = &dinGroup(), .may_send = true}}};
+	dinConnection.set_port(DELUGE_MIDI_DIN);
+	dinConnection.attach(dinEndpoint, din);
 	deluge_midi_init();
 }
 
@@ -173,10 +239,10 @@ void slowRoutine() {
 		sendMCMsNowIfNeeded(device);
 
 		// A device's connect hook runs here, on the routine after it connected
-		if (device.connection().freshly_connected) {
+		if (device.attachment().freshly_connected) {
 			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED);
 			// Must be set to false here or the hook will run forever
-			device.connection().freshly_connected = false;
+			device.attachment().freshly_connected = false;
 		}
 	});
 }
@@ -253,11 +319,11 @@ Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendo
 }
 
 void recountSmallestMPEZonesForCable(Device& cable) {
-	if (!cable.connection().slots) {
+	if (!cable.attachment().slots) {
 		return;
 	}
 
-	const deluge::midi::MpeZones& out = cable.group().zones(deluge::midi::Direction::Out);
+	const deluge::midi::MpeZones& out = cable.expression_config().zones(deluge::midi::Direction::Out);
 	if (out.lower_last_member() && out.lower_last_member() < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
 		lowestLastMemberChannelOfLowerZoneOnConnectedOutput = out.lower_last_member();
 	}
@@ -284,12 +350,12 @@ void recountSmallestMPEZones() {
 }
 
 void connectedNow(Device& device, int32_t midiDeviceNum) {
-	device.connection().slots |= (1 << midiDeviceNum);
-	device.connection().mcm_countdown = 2;
+	device.attachment().slots |= (1 << midiDeviceNum);
+	device.attachment().mcm_countdown = 2;
 }
 
 void sendMCMsNowIfNeeded(Device& device) {
-	uint8_t& countdown = device.connection().mcm_countdown;
+	uint8_t& countdown = device.attachment().mcm_countdown;
 	if (countdown) {
 		countdown--;
 		if (!countdown) {
@@ -299,45 +365,44 @@ void sendMCMsNowIfNeeded(Device& device) {
 }
 
 void forgetHeldNotes() {
-	forEachComputerPort([](Device& port) { port.group().forget_held(); });
-	dinMIDIPorts.group().forget_held();
-	forEachHostedDevice([](Device& device) {
-		forEachConnectedGroup(device, [](deluge::midi::GroupProtocol& group) { group.forget_held(); });
-	});
+	const auto forget = [](deluge::midi::GroupProtocol& group) { group.forget_held(); };
+	forEachComputerPort([&](Device& port) { forEachConnectedGroup(port, forget); });
+	forEachConnectedGroup(dinMIDIPorts, forget);
+	forEachHostedDevice([&](Device& device) { forEachConnectedGroup(device, forget); });
 }
 
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
 static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
 
-void configuredAsPeripheral(int32_t ip) {
-	// The computer's connection carries all the upstream cables
-	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
-
-	connectedDevice->setup();
-	// Each port on its own cable, its index on the endpoint
+PLACE_SDRAM_TEXT void configuredAsPeripheral(int32_t ip) {
+	// The computer's connection carries all the upstream ports, each on the cable of its index, with its live group
+	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
+	std::array<deluge::midi::Connection::Cable, DELUGE_USB_MIDI_DEVICE_PORTS> cables{};
 	forEachComputerPort([&](Device& port) {
 		const uint8_t cable = port.port();
-		connectedDevice->cable[cable] = &port;
-		(void)port.routes().add({.port = connectedDevice->port, .group = cable, .may_send = true});
+		cables[cable] = {.device = &port, .group = &computerGroup(ip, port.upstream_port()), .may_send = true};
+		(void)port.routes().add({.port = connection.port(), .group = cable, .may_send = true});
 		connectedNow(port, 0);
-		connectedDevice->maxPortConnected = std::max<int32_t>(connectedDevice->maxPortConnected, cable);
 	});
+	connection.attach(computerEndpoint, cables);
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
 
-void detachedAsPeripheral(int32_t ip) {
-	// will need to reset all devices if more are added
-	int32_t ports = peripheralConnections[ip].maxPortConnected;
-	for (int32_t i = 0; i <= ports; i++) {
-		peripheralConnections[ip].cable[i] = nullptr;
-	}
+PLACE_SDRAM_TEXT void detachedAsPeripheral(int32_t ip) {
+	deluge::midi::Connection& connection = peripheralConnections[ip].connection;
 	forEachComputerPort([&](Device& port) {
-		port.connection().slots = 0;
-		port.routes().remove_on(peripheralConnections[ip].port);
-		port.group().forget_sysex(); // a SysEx begun before the detach never ends
-		port.group().forget_held();  // no note-off comes for a note held when it went
+		port.attachment().slots = 0;
+		port.routes().remove_on(connection.port());
+		// The live group outlives the computer going; what it was in the middle of does not
+		deluge::midi::GroupProtocol& live = computerGroup(ip, port.upstream_port());
+		live.forget_sysex(); // a SysEx begun before the detach never ends
+		live.forget_held();  // no note-off comes for a note held when it went
+		// A SysEx request it queued is answered nowhere, as when the reply had no route (its RPN state and reply ID
+		// stay: the group does)
+		midiEngine.connection_gone(live);
 	});
+	connection.detach();
 
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
@@ -357,8 +422,7 @@ Device* getOrCreateHostedPortFromDetails(std::string* name, uint16_t vendorId, u
 }
 
 std::optional<uint8_t> savedHostPort(const Device& device, bool any_port) {
-	if (any_port || device.kind() != deluge::midi::DeviceKind::UsbDownstream || device.endpoint() == nullptr
-	    || !device.endpoint()->multi_port()) {
+	if (any_port || device.kind() != deluge::midi::DeviceKind::UsbDownstream || !device.endpoint().multi_port()) {
 		return std::nullopt;
 	}
 	return static_cast<uint8_t>(device.port() + 1);
@@ -481,323 +545,11 @@ void readDevicesInline();
 void parseDevices(Deserializer& reader);
 /// @brief Write the device table into an already-opened serialiser, file- or memory-backed.
 void serialiseDevices(Serializer& writer);
-/// @brief `deluge::storage::bytes::ParseFn` for @ref parseDevices.
-void parseDevicesBytes(void* ctx, char* bytes, uint32_t len);
-
-/// @brief Whether any port or hosted device has settings worth putting in the file.
-///
-/// Factored out of `writeDevicesInline` so the dispatcher can ask it before choosing an arm: a
-/// "nothing worth writing" answer means DELETE the file, and this channel carries no unlink.
-bool anythingWorthWriting() {
-	if (deviceWorthWriting(dinMIDIPorts) || deviceWorthWriting(upstreamUSBMIDICable1)
-	    || deviceWorthWriting(upstreamUSBMIDICable2)) {
-		return true;
-	}
-	bool worth = false;
-	forEachHostedDevice([&worth](const Device& device) { worth = worth || deviceWorthWriting(device); });
-	return worth;
-}
-
-void writeDevicesToFile() {
-	if (deluge::storage::bytes::usingByteChannel() && anyChangesToSave && !anythingWorthWriting()) {
-		// Nothing worth keeping: remove the file -- the unlink the inline arm below makes inline, carried by the
-		// channel instead. A file that is already gone counts as removed.
-		if (deluge::storage::bytes::submitUnlink(MIDI_DEVICES_XML)) {
-			anyChangesToSave = false;
-			return;
-		}
-	}
-	if (deluge::storage::bytes::usingByteChannel() && anyChangesToSave && anythingWorthWriting()) {
-		// Serialise into memory -- no card contact at all -- and hand the bytes over. The serialiser
-		// dies at the end of this scope, which is safe because `submitWrite` copies.
-		XMLSerializer writer;
-		writer.setMemoryBased();
-		writer.write(StorageManager::kXmlDocumentHead); // the inline arm gets this from createXMLFile
-		serialiseDevices(writer);
-		if (deluge::storage::bytes::submitWrite(MIDI_DEVICES_XML, writer.getBufferPtr(),
-		                                        static_cast<uint32_t>(writer.bytesWritten()))) {
-			// Cleared here rather than on the collect, for the reason `PerformanceView` gives: the
-			// flag means "the table in memory matches what we last asked to be stored", and the ask
-			// has happened.
-			anyChangesToSave = false;
-			return;
-		}
-		// Not taken: too large for the channel (a busy channel queues instead). The body below runs only where
-		// blocking is legal; after boot it is refused and nothing is written.
-	}
-	// A refusal leaves `anyChangesToSave` set, so the next save retries.
-	(void)deluge::storage::bytes::runDuringBoot([](void*) { writeDevicesInline(); }, nullptr);
-}
-
-void writeDevicesInline() {
-	deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Settings);
-	if (!anyChangesToSave) {
-		return;
-	}
-	anyChangesToSave = false;
-
-	if (!anythingWorthWriting()) {
-		// If still here, nothing worth writing. Delete the file if there was one.
-		deluge::io::unlink(MIDI_DEVICES_XML); // May give error, but no real consequence from that.
-		return;
-	}
-
-	Error error = StorageManager::createXMLFile(MIDI_DEVICES_XML, smSerializer, true);
-	if (error != Error::NONE) {
-		return;
-	}
-
-	serialiseDevices(GetSerializer());
-	GetSerializer().closeFileAfterWriting();
-}
-
-void serialiseDevices(Serializer& writer) {
-	writer.writeOpeningTagBeginning("midiDevices");
-	writer.writeFirmwareVersion();
-	writer.writeEarliestCompatibleFirmwareVersion("4.0.0");
-	writer.writeOpeningTagEnd();
-
-	if (deviceWorthWriting(dinMIDIPorts)) {
-		writeDeviceToFile(dinMIDIPorts, writer, "dinPorts");
-	}
-	if (deviceWorthWriting(upstreamUSBMIDICable1)) {
-		writeDeviceToFile(upstreamUSBMIDICable1, writer, "upstreamUSBDevice");
-	}
-	if (deviceWorthWriting(upstreamUSBMIDICable2)) {
-		writeDeviceToFile(upstreamUSBMIDICable2, writer, "upstreamUSBDevice2");
-	}
-
-	forEachHostedDevice([&writer](Device& device) {
-		if (deviceWorthWriting(device)) {
-			writeDeviceToFile(device, writer, "hostedUSBDevice");
-		}
-		// Stow this for the hook  point later
-		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
-	});
-
-	writer.writeClosingTag("midiDevices");
-}
-
-bool successfullyReadDevicesFromFile = false; // We'll only do this one time
-
-void factoryReset(bool showPopup) {
-	if (showPopup) {
-		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_RESET_MIDI_DEVICES);
-	}
-
-	// May give an error (e.g. no such file), but there is no real consequence from that.
-	(void)deluge::io::unlink(MIDI_DEVICES_XML);
-
-	// Back to factory settings, still connected: a computer plugged in keeps its routes until it goes
-	const auto reset = [](Device& device, Device factory) {
-		factory.routes() = device.routes();
-		factory.connection() = device.connection();
-		device = std::move(factory);
-	};
-	reset(upstreamUSBMIDICable1, Device::upstream(computerEndpoint, UpstreamPort::Midi, midiEngine.midiThru));
-	reset(upstreamUSBMIDICable2, Device::upstream(computerEndpoint, UpstreamPort::Mpe, midiEngine.midiThru));
-	reset(upstreamUSBMIDICable3, Device::upstream(computerEndpoint, UpstreamPort::Sysex, midiEngine.midiThru));
-	dinMIDIPorts = dinDevice();
-
-	recountSmallestMPEZones();
-	anyChangesToSave = false;
-	successfullyReadDevicesFromFile = false;
-	readDevicesFromFile();
-}
-
-bool readDevicesFromFile(deluge::storage::bytes::DoneFn onDone) {
-	if (deluge::storage::bytes::usingByteChannel()) {
-		if (successfullyReadDevicesFromFile) {
-			return false; // Yup, we only want to do this once -- and nothing was submitted, so nothing will report
-		}
-		if (deluge::storage::bytes::submitRead(MIDI_DEVICES_XML, LEGACY_MIDI_DEVICES_XML, &parseDevicesBytes,
-		                                       /*onAbsent=*/nullptr, nullptr, onDone)) {
-			return true;
-		}
-		// Not taken (a busy channel queues instead): the body below runs only where blocking is legal, which
-		// here is nowhere, so the table in memory stands.
-	}
-	// No blocking arm -- see readSettingsFromFile for why. The device table in memory stands.
-	return false;
-}
-
-void parseDevicesBytes(void* /*ctx*/, char* bytes, uint32_t len) {
-	// `activeDeserializer` goes back on EVERY path, the failed open included -- see
-	// `RuntimeFeatureSettings::parseSettingsBytes`, which carries the full reasoning.
-	FileDeserializer* previous = activeDeserializer;
-	if (StorageManager::openDelugeBuffer(std::span{reinterpret_cast<uint8_t*>(bytes), len}, false, "midiDevices")
-	    == Error::NONE) {
-		parseDevices(*activeDeserializer);
-		successfullyReadDevicesFromFile = true;
-	}
-	activeDeserializer = previous;
-}
-
-void readDevicesInline() {
-	deluge::storage::bytes::noteIoTier(deluge::storage::bytes::IoTier::Settings);
-	// Blocks on the card, so legal only before boot finishes. Nothing calls this: readDevicesFromFile()
-	// has no blocking arm.
-	if (successfullyReadDevicesFromFile) {
-		return; // Yup, we only want to do this once
-	}
-
-	switch (deluge::storage::bootstrap_action(StorageManager::fileExists(MIDI_DEVICES_XML))) {
-	case deluge::storage::Bootstrap::Load:
-		break; // fall through to parsing, exactly as today
-
-	case deluge::storage::Bootstrap::WriteDefaults: {
-		// Genuinely absent: since we changed the file path for the MIDIDevices.XML in c1.3, it's
-		// possible that a MIDIDevice file may exist in the root of the SD card; if so, let's move
-		// it to the new SETTINGS folder (but first make sure folder exists).
-		auto result = deluge::io::mkdir(SETTINGS_FOLDER);
-		if (result.has_value() || result.error() == deluge::io::Status::EXISTS) {
-			auto renamed = deluge::io::rename(LEGACY_MIDI_DEVICES_XML, MIDI_DEVICES_XML);
-			if (renamed.has_value()) {
-				// this means we moved it; confirm the migration actually landed before trusting
-				// the new path.
-				if (deluge::storage::bootstrap_action(StorageManager::fileExists(MIDI_DEVICES_XML))
-				    == deluge::storage::Bootstrap::Load) {
-					break; // fall through to parsing
-				}
-			}
-		}
-		return;
-	}
-
-	case deluge::storage::Bootstrap::UseInMemoryOnly:
-		// Existence unknown: use in-memory defaults for this session and write nothing.
-		return;
-	}
-
-	Error error = StorageManager::openDocumentSynchronously(MIDI_DEVICES_XML, "midiDevices");
-	if (error != Error::NONE) {
-		return;
-	}
-	parseDevices(*activeDeserializer);
-	activeDeserializer->closeWriter();
-	StorageManager::releaseDocumentStaging();
-	successfullyReadDevicesFromFile = true;
-}
-
-void parseDevices(Deserializer& reader) {
-	char const* tagName;
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		if (!strcmp(tagName, "dinPorts")) {
-			readDeviceFromFile(dinMIDIPorts, reader);
-		}
-		else if (!strcmp(tagName, "upstreamUSBDevice")) {
-			readDeviceFromFile(upstreamUSBMIDICable1, reader);
-		}
-		else if (!strcmp(tagName, "upstreamUSBDevice2")) {
-			readDeviceFromFile(upstreamUSBMIDICable2, reader);
-		}
-		else if (!strcmp(tagName, "upstreamUSBDevice3")) {
-			readDeviceFromFile(upstreamUSBMIDICable3, reader);
-		}
-		else if (!strcmp(tagName, "hostedUSBDevice")) {
-			readAHostedDeviceFromFile(reader);
-		}
-
-		reader.exitTag();
-	}
-
-	recountSmallestMPEZones();
-
-	deluge::gui::ui::mpeZonesPotentiallyUpdated();
-}
-
-namespace {
-/// Starts @p port from @p seed: its settings, and each zone the port has not set (as reading a zone leaves one an MCM
-/// or the user set since).
-void applySeed(Device& port, const deluge::midi::PortSeed& seed) {
-	port.settings() = seed.settings;
-	for (const auto& [direction, zones] :
-	     {std::pair{deluge::midi::Direction::In, seed.in}, std::pair{deluge::midi::Direction::Out, seed.out}}) {
-		const deluge::midi::MpeZones& now = port.group().zones(direction);
-		const uint8_t lower = now.lower_last_member() != deluge::midi::MpeZones::kLowerOff ? now.lower_last_member()
-		                                                                                   : zones.lower_last_member();
-		const uint8_t upper = now.upper_last_member() != deluge::midi::MpeZones::kUpperOff ? now.upper_last_member()
-		                                                                                   : zones.upper_last_member();
-		(void)port.group().set_zones(direction, lower, upper);
-	}
-}
-} // namespace
-
-void readAHostedDeviceFromFile(Deserializer& reader) {
-	std::string name;
-	uint16_t vendorId = 0;
-	uint16_t productId = 0;
-	std::optional<uint8_t> hostPort;
-	// The entry's settings go into the port it names, or (it names none: written before ports were told apart) into a
-	// scratch port that then seeds every port of the device. Made at its first setting, once the identity is read.
-	Device* port = nullptr;
-	Endpoint* seeded = nullptr;
-	std::optional<Device> scratch;
-
-	char const* tagName;
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		if (!strcmp(tagName, "vendorId")) {
-			vendorId = reader.readTagOrAttributeValueHex(0);
-		}
-		else if (!strcmp(tagName, "productId")) {
-			productId = reader.readTagOrAttributeValueHex(0);
-		}
-		else if (!strcmp(tagName, "name")) {
-			reader.readTagOrAttributeValueString(name);
-		}
-		else if (!strcmp(tagName, "hostPort")) {
-			const int32_t number = reader.readTagOrAttributeValueInt();
-			if (number >= 1 && number <= deluge::project::kMaxHostPort) {
-				hostPort = static_cast<uint8_t>(number);
-			}
-		}
-		else {
-			if (port == nullptr && !scratch && (!name.empty() || vendorId != 0)) {
-				if (hostPort) {
-					port = getOrCreateHostedPortFromDetails(&name, vendorId, productId, hostPort);
-				}
-				else if ((seeded = getOrCreateHostedEndpoint(&name, vendorId, productId)) != nullptr) {
-					scratch.emplace(Device::hosted(*seeded, 0, midiEngine.midiThru));
-				}
-			}
-			if (Device* into = port != nullptr ? port : (scratch ? &*scratch : nullptr)) {
-				(void)readDeviceTag(*into, tagName, reader);
-			}
-		}
-		reader.exitTag();
-	}
-
-	if (scratch && seeded != nullptr) {
-		const deluge::midi::PortSeed seed{.settings = scratch->settings(),
-		                                  .in = scratch->group().zones(deluge::midi::Direction::In),
-		                                  .out = scratch->group().zones(deluge::midi::Direction::Out)};
-		seeded->set_seed(seed);
-		(void)getOrCreateHostedPort(*seeded, 0); // the device the entry describes, made as it always was
-		for (Device* each : seeded->ports()) {
-			if (each != nullptr) {
-				applySeed(*each, seed);
-			}
-		}
-	}
-}
-
 } // namespace MIDIDeviceManager
 
 int ConnectedUSBMIDIDevice::sendBufferSpace() {
 	// Bytes of serial MIDI, 3 per packet
-	return static_cast<int>(deluge_midi_write_room(port));
-}
-
-void ConnectedUSBMIDIDevice::setup() {
-	// The transport state (counters, sequence bit) is reset below the boundary,
-	// from the HAL enumeration path. Default to only a single port.
-	maxPortConnected = 0;
-}
-ConnectedUSBMIDIDevice::ConnectedUSBMIDIDevice() {
-	// The real port is assigned by MIDIDeviceManager::init() before the USB stack
-	// can deliver anything.
-	port = 0;
-	maxPortConnected = 0;
+	return static_cast<int>(deluge_midi_write_room(connection.port()));
 }
 
 #pragma GCC diagnostic pop

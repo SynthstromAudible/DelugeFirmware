@@ -13,7 +13,7 @@
 //! # One operation at a time, keyed by kind and path
 //!
 //! `REQUEST`, `IN_FLIGHT` and `RESULT` each hold at most one entry, keyed by [`ByteOp`] as
-//! well as the path: `SETTINGS/MIDIDevices.XML` is both read and written, and a path-only match
+//! well as the path: `SETTINGS/MIDI/Follow.json` is both read and written, and a path-only match
 //! would hand a read's bytes to a write's caller, which would then believe its settings were saved.
 //! Single-flight rather than a queue because the filesystem serialises everything anyway (`with_fs`
 //! is one mutex), and it makes refusal observable.

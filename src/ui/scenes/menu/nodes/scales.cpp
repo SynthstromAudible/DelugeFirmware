@@ -16,7 +16,7 @@
  */
 
 /// @file
-/// @brief `ActiveScalesItem`'s members. See `scales.h`.
+/// @brief `ActiveScalesItem`'s members. See `ui/scenes/menu/nodes/scales.h`.
 
 #include "ui/scenes/menu/nodes/scales.h"
 #include "ui/views/oled/menu.h"
@@ -31,7 +31,7 @@
 
 #include "ui/gfx/oled/icons.h"
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -48,16 +48,10 @@ namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-/// @brief The number of rows both items draw: `PresetScale` 0 .. `LAST_PRESET_SCALE`
-///        (`music/preset_scales.h`).
-///
-/// `NUM_PRESET_SCALES` is `LAST_PRESET_SCALE + 1`, i.e. the preset scales and nothing after them -- `USER_SCALE` and
-/// the rest of `NUM_SCALELIKE` are not offered here, exactly as `ActiveScaleMenu::selectEncoderAction`'s clamp to
-/// `LAST_PRESET_SCALE` (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`) says.
-constexpr size_t kScaleRows = deluge::music::NUM_PRESET_SCALES;
-static_assert(kScaleRows == static_cast<size_t>(deluge::music::LAST_PRESET_SCALE) + 1,
-              "the row count must be the closed range legacy's clamp allows, or the last scale is "
-              "unreachable (too few) or a non-preset scalelike leaks in (too many)");
+/// @brief The number of rows both items draw: one per built-in preset (`music/scales.h`), in menu order, and
+///        nothing after them -- the user scale is not offered here, exactly as `ActiveScaleMenu::selectEncoderAction`'s
+///        clamp to the last preset (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`) says.
+constexpr size_t kScaleRows = deluge::music::built_in_scales().size();
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;
@@ -76,6 +70,13 @@ std::string_view disabled_path(size_t index) {
 	return paths[index];
 }
 
+/// @brief The display name of the preset at row @p index, below kScaleRows.
+std::string_view scale_name(size_t index) {
+	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
+	const std::optional<deluge::music::ScaleId> scale = scales.at(index);
+	return scale ? scales.get(*scale).name : std::string_view{};
+}
+
 /// @brief The node on screen, so the item can draw its own title and name itself as the write's
 ///        target. The helper `nodes/dynamic.cpp` and `nodes/settings.cpp` keep.
 const Node* focused_of(const MenuState& state) {
@@ -87,8 +88,8 @@ const Node* focused_of(const MenuState& state) {
 size_t preset_scale_names(const MenuContext& /*ctx*/, std::span<std::string_view> out) {
 	const size_t count = std::min(kScaleRows, out.size());
 	for (size_t i = 0; i < count; i++) {
-		// `scalelikeNames` holds `char const*` with static storage, so the views outlive the call.
-		out[i] = std::string_view{deluge::music::scalelikeNames[i]};
+		// The registry's names are string literals, so the views outlive the call.
+		out[i] = scale_name(i);
 	}
 	return count;
 }
@@ -107,7 +108,8 @@ bool ActiveScalesItem::is_disabled(const MenuContext& ctx, size_t index) const {
 		return path.has_value() && bind::read_device_flag(ctx.ports.device, *path);
 	}
 	if (ctx.model != nullptr) {
-		return ctx.model->scale.disabled_preset_scales[index];
+		const std::optional<deluge::music::ScaleId> scale = deluge::music::built_in_scales().at(index);
+		return scale && ctx.model->scale.disabled_scales.contains(*scale);
 	}
 	return false;
 }
@@ -135,7 +137,7 @@ deluge::ui::views::oled::MenuList ActiveScalesItem::present(const MenuContext& c
 	// name with a checked box unless it is disabled.
 	for (size_t i = 0; i < kScaleRows; i++) {
 		rows.rows[i] = {};
-		rows.rows[i].label = std::string_view{deluge::music::scalelikeNames[i]};
+		rows.rows[i].label = scale_name(i);
 		rows.rows[i].icon = is_disabled(ctx, i) ? &deluge::ui::gfx::oled::icons::uncheckedBox
 		                                        : &deluge::ui::gfx::oled::icons::checkedBox;
 		rows.rows[i].selectable = true;

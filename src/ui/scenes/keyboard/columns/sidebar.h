@@ -24,7 +24,7 @@ struct SidebarBinding {
 	bind::SessionMacros* macros = nullptr;
 	services::GlobalControls* global = nullptr;
 	bind::KeyboardSettings settings;
-	music::Scale scale = music::NO_SCALE;
+	std::optional<music::ScaleChoice> scale;
 	bool shift = false;
 	bool affect_entire = false;
 	uint32_t now_ms = 0;

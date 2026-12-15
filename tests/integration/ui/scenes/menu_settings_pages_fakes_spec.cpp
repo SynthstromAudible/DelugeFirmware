@@ -3,8 +3,9 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "project/song.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -28,7 +29,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "midi/device_id.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/instrument_slot.h"
@@ -353,7 +354,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		MenuContext ctx = r.fakes.settings_context(/*with_model=*/false);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		ctx.addresses.slot = deluge::project::SlotAddress{.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = 7};
 		ctx.source_index = 0;
@@ -366,10 +367,10 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		deluge::ui::shell::TextScratch scratch;
 		expect(std::string{nodes::range_row_label(ctx, 1, buf.data(), buf.size(), scratch)})
 			.to_equal(std::string{"C#3    - top"});
-		model.scale.key.rootNote = 5; // F major, a flat key
+		model.scale.key.root = 5; // F major, a flat key
 		expect(std::string{nodes::range_row_label(ctx, 1, buf.data(), buf.size(), scratch)})
 			.to_equal(std::string{"D"} + deluge::ui::gfx::oled::kFlatGlyph + "3    - top");
-		model.scale.key.rootNote = 0; // C major, spelled with sharps
+		model.scale.key.root = 0; // C major, spelled with sharps
 		expect(std::string{nodes::range_row_label(ctx, 1, buf.data(), buf.size(), scratch)})
 			.to_equal(std::string{"C#3    - top"});
 		expect(r.fakes.host.device.stores.empty()).to_be_true();
@@ -424,11 +425,11 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		MenuContext ctx = r.open_settings(nodes::default_key);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		std::array<char, deluge::ui::widgets::oled::kRangeTextMax> scratch{};
 		expect(std::string{nodes::format_range_key(1, &ctx, scratch)}).to_equal(std::string{"C#"});
-		model.scale.key.rootNote = 5; // F major
+		model.scale.key.root = 5; // F major
 		expect(std::string{nodes::format_range_key(1, &ctx, scratch)})
 		    .to_equal(std::string{"D"} + deluge::ui::gfx::oled::kFlatGlyph);
 	});
@@ -451,11 +452,11 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		FakeMenuShell r;
 		const MenuContext ctx = r.open_settings(nodes::default_scales);
 		std::vector<std::string> want;
-		for (size_t i = 0; i < deluge::music::NUM_SCALELIKE; ++i) {
-			if (i != deluge::music::USER_SCALE) {
-				want.emplace_back(deluge::music::scalelikeNames[i]);
-			}
+		for (size_t i = 0; i < deluge::test::preset_count(); ++i) {
+			want.emplace_back(std::string{deluge::test::preset_name(i)});
 		}
+		want.emplace_back("RANDOM");
+		want.emplace_back("NONE");
 		expect(names_of(nodes::default_scale, ctx)).to_equal(want);
 		expect(menu::bindings::read(nodes::default_scale, ctx)).to_equal(0);
 		menu::bindings::write(nodes::default_scale, ctx, 16);

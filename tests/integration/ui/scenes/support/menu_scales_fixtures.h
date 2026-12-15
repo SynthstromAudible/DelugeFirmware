@@ -1,63 +1,76 @@
 #pragma once
 
 /// @file
-/// @brief The fixtures of the two preset-scale checklists: a guard over both bitsets and the asymmetric bitset every
+/// @brief The fixtures of the two preset-scale checklists: a guard over both sets and the asymmetric set every
 ///        example starts from. The spec and the menu oracle freezer share them.
 
 #include "model/song/song.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "storage/flash_storage.h"
 
-#include <bitset>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace deluge::ui::scenes::spec::scales {
 
-/// @brief Saves and restores both bitsets, so no example leaks into the next.
+/// @brief Saves and restores both sets, so no example leaks into the next.
 struct ScalesGuard {
-	std::bitset<deluge::music::NUM_PRESET_SCALES> saved_flash = FlashStorage::defaultDisabledPresetScales;
-	std::bitset<deluge::music::NUM_PRESET_SCALES> saved_song{};
+	deluge::music::ScaleSet saved_flash = FlashStorage::defaultDisabledScales;
+	deluge::music::ScaleSet saved_song{};
 	Song* song = currentSong;
 
 	ScalesGuard() {
 		if (song != nullptr) {
-			saved_song = song->project.scale.disabled_preset_scales;
+			saved_song = song->project.scale.disabled_scales;
 		}
 	}
 	ScalesGuard(const ScalesGuard&) = delete;
 	ScalesGuard& operator=(const ScalesGuard&) = delete;
 	~ScalesGuard() {
-		FlashStorage::defaultDisabledPresetScales = saved_flash;
+		FlashStorage::defaultDisabledScales = saved_flash;
 		if (song != nullptr) {
-			song->project.scale.disabled_preset_scales = saved_song;
+			song->project.scale.disabled_scales = saved_song;
 		}
 	}
 };
 
-/// @brief A repeatable, asymmetric starting bitset -- not all-on and not all-off, so a renderer that drew one box for
+/// @brief A repeatable, asymmetric starting set -- not all-on and not all-off, so a renderer that drew one box for
 ///        every row would be visible.
-inline std::bitset<deluge::music::NUM_PRESET_SCALES> sentinel_bits() {
-	std::bitset<deluge::music::NUM_PRESET_SCALES> bits;
-	for (size_t i = 0; i < deluge::music::NUM_PRESET_SCALES; i++) {
-		bits[i] = (i % 3) == 1;
+inline deluge::music::ScaleSet sentinel_bits() {
+	deluge::music::ScaleSet set;
+	for (const deluge::music::ScaleId id : deluge::music::built_in_scales().ids()) {
+		if (deluge::music::built_in_scales().index_of(id) % 3 == 1) {
+			set.add(id);
+		}
 	}
-	return bits;
+	return set;
 }
 
-/// @brief @p bits as the lowercase hex of its value, the way the reference rows hold a bitset.
-inline std::string bits_hex(const std::bitset<deluge::music::NUM_PRESET_SCALES>& bits) {
-	static constexpr char kDigits[] = "0123456789abcdef";
-	std::string out;
-	for (size_t nibble = (deluge::music::NUM_PRESET_SCALES + 3) / 4; nibble > 0; nibble--) {
-		unsigned digit = 0;
-		for (size_t b = 0; b < 4; b++) {
-			const size_t index = (nibble - 1) * 4 + b;
-			if (index < deluge::music::NUM_PRESET_SCALES && bits[index]) {
-				digit |= 1U << b;
-			}
+/// @brief The set with every built-in scale it lacks and none it has.
+inline deluge::music::ScaleSet complement(deluge::music::ScaleSet set) {
+	deluge::music::ScaleSet out;
+	for (const deluge::music::ScaleId id : deluge::music::built_in_scales().ids()) {
+		if (!set.contains(id)) {
+			out.add(id);
 		}
-		out += kDigits[digit];
+	}
+	return out;
+}
+
+/// @brief Whether the scale at place @p index is in @p set.
+inline bool has(const deluge::music::ScaleSet& set, size_t index) {
+	return set.contains(*deluge::music::built_in_scales().at(index));
+}
+
+/// @brief @p set as the lowercase hex of its bits by place, the way the reference rows hold a bitset.
+inline std::string bits_hex(const deluge::music::ScaleSet& set) {
+	static constexpr char kDigits[] = "0123456789abcdef";
+	const std::size_t count = deluge::music::built_in_scales().size();
+	const uint64_t bits = deluge::music::built_in_scales().bits_of(set);
+	std::string out;
+	for (size_t nibble = (count + 3) / 4; nibble > 0; nibble--) {
+		out += kDigits[(bits >> ((nibble - 1) * 4)) & 0xFU];
 	}
 	return out;
 }

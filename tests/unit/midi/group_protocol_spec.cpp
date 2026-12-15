@@ -16,6 +16,7 @@
  */
 
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/rpn.h"
 #include "midi/ump.h"
@@ -205,26 +206,27 @@ describe group_protocol("deluge::midi::GroupProtocol", $ {
 		expect(protocol.held(4, 64)).to_be_false();
 	});
 
-	it("announces the output zones that are on, lower first, and keeps the directions apart", _ {
+	it("starts from a configuration", _ {
+		ExpressionConfig config;
+		(void)config.set_zones(Direction::In, 3, 12);
+		config.expression(Direction::In).set_zone_bend_range(Zone::Lower, BendRangeKind::Member, 24);
+		(void)config.set_zones(Direction::Out, 6, 15);
 		GroupProtocol protocol;
-		(void)protocol.set_zones(Direction::Out, 5, 10);
-		std::vector<Message> sent;
-		protocol.announce_output_zones([&](const Message& m) { sent.push_back(m); });
-		std::vector<Message> want;
-		for (const Message& m : rpn_messages(0, kRpnMpeConfiguration, 5)) {
-			want.push_back(m);
-		}
-		for (const Message& m : rpn_messages(15, kRpnMpeConfiguration, 5)) {
-			want.push_back(m);
-		}
-		expect(wire_of(sent)).to_equal(wire_of(want));
-		expect(protocol.zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
-		expect(protocol.zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
+		(void)protocol.configure(config);
+		expect(protocol.zones(Direction::In).lower_last_member()).to_equal(uint8_t{3});
+		expect(protocol.zones(Direction::In).upper_last_member()).to_equal(uint8_t{12});
+		expect(protocol.zones(Direction::Out).lower_last_member()).to_equal(uint8_t{6});
+		expect(protocol.expression(Direction::In).zone_bend_range(Zone::Lower, BendRangeKind::Member))
+		    .to_equal(uint8_t{24});
+	});
 
-		(void)protocol.set_zones(Direction::Out, 0, 15);
-		sent.clear();
-		protocol.announce_output_zones([&](const Message& m) { sent.push_back(m); });
-		expect(sent.size()).to_equal(size_t{0});
+	it("reports the channels a configuration moves", _ {
+		GroupProtocol protocol;
+		(void)protocol.set_zones(Direction::In, 3, 15);
+		const ExpressionConfig plain;
+		const Effects effects = protocol.configure(plain);
+		expect(effects.zones_changed).to_be_true();
+		expect(static_cast<int>((effects.moved >> 2) & 1)).to_equal(1);
 	});
 
 	it("keeps each channel's last expression values", _ {

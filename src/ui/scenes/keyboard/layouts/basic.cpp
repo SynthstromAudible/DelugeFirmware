@@ -15,21 +15,19 @@ namespace {
 namespace colours = deluge::gui::colours;
 
 /// @brief Each octave's notes a held pad plays, as the note's place above the root.
-std::array<bool, kOctave> octave_active(const NotesState& notes, int32_t root) {
-	std::array<bool, kOctave> out{};
+std::array<bool, music::kStepsPerOctave> octave_active(const NotesState& notes, int32_t root) {
+	std::array<bool, music::kStepsPerOctave> out{};
 	for (uint8_t i = 0; i < notes.count; ++i) {
-		out[((notes.notes[i].note + kOctave) - root) % kOctave] = true;
+		out[music::pitch_class(notes.notes[i].note - root)] = true;
 	}
 	return out;
 }
 
 /// @brief The scale's notes in one octave, or none outside scale mode.
-music::NoteSet octave_scale(bool scale_mode, music::NoteSet scale, uint8_t count) {
-	music::NoteSet out;
+music::PitchClassSet octave_scale(bool scale_mode, music::PitchClassSet scale) {
+	music::PitchClassSet out;
 	if (scale_mode) {
-		for (uint8_t i = 0; i < count; ++i) {
-			out.add(scale[i]);
-		}
+		out = scale;
 	}
 	return out;
 }
@@ -97,12 +95,12 @@ void IsomorphicLayout::precalculate() {
 }
 
 void IsomorphicLayout::render(PadImage& image) {
-	const std::array<bool, kOctave> active = octave_active(notes_, root_note());
-	const music::NoteSet in_scale = octave_scale(scale_mode(), scale_notes(), scale_note_count());
+	const std::array<bool, music::kStepsPerOctave> active = octave_active(notes_, root_note());
+	const music::PitchClassSet in_scale = octave_scale(scale_mode(), scale_notes());
 	for (int32_t y = 0; y < kHeight; ++y) {
 		int32_t note = note_at(0, y);
 		int32_t colour_index = note - state().isomorphic.scroll_offset;
-		int32_t in_octave = static_cast<uint16_t>((note + kOctave) - root_note()) % kOctave;
+		int32_t in_octave = music::pitch_class(note - root_note());
 		for (int32_t x = 0; x < kWidth; x++) {
 			RGB& pad = image[y][x];
 			if (active[in_octave] || in_octave == 0) {
@@ -112,7 +110,7 @@ void IsomorphicLayout::render(PadImage& image) {
 			else if (highlights_incoming() && note < kHighestKeyboardNote && highlighted(note) != 0) {
 				pad = colours_[colour_index].adjust(highlighted(note), 1);
 			}
-			else if (in_scale.has(in_octave)) {
+			else if (in_scale.contains(in_octave)) {
 				pad = colours_[colour_index].forTail();
 			}
 			else {
@@ -126,7 +124,7 @@ void IsomorphicLayout::render(PadImage& image) {
 			}
 			++note;
 			++colour_index;
-			in_octave = (in_octave + 1) % kOctave;
+			in_octave = music::pitch_class(in_octave + 1);
 		}
 	}
 }
@@ -135,22 +133,22 @@ void IsomorphicLayout::render(PadImage& image) {
 
 int32_t InKeyLayout::note_from_pad_index(int32_t pad_index) const {
 	const base::Quotient q = base::divide(pad_index, scale_note_count());
-	return static_cast<uint16_t>(static_cast<uint8_t>(q.quotient) * kOctave + root_note()
-	                             + scale_notes()[static_cast<uint8_t>(q.remainder)]);
+	return static_cast<uint16_t>(music::octave_steps(static_cast<uint8_t>(q.quotient)) + root_note()
+	                             + scale_notes().at(static_cast<uint8_t>(q.remainder)));
 }
 
 int32_t InKeyLayout::pad_index_from_note(int32_t note) const {
-	const music::NoteSet scale = scale_notes();
+	const music::PitchClassSet scale = scale_notes();
 	const uint8_t count = scale_note_count();
 	const int32_t root = root_note();
 	uint8_t place = 0;
 	for (uint8_t i = 0; i < count; ++i) {
-		if (scale[i] == ((note + kOctave) - root) % kOctave) {
+		if (scale.at(i) == music::pitch_class(note - root)) {
 			place = i;
 			break;
 		}
 	}
-	const int32_t octave = (((note + kOctave) - root) / kOctave) - 1;
+	const int32_t octave = music::octave_of(note - root);
 	return static_cast<uint16_t>(std::max<int32_t>(octave * count + place, 0));
 }
 
@@ -204,12 +202,12 @@ void InKeyLayout::precalculate() {
 }
 
 void InKeyLayout::render(PadImage& image) {
-	const std::array<bool, kOctave> active = octave_active(notes_, root_note());
+	const std::array<bool, music::kStepsPerOctave> active = octave_active(notes_, root_note());
 	for (int32_t y = 0; y < kHeight; ++y) {
 		for (int32_t x = 0; x < kWidth; x++) {
 			const auto pad_index = static_cast<uint16_t>(pad_index_at(x, y));
 			const int32_t note = note_from_pad_index(pad_index);
-			const int32_t in_scale = static_cast<uint16_t>((note + kOctave) - root_note()) % kOctave;
+			const int32_t in_scale = music::pitch_class(note - root_note());
 			const RGB source = colours_[pad_index - state().in_key.scroll_offset];
 			RGB& pad = image[y][x];
 			if (in_scale == 0 && active[in_scale]) {
@@ -247,8 +245,9 @@ int32_t PianoLayout::interval_at(int32_t x, int32_t y) const {
 }
 
 int32_t PianoLayout::note_at(int32_t x, int32_t y) const {
-	return static_cast<uint16_t>(state().piano.scroll_offset * 12 + interval_at(x, y) + 12 * (y / 2)
-	                             + 12 * ((x + state().piano.note_offset) / 7) - 1);
+	return static_cast<uint16_t>(
+	    music::octave_steps(state().piano.scroll_offset + (y / 2) + ((x + state().piano.note_offset) / 7))
+	    + interval_at(x, y) - 1);
 }
 
 void PianoLayout::evaluate(std::span<const PressedPad> presses) {
@@ -291,8 +290,8 @@ void PianoLayout::precalculate() {
 }
 
 void PianoLayout::render(PadImage& image) {
-	const std::array<bool, kOctave> active = octave_active(notes_, root_note());
-	const music::NoteSet in_scale = octave_scale(scale_mode(), scale_notes(), scale_note_count());
+	const std::array<bool, music::kStepsPerOctave> active = octave_active(notes_, root_note());
+	const music::PitchClassSet in_scale = octave_scale(scale_mode(), scale_notes());
 	for (int32_t y = 0; y < kHeight; ++y) {
 		for (int32_t x = 0; x < kWidth; x++) {
 			RGB& pad = image[y][x];
@@ -301,7 +300,7 @@ void PianoLayout::render(PadImage& image) {
 				continue;
 			}
 			const int32_t note = note_at(x, y);
-			const int32_t in_octave = static_cast<uint16_t>((note + kOctave) - root_note()) % kOctave;
+			const int32_t in_octave = music::pitch_class(note - root_note());
 			const RGB source = colours_[y / 2];
 			if (in_octave == 0 && active[in_octave]) {
 				pad = source.adjust(255, 1);
@@ -316,7 +315,7 @@ void PianoLayout::render(PadImage& image) {
 			else if (active[in_octave]) {
 				pad = source.adjust(127, 1);
 			}
-			else if (in_scale.has(in_octave) || !scale_mode()) {
+			else if (in_scale.contains(in_octave) || !scale_mode()) {
 				pad = source.adjust(186, 3);
 			}
 			else {

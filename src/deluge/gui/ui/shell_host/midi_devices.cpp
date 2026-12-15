@@ -79,7 +79,7 @@ public:
 		// never listed.
 		listed_.clear();
 		const auto keep = [this](const deluge::midi::Device& cable) {
-			if (cable.connection().slots != 0u) {
+			if (cable.attachment().slots != 0u) {
 				if (const midi::DeviceId id = midi::id_of(cable)) {
 					listed_.push_back(id);
 				}
@@ -136,22 +136,18 @@ public:
 		cable->settings().relative = settings.relative;
 		cable->settings().thru = settings.thru;
 		for (size_t dir = 0; dir < settings.zones.size(); dir++) {
-			const auto set = [&](deluge::midi::GroupProtocol& group) {
-				(void)group.set_zones(midiDirection(static_cast<int32_t>(dir)), settings.zones[dir].lower_last_member,
-				                      settings.zones[dir].upper_last_member);
-			};
-			set(cable->group()); // the saved zones
-			if (cable->kind() == deluge::midi::DeviceKind::UsbDownstream) {
-				MIDIDeviceManager::forEachConnectedGroup(*cable, set); // and each connected unit's
-			}
+			const deluge::midi::Direction direction = midiDirection(static_cast<int32_t>(dir));
+			const uint8_t lower = settings.zones[dir].lower_last_member;
+			const uint8_t upper = settings.zones[dir].upper_last_member;
+			MIDIDeviceManager::setPortZones(*cable, direction, lower, upper);
 		}
 		// `ZoneNumMemberChannels::writeCurrentValue`
-		// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`): the zone, the recount, the save
-		// mark, then -- for an output -- the MCM that tells the device its zone.
+		// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`): the zone, the recount (the next
+		// save point captures the change; main marked it here), then -- for an output -- the MCM that tells the device
+		// its zone.
 		if (settings.zones != was.zones) {
 			MIDIDeviceManager::recountSmallestMPEZones();
 		}
-		MIDIDeviceManager::anyChangesToSave = true;
 		const auto out = static_cast<size_t>(std::to_underlying(MidiDirection::OUT));
 		const deluge::ui::scenes::bind::MpeZones& now = settings.zones[out];
 		const deluge::ui::scenes::bind::MpeZones& before = was.zones[out];
@@ -191,7 +187,8 @@ private:
 		    .thru = cable.settings().thru,
 		};
 		for (size_t dir = 0; dir < s.zones.size(); dir++) {
-			const deluge::midi::MpeZones& zones = cable.group().zones(midiDirection(static_cast<int32_t>(dir)));
+			const deluge::midi::MpeZones& zones =
+			    cable.expression_config().zones(midiDirection(static_cast<int32_t>(dir)));
 			s.zones[dir] = {.lower_last_member = zones.lower_last_member(),
 			                .upper_last_member = zones.upper_last_member()};
 		}

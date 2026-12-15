@@ -31,6 +31,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/usb.h"
 #include "midi/message.h"
@@ -38,6 +39,8 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/usb_midi_capture.h"
+#include "support/midi_live_group.h"
+#include "support/midi_settings_held.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -131,7 +134,7 @@ void fresh() {
 	for (deluge::midi::Device* cable :
 	     {&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1,
 	      &MIDIDeviceManager::upstreamUSBMIDICable2, &MIDIDeviceManager::upstreamUSBMIDICable3}) {
-		cable->group().set_reply_id(deluge::midi::SysexId::Deluge);
+		deluge::test::live_group(*cable).set_reply_id(deluge::midi::SysexId::Deluge);
 	}
 	(void)take_din();
 	(void)take_usb();
@@ -252,7 +255,7 @@ Bytes deluge_sysex_of(size_t length) {
 // A cable whose requests use the developer ID sends a Deluge-header message as F0 7D and the rest after the header.
 void leg_0x7d() {
 	fresh();
-	MIDIDeviceManager::upstreamUSBMIDICable1.group().set_reply_id(deluge::midi::SysexId::Developer);
+	deluge::test::live_group(MIDIDeviceManager::upstreamUSBMIDICable1).set_reply_id(deluge::midi::SysexId::Developer);
 	Bytes want;
 	for (const size_t length : {20, 200}) {
 		const Bytes sysex = deluge_sysex_of(length);
@@ -263,7 +266,7 @@ void leg_0x7d() {
 	const std::vector<Packet> usb = take_usb();
 	check("0X7D", sysex_bytes(usb), want);
 	record("0X7D", take_din(), usb);
-	MIDIDeviceManager::upstreamUSBMIDICable1.group().set_reply_id(deluge::midi::SysexId::Deluge);
+	deluge::test::live_group(MIDIDeviceManager::upstreamUSBMIDICable1).set_reply_id(deluge::midi::SysexId::Deluge);
 }
 
 void leg_clock_after_sysex() {
@@ -458,7 +461,7 @@ void leg_hosted_slots() {
 	connect_routines();
 	plug(0);
 	connect_routines();
-	deluge::midi::Device& device = *connectedUSBMIDIDevices[0][0].cable[0];
+	deluge::midi::Device& device = *deluge::test::cable_device(connectedUSBMIDIDevices[0][0].connection, 0);
 	const auto routes = device.routes().entries();
 	check("HOSTED-ROUTES",
 	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(routes.front().port),
@@ -678,14 +681,16 @@ void leg_endpoint_cables() {
 	endpoint_in(4, {{0x09, 0x90, 0x3C, 0x40}, {0x59, 0x90, 0x3E, 0x40}});
 	drain(5);
 	// Held by each cable's connection, whose state is its own
-	const deluge::midi::GroupProtocol* first_group = connectedUSBMIDIDevices[0][4].group[0];
-	const deluge::midi::GroupProtocol* sixth_group = connectedUSBMIDIDevices[0][4].group[5];
+	const deluge::midi::GroupProtocol* first_group =
+	    deluge::test::cable_group(connectedUSBMIDIDevices[0][4].connection, 0);
+	const deluge::midi::GroupProtocol* sixth_group =
+	    deluge::test::cable_group(connectedUSBMIDIDevices[0][4].connection, 5);
 	const bool first = first_port != nullptr && first_group != nullptr && first_group->held(0, 0x3C);
 	const bool sixth = sixth_port != nullptr && sixth_group != nullptr && sixth_group->held(0, 0x3E);
 	const bool apart = first_group != nullptr && !first_group->held(0, 0x3E);
 	check("ENDPOINT-CABLES",
-	      {connectedUSBMIDIDevices[0][4].maxPortConnected, static_cast<uint8_t>(first), static_cast<uint8_t>(sixth),
-	       static_cast<uint8_t>(apart)},
+	      {static_cast<uint8_t>(connectedUSBMIDIDevices[0][4].connection.cable_count() - 1),
+	       static_cast<uint8_t>(first), static_cast<uint8_t>(sixth), static_cast<uint8_t>(apart)},
 	      {5, 1, 1, 1});
 	deluge_host_usb_endpoint_detach(4);
 	connect_routines();
@@ -948,7 +953,7 @@ void leg_computer_gone_sysex() {
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
 void leg_reset_keeps_connection() {
 	fresh();
-	MIDIDeviceManager::factoryReset(false);
+	deluge::midi::settings::reset_devices();
 	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
 	drain(5);
 	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
@@ -973,10 +978,10 @@ void leg_sysex_port_broadcast() {
 void leg_sysex_port_announce() {
 	fresh();
 	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
-	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
-	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	const deluge::midi::MpeZones saved = port.expression_config().zones(deluge::midi::Direction::Out);
+	deluge::test::set_zones(port, deluge::midi::Direction::Out, 3, 15);
 	midiEngine.announce_output_zones(port);
-	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	deluge::test::set_zones(port, deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
 	check("SYSEX-PORT-ANNOUNCE", flatten(on_cable(take_usb(), 2)), {});
 }
 
@@ -985,16 +990,47 @@ void leg_sysex_port_recount() {
 	fresh();
 	connect_routines();
 	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
-	const deluge::midi::MpeZones saved = port.group().zones(deluge::midi::Direction::Out);
-	(void)port.group().set_zones(deluge::midi::Direction::Out, 0, 15);
+	const deluge::midi::MpeZones saved = port.expression_config().zones(deluge::midi::Direction::Out);
+	deluge::test::set_zones(port, deluge::midi::Direction::Out, 0, 15);
 	MIDIDeviceManager::recountSmallestMPEZones();
 	const uint8_t without = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
-	(void)port.group().set_zones(deluge::midi::Direction::Out, 3, 15);
+	deluge::test::set_zones(port, deluge::midi::Direction::Out, 3, 15);
 	MIDIDeviceManager::recountSmallestMPEZones();
 	const uint8_t with = MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
-	(void)port.group().set_zones(deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
+	deluge::test::set_zones(port, deluge::midi::Direction::Out, saved.lower_last_member(), saved.upper_last_member());
 	MIDIDeviceManager::recountSmallestMPEZones();
 	check("SYSEX-PORT-RECOUNT", {with}, {without});
+}
+
+// The settings applied set a plugged-in unit's output zones on its live group and announce them to it with the RPN 6
+// a menu edit sends (`midiEngine.send_rpn` on channel 1, as the menu writer calls it).
+void leg_apply_hosted_announce() {
+	using deluge::midi::Direction;
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-APPLY", 1, 1, 0x1209, 0x0eaa);
+	deluge_host_usb_endpoint_attach(0, &seam);
+	connect_routines();
+	deluge::midi::Device* device = hosted_named("MO-APPLY");
+	Bytes got;
+	Bytes want;
+	if (device != nullptr) {
+		{
+			const deluge::test::midi_settings::Held held;
+			deluge::test::midi_settings::store_lower_members(*device, Direction::Out, 6);
+			deluge::midi::settings::apply();
+			got = flatten(drain_endpoint(0));
+			const deluge::midi::GroupProtocol* live =
+			    deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+			got.push_back(live != nullptr ? live->zones(Direction::Out).lower_last_member() : 0xFF);
+		}
+		(void)drain_endpoint(0); // the store put back
+		midiEngine.send_rpn(*device, 0, 6, 6);
+		want = flatten(drain_endpoint(0));
+		want.push_back(6);
+	}
+	check("APPLY-HOSTED-ANNOUNCE", got, want.empty() ? Bytes{0xFF} : want);
+	deluge_host_usb_endpoint_detach(0);
+	connect_routines();
 }
 
 // A real LUMI Keys BLOCK is a device the Deluge sends no music to, but its own configuration (zones, colours, scale)
@@ -1120,6 +1156,7 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_sysex_port_announce,
                                leg_sysex_port_recount,
                                leg_lumi_block_config,
+                               leg_apply_hosted_announce,
                                leg_feedback_bound,
                                leg_feedback_unbound};
 

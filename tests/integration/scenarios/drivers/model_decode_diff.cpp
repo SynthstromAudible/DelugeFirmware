@@ -694,7 +694,12 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	    parseDocument(std::string_view(orig, static_cast<size_t>(fileLen)), deluge::storage::formatOfPath(argv[1]));
 	std::optional<SongDocument> original;
 	if (originalTree) {
-		if (auto decodedOriginal = deluge::project::decode_song(*originalTree, deluge::bridge::codecPlugins())) {
+		if (auto decodedOriginal = deluge::project::decode_song(*originalTree,
+		                                                        deluge::storage::formatOfPath(argv[1])
+		                                                                == deluge::storage::DocumentFormat::XML
+		                                                            ? deluge::project::SongSource::MainXml
+		                                                            : deluge::project::SongSource::NextJson,
+		                                                        deluge::bridge::codecPlugins())) {
 			original = std::move(*decodedOriginal);
 		}
 	}
@@ -727,7 +732,8 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 		std::fprintf(io.err, "LOADFAIL gen1 -> Error %d\n", static_cast<int>(e));
 		return 3;
 	}
-	auto decoded = deluge::project::decode_song(*tree, deluge::bridge::codecPlugins());
+	auto decoded =
+	    deluge::project::decode_song(*tree, deluge::project::SongSource::NextJson, deluge::bridge::codecPlugins());
 	if (!decoded) {
 		return differs("the saved song does not decode");
 	}
