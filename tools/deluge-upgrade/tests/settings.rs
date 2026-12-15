@@ -537,3 +537,89 @@ fn a_second_run_changes_nothing() {
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
 }
+
+#[test]
+fn a_second_run_after_a_reset_changes_nothing() {
+    let card = Card::new().with("follow/channels.XML", "SETTINGS/MIDIFollow.XML");
+    card.convert();
+    // Reset MIDI Follow on the Deluge since: Follow.json back to its defaults
+    let reset = clean::document(
+        "midiFollow",
+        10,
+        Reference::bundled().follow_defaults().clone(),
+    );
+    put(&card, "Follow.json", &reset);
+    assert_eq!(card.convert(), Vec::<PathBuf>::new());
+    assert_eq!(
+        std::fs::read_to_string(card.midi("Follow.json")).unwrap(),
+        reset
+    );
+}
+
+#[test]
+fn an_unparseable_follow_json_is_not_written_over() {
+    let card = Card::new().with("follow/channels.XML", "SETTINGS/MIDIFollow.XML");
+    put(&card, "Follow.json", "{ not json");
+    card.convert();
+    assert_eq!(
+        std::fs::read_to_string(card.midi("Follow.json")).unwrap(),
+        "{ not json"
+    );
+}
+
+#[test]
+fn an_unparseable_device_file_keeps_its_file_and_its_label() {
+    let card = Card::new().with("devices/din.XML", "SETTINGS/MIDIDevices.XML");
+    put(&card, "Devices/DIN.json", "{ not json");
+    card.convert();
+    assert_eq!(
+        std::fs::read_to_string(card.midi("Devices/DIN.json")).unwrap(),
+        "{ not json"
+    );
+    assert_eq!(card.device_labels(), vec!["DIN", "DIN (2)"]);
+}
+
+#[test]
+fn a_converted_map_already_on_the_card_is_kept() {
+    let card = Card::new().with("follow/custom_mappings.XML", "SETTINGS/MIDIFollow.XML");
+    let held = clean::document("midiMappings", 10, json_of(r#"{"bindings": []}"#));
+    put(&card, "Mappings/Converted.json", &held);
+    card.convert();
+    assert_eq!(
+        std::fs::read_to_string(card.midi("Mappings/Converted.json")).unwrap(),
+        held
+    );
+}
+
+#[test]
+fn a_lone_follow_temp_file_is_what_the_card_holds() {
+    let card = Card::new().with("follow/channels.XML", "SETTINGS/MIDIFollow.XML");
+    // A power cut mid-swap left only the temp file, which the firmware loads in Follow.json's place
+    let mut held = Reference::bundled().follow_defaults().clone();
+    held.set("kitRootNote", Value::Int(40));
+    put(
+        &card,
+        "Follow.json.tmp",
+        &clean::document("midiFollow", 10, held),
+    );
+    card.convert();
+    assert_eq!(
+        card.body("Follow.json", "midiFollow").get("kitRootNote"),
+        Some(&Value::Int(40))
+    );
+    assert!(
+        !card.midi("Follow.json.tmp").exists(),
+        "merged, then removed"
+    );
+}
+
+#[test]
+fn a_device_name_ending_in_a_dot_labels_its_file_as_the_firmware_does() {
+    let card = Card::new();
+    let xml = std::fs::read_to_string(Path::new(FIXTURES).join("devices/hosted.XML"))
+        .unwrap()
+        .replace(r#"name="LPK25""#, r#"name="LPK25.""#);
+    std::fs::write(card.root.join("SETTINGS/MIDIDevices.XML"), xml).unwrap();
+    card.convert();
+    assert!(card.device_labels().iter().any(|l| l == "LPK25_"));
+}

@@ -2,6 +2,10 @@
 //! and `SETTINGS/MIDIFollow.XML`) converted to the firmware's `SETTINGS/MIDI/` as the old readers read them. The XML
 //! is never changed or removed.
 //!
+//! It runs once per card: a finished conversion leaves [`MARKER`] in `SETTINGS/MIDI/`, and a later run (for new songs,
+//! say) leaves the folder alone, so what the Deluge has changed or reset since is not converted back. What the card
+//! holds already is kept: a file that does not read is never written over, nor an existing `Converted` map.
+//!
 //! What the converter must not copy by hand -- the factory follow map, each old follow tag's params, each device's
 //! factory settings, MIDI follow's defaults and the documents' schema revisions -- it reads from
 //! `tests/golden/midi/converter_reference.json`, which the firmware's host build writes (gate
@@ -28,6 +32,10 @@ const DEVICES_XML: &str = "MIDIDevices.XML";
 const FOLLOW_XML: &str = "MIDIFollow.XML";
 /// The firmware's MIDI settings folder in `SETTINGS/`.
 const MIDI_DIR: &str = "MIDI";
+/// The file a finished conversion leaves in `SETTINGS/MIDI/`; the firmware never reads it.
+pub const MARKER: &str = "Converted.txt";
+/// The extension the firmware gives a file being swapped in; a lone one is what a power cut left in the file's place.
+const TMP: &str = ".tmp";
 
 /// The firmware's knowledge the converter reads (`converter_reference.json`).
 #[derive(Debug, Clone)]
@@ -132,6 +140,29 @@ impl Reference {
 pub struct SettingsReport {
     /// Each file written, in the order written.
     pub written: Vec<PathBuf>,
+    /// Each file the conversion would have written but left as it was: it does not read.
+    pub kept: Vec<PathBuf>,
+    /// Whether the card was converted by an earlier run, and nothing was done.
+    pub already_converted: bool,
+}
+
+/// What a settings file on the card holds, as the firmware reads it: the file, or when it is absent the temp file a
+/// swap left in its place.
+enum Held {
+    Absent,
+    Unreadable(PathBuf),
+    Body(Value),
+}
+
+/// `dir`'s file `name`, as [`Held`].
+fn held(dir: &Path, name: &str, kind: &str) -> Held {
+    let Some(path) = child(dir, name).or_else(|| child(dir, &format!("{name}{TMP}"))) else {
+        return Held::Absent;
+    };
+    match read_body(&path, kind) {
+        Some(body) => Held::Body(body),
+        None => Held::Unreadable(path),
+    }
 }
 
 /// Converts the old MIDI settings of `card` (a card root, or its `SETTINGS` folder) into its `SETTINGS/MIDI/`. A card
@@ -161,6 +192,10 @@ pub fn convert_settings(
     }
 
     let midi = child(&settings, MIDI_DIR).unwrap_or_else(|| settings.join(MIDI_DIR));
+    if child(&midi, MARKER).is_some() {
+        report.already_converted = true;
+        return Ok(report);
+    }
     if let Some(path) = devices_xml {
         let doc = read_xml(&path)?;
         let devices_dir = child(&midi, "Devices").unwrap_or_else(|| midi.join("Devices"));
@@ -196,21 +231,42 @@ pub fn convert_settings(
     let converted = follow::convert(doc.as_ref(), reference);
     if let Some(bindings) = converted.mappings {
         let mappings_dir = child(&midi, "Mappings").unwrap_or_else(|| midi.join("Mappings"));
-        let body = Value::Object(vec![("bindings".into(), bindings)]);
-        let text = clean::document("midiMappings", reference.mappings_schema, body);
-        write(
-            &mappings_dir.join(format!("{}.json", follow::CONVERTED)),
-            &text,
-            &mut report,
-        )?;
+        let name = format!("{}.json", follow::CONVERTED);
+        match held(&mappings_dir, &name, "midiMappings") {
+            Held::Absent => {
+                let body = Value::Object(vec![("bindings".into(), bindings)]);
+                let text = clean::document("midiMappings", reference.mappings_schema, body);
+                write(&mappings_dir.join(name), &text, &mut report)?;
+            }
+            // One the card holds already is the card's: the XML's go under it in no other map.
+            Held::Body(_) => {}
+            Held::Unreadable(path) => report.kept.push(path),
+        }
     }
-    let follow_path = child(&midi, "Follow.json").unwrap_or_else(|| midi.join("Follow.json"));
-    let follow = match read_body(&follow_path, "midiFollow") {
-        Some(held) => merge_follow(&held, &converted.follow, reference.follow_defaults()),
-        None => converted.follow,
+    let follow = match held(&midi, "Follow.json", "midiFollow") {
+        Held::Body(held) => Some(merge_follow(
+            &held,
+            &converted.follow,
+            reference.follow_defaults(),
+        )),
+        Held::Absent => Some(converted.follow),
+        Held::Unreadable(path) => {
+            report.kept.push(path);
+            None
+        }
     };
-    let text = clean::document("midiFollow", reference.follow_schema, follow);
-    write(&follow_path, &text, &mut report)?;
+    if let Some(follow) = follow {
+        let text = clean::document("midiFollow", reference.follow_schema, follow);
+        let path = child(&midi, "Follow.json").unwrap_or_else(|| midi.join("Follow.json"));
+        write(&path, &text, &mut report)?;
+    }
+    let note = format!(
+        "SETTINGS/MIDI was converted from MIDIDevices.XML and MIDIFollow.XML by deluge-upgrade {}.\n\
+         The Deluge does not read this file. While it is here deluge-upgrade leaves SETTINGS/MIDI alone;\n\
+         delete it to convert the XML files again.\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    write(&midi.join(MARKER), &note, &mut report)?;
     Ok(report)
 }
 
@@ -243,7 +299,13 @@ fn write(path: &Path, text: &str, report: &mut SettingsReport) -> Result<(), Upg
     }
     std::fs::write(path, text)?;
     report.written.push(path.to_path_buf());
-    Ok(())
+    // A temp file a power cut left beside it held what was merged into it: the firmware would never read it again.
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(TMP);
+    match std::fs::remove_file(PathBuf::from(temp)) {
+        Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why.into()),
+        _ => Ok(()),
+    }
 }
 
 /// The body of the settings document of `kind` at `path`; none when there is none or it does not read.
@@ -252,25 +314,39 @@ fn read_body(path: &Path, kind: &str) -> Option<Value> {
     document.get(kind).cloned()
 }
 
-/// The card's device files: each one's label (its file name) and body, in name order.
+/// The card's device files, as the firmware reads them (a lone temp file in its file's place): each one's label (its
+/// file name) and body, in name order. A file that does not read holds its label with no body ([`Value::Null`]), so
+/// nothing is written over it.
 fn existing_devices(dir: &Path) -> Vec<(String, Value)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
-    let mut found: Vec<(String, Value)> = entries
+    let mut labels: Vec<String> = entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().to_str()?.to_string();
-            let label = name
-                .len()
-                .checked_sub(5)
-                .filter(|&at| name[at..].eq_ignore_ascii_case(".json"))
-                .map(|at| name[..at].to_string())?;
-            Some((label, read_body(&entry.path(), "midiDevice")?))
+            let base = strip_suffix_caseless(&name, TMP).unwrap_or(&name);
+            strip_suffix_caseless(base, ".json").map(str::to_string)
         })
         .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+    labels.sort();
+    labels.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    labels
+        .into_iter()
+        .map(|label| {
+            let body = match held(dir, &format!("{label}.json"), "midiDevice") {
+                Held::Body(body) => body,
+                Held::Absent | Held::Unreadable(_) => Value::Null,
+            };
+            (label, body)
+        })
+        .collect()
+}
+
+/// `name` without `suffix`, compared in any case as FAT does; none when it does not end so.
+fn strip_suffix_caseless<'a>(name: &'a str, suffix: &str) -> Option<&'a str> {
+    let at = name.len().checked_sub(suffix.len())?;
+    (name.is_char_boundary(at) && name[at..].eq_ignore_ascii_case(suffix)).then(|| &name[..at])
 }
 
 /// `base`, or `base (2)`, `base (3)`... -- the first no file on the card holds (FAT names ignore case).
@@ -327,10 +403,10 @@ fn merge_device(held: &Value, converted: &Value, factory: &Value) -> Value {
                     .cloned()
             };
             let held_value = at(held);
-            if held_value.is_none() || held_value == at(factory) {
-                if let Some(value) = at(converted) {
-                    set_at(&mut merged, &record, field, value);
-                }
+            if (held_value.is_none() || held_value == at(factory))
+                && let Some(value) = at(converted)
+            {
+                set_at(&mut merged, &record, field, value);
             }
         }
     }
@@ -364,10 +440,10 @@ fn merge_follow(held: &Value, converted: &Value, defaults: &Value) -> Value {
                 .cloned()
         };
         let held_value = at(held);
-        if held_value.is_none() || held_value == at(defaults) {
-            if let Some(value) = at(converted) {
-                set_at(merged, path, field, value);
-            }
+        if (held_value.is_none() || held_value == at(defaults))
+            && let Some(value) = at(converted)
+        {
+            set_at(merged, path, field, value);
         }
     };
     if let Some(Value::Object(channels)) = converted.get("channels") {

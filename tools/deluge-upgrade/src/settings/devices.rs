@@ -263,6 +263,11 @@ pub(super) fn base_label(device: &Value) -> String {
                     }
                 })
                 .collect();
+            // FAT drops a trailing dot or space, and the file would be another's: as the firmware's `file_safe`
+            if label.ends_with(['.', ' ']) {
+                label.pop();
+                label.push('_');
+            }
             if let Some(port) = device.get("port").and_then(Value::as_int) {
                 label += &format!(" port {port}");
             }

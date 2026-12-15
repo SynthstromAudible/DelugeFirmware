@@ -160,8 +160,18 @@ fn main() -> ExitCode {
         if input.is_dir() {
             match convert_settings(input, Reference::bundled()) {
                 Ok(settings) => {
+                    if settings.already_converted {
+                        eprintln!(
+                            "SETTINGS {}: MIDI settings converted before; delete SETTINGS/MIDI/{} to convert them again",
+                            input.display(),
+                            deluge_upgrade::settings::MARKER
+                        );
+                    }
                     for written in settings.written {
                         eprintln!("SETTINGS {}", written.display());
+                    }
+                    for kept in settings.kept {
+                        eprintln!("SETTINGS {}: does not read, left as it is", kept.display());
                     }
                 }
                 Err(why) => {
