@@ -112,4 +112,10 @@ inline void forget_spare(const ::deluge::midi::Device& device) {
 	detail::spares().erase(&device);
 }
 
+/// @brief Drops every spare group: a spec that forgets the hosted devices (`hostedEndpoints.clear()`) calls it, so a
+/// device made later at a freed one's address starts from its own configuration, not the old one's state.
+inline void forget_spares() {
+	detail::spares().clear();
+}
+
 } // namespace deluge::test

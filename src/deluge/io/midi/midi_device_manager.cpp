@@ -398,6 +398,9 @@ PLACE_SDRAM_TEXT void detachedAsPeripheral(int32_t ip) {
 		deluge::midi::GroupProtocol& live = computerGroup(ip, port.upstream_port());
 		live.forget_sysex(); // a SysEx begun before the detach never ends
 		live.forget_held();  // no note-off comes for a note held when it went
+		// A SysEx request it queued is answered nowhere, as when the reply had no route (its RPN state and reply ID
+		// stay: the group does)
+		midiEngine.connection_gone(live);
 	});
 	connection.detach();
 

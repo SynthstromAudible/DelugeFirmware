@@ -789,8 +789,8 @@ void leg_apply_hosted() {
 	detach_twins();
 }
 
-// A note held on a channel the applied zones take keeps sounding, as one does through a menu edit (MI-CONN-MENU-HELD:
-// a zone set releases nothing).
+// A note held on a channel the applied zones take stays held in the unit's live group, as one does through a menu edit
+// (mpe_zone_change_spec's menu example, which also checks the instrument: a zone set releases nothing).
 void leg_apply_hosted_held() {
 	using deluge::midi::Direction;
 	attach_twins();
@@ -810,6 +810,32 @@ void leg_apply_hosted_held() {
 	endpoint_in(0, {{0x08, 0x82, 0x3C, 0x40}});
 	playbackHandler.midiRoutine();
 	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
+// A settings apply that changes no zone (Reset MIDI Follow, Unlearn All: a capture, then an apply) leaves each unit's
+// live zones as they are: one twin's MCM moved the shared port and its own group, the other twin keeps its own.
+void leg_apply_keeps_twin_zones() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels, from the first twin
+	endpoint_in(0, {{0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x06}, {0x0B, 0xB0, 0x06, 0x05}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::settings::capture();
+	deluge::midi::settings::apply();
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	const deluge::midi::GroupProtocol* b = deluge::test::cable_group(connectedUSBMIDIDevices[0][1].connection, 0);
+	check("APPLY-KEEPS-TWIN-ZONES",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(b != nullptr ? b->zones(Direction::In).lower_last_member() : 0xFF)},
+	      {5, 0});
+	if (deluge::midi::Device* device = hosted_device(0, 0); device != nullptr) {
 		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
 		deluge::midi::settings::apply();
 	}
@@ -1060,6 +1086,7 @@ constexpr void (*kLegs[])() = {leg_conn_boot_zones,
                                leg_mcm_snapshot,
                                leg_apply_hosted,
                                leg_apply_hosted_held,
+                               leg_apply_keeps_twin_zones,
                                leg_flash_any_port,
                                leg_bend_snapshot,
                                leg_sysex_after_unplug,

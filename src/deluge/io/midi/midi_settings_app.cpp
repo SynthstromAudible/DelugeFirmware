@@ -118,8 +118,14 @@ void set_engine_device(Device& device, const project::MidiDeviceSettings& settin
 	const MpeZones in = zones_of(settings.zones.in);
 	const MpeZones before = device.expression_config().zones(Direction::Out);
 	const MpeZones after = zones_of(settings.zones.out);
-	MIDIDeviceManager::setPortZones(device, Direction::In, in.lower_last_member(), in.upper_last_member());
-	MIDIDeviceManager::setPortZones(device, Direction::Out, after.lower_last_member(), after.upper_last_member());
+	// Only a direction whose zones change: an apply that moves none (Reset MIDI Follow, Unlearn All) leaves each
+	// plugged-in unit's own zones, as a twin's MCM set them, where they are
+	if (in != device.expression_config().zones(Direction::In)) {
+		MIDIDeviceManager::setPortZones(device, Direction::In, in.lower_last_member(), in.upper_last_member());
+	}
+	if (after != before) {
+		MIDIDeviceManager::setPortZones(device, Direction::Out, after.lower_last_member(), after.upper_last_member());
+	}
 	if (after.lower_last_member() != before.lower_last_member()) {
 		midiEngine.send_rpn(device, 0, 6, after.lower_last_member());
 	}

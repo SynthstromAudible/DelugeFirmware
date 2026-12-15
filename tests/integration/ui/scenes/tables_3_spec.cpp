@@ -2183,6 +2183,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		}
 		expect(n).to_equal(size_t(1));
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 	});
 
 	it("seeds the cursor on the cable the context already holds -- and on DIN when it holds none", _ {

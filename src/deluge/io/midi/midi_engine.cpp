@@ -446,8 +446,13 @@ void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp&
 
 void MidiEngine::checkIncomingDinMidi() {
 	const uint32_t count = deluge_midi_read_ump(DELUGE_MIDI_DIN, receivedPackets.data(), receivedPackets.size());
+	// DIN's connection is attached by MIDIDeviceManager::init(), before any routine reads it
+	const std::optional<deluge::midi::GroupRef> from = MIDIDeviceManager::dinConnection.ref(0);
+	if (!from.has_value()) {
+		return;
+	}
 	for (uint32_t i = 0; i < count; i++) {
-		receivePacket(*MIDIDeviceManager::dinConnection.ref(0), receivedPackets[i]);
+		receivePacket(*from, receivedPackets[i]);
 	}
 }
 

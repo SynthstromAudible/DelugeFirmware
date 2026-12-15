@@ -20,6 +20,7 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/device_registry.h"
+#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -240,8 +241,17 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		using deluge::midi::Direction;
 		deluge::midi::Device& mpe = MIDIDeviceManager::upstreamUSBMIDICable2;
 		deluge::midi::GroupProtocol& live = MIDIDeviceManager::computerGroup(0, deluge::midi::UpstreamPort::Mpe);
+		const deluge::midi::MpeZones zones_were = mpe.expression_config().zones(Direction::In);
+		const deluge::midi::MpeZones live_was = live.zones(Direction::In);
+		// The port's lower zone to channel 7, as it boots, in its configuration and its live group
+		(void)mpe.expression_config().set_zones(Direction::In, 7, 8);
+		(void)live.set_zones(Direction::In, 7, 8);
+		rig.zoned->midiInput.cable = &mpe; // an instrument on the lower zone, which the edit moves channel 3 out of
+		rig.zoned->midiInput.channelOrZone = MIDI_CHANNEL_MPE_LOWER_ZONE;
+		deluge::markMappingIndexStale(); // the learned input changed: the index the note is matched through rebuilds
 		Rig::note_on(mpe, 3, 60);
 		expect(live.held(3, 60)).to_be_true();
+		expect(holds(*rig.zoned, 60)).to_be_true();
 		deluge::ui::scenes::bind::MidiDevices& devices = deluge::gui::shell_host::midi_devices();
 		const deluge::midi::DeviceId id = deluge::midi::id_of(mpe);
 		const auto was = devices.settings(id);
@@ -252,8 +262,12 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		expect(static_cast<int32_t>(live.zones(Direction::In).lower_last_member())).to_equal(1);
 		expect(static_cast<int32_t>(mpe.expression_config().zones(Direction::In).lower_last_member())).to_equal(1);
 		expect(live.held(3, 60)).to_be_true();
+		expect(holds(*rig.zoned, 60)).to_be_true(); // no note-off reached it: the note sounds on
 		(void)devices.write(id, *was);
 		live.forget_held();
+		(void)mpe.expression_config().set_zones(Direction::In, zones_were.lower_last_member(),
+		                                        zones_were.upper_last_member());
+		(void)live.set_zones(Direction::In, live_was.lower_last_member(), live_was.upper_last_member());
 	});
 
 	it("forgets every cable's held notes when the song is swapped", _ {

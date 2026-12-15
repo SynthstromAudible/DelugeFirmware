@@ -88,9 +88,6 @@ inline void saved_now() {
 	}
 }
 
-/// @brief Whether the next save writes @p device's file: the engine holds settings for it the store has not saved.
-/// @param device The device.
-/// @return True when its file would be written.
 /// @brief Sets @p device's store file to the device as the engine holds it, but with @p lower_members lower-zone member
 ///        channels on @p direction's side (a file is made if it has none). Nothing reaches the engine until
 ///        `deluge::midi::settings::apply()`.
@@ -117,6 +114,9 @@ inline void store_lower_members(deluge::midi::Device& device, deluge::midi::Dire
 	    project::MidiZones{.in = counts(deluge::midi::Direction::In), .out = counts(deluge::midi::Direction::Out)});
 }
 
+/// @brief Whether the next save writes @p device's file: the engine holds settings for it the store has not saved.
+/// @param device The device.
+/// @return True when its file would be written.
 inline bool next_save_writes(deluge::midi::Device& device) {
 	const std::optional<project::MidiDeviceRef> ref = deluge::bridge::reference_of(device, false);
 	if (!ref.has_value()) {

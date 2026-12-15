@@ -87,10 +87,19 @@ GDB_PORT = 3333
 def default_rtt_port(env=os.environ) -> int:
     """The local port the GDB server serves RTT on: DELUGE_RTT_PORT when set (another program on this machine may
     hold SEGGER's 19021), else 19021. Tools that start the server themselves (rig_flash) read it too."""
-    return int(env.get("DELUGE_RTT_PORT") or 19021)
+    value = env.get("DELUGE_RTT_PORT")
+    if not value:
+        return 19021
+    try:
+        return int(value)
+    except ValueError:
+        sys.exit(f"DELUGE_RTT_PORT must be a port number, not {value!r}")
 
 
-RTT_PORT = default_rtt_port()
+def resolve_rtt_port(flag: int | None, env=os.environ) -> int:
+    """--rtt-port when given, else `default_rtt_port`."""
+    return flag if flag is not None else default_rtt_port(env)
+
 
 # Lines the GDB server prints about itself, kept out of the captured RTT so `rtt` is purely target output.
 SERVER_NOISE = re.compile(
@@ -186,15 +195,34 @@ def wait_for_port(port: int, deadline: float) -> bool:
     return False
 
 
-def require_free_rtt_port(port: int) -> None:
-    """Refuses to start when another program already listens on `port`: the GDB server could not open its RTT
-    port, and the run would read that program instead of the target (an image that runs but prints nothing)."""
+def require_free_gdb_port(port: int) -> None:
+    """Refuses to start when another program already listens on the GDB port: our server could not bind it, and gdb
+    would load the image through that program's server, onto whatever board it drives."""
+    if port_listening(port):
+        raise TargetError(
+            3,
+            "probe-error",
+            f"local port {port} (the GDB server's) is already in use by another program, perhaps another GDB"
+            " server; stop it before a run",
+        )
+
+
+def port_listening(port: int) -> bool:
+    """Whether a program on this machine listens on `port`."""
     with socket.socket() as probe:
         probe.settimeout(0.5)
         try:
             probe.connect(("127.0.0.1", port))
         except OSError:
-            return
+            return False
+    return True
+
+
+def require_free_rtt_port(port: int) -> None:
+    """Refuses to start when another program already listens on `port`: the GDB server could not open its RTT
+    port, and the run would read that program instead of the target (an image that runs but prints nothing)."""
+    if not port_listening(port):
+        return
     raise TargetError(
         3,
         "probe-error",
@@ -263,7 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--rtt-port",
         type=int,
-        default=RTT_PORT,
+        default=None,
         help="the local port the GDB server serves RTT on (default: $DELUGE_RTT_PORT, else 19021)",
     )
     ap.add_argument(
@@ -297,7 +325,7 @@ class Target:
     gdb_script: str
     deadline: float
     files: Path
-    rtt_port: int = RTT_PORT
+    rtt_port: int
 
     def connect_rtt(self, deadline: float) -> socket.socket:
         """Connects to the RTT telnet port, retrying until `deadline`: the server drops a connection until
@@ -371,6 +399,8 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
         )
     res.rtt_address = addr
 
+    args.rtt_port = resolve_rtt_port(args.rtt_port)
+    require_free_gdb_port(GDB_PORT)
     require_free_rtt_port(args.rtt_port)
     server_cmd = [
         server,

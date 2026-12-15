@@ -18,7 +18,8 @@
 #pragma once
 /// @file
 /// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
-///        protocol state, its output routes, and the output filter over them. Plain data; the engine does the sending.
+///        expression configuration (what each live group starts from; the groups are its connections'), its output
+///        routes, and the output filter over them. Plain data; the engine does the sending.
 
 #include "midi/device_settings.h"
 #include "midi/endpoint.h"
@@ -214,9 +215,9 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	return (lower == 0 || lower < message.channel) && (upper == MpeZones::kChannels - 1 || upper > message.channel);
 }
 
-/// @brief A received message's device, the group it arrived on, and (for a connection of its own, as a hosted unit's)
-/// the route back to that connection, where its SysEx replies go. A connection's group is freed when it goes: a ref
-/// kept past its message (a queued SysEx request) is re-aimed by MidiEngine::connection_gone.
+/// @brief A received message's device, the group it arrived on, and the route back to the connection it came over
+/// (DIN's, the computer's or a plugged-in unit's), where its SysEx replies go. A plugged-in unit's group is freed when
+/// it goes: a ref kept past its message (a queued SysEx request) is re-aimed by MidiEngine::connection_gone.
 class GroupRef {
 public:
 	constexpr GroupRef(Device& device, GroupProtocol& group, std::optional<Route> reply = std::nullopt)

@@ -6,6 +6,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -357,6 +358,7 @@ struct CableFixture {
 	}
 	~CableFixture() {
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 		for (deluge::midi::Endpoint* e : saved_hosted) {
 			MIDIDeviceManager::hostedEndpoints.push_back(e);
 		}
@@ -373,6 +375,7 @@ struct CableFixture {
 		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = up1;
 		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = up2;
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 		for (const char* n : hosted) {
 			auto cable = std::make_unique<deluge::ui::test::SpecDevice>(n);
 			cable->attachment().slots = 1;

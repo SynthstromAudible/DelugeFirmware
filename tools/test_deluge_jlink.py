@@ -182,9 +182,36 @@ class RttPortTests(unittest.TestCase):
         args = deluge_jlink.build_parser().parse_args(["x.elf", "--rtt-port", "19121"])
         self.assertEqual(args.rtt_port, 19121)
 
-    def test_without_it_the_default_is_used(self):
+    def test_without_it_the_variable_or_the_default_is_used(self):
         args = deluge_jlink.build_parser().parse_args(["x.elf"])
-        self.assertEqual(args.rtt_port, deluge_jlink.RTT_PORT)
+        self.assertIsNone(args.rtt_port)
+        self.assertEqual(
+            deluge_jlink.resolve_rtt_port(args.rtt_port, {"DELUGE_RTT_PORT": "19500"}),
+            19500,
+        )
+        self.assertEqual(deluge_jlink.resolve_rtt_port(args.rtt_port, {}), 19021)
+
+    def test_the_flag_wins_over_the_variable(self):
+        self.assertEqual(
+            deluge_jlink.resolve_rtt_port(19121, {"DELUGE_RTT_PORT": "19500"}), 19121
+        )
+
+    def test_a_deluge_rtt_port_that_is_no_number_is_refused_with_its_name(self):
+        with self.assertRaises(SystemExit) as caught:
+            deluge_jlink.default_rtt_port({"DELUGE_RTT_PORT": "nineteen"})
+        self.assertIn("DELUGE_RTT_PORT", str(caught.exception.code))
+        self.assertIn("nineteen", str(caught.exception.code))
+
+    def test_a_gdb_port_another_program_listens_on_is_refused(self):
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen(1)
+            port = other.getsockname()[1]
+            with self.assertRaises(deluge_jlink.TargetError) as caught:
+                deluge_jlink.require_free_gdb_port(port)
+        self.assertEqual(caught.exception.kind, "probe-error")
+        self.assertIn(str(port), str(caught.exception))
+        self.assertIn("GDB", str(caught.exception))
 
     def test_a_port_another_program_listens_on_is_refused_with_the_way_out(self):
         with socket.socket() as other:

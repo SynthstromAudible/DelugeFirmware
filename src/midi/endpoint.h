@@ -58,7 +58,7 @@ struct PortPolicy {
 	constexpr bool operator==(const PortPolicy&) const = default;
 };
 
-/// @brief One USB connection: the computer's, or a hosted device's — identity (name, then USB ids, as references find
+/// @brief One MIDI endpoint: DIN, the computer, or a hosted device — identity (name, then USB ids, as references find
 /// a hosted one), jack names and each port's policy. Its ports are the `Device`s the app made for them, by port index;
 /// a hosted endpoint known only from a file holds the ports references named.
 class Endpoint {
