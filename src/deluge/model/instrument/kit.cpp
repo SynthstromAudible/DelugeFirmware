@@ -1481,25 +1481,12 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 			}
 		}
 
-		// If count-in is on, we only got here if it's very nearly finished
-		else if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-goingToRecordNoteOnEarly:
+		// If count-in is on, we only got here if it's very nearly finished. And another special case - if there's a
+		// pending overdub beginning really soon, and activeClip is not linearly recording (and maybe not even
+		// active)...
+		else if (currentUIMode == UI_MODE_RECORD_COUNT_IN || linearRecordingBeginsVerySoon(instrumentClip)) {
 			recordingNoteOnEarly = true;
 			shouldRecordNoteOn = false;
-		}
-
-		// And another special case - if there's a pending overdub beginning really soon,
-		// and activeClip is not linearly recording (and maybe not even active)...
-		else if (currentPlaybackMode == &session && session.launchEventAtSwungTickCount
-		         && !instrumentClip->getCurrentlyRecordingLinearly()) {
-			int32_t ticksTilLaunch = session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
-			int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
-			if (samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance) {
-				Clip* clipAboutToRecord = currentSong->getClipWithOutputAboutToBeginLinearRecording(this);
-				if (clipAboutToRecord) {
-					goto goingToRecordNoteOnEarly;
-				}
-			}
 		}
 	}
 
@@ -1551,31 +1538,34 @@ goingToRecordNoteOnEarly:
 		// this note-on.
 		instrumentClipView.reportMPEInitialValuesForNoteEditing(modelStackWithNoteRow, mpeValues);
 
-		if (!thisNoteRow || !thisNoteRow->sequenced) {
-
-			if (thisNoteRow && shouldRecordNoteOn) {
-
-				int16_t const* mpeValuesOrNull = nullptr;
-
-				if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
-					mpeValuesOrNull = mpeValues;
-				}
-
-				instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull);
-				if (getRootUI()) {
-					getRootUI()->noteRowChanged(instrumentClip, thisNoteRow);
-				}
-			}
-			// TODO: possibly should change the MPE params' currentValue to the initial values, since that usually does
-			// get updated by the subsequent MPE that will come in. Or does that not matter?
-
-			if (thisNoteRow && thisDrum->type == DrumType::SOUND
-			    && !thisNoteRow->paramManager.containsAnyMainParamCollections()) {
-				FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
-			}
-
-			beginAuditioningforDrum(modelStackWithNoteRow, thisDrum, velocity, mpeValues, channel);
+		// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
+		// note, so this one sounds, and is recorded if recording
+		if (thisNoteRow) {
+			thisNoteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 		}
+
+		if (thisNoteRow && shouldRecordNoteOn) {
+
+			int16_t const* mpeValuesOrNull = nullptr;
+
+			if (cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
+				mpeValuesOrNull = mpeValues;
+			}
+
+			instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull);
+			if (getRootUI()) {
+				getRootUI()->noteRowChanged(instrumentClip, thisNoteRow);
+			}
+		}
+		// TODO: possibly should change the MPE params' currentValue to the initial values, since that usually does
+		// get updated by the subsequent MPE that will come in. Or does that not matter?
+
+		if (thisNoteRow && thisDrum->type == DrumType::SOUND
+		    && !thisNoteRow->paramManager.containsAnyMainParamCollections()) {
+			FREEZE_WITH_ERROR("E326"); // Trying to catch an E313 that Vinz got
+		}
+
+		beginAuditioningforDrum(modelStackWithNoteRow, thisDrum, velocity, mpeValues, channel);
 	}
 
 	// Note-off
