@@ -4,7 +4,7 @@
 #include "music/anchor_marker.h"
 #include "music/key.h"
 #include "music/scale_change.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 
 #include <concepts>
 #include <cstddef>
@@ -36,7 +36,7 @@ public:
 	/// @param old_key           The key before the change.
 	/// @param change            The change, copied; its target is the scale after it.
 	/// @param handling          What it does with accidentals.
-	/// @param pending_transpose A uniform shift in semitones the caller applies to every row and to the key's root
+	/// @param pending_transpose A uniform shift in steps the caller applies to every row and to the key's root
 	///                          after the change (an in-key transpose does): markers are chosen for the key as it will
 	///                          be then.
 	RegroupPlanner(const Key& old_key, const ScaleChange& change, AccidentalHandling handling,
@@ -92,13 +92,13 @@ public:
 	[[nodiscard]] NoteFate fate(int32_t row_pitch, AnchorMarker marker, const RowPlan& plan) const;
 
 	/// @return Whether @p pitch is in the key before the change.
-	[[nodiscard]] bool in_old_key(int32_t pitch) const { return is_in_key(old_key_.key, pitch); }
+	[[nodiscard]] bool in_old_key(int32_t pitch) const { return western::is_in_key(old_key_.key, pitch); }
 
 private:
 	[[nodiscard]] std::optional<int32_t> whole_row_destination(int32_t pitch) const;
 
-	SpelledKey old_key_;
-	SpelledKey final_key_;
+	western::SpelledKey old_key_;
+	western::SpelledKey final_key_;
 	ScaleChange change_;
 	AccidentalHandling handling_;
 	int32_t pending_transpose_;

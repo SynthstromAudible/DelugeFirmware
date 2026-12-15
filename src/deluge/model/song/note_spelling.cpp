@@ -19,7 +19,7 @@
 
 #include "model/song/song.h"
 
-deluge::music::Spelling songSpelling() {
-	return currentSong != nullptr ? deluge::music::spelling_of(currentSong->project.scale.key)
-	                              : deluge::music::Spelling::Sharps;
+deluge::music::western::Spelling songSpelling() {
+	return currentSong != nullptr ? deluge::music::western::spelling_of(currentSong->project.scale.key)
+	                              : deluge::music::western::Spelling::Sharps;
 }

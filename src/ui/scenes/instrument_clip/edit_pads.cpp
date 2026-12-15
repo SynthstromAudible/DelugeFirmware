@@ -19,7 +19,7 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "music/accidental_display.h"
+#include "music/western/accidental_display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -123,7 +123,7 @@ void InstrumentClipScene::route_to_hidden(const bind::ClipRowFacts& facts, const
 			++count;
 		}
 	}
-	const int32_t pressed = music::pressed_pitch(
+	const int32_t pressed = music::western::pressed_pitch(
 	    fact.note, {.row_note = row_note, .hidden_pitches_with_note = std::span{with_note.data(), count}});
 	for (size_t i = 0; i < count; ++i) {
 		if (with_note[i] == pressed && pressed != fact.note) {

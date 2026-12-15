@@ -5,7 +5,7 @@
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
 #include "music/scales.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
 #include "mock_panic.h"
@@ -20,6 +20,7 @@
 #include <vector>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 namespace {
 

@@ -1,14 +1,15 @@
 #pragma once
 
 #include "music/key.h"
-#include "music/letter_mapping.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
+#include "music/western/letter_mapping.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 /// @brief The diatonic letters of a scale's notes: which is its 1st, 2nd ... 7th.
 ///
@@ -35,8 +36,8 @@ struct LetterNotes {
 
 /// @return The major scale's interval for @p letter (0..6).
 [[nodiscard]] constexpr uint8_t major_note(uint8_t letter) {
-	constexpr uint8_t kMajorNotes[7] = {0, 2, 4, 5, 7, 9, 11};
-	return kMajorNotes[letter];
+	constexpr std::array<uint8_t, 7> kMajorNotes{0, 2, 4, 5, 7, 9, 11};
+	return kMajorNotes.at(letter);
 }
 
 /// @brief The change that takes @p key's scale to @p target by degree letter (the 3rd to the 3rd, and so on).
@@ -44,4 +45,4 @@ struct LetterNotes {
 /// @return The change, or none when either scale has no letters (more than seven notes).
 [[nodiscard]] std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target);
 
-} // namespace deluge::music
+} // namespace deluge::music::western

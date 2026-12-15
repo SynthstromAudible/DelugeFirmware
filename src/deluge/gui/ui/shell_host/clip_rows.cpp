@@ -19,7 +19,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "music/pitch.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
@@ -64,7 +64,7 @@ enum class Decided : uint8_t { NOTHING, HEAD, WITHIN, TAIL };
 }
 
 bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
-                       const std::optional<music::SpelledKey>& key) {
+                       const std::optional<music::western::SpelledKey>& key) {
 	const bool kit = clip.output->type == OutputType::KIT;
 	bind::RowFact fact{};
 	fact.note = static_cast<int16_t>(note);
@@ -86,7 +86,7 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 	fact.tails = bridge::row_draws_tails(*currentSong, clip, row);
 	fact.loop_length = static_cast<uint32_t>(row != nullptr ? bridge::loop_length_of(clip, *row) : clip.loopLength());
 	if (key) {
-		fact.hidden = music::hidden_pitches(*key, note);
+		fact.hidden = music::western::hidden_pitches(*key, note);
 		if (fact.hidden) {
 			for (int32_t pitch = fact.hidden->first; pitch <= fact.hidden->last; ++pitch) {
 				::NoteRow* hidden = clip.getNoteRowForYNote(pitch);
@@ -195,7 +195,7 @@ public:
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
 		const int32_t row_count = kit ? clip->getNumNoteRows() : 0;
-		std::optional<music::SpelledKey> key;
+		std::optional<music::western::SpelledKey> key;
 		if (!kit && clip->isScaleModeClip()) {
 			key.emplace(currentSong->project.scale.key);
 		}

@@ -25,7 +25,7 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 		return std::nullopt;
 	}
 	const int32_t moved = pitch + change_.offset(*degree);
-	if (!is_in_key(final_key_.key, moved + pending_transpose_)) {
+	if (!western::is_in_key(final_key_.key, moved + pending_transpose_)) {
 		return std::nullopt;
 	}
 	return moved;

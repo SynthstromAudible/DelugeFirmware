@@ -6,7 +6,7 @@
 
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
@@ -28,10 +28,11 @@ struct KeyboardClip {
 	int32_t kit_rows = 0;          ///< a kit clip's rows
 	bool active_on_instrument = false;
 	bool affect_entire = false;
-	int32_t colour_offset = 0;                          ///< the clip's colour offset (velocity drums' hues)
-	std::optional<music::ScaleChoice> scale;            ///< the song's scale, a preset or its user scale
-	music::Spelling spelling = music::Spelling::Sharps; ///< how note names are spelled in the song's key
-	bool on_automation = false; ///< the clip's own view is its automation view (where KEYBOARD goes back to)
+	int32_t colour_offset = 0;               ///< the clip's colour offset (velocity drums' hues)
+	std::optional<music::ScaleChoice> scale; ///< the song's scale, a preset or its user scale
+	music::western::Spelling spelling =
+	    music::western::Spelling::Sharps; ///< how note names are spelled in the song's key
+	bool on_automation = false;           ///< the clip's own view is its automation view (where KEYBOARD goes back to)
 	bool operator==(const KeyboardClip&) const = default;
 };
 

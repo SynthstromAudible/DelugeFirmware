@@ -65,7 +65,7 @@
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/scales.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -1549,7 +1549,7 @@ void InstrumentClip::seeWhatNotesWithinOctaveArePresent(deluge::music::PitchClas
 void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchClassSet& anchorsWithinOctavePresent,
                                                           const deluge::music::Key& key,
                                                           const deluge::music::Key& lineageKey) const {
-	const deluge::music::SpelledKey spelledLineageKey{lineageKey};
+	const deluge::music::western::SpelledKey spelledLineageKey{lineageKey};
 	for (const NoteRow& row : noteRows) {
 		// An in-key row is its own anchor, and an accidental row has the anchor it is displayed on. Its unmarked notes
 		// share that, so only the first of them counts; marked notes name their own.
@@ -1562,7 +1562,7 @@ void InstrumentClip::seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchCl
 			unmarkedCounted = unmarkedCounted || note.anchor.is_derived();
 			const int32_t anchor = deluge::music::lineage_anchor(y, note.anchor, spelledLineageKey);
 			// An anchor no longer in the key counts for nothing
-			if (deluge::music::is_in_key(lineageKey, anchor)) {
+			if (deluge::music::western::is_in_key(lineageKey, anchor)) {
 				anchorsWithinOctavePresent.add(static_cast<int8_t>(key.interval_of(anchor)));
 			}
 		}
@@ -1573,7 +1573,7 @@ int32_t InstrumentClip::getDisplayAnchorYNote(int32_t yNote, Song* song) {
 	if (!isScaleModeClip()) {
 		return yNote;
 	}
-	return deluge::music::SpelledKey{song->project.scale.key}.display_anchor(yNote);
+	return deluge::music::western::SpelledKey{song->project.scale.key}.display_anchor(yNote);
 }
 
 /* Chromatic tranpose of all notes by fixed semitone amount */
@@ -1655,7 +1655,7 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 
 		// Out-of-scale rows (accidentals) move by the same number of semitones as the in-scale row they are displayed
 		// on, so they keep their place beside it.
-		const deluge::music::SpelledKey spelled{key};
+		const deluge::music::western::SpelledKey spelled{key};
 		for (int32_t interval = 0; interval < 12; interval++) {
 			if (key.mode.contains(static_cast<int8_t>(interval))) {
 				continue;

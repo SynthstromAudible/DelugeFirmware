@@ -10,13 +10,13 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 /// @brief The sign a note's name carries after its letter.
 enum class Accidental : uint8_t {
-	NONE,  ///< a white key: the letter alone
-	SHARP, ///< a black key named with sharps
-	FLAT,  ///< a black key named with flats
+	None,  ///< a white key: the letter alone
+	Sharp, ///< a black key named with sharps
+	Flat,  ///< a black key named with flats
 };
 
 /// @brief One pitch class's spellings.
@@ -78,11 +78,11 @@ struct NoteName {
 /// @param sharps Whether to name a black key with sharps or with flats.
 /// @return The name's parts.
 [[nodiscard]] constexpr NoteName note_name(int32_t note, bool sharps) {
-	Accidental accidental = Accidental::NONE;
+	Accidental accidental = Accidental::None;
 	if (is_accidental(note)) {
-		accidental = sharps ? Accidental::SHARP : Accidental::FLAT;
+		accidental = sharps ? Accidental::Sharp : Accidental::Flat;
 	}
 	return {.letter = note_letter(note, sharps), .accidental = accidental, .octave = note_octave(note)};
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

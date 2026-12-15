@@ -1,7 +1,7 @@
-#include "music/accidental_display.h"
+#include "music/western/accidental_display.h"
 #include "music/pitch.h"
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 std::optional<PitchRange> hidden_pitches(const SpelledKey& key, int32_t row_pitch) {
 	const int32_t step = key.flats() ? -1 : 1;
@@ -23,4 +23,4 @@ int32_t pressed_pitch(int32_t row_pitch, const SquareNotes& square) {
 	return square.hidden_pitches_with_note.front();
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

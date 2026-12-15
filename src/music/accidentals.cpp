@@ -1,20 +1,20 @@
 #include "music/accidentals.h"
 
-#include "music/degree_letters.h"
+#include "music/western/degree_letters.h"
 
 #include <cstdlib>
 #include <optional>
 
 namespace deluge::music {
 
-int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const SpelledKey& key) {
+int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const western::SpelledKey& key) {
 	if (!marker.is_derived()) {
 		return pitch + marker.semitones_to_anchor();
 	}
 	return key.display_anchor(pitch);
 }
 
-AnchorMarker marker_for(int32_t pitch, int32_t anchor, const SpelledKey& new_key) {
+AnchorMarker marker_for(int32_t pitch, int32_t anchor, const western::SpelledKey& new_key) {
 	if (anchor == new_key.display_anchor(pitch)) {
 		return AnchorMarker::derived();
 	}
@@ -27,7 +27,8 @@ AnchorMarker marker_for(int32_t pitch, int32_t anchor, const SpelledKey& new_key
 namespace {
 
 /// Every note moves with its anchor's degree letter.
-NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const LetterMapping& mapping) {
+NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                          const western::LetterMapping& mapping) {
 	const int32_t anchor = lineage_anchor(pitch, marker, old_key);
 	const uint8_t anchor_interval = old_key.key.interval_of(anchor);
 
@@ -47,7 +48,7 @@ NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 	}
 	else {
 		letter = spell_letter(anchor_interval, mapping.source_spelling);
-		reference = major_note(letter);
+		reference = western::major_note(letter);
 	}
 
 	const std::optional<uint8_t> primary = mapping.target_primary[letter];
@@ -96,7 +97,7 @@ NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 }
 
 /// Nothing moves; only the scale around the notes changes.
-NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key,
+NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
                               PitchClassSet target_scale) {
 	// A marked note keeps its marker, as the anchor it names is the one it hangs off.
 	if (!marker.is_derived()) {
@@ -113,19 +114,19 @@ NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledK
 	return {.pitch = pitch, .anchor = anchor_stays ? derived_anchor : pitch};
 }
 
-/// Each degree of the old key shifts by change[degree] semitones.
-NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
-                          AccidentalHandling handling) {
+/// Each degree of the old key shifts by its offset in steps.
+NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                          const ScaleChange& change, AccidentalHandling handling) {
 	const Key& key = old_key.key;
 	int32_t anchor = lineage_anchor(pitch, marker, old_key);
 
-	const bool is_own_in_key_anchor = anchor == pitch && is_in_key(key, pitch);
+	const bool is_own_in_key_anchor = anchor == pitch && western::is_in_key(key, pitch);
 	if (!is_own_in_key_anchor) {
 		if (handling == AccidentalHandling::KeepPitch) {
 			// Keeps its pitch; the anchor is remembered even if no longer in the key (see the file comment)
 			return {.pitch = pitch, .anchor = anchor};
 		}
-		if (!marker.is_derived() && !is_in_key(key, anchor)) {
+		if (!marker.is_derived() && !western::is_in_key(key, anchor)) {
 			// A stale marker (its anchor is no longer in the key): ignore it and derive from the pitch
 			anchor = old_key.display_anchor(pitch);
 		}
@@ -140,8 +141,8 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 
 } // namespace
 
-NoteDestination destination(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
-                            AccidentalHandling handling) {
+NoteDestination destination(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                            const ScaleChange& change, AccidentalHandling handling) {
 	if (change.letter_mapping()) {
 		return by_letter(pitch, marker, old_key, *change.letter_mapping());
 	}

@@ -1,8 +1,8 @@
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 
 #include "music/pitch.h"
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 bool prefers_flats(const Key& key) {
 	// The relative major's tonic is t semitones above the root when the key's notes are the major scale started there.
@@ -31,4 +31,4 @@ int32_t accidental_anchor(const Key& key, int32_t note, Spelling spelling) {
 	return note;
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

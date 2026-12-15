@@ -1,4 +1,4 @@
-#include "music/note_names.h"
+#include "music/western/note_names.h"
 
 #include <cppspec.hpp>
 
@@ -6,6 +6,7 @@
 #include <cstdint>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 namespace {
 
@@ -30,8 +31,8 @@ describe note_names("note names", ${
 			const NoteName flat = note_name(note, false);
 			expect(sharp.letter).to_equal(static_cast<char>(kSharpLetters[pc]));
 			expect(flat.letter).to_equal(static_cast<char>(kFlatLetters[pc]));
-			expect(sharp.accidental).to_equal(kBlackKeys[pc] ? Accidental::SHARP : Accidental::NONE);
-			expect(flat.accidental).to_equal(kBlackKeys[pc] ? Accidental::FLAT : Accidental::NONE);
+			expect(sharp.accidental).to_equal(kBlackKeys[pc] ? Accidental::Sharp : Accidental::None);
+			expect(flat.accidental).to_equal(kBlackKeys[pc] ? Accidental::Flat : Accidental::None);
 		}
 	});
 	it("numbers the octave so that MIDI note 60 is C3", _ {

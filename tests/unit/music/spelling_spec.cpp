@@ -1,6 +1,6 @@
 #include "music/key.h"
 #include "music/scales.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
 #include <cppspec.hpp>
@@ -8,6 +8,7 @@
 #include <cstdint>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 namespace {
 

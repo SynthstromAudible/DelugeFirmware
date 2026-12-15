@@ -1,8 +1,8 @@
 #pragma once
 
 #include "music/key.h"
-#include "music/letter_mapping.h"
 #include "music/pitch_class_set.h"
+#include "music/western/letter_mapping.h"
 
 #include <array>
 #include <cstdint>
@@ -24,7 +24,8 @@ public:
 
 	/// @brief The change from @p source to @p target that moves no degree, or that maps notes by @p letter_mapping
 	///        (whose changes leave the offsets unused).
-	ScaleChange(PitchClassSet source, PitchClassSet target, std::optional<LetterMapping> letter_mapping = std::nullopt)
+	ScaleChange(PitchClassSet source, PitchClassSet target,
+	            std::optional<western::LetterMapping> letter_mapping = std::nullopt)
 	    : source_(source), target_(target), letter_mapping_(letter_mapping) {}
 
 	/// @brief The change from @p source to @p target moving each degree by @p offsets.
@@ -39,7 +40,7 @@ public:
 	/// @brief The scale it makes.
 	[[nodiscard]] PitchClassSet target() const { return target_; }
 	/// @brief If set, notes are mapped by degree letter instead of by scale degree, and the offsets are unused.
-	[[nodiscard]] const std::optional<LetterMapping>& letter_mapping() const { return letter_mapping_; }
+	[[nodiscard]] const std::optional<western::LetterMapping>& letter_mapping() const { return letter_mapping_; }
 
 	/// @brief The steps degree @p degree moves; degrees past the source's count move 0. Freezes (SC01) past kSize.
 	[[nodiscard]] int8_t offset(uint8_t degree) const;
@@ -57,7 +58,7 @@ public:
 private:
 	PitchClassSet source_;
 	PitchClassSet target_;
-	std::optional<LetterMapping> letter_mapping_;
+	std::optional<western::LetterMapping> letter_mapping_;
 	Offsets offsets_{};
 };
 

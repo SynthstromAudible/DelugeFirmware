@@ -1,9 +1,9 @@
 #include "music/scale_change.h"
 
 #include "base/panic.h"
-#include "music/degree_letters.h"
 #include "music/pitch.h"
 #include "music/scale_mapper.h"
+#include "music/western/degree_letters.h"
 
 #include <algorithm>
 
@@ -87,7 +87,7 @@ ScaleChange degree_change(PitchClassSet mode, uint8_t degree, int8_t by) {
 std::optional<ScaleChange> scale_change_to(const Key& key, PitchClassSet target, NotesInUse in_use,
                                            ScaleMapper& mapper) {
 	target.add(0);
-	if (std::optional<ScaleChange> by_letter = letter_change(key, target)) {
+	if (std::optional<ScaleChange> by_letter = western::letter_change(key, target)) {
 		return by_letter;
 	}
 	// Always count the root as present, so that cycling scales never moves it. The actual notes are used, never the

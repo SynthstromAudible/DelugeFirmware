@@ -17,7 +17,7 @@ struct Key {
 	PitchClassSet mode{0};
 	int16_t root{0};
 
-	/// @brief The semitones from the root's class up to @p note's class, 0 to 11.
+	/// @brief The steps from the root's class up to @p note's class, 0 to 11.
 	[[nodiscard]] uint8_t interval_of(int32_t note) const;
 
 	/// @brief @p note's degree in the mode, or nothing for a note not in the key.
@@ -33,7 +33,7 @@ struct Key {
 	/// wraps within the note's octave above the root instead of crossing it.
 	[[nodiscard]] int32_t step_in_key(int32_t note, Direction direction, Wrap wrap) const;
 
-	/// @brief @p note moved one semitone in @p direction; with Wrap::Octave it wraps within its octave above the root.
+	/// @brief @p note moved one step in @p direction; with Wrap::Octave it wraps within its octave above the root.
 	[[nodiscard]] int32_t step_chromatic(int32_t note, Direction direction, Wrap wrap) const;
 
 	/// @brief Whether the mode note at @p position_in_octave may move by @p offset (±1) without meeting another.

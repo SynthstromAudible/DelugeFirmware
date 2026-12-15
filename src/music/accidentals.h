@@ -2,7 +2,7 @@
 
 #include "music/anchor_marker.h"
 #include "music/scale_change.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 
 #include <cstdint>
 
@@ -19,11 +19,11 @@
 namespace deluge::music {
 
 /// @return The in-key note @p pitch hangs off: from @p marker when it stores one, else derived from @p key.
-[[nodiscard]] int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const SpelledKey& key);
+[[nodiscard]] int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const western::SpelledKey& key);
 
 /// @return The marker that makes @p pitch hang off @p anchor in @p new_key: derived when the key derives @p anchor
 ///         anyway (or the distance is too far to store), self when @p anchor is @p pitch, else the offset.
-[[nodiscard]] AnchorMarker marker_for(int32_t pitch, int32_t anchor, const SpelledKey& new_key);
+[[nodiscard]] AnchorMarker marker_for(int32_t pitch, int32_t anchor, const western::SpelledKey& new_key);
 
 /// @brief What a scale change that moves scale degrees does with accidentals.
 enum class AccidentalHandling : uint8_t {
@@ -40,10 +40,10 @@ struct NoteDestination {
 	AnchorMarker forced_marker{};
 
 	/// @param final_key         The key once the change, and the transpose below, are done.
-	/// @param pending_transpose A uniform shift in semitones the caller is still to apply to every note and to the
+	/// @param pending_transpose A uniform shift in steps the caller is still to apply to every note and to the
 	///                          key's root (an in-key transpose does).
 	/// @return The marker to store on the note.
-	[[nodiscard]] AnchorMarker marker_under(const SpelledKey& final_key, int32_t pending_transpose = 0) const {
+	[[nodiscard]] AnchorMarker marker_under(const western::SpelledKey& final_key, int32_t pending_transpose = 0) const {
 		return forced_marker.is_derived() ? marker_for(pitch + pending_transpose, anchor + pending_transpose, final_key)
 		                                  : forced_marker;
 	}
@@ -53,7 +53,7 @@ struct NoteDestination {
 ///
 /// By letter when @p change has a letter mapping; keeping every pitch when it is an identity (only the scale around
 /// the notes changes); else by scale degree, accidentals as @p handling says.
-[[nodiscard]] NoteDestination destination(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key,
+[[nodiscard]] NoteDestination destination(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
                                           const ScaleChange& change, AccidentalHandling handling);
 
 } // namespace deluge::music

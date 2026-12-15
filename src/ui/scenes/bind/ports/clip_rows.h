@@ -5,8 +5,8 @@
 ///        rows drawn as a single row.
 
 #include "base/fixed_vector.h"
-#include "music/accidental_display.h"
 #include "music/scales.h"
+#include "music/western/accidental_display.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -44,7 +44,7 @@ struct RowFact {
 	bool tails = true;        ///< the row's notes draw their tails (the sound sustains)
 	uint32_t loop_length = 0; ///< ticks: the row's own loop where it loops on its own, else the clip's
 	/// The out-of-scale pitches drawn washed out on this in-scale row (a melodic clip in scale mode); none for none.
-	std::optional<music::PitchRange> hidden;
+	std::optional<music::western::PitchRange> hidden;
 	/// The rows of those pitches the clip has, lowest pitch first: what the washed-out notes are read from.
 	base::FixedVector<project::NoteRowAddress, kMaxHiddenRows> hidden_rows;
 	/// Each of `hidden_rows`' pitches, in the same order.

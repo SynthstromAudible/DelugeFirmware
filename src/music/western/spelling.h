@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 /// @brief How a key writes its black keys.
 enum class Spelling : uint8_t {
@@ -34,7 +34,7 @@ enum class Spelling : uint8_t {
 
 /// @brief A key with its spelling worked out once, for code that asks about many notes.
 struct SpelledKey {
-	explicit SpelledKey(const Key& key_) : key(key_), spelling(spelling_of(key_)) {}
+	explicit SpelledKey(const Key& spelled) : key(spelled), spelling(spelling_of(spelled)) {}
 
 	/// @return The in-key note @p note is displayed on (accidental_anchor in this key's spelling).
 	[[nodiscard]] int32_t display_anchor(int32_t note) const { return accidental_anchor(key, note, spelling); }
@@ -44,4 +44,4 @@ struct SpelledKey {
 	Spelling spelling;
 };
 
-} // namespace deluge::music
+} // namespace deluge::music::western

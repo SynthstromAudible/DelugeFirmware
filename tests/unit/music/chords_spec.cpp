@@ -1,8 +1,9 @@
-#include "music/chords.h"
+#include "music/western/chords.h"
 
 #include <cppspec.hpp>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 // clang-format off
 describe chords("music chords: the keyboard's library, its qualities and voicings", ${
@@ -34,14 +35,15 @@ describe chords("music chords: the keyboard's library, its qualities and voicing
 
 	it("steps a chord's voicings, past its last to its last, and keeps a named one's name", _ {
 		const Chord& major = chord_library()[1];
-		expect(static_cast<int>(chord_voicing(major, 0).offsets[1])).to_equal(4);
-		expect(static_cast<int>(chord_voicing(major, 2).offsets[3])).to_equal(-12);
-		expect(static_cast<int>(chord_voicing(major, 9).offsets[3])).to_equal(-12);
+		expect(chord_voicing(major, 0).offsets[1]).to_equal(std::optional<int8_t>{4});
+		expect(chord_voicing(major, 0).offsets[3]).to_equal(std::optional<int8_t>{}); // plays no note
+		expect(chord_voicing(major, 2).offsets[3]).to_equal(std::optional<int8_t>{-12});
+		expect(chord_voicing(major, 9).offsets[3]).to_equal(std::optional<int8_t>{-12});
 		const Chord& two = chord_library()[4];
 		expect(std::string{chord_voicing(two, 1).name}).to_equal(std::string{"Mu"});
 		expect(std::string{chord_voicing(two, 3).name}).to_equal(std::string{"Mu"});
 		const Chord& six = chord_library()[3];
-		expect(static_cast<int>(chord_voicing(six, 2).offsets[3])).to_equal(9);
+		expect(chord_voicing(six, 2).offsets[3]).to_equal(std::optional<int8_t>{9});
 	});
 });
 // clang-format on

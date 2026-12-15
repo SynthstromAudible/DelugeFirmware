@@ -102,7 +102,7 @@ public:
 		    .affect_entire = ic.affectEntire,
 		    .colour_offset = ic.colourOffset(),
 		    .scale = key.scale_choice(),
-		    .spelling = deluge::music::spelling_of(key),
+		    .spelling = deluge::music::western::spelling_of(key),
 		    .on_automation = ic.onAutomationClipView,
 		};
 	}

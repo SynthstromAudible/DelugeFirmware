@@ -25,7 +25,7 @@
 /// exactly why the settings root's `MenuContext` has a null `params` and a null `sound`.
 
 #include "ui/scenes/menu/nodes/settings.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/bind/device_reader.h"
@@ -38,7 +38,7 @@
 #include "ui/scenes/profile.h"         // deluge_profile() -- ditto
 #include "ui/scenes/registry.h"        // menu_scene()
 
-#include "music/note_names.h"
+#include "music/western/note_names.h"
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
@@ -361,15 +361,18 @@ std::string_view format_range_key(int32_t value, const void* hook_ctx, std::span
 	// letter, then an accidental on a black key. The song's key picks both the letter and the sign (main #5345):
 	// sharps where the context holds no song.
 	const auto* ctx = static_cast<const MenuContext*>(hook_ctx);
-	const bool sharps = ctx == nullptr || ctx->model == nullptr
-	                    || deluge::music::spelling_of(ctx->model->scale.key) == deluge::music::Spelling::Sharps;
-	const deluge::music::NoteName name = deluge::music::note_name(std::clamp<int32_t>(value, 0, 11), sharps);
+	const bool sharps =
+	    ctx == nullptr || ctx->model == nullptr
+	    || deluge::music::western::spelling_of(ctx->model->scale.key) == deluge::music::western::Spelling::Sharps;
+	const deluge::music::western::NoteName name =
+	    deluge::music::western::note_name(std::clamp<int32_t>(value, 0, 11), sharps);
 	size_t len = 0;
 	if (len < scratch.size()) {
 		scratch[len++] = name.letter;
 	}
-	if (name.accidental != deluge::music::Accidental::NONE && len < scratch.size()) {
-		scratch[len++] = name.accidental == deluge::music::Accidental::SHARP ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
+	if (name.accidental != deluge::music::western::Accidental::None && len < scratch.size()) {
+		scratch[len++] =
+		    name.accidental == deluge::music::western::Accidental::Sharp ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
 	}
 	return std::string_view{scratch.data(), len};
 }

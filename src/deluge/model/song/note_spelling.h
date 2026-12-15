@@ -17,8 +17,9 @@
 
 #pragma once
 
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 
-/// @return How note names are spelled: as the current song's key is (music::spelling_of), sharps when there is no song.
+/// @return How note names are spelled: as the current song's key is (music::western::spelling_of), sharps when there is
+/// no song.
 ///         The one place engine code asks.
-[[nodiscard]] deluge::music::Spelling songSpelling();
+[[nodiscard]] deluge::music::western::Spelling songSpelling();

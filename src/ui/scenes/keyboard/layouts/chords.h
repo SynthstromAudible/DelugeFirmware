@@ -3,7 +3,7 @@
 /// @brief The keyboard's two chord layouts: the chord keyboard (chords built on the scale's degrees) and the chord
 ///        library (any chord on any root).
 
-#include "music/chords.h"
+#include "music/western/chords.h"
 #include "ui/scenes/keyboard/layout.h"
 
 #include <array>
@@ -41,14 +41,14 @@ private:
 	[[nodiscard]] int32_t row_note(int32_t x, int32_t y, int32_t root) const;
 
 	std::optional<music::ScaleChoice> last_scale_; ///< the last scale the layout played in
-	std::array<music::ChordQuality, music::kStepsPerOctave + kHeight + kWidth> qualities_{};
+	std::array<music::western::ChordQuality, music::kStepsPerOctave + kHeight + kWidth> qualities_{};
 };
 
 /// @brief The chord library: each row a chord, each column a root a semitone apart.
 class ChordLibraryLayout final : public Layout {
 public:
 	/// @brief The library's pages of eight rows, for the page colours outside scale mode.
-	static constexpr int32_t kPages = (music::kChordLibrarySize + kHeight - 1) / kHeight;
+	static constexpr int32_t kPages = (music::western::kChordLibrarySize + kHeight - 1) / kHeight;
 
 	void evaluate(std::span<const PressedPad> presses) override;
 	void vertical(int32_t offset) override;
@@ -74,11 +74,11 @@ private:
 };
 
 /// @brief "C#3": the popup a melodic pad's own note shows, its octave counted so MIDI note 60 is C3.
-void note_popup(int32_t note, music::Spelling spelling);
+void note_popup(int32_t note, music::western::Spelling spelling);
 /// @brief A popup of the pitch class of @p root (0-11), without an octave: the root SCALE + SELECT chooses.
-void root_popup(int32_t root, music::Spelling spelling);
+void root_popup(int32_t root, music::western::Spelling spelling);
 
 /// @brief "C#M7", or "C#M7 - SO WHAT" for a named voicing, in the song's spelling: the popup a chord press shows.
-void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::Spelling spelling);
+void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::western::Spelling spelling);
 
 } // namespace deluge::ui::scenes::keyboard

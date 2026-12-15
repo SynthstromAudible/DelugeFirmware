@@ -34,6 +34,6 @@ SyncLevel syncValueToSyncLevel(int32_t option) {
 
 void syncValueToString(uint32_t value, etl::istring& buffer, int32_t tickMagnitude) {
 	const auto name =
-	    deluge::music::sync_value_name(static_cast<int32_t>(value), tickMagnitude, deluge::music::SyncNameForm::FULL);
+	    deluge::music::sync_value_name(static_cast<int32_t>(value), tickMagnitude, deluge::music::SyncNameForm::Full);
 	buffer.append(name.view().data(), name.view().size());
 }

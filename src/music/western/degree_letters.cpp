@@ -1,11 +1,11 @@
-#include "music/degree_letters.h"
+#include "music/western/degree_letters.h"
 #include "music/pitch.h"
 
 #include <array>
 #include <cstdlib>
 #include <limits>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 namespace {
 
@@ -155,4 +155,4 @@ std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target) {
 	                   }};
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

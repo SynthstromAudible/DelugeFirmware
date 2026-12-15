@@ -1,9 +1,9 @@
 #include "music/accidentals.h"
-#include "music/degree_letters.h"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/regroup.h"
 #include "music/scale_change.h"
+#include "music/western/degree_letters.h"
 
 #include "mock_panic.h"
 
@@ -14,6 +14,7 @@
 #include <vector>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 namespace {
 
