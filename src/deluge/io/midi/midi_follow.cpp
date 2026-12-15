@@ -206,6 +206,14 @@ void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
 	if (cc < 0 || cc > kMaxMIDIValue) {
 		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
 	}
+	// The param the CC moves now loses it: one param per CC, so a CC's feedback reports only the param it moves
+	if (const std::optional<ParamTarget> displaced = ccToSoundTarget[cc]; displaced && *displaced != target) {
+		uint8_t& its = displaced->space == deluge::project::ParamSpace::ARP ? soundArpParamToCC[displaced->id.value]
+		                                                                    : soundParamToCC[displaced->id.value];
+		if (its == cc) {
+			its = MIDI_CC_NONE;
+		}
+	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		soundArpParamToCC[target.id.value] = cc;
 	}
@@ -218,6 +226,15 @@ void MidiFollow::mapSound(int32_t cc, ParamTarget target) {
 void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
 	if (cc < 0 || cc > kMaxMIDIValue) {
 		return; // a file's CC outside 0 to 127 maps nothing (main #5385)
+	}
+	// As mapSound: the param the CC moves now loses it
+	if (const std::optional<ParamTarget> displaced = ccToGlobalTarget[cc]; displaced && *displaced != target) {
+		uint8_t& its = displaced->space == deluge::project::ParamSpace::ARP
+		                   ? globalArpParamToCC[displaced->id.value]
+		                   : globalParamToCC[*deluge::host::chains::find_runtime_index(displaced->id)];
+		if (its == cc) {
+			its = MIDI_CC_NONE;
+		}
 	}
 	if (target.space == deluge::project::ParamSpace::ARP) {
 		globalArpParamToCC[target.id.value] = cc;
@@ -1044,7 +1061,8 @@ MIDIFollowChannelType MidiFollow::getChannelTypeForTrackFeedback() {
 }
 
 /// Add a configured MIDI Follow channel type to the feedback target list.
-/// Returns false when the type is not a real feedback target, has not been learned, is a duplicate MIDI channel,
+/// Returns false when the type is not a real feedback target, has not been learned, is a duplicate MIDI channel (on the
+/// same device, when inputs are told apart),
 /// or would exceed the fixed feedback target list.
 bool MidiFollow::addChannelTypeForFeedback(FeedbackChannelTypes& feedbackChannelTypes, size_t& numChannelTypes,
                                            MIDIFollowChannelType feedbackChannelType) {
@@ -1065,10 +1083,14 @@ bool MidiFollow::addChannelTypeForFeedback(FeedbackChannelTypes& feedbackChannel
 		return false;
 	}
 
-	// Combined feedback modes can resolve to the same MIDI channel through Track and A/B/C; send once.
+	// Combined feedback modes can resolve to the same MIDI channel through Track and A/B/C; send once. Told apart by
+	// device, a send goes only to its channel's device, so two channels are one send only on the same device too.
 	for (size_t i = 0; i < numChannelTypes; i++) {
 		LearnedMIDI& existingMidiInput = midiEngine.midiFollowChannelType[util::to_underlying(feedbackChannelTypes[i])];
-		if (existingMidiInput.channelOrZone == midiInput.channelOrZone) {
+		const bool same_device =
+		    !MIDIDeviceManager::differentiatingInputsByDevice
+		    || (existingMidiInput.cable == midiInput.cable && existingMidiInput.any_port == midiInput.any_port);
+		if (existingMidiInput.channelOrZone == midiInput.channelOrZone && same_device) {
 			return false;
 		}
 	}
@@ -1234,7 +1256,11 @@ void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChann
 
 	int32_t midiOutputFilter = midiInput.channelOrZone;
 
-	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter);
+	// Told apart by device, feedback goes to the device the follow channel is bound to; else (or bound to none) to all
+	const OutputDevice only = MIDIDeviceManager::differentiatingInputsByDevice
+	                              ? OutputDevice{.device = midiInput.cable, .any_port = midiInput.any_port}
+	                              : OutputDevice{};
+	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter, only);
 
 	timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
 }

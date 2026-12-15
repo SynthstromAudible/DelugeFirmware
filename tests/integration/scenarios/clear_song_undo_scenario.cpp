@@ -28,6 +28,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
 #include "gui/ui/load/instrument_load.h"
@@ -265,8 +266,8 @@ void sendMidiUndo() {
 	learned.noteOrCC = kUndoMidiNote;
 	g_unAcceptedCommands++;
 	bool doingMidiThru = false;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
-	                                    kUndoMidiNote, 64, &doingMidiThru);
+	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
+	                             kUndoMidiNote, 64, &doingMidiThru);
 	learned.clear();
 }
 

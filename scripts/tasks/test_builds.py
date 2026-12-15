@@ -95,6 +95,7 @@ HOST_APP_TARGETS = [
     "deluge_base",
     "deluge_serialization",
     "deluge_music",
+    "deluge_control",
     "deluge_project",
     "deluge_ui_controls",
     "deluge_instruments_classic",

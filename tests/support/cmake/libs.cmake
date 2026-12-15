@@ -49,6 +49,7 @@ if(DELUGE_TEST_TREE STREQUAL "host")
   # SHARED_INCLUDE; and the level-3 UI script runner (tests/harness/level3).
   add_subdirectory(${DELUGE_REPO_ROOT}/third_party/printf ${_deluge_libs}/printf EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/midi ${_deluge_libs}/midi EXCLUDE_FROM_ALL)
+  add_subdirectory(${_deluge_src}/control ${_deluge_libs}/control EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/scenes/bind ${_deluge_libs}/ui-scenes-bind EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/deluge/gui/l10n ${_deluge_libs}/l10n EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui ${_deluge_libs}/ui EXCLUDE_FROM_ALL)

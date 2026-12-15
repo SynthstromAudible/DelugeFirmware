@@ -116,8 +116,17 @@ static uint8_t toDataByte(int32_t value) {
 	return static_cast<uint8_t>(std::clamp<int32_t>(value, 0, 127));
 }
 
-void MidiEngine::sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter) {
-	sendMidi(source, Message::control_change(channel, cc, toDataByte(value)), filter);
+namespace {
+/// Whether an output for @p only goes to @p device: every device when it names none.
+bool isOutputDevice(OutputDevice only, const deluge::midi::Device& device) {
+	return only.device == nullptr || deluge::midi::matches_input(only.device, only.any_port, device);
+}
+
+} // namespace
+
+void MidiEngine::sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter,
+                        OutputDevice only) {
+	sendMidi(source, Message::control_change(channel, cc, toDataByte(value)), filter, true, only);
 }
 
 void MidiEngine::sendClock(MIDISource source, bool sendUSB, int32_t howMany) {
@@ -169,7 +178,7 @@ void MidiEngine::sendPolyphonicAftertouch(MIDISource source, int32_t channel, in
 	sendMidi(source, Message::poly_aftertouch(channel, noteCode, toDataByte(value)), filter);
 }
 
-void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bool sendUSB) {
+void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bool sendUSB, OutputDevice only) {
 	if (eventStackTop_ == eventStack_.end()) {
 		// We're somehow 16 messages deep, reject this message.
 		return;
@@ -190,10 +199,11 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 	deluge::output_trace::noteMidi(kind >> 4, message.is_system() ? kind & 0x0F : message.channel, message.data1,
 	                               message.data2);
 
-	bool sendDIN = wants_output(MIDIDeviceManager::dinMIDIPorts, message, mpeZoneOf(filter));
+	bool sendDIN = wants_output(MIDIDeviceManager::dinMIDIPorts, message, mpeZoneOf(filter))
+	               && isOutputDevice(only, MIDIDeviceManager::dinMIDIPorts);
 	if (sendUSB || sendDIN) {
 		if (sendUSB) {
-			sendUsbMidi(message, filter);
+			sendUsbMidi(message, filter, only);
 		}
 		if (sendDIN) {
 			sendSerialMidi(message);
@@ -211,12 +221,12 @@ bool sendsEverything(const deluge::midi::Device& device) {
 
 } // namespace
 
-void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
+void MidiEngine::sendUsbMidi(Message message, int32_t filter, OutputDevice only) {
 	// Every USB device the Deluge sends music to that wants it, on each of its routes that can carry it: the computer's
 	// ports (not its SysEx port, which is for tools), then each hosted port, which a connected unit routes to its cable
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(filter);
 	const auto send_to = [&](const deluge::midi::Device& device) {
-		if (!sendsEverything(device) || !wants_output(device, message, zone)) {
+		if (!sendsEverything(device) || !wants_output(device, message, zone) || !isOutputDevice(only, device)) {
 			return;
 		}
 		for (const deluge::midi::Route& route : device.routes().entries()) {
@@ -564,7 +574,7 @@ namespace {
 void registeredParameterReceived(deluge::midi::GroupRef from, const Message& message) {
 	const auto release = [&from](uint8_t channel, uint8_t note) {
 		bool noThru = false;
-		playbackHandler.noteMessageReceived(from, false, channel, note, kDefaultLiftValue, &noThru);
+		playbackHandler.dispatchReceivedMidi(from, Message::note_off(channel, note, kDefaultLiftValue), &noThru);
 	};
 	const std::optional<deluge::midi::Effects> received = from.group().control_change(message, release);
 	if (!received) {
@@ -597,19 +607,9 @@ void registeredParameterReceived(deluge::midi::GroupRef from, const Message& mes
 
 } // namespace
 
-#define MISSING_MESSAGE_CHECK 0
-
-#if MISSING_MESSAGE_CHECK
-bool lastWasNoteOn = false;
-#endif
-
 void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message& message, uint32_t* timer) {
 
 	bool shouldDoMidiThruNow = from.device().settings().thru;
-
-	const uint8_t channel = message.channel;
-	const uint8_t data1 = message.data1;
-	const uint8_t data2 = message.data2;
 
 	if (message.is_system() && from.device().settings().receive_clock) {
 		// The protocol decodes the timing message; what it does to playback is PlaybackHandler's policy
@@ -643,65 +643,14 @@ void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message&
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
-			switch (message.kind) {
-
-			case Kind::NoteOn:
-			case Kind::NoteOff: {
-				// A note-on of velocity 0 is a note-off, at the default lift velocity
-				const bool on = message.kind == Kind::NoteOn && data2 != 0;
-				const uint8_t velocity = (message.kind == Kind::NoteOn && data2 == 0) ? kDefaultLiftValue : data2;
-				playbackHandler.noteMessageReceived(from, on, channel, data1, velocity, &shouldDoMidiThruNow);
-#if MISSING_MESSAGE_CHECK
-				if (lastWasNoteOn == on)
-					FREEZE_WITH_ERROR("MISSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-				lastWasNoteOn = on;
-#endif
-				break;
+			// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it means
+			// something different to the user.
+			if (message.kind == Kind::ControlChange && message.data1 < 120) {
+				registeredParameterReceived(from, message);
 			}
-
-			case Kind::PolyAftertouch:
-				playbackHandler.aftertouchReceived(from, channel, data2, data1, &shouldDoMidiThruNow);
-				break;
-
-			case Kind::ControlChange: // CC or channel mode message
-				// CC
-				if (data1 < 120) {
-
-					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
-					// means something different to the user.
-					registeredParameterReceived(from, message);
-
-					playbackHandler.midiCCReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
-				}
-
-				// Channel mode
-				else {
-
-					// All notes off
-					if (data1 == 123) {
-						if (data2 == 0) {
-							playbackHandler.noteMessageReceived(from, false, channel, -32768, kDefaultLiftValue,
-							                                    nullptr);
-						}
-					}
-				}
-				break;
-
-			case Kind::ProgramChange:
-				playbackHandler.programChangeReceived(from, channel, data1);
-				break;
-
-			case Kind::ChannelAftertouch:
-				playbackHandler.aftertouchReceived(from, channel, data1, -1, &shouldDoMidiThruNow);
-				break;
-
-			case Kind::PitchBend:
-				playbackHandler.pitchBendReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
-				break;
-
-			default: // system messages, when this device does not receive clock
-				break;
-			}
+			// The control layer decides what hears it (system messages, when this device does not receive clock, reach
+			// nothing)
+			playbackHandler.dispatchReceivedMidi(from, message, &shouldDoMidiThruNow);
 		}
 	}
 

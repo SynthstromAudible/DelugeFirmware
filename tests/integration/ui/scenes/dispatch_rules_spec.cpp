@@ -15,6 +15,8 @@
 #include "io/midi/midi_follow.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
+#include "model/clip/clip.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
@@ -27,11 +29,16 @@
 #include "processing/players/playing_value.h"
 #include "project/mapping_table.h"
 #include "support/lane_stacks.h"
+#include "support/midi_out_tap.h"
+#include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "util/functions.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
+#include <string>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/learned_fixture.h"
@@ -55,6 +62,11 @@ constexpr uint8_t kNoNumber = 255;
 constexpr uint8_t kChannel = 3;
 constexpr uint8_t kNote = 60;
 constexpr uint8_t kCc = 20;
+/// MIDI follow's mute and solo CCs on a Track channel.
+constexpr uint8_t kMuteCc = 89;
+constexpr uint8_t kSoloCc = 90;
+/// A channel of its own for a Track follow channel.
+constexpr uint8_t kTrackChannel = 5;
 
 /// @brief A hosted device of its own, one port.
 struct RulesDevice final : deluge::ui::test::SpecDevice {
@@ -156,17 +168,17 @@ struct MpeZone {
 
 void noteOn(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(from), true, channel, note, 100, &thru);
+	deluge::test::received::note(deluge::midi::group_of(from), true, channel, note, 100, &thru);
 }
 
 void noteOff(deluge::midi::Device& from, uint8_t channel, uint8_t note) {
 	bool thru = false;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(from), false, channel, note, 64, &thru);
+	deluge::test::received::note(deluge::midi::group_of(from), false, channel, note, 64, &thru);
 }
 
 void cc(deluge::midi::Device& from, uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	playbackHandler.midiCCReceived(deluge::midi::group_of(from), channel, number, value, &thru);
+	deluge::test::received::cc(deluge::midi::group_of(from), channel, number, value, &thru);
 }
 
 bool fill() {
@@ -239,6 +251,34 @@ struct Followed {
 	}
 };
 
+/// @brief Every MIDI follow channel (A, B, C and the tracks') and the feedback mode, put back as they were when it
+///        goes out of scope, so an example that rebinds them leaves nothing behind even if an expectation fails.
+struct FollowChannelsKept {
+	std::array<::LearnedMIDI, kNumMIDIFollowChannelTypesIncludingTracks> saved{};
+	MIDIFollowFeedbackChannelType saved_feedback = midiEngine.midiFollowFeedbackChannelType;
+	FollowChannelsKept() { std::ranges::copy(midiEngine.midiFollowChannelType, saved.begin()); }
+	~FollowChannelsKept() {
+		std::ranges::copy(saved, std::begin(midiEngine.midiFollowChannelType));
+		midiEngine.midiFollowFeedbackChannelType = saved_feedback;
+	}
+	FollowChannelsKept(const FollowChannelsKept&) = delete;
+	FollowChannelsKept& operator=(const FollowChannelsKept&) = delete;
+};
+
+/// @brief A clip's mute and solo state, put back as it was when it goes out of scope.
+struct ClipStateKept {
+	Clip& clip;
+	bool active = clip.activeIfNoSolo;
+	bool soloing = clip.soloingInSessionMode;
+	explicit ClipStateKept(Clip& kept) : clip{kept} {}
+	~ClipStateKept() {
+		clip.activeIfNoSolo = active;
+		clip.soloingInSessionMode = soloing;
+	}
+	ClipStateKept(const ClipStateKept&) = delete;
+	ClipStateKept& operator=(const ClipStateKept&) = delete;
+};
+
 } // namespace
 
 // clang-format off
@@ -254,17 +294,18 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(shift()).to_equal(true, "shift");
 	});
 
-	it("rule: a note-off releases only the first of transpose, fill and shift that matches", _ {
+	it("rule: a note-off releases every momentary command it hits", _ {
 		World world;
 		Commands commands;
 		Differentiation differentiation{true};
-		Commands::learn(GlobalMIDICommand::TRANSPOSE, &deviceA(), kChannel, kNoNumber);
 		Commands::learn(GlobalMIDICommand::FILL, &deviceA(), kChannel, kNote);
+		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kChannel, kNote);
 		noteOn(deviceA(), kChannel, kNote);
 		expect(fill()).to_equal(true, "fill after the note-on");
-		expect(static_cast<bool>(world.song->hasBeenTransposed)).to_equal(true, "transposed by the note-on");
+		expect(shift()).to_equal(true, "shift after the note-on");
 		noteOff(deviceA(), kChannel, kNote);
-		expect(fill()).to_equal(true, "fill after the note-off: transpose took the release");
+		expect(fill()).to_equal(false, "fill after the note-off");
+		expect(shift()).to_equal(false, "shift after the note-off");
 	});
 
 	it("rule: transpose takes every note or CC number on its channel, and nothing after it sees the message", _ {
@@ -277,21 +318,45 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		expect(followed.lpfKnob()).to_equal(0, "the followed LPF");
 	});
 
-	it("rule: a note command learned on an MPE zone never fires; a CC command learned on it does", _ {
+	it("rule: a command answers the raw channel and its zone, for notes, CCs and PCs", _ {
 		World world;
 		Commands commands;
 		Differentiation differentiation{true};
 		MpeZone zone{deviceA(), 4};
 		Commands::learn(GlobalMIDICommand::FILL, &deviceA(), kLowerZone, kNote);
 		noteOn(deviceA(), 0, kNote);
+		expect(fill()).to_equal(true, "fill, by a note on the zone's master");
+		noteOff(deviceA(), 0, kNote);
+		expect(fill()).to_equal(false, "fill released by the master's note-off");
 		noteOn(deviceA(), 1, kNote);
-		expect(fill()).to_equal(false, "fill, by a note on the zone's master or a member");
+		expect(fill()).to_equal(true, "fill, by a note on a member");
+		noteOff(deviceA(), 1, kNote);
 		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kLowerZone + kCcOffset, kCc);
 		cc(deviceA(), 0, kCc, 127);
 		expect(shift()).to_equal(true, "shift, by a CC on the zone's master");
 	});
 
-	it("rule: a CC at 0 is a release: a momentary command lets go, a command with no release lets the CC through", _ {
+	it("rule: a CC command learned on a plain channel still fires after the channel becomes a zone's master", _ {
+		World world;
+		Commands commands;
+		Differentiation differentiation{true};
+		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), 0 + kCcOffset, kCc);
+		MpeZone zone{deviceA(), 4};
+		cc(deviceA(), 0, kCc, 127);
+		expect(shift()).to_equal(true, "shift, by the CC on the now-master channel");
+	});
+
+	it("rule: transpose learned on a zone takes a member's notes", _ {
+		World world;
+		Commands commands;
+		Differentiation differentiation{true};
+		MpeZone zone{deviceA(), 4};
+		Commands::learn(GlobalMIDICommand::TRANSPOSE, &deviceA(), kLowerZone, kNoNumber);
+		noteOn(deviceA(), 1, kNote);
+		expect(static_cast<bool>(world.song->hasBeenTransposed)).to_equal(true, "transposed by the member's note-on");
+	});
+
+	it("rule: a CC at 0 is claimed by any command it hits", _ {
 		Commands commands;
 		Differentiation differentiation{true};
 		Followed followed{kCc};
@@ -303,7 +368,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		Commands::learn(GlobalMIDICommand::TAP, &din(), kChannel + kCcOffset, kCc);
 		followed.setLpf(10);
 		cc(din(), kChannel, kCc, 0);
-		expect(followed.lpfKnob()).to_equal(-64, "the followed LPF after the tap CC at 0");
+		expect(followed.lpfKnob()).to_equal(10, "the followed LPF after the tap CC at 0");
 	});
 
 	it("rule: a CC that fires a command never reaches MIDI follow", _ {
@@ -324,6 +389,79 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 		Commands::learn(GlobalMIDICommand::SHIFT, &deviceA(), kLowerZone + kCcOffset, kCc);
 		cc(deviceA(), 2, kCc, 127);
 		expect(shift()).to_equal(false, "shift, by a CC on a member channel");
+	});
+
+	it("rule: whichever of follow channels A, B and C matches drives the clip", _ {
+		Followed followed{kCc};
+		const FollowChannelsKept kept;
+		midiEngine.midiFollowChannelType[0].channelOrZone = kChannel + 6;
+		for (const size_t which : {size_t{1}, size_t{2}}) {
+			midiEngine.midiFollowChannelType[1].clear();
+			midiEngine.midiFollowChannelType[2].clear();
+			midiEngine.midiFollowChannelType[which].cable = &din();
+			midiEngine.midiFollowChannelType[which].channelOrZone = kChannel;
+			followed.setLpf(0);
+			cc(din(), kChannel, kCc, 100);
+			expect(followed.lpfKnob()).to_equal(36, which == 1 ? "the LPF, B alone matching" : "the LPF, C alone matching");
+		}
+	});
+
+	it("rule: CC 89 and 90 on a Track channel mute and solo its clip and are swallowed at 0", _ {
+		Followed followed{kMuteCc};
+		const FollowChannelsKept kept;
+		// Track 1 (the synth, the song's only track) on a channel of its own, A staying on kChannel; CC 89 follows the
+		// LPF, so a CC the track channel let through would move it
+		::LearnedMIDI& track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		track.clear();
+		track.cable = &din();
+		track.channelOrZone = kTrackChannel;
+		Clip& clip = *followed.synth.clip;
+		const ClipStateKept clip_kept{clip};
+		const bool was_active = clip.activeIfNoSolo;
+		followed.setLpf(10);
+		cc(din(), kTrackChannel, kMuteCc, 127);
+		expect(clip.activeIfNoSolo).to_equal(!was_active, "the clip after CC 89 at 127");
+		cc(din(), kTrackChannel, kMuteCc, 0);
+		expect(clip.activeIfNoSolo).to_equal(!was_active, "the clip after CC 89 at 0");
+		expect(followed.lpfKnob()).to_equal(10, "the LPF after CC 89 at 0");
+		cc(din(), kTrackChannel, kSoloCc, 127);
+		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 127");
+		cc(din(), kTrackChannel, kSoloCc, 0);
+		expect(static_cast<bool>(clip.soloingInSessionMode)).to_equal(true, "the clip soloed after CC 90 at 0");
+	});
+
+	it("rule: track-and-A feedback, both on one channel, goes to each bound device when inputs are told apart", _ {
+		Followed followed{kCc};
+		const FollowChannelsKept kept;
+		::LearnedMIDI& track = midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes];
+		track.clear();
+		track.cable = &deviceA();
+		track.channelOrZone = kChannel;
+		midiEngine.midiFollowFeedbackChannelType = MIDIFollowFeedbackChannelType::TrackAndA;
+		{
+			Differentiation differentiation{true};
+			spec::midi_out::clear();
+			midiFollow.sendCCForMidiFollowFeedback(kCc, 0);
+			expect(spec::midi_out::take()).to_equal(std::string{"b3 14 40"}, "DIN, channel A's device, told apart");
+		}
+		{
+			Differentiation differentiation{false};
+			spec::midi_out::clear();
+			midiFollow.sendCCForMidiFollowFeedback(kCc, 0);
+			expect(spec::midi_out::take()).to_equal(std::string{"b3 14 40"}, "DIN, once, not told apart");
+		}
+	});
+
+	it("rule: a note-off on a command with no release passes through", _ {
+		Commands commands;
+		Differentiation differentiation{true};
+		Followed followed{kCc};
+		auto& synth = static_cast<MelodicInstrument&>(*followed.synth.instrument);
+		noteOn(din(), kChannel, kNote);
+		expect(synth.notesAuditioned.size()).to_equal(size_t{1}, "notes sounding after the note-on");
+		Commands::learn(GlobalMIDICommand::TAP, &din(), kChannel, kNote);
+		noteOff(din(), kChannel, kNote);
+		expect(synth.notesAuditioned.size()).to_equal(size_t{0}, "notes sounding after the note-off on TAP's note");
 	});
 
 	it("rule: with input differentiation off a command fires from any device; on, only from the one it was learned from", _ {

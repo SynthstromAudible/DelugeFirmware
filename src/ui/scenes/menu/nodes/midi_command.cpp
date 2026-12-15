@@ -80,11 +80,10 @@ deluge::ui::views::oled::MenuMidiCommand MidiCommandItem::present(const MenuCont
 	// its high range (`kFirstCcChannel`, `kFirstProgramChangeChannel` -- `project/midi_command.h`), so the printed
 	// channel is the stored value minus whichever band it falls in, plus one for 1-based display.
 	//
-	// The two MPE-zone arms are live, not defensive: `PlaybackHandler::noteMessageReceived`
-	// (`playback/playback_handler.cpp`) resolves the channel through `channelOrZone`
-	// (`io/midi/midi_device.h`) *before* dispatching to `noteOnReceivedForMidiLearn`, so a note-on learn from an
-	// MPE-configured input port really does store `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` here. A CC's channel is
-	// resolved the same way.
+	// The two MPE-zone arms are live, not defensive: the dispatch (`PlaybackHandler::dispatchReceivedMidi`,
+	// `playback/playback_handler.cpp`) finds the channel's zone on the input port and its learn receiver passes the
+	// zone to `noteOnReceivedForMidiLearn`, so a note-on learn from an MPE-configured input port really does store
+	// `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` here. A CC's channel is resolved the same way.
 	const int32_t channel = *command->channel_or_zone;
 	int32_t band = 0;
 	if (channel >= kFirstProgramChangeChannel) {

@@ -1,6 +1,7 @@
 /// @file
 /// @brief MidiBindings: the resolver's answers over today's command slots and follow tables, through the stage-2
 ///        adapter, equal to what the slots and tables answer themselves.
+#include "control/midi_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device_manager.h"
@@ -87,6 +88,10 @@ struct Rng {
 };
 
 /// A channel or zone within a kind's 18: a few channels, and the lower and upper zones (16, 17).
+/// Note 60 on channel 3, as the single-slot legs learn PLAY.
+constexpr deluge::control::Control kPlayControl{
+    .kind = deluge::control::ControlKind::Note, .channel = 3, .zone = std::nullopt, .number = 60};
+
 uint32_t channelOffset(Rng& rng) {
 	constexpr std::array<uint32_t, 5> kOffsets{0, 1, 2, 16, 17};
 	return kOffsets[rng.next(kOffsets.size())];
@@ -118,7 +123,7 @@ project::ParamTarget lpfFreq() {
 
 // clang-format off
 describe midi_bindings("MidiBindings over today's command slots and follow tables", $ {
-	it("answers every command as today's slots do, for seeded slots, devices, flags and messages", _ {
+	it("answers a command when today's slot answers the control's raw channel or its zone, for seeded slots, devices, flags and controls", _ {
 		Saved saved;
 		const auto from = devices();
 		std::string mismatches;
@@ -140,19 +145,31 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 			MIDIDeviceManager::differentiatingInputsByDevice = rng.next(2) == 0;
 			for (int32_t m = 0; m < 50; m++) {
 				deluge::midi::Device& device = *from[rng.next(from.size())];
-				// a channel a message can be offered on: a note's or a zone's, a CC's (+18), a program change's (+36)
-				const int32_t channel = static_cast<int32_t>(rng.next(3) * 18 + channelOffset(rng));
-				const int32_t note = rng.next(10) == 0 ? -32768 : static_cast<int32_t>(rng.next(3));
+				// a control of each kind on a raw channel, now and then with its zone: its legacy codes are the raw
+				// channel's and the zone's, each plus the kind's offset (a CC's +18, a program change's +36)
+				const auto kind = static_cast<deluge::control::ControlKind>(rng.next(3));
+				const int32_t offset = static_cast<int32_t>(kind) * 18;
+				const auto raw = static_cast<uint8_t>(rng.next(3));
+				const uint32_t zone_pick = rng.next(3);
+				const std::optional<uint8_t> zone =
+				    zone_pick == 0 ? std::nullopt : std::optional<uint8_t>{static_cast<uint8_t>(15 + zone_pick)};
+				const int32_t note = kind == deluge::control::ControlKind::Note && rng.next(10) == 0
+				                         ? -32768
+				                         : static_cast<int32_t>(rng.next(3));
+				const deluge::control::Control control{.kind = kind, .channel = raw, .zone = zone, .number = note};
 				for (size_t c = 0; c < project::kGlobalCommandCount; c++) {
 					const auto command = static_cast<project::GlobalCommand>(c);
 					const ::LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
-					const bool today = command == project::GlobalCommand::TRANSPOSE
-					                       ? slot.equalsChannelOrZone(&device, channel)
-					                       : slot.equalsNoteOrCC(&device, channel, note);
-					const bool now = midiBindings().commandAnswers(command, device, channel, note);
+					const auto answers_today = [&](int32_t channel) {
+						return command == project::GlobalCommand::TRANSPOSE ? slot.equalsChannelOrZone(&device, channel)
+						                                                    : slot.equalsNoteOrCC(&device, channel, note);
+					};
+					const bool today = answers_today(raw + offset) || (zone && answers_today(*zone + offset));
+					const bool now = midiBindings().commandAnswers(command, device, control);
 					if (today != now) {
-						mismatches += "seed " + std::to_string(seed) + " command " + std::to_string(c) + " channel "
-						              + std::to_string(channel) + " note " + std::to_string(note) + " today "
+						mismatches += "seed " + std::to_string(seed) + " command " + std::to_string(c) + " kind "
+						              + std::to_string(static_cast<int>(kind)) + " raw " + std::to_string(raw) + " zone "
+						              + std::to_string(zone.value_or(0)) + " note " + std::to_string(note) + " today "
 						              + std::to_string(today) + ";";
 					}
 				}
@@ -169,7 +186,7 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 		play.channelOrZone = 3;
 		play.noteOrCC = 60;
 		const MidiBindings bare;
-		expect(bare.commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(false);
+		expect(bare.commandAnswers(project::GlobalCommand::PLAY, *from[0], kPlayControl)).to_equal(false);
 	});
 
 	it("sees a slot written between two lookups", _ {
@@ -181,9 +198,9 @@ describe midi_bindings("MidiBindings over today's command slots and follow table
 		play.cable = from[0];
 		play.channelOrZone = 3;
 		play.noteOrCC = 60;
-		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(true, "learned");
+		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], kPlayControl)).to_equal(true, "learned");
 		play.clear();
-		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], 3, 60)).to_equal(false, "cleared");
+		expect(midiBindings().commandAnswers(project::GlobalCommand::PLAY, *from[0], kPlayControl)).to_equal(false, "cleared");
 	});
 
 	it("follows every CC as today's tables do, factory, read from a file, or edited", _ {

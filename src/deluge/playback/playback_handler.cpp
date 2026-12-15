@@ -16,6 +16,7 @@
  */
 
 #include "playback/playback_handler.h"
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
@@ -2965,86 +2966,68 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 	uiTimerManager.setTimer(TimerName::TAP_TEMPO_SWITCH_OFF, 1100);
 }
 
-// Returns whether the message has been used up by a command
-bool PlaybackHandler::tryGlobalMIDICommands(deluge::midi::GroupRef from, int32_t channel, int32_t note) {
+void PlaybackHandler::midiCommandPressed(GlobalMIDICommand command, int32_t note) {
+	switch (command) {
+	case GlobalMIDICommand::TRANSPOSE:
+		MIDITranspose::doTranspose(true, note);
+		break;
 
-	bool foundAnything = false;
-
-	const MidiBindings& bindings = midiBindings();
-	for (size_t c = 0; c < deluge::project::kGlobalCommandCount; c++) {
-		GlobalMIDICommand command = static_cast<GlobalMIDICommand>(c);
-		const bool answers =
-		    bindings.commandAnswers(static_cast<deluge::project::GlobalCommand>(c), from.device(), channel, note);
-
-		if (answers && command == GlobalMIDICommand::TRANSPOSE) {
-			foundAnything = true;
-			MIDITranspose::doTranspose(true, note);
+	case GlobalMIDICommand::PLAYBACK_RESTART:
+		if (recording != RecordingMode::ARRANGEMENT) {
+			forceResetPlayPos(currentSong, true);
 		}
+		break;
 
-		else if (answers) {
-			switch (command) {
-			case GlobalMIDICommand::PLAYBACK_RESTART:
-				if (recording != RecordingMode::ARRANGEMENT) {
-					forceResetPlayPos(currentSong, true);
-				}
-				break;
+	case GlobalMIDICommand::PLAY:
+		playButtonPressed(kMIDIKeyInputLatency);
+		break;
 
-			case GlobalMIDICommand::PLAY:
-				playButtonPressed(kMIDIKeyInputLatency);
-				break;
+	case GlobalMIDICommand::RECORD:
+		recordButtonPressed();
+		break;
 
-			case GlobalMIDICommand::RECORD:
-				recordButtonPressed();
-				break;
+	case GlobalMIDICommand::LOOP:
+	case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
+		tryLoopCommand(command);
+		break;
 
-			case GlobalMIDICommand::LOOP:
-			case GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING:
-				tryLoopCommand(command);
-				break;
+	case GlobalMIDICommand::REDO:
+	case GlobalMIDICommand::UNDO:
+		if (actionLogger.allowedToDoReversion()) {
+			// We're going to "pend" it rather than do it right now in any case.
+			// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
+			// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
+			// routine - which is locked cos we're in it!
+			pendingGlobalMIDICommand = command;
+			pendingGlobalMIDICommandNumClustersWritten = 0;
+			deluge::runtime::appLoop.request(slowJob);
+		}
+		break;
 
-			case GlobalMIDICommand::REDO:
-			case GlobalMIDICommand::UNDO:
-				if (actionLogger.allowedToDoReversion()) {
-					// We're going to "pend" it rather than do it right now in any case.
-					// Firstly, we don't want to do it while we may be in some card access routine - e.g. by a
-					// SampleRecorder. Secondly, reversion can take a lot of time, and may want to call the audio
-					// routine - which is locked cos we're in it!
-					pendingGlobalMIDICommand = command;
-					pendingGlobalMIDICommandNumClustersWritten = 0;
-					deluge::runtime::appLoop.request(slowJob);
-				}
-				break;
+	case GlobalMIDICommand::FILL:
+		currentSong->changeFillMode(true);
+		break;
 
-			case GlobalMIDICommand::FILL:
-				currentSong->changeFillMode(true);
-				break;
+	case GlobalMIDICommand::NEXT_SONG:
+		if (!holdNextSongIfBusy()) {
+			currentSong->loadNextSong();
+		}
+		break;
 
-			case GlobalMIDICommand::NEXT_SONG:
-				if (!holdNextSongIfBusy()) {
-					currentSong->loadNextSong();
-				}
-				break;
+	case GlobalMIDICommand::SHIFT:
+		Buttons::commandToggleShift(true);
+		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
+		break;
 
-			case GlobalMIDICommand::SHIFT:
-				Buttons::commandToggleShift(true);
-				indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-				break;
-
-			// case GlobalMIDICommand::TAP:
-			default:
-				if (getCurrentUI() == getRootUI()) {
-					if (currentUIMode == UI_MODE_NONE) {
-						tapTempoButtonPress(true);
-					}
-				}
-				break;
+	// case GlobalMIDICommand::TAP:
+	default:
+		if (getCurrentUI() == getRootUI()) {
+			if (currentUIMode == UI_MODE_NONE) {
+				tapTempoButtonPress(true);
 			}
-
-			foundAnything = true;
 		}
+		break;
 	}
-
-	return foundAnything;
 }
 
 void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
@@ -3057,138 +3040,42 @@ void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 	}
 }
 
-// Returns whether the message has been used up by a note-off command
-bool PlaybackHandler::tryGlobalMIDICommandsOff(deluge::midi::GroupRef from, int32_t channel, int32_t note) {
-
-	bool foundAnything = false;
-	const MidiBindings& bindings = midiBindings();
-
-	if (bindings.commandAnswers(deluge::project::GlobalCommand::TRANSPOSE, from.device(), channel, note)) {
+void PlaybackHandler::midiCommandReleased(GlobalMIDICommand command, int32_t note) {
+	switch (command) {
+	case GlobalMIDICommand::TRANSPOSE:
 		MIDITranspose::doTranspose(false, note);
-		foundAnything = true;
-	}
-	// Check for FILL command at index [8]
-	else if (bindings.commandAnswers(deluge::project::GlobalCommand::FILL, from.device(), channel, note)) {
+		break;
+	case GlobalMIDICommand::FILL:
 		currentSong->changeFillMode(false);
-		foundAnything = true;
-	}
-	else if (bindings.commandAnswers(deluge::project::GlobalCommand::SHIFT, from.device(), channel, note)) {
+		break;
+	case GlobalMIDICommand::SHIFT:
 		Buttons::commandToggleShift(false);
 		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-		foundAnything = true;
+		break;
+	default:
+		break;
 	}
-
-	return foundAnything;
 }
 
-void PlaybackHandler::programChangeReceived(deluge::midi::GroupRef from, int32_t channel, int32_t program) {
-	// The current UI may take it for MIDI learn
-	if (getCurrentUI()->pcReceivedForMidiLearn(from, channel, program)) {
-		return;
+void PlaybackHandler::midiMappingPressed(const deluge::project::SectionLaunchTarget& target) {
+	if (arrangement.hasPlaybackActive()) {
+		switchToSession();
 	}
-	// we build ontop of the CC hack
-	offerNoteToLearnedThings(from, true, channel + IS_A_PC, program);
-}
-bool PlaybackHandler::offerNoteToLearnedThings(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note) {
-
-	// Otherwise, enact the relevant MIDI command, if it can be found
-
-	bool foundAnything = false;
-
-	// Check global function commands - Off variant checks note off for momentary commands
-	if (on) {
-		foundAnything = tryGlobalMIDICommands(from, channel, note);
-	}
-	else {
-		foundAnything = tryGlobalMIDICommandsOff(from, channel, note);
-	}
-
-	// Sections by number, then session clips from the session's end. Every hit is collected before any acts: a clip
-	// toggle can delete clips (a pending overdub) or reach a write that rebuilds the index.
-	deluge::midi::IndexedHits hits;
-	deluge::midi::mappingIndex().forEachCommand(from, channel, note,
-	                                            [&](const deluge::midi::IndexedEntry& hit) { hits.push_back(hit); });
-	for (const deluge::midi::IndexedEntry& hit : hits) {
-		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&hit.target)) {
-			if (on) {
-				if (arrangement.hasPlaybackActive()) {
-					switchToSession();
-				}
-				session.armSection(section->section, kMIDIKeyInputLatency);
-			}
-			foundAnything = true;
-		}
-		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&hit.target)) {
-			// A session clip, by its id: a toggle before this one may have taken a clip out of the list, this one too
-			if (!std::ranges::any_of(currentSong->live.clips.session_clips,
-			                         [&](const Clip* clip) { return clip->id() == mute->clip_id; })) {
-				continue;
-			}
-
-			if (on) {
-
-				if (arrangement.hasPlaybackActive()) {
-					switchToSession();
-				}
-
-				session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
-				               .clip = deluge::project::ClipId{mute->clip_id},
-				               .immediate = Buttons::isShiftButtonPressed(),
-				               .button_latency = kMIDIKeyInputLatency});
-
-				// use root UI in case this is called from performance view
-				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
-			}
-			foundAnything = true;
-		}
-	}
-
-	return foundAnything;
+	session.armSection(target.section, kMIDIKeyInputLatency);
 }
 
-void PlaybackHandler::noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note,
-                                          int32_t velocity, bool* doingMidiThru) {
-	// The current UI may take a note-on for MIDI learn. Note-offs always pass through, so a note held when learn
-	// began cannot stick.
-	if (on) {
-		int32_t channelOrZone = ::channelOrZone(from.group().zones(deluge::midi::Direction::In), channel);
-		if (getCurrentUI()->noteOnReceivedForMidiLearn(from, channelOrZone, note, velocity)) {
-			return;
-		}
+void PlaybackHandler::midiMappingPressed(const deluge::project::ClipMuteTarget& target) {
+	if (arrangement.hasPlaybackActive()) {
+		switchToSession();
 	}
 
-	// Otherwise, enact the relevant MIDI command, if it can be found
+	session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+	               .clip = deluge::project::ClipId{target.clip_id},
+	               .immediate = Buttons::isShiftButtonPressed(),
+	               .button_latency = kMIDIKeyInputLatency});
 
-	if (offerNoteToLearnedThings(from, on, channel, note)) {
-		return;
-	}
-
-	bool shouldRecordNotesNowNow = shouldRecordNotesNow();
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	// See if note message received should be processed by midi follow mode
-	midiFollow.noteMessageReceived(from, on, channel, note, velocity, doingMidiThru, shouldRecordNotesNowNow,
-	                               modelStack);
-
-	// Go through all Instruments...
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
-		// Only send if not muted - but let note-offs through always, for safety
-		if (!on || currentSong->isOutputActiveInArrangement(thisOutput)) {
-
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-			// Output is a MIDI instrument, kit, or melodic instrument
-			// Midi instruments will hand control to NonAudioInstrument which inherits from melodic
-			thisOutput->offerReceivedNote(modelStackWithTimelineCounter, from, on, channel, note, velocity,
-			                              shouldRecordNotesNowNow
-			                                  && currentSong->isOutputActiveInArrangement(
-			                                      thisOutput), // Definitely don't record if muted in arrangement
-			                              doingMidiThru);
-		}
-	}
+	// use root UI in case this is called from performance view
+	sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
 }
 
 void PlaybackHandler::expectEvent() {
@@ -3264,126 +3151,6 @@ void PlaybackHandler::switchToSession() {
 
 	if (getCurrentUI() == &sessionView) {
 		PadLEDs::reassessGreyout();
-	}
-}
-
-bool dealingWithReceivedMIDIPitchBendRightNow = false;
-
-void PlaybackHandler::pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
-                                        bool* doingMidiThru) {
-
-	bool isMPE = from.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
-
-	if (isMPE) {
-		from.group().set_expression_value(
-		    channel, 0, static_cast<int16_t>((((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192) << 2));
-	}
-	// The current UI may take it for MIDI learn
-	else if (getCurrentUI()->pitchBendReceivedForMidiLearn(from, channel, data1, data2)) {
-		return;
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	dealingWithReceivedMIDIPitchBendRightNow = true;
-
-	// See if pitch bend received should be processed by midi follow mod
-	midiFollow.pitchBendReceived(from, channel, data1, data2, doingMidiThru, modelStack);
-
-	// Go through all Outputs...
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
-		// A learned knob that hears it takes it from the instrument. It may move the output onto the take the
-		// arrangement records, so the stack is set up after.
-		const bool usedForParam = !isMPE && thisOutput->getActiveClip() != nullptr
-		                          && deluge::midi::learnedPitchBendToOutput(
-		                              *thisOutput, from, channel, static_cast<uint16_t>(data1 | (data2 << 7)));
-
-		if (!usedForParam) {
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-			thisOutput->offerReceivedPitchBend(modelStackWithTimelineCounter, from, channel, data1, data2,
-			                                   doingMidiThru);
-		}
-	}
-
-	dealingWithReceivedMIDIPitchBendRightNow = false;
-}
-
-void PlaybackHandler::midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
-                                     bool* doingMidiThru) {
-	// true only if it's an MPE member channel, and therefore only used for per note expression
-	bool isMPE = from.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
-
-	if (isMPE) {
-		from.group().set_expression_value(channel, 1, static_cast<int16_t>((value - 64) << 9));
-	}
-	else {
-		int32_t channelOrZone = ::channelOrZone(from.group().zones(deluge::midi::Direction::In), channel);
-		// The current UI may take it for MIDI learn; a learned CC must not also trigger what it was learned to
-		if (getCurrentUI()->ccReceivedForMidiLearn(from, channelOrZone, ccNumber, value)) {
-			return;
-		}
-		// check if it was learned to on/off commands (loop, drums, section launch etc.)
-		else if (offerNoteToLearnedThings(from, value > 0, channelOrZone + IS_A_CC, ccNumber)) {
-			return;
-		}
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	// See if midi cc received should be processed by midi follow mode
-	midiFollow.midiCCReceived(from, channel, ccNumber, value, doingMidiThru, modelStack);
-
-	// The song's learned knobs hear it on any channel.
-	deluge::midi::learnedCcToSong(from, channel, ccNumber, value);
-
-	// Go through all Outputs...
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
-		// Only an output with an active clip is offered MIDI control, as only it is offered its learned knobs.
-		if (thisOutput->getActiveClip()) {
-			if (!isMPE) {
-				// May move the output onto the take the arrangement records, which its own offer then sees.
-				deluge::midi::learnedCcToOutput(*thisOutput, from, channel, ccNumber, value);
-			}
-
-			ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-			    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-
-			thisOutput->offerReceivedCC(modelStackWithTimelineCounter, from, channel, ccNumber, value, doingMidiThru);
-		}
-	}
-}
-
-// noteCode -1 means channel-wide, including for MPE input (which then means it could still then just apply to one
-// note).
-void PlaybackHandler::aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
-                                         bool* doingMidiThru) {
-
-	bool isMPE =
-	    (noteCode == -1 && from.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel)));
-
-	if (isMPE) {
-		from.group().set_expression_value(static_cast<uint8_t>(channel), 2, static_cast<int16_t>(value << 8));
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	// See if aftertouch received should be processed by midi follow mode
-	midiFollow.aftertouchReceived(from, channel, value, noteCode, doingMidiThru, modelStack);
-
-	// Go through all Instruments...
-	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-
-		ModelStackWithTimelineCounter* modelStackWithTimelineCounter =
-		    modelStack->addTimelineCounter(thisOutput->getActiveClip());
-
-		thisOutput->offerReceivedAftertouch(modelStackWithTimelineCounter, from, channel, value, noteCode,
-		                                    doingMidiThru);
 	}
 }
 
@@ -3549,4 +3316,272 @@ doCreateNextOverdub:
 		bool shouldExitRecordMode = (overdubNature != OverDubType::ContinuousLayering);
 		finishTempolessRecording(true, kMIDIKeyInputLatency, shouldExitRecordMode);
 	}
+}
+
+namespace {
+
+using deluge::control::Arrival;
+using deluge::control::ChannelRole;
+using deluge::control::Control;
+using deluge::control::ControlKind;
+using deluge::control::Edge;
+using deluge::control::kAllNotes;
+using deluge::control::kAllNotesOffCc;
+using deluge::control::Target;
+using deluge::midi::Kind;
+using deluge::midi::Message;
+using deluge::project::GlobalCommand;
+
+/// A note message as the follow and output offers take it: all notes off is a note-off of kAllNotes.
+struct NoteEvent {
+	bool on;
+	int32_t note;
+	int32_t velocity;
+};
+
+NoteEvent noteOf(const Message& message) {
+	if (message.kind == Kind::ControlChange) {
+		return {.on = false, .note = kAllNotes, .velocity = kDefaultLiftValue};
+	}
+	if (message.kind == Kind::NoteOn && message.data2 != 0) {
+		return {.on = true, .note = message.data1, .velocity = message.data2};
+	}
+	return {.on = false,
+	        .note = message.data1,
+	        .velocity = message.kind == Kind::NoteOn ? kDefaultLiftValue : message.data2};
+}
+
+/// Whether @p message is a note, or all notes off (a CC 123, the only channel-mode CC the dispatcher passes on).
+bool isNoteEvent(const Message& message) {
+	return message.kind == Kind::NoteOn || message.kind == Kind::NoteOff
+	       || (message.kind == Kind::ControlChange && message.data1 == kAllNotesOffCc);
+}
+
+/// The global commands MidiBindings says a control hits, then the sections and session clips the mapping index does.
+class FirmwareLookup final : public deluge::control::Lookup {
+public:
+	explicit FirmwareLookup(deluge::midi::GroupRef from) : from_{from} {}
+
+	void visit(const Control& control, deluge::control::CommandScope scope,
+	           deluge::base::function_ref<void(const Target&)> hit) const override {
+		const MidiBindings& bindings = midiBindings();
+		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
+		for (size_t c = 0; c < commands.size(); c++) {
+			const auto command = static_cast<GlobalCommand>(c);
+			const bool asked = scope == deluge::control::CommandScope::All
+			                   || std::ranges::contains(deluge::control::kMomentaryCommands, command);
+			commands[c] = asked && bindings.commandAnswers(command, from_.device(), control);
+		}
+		// Every hit is collected before any acts: a clip toggle can delete clips (a pending overdub) or reach a write
+		// that rebuilds the index.
+		deluge::midi::IndexedHits hits;
+		deluge::midi::mappingIndex().forEachCommand(
+		    from_, control, [&](const deluge::midi::IndexedEntry& entry) { hits.push_back(entry); });
+
+		for (size_t c = 0; c < commands.size(); c++) {
+			if (commands[c]) {
+				hit(deluge::project::CommandBindingTarget{.command = static_cast<GlobalCommand>(c)});
+			}
+		}
+		for (const deluge::midi::IndexedEntry& entry : hits) {
+			if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&entry.target)) {
+				hit(*section);
+			}
+			else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&entry.target)) {
+				// A session clip, by its id: a toggle before this one may have taken it out of the list, and a clip
+				// no longer there neither acts nor claims
+				if (std::ranges::any_of(currentSong->live.clips.session_clips,
+				                        [&](const Clip* clip) { return clip->id() == mute->clip_id; })) {
+					hit(*mute);
+				}
+			}
+		}
+	}
+
+private:
+	deluge::midi::GroupRef from_;
+};
+
+/// What each part of the app does with a received message, as PlaybackHandler's receive functions did.
+class FirmwareReceivers final : public deluge::control::Receivers {
+public:
+	FirmwareReceivers(deluge::midi::GroupRef from, bool* doingMidiThru) : from_{from}, thru_{doingMidiThru} {}
+
+	bool learn(const Arrival& arrival) override {
+		const Message& m = arrival.message;
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
+		switch (m.kind) {
+		case Kind::NoteOn:
+			return getCurrentUI()->noteOnReceivedForMidiLearn(from_, corz, m.data1, m.data2);
+		case Kind::ControlChange:
+			return getCurrentUI()->ccReceivedForMidiLearn(from_, corz, m.data1, m.data2);
+		case Kind::ProgramChange:
+			return getCurrentUI()->pcReceivedForMidiLearn(from_, m.channel, m.data1);
+		case Kind::PitchBend:
+			return getCurrentUI()->pitchBendReceivedForMidiLearn(from_, m.channel, m.data1, m.data2);
+		default:
+			return false;
+		}
+	}
+
+	void expression(const Arrival& arrival) override {
+		const Message& m = arrival.message;
+		switch (m.kind) {
+		case Kind::PitchBend:
+			from_.group().set_expression_value(
+			    m.channel, 0, static_cast<int16_t>((((uint32_t)m.data1 | ((uint32_t)m.data2 << 7)) - 8192) << 2));
+			break;
+		case Kind::ControlChange:
+			from_.group().set_expression_value(m.channel, 1, static_cast<int16_t>((m.data2 - 64) << 9));
+			break;
+		case Kind::ChannelAftertouch:
+			from_.group().set_expression_value(m.channel, 2, static_cast<int16_t>(m.data1 << 8));
+			break;
+		default:
+			break;
+		}
+	}
+
+	void command(GlobalCommand command, Edge edge, const Control& control) override {
+		const auto legacy = static_cast<GlobalMIDICommand>(std::to_underlying(command));
+		if (edge == Edge::Press) {
+			playbackHandler.midiCommandPressed(legacy, control.number);
+		}
+		else {
+			playbackHandler.midiCommandReleased(legacy, control.number);
+		}
+	}
+
+	void mapping(const Target& target, Edge edge) override {
+		if (edge != Edge::Press) {
+			return;
+		}
+		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*section);
+		}
+		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*mute);
+		}
+	}
+
+	void follow(const Arrival& arrival) override {
+		const Message& m = arrival.message;
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
+		if (isNoteEvent(m)) {
+			const NoteEvent note = noteOf(m);
+			midiFollow.noteMessageReceived(from_, note.on, m.channel, note.note, note.velocity, thru_,
+			                               shouldRecordNotes(), modelStack);
+			return;
+		}
+		switch (m.kind) {
+		case Kind::ControlChange:
+			midiFollow.midiCCReceived(from_, m.channel, m.data1, m.data2, thru_, modelStack);
+			break;
+		case Kind::PitchBend:
+			midiFollow.pitchBendReceived(from_, m.channel, m.data1, m.data2, thru_, modelStack);
+			break;
+		case Kind::ChannelAftertouch:
+			midiFollow.aftertouchReceived(from_, m.channel, m.data1, -1, thru_, modelStack);
+			break;
+		case Kind::PolyAftertouch:
+			midiFollow.aftertouchReceived(from_, m.channel, m.data2, m.data1, thru_, modelStack);
+			break;
+		default:
+			break;
+		}
+	}
+
+	void song_knobs(const Arrival& arrival) override {
+		const Message& m = arrival.message;
+		deluge::midi::learnedCcToSong(from_, m.channel, m.data1, m.data2);
+	}
+
+	void outputs(const Arrival& arrival, bool knobs_may_act) override {
+		const Message& m = arrival.message;
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
+		for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+			if (isNoteEvent(m)) {
+				const NoteEvent note = noteOf(m);
+				// Only send if not muted, but let note-offs through always, for safety
+				if (!note.on || currentSong->isOutputActiveInArrangement(output)) {
+					// Definitely don't record if muted in arrangement
+					const bool record = shouldRecordNotes() && currentSong->isOutputActiveInArrangement(output);
+					output->offerReceivedNote(modelStack->addTimelineCounter(output->getActiveClip()), from_, note.on,
+					                          m.channel, note.note, note.velocity, record, thru_);
+				}
+				continue;
+			}
+			switch (m.kind) {
+			case Kind::ControlChange:
+				// Only an output with an active clip is offered MIDI control, as only it is offered its learned knobs.
+				if (output->getActiveClip() != nullptr) {
+					if (knobs_may_act) {
+						// May move the output onto the take the arrangement records, which its own offer then sees.
+						deluge::midi::learnedCcToOutput(*output, from_, m.channel, m.data1, m.data2);
+					}
+					output->offerReceivedCC(modelStack->addTimelineCounter(output->getActiveClip()), from_, m.channel,
+					                        m.data1, m.data2, thru_);
+				}
+				break;
+			case Kind::PitchBend: {
+				// A learned knob that hears it takes it from the instrument. It may move the output onto the take the
+				// arrangement records, so the stack is set up after.
+				const bool usedForParam =
+				    knobs_may_act && output->getActiveClip() != nullptr
+				    && deluge::midi::learnedPitchBendToOutput(*output, from_, m.channel,
+				                                              static_cast<uint16_t>(m.data1 | (m.data2 << 7)));
+				if (!usedForParam) {
+					output->offerReceivedPitchBend(modelStack->addTimelineCounter(output->getActiveClip()), from_,
+					                               m.channel, m.data1, m.data2, thru_);
+				}
+				break;
+			}
+			case Kind::ChannelAftertouch:
+				output->offerReceivedAftertouch(modelStack->addTimelineCounter(output->getActiveClip()), from_,
+				                                m.channel, m.data1, -1, thru_);
+				break;
+			case Kind::PolyAftertouch:
+				output->offerReceivedAftertouch(modelStack->addTimelineCounter(output->getActiveClip()), from_,
+				                                m.channel, m.data2, m.data1, thru_);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+
+private:
+	/// Whether notes record now, read once per message at the first offer that needs it, as the note handler did.
+	bool shouldRecordNotes() {
+		if (!should_record_) {
+			should_record_ = playbackHandler.shouldRecordNotesNow();
+		}
+		return *should_record_;
+	}
+
+	deluge::midi::GroupRef from_;
+	bool* thru_;
+	std::optional<bool> should_record_;
+};
+
+} // namespace
+
+void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message,
+                                           bool* doingMidiThru) {
+	const deluge::midi::MpeZones& zones = from.group().zones(deluge::midi::Direction::In);
+	const bool allNotesOff = message.kind == Kind::ControlChange && message.data1 == kAllNotesOffCc;
+	Arrival arrival{.message = message, .role = ChannelRole::Plain, .zone = std::nullopt};
+	if (!message.is_system()) {
+		if (const auto zone = zones.zone_of(message.channel)) {
+			arrival.zone =
+			    *zone == deluge::midi::Zone::Lower ? MIDI_CHANNEL_MPE_LOWER_ZONE : MIDI_CHANNEL_MPE_UPPER_ZONE;
+			arrival.role = zones.is_member(message.channel) ? ChannelRole::ZoneMember : ChannelRole::ZoneMaster;
+		}
+	}
+	FirmwareLookup lookup{from};
+	FirmwareReceivers receivers{from, allNotesOff ? nullptr : doingMidiThru};
+	deluge::control::dispatch(arrival, lookup, receivers);
 }
