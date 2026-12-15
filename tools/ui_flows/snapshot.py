@@ -153,7 +153,7 @@ def from_emu(panels: list[dict], leds: dict[str, str]) -> Snapshot:
         extras = [f"flash {' '.join(map(str, f))}" for f in e.get("flashes", ())]
         extras += [f"pic {k} {v}" for k, v in sorted(e.get("pic", {}).items())]
         p = Panel(
-            (tuple(tuple(r) for r in e["oled"]),),
+            (tuple(tuple(int(v) for v in r) for r in e["oled"]),),
             lit,
             on,
             tuple(tuple(g) for g in e["gold"]),

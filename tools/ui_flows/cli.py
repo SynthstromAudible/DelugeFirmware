@@ -20,11 +20,12 @@ leg failed.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from ui_flows import REPO
 from ui_flows import compare as cmp
-from ui_flows.backends import host
+from ui_flows.backends import device, emu, host
 from ui_flows.flow import unique_scripts
 
 BACKENDS = ("host", "emu", "device")
@@ -49,6 +50,32 @@ def parser() -> argparse.ArgumentParser:
             type=Path,
             default=REPO / ".superpowers",
             help="the card cache, base worktrees and base binaries",
+        )
+        p.add_argument(
+            "--flash",
+            type=Path,
+            help="the emulator's starting settings flash (default: erased, or the rig's when compared with the device)",
+        )
+        p.add_argument(
+            "--delugemu",
+            type=Path,
+            default=emu.DELUGEMU,
+            help="delugemu's checkout (default: $DELUGEMU_ROOT, else %(default)s)",
+        )
+        p.add_argument(
+            "--host",
+            default=os.environ.get("DELUGE_PROBE_HOST"),
+            help="the rig's probe host (ssh destination; default: $DELUGE_PROBE_HOST)",
+        )
+        p.add_argument(
+            "--midi-port",
+            default=os.environ.get("DELUGE_MIDI_PORT"),
+            help="the probe host's ALSA port for the Deluge (amidi -l), for flows' MIDI steps",
+        )
+        p.add_argument(
+            "--wait",
+            action="store_true",
+            help="wait for the rig when another run holds it",
         )
         p.add_argument("flows", nargs="*", type=Path)
 
@@ -91,13 +118,41 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run_backend(
-    backend: str, build: Path, flows: list[Path], out: Path, jobs: int, store: Path
+    backend: str,
+    build: Path,
+    out: Path,
+    a: argparse.Namespace,
+    *,
+    flash: Path | None = None,
+    din_out: bool = True,
+    settings: bool = False,
 ) -> int:
-    """Plays @flows on @backend; the number of failed legs."""
-    scripts = unique_scripts(flows)
+    """Plays @a's flows on @backend into @out; the number of failed legs. The emulator starts from @flash (else
+    @a.flash) and compares DIN MIDI only with @din_out; the device keeps its settings flash with @settings."""
+    scripts = unique_scripts(a.flows)
     if backend == "host":
-        return host.run(build, scripts, out, jobs, store)
-    raise SystemExit(f"the {backend} backend is not available")
+        return host.run(build, scripts, out, a.j, a.store.resolve())
+    if backend == "emu":
+        return emu.run(
+            build,
+            scripts,
+            out,
+            a.j,
+            flash=flash or a.flash,
+            din_out=din_out,
+            delugemu=a.delugemu,
+        )
+    if not a.host:
+        raise SystemExit("the device backend needs --host or $DELUGE_PROBE_HOST")
+    return device.run(
+        build,
+        scripts,
+        out,
+        host=a.host,
+        midi_port=a.midi_port,
+        settings=settings,
+        wait=a.wait,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "run":
         if not a.flows:
             ap.error("run needs at least one flow")
-        return 2 if run_backend(a.backend, a.build, a.flows, a.out, a.j, store) else 0
+        return 2 if run_backend(a.backend, a.build, a.out, a) else 0
 
     out = a.out.resolve()
     if a.a_backend or a.b_backend:
@@ -123,14 +178,32 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(
                 "--a-backend and --b-backend take --build and flows, not --a, --b or --backend"
             )
-        failed = run_backend(a.a_backend, a.build, a.flows, out / "a", a.j, store)
-        failed += run_backend(a.b_backend, a.build, a.flows, out / "b", a.j, store)
+        # Against the device, the emulator starts from the rig's settings and leaves DIN MIDI out: the rig's is USB.
+        with_device = (
+            "device" in (a.a_backend, a.b_backend) and a.a_backend != a.b_backend
+        )
+        failed = 0
+        for side, backend in sorted(
+            (("a", a.a_backend), ("b", a.b_backend)), key=lambda s: s[1] != "device"
+        ):
+            other = out / ("b" if side == "a" else "a")
+            failed += run_backend(
+                backend,
+                a.build,
+                out / side,
+                a,
+                flash=other / ".work" / "flash.bin"
+                if with_device and backend == "emu"
+                else None,
+                din_out=not with_device,
+                settings=with_device,
+            )
         runs, cross = (out / "a", out / "b"), a.a_backend != a.b_backend
     elif a.backend:
         if not (a.a and a.b and a.flows):
             ap.error("--backend takes two builds, --a and --b, and flows")
-        failed = run_backend(a.backend, Path(a.a), a.flows, out / "a", a.j, store)
-        failed += run_backend(a.backend, Path(a.b), a.flows, out / "b", a.j, store)
+        failed = run_backend(a.backend, Path(a.a), out / "a", a)
+        failed += run_backend(a.backend, Path(a.b), out / "b", a)
         runs, cross = (out / "a", out / "b"), False
     else:
         if not (a.a and a.b) or a.flows:

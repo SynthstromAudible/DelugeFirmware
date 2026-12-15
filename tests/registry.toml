@@ -2708,7 +2708,7 @@ template = "unittest"
 path = "tools"
 gates = "emu_parity's script runner drives delugemu or the rig through the same steps and timings, and device_parity seeds delugemu's flash from the rig's settings"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_emu_parity_session", "test_device_parity", "test_stamp_preset_versions"]
+run = ["python3", "-m", "unittest", "ui_flows.tests.test_emu", "ui_flows.tests.test_device", "test_stamp_preset_versions"]
 
 [[harness]]
 name = "ui-script-cards"

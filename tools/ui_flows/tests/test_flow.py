@@ -46,5 +46,35 @@ class ParseAndCheck(unittest.TestCase):
         self.assertIn("Clip", flow.button_table())
 
 
+class MidiSteps(unittest.TestCase):
+    def test_each_step_is_its_channel_message(self):
+        cases = {
+            ("note", "1 60 100"): "90 3c 64",
+            ("noteoff", "16 60"): "8f 3c 00",
+            ("cc", "3 74 127"): "b2 4a 7f",
+            ("pc", "10 5"): "c9 05",
+            ("bend", "1 8192"): "e0 00 40",
+            ("bend", "1 16383"): "e0 7f 7f",
+            ("midi", "f8"): "f8",
+        }
+        for (cmd, args), want in cases.items():
+            self.assertEqual(flow.midi_bytes(cmd, args.split()).hex(" "), want, cmd)
+
+    def test_a_data_byte_outside_0_to_127_is_an_error(self):
+        for cmd, args in (
+            ("note", "1 128 100"),
+            ("cc", "1 7 200"),
+            ("pc", "1 -1"),
+            ("bend", "1 16384"),
+        ):
+            with self.assertRaises(ValueError, msg=cmd):
+                flow.midi_bytes(cmd, args.split())
+
+    def test_a_channel_outside_1_to_16_is_an_error(self):
+        for channel in ("0", "17"):
+            with self.assertRaises(ValueError):
+                flow.midi_bytes("note", [channel, "60", "100"])
+
+
 if __name__ == "__main__":
     unittest.main()

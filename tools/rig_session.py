@@ -3,7 +3,7 @@
 
 `DeviceSession` speaks the rig harness's RTT protocol (src/platform/device/src/peripherals/rig_harness/: `wire.rs`
 for the `@` lines the device sends, `input.rs` for the command lines it takes) and offers the part of
-delugemu's `DelugeSession` that tools/emu_parity.py's `run_image` uses, so a level-3 script runs on the
+delugemu's `DelugeSession` that tools/ui_flows/backends/emu.py's `run_flow` uses, so a level-3 script runs on the
 device unchanged. The device runs in real time: `run_until` waits for its clock, and times are counted
 from the moment the session attached, as delugemu counts them from power-on.
 
@@ -41,7 +41,7 @@ FULL_STATE = 1 + 9 + 64 + 2 + 1
 
 def default_led_names() -> dict[int, str]:
     """delugemu's LED names by the firmware's LED index (`col + 9 * row`), from its control table."""
-    # Last on the path, so a delugemu the caller put there first (emu_parity --delugemu) wins.
+    # Last on the path, so a delugemu the caller put there first (ui_flows.py --delugemu) wins.
     sys.path.append(str(Path.home() / "GitHub/delugemu/pylib"))
     from delugemu import geometry
 
@@ -205,7 +205,7 @@ class DeviceSession:
                     )
                 self._origin_us = us
 
-    # The DelugeSession subset emu_parity uses
+    # The DelugeSession subset the emulator backend's run_flow uses
 
     def vclock_ns(self) -> int:
         return (self._now_us - self._origin_us) * 1000

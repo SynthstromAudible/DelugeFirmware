@@ -80,6 +80,22 @@ class FromEmu(unittest.TestCase):
         )
 
 
+class FromEmuBooleans(TempDir):
+    def test_an_oled_read_as_booleans_writes_and_reads_back_as_bits(self):
+        pads = [[[0, 0, 0] for _ in range(8)] for _ in range(18)]
+        emu = {
+            "oled": [[bool(v) for v in r] for r in ROWS],
+            "pads": pads,
+            "leds": {},
+            "gold": [[0] * 4, [0] * 4],
+        }
+        got = s.from_emu([emu], {})
+        d = self.dir()
+        s.write(d, "boot", got)
+        self.assertEqual(s.read(d, "boot"), got)
+        self.assertEqual(got.panels[0].oleds, (ROWS,))
+
+
 class LedNames(unittest.TestCase):
     def test_maps_indicator_leds_to_shell_button_names(self):
         names = s.led_names()
