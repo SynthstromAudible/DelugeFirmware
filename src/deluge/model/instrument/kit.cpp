@@ -1481,25 +1481,12 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 			}
 		}
 
-		// If count-in is on, we only got here if it's very nearly finished
-		else if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-goingToRecordNoteOnEarly:
+		// If count-in is on, we only got here if it's very nearly finished. And another special case - if there's a
+		// pending overdub beginning really soon, and activeClip is not linearly recording (and maybe not even
+		// active)...
+		else if (currentUIMode == UI_MODE_RECORD_COUNT_IN || linearRecordingBeginsVerySoon(instrumentClip)) {
 			recordingNoteOnEarly = true;
 			shouldRecordNoteOn = false;
-		}
-
-		// And another special case - if there's a pending overdub beginning really soon,
-		// and activeClip is not linearly recording (and maybe not even active)...
-		else if (currentPlaybackMode == &session && session.launchEventAtSwungTickCount
-		         && !instrumentClip->getCurrentlyRecordingLinearly()) {
-			int32_t ticksTilLaunch = session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
-			int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
-			if (samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance) {
-				Clip* clipAboutToRecord = currentSong->getClipWithOutputAboutToBeginLinearRecording(this);
-				if (clipAboutToRecord) {
-					goto goingToRecordNoteOnEarly;
-				}
-			}
 		}
 	}
 
