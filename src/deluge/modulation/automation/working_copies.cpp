@@ -334,6 +334,10 @@ void commitWorkingCopies() {
 			}
 			if (project::DocAutoParam* model = entry.payload.collection->findDocParamForKey(entry.payload.paramId)) {
 				*model = *entry.payload.copy;
+				// The model and the copy share the committed version: the copy takes one of its own, with room, so
+				// the render writes it without allocating
+				const project::LaneWriteScope copy_scope{project::LaneWrite::Fresh};
+				reserveForRecordedWrite(entry.payload.copy->write_nodes());
 				markLanesChanged(*entry.payload.collection);
 			}
 			entry.written = false;
