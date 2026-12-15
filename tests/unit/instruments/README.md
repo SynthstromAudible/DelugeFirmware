@@ -111,6 +111,7 @@ a MIDI clip's CC and the arrangement.
 | `APadInPadSelectionModeSelectsItsStep` | In pad selection mode a pad selects its step rather than setting it, and the gold knobs turn it |
 | `ALongPressInPadSelectionModeSelectsTwoPads` | In pad selection mode a long press selects two pads, each knob's indicator showing one; a pad between them held shows its value, and a pad tapped is selected alone |
 | `ShiftingMovesOnlyTheShownParametersAutomation` | The vertical encoder held and the horizontal turned shift the shown parameter's automation a step, wrapping round, and no other's |
+| `ShiftingTheSongsAutomationWithNothingArrangedLeavesIt` | With nothing in the arrangement, shifting the song's automation in the arrangement's editor leaves it as it was |
 | `LearnAndAGoldKnobsPressCopyAndPasteAutomation` | Learn and a gold knob's press copy automation, and with shift paste it onto another parameter; the overview shows both automated |
 | `LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation` | Learn and the horizontal encoder's press copy and paste automation too |
 | `TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger` | The song's automation pasted at the arrangement's start, over another value, keeps its nodes within the longest arrangement, so time inserted at the start in the arranger moves all of it a step later |

@@ -369,6 +369,23 @@ TEST(AutomationViewTests, ShiftingTheSongsAutomationWrapsRoundTheArrangement) {
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// With nothing in the arrangement, shifting the song's automation leaves it as it was: an arrangement of no length has
+// nothing to shift it round (AutoParam::shiftHorizontally()).
+TEST(AutomationViewTests, ShiftingTheSongsAutomationWithNothingArrangedLeavesIt) {
+	Instruments world;
+	ParamEditor editor(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	world.synth->clipInstances.empty();
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	press(button::Y_ENC);
+	automationView.horizontalEncoderAction(1);
+	release(button::Y_ENC);
+
+	CHECK(editor.steps() == before);
+}
+
 // Copying and pasting ---------------------------------------------------------------------------------------------
 
 // Learn and a gold knob's press copy the shown parameter's automation; shift added, they paste it onto the parameter
