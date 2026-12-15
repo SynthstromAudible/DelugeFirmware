@@ -4722,7 +4722,9 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 
-	modelStack->getNoteRow()->recordNoteOff(getLivePos(), modelStack, action, velocity);
+	// Where the row is playing, in its own length and direction, as its note on is placed (recordNoteOn()): a row
+	// with its own length loops apart from the clip, and the clip's position can be past the row's end
+	modelStack->getNoteRow()->recordNoteOff(modelStack->getLivePos(), modelStack, action, velocity);
 }
 
 // This function looks a bit weird... probably old... should it maybe instead call a function on the MelodicInstrument /
