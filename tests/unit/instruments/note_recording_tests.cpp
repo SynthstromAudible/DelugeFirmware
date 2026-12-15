@@ -908,3 +908,134 @@ TEST(NoteRecordingTests, ANotePlayedOverAPlayingNoteWhileNotRecordingSoundsInste
 		}
 	}
 }
+
+namespace {
+// A note recorded on the kit's row, pressed when the row plays at and held for hold ticks, in a clip playing forward or
+// in reverse: the row's notes once it's released, and whether the row plays a note then and on the next loop.
+struct HeldRoundTheLoop {
+	Notes notes;
+	bool droning = false;
+	std::array<bool, 3> playing{}; // As it's released, and a third and two thirds into the next loop
+};
+
+HeldRoundTheLoop holdRoundTheLoop(Instruments& world, bool reversed, int32_t at, int32_t hold) {
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	HeldRoundTheLoop result;
+	Recording recording(world);
+	Recording::play(1);
+	for (int32_t ticks = 0; clip_view.rowPos() != at && ticks < 200; ++ticks) {
+		Recording::play(1);
+	}
+	holdAudition();
+	Recording::play(hold);
+	releaseAudition();
+	result.notes = notesOf(world);
+	result.droning = world.row->isDroning(world.kit_clip->loopLength);
+	result.playing[0] = world.row->sequenced;
+	Recording::play(32);
+	result.playing[1] = world.row->sequenced;
+	Recording::play(32);
+	result.playing[2] = world.row->sequenced;
+	return result;
+}
+} // namespace
+
+// A note held while recording until the playhead comes round to its start again becomes a drone, as long as its row,
+// which the row keeps playing once the pad is released: before, its length wrapped round the loop, leaving a short
+// note. Pressed just before a step, it reaches its start a loop after the step; pressed just after one, which
+// quantizing moves its start back to, a loop after the step too, sooner after the press. Released before then, it's an
+// ordinary note.
+TEST(NoteRecordingTests, ANoteHeldRoundTheLoopToItsStartBecomesADrone) {
+	for (bool reversed : {false, true}) {
+		// Pressed 2 ticks before the step at 12 (reversed, 84), and 2 ticks after it
+		const int32_t early = reversed ? 86 : 10;
+		const int32_t late = reversed ? 82 : 14;
+		for (auto [at, hold] : {std::pair{early, 100}, std::pair{early, 98}, std::pair{late, 94}}) {
+			Instruments world;
+			const HeldRoundTheLoop result = holdRoundTheLoop(world, reversed, at, hold);
+
+			CHECK((result.notes == Notes{{0, 96}}));
+			CHECK(result.droning);
+			CHECK(result.playing[0]);
+			CHECK(result.playing[1]);
+			CHECK(result.playing[2]);
+		}
+
+		Instruments world;
+		const HeldRoundTheLoop result = holdRoundTheLoop(world, reversed, early, 95);
+
+		CHECK(!result.droning);
+		LONGS_EQUAL(1, result.notes.size());
+		LONGS_EQUAL(95, result.notes[0].second);
+	}
+}
+
+namespace {
+// A note recorded into the synth from the clip view's audition pads, MIDI input or the keyboard view, pressed just
+// before the step at 12 (reversed, 84) and held round the loop to its start: whether its row drones, and whether the
+// synth is still playing the note as the pad is released and a few ticks later, before the loop comes round.
+struct SynthHeldRoundTheLoop {
+	bool droning = false;
+	std::array<bool, 2> sounding{};
+};
+
+SynthHeldRoundTheLoop synthHeldRoundTheLoop(Instruments& world, Input input, bool reversed) {
+	InstrumentClip* clip = world.synth_clip;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(clip), SequenceDirection::REVERSE);
+	}
+	world.song->setCurrentClip(clip);
+	world.song->xZoom[NAVIGATION_CLIP] = 6;
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	deluge::gui::changeRootUI(input == Input::KEYBOARD ? static_cast<RootUI*>(&keyboardScreen)
+	                                                   : static_cast<RootUI*>(&instrumentClipView));
+	SynthHeldRoundTheLoop result;
+	{
+		Recording recording(world, clip);
+		Recording::play(1);
+		const int32_t at = reversed ? 86 : 10;
+		for (int32_t ticks = 0; static_cast<int32_t>(clip->getLivePos() % 96) != at && ticks < 300; ++ticks) {
+			Recording::play(1);
+		}
+		pressInput(world, input, false, true);
+		Recording::play(100);
+		pressInput(world, input, false, false);
+		NoteRow* row = nullptr;
+		for (int32_t i = 0; i < clip->noteRows.getNumElements(); ++i) {
+			if (clip->noteRows.getElement(i)->notes.getNumElements() != 0) {
+				row = clip->noteRows.getElement(i);
+			}
+		}
+		CHECK(row != nullptr);
+		result.droning = row->isDroning(clip->loopLength);
+		result.sounding[0] = world.synth->arpeggiator.notes.getNumElements() != 0;
+		Recording::play(4);
+		result.sounding[1] = world.synth->arpeggiator.notes.getNumElements() != 0;
+	}
+	world.song->setCurrentClip(nullptr);
+	firmware_host::showNoUI();
+	return result;
+}
+} // namespace
+
+// A note held into the synth round the loop to its start keeps sounding as a drone once released, whether it came from
+// the clip view's audition pads, MIDI input or the keyboard view. Before, the keyboard view stopped the synth's note
+// before recording the release that made it a drone, so the drone was silent until the loop came round.
+TEST(NoteRecordingTests, ASynthNoteHeldRoundTheLoopFromAnyInputKeepsSoundingAsADrone) {
+	for (Input input : {Input::CLIP_VIEW, Input::MIDI, Input::KEYBOARD}) {
+		for (bool reversed : {false, true}) {
+			Instruments world;
+			const SynthHeldRoundTheLoop result = synthHeldRoundTheLoop(world, input, reversed);
+
+			CHECK(result.droning);
+			CHECK(result.sounding[0]);
+			CHECK(result.sounding[1]);
+		}
+	}
+}
