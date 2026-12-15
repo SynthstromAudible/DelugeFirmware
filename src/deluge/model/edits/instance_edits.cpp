@@ -57,12 +57,12 @@ namespace {
 	if (!id) {
 		return nullptr;
 	}
-	for (project::Track& track : ctx.model.topology.tracks) {
-		if (std::to_underlying(track.id) == *id) {
-			return &track;
-		}
+	// The track is held by no store: its writer tells no one, and the track stays where the write left it
+	if (std::optional<project::RecordWriter<project::Track>> track =
+	        ctx.model.topology.write_track(project::TrackId{*id})) {
+		return &**track;
 	}
-	return &ctx.model.topology.tracks.emplace_back(project::Track{.id = project::TrackId{*id}});
+	return &*ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
 }
 
 /// @return The index of the instance @p id in @p record, or nullopt.

@@ -46,7 +46,7 @@ void index_clips(const ClipArray& clips, RuntimeIndex& index) {
 	RuntimeIndex index;
 	// Room for what the records name, made before the render is held off, so the walk below allocates nothing while
 	// the records are current
-	index.outputs.reserve(topology.tracks.size());
+	index.outputs.reserve(topology.track_count());
 	index.clips.reserve(topology.clips.size());
 	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
 	AudioExcludedSection section;
@@ -107,8 +107,8 @@ template <class T>
 std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
 	const RuntimeIndex index = index_of(topology, song);
 	TopologySnapshot snapshot;
-	snapshot.tracks.reserve(topology.tracks.size());
-	for (const project::Track& track : topology.tracks) {
+	snapshot.tracks.reserve(topology.track_count());
+	for (const project::Track& track : topology.tracks()) {
 		std::optional<TrackView> view = resolve_track(track, index);
 		if (!view) {
 			return std::nullopt;

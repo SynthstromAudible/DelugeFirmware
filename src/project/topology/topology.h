@@ -18,10 +18,13 @@
 #pragma once
 
 #include "project/containers.h"
+#include "project/record_store.h"
 #include "project/topology/ids.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 
 namespace deluge::project {
 
@@ -80,15 +83,37 @@ struct TopologyClip {
 /// @brief The song's topology: its tracks in order, its session and arrangement-only clip lists, and each clip's track.
 class Topology {
 public:
-	model_vector<Track> tracks;                  ///< in order
 	model_vector<ClipId> session_clips;          ///< in order
 	model_vector<ClipId> arrangement_only_clips; ///< in order
 	model_map<ClipId, TopologyClip> clips;       ///< every clip of either list
 
-	/// @brief The track @p id.
+	/// @brief The track @p id, to read.
 	/// @param id A track's id.
-	/// @return The track, or nullptr when the topology has none with that id.
+	/// @return The track, or nullptr when the topology has none with that id. Valid until the track is next written.
 	[[nodiscard]] const Track* track(TrackId id) const;
+
+	/// @return The tracks in order, to read, as `const Track&`.
+	[[nodiscard]] auto tracks() const {
+		return tracks_ | std::views::transform([](const Record<Track>& track) -> const Track& { return *track.get(); });
+	}
+
+	/// @return How many tracks the topology holds.
+	[[nodiscard]] std::size_t track_count() const { return tracks_.size(); }
+
+	/// @brief The track @p id as it stands: a version a copy of the topology, or an undo, keeps while it is written.
+	/// @param id A track's id.
+	/// @return The version, or an empty one when the topology has no such track.
+	[[nodiscard]] Shared<Track> track_version(TrackId id) const;
+
+	/// @brief The track @p id, to write: copied first while a version of it is held elsewhere.
+	/// @param id A track's id.
+	/// @return The track's writer, or nullopt when the topology has none with that id.
+	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
+
+	/// @brief Appends @p track, last in order.
+	/// @param track The track; no other track of the topology has its id.
+	/// @return The new track's writer.
+	RecordWriter<Track> add_track(Track track);
 
 	/// @brief The track a clip belongs to.
 	/// @param clip A clip's id.
@@ -122,6 +147,7 @@ public:
 	[[nodiscard]] bool operator==(const Topology& other) const;
 
 private:
+	model_vector<Record<Track>> tracks_; ///< in order
 	uint32_t next_instance_{1};
 	uint32_t next_note_row_{1};
 	uint32_t next_clip_{1};

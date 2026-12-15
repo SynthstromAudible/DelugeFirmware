@@ -461,13 +461,13 @@ int compare_topology_order(const deluge::project::Topology& topology, const Song
 		std::fprintf(io.err, "FAIL topology order: %s\n", what.c_str());
 		return 5;
 	};
-	if (file.output_order.size() != topology.tracks.size()) {
+	if (file.output_order.size() != topology.track_count()) {
 		return differ(std::to_string(file.output_order.size()) + " outputs saved, "
-		              + std::to_string(topology.tracks.size()) + " tracks recorded");
+		              + std::to_string(topology.track_count()) + " tracks recorded");
 	}
-	for (size_t i = 0; i < topology.tracks.size(); ++i) {
+	for (size_t i = 0; i < topology.track_count(); ++i) {
 		const SongDocument::OutputEntry& entry = file.output_order[i];
-		const deluge::project::Track& track = topology.tracks[i];
+		const deluge::project::Track& track = topology.tracks()[i];
 		if (deluge::project::TrackId{entry.id} != track.id) {
 			return differ("track " + std::to_string(i));
 		}

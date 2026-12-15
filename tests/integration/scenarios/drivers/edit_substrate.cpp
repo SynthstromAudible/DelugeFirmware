@@ -1367,10 +1367,10 @@ void testTwoOutputsOneIdInFile() {
 		return;
 	}
 	const deluge::project::Topology& topology = song->project.topology;
-	check(topology.tracks.size() == 2, "topology: the loaded song's two synths are its two tracks");
-	if (topology.tracks.size() == 2) {
-		check(topology.tracks[0].id == deluge::project::TrackId{synths[0]->id().value_or(0)}
-		          && topology.tracks[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
+	check(topology.track_count() == 2, "topology: the loaded song's two synths are its two tracks");
+	if (topology.track_count() == 2) {
+		check(topology.tracks()[0].id == deluge::project::TrackId{synths[0]->id().value_or(0)}
+		          && topology.tracks()[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
 		      "topology: the tracks are in the output list's order");
 	}
 	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,

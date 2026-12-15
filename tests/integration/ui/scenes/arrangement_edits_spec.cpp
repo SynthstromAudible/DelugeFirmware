@@ -279,10 +279,11 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		const auto only = ar::instances(0)[1];
 		// The record loses the instance while the published track table still lists it: the removal has nothing to
 		// remove.
-		auto& tracks = currentSong->project.topology.tracks;
-		expect(std::ranges::count(tracks, ar::track(0), &deluge::project::Track::id)).to_equal(std::ptrdiff_t{1});
-		const auto record = std::ranges::find(tracks, ar::track(0), &deluge::project::Track::id);
-		if (record == tracks.end()) {
+		deluge::project::Topology& topology = currentSong->project.topology;
+		expect(std::ranges::count(topology.tracks(), ar::track(0), &deluge::project::Track::id)).to_equal(std::ptrdiff_t{1});
+		std::optional<deluge::project::RecordWriter<deluge::project::Track>> writer = topology.write_track(ar::track(0));
+		deluge::project::Track* record = writer ? &**writer : nullptr;
+		if (record == nullptr) {
 			return;
 		}
 		const auto at = std::ranges::find(record->instances, only.id, &deluge::project::Instance::id);
