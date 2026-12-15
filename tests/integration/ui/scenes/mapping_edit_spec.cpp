@@ -232,7 +232,7 @@ describe mapping_edit("LearnMapping", $ {
 		   deluge::midi::Device* entry = deluge::bridge::find_cable(*command.device);
 		   expect(entry).not_().to_be_null();
 		   expect(f.clip->muteMIDICommand.cable).to_equal(entry);
-		   expect(entry->connection().slots).to_equal(0);
+		   expect(entry->attachment().slots).to_equal(0);
 	   });
 
 	it("learns a sound kit row's knob as the row's, a sound's param, and not the kit's", _ {

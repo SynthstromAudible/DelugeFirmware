@@ -704,8 +704,8 @@ std::string lateDeviceLeg(Stage& s) {
 	deluge::midi::Device* plugged = deluge::bridge::find_cable(kLate.ref());
 	deluge::midi::Device* pluggedToSection = deluge::bridge::find_cable(kLateToSection.ref());
 	if (what.empty()
-	    && (plugged == nullptr || plugged->connection().slots == 0 || pluggedToSection == nullptr
-	        || pluggedToSection->connection().slots == 0)) {
+	    && (plugged == nullptr || plugged->attachment().slots == 0 || pluggedToSection == nullptr
+	        || pluggedToSection->attachment().slots == 0)) {
 		what = "a plugged-in device has no connected cable";
 	}
 	auto playsFromLate = [&](const char* when) {
@@ -730,7 +730,7 @@ std::string lateDeviceLeg(Stage& s) {
 	kLate.unplug();
 	kLateToSection.unplug();
 	refresh(what);
-	if (what.empty() && (plugged->connection().slots != 0 || pluggedToSection->connection().slots != 0)) {
+	if (what.empty() && (plugged->attachment().slots != 0 || pluggedToSection->attachment().slots != 0)) {
 		what = "an unplugged device's cable is still connected";
 	}
 	if (what.empty()) {
@@ -1057,7 +1057,7 @@ std::string cloneLeg(Stage& s) {
 		what = "after the refresh the table is not what a clone on the app loop makes";
 	}
 	deluge::midi::Device* made = deluge::bridge::find_cable(unknown);
-	if (what.empty() && (made == nullptr || made->connection().slots != 0)) {
+	if (what.empty() && (made == nullptr || made->attachment().slots != 0)) {
 		what = "the refresh made no unconnected entry for the device";
 	}
 	if (what.empty() && made != nullptr

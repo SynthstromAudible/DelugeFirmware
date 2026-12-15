@@ -178,7 +178,7 @@ bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 		MIDIDeviceManager::connectedNow(device, slot);
 	}
 	MIDIDeviceManager::recountSmallestMPEZones();    // after the devices' connection slots are set
-	ports[0]->connection().freshly_connected = true; // the routine runs the endpoint's connect hook, once
+	ports[0]->attachment().freshly_connected = true; // the routine runs the endpoint's connect hook, once
 	markMappingDevicesChanged();
 
 	// Not while a hub's devices enumerate at once (the app's window after a hub attaches)
@@ -194,7 +194,7 @@ void UsbEndpoints::disconnect(uint8_t slot) {
 	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
 	for (int32_t cable = 0; cable <= connection.maxPortConnected && cable < kMaxCables; cable++) {
 		if (Device* device = connection.cable[cable]) {
-			device->connection().slots &= ~(1 << slot);
+			device->attachment().slots &= ~(1 << slot);
 			device->routes().remove_on(connection.port);
 		}
 		// Its own SysEx in progress and held notes go with it: no end or note-off comes for them

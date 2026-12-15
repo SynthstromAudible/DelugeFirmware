@@ -2172,7 +2172,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		// don't take up a row". Adding one must not move the count.
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
 		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
-		ghost->connection().slots = 0;
+		ghost->attachment().slots = 0;
 		MIDIDeviceManager::hostedEndpoints.push_back(&ghost->own_endpoint);
 		n = listed_devices().size();
 		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
@@ -2635,13 +2635,13 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		cables.set(1, 0, 0, {});
 		deluge_host_usb_midi_attach(true);
 		midiEngine.checkIncomingUsbMidi();
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second connect sets it again
+		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = 0; // a marker: a second connect sets it again
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(0);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(0);
 		deluge_host_usb_midi_attach(false);
 		deluge_host_usb_midi_attach(true); // replugged between two looks
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(1);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(1);
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 	});

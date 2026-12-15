@@ -79,7 +79,7 @@ public:
 		// never listed.
 		listed_.clear();
 		const auto keep = [this](const deluge::midi::Device& cable) {
-			if (cable.connection().slots != 0u) {
+			if (cable.attachment().slots != 0u) {
 				if (const midi::DeviceId id = midi::id_of(cable)) {
 					listed_.push_back(id);
 				}

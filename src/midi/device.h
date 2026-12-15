@@ -92,8 +92,8 @@ private:
 	size_t count_ = 0;
 };
 
-/// @brief A device's connection state: which connected-device slots it is attached through, and what is pending since.
-struct Connection {
+/// @brief How a device is attached: which connected-device slots it is reached through, and what is pending since.
+struct Attachment {
 	uint8_t slots = 0;             ///< One bit per connected-device slot (DIN: always 1).
 	uint8_t mcm_countdown = 0;     ///< Routines until the output zones are announced after a USB connection (0: none).
 	bool freshly_connected = true; ///< Set on each connection until the connect hooks have run.
@@ -165,20 +165,20 @@ public:
 	[[nodiscard]] constexpr const DeviceSettings& settings() const { return settings_; }
 	[[nodiscard]] constexpr Routes& routes() { return routes_; }
 	[[nodiscard]] constexpr const Routes& routes() const { return routes_; }
-	[[nodiscard]] constexpr Connection& connection() { return connection_; }
-	[[nodiscard]] constexpr const Connection& connection() const { return connection_; }
+	[[nodiscard]] constexpr Attachment& attachment() { return attachment_; }
+	[[nodiscard]] constexpr const Attachment& attachment() const { return attachment_; }
 
 private:
 	Device(DeviceKind kind, bool thru) : kind_{kind} {
 		settings_.thru = thru;
 		if (kind == DeviceKind::Din) {
-			connection_.slots = 1;
+			attachment_.slots = 1;
 		}
 	}
 
 	DeviceSettings settings_;
 	Routes routes_;
-	Connection connection_;
+	Attachment attachment_;
 
 	DeviceKind kind_;
 	UpstreamPort upstream_port_ = UpstreamPort::Midi;

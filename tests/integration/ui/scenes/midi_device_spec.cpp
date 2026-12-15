@@ -642,7 +642,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		}
 		// Connected, as a unit plugged into a slot is: the list shows connected devices only
 		for (deluge::midi::Device* port : {first, second, only}) {
-			port->connection().slots = 1;
+			port->attachment().slots = 1;
 		}
 		const std::span<const deluge::midi::DeviceId> rows = midi.connected();
 		const std::vector<deluge::midi::DeviceId> listed(rows.begin(), rows.end());
@@ -666,7 +666,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 
 		second->settings().send_clock = true;
 		for (deluge::midi::Device* port : {first, second, only}) {
-			port->connection().slots = 0;
+			port->attachment().slots = 0;
 		}
 	});
 
@@ -674,13 +674,13 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		select_language();
 		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
 		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
-		const uint8_t saved_flags = din.connection().slots;
+		const uint8_t saved_flags = din.attachment().slots;
 		const deluge::midi::ExpressionInput saved_out = din.group().expression(deluge::midi::Direction::Out);
 		const deluge::midi::ExpressionInput saved_in = din.group().expression(deluge::midi::Direction::In);
 		const deluge::test::midi_settings::Held held;
 
 		// DIN connected, with an output lower zone the recount has not seen yet.
-		din.connection().slots = 1;
+		din.attachment().slots = 1;
 		(void)din.group().set_zones(deluge::midi::Direction::Out, 6, din.group().zones(deluge::midi::Direction::Out).upper_last_member());
 		MIDIDeviceManager::recountSmallestMPEZones();
 		(void)din.group().set_zones(deluge::midi::Direction::Out, 4, din.group().zones(deluge::midi::Direction::Out).upper_last_member());
@@ -714,7 +714,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 			din.settings().receive_clock = !din.settings().receive_clock;
 		}
 
-		din.connection().slots = saved_flags;
+		din.attachment().slots = saved_flags;
 		din.group().expression(deluge::midi::Direction::Out) = saved_out;
 		din.group().expression(deluge::midi::Direction::In) = saved_in;
 		MIDIDeviceManager::recountSmallestMPEZones();

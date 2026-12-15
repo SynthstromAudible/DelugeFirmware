@@ -167,10 +167,10 @@ void slowRoutine() {
 		sendMCMsNowIfNeeded(device);
 
 		// A device's connect hook runs here, on the routine after it connected
-		if (device.connection().freshly_connected) {
+		if (device.attachment().freshly_connected) {
 			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED);
 			// Must be set to false here or the hook will run forever
-			device.connection().freshly_connected = false;
+			device.attachment().freshly_connected = false;
 		}
 	});
 }
@@ -247,7 +247,7 @@ Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendo
 }
 
 void recountSmallestMPEZonesForCable(Device& cable) {
-	if (!cable.connection().slots) {
+	if (!cable.attachment().slots) {
 		return;
 	}
 
@@ -278,12 +278,12 @@ void recountSmallestMPEZones() {
 }
 
 void connectedNow(Device& device, int32_t midiDeviceNum) {
-	device.connection().slots |= (1 << midiDeviceNum);
-	device.connection().mcm_countdown = 2;
+	device.attachment().slots |= (1 << midiDeviceNum);
+	device.attachment().mcm_countdown = 2;
 }
 
 void sendMCMsNowIfNeeded(Device& device) {
-	uint8_t& countdown = device.connection().mcm_countdown;
+	uint8_t& countdown = device.attachment().mcm_countdown;
 	if (countdown) {
 		countdown--;
 		if (!countdown) {
@@ -327,7 +327,7 @@ void detachedAsPeripheral(int32_t ip) {
 		peripheralConnections[ip].cable[i] = nullptr;
 	}
 	forEachComputerPort([&](Device& port) {
-		port.connection().slots = 0;
+		port.attachment().slots = 0;
 		port.routes().remove_on(peripheralConnections[ip].port);
 		port.group().forget_sysex(); // a SysEx begun before the detach never ends
 		port.group().forget_held();  // no note-off comes for a note held when it went

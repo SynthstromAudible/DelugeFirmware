@@ -413,7 +413,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 	// The Deluge knew no device of that name: projecting the row's input made it an entry, as a load does, and the row
 	// plays from that entry's cable, which is not connected.
 	deluge::midi::Device* made = deluge::bridge::find_cable(absent);
-	if (what.empty() && (made == nullptr || row->midiInput.cable != made || made->connection().slots != 0)) {
+	if (what.empty() && (made == nullptr || row->midiInput.cable != made || made->attachment().slots != 0)) {
 		what = "the absent device's row input does not play from an unconnected entry made for it";
 	}
 	Song* reloaded = what.empty() ? savedAndReloaded(song) : nullptr;
