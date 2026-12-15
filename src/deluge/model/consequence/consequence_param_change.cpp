@@ -38,27 +38,15 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
 
 	state.value = deluge::players::shownValue(song, address); // what plays: the player's, where one does
 	state.clip_offset = lane.clip_offset;
-	state.node_state = lane.node_state(); // the id the snapshot's nodes had, which their swap back restores
-
-	// Either steal the data...
+	state.version = lane.version(); // shared: its swap back gives the lane these nodes and their id
 	if (stealData) {
-		state.nodes.swap(lane.write_nodes());
-	}
-
-	// Or copy it...
-	else {
-		try {
-			state.nodes = lane.nodes();
-		} catch (deluge::exception&) {
-			// No room for the snapshot: a step holding this record would undo into a state that never existed
-			actionLogger.note_record_failed();
-		}
+		lane.restore(deluge::project::LaneVersion{deluge::project::kNoLaneNodes});
 	}
 }
 
 Error ConsequenceParamChange::revert(TimeType /*time*/, ModelStack* modelStackWithSong) {
-	// One state is stored at a time, the before or the after: reverting either way swaps it with the lane's (the node
-	// vectors themselves are swapped, not copied).
+	// One state is stored at a time, the before or the after: reverting either way swaps it with the lane's (the
+	// versions change hands, nothing is copied).
 	if (const std::optional<deluge::bridge::LaneTarget> lane =
 	        deluge::bridge::lane_exact(*modelStackWithSong->song, address)) {
 		lane->auto_param->swapState(&state, *lane);
@@ -69,7 +57,7 @@ Error ConsequenceParamChange::revert(TimeType /*time*/, ModelStack* modelStackWi
 Error ConsequenceParamChange::revert_refusal(Song& /*song*/, const deluge::project::Baselines* /*step_end*/,
                                              deluge::edits::LaneStates* lane_states) const {
 	if (lane_states != nullptr) {
-		lane_states->set(address, state.node_state); // none: the swap mints an id no record names
+		lane_states->set(address, state.version->id);
 	}
 	return Error::NONE;
 }

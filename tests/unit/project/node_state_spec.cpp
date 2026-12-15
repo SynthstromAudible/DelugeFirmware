@@ -58,8 +58,9 @@ describe node_state_spec_body("a lane's node-state id", ${
 	it("takes back an id an undo restores", _ {
 		DocAutoParam lane = lane_with_node_at(12);
 		const NodeStateId before = lane.node_state();
+		const LaneVersion held = lane.version();
 		(void)lane.write_nodes();
-		lane.restore_node_state(before);
+		lane.restore(held);
 		expect(lane.node_state()).to_equal(before);
 	});
 

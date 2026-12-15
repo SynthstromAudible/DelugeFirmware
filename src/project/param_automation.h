@@ -77,10 +77,10 @@ public:
 	/// @return The lane's version, shared.
 	[[nodiscard]] LaneVersion version() const { return version_; }
 	/// @brief The lane holds @p version, its nodes and id. For undo records only.
-	void restore(LaneVersion version) { version_ = std::move(version); }
-	/// @brief Gives the lane back the id its restored nodes had. For undo records only.
-	/// @param id The id.
-	void restore_node_state(NodeStateId id) { own_version().id = id; }
+	void restore(LaneVersion version) {
+		version_ = std::move(version);
+		note_lane_write();
+	}
 
 private:
 	[[nodiscard]] LaneNodes& own_version() {
