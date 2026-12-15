@@ -226,7 +226,7 @@ describe midi_settings_files("SETTINGS/MIDI on the card", ${
 
 	it("a device file of an unknown kind is refused", _ {
 		write_file("SETTINGS/MIDI/Devices/Odd.json",
-		           R"({"deluge":{"kind":"midiDevice","schema":10,"firmware":"c9.0.0"},"device":{"port":"thunderbolt"}})");
+		           R"({"deluge":{"kind":"midiDevice","schema":11,"firmware":"c9.0.0"},"device":{"port":"thunderbolt"}})");
 		MidiSettings read;
 		(void)load(read);
 		expect(read.devices.size()).to_equal(size_t{0});

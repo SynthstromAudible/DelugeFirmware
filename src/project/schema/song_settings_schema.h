@@ -1,7 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a note set and a bitset.
+/// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a key, a note set and a
+///        set of scales.
 
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
@@ -10,68 +11,101 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/schema/row_fields.h"
+#include "project/song_codec.h"
 #include "project/transport.h"
 
-#include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace deluge::project::schema {
 namespace settings_detail {
 
-/// A whole number within @p rule, clamped and noted when outside it.
-[[nodiscard]] inline std::expected<int64_t, sch::LoadError::Kind>
-read_bits(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& context) {
-	const std::optional<int64_t> bits = in.integer();
-	if (!bits) {
+/// Writes @p value, a tree of maps, lists and scalars, through @p out.
+inline void write_tree(const serialization::Value& value, sch::Writer& out) {
+	if (value.isMap()) {
+		out.begin_record();
+		for (const auto& [name, member] : value.entries()) {
+			out.key(name);
+			write_tree(member, out);
+		}
+		out.end_record();
+	}
+	else if (value.isArray()) {
+		out.begin_list();
+		for (const serialization::Value& item : value.items()) {
+			write_tree(item, out);
+		}
+		out.end_list();
+	}
+	else if (int64_t number = 0;
+	         value.scalarKind() == serialization::ScalarKind::NUMBER
+	         && std::from_chars(value.str().data(), value.str().data() + value.str().size(), number).ec
+	                == std::errc{}) {
+		out.integer(number);
+	}
+	else {
+		out.text(value.str());
+	}
+}
+
+inline void write_key(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_key(*static_cast<const music::Key*>(member)), out);
+}
+inline std::expected<void, sch::LoadError::Kind> read_key(void* member, const sch::ScalarRule& /*rule*/,
+                                                          sch::Reader& in, sch::WalkContext& /*context*/) {
+	if (in.peek() != sch::Token::RECORD) {
+		(void)in.value();
 		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
 	}
-	const int64_t held = std::clamp(*bits, rule.min, rule.max);
-	if (held != *bits) {
-		context.note(sch::LoadNote::Kind::Clamped);
+	*static_cast<music::Key*>(member) = decode_key(in.value());
+	return {};
+}
+
+inline void write_pitch_classes(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_pitch_classes(*static_cast<const music::PitchClassSet*>(member)), out);
+}
+inline std::expected<void, sch::LoadError::Kind> read_pitch_classes(void* member, const sch::ScalarRule& /*rule*/,
+                                                                    sch::Reader& in, sch::WalkContext& /*context*/) {
+	if (in.peek() != sch::Token::LIST) {
+		(void)in.value();
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
 	}
-	return held;
+	*static_cast<music::PitchClassSet*>(member) = decode_pitch_classes(in.value());
+	return {};
 }
 
-inline void write_pitch_class_set(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(static_cast<const music::PitchClassSet*>(member)->bits());
+inline void write_scale_ids(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_scale_ids(*static_cast<const music::ScaleSet*>(member), music::built_in_scales()), out);
 }
-inline std::expected<void, sch::LoadError::Kind> read_pitch_class_set(void* member, const sch::ScalarRule& rule,
-                                                                      sch::Reader& in, sch::WalkContext& context) {
-	return read_bits(rule, in, context).transform([&](int64_t bits) {
-		*static_cast<music::PitchClassSet*>(member) = music::PitchClassSet::from_bits(static_cast<uint16_t>(bits));
-	});
-}
-
-inline void write_scale_set(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(static_cast<int64_t>(music::built_in_scales().bits_of(*static_cast<const music::ScaleSet*>(member))));
-}
-inline std::expected<void, sch::LoadError::Kind> read_scale_set(void* member, const sch::ScalarRule& rule,
-                                                                sch::Reader& in, sch::WalkContext& context) {
-	return read_bits(rule, in, context).transform([&](int64_t bits) {
-		*static_cast<music::ScaleSet*>(member) = music::built_in_scales().set_from_bits(static_cast<uint64_t>(bits));
-	});
+inline std::expected<void, sch::LoadError::Kind> read_scale_ids(void* member, const sch::ScalarRule& /*rule*/,
+                                                                sch::Reader& in, sch::WalkContext& /*context*/) {
+	if (in.peek() != sch::Token::LIST) {
+		(void)in.value();
+		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	}
+	*static_cast<music::ScaleSet*>(member) = decode_scale_ids(in.value(), music::built_in_scales());
+	return {};
 }
 
 } // namespace settings_detail
 
-/// @brief A note set as its 12 bits, one per semitone above the root.
-inline constexpr sch::ScalarCodec kPitchClassSetCodec{.form = "integer",
-                                                      .write = &settings_detail::write_pitch_class_set,
-                                                      .read = &settings_detail::read_pitch_class_set};
-inline constexpr sch::ScalarRule kPitchClassSetBits{.min = 0, .max = 0xFFF, .words = {}};
-
-/// @brief A set of the built-in scales as one number, bit i the scale at place i.
-inline constexpr sch::ScalarCodec kScaleSetCodec{
-    .form = "integer", .write = &settings_detail::write_scale_set, .read = &settings_detail::read_scale_set};
-/// @brief The built-in scales' bits.
-inline constexpr sch::ScalarRule kScaleSetBits{
-    .min = 0, .max = (int64_t{1} << music::kBuiltInScaleDefs.size()) - 1, .words = {}};
+/// @brief A key as {`tuning`, `root`, `mode`: [pitch classes]}; another tuning reads as the new-song key.
+inline constexpr sch::ScalarCodec kKeyCodec{
+    .form = "key", .write = &settings_detail::write_key, .read = &settings_detail::read_key};
+/// @brief A note set as a list of its pitch classes, ascending.
+inline constexpr sch::ScalarCodec kPitchClassesCodec{.form = "pitchClasses",
+                                                     .write = &settings_detail::write_pitch_classes,
+                                                     .read = &settings_detail::read_pitch_classes};
+/// @brief A set of the built-in scales as a list of their ids; an id no built-in scale has is ignored.
+inline constexpr sch::ScalarCodec kScaleIdsCodec{
+    .form = "scaleIds", .write = &settings_detail::write_scale_ids, .read = &settings_detail::read_scale_ids};
 
 inline constexpr std::array<std::string_view, 3> kReverbModelWords{"freeverb", "mutable", "digital"};
 static_assert(kReverbModelWords.size() == std::to_underlying(ReverbModel::DIGITAL) + 1);
@@ -93,14 +127,10 @@ inline constexpr std::array kGrooveFields{
     sch::scalar<&Groove::swing_interval>("swingInterval", kSyncLevels),
 };
 
-inline constexpr auto kRoot = [](auto& scale) -> auto& { return scale.key.root; };
-inline constexpr auto kModeNotes = [](auto& scale) -> auto& { return scale.key.mode; };
-
 inline constexpr std::array kScaleFields{
-    sch::scalar_at<ScaleSettings, ScaleSettings, kRoot>("rootNote"),
-    sch::scalar_with_at<ScaleSettings, ScaleSettings, kModeNotes>("modeNotes", kPitchClassSetCodec, kPitchClassSetBits),
-    sch::scalar_with<&ScaleSettings::disabled_scales>("disabledPresetScales", kScaleSetCodec, kScaleSetBits),
-    sch::scalar_with<&ScaleSettings::user_scale_notes>("userScaleNotes", kPitchClassSetCodec, kPitchClassSetBits),
+    sch::scalar_with<&ScaleSettings::key>("key", kKeyCodec, {}),
+    sch::scalar_with<&ScaleSettings::user_scale_notes>("user", kPitchClassesCodec, {}),
+    sch::scalar_with<&ScaleSettings::disabled_scales>("disabled", kScaleIdsCodec, {}),
 };
 
 inline constexpr std::array kReverbFields{

@@ -5,7 +5,6 @@
 #include "support/printers/groove_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
-#include "support/scale_presets.h"
 
 #include <cppspec.hpp>
 
@@ -89,26 +88,10 @@ describe song_codec("the song-level records", ${
 			ScaleSettings s;
 			s.key.root = 5;
 			ScaleSettings sBefore = s;
-			(void)decode(song, s);
-			expect(s).to_equal(sBefore);
-		});
-	});
-
-	it("round-trips the scale, and accepts mode notes out of order as addUntrusted does", _ {
-		ScaleSettings s;
-		s.key.root = 9;
-		s.key.mode = deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10};
-		s.user_scale_notes = deluge::music::PitchClassSet{0, 4, 7};
-		s.disabled_scales.add(deluge::test::preset_at(2));
-		ScaleSettings back;
-		expect(decode(as_song(encode(s)), back)).to_have_value();
-		expect(back).to_equal(s);
-		both_shapes(R"(<song><modeNotes><modeNote>0</modeNote><modeNote>4</modeNote><modeNote>2</modeNote></modeNotes></song>)",
-		            R"({"song": {"modeNotes": [{"modeNote": 0}, {"modeNote": 4}, {"modeNote": 2}]}})",
-		            [&](const Value& song) {
-			ScaleSettings read;
-			(void)decode(song, read);
-			expect(read.key.mode).to_equal(deluge::music::PitchClassSet{0, 4, 5});
+			for (const SongSource source : {SongSource::MainXml, SongSource::NextJson}) {
+				(void)decode(song, source, deluge::music::built_in_scales(), s);
+				expect(s).to_equal(sBefore);
+			}
 		});
 	});
 

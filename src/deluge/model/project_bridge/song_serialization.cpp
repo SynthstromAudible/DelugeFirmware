@@ -77,10 +77,11 @@ void saveSong(::Song& song, Serializer& out) {
 namespace {
 
 /// The song's tags the model decodes; Song::readFromFile skips them.
-constexpr std::array<std::string_view, 12> kDecodedSongTags{
+constexpr std::array<std::string_view, 13> kDecodedSongTags{
     "paramLayers", "timePerTimerTick", "timerTickFraction", "inputTickMagnitude",
     "swingAmount", "swingInterval",    "rootNote",          "modeNotes",
-    "scales",      "sections",         "sessionMacros",     "reverb",
+    "key",         "scales",           "sections",          "sessionMacros",
+    "reverb",
 };
 
 /// Points the session macros at the clips and outputs the song holds, as reading them does: an id the song does
@@ -180,7 +181,11 @@ Error loadSong(::Song& song, Deserializer& in) {
 	// The song's sync values are relative to its own magnitude: the file's, or the new song's when the file gives none.
 	context.input_tick_magnitude = song.getInputTickMagnitude();
 	(void)decode(*songNode, song.project.groove, context);
-	(void)decode(*songNode, song.project.scale);
+	// Main's XML holds the key in its own shape; JSON is next's
+	const deluge::project::SongSource source = tree.format() == deluge::storage::SourceFormat::Xml
+	                                               ? deluge::project::SongSource::MainXml
+	                                               : deluge::project::SongSource::NextJson;
+	(void)decode(*songNode, source, deluge::music::built_in_scales(), song.project.scale);
 	// A song saved before the reverb had a choice of algorithm plays freeverb, even with no reverb element at all.
 	song.project.reverb.model = deluge::project::ReverbModel::FREEVERB;
 	if (const deluge::serialization::Value* reverb = songNode->find("reverb")) {

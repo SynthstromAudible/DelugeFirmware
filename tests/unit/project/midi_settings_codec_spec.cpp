@@ -67,12 +67,12 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	it("writes each settings document with its kind in the deluge header", _ {
 		const Value follow = encode_midi_follow(MidiFollowSettings{}, "2.0.0-test");
 		expect(json_of(follow.find("deluge")))
-		    .to_equal(json(R"({"kind": "midiFollow", "schema": 10, "firmware": "2.0.0-test"})"));
+		    .to_equal(json(R"({"kind": "midiFollow", "schema": 11, "firmware": "2.0.0-test"})"));
 		expect(json_of(follow.find("midiFollow"))).not_().to_equal(std::string{"(absent)"});
 		expect(json_of(encode_midi_device(MidiDeviceSettings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiDevice", "schema": 10, "firmware": "x"})"));
+		    .to_equal(json(R"({"kind": "midiDevice", "schema": 11, "firmware": "x"})"));
 		expect(json_of(encode_midi_mappings(MidiMappings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiMappings", "schema": 10, "firmware": "x"})"));
+		    .to_equal(json(R"({"kind": "midiMappings", "schema": 11, "firmware": "x"})"));
 	});
 
 	it("refuses a document of another kind, and one with no header", _ {
@@ -106,7 +106,7 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 
 	it("keeps keys a newer firmware wrote, through a round trip", _ {
 		const auto back = decode_midi_device(*parseJson(R"({
-		    "deluge": {"kind": "midiDevice", "schema": 10, "firmware": "x"},
+		    "deluge": {"kind": "midiDevice", "schema": 11, "firmware": "x"},
 		    "midiDevice": {"device": {"kind": "din"}, "ciProfile": {"x": 1}}})"));
 		expect(back).to_have_value();
 		const Value again = encode_midi_device(back.has_value() ? back->value : MidiDeviceSettings{}, "x");

@@ -22,7 +22,9 @@
 #include "serialization/tree.h"
 
 #include <algorithm>
-#include <bitset>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::project {
@@ -81,28 +83,13 @@ std::expected<void, LoadError> decode(const Value& song, Groove& groove, const D
 	return {};
 }
 
-Value encode(const ScaleSettings& scale) {
-	auto map = Value::makeMap();
-	map.set("rootNote", Value::makeNumber(scale.key.root));
-	auto modeNotes = Value::makeArray();
-	for (const uint8_t note : scale.key.mode) {
-		auto box = Value::makeMap();
-		box.set("modeNote", Value::makeNumber(note));
-		modeNotes.append(std::move(box));
-	}
-	map.set("modeNotes", std::move(modeNotes));
-	auto scales = Value::makeMap();
-	scales.set("userScale", Value::makeNumber(scale.user_scale_notes.bits()));
-	scales.set("disabledPresetScales",
-	           Value::makeNumber(static_cast<int64_t>(music::built_in_scales().bits_of(scale.disabled_scales))));
-	map.set("scales", std::move(scales));
-	return map;
-}
+namespace {
 
-std::expected<void, LoadError> decode(const Value& song, ScaleSettings& scale) {
-	if (!song.isMap()) {
-		return std::unexpected(LoadError::NOT_A_MAP);
-	}
+/// The tuning every key this firmware writes or reads is in.
+constexpr std::string_view kTwelveEdoTuning = "12-edo";
+
+/// @brief Reads main's key and scales: `rootNote`, `modeNotes` and `scales`' bit fields, each only where present.
+void decode_main(const Value& song, const music::ScaleRegistry& registry, ScaleSettings& scale) {
 	if (auto root = int_of(song.find("rootNote"))) {
 		scale.key.root = static_cast<int16_t>(*root);
 	}
@@ -117,9 +104,120 @@ std::expected<void, LoadError> decode(const Value& song, ScaleSettings& scale) {
 			scale.user_scale_notes = music::PitchClassSet::from_bits(static_cast<uint16_t>(*bits));
 		}
 		if (auto bits = int_of(scales->find("disabledPresetScales"))) {
-			scale.disabled_scales = music::built_in_scales().set_from_bits(static_cast<uint64_t>(*bits));
+			scale.disabled_scales = registry.set_from_bits(static_cast<uint64_t>(*bits));
 		}
 	}
+}
+
+/// @brief Reads next's key and scales, each only where present.
+void decode_next(const Value& song, const music::ScaleRegistry& registry, ScaleSettings& scale) {
+	if (const Value* key = song.find("key")) {
+		scale.key = decode_key(*key);
+	}
+	if (const Value* scales = song.find("scales"); scales != nullptr && scales->isMap()) {
+		if (const Value* user = scales->find("user")) {
+			scale.user_scale_notes = decode_pitch_classes(*user);
+		}
+		if (const Value* disabled = scales->find("disabled")) {
+			scale.disabled_scales = decode_scale_ids(*disabled, registry);
+		}
+	}
+}
+
+} // namespace
+
+Value encode_key(const music::Key& key) {
+	auto map = Value::makeMap();
+	map.set("tuning", Value::makeScalar(std::string{kTwelveEdoTuning}));
+	map.set("root", Value::makeNumber(key.root));
+	map.set("mode", encode_pitch_classes(key.mode));
+	return map;
+}
+
+music::Key decode_key(const Value& key) {
+	music::Key read = new_song_key();
+	if (!key.isMap()) {
+		return read;
+	}
+	if (const std::string* tuning = serialization::text_of(key.find("tuning"));
+	    tuning != nullptr && *tuning != kTwelveEdoTuning) {
+		return read; // a tuning this firmware does not have
+	}
+	if (auto root = int_of(key.find("root"))) {
+		read.root = static_cast<int16_t>(*root);
+	}
+	if (const Value* mode = key.find("mode")) {
+		read.mode = decode_pitch_classes(*mode);
+	}
+	return read;
+}
+
+Value encode_pitch_classes(music::PitchClassSet classes) {
+	auto list = Value::makeArray();
+	for (const uint8_t pc : classes) {
+		list.append(Value::makeNumber(pc));
+	}
+	return list;
+}
+
+music::PitchClassSet decode_pitch_classes(const Value& list) {
+	music::PitchClassSet classes;
+	if (!list.isArray()) {
+		return classes;
+	}
+	for (const Value& item : list.items()) {
+		classes.add_ascending(static_cast<uint8_t>(int_of(&item).value_or(0)));
+	}
+	return classes;
+}
+
+Value encode_scale_ids(music::ScaleSet scales, const music::ScaleRegistry& registry) {
+	auto list = Value::makeArray();
+	for (const music::ScaleId id : registry.ids()) {
+		if (scales.contains(id)) {
+			list.append(Value::makeScalar(std::string{registry.get(id).id}));
+		}
+	}
+	return list;
+}
+
+music::ScaleSet decode_scale_ids(const Value& list, const music::ScaleRegistry& registry) {
+	music::ScaleSet scales;
+	if (!list.isArray()) {
+		return scales;
+	}
+	for (const Value& item : list.items()) {
+		if (const std::string* id = serialization::text_of(&item)) {
+			if (const std::optional<music::ScaleId> found = registry.find(*id)) {
+				scales.add(*found);
+			}
+		}
+	}
+	return scales;
+}
+
+Value encode(const ScaleSettings& scale, const music::ScaleRegistry& registry) {
+	auto map = Value::makeMap();
+	map.set("key", encode_key(scale.key));
+	auto scales = Value::makeMap();
+	scales.set("user", encode_pitch_classes(scale.user_scale_notes));
+	scales.set("disabled", encode_scale_ids(scale.disabled_scales, registry));
+	map.set("scales", std::move(scales));
+	return map;
+}
+
+std::expected<void, LoadError> decode(const Value& song, SongSource source, const music::ScaleRegistry& registry,
+                                      ScaleSettings& scale) {
+	if (!song.isMap()) {
+		return std::unexpected(LoadError::NOT_A_MAP);
+	}
+	if (source == SongSource::MainXml) {
+		decode_main(song, registry, scale);
+	}
+	else {
+		decode_next(song, registry, scale);
+	}
+	scale.disabled_scales = music::with_one_enabled(registry, scale.disabled_scales);
 	return {};
 }
 

@@ -247,7 +247,7 @@ Song::Song() {
 
 	runtimeView.fillModeActive = false;
 
-	project.scale.key.mode = deluge::music::built_in_scales().get(deluge::music::built_in_scale("major")).steps;
+	project.scale.key = deluge::project::new_song_key();
 	project.scale.disabled_scales = FlashStorage::defaultDisabledScales;
 
 	project.groove.swing_amount = 0;
@@ -1235,7 +1235,7 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeOpeningTagEnd();
 	// Attributes end
 
-	writer.writeValue(deluge::project::encode(project.scale));
+	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
 	auto members = deluge::serialization::Value::makeMap();
 	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
 	writer.writeValue(members);

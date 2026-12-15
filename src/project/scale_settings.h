@@ -48,4 +48,11 @@ struct ScaleSettings {
 	}
 };
 
+/// @brief The key a song has before its file sets one: the first built-in scale (major) on root 0. A loaded song keeps
+///        it where its file gives no key it can read.
+[[nodiscard]] inline music::Key new_song_key() {
+	const music::ScaleRegistry& scales = music::built_in_scales();
+	return {.mode = scales.get(music::ScaleRegistry::first()).steps, .root = 0};
+}
+
 } // namespace deluge::project
