@@ -787,7 +787,7 @@ void recordLoadedMappings(::Song& song) {
 			read.learn(entry);
 		}
 	}
-	song.project.mappings = std::move(read);
+	song.project.mappings.restore_version(read.version());
 	if (&song == currentSong) {
 		deluge::midi::takeoverStore().clear(); // a reload loses its knobs' states
 	}

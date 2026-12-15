@@ -67,6 +67,15 @@ Trip round_trip(std::string_view text, MappingOwner owner, const deluge::plugin:
 
 // clang-format off
 describe mapping_table("the song's mapping table", ${
+	it("a copied table shares its entries until one is written", _ {
+		MappingTable table;
+		table.learn(knob(cc(1, 5), out_param(1, 2)));
+		const MappingTable copy = table;
+		expect(copy.entries().data()).to_equal(table.entries().data());
+		table.learn(knob(cc(1, 6), out_param(1, 3)));
+		expect(std::pair{copy.entries().size(), table.entries().size()}).to_equal(std::pair{size_t{1}, size_t{2}});
+	});
+
 	it("replaces a knob learned again on the same source and param", _ {
 		MappingTable table;
 		table.learn(knob(cc(1, 5), out_param(1, 2)));
