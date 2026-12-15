@@ -2128,7 +2128,7 @@ TEST(TrackLinkTests, TrimmingACurveToOneNodeKeepsItsValue) {
 		FAIL("No action for the trim");
 		return;
 	}
-	lane->autoParam->trimToLength(16, action, lane);
+	lane->autoParam->trimToLength(16, lane->getLoopLength(), action, lane);
 	actionLogger.closeAction(ActionType::MISC);
 	CHECK_FALSE(lane->autoParam->isAutomated());
 	CHECK_EQUAL(1 << 29, lane->autoParam->getCurrentValue());

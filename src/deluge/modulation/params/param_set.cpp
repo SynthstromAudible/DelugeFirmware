@@ -359,8 +359,8 @@ void ParamSet::appendParamCollection(ModelStackWithParamCollection* modelStack,
 	ticksTilNextEvent = 0;
 }
 
-void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                            bool maySetupPatching) {
+void ParamSet::trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack,
+                            Action* action, bool maySetupPatching) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
@@ -368,7 +368,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
 	int32_t old_value = params[p].getCurrentValue();
-	params[p].trimToLength(newLength, action, modelStackWithAutoParam);
+	params[p].trimToLength(newLength, oldLength, action, modelStackWithAutoParam);
 	if (!params[p].isAutomated()) {
 		notifyParamModifiedInSomeWay(modelStackWithAutoParam, old_value, true, true, false);
 	}

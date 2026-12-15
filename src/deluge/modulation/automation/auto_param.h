@@ -107,7 +107,7 @@ public:
 	void generateRepeats(uint32_t oldLength, uint32_t newLength, bool shouldPingpong);
 	Error beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength);
 	void copyOverridingFrom(AutoParam* otherParam);
-	void trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack);
+	void trimToLength(uint32_t newLength, int32_t oldLength, Action* action, ModelStackWithAutoParam const* modelStack);
 	void deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify = true);
 	void shiftValues(int32_t offset);
 	void shiftParamVolumeByDB(float offset);

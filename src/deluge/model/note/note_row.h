@@ -215,7 +215,7 @@ public:
 	                      Action* action, bool clipCurrentlyPlaying, bool extendPreviousNoteIfPossible);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
 	                uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea = false);
-	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
+	void trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithNoteRow* modelStack, Action* action);
 	void trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId);
 	void recordNoteOff(uint32_t pos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
 	bool endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);

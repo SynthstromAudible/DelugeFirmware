@@ -615,7 +615,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsButNoNoteRow(modControllable, &paramManager);
 
-	paramManager.trimToLength(loopLength, modelStackWithThreeMainThings, nullptr, false);
+	paramManager.trimToLength(loopLength, loopLength, modelStackWithThreeMainThings, nullptr, false);
 
 	return Error::NONE;
 }
@@ -894,7 +894,7 @@ void Clip::lengthChanged(ModelStackWithTimelineCounter* modelStack, int32_t oldL
 		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsButNoNoteRow(output->toModControllable(), &paramManager);
-			paramManager.trimToLength(loopLength, modelStackWithThreeMainThings, action);
+			paramManager.trimToLength(loopLength, oldLength, modelStackWithThreeMainThings, action);
 		}
 
 		// If current pos is after the new length, have to wrap that!
@@ -988,8 +988,7 @@ trimFoundParamManager:
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 				    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, modControllable, this,
 				                                                   &paramManager);
-				paramManager.trimToLength(loopLength, modelStackWithThreeMainThings, nullptr,
-				                          false); // oldLength actually has no consequence anyway
+				paramManager.trimToLength(loopLength, loopLength, modelStackWithThreeMainThings, nullptr, false);
 				output->toModControllable()->bindPresetValues(&paramManager);
 				return Error::NONE;
 			}

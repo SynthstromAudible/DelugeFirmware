@@ -1090,8 +1090,8 @@ void PatchCableSet::appendParamCollection(ModelStackWithParamCollection* modelSt
 	ticksTilNextEvent = 0;
 }
 
-void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-                                 bool maySetupPatching) {
+void PatchCableSet::trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack,
+                                 Action* action, bool maySetupPatching) {
 
 	bool anyStoppedBeingAutomated = false;
 
@@ -1101,7 +1101,7 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	AutoParam* param = &patchCables[c].param;
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	param->trimToLength(newLength, action, modelStackWithAutoParam);
+	param->trimToLength(newLength, oldLength, action, modelStackWithAutoParam);
 
 	if (!param->hasInterpolationIncrement(shouldInterpolateWithFloat(modelStackWithAutoParam))) {
 		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
@@ -1117,7 +1117,8 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 
 	forEachDormantCurve(*this, modelStack->summary->whichParamsAreAutomated, [&](int32_t c) {
 		int32_t param_id = getParamId(patchCables[c].destinationParamDescriptor, patchCables[c].from);
-		patchCables[c].param.trimToLength(newLength, action, modelStack->addAutoParam(param_id, &patchCables[c].param));
+		patchCables[c].param.trimToLength(newLength, oldLength, action,
+		                                  modelStack->addAutoParam(param_id, &patchCables[c].param));
 	});
 
 	if (maySetupPatching && anyStoppedBeingAutomated) {

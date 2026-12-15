@@ -105,8 +105,9 @@ public:
 	virtual void appendParamCollection(ModelStackWithParamCollection* modelStack,
 	                                   ModelStackWithParamCollection* otherModelStack, int32_t oldLength,
 	                                   int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) = 0;
-	virtual void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
-	                          bool maySetupPatching) = 0;
+	// oldLength is the length the automation was laid out in, before the shortening.
+	virtual void trimToLength(uint32_t newLength, int32_t oldLength, ModelStackWithParamCollection* modelStack,
+	                          Action* action, bool maySetupPatching) = 0;
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
 	virtual void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSinceLast, bool reversed,
