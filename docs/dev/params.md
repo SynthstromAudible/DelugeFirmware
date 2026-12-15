@@ -131,10 +131,11 @@ A param's value is three layers, as #5425 has them: `clamp(baseline + clip offse
 - The **nodes are a version** (`LaneVersion`, `project/param_automation.h`): an immutable payload holding the nodes and
   their node-state id, shared by the lane, the undo records that hold it and any copy of the lane. `write_nodes()`
   copies it first when anything else holds it, then gives it a fresh id; `restore()` gives an undo record's version
-  back. Every lane starts at one constant empty version (`kNoLaneNodes`). A payload nothing holds any more goes to the host's
-  retire hook (`deluge_model_retire`), which frees it at once while the render plays only published copies, as node
-  storage always was; never on the render. Publication knows an unchanged lane by
-  its id (`PublishedLane::equals`).
+  back; `clear_nodes()` empties a lane without copying. Every lane starts at one constant empty version
+  (`kNoLaneNodes`). A lane swaps versions inside an edit guard, and a payload nothing holds any more goes to the host's
+  retire hook (`deluge_model_retire`), which frees it at once: the render keeps no view of a payload across blocks. A
+  recording's commit gives the working copy a version of its own, so the render never copies one. Publication knows an
+  unchanged lane by its id (`PublishedLane::equals`).
 
 A song saved before layers takes its baselines once, as read (`project::take_baselines`, run by `bridge::loadSong`
 after the read): each owner's from its clipless set where it has one, else its first clip's (its lowest clip id), and

@@ -74,6 +74,15 @@ public:
 		note_lane_write();
 		return own.nodes;
 	}
+	/// @brief The lane holds no nodes: in place under a fresh id when nothing else holds its version (keeping its
+	/// room), else by taking the empty version and its id, copying nothing. Cannot fail.
+	void clear_nodes() {
+		if (version_.unique()) {
+			write_nodes().clear();
+			return;
+		}
+		restore(LaneVersion{kNoLaneNodes});
+	}
 	/// @return Which state of its nodes the lane holds: its version's id.
 	[[nodiscard]] NodeStateId node_state() const { return version_->id; }
 	/// @return The lane's version, shared.

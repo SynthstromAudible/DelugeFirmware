@@ -31,9 +31,10 @@ extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) no
 /// @param alignment The alignment passed to the matching deluge_model_alloc.
 extern "C" void deluge_model_free(void* p, std::size_t alignment) noexcept;
 
-/// @brief Free @p p with @p destroy once nothing can still be reading it. Every host frees it at once while the render
-/// reads only published copies of the model; a host whose render reads the payloads themselves waits until the render
-/// has moved past it.
+/// @brief Free @p p with @p destroy once nothing can still be reading it. A payload reaches here only when no lane
+/// holds it, and a lane lets go of one only inside an edit guard (edit_guard.h): the render, which reads a lane's
+/// payload within a block and keeps no view of it across blocks, cannot be reading it, so every host frees it at once.
+/// A host whose render kept payloads across blocks would wait until the render had moved past it.
 /// @param p       The memory, holding a payload no holder reaches any more.
 /// @param destroy Destroys the payload and frees @p p.
 extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept;

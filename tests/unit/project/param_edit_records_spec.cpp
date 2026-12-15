@@ -5,6 +5,8 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
+#include "model_hooks_for_tests.h"
+
 #include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -304,6 +306,16 @@ describe param_edit_records("the recording kernels and their exact inverses", ${
 		expect(nudge_recorded(lane, 31, 1, kLoop).has_value()).to_equal(false);
 		expect(lane.node_state()).to_equal(before);
 		expect(lane.version()).to_equal(held);
+	});
+
+	it("copies nothing for a kernel that moves nothing", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_of({{.pos = 30, .offset = 5, .interpolated = false}});
+		const int allocations = counts.allocations;
+		expect(shift_recorded(lane, 0, kLoop).has_value()).to_equal(false);
+		expect(insert_time_recorded(lane, 40, 12).has_value()).to_equal(false);
+		expect(insert_time_recorded(lane, 0, 0).has_value()).to_equal(false);
+		expect(counts.allocations - allocations).to_equal(0);
 	});
 
 	it("every record round-trips over generated lanes", _ {

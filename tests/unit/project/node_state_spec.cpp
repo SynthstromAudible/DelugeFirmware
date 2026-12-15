@@ -172,6 +172,27 @@ describe node_state_spec_body("a lane's node-state id", ${
 		}
 	});
 
+	it("clears a held lane without copying its nodes, leaving the held version as it was", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneVersion held = lane.version();
+		const int allocations = counts.allocations;
+		lane.clear_nodes();
+		expect(std::pair{lane.nodes().size(), counts.allocations - allocations}).to_equal(std::pair{std::size_t{0}, 0});
+		expect(held->nodes.size()).to_equal(std::size_t{1});
+		expect(lane.node_state()).not_().to_equal(held->id);
+	});
+
+	it("clears a lane nothing else holds in place, with a fresh id", _ {
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneNodes* before = lane.version().get();
+		const NodeStateId id = lane.node_state();
+		lane.clear_nodes();
+		expect(lane.version().get()).to_equal(before);
+		expect(lane.nodes().size()).to_equal(std::size_t{0});
+		expect(lane.node_state()).not_().to_equal(id);
+	});
+
 	it("stays as it was when a write cannot copy its version", _ {
 		DocAutoParam lane = lane_with_node_at(12);
 		const LaneVersion held = lane.version();

@@ -1087,7 +1087,7 @@ void PatchCableSet::stripAutomation() {
 			const int32_t baseline = baselineOf(key);
 			const int32_t playing = c < numUsablePatchCables ? deluge::players::shownValue(*this, key)
 			                                                 : deluge::project::base_value(baseline, lane);
-			lane.write_nodes().clear();
+			lane.clear_nodes();
 			deluge::project::set_base(lane, baseline, playing);
 		}
 	}

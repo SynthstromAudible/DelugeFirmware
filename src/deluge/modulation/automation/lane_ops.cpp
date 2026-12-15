@@ -443,7 +443,7 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 		}
-		doc.write_nodes().clear();
+		doc.clear_nodes();
 		if (keeps_shown) {
 			project::set_base(doc, frame.baseline, shownBefore);
 		}

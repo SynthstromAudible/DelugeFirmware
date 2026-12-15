@@ -200,9 +200,9 @@ layer is model-only.
   leaves unchanged; an edit publishes a new version, and undo/redo restore an earlier one, so
   undo is correct by construction, with no per-edit records, and publication finds what
   changed by pointer identity. It waits on the snapshot boundary: while the render reads the
-  model in place (`EditGuard`), edits must stay in place. Lanes are versions now (P5-5 1a): the
-  stamp became the version, each lane record holds the versions either side, and an edit
-  writes a version nothing else holds in place. The owners' records follow in 1b and the render
+  model in place (`EditGuard`), edits must stay in place. Lanes are versions (P5-5 1a): a
+  lane's node-state id lives in its version, each lane record holds the versions either side,
+  and an edit writes a version nothing else holds in place. The owners' records follow in 1b and the render
   off the live model in 1c; the other records stay exact inverses per edit until then.
 
 ---

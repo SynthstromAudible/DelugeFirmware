@@ -162,13 +162,16 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 namespace {
 
 void insert_time(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
+	if (lengthToInsert == 0 || p.nodes().firstAtOrAfter(pos) == std::ssize(p.nodes())) {
+		return; // no node moves, nothing written
+	}
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	NodeWriter nodes{p.write_nodes()};
 	nodes.move(nodes.first_at_or_after(pos), nodes.size(), lengthToInsert);
 }
 
 void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength) {
-	if (p.nodes().empty()) {
+	if (amount == 0 || p.nodes().empty()) {
 		return; // nothing to shift, nothing written
 	}
 	EditGuard guard{ModelEdit::NODE_KERNEL};
@@ -1449,8 +1452,11 @@ std::optional<LaneRecord> recorded(DocAutoParam& lane, Kernel&& kernel) {
 		throw;
 	}
 	record.clip_after = lane.clip_offset;
-	if (std::ranges::equal(lane.nodes(), record.before->nodes)) {
-		lane.restore(record.before); // the nodes are as they were
+	const bool unwritten = lane.version() == record.before;
+	if (unwritten || std::ranges::equal(lane.nodes(), record.before->nodes)) {
+		if (!unwritten) {
+			lane.restore(record.before); // the nodes are as they were
+		}
 		if (record.clip_after == record.clip_before) {
 			return std::nullopt;
 		}
