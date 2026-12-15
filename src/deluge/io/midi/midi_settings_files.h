@@ -79,6 +79,11 @@ bool begin_clear(Done done, void* ctx);
 /// @brief Whether a load or save is running.
 [[nodiscard]] bool busy();
 
+/// @brief Whether the last save took bindings from the card into the store: a map the store made without reading it
+///        (a learn into a map an unreadable stack named) was merged over the card's copy before it was written, so
+///        what the store holds changed under its owner, who projects it again.
+[[nodiscard]] bool took_from_card();
+
 /// @brief Advances the running load or save as far as the card lets it. Run from the settings job.
 void service();
 

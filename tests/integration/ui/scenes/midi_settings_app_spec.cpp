@@ -34,6 +34,7 @@
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "serialization/parse_json.h"
+#include "serialization/write_json.h"
 #include "support/midi_settings_held.h"
 #include "support/printers/midi_settings_printer.h"
 #include "support/spec_device.h"
@@ -115,6 +116,37 @@ std::vector<MidiBinding> bindings_of(std::string_view name) {
 	return found != library.end() ? found->mappings.bindings : std::vector<MidiBinding>{};
 }
 
+/// @p text over @p path, the folders made first.
+void write_file(std::string_view path, std::string_view text) {
+	for (std::string_view dir : {"SETTINGS", "SETTINGS/MIDI", "SETTINGS/MIDI/Devices", "SETTINGS/MIDI/Mappings"}) {
+		(void)deluge::io::mkdir(dir);
+	}
+	auto file = deluge::io::File::open(path, DELUGE_FILE_WRITE_CREATE);
+	if (file.has_value()) {
+		(void)file->write(std::as_bytes(std::span{text}));
+		(void)file->close();
+	}
+}
+
+/// A mappings file holding @p bindings, as the firmware writes it.
+std::string map_text(std::vector<MidiBinding> bindings) {
+	return deluge::serialization::write_json(
+	    encode_midi_mappings(MidiMappings{.bindings = std::move(bindings), .extras = {}}, "spec"));
+}
+
+/// The bindings of the mappings file at @p path on the card; none when it is not there or does not parse.
+std::vector<MidiBinding> bindings_on_card(std::string_view path) {
+	const std::optional<std::string> text = read_file(path);
+	const auto root = deluge::serialization::parseJson(text.value_or(""));
+	if (!root.has_value()) {
+		return {};
+	}
+	auto loaded = decode_midi_mappings(*root);
+	return loaded.has_value() ? loaded->value.bindings : std::vector<MidiBinding>{};
+}
+
+constexpr std::string_view kBroken = "{ \"mappings\": [ \"Learned\", ";
+
 LearnedMIDI& slot(GlobalCommand c) {
 	return midiEngine.globalMIDICommands[std::to_underlying(c)];
 }
@@ -168,6 +200,34 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 		expect(follow.value_or(MidiFollowSettings{}).flash_imported).to_equal(true);
 		reload();
 		expect(bindings_of("Commands")).to_equal(std::vector{note_command(GlobalCommand::RECORD, 0, 62)}, "not imported twice");
+	});
+
+	it("an unreadable Follow.json is not written by the flash import, nor a map it named", _ {
+		write_file(settings::kFollowPath, kBroken);
+		const std::string commands = map_text({note_command(GlobalCommand::PLAY, 0, 61)});
+		write_file("SETTINGS/MIDI/Mappings/Commands.json", commands);
+		settings::store() = MidiSettings{};
+		slot(GlobalCommand::RECORD).cable = nullptr; // flash holds a learned slot, never imported
+		slot(GlobalCommand::RECORD).channelOrZone = 0;
+		slot(GlobalCommand::RECORD).noteOrCC = 62;
+		reload();
+		expect(read_file(settings::kFollowPath)).to_equal(std::optional{std::string{kBroken}});
+		expect(read_file("SETTINGS/MIDI/Mappings/Commands.json")).to_equal(std::optional{commands});
+		slot(GlobalCommand::RECORD).channelOrZone = 255;
+		slot(GlobalCommand::RECORD).noteOrCC = 255;
+	});
+
+	it("a learn into a map the card holds but the store never read keeps the card's bindings", _ {
+		write_file(settings::kFollowPath, kBroken);
+		write_file("SETTINGS/MIDI/Mappings/Learned.json", map_text({note_command(GlobalCommand::PLAY, 0, 60)}));
+		reload();
+		deluge::gui::shell_host::learn_sink().learn_global(
+		    GlobalCommand::RECORD, LearnedBinding{.device = std::nullopt, .channel_or_zone = 0, .note_or_cc = 62});
+		settings::save();
+		const std::vector both{note_command(GlobalCommand::PLAY, 0, 60), note_command(GlobalCommand::RECORD, 0, 62)};
+		expect(bindings_on_card("SETTINGS/MIDI/Mappings/Learned.json")).to_equal(both);
+		expect(bindings_of("Learned")).to_equal(both, "the store holds what the card does");
+		expect(fires(GlobalCommand::PLAY, MIDIDeviceManager::dinMIDIPorts, 0, 60)).to_equal(true);
 	});
 
 	it("a slot imported from the MPE port leaves the port's zones as the factory set them", _ {

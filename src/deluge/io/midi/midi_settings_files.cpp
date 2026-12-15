@@ -109,8 +109,10 @@ struct Job {
 	void* ctx{nullptr};
 	bool ok{true}; ///< no operation the card refused
 	bool running{false};
+	bool took{false}; ///< a save merged a map the card held into the store's
 };
 
+bool g_took_from_card = false;
 std::deque<Step> g_steps;   ///< the front is the operation in hand
 std::vector<Step> g_queued; ///< queued by the continuation running, to go in front of the rest
 Job g_job;
@@ -668,8 +670,47 @@ void save_device(DeviceFile& file) {
 	    ended(FileState::Loaded));
 }
 
+/// @p ours over @p theirs: the card's bindings, less any whose target one of ours binds, then ours.
+[[nodiscard]] std::vector<project::MidiBinding> merged(std::vector<project::MidiBinding> theirs,
+                                                       const std::vector<project::MidiBinding>& ours) {
+	std::erase_if(theirs, [&](const project::MidiBinding& t) {
+		return std::ranges::any_of(ours, [&](const project::MidiBinding& o) { return o.target == t.target; });
+	});
+	theirs.insert(theirs.end(), ours.begin(), ours.end());
+	return theirs;
+}
+
+void write_map(MappingsFile& file);
+
 void save_map(MappingsFile& file) {
 	file.dirty = false;
+	if (file.state != FileState::Absent) {
+		write_map(file); // read from the card, or unreadable there and changed since: what the store holds is the file
+		return;
+	}
+	// Never read: made by a learn, or named by a stack that was not. The card may hold one all the same (an unreadable
+	// Follow.json named it); what it holds is kept under the store's bindings rather than written over.
+	std::string name = file.name;
+	queue(Op::Kind::Read, map_path(name), [name](const Op& read) {
+		auto& library = g_job.store->library;
+		const auto found = std::ranges::find(library, name, &MappingsFile::name);
+		if (found == library.end()) {
+			return;
+		}
+		if (read.result == Result::Ok) {
+			const std::optional<serialization::Value> root = serialization::parseJson(read.bytes);
+			if (root.has_value()) {
+				if (auto theirs = project::decode_midi_mappings(*root); theirs.has_value()) {
+					found->mappings.bindings = merged(std::move(theirs->value.bindings), found->mappings.bindings);
+					g_job.took = true;
+				}
+			}
+		}
+		write_map(*found);
+	});
+}
+
+void write_map(MappingsFile& file) {
 	std::string name = file.name;
 	write_file(
 	    map_path(name),
@@ -697,6 +738,7 @@ void finish() {
 	}
 	const Job ended = g_job;
 	g_job = Job{};
+	g_took_from_card = ended.took;
 	if (ended.done != nullptr) {
 		ended.done(ended.ok, ended.ctx);
 	}
@@ -714,6 +756,10 @@ void start(Job job) {
 
 bool busy() {
 	return g_job.running;
+}
+
+bool took_from_card() {
+	return g_took_from_card;
 }
 
 void service() {

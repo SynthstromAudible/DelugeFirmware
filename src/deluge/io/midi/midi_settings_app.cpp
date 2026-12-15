@@ -260,6 +260,9 @@ void run_pending() {
 }
 
 void save_done(bool ok, void* /*ctx*/) {
+	if (took_from_card()) {
+		apply(); // a map took the card's bindings under the store's: they play from now on
+	}
 	if (ok && g_stamp_after_save) {
 		// `Follow.json` holds the imported follow settings and the import flag: flash may forget them now.
 		g_stamp_after_save = false;
@@ -289,7 +292,9 @@ void write_store() {
 }
 
 void load_done(bool ok, void* /*ctx*/) {
-	if (!g_store.follow.flash_imported) {
+	// An unreadable Follow.json holds the import flag the store cannot see: importing would write over it, and the
+	// slots flash still holds are imported once it reads again.
+	if (!g_store.follow.flash_imported && g_store.follow_state != project::FileState::Unreadable) {
 		import_from_flash();
 	}
 	apply();
