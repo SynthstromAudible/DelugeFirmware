@@ -25,9 +25,9 @@
 #include "model/model_stack.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
+#include "project/owner_key_cell.h"
 #include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
-#include "util/owner_key_cell.h"
 #include <atomic>
 #include <cstdint>
 #include <optional>
@@ -283,7 +283,7 @@ private:
 	const Song* compSong_{};
 	bool knobsOnClipContext_{};
 	/// The owner the knobs move: the render compares an automation's against it.
-	deluge::OwnerKeyCell knobOwner_;
+	deluge::project::OwnerKeyCell knobOwner_;
 	static constexpr uint8_t kParamNoticeKnobs = 1;
 	static constexpr uint8_t kParamNoticeSoundMenu = 2;
 	static constexpr uint8_t kParamNoticeModLevels = 4;
