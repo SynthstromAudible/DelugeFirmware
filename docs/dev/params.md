@@ -128,6 +128,12 @@ A param's value is three layers, as #5425 has them: `clamp(baseline + clip offse
   the owner, the clipless set (`BackedParams{owner, nullopt}`) included. A set with no owner (a store being read, a
   copy, a preview) holds its values over baseline 0 (`kUnownedBaseline`).
 - The **node offsets** are each node's, from the clip value (tempo's nodes are absolute: `absolute_nodes`).
+- The **nodes are a version** (`LaneVersion`, `project/param_automation.h`): an immutable payload holding the nodes and
+  their node-state id, shared by the lane, the undo records that hold it and any copy of the lane. `write_nodes()`
+  copies it first when anything else holds it, then gives it a fresh id; `restore()` gives an undo record's version
+  back. Every lane starts at one constant empty version (`kNoLaneNodes`). A payload nothing holds any more is freed
+  through the render's retire list (`deluge_model_retire`), never on the render. Publication knows an unchanged lane by
+  its id (`PublishedLane::equals`).
 
 A song saved before layers takes its baselines once, as read (`project::take_baselines`, run by `bridge::loadSong`
 after the read): each owner's from its clipless set where it has one, else its first clip's (its lowest clip id), and

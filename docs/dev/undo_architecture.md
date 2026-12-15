@@ -45,7 +45,11 @@ events become writes to the note records, and an undo applies a transaction's in
   - a step holds its clips by id: their view states and its current clip, restored around the revert by id; no undo
     record holds a `Clip*` (P5-3e1);
   - a clip's section and launch style are reversible Edits (P5-3e1);
-  - a take's step is found by its recording pass (P5-3e2), below.
+  - a take's step is found by its recording pass (P5-3e2), below;
+  - a lane's undo holds versions (P5-5 step 1a): a lane's nodes are a shared, immutable version (`LaneVersion`), and
+    each lane record (`LaneRecord`, a recorded param snapshot's `AutoParamState`) holds the version before and after
+    rather than steps or a copy. Undo gives the lane its version back, refused where the lane no longer holds the
+    version the record left it at; it allocates nothing. The owners' records and the render's reads follow (1b, 1c).
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu
