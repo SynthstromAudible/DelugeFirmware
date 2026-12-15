@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deluge::project {
@@ -76,6 +77,14 @@ using FactoryDevice = MidiDeviceSettings (*)(const MidiDeviceRef& device);
 /// @param taken  The device files already named.
 /// @return The label.
 [[nodiscard]] std::string device_label(const MidiDeviceRef& device, std::span<const DeviceFile> taken);
+
+/// @brief @p device's file, made (dirty, labelled by device_label()) when the store has none.
+/// @return The file, valid until the next device file is made.
+[[nodiscard]] DeviceFile& device_file(MidiSettings& settings, const MidiDeviceRef& device);
+
+/// @brief The map called @p name, made (empty, Absent) when the library has none.
+/// @return The map, valid until the next map is made.
+[[nodiscard]] MappingsFile& mappings_file(MidiSettings& settings, std::string_view name);
 
 /// @brief Whether a device file holds nothing a file is needed for: its device's factory settings and no stack.
 /// @param file    The file.

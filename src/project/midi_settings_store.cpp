@@ -82,27 +82,6 @@ void drop_bindings(MappingsFile& file, Drop drop) {
 	}
 }
 
-[[nodiscard]] MappingsFile& map_named(MidiSettings& settings, std::string_view name) {
-	const auto found = std::ranges::find(settings.library, name, &MappingsFile::name);
-	if (found != settings.library.end()) {
-		return *found;
-	}
-	return settings.library.emplace_back(MappingsFile{.name = std::string{name}, .mappings = {}});
-}
-
-[[nodiscard]] DeviceFile& device_file(MidiSettings& settings, const MidiDeviceRef& device) {
-	const auto found =
-	    std::ranges::find_if(settings.devices, [&](const DeviceFile& d) { return d.settings.device == device; });
-	if (found != settings.devices.end()) {
-		return *found;
-	}
-	DeviceFile& made = settings.devices.emplace_back();
-	made.label = device_label(device, std::span{settings.devices}.first(settings.devices.size() - 1));
-	made.settings.device = device;
-	made.dirty = true;
-	return made;
-}
-
 /// @p into's fields set from @p from, keeping the keys a newer firmware wrote that @p into holds.
 void keep_extras_assign(MidiConnection& into, MidiConnection from) {
 	from.extras = std::move(into.extras);
@@ -117,6 +96,27 @@ void keep_extras_assign(MidiZones& into, MidiZones from) {
 }
 
 } // namespace
+
+MappingsFile& mappings_file(MidiSettings& settings, std::string_view name) {
+	const auto found = std::ranges::find(settings.library, name, &MappingsFile::name);
+	if (found != settings.library.end()) {
+		return *found;
+	}
+	return settings.library.emplace_back(MappingsFile{.name = std::string{name}, .mappings = {}});
+}
+
+DeviceFile& device_file(MidiSettings& settings, const MidiDeviceRef& device) {
+	const auto found =
+	    std::ranges::find_if(settings.devices, [&](const DeviceFile& d) { return d.settings.device == device; });
+	if (found != settings.devices.end()) {
+		return *found;
+	}
+	DeviceFile& made = settings.devices.emplace_back();
+	made.label = device_label(device, std::span{settings.devices}.first(settings.devices.size() - 1));
+	made.settings.device = device;
+	made.dirty = true;
+	return made;
+}
 
 std::string device_label(const MidiDeviceRef& device, std::span<const DeviceFile> taken) {
 	const std::string base = base_label(device);
@@ -151,7 +151,7 @@ void learn_command(MidiSettings& settings, GlobalCommand command, MidiControl co
 		stack->push_back(made);
 		*stack_dirty = true;
 	}
-	MappingsFile& top = map_named(settings, stack->back());
+	MappingsFile& top = mappings_file(settings, stack->back());
 	top.mappings.bindings.push_back(
 	    MidiBinding{.control = control, .target = CommandBindingTarget{.command = command}, .extras = {}});
 	top.dirty = true;
