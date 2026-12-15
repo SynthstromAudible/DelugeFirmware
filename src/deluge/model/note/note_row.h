@@ -275,6 +275,12 @@ private:
 	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,
 	              uint8_t image[][3], uint8_t occupancyMask[]);
+	int32_t ticksTilIndependentEnd(int32_t effectiveCurrentPos, bool playingReversedNow) const;
+	int32_t processNotes(ModelStackWithNoteRow* modelStack, int32_t effectiveCurrentPos, int32_t effectiveForwardPos,
+	                     int32_t effectiveLength, bool playingReversedNow, PendingNoteOnList* pendingNoteOnList);
+	int32_t ticksTilPlayingNoteEnds(int32_t effectiveCurrentPos, int32_t effectiveLength, bool playingReversedNow,
+	                                Note** playingNote);
+	bool droneMustRetrigger(InstrumentClip* clip);
 	int32_t ignoreUntil{0};
 	int32_t ignoredTicks{0};
 };
