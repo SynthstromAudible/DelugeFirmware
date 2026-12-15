@@ -23,7 +23,10 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "midi/device.h"
+#include "model/project_bridge/midi_command.h"
+#include "project/midi_settings_projection.h"
 #include "util/functions.h"
 
 #include <algorithm>
@@ -74,85 +77,41 @@ MidiBindings::MidiBindings() {
 	}
 }
 
-bool MidiBindings::upToDate() const {
-	if (!resolved_) {
-		return false;
-	}
-	for (size_t c = 0; c < sources_.slots.size(); c++) {
-		const LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
-		const Sources::Slot& seen = sources_.slots[c];
-		if (seen.cable != slot.cable || seen.any_port != slot.any_port || seen.channel_or_zone != slot.channelOrZone
-		    || seen.note_or_cc != slot.noteOrCC) {
-			return false;
-		}
-	}
-	return sources_.sound == midiFollow.ccToSoundTarget && sources_.global == midiFollow.ccToGlobalTarget;
-}
-
-void MidiBindings::capture() {
-	for (size_t c = 0; c < sources_.slots.size(); c++) {
-		const LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
-		sources_.slots[c] = {.cable = slot.cable,
-		                     .any_port = slot.any_port,
-		                     .channel_or_zone = slot.channelOrZone,
-		                     .note_or_cc = slot.noteOrCC};
-	}
-	sources_.sound = midiFollow.ccToSoundTarget;
-	sources_.global = midiFollow.ccToGlobalTarget;
-}
-
 void MidiBindings::refresh() {
-	if (upToDate()) {
+	if (resolved_ && built_ == deluge::midi::settings::generation()) {
 		return;
 	}
 	// marked resolved only once the rebuild is done: a rebuild that throws (out of memory) is retried next lookup
 	resolved_ = false;
 	rebuild();
-	capture();
+	built_ = deluge::midi::settings::generation();
 	resolved_ = true;
 }
 
 void MidiBindings::rebuild() {
-	const AdaptedSettings adapted = adaptEngineSettings(
-	    std::span<const LearnedMIDI>{midiEngine.globalMIDICommands, kNumGlobalMIDICommands}, midiFollow);
-	const std::vector<project::ResolvedTarget> resolved = project::resolve(project::ResolveInput{
-	    .library = adapted.library,
-	    .device_stacks = adapted.device_stacks,
-	    .default_stack = adapted.default_stack,
-	    .factory = &factoryFollowMappings(),
-	});
-	devices_ = adapted.devices;
-
+	const project::MidiSettings& store = deluge::midi::settings::store();
+	const project::ResolverSource source = project::resolver_source(store);
+	devices_.clear();
+	devices_.reserve(source.devices.size());
+	for (const project::MidiDeviceRef& device : source.devices) {
+		devices_.push_back(
+		    BoundDevice{.cable = deluge::bridge::cable_for(device), .any_port = project::any_port_of(device)});
+	}
 	for (size_t c = 0; c < commands_.size(); c++) {
 		commands_[c] = project::ResolvedTarget{
 		    .target = project::CommandBindingTarget{.command = static_cast<project::GlobalCommand>(c)},
 		    .devices = {},
 		    .fallback = std::nullopt};
 	}
-	sound_.fill(std::nullopt);
-	global_.fill(std::nullopt);
-	for (const project::ResolvedTarget& target : resolved) {
-		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target.target)) {
+	for (const project::ResolvedTarget& target : project::resolve(source.input(nullptr))) {
+		if (const auto* command = std::get_if<project::CommandBindingTarget>(&target.target);
+		    command != nullptr && std::to_underlying(command->command) < commands_.size()) {
 			commands_[std::to_underlying(command->command)] = target;
-			continue;
-		}
-		const auto& param = std::get<project::ParamBindingTarget>(target.target);
-		const std::optional<project::MidiControl> control = project::control_in_force(target, {});
-		if (!control || control->type != project::MidiControlType::Cc || control->channel != project::kFollowChannel
-		    || !control->number || *control->number >= sound_.size()) {
-			continue;
-		}
-		auto& table = param.scope == project::ParamScope::Sound ? sound_ : global_;
-		if (!table[*control->number]) {
-			table[*control->number] = param.param;
 		}
 	}
-	for (const ExtraFollowCc& extra : adapted.extra_follow_ccs) {
-		auto& table = extra.target.scope == project::ParamScope::Sound ? sound_ : global_;
-		if (!table[extra.cc]) {
-			table[extra.cc] = extra.target.param;
-		}
-	}
+	const project::FollowCcs ccs = project::follow_ccs(store, factoryFollowMappings());
+	sound_ = ccs.sound;
+	global_ = ccs.global;
 }
 
 bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::midi::Device& from,
@@ -163,7 +122,7 @@ bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::
 	// listing them on the message path.
 	const std::optional<project::MidiControl>* bound_control = &target.fallback;
 	for (const project::DeviceControl& bound : target.devices) {
-		const AdaptedDevice& device = devices_[bound.device];
+		const BoundDevice& device = devices_[bound.device];
 		if (!MIDIDeviceManager::differentiatingInputsByDevice
 		    || deluge::midi::matches_input(device.cable, device.any_port, from)) {
 			bound_control = &bound.control;
@@ -173,9 +132,15 @@ bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::
 	if (!bound_control->has_value()) {
 		return false;
 	}
+	// Transpose takes every note or CC on its channel: the number learned with it is kept, and not matched
+	// (`LearnedMIDI::equalsChannelOrZone`, as main matches it).
+	project::MidiControl answering = **bound_control;
+	if (command == project::GlobalCommand::TRANSPOSE) {
+		answering.number.reset();
+	}
 	const int32_t offset = deluge::midi::legacyKindOffset(control.kind);
-	return controlAnswers(**bound_control, control.channel + offset, control.number)
-	       || (control.zone && controlAnswers(**bound_control, *control.zone + offset, control.number));
+	return controlAnswers(answering, control.channel + offset, control.number)
+	       || (control.zone && controlAnswers(answering, *control.zone + offset, control.number));
 }
 
 deluge::ui::controls::FollowTables MidiBindings::followTables() const {

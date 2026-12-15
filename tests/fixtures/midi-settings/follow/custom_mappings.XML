@@ -1,35 +1,11 @@
-/*
- * Copyright © 2026 Synthstrom Audible Limited
- *
- * This file is part of The Synthstrom Audible Deluge Firmware.
- *
- * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
- * terms of the GNU General Public License as published by the Free Software Foundation,
- * either version 3 of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
- * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License along with this program.
- * If not, see <https://www.gnu.org/licenses/>.
- */
-
-// The MIDIFollow.XML the default mappings write, recorded from next d70387530 before MIDI follow named params by
-// target: the file must stay byte for byte the same.
-#pragma once
-
-#include <string_view>
-
-namespace midi_follow_xml_reference {
-
-inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <defaults>
 	<cc_mappings>
 		<pitch>3</pitch>
 		<portamento>5</portamento>
 		<volumePostFX>7</volumePostFX>
 		<pan>10</pan>
+		<pan>11</pan>
 		<oscAPitch>12</oscAPitch>
 		<oscBPitch>13</oscBPitch>
 		<modulator1Pitch>14</modulator1Pitch>
@@ -61,7 +37,7 @@ inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding
 		<bassProbability>47</bassProbability>
 		<chordProbability>48</chordProbability>
 		<ratchetProbability>49</ratchetProbability>
-		<arpGate>50</arpGate>
+		<arpGate>64</arpGate>
 		<arpRate>51</arpRate>
 		<delayFeedback>52</delayFeedback>
 		<delayRate>53</delayRate>
@@ -79,7 +55,7 @@ inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding
 		<lpfResonance>71</lpfResonance>
 		<env1Release>72</env1Release>
 		<env1Attack>73</env1Attack>
-		<lpfFrequency>74</lpfFrequency>
+		<lpfFrequency>20</lpfFrequency>
 		<env1Decay>75</env1Decay>
 		<env1Sustain>76</env1Sustain>
 		<env2Attack>77</env2Attack>
@@ -93,7 +69,6 @@ inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding
 		<trebleFreq>85</trebleFreq>
 		<bass>86</bass>
 		<treble>87</treble>
-		<reverbAmount>91</reverbAmount>
 		<modFXDepth>93</modFXDepth>
 		<env3Attack>102</env3Attack>
 		<env3Decay>103</env3Decay>
@@ -111,7 +86,7 @@ inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding
 	<settings>
 		<channels>
 			<a>
-				<channel>256</channel>
+				<channel>1</channel>
 			</a>
 			<b>
 				<channel>256</channel>
@@ -181,6 +156,3 @@ inline constexpr std::string_view kDefaults = R"xml(<?xml version="1.0" encoding
 		</display_param>
 	</settings>
 </defaults>
-)xml";
-
-} // namespace midi_follow_xml_reference

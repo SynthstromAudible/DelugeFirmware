@@ -573,3 +573,11 @@ min_text = 153600
 # The scenes' menu node and cell tables alone are about 119 KB, the scenes' statics about 13 KB.
 min_data = 65536
 min_bss = 8192
+
+[[rule]]
+name = "no-locale-headers"
+files = ["src/**"]
+# The host build's file seams for plugin resources: never in the device image.
+exclude = ["src/plugin/resources/host_seams.cpp"]
+pattern = '^(format|print|sstream|spanstream|strstream|syncstream|iostream|istream|ostream|fstream|iomanip|locale|regex)$'
+reason = "these headers reach libstdc++'s locale machinery (facets, float formatting), about 500 KB the image links into SRAM; write numbers with std::to_chars"

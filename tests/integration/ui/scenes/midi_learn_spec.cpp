@@ -67,6 +67,7 @@
 /// reachability rule.
 
 #include "gui/ui/menu_view_of.h"
+#include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -2054,13 +2055,12 @@ describe midi_follow_defaults("MIDI follow's defaults", $ {
 	});
 
 	it("reset to no follow channel, so incoming MIDI follows only a channel the user sets", _ {
+		const deluge::test::midi_settings::Held held;
 		LearnedMIDI& a = midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)];
-		const LearnedMIDI saved = a;
 		a.clear();
-		midiFollow.resetToDefaults();
-		const bool learned = a.containsSomething();
-		a = saved;
-		expect(learned).to_be_false();
+		a.channelOrZone = 0; // a channel the user set
+		deluge::midi::settings::reset_follow();
+		expect(a.containsSomething()).to_be_false();
 	});
 });
 // clang-format on

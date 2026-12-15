@@ -31,6 +31,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/usb.h"
 #include "midi/message.h"
@@ -948,7 +949,7 @@ void leg_computer_gone_sysex() {
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
 void leg_reset_keeps_connection() {
 	fresh();
-	MIDIDeviceManager::factoryReset(false);
+	deluge::midi::settings::reset_devices();
 	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
 	drain(5);
 	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});

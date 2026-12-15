@@ -8,12 +8,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/upstream_5425").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/upstream_5425")
+        .join(name)
 }
 
 /// A fresh scratch directory for test `name`.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("deluge-upgrade-layered-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "deluge-upgrade-layered-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -62,7 +67,11 @@ fn converts_a_song_saved_with_param_layers_through_the_harness() {
     let dir = scratch("song");
     let song = copy_in(&dir, "SYNTH_LAYERED.XML");
     let run = upgrade(&dir, &[&song], Some(&harness(&dir, 0)));
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     // The reader was given the song as saved: its layered strings and its own stamp, no pass run over it
     let handed = std::fs::read_to_string(dir.join("out/SYNTH_LAYERED.json")).unwrap();
     assert!(handed.contains("presetPatchedParams"));
@@ -78,7 +87,11 @@ fn gives_the_reader_a_layered_kit_with_its_rows_by_drum_id() {
     let kit = copy_in(&dir, "KIT_LAYERED.XML");
     assert!(std::fs::read_to_string(&kit).unwrap().contains("drumIndex"));
     let run = upgrade(&dir, &[&kit], Some(&harness(&dir, 0)));
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let handed = std::fs::read_to_string(dir.join("out/KIT_LAYERED.json")).unwrap();
     assert!(!handed.contains("drumIndex"));
     assert!(handed.contains("drumId"));
@@ -125,7 +138,11 @@ fn upgrades_a_layered_midi_preset_with_its_cc_values() {
     let dir = scratch("midi");
     let preset = copy_in(&dir, "MIDI/MIDI_LAYERED.XML");
     let run = upgrade(&dir, &[&preset], None);
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let json = std::fs::read_to_string(dir.join("out/MIDI_LAYERED.json")).unwrap();
     assert!(json.contains("\"presetMidiValues\""));
     assert!(json.contains("\"p1\": 536870912"));
@@ -133,7 +150,11 @@ fn upgrades_a_layered_midi_preset_with_its_cc_values() {
 
 #[test]
 fn writes_a_document_back_as_xml_that_parses_to_the_same_tree() {
-    for name in ["SYNTH_LAYERED.XML", "KIT_LAYERED.XML", "MIDI/MIDI_LAYERED.XML"] {
+    for name in [
+        "SYNTH_LAYERED.XML",
+        "KIT_LAYERED.XML",
+        "MIDI/MIDI_LAYERED.XML",
+    ] {
         let doc = Node::parse_xml(&std::fs::read_to_string(fixture(name)).unwrap()).unwrap();
         assert_eq!(Node::parse_xml(&doc.to_xml()).unwrap(), doc, "{name}");
     }

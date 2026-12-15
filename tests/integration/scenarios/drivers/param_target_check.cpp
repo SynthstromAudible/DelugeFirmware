@@ -47,7 +47,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/song.h"
 #include "scenarios/drivers/driver.h"
-#include "scenarios/drivers/midi_follow_xml_reference.h"
 #include "scenarios/drivers/param_target_tables_reference.h"
 #include "storage/storage_manager.h"
 #include "support/main_numbering.h"
@@ -441,17 +440,8 @@ int ccNumber(std::optional<uint8_t> cc) {
 	return cc ? static_cast<int>(*cc) : -1;
 }
 
-/// The MIDIFollow.XML @p follow writes.
-std::string followFile(MidiFollow& follow) {
-	XMLSerializer writer;
-	writer.setMemoryBased();
-	writer.write(StorageManager::kXmlDocumentHead);
-	follow.serialiseDefaults(writer);
-	return {writer.getBufferPtr(), static_cast<size_t>(writer.bytesWritten())};
-}
-
-/// MIDI follow's maps against their recorded cells; the CC that follows each param against the recorded inverse maps;
-/// and its file, as the defaults write it and as a read of it writes it back.
+/// MIDI follow's maps against their recorded cells; the CC that follows each param against the recorded inverse maps.
+/// (The factory map's file is pinned by `tests/golden/midi/converter_reference.json`.)
 void checkMidiFollow(Checker& check) {
 	MidiFollow follow;
 	std::vector<param_target_tables_reference::Cell> sound = recorded(Table::FOLLOW_CC_TO_SOUND);
@@ -519,25 +509,6 @@ void checkMidiFollow(Checker& check) {
 	if (follow.ccOf(OwnerPlugin::INSTRUMENT, deluge::modulation::params::kSoundParamShortcuts[6][2].value())
 	    || follow.ccOf(OwnerPlugin::INSTRUMENT, *deluge::modulation::params::expressionShortcut(14, 7))) {
 		check.fail("follow CC of a cable or an expression", 0, 0, 0);
-	}
-
-	const std::string written = followFile(follow);
-	if (written != midi_follow_xml_reference::kDefaults) {
-		check.fail("follow file", static_cast<int>(written.size()),
-		           static_cast<int>(midi_follow_xml_reference::kDefaults.size()), 0);
-		std::fprintf(check.io.err, "%s\n", written.c_str());
-	}
-	MidiFollow reread;
-	reread.ccToSoundTarget.fill(std::nullopt);
-	reread.ccToGlobalTarget.fill(std::nullopt);
-	reread.soundParamToCC.fill(MIDI_CC_NONE);
-	reread.globalParamToCC.fill(MIDI_CC_NONE);
-	std::string bytes = written;
-	MidiFollow::parseDefaultsBytes(&reread, bytes.data(), static_cast<uint32_t>(bytes.size()));
-	const std::string rewritten = followFile(reread);
-	if (rewritten != written) {
-		check.fail("follow file read back", static_cast<int>(rewritten.size()), static_cast<int>(written.size()), 0);
-		std::fprintf(check.io.err, "%s\n", rewritten.c_str());
 	}
 }
 

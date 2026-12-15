@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<midiDevices firmwareVersion="4.1.0" earliestCompatibleFirmware="4.0.0">
+	<dinPorts port="din" sendClock="1" receiveClock="0" is_relative="0" midi_thru="1"/>
+	<upstreamUSBDevice port="upstreamUSB" sendClock="1" receiveClock="1" is_relative="0" midi_thru="0">
+		<input><mpeLowerZone numMemberChannels="15"/></input>
+		<output><mpeLowerZone numMemberChannels="15"/></output>
+	</upstreamUSBDevice>
+	<upstreamUSBDevice2 port="upstreamUSB2" defaultVolumeVelocitySensitivity="64" sendClock="0" receiveClock="1" is_relative="1" midi_thru="0"/>
+	<hostedUSBDevice name="SQ-1" vendorId="0x1C75" productId="0x0288" hostPort="1" sendClock="0" receiveClock="1" is_relative="0" midi_thru="0"/>
+	<hostedUSBDevice name="SQ-1" vendorId="0x1C75" productId="0x0288" hostPort="2" sendClock="1" receiveClock="0" is_relative="0" midi_thru="0">
+		<input><mpeUpperZone numMemberChannels="7"/></input>
+	</hostedUSBDevice>
+</midiDevices>

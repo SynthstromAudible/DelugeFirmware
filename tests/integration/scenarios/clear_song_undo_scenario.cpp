@@ -28,6 +28,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
@@ -260,15 +261,14 @@ constexpr int32_t kUndoMidiNote = 100;
 /// command wait, and nothing here runs the routine that actions it: the "playback slow routine" job has to be asked
 /// for.
 void sendMidiUndo() {
-	LearnedMIDI& learned = midiEngine.globalMIDICommands[static_cast<int32_t>(GlobalMIDICommand::UNDO)];
-	learned.clear();
-	learned.channelOrZone = kUndoMidiChannel;
-	learned.noteOrCC = kUndoMidiNote;
+	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::UNDO, nullptr, kUndoMidiChannel,
+	                                           kUndoMidiNote);
 	g_unAcceptedCommands++;
 	bool doingMidiThru = false;
 	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
 	                             kUndoMidiNote, 64, &doingMidiThru);
-	learned.clear();
+	midiEngine.globalMIDICommands[static_cast<int32_t>(GlobalMIDICommand::UNDO)].clear();
+	deluge::midi::settings::slot_changed(deluge::project::GlobalCommand::UNDO);
 }
 
 /// CS-TIER: the clear ran where the caller stands, and read no card of its own.
