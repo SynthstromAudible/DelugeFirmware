@@ -2,6 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
@@ -410,7 +411,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	}
 	else {
 		currentSong->instrumentSwapped(newInstrument);
-		view.setActiveModControllableTimelineCounter(newInstrument->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(newInstrument->getActiveClip());
 	}
 
 	instrumentToReplace_ = newInstrument;
@@ -492,7 +493,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	deluge::model::settleLoadedDelays(*currentSong);
 	// The view may still have the old drum cached as its knobs' owner, and gold knobs turned while the browser is open
 	// go straight to it.
-	view.setActiveModControllableTimelineCounter(clip_);
+	deluge::gui::shell_host::focus_knobs_on(clip_);
 	return Error::NONE;
 }
 

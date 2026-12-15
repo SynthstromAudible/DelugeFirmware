@@ -8,6 +8,7 @@
 ///        asks for is the clip root's (`redraw_clip_grid`).
 
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
@@ -494,7 +495,7 @@ public:
 			return;
 		}
 		ic->affectEntire = on;
-		view.setActiveModControllableTimelineCounter(ic);
+		deluge::gui::shell_host::focus_knobs_on(ic);
 	}
 
 	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {

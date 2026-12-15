@@ -4,6 +4,7 @@
 ///        row changes them (its type buttons, LOAD, SELECT turned and pressed, the vertical encoder, SAVE and the empty
 ///        row's pad). The views call these, so each has one copy.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/notify/dirty_set.h"
@@ -84,7 +85,7 @@ void track_replaced(::Output* now) {
 	}
 	raise_tracks_changed();
 	if (arrangerOnScreen()) {
-		view.setActiveModControllableTimelineCounter(now->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(now->getActiveClip());
 	}
 }
 
@@ -450,7 +451,7 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	raise_tracks_changed();
 	type_leds_off();
 	view.displayOutputName(new_output);
-	view.setActiveModControllableTimelineCounter(new_clip);
+	deluge::gui::shell_host::focus_knobs_on(new_clip);
 	return {};
 }
 

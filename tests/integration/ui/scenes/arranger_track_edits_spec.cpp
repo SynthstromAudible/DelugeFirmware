@@ -7,6 +7,7 @@
 
 #include "board_config.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -292,10 +293,10 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 	   "preset keys do", _ {
 		FourTracks song;
 		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
-		const auto owner = [] { return static_cast<int>(view.knobFocus().owner.index()); };
+		const auto owner = [] { return static_cast<int>(deluge::gui::shell_host::knob_focus().owner.index()); };
 		constexpr int kNothing = 0; // std::monostate
 		const auto on_the_kit = [&song, &owner] {
-			view.setActiveModControllableTimelineCounter(song.at(2)->getActiveClip());
+			deluge::gui::shell_host::focus_knobs_on(song.at(2)->getActiveClip());
 			return owner();
 		};
 		// The MIDI track with no clip steps its channel: the knobs leave the kit for nothing.
@@ -305,7 +306,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		// The synth with a clip becomes MIDI: the knobs go to that clip, now the MIDI track's.
 		expect(on_the_kit()).not_().to_equal(kNothing);
 		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
-		const auto* const midi = std::get_if<deluge::ui::controls::MidiFocus>(&view.knobFocus().owner);
+		const auto* const midi = std::get_if<deluge::ui::controls::MidiFocus>(&deluge::gui::shell_host::knob_focus().owner);
 		expect(midi).not_().to_be_null("the knobs on the MIDI track");
 		if (midi != nullptr) {
 			expect(midi->clip.has_value()).to_be_true("on its clip");
@@ -316,7 +317,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		tracks.step_track_preset(song.track(0), 1);
 		expect(owner()).to_equal(kit_focus);
 		setRootUILowLevel(&arrangerView);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 	});
 
 	it("refuses a type change to audio before it looks at the kit's notes", _ {

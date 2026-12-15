@@ -19,6 +19,7 @@
 // deluge::playback's request queue (playback/render_requests.h).
 
 #include "gui/views/view.h"
+#include "project/edit_keep_alive.h"
 
 #include <algorithm>
 #include <atomic>
@@ -43,8 +44,7 @@ int32_t View::renderStackWrites() {
 View::RenderBlockStackWatch::RenderBlockStackWatch()
     : watching_{g_watchRenderStackWrites.load(std::memory_order_acquire)} {
 	if (watching_) {
-		songBefore_ = view.knobSong_;
-		ownerBefore_ = view.knobOwner_.load();
+		ownerBefore_ = deluge::project::edit_keep_alive().owner();
 	}
 }
 
@@ -52,7 +52,7 @@ View::RenderBlockStackWatch::~RenderBlockStackWatch() {
 	if (!watching_) {
 		return;
 	}
-	if (songBefore_ != view.knobSong_ || ownerBefore_ != view.knobOwner_.load()) {
+	if (ownerBefore_ != deluge::project::edit_keep_alive().owner()) {
 		g_renderStackWrites.fetch_add(1, std::memory_order_relaxed);
 	}
 }

@@ -21,6 +21,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -116,7 +117,7 @@ using Root = MenuContext::Root;
 ///        on the current song.
 /// @param controllable The owner to look for.
 bool knobs_move(const deluge::model::LaneOwner& controllable) {
-	const std::optional<deluge::bridge::LaneTarget> owner = view.knobOwnerLane();
+	const std::optional<deluge::bridge::LaneTarget> owner = deluge::gui::shell_host::knob_owner_lane();
 	return owner && owner->owner == controllable;
 }
 
@@ -864,7 +865,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		ActiveClipSeed active_clip(*kit, fx.clip);
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
-		view.setActiveModControllableTimelineCounter(fx.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
 		expect(knobs_move(deluge::model::owner_of(*row0))).to_be_true();
 
 		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();

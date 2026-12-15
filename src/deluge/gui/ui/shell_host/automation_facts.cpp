@@ -8,6 +8,7 @@
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 
@@ -341,7 +342,7 @@ public:
 
 	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
 		// The value the lane plays now while the song plays, else its value at the knobs' region.
-		return knob_at(address, static_cast<int32_t>(view.modPos()));
+		return knob_at(address, static_cast<int32_t>(deluge::gui::shell_host::mod_pos()));
 	}
 
 	[[nodiscard]] std::optional<int32_t> control_knob(const ParamAddress& address) const override {
@@ -770,7 +771,8 @@ public:
 		if (currentSong == nullptr || knobs_elsewhere(lane_address(address))) {
 			return;
 		}
-		if (const std::optional<ParamAddress> owner = ::deluge::ui::controls::knob_owner(view.knobFocus())) {
+		if (const std::optional<ParamAddress> owner =
+		        ::deluge::ui::controls::knob_owner(deluge::gui::shell_host::knob_focus())) {
 			(void)bridge::grabRegionAt(*currentSong, *owner, static_cast<uint32_t>(pos));
 		}
 		else if (knobs_on_cv_clip(clip_of(address.owner, address.clip_id))) {
@@ -837,7 +839,7 @@ public:
 		return {.type_text = getOutputTypeName(output->type, channel), .name = output_display_name(*output)};
 	}
 
-	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
+	[[nodiscard]] bool vu_meter_on() const override { return deluge::gui::shell_host::knob_focus().vu_meter; }
 
 	void row_audition_changed(bool held) override { arrangerRowAuditionModeFollows(held); }
 

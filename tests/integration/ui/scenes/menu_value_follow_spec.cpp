@@ -7,6 +7,7 @@
 /// `HostEditSink::write_param` applies), then runs the timer's callback itself: the harness fires no UI timer.
 
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -138,7 +139,7 @@ describe menu_value_follow("View::displayAutomation under the menu scene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_sound_menu_at(fx, nodes::lpf_freq)).to_be_true();
-		view.setActiveModControllableTimelineCounter(fx.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		expect(knob_write(fx, 0)).to_be_true();
 		view.handleParamAutomationNotice(); // the UI routine takes the write's notice (main #5362)

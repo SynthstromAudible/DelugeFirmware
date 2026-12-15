@@ -27,6 +27,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/players/player_block.h"
+#include "project/edit_keep_alive.h"
 #include "util/notify.h"
 
 #include "chrono"
@@ -2490,7 +2491,9 @@ void retire(Clip* clip) {
 			currentSong->setSyncScalingClipRaw(nullptr);
 		}
 	}
-	view.releaseKnobsIfOn(*clip);
+	if (deluge::project::edit_keep_alive().forget_clip(clip->id())) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	}
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
@@ -2513,7 +2516,8 @@ void retire(Song* song) {
 	// it to be dropped). Apply what the render asked for, then let go of them, so no handler resolves the knobs into
 	// the old song and no request is left naming it once it is freed.
 	deluge::playback::applyRenderRequests();
-	view.releaseKnobsIfOnSong(*song);
+	deluge::project::edit_keep_alive().forget_all();
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	withdraw_topology_naming(song);
 #ifdef DELUGE_HOST
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {

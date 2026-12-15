@@ -37,6 +37,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
@@ -357,7 +358,7 @@ InstrumentClip* makeSynthClip() {
 /// Make @p clip the one the UI is on: the song's current clip, and the owner of the view's knobs.
 void selectClip(Clip* clip) {
 	currentSong->setCurrentClip(clip);
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 /// Hold a note on @p clip's synth, the audition path's shape: no note row. Voices are reported, not required.
@@ -810,7 +811,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	}
 
 	g_step = "setActiveModControllableTimelineCounter";
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	                      nullptr);
 	g_step = "getNewAction";
@@ -933,7 +934,7 @@ void printDrumDangling() {
 
 /// Do the knobs still name @p clip, the victim: their focus by its id?
 bool viewNames(Clip const* clip) {
-	return clip == g_victim && view.knobsClipId() == g_victimId;
+	return clip == g_victim && deluge::gui::shell_host::knobs_clip_id() == g_victimId;
 }
 
 /// Which of the render's references still hold the deleted clip's address, just after its deletion. Compared by
@@ -988,8 +989,8 @@ void cleanUpLeg() {
 	if (currentSong->getCurrentClip() == victim) {
 		currentSong->setCurrentClip(g_home);
 	}
-	if (view.knobsOnClip(*currentSong, *victim)) {
-		view.setActiveModControllableTimelineCounter(g_home);
+	if (deluge::gui::shell_host::knobs_clip_id() == victim->id()) {
+		deluge::gui::shell_host::focus_knobs_on(g_home);
 	}
 	if (currentSong->live.sync_scaling_clip == victim) {
 		// Not setInputTickScaleClip(): that reads the old clip's length.

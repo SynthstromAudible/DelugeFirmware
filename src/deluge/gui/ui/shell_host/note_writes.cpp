@@ -4,6 +4,7 @@
 ///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
 ///        presses to where their notes went.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/fixed_vector.h"
@@ -164,13 +165,13 @@ void knobs_on_held_note() {
 		    target ? target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(single->pos)))
 		           : nullptr;
 		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
-			view.setModRegion(note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note),
-			                  target->address);
+			deluge::gui::shell_host::set_mod_region(
+			    note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note), target->address);
 			region_set = true;
 		}
 	}
 	if (!region_set) {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 	}
 	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)) {
 		deluge::playback::MoveSection section{"HostNoteWrites::nudge_held"};

@@ -17,11 +17,13 @@
 
 #include "gui/views/view.h"
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/edits/param_address_for.h"
 #include "model/fx/song_stutter.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "project/edit_keep_alive.h"
 
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
@@ -43,7 +45,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
@@ -220,7 +221,7 @@ void View::adoptModEncoderValuePopup(params::Kind kind, int32_t paramID, int32_t
 
 void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32_t newKnobPos, PatchSource source1,
                                        PatchSource source2) {
-	const std::optional<deluge::bridge::LaneTarget> knobs = knobOwnerLane();
+	const std::optional<deluge::bridge::LaneTarget> knobs = deluge::gui::shell_host::knob_owner_lane();
 	const std::optional<deluge::model::EffectsOwner> knobEffects =
 	    knobs ? deluge::model::effects_owner_of(knobs->owner) : std::nullopt;
 	const deluge::model::EffectsOwner* knobOwner = knobEffects ? &*knobEffects : nullptr;
@@ -239,7 +240,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 		// In session / arranger view the mod encoders can target a different clip from the last one opened, and
 		// that last-opened clip can have been deleted: a MIDI param is named from the knobs' own clip.
 		Output* output = nullptr;
-		if (knobsOnClipContext() && knobs && knobs->timeline != nullptr) {
+		if (deluge::gui::shell_host::knobs_on_clip_context() && knobs && knobs->timeline != nullptr) {
 			output = static_cast<Clip*>(knobs->timeline)->output;
 		}
 
@@ -452,7 +453,7 @@ void View::setKnobIndicatorLevels() {
 		return;
 	}
 
-	refreshKnobOwner();
+	deluge::gui::shell_host::refresh_knob_owner();
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
@@ -472,19 +473,6 @@ int32_t View::convertPatchCableKnobPosToIndicatorLevel(int32_t knobPos) {
 	return newKnobPos;
 }
 
-static const uint32_t modButtonUIModes[] = {UI_MODE_AUDITIONING,
-                                            UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-                                            UI_MODE_NOTES_PRESSED,
-                                            UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-                                            UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                            UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED,
-                                            UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED,
-                                            0};
-
-bool View::modButtonUIModeInRange() const {
-	return isUIModeWithinRange(modButtonUIModes);
-}
-
 void View::setModLedStates() {
 
 	RootUI* rootUI = getRootUI();
@@ -496,7 +484,7 @@ void View::setModLedStates() {
 	}
 
 	// here we will set a boolean flag to let the function know whether we are dealing with the Song context
-	bool itsTheSong = !knobsOnClipContext();
+	bool itsTheSong = !deluge::gui::shell_host::knobs_on_clip_context();
 
 	// here we will set a boolean flag to let the function know if affect entire is enabled
 	// so that it can correctly illuminate the affect entire LED indicator
@@ -601,13 +589,13 @@ void View::setModLedStates() {
 	}
 
 	// Sort out actual "mod" LEDs
-	int32_t modKnobMode = knobMode();
+	int32_t modKnobMode = deluge::gui::shell_host::knob_mode();
 
 	for (int32_t i = 0; i < kNumModButtons; i++) {
 		bool on = (i == modKnobMode);
 		// if you're in a song view and volume mod button is selected and VU meter is enabled
 		// blink volume mod led
-		if (itsTheSong && on && modKnobMode == 0 && knobFocus_.vu_meter) {
+		if (itsTheSong && on && modKnobMode == 0 && deluge::gui::shell_host::knob_focus().vu_meter) {
 			indicator_leds::blinkLed(indicator_leds::modLed[i]);
 		}
 		// if you're in the Automation View Automation Editor, turn off Mod LED's
@@ -623,7 +611,7 @@ void View::setModLedStates() {
 
 void View::notifyParamAutomationOccurred(const deluge::project::OwnerKey& owner, bool updateModLevels) {
 	const uint8_t modLevels = updateModLevels ? kParamNoticeModLevels : 0;
-	if (knobOwner_.load() == owner) {
+	if (deluge::project::edit_keep_alive().owner() == owner) {
 		paramAutomationNotice_.fetch_or(kParamNoticeKnobs | modLevels, std::memory_order_relaxed);
 	}
 	else if (deluge::gui::ui::soundMenuOwner() == owner) {
@@ -669,7 +657,7 @@ void View::sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam, 
 void View::sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation) {
 	if (midiFollow.isFeedbackEnabled()) {
 		// check if we're dealing with a clip context param (don't send feedback for song params)
-		if (knobsOnClipContext()) {
+		if (deluge::gui::shell_host::knobs_on_clip_context()) {
 			if (collection != nullptr) {
 				// in a global effectable's context only its own params are followed, elsewhere a sound's
 				params::Kind kind = collection->getParamKind();
@@ -759,6 +747,12 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	return false;
 }
 
+bool View::vuMeterShows() const {
+	return deluge::gui::shell_host::knob_focus().vu_meter
+	       && (deluge::gui::shell_host::knob_mode() == 0
+	           || (deluge::gui::shell_host::knobs_on_clip_context() && vu_cache().rendered));
+}
+
 bool View::updateVUMeterShown() {
 	vu_cache().rendered = vuMeterShows();
 	if (vu_cache().rendered) {
@@ -830,215 +824,6 @@ void View::renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][
 		else {
 			thisImage[yDisplay][xDisplay] = colours::red;
 		}
-	}
-}
-
-void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCounter, bool shouldSendMidiFeedback) {
-	// The target's owner, read once for the focus: a take the arrangement records is named by its session clip.
-	const ActiveModOwner active = timelineCounter != nullptr ? timelineCounter->getActiveModOwner() : ActiveModOwner{};
-	setKnobFocusFrom(active.timeline, active.owner);
-	clearModEncoderCenterHolds();
-
-	setModLedStates();
-	setKnobIndicatorLevels();
-
-	// refresh sidebar if VU meter previously rendered is still showing and we're in session / arranger / performance
-	// view / arranger automation view this could happen when you're turning affect entire off or selecting a clip
-	if (vu_cache().rendered && !rootUIIsClipMinderScreen()) {
-		uiNeedsRendering(getRootUI(), 0);
-	}
-
-	// midi follow and midi feedback enabled
-	// re-send midi cc's because learned parameter values may have changed
-	if (shouldSendMidiFeedback) {
-		sendMidiFollowFeedback();
-	}
-}
-
-void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner) {
-
-	setKnobFocusFrom(nullptr, owner);
-	clearModEncoderCenterHolds();
-
-	setModLedStates();
-	setKnobIndicatorLevels();
-
-	// refresh sidebar if VU meter previously rendered is still showing and we're in session / arranger / performance
-	// view / arranger automation view this could happen when you're turning affect entire off or selecting a clip
-	if (vu_cache().rendered && !rootUIIsClipMinderScreen()) {
-		uiNeedsRendering(getRootUI(), 0);
-	}
-
-	// midi follow and midi feedback enabled
-	// re-send midi cc's because learned parameter values may have changed
-	sendMidiFollowFeedback();
-}
-
-void View::clearModEncoderCenterHolds() {
-	// The knobs point somewhere else: neither is held at the centre the last param showed
-	// (`origin/main:src/deluge/gui/views/view.cpp`).
-	deluge::hid::encoders::mod0.clearCenterHold();
-	deluge::hid::encoders::mod1.clearCenterHold();
-}
-
-void View::releaseActiveModControllable() {
-	knobFocus_.owner = std::monostate{};
-	knobSong_ = nullptr;
-	knobsOnClipContext_ = false;
-	knobOwner_.store(std::nullopt);
-}
-
-void View::setKnobFocusFrom(TimelineCounter* timeline, deluge::model::LaneOwner owner) {
-	knobFocus_.owner = currentSong != nullptr ? deluge::gui::knobFocusFrom(*currentSong, timeline, owner).owner
-	                                          : deluge::ui::controls::KnobFocus{}.owner;
-	knobSong_ = currentSong;
-	if (compSong_ != currentSong) {
-		knobFocus_.comp = {};
-		compSong_ = currentSong;
-	}
-	knobsOnClipContext_ =
-	    !deluge::model::is_none(owner) && timeline != nullptr && timeline != static_cast<TimelineCounter*>(currentSong);
-	refreshKnobOwner();
-}
-
-const deluge::ui::controls::CompView& View::knobComp() const {
-	static constexpr deluge::ui::controls::CompView kNone{};
-	return std::holds_alternative<deluge::ui::controls::SongFocus>(knobFocus_.owner) ? knobFocus_.comp : kNone;
-}
-
-void View::knobFocusChanged() {
-	knobSong_ = currentSong;
-	compSong_ = currentSong;
-	knobsOnClipContext_ = knobsClipId().has_value();
-	refreshKnobOwner();
-}
-
-bool View::knobsOnCurrentSong() const {
-	return currentSong != nullptr && knobSong_ == currentSong;
-}
-
-std::optional<deluge::bridge::LaneTarget> View::knobOwnerLane() const {
-	return knobsOnCurrentSong() ? deluge::bridge::knobLaneAt(*currentSong, knobFocus_) : std::nullopt;
-}
-
-TimelineCounter* View::knobTimelineCounter() const {
-	const std::optional<deluge::bridge::LaneTarget> lane = knobOwnerLane();
-	return lane ? lane->timeline : nullptr;
-}
-
-void View::refreshKnobOwner() {
-	const std::optional<deluge::bridge::LaneTarget> lane = knobOwnerLane();
-	const std::optional<deluge::project::ParamAddress> owner =
-	    lane ? deluge::edits::ownerAddressFor(*lane) : std::nullopt;
-	knobOwner_.store(owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt);
-}
-
-std::optional<uint32_t> View::knobsClipId() const {
-	return std::visit(
-	    [](const auto& owner) -> std::optional<uint32_t> {
-		    if constexpr (requires { owner.clip; }) {
-			    return owner.clip ? std::optional{owner.clip->clip_id} : std::nullopt;
-		    }
-		    return std::nullopt;
-	    },
-	    knobFocus_.owner);
-}
-
-bool View::knobsOnClip(const Song& song, const Clip& clip) const {
-	return knobSong_ == &song && knobsClipId() == clip.id();
-}
-
-bool View::knobsOnDrum(const Song& song, const Drum& drum) const {
-	const auto* sound = std::get_if<deluge::ui::controls::SoundFocus>(&knobFocus_.owner);
-	return knobSong_ == &song && sound != nullptr && sound->slot.kind == deluge::project::SlotAddress::Kind::DRUM
-	       && drum.id() == sound->slot.id;
-}
-
-bool View::stepEditRegionHolds(const TimelineCounter& counter) const {
-	// A region is a clip's step edit: the song's own params never take one.
-	if (knobFocus_.region.length == 0 || currentSong == nullptr || &counter == currentSong) {
-		return false;
-	}
-	const auto& clip = static_cast<const Clip&>(counter);
-	if (knobsOnClip(*currentSong, clip)) {
-		return true;
-	}
-	// A take the arrangement records holds the session clip's region: matched by identity, never dereferenced.
-	if (clip.beingRecordedFromClip != nullptr && knobSong_ == currentSong) {
-		if (const std::optional<uint32_t> session = knobsClipId()) {
-			return clip.beingRecordedFromClip == currentSong->clipForId(*session);
-		}
-	}
-	return false;
-}
-
-bool View::stepEditRegionHolds(const TimelineCounter& counter, const NoteRow& row) const {
-	const std::optional<deluge::project::NoteRowAddress>& held = knobFocus_.region.row;
-	if (!held || !stepEditRegionHolds(counter)) {
-		return false;
-	}
-	const auto& clip = static_cast<const InstrumentClip&>(counter);
-	if (deluge::bridge::address_of(clip, row) == held) {
-		return true;
-	}
-	// A take's rows are copies with ids of their own: the held row's place in the session clip names its copy.
-	if (clip.beingRecordedFromClip == nullptr) {
-		return false;
-	}
-	int32_t held_place = -1;
-	if (deluge::bridge::row_at(*currentSong, *held, &held_place) == nullptr) {
-		return false;
-	}
-	const NoteRow* copy = held_place < std::ssize(clip.noteRows) ? &clip.noteRows[held_place] : nullptr;
-	return copy == &row;
-}
-
-void View::releaseKnobsIfOn(const Clip& clip) {
-	if (currentSong != nullptr && knobsOnClip(*currentSong, clip)) {
-		releaseActiveModControllable();
-	}
-}
-
-int32_t View::knobMode() const {
-	if (deluge::ui::controls::has_no_knobs(knobFocus_) || currentSong == nullptr || knobSong_ != currentSong) {
-		return -1;
-	}
-	return deluge::ui::controls::knob_mode(currentSong->project, knobFocus_, kDelugeControls);
-}
-
-void View::endKnobsStutter() {
-	if (currentSong == nullptr || knobSong_ != currentSong) {
-		return;
-	}
-	if (const std::optional<deluge::project::ParamAddress> owner = deluge::ui::controls::knob_owner(knobFocus_)) {
-		(void)deluge::bridge::stutterAt(*currentSong, *owner, false);
-	}
-}
-
-void View::releaseKnobsIfOnSong(const Song& song) {
-	if (knobSong_ == &song) {
-		releaseActiveModControllable();
-	}
-}
-
-void View::setModRegion(uint32_t pos, uint32_t length, std::optional<deluge::project::NoteRowAddress> row) {
-
-	knobFocus_.region = {.pos = pos, .length = length, .row = row};
-	clearModEncoderCenterHolds();
-
-	// If holding down a note and not playing, permanently grab values from pos
-	if (length && !playbackHandler.isEitherClockActive() && currentSong != nullptr && knobSong_ == currentSong) {
-		if (const std::optional<deluge::project::ParamAddress> owner = deluge::ui::controls::knob_owner(knobFocus_)) {
-			(void)deluge::bridge::grabRegionAt(*currentSong, *owner, pos);
-		}
-	}
-	setKnobIndicatorLevels();
-
-	// midi follow and midi feedback enabled
-	// re-send midi cc's because learned parameter values may have changed
-	// don't send if midi follow feedback automation is disabled
-	if (midiEngine.midiFollowFeedbackAutomation != MIDIFollowFeedbackAutomationMode::DISABLED) {
-		sendMidiFollowFeedback(nullptr, kNoSelection, true);
 	}
 }
 
@@ -1262,7 +1047,7 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 
 	displayOutputName(newOutput, doBlink);
 
-	setActiveModControllableTimelineCounter(clip); // Necessary? Does ParamManager get moved over too?
+	deluge::gui::shell_host::focus_knobs_on(clip); // Necessary? Does ParamManager get moved over too?
 }
 
 void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
@@ -1693,7 +1478,7 @@ bool View::completeChangeOutputType(OutputType newOutputType, InstrumentClip* cl
 	}
 
 	// Do a redraw. Obviously the Clip is the same
-	setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 	displayOutputName(newInstrument, doBlink, clip);
 
 	return true;
@@ -1782,7 +1567,7 @@ void View::instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrume
 
 	((Clip*)modelStack->getTimelineCounter())->outputChanged(modelStack, newInstrument);
 	// Do a redraw. Obviously the Clip is the same
-	setActiveModControllableTimelineCounter(modelStack->getTimelineCounter());
+	deluge::gui::shell_host::focus_knobs_on(modelStack->getTimelineCounter());
 
 	if (newInstrument != nullptr) {
 		keyboardInstrumentChanged(newInstrument);

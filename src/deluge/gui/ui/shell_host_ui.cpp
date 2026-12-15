@@ -18,6 +18,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
@@ -1284,7 +1285,7 @@ void ShellHostUI::closeGuest() {
 	// for both, which puts shadow and hardware back in step at zero, and it must run
 	// **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
 	// (`closeUI` in `gui/ui/ui.cpp`), and that is what re-fills the rings -- every root view's
-	// `focusRegained` reaches `view.setActiveModControllableTimelineCounter(...)`
+	// `focusRegained` reaches `deluge::gui::shell_host::focus_knobs_on(...)`
 	// (the session's and the arranger's root views, `InstrumentClipMinder::focusRegained`), whose tail is
 	// `setKnobIndicatorLevels()`
 	// (`View::setActiveModControllableTimelineCounter`). Clearing after the close would blank rings nothing then

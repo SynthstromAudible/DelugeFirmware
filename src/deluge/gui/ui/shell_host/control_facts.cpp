@@ -1,3 +1,4 @@
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "processing/players/playing_value.h"
 
@@ -102,10 +103,11 @@ public:
 	[[nodiscard]] std::optional<std::pair<int32_t, int32_t>>
 	step_region(std::optional<uint32_t> clip_id) const override {
 		const ::Clip* clip = clip_id && currentSong != nullptr ? currentSong->clipForId(*clip_id) : nullptr;
-		if (clip == nullptr || !view.stepEditRegionHolds(*clip)) {
+		if (clip == nullptr || !deluge::gui::shell_host::step_edit_region_holds(*clip)) {
 			return std::nullopt;
 		}
-		return std::pair{static_cast<int32_t>(view.modPos()), static_cast<int32_t>(view.modLength())};
+		return std::pair{static_cast<int32_t>(deluge::gui::shell_host::mod_pos()),
+		                 static_cast<int32_t>(deluge::gui::shell_host::mod_length())};
 	}
 
 private:

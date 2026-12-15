@@ -24,6 +24,7 @@
 /// the record, not that the pitch adjust survives: that is pinned here, on the clip view's new row.
 
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/view.h"
@@ -368,7 +369,7 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	// Lit first, so zero is what the knobs' owner leaves them at.
 	indicator_leds::setKnobIndicatorLevel(0, 100, false);
 	indicator_leds::setKnobIndicatorLevel(1, 100, false);
-	view.setActiveModControllableTimelineCounter(f.clip, false);
+	deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 	(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 3);
 	const int32_t mode = record_mode(*f.song, *f.instrument);
 	expect(mode).to_equal(3);
@@ -401,7 +402,7 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	expect(ring(1)).to_equal(std::array<uint8_t, 4>{}, "the upper knob's ring");
 
 	nullifyUIs();
-	view.releaseActiveModControllable();
+	deluge::gui::shell_host::release_knobs();
 	deluge::ui::scenes::spec::make_current(nullptr);
 }
 
@@ -664,7 +665,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
 			deluge::ui::test::root_input::open();
-			view.setActiveModControllableTimelineCounter(f.clip, false);
+			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const uint8_t note = drum->note();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
@@ -676,7 +677,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			expect(static_cast<int32_t>(drum->note())).to_equal((note + 1) % 128);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
 			nullifyUIs();
-			view.releaseActiveModControllable();
+			deluge::gui::shell_host::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 
@@ -689,7 +690,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
 			deluge::ui::test::root_input::open();
-			view.setActiveModControllableTimelineCounter(f.clip, false);
+			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
 			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
@@ -699,7 +700,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % NUM_GATE_CHANNELS);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
 			nullifyUIs();
-			view.releaseActiveModControllable();
+			deluge::gui::shell_host::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 	});

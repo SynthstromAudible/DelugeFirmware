@@ -3,6 +3,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -149,7 +150,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		// on to the preset that replaced it.
 		const std::optional<uint32_t> defaultSynth =
 		    currentSong->blankPresetInstrument != nullptr ? currentSong->blankPresetInstrument->id() : std::nullopt;
-		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&view.knobFocus().owner);
+		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&deluge::gui::shell_host::knob_focus().owner);
 		const bool knobsOnDefault = knobs != nullptr && defaultSynth
 		                            && knobs->slot.kind == deluge::project::SlotAddress::Kind::OUTPUT
 		                            && knobs->slot.id == *defaultSynth;
@@ -157,7 +158,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 			break;
 		}
 		if (knobsOnDefault) {
-			view.setActiveModControllableTimelineCounter(acquired.instrument->getActiveClip());
+			deluge::gui::shell_host::focus_knobs_on(acquired.instrument->getActiveClip());
 		}
 		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
 		// starts on it does.

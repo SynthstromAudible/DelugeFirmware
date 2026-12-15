@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -106,8 +107,10 @@ struct GuestServices {
 	    : learn(shell.stack()),
 	      knobs(deluge::ui::scenes::overlay::param_popup_scene(), shell.stack(), shell.lowering(), kDelugeControls),
 	      controls(shell.stack(), shell.lowering(), learn) {
-		// One focus for the gold knobs: the legacy views set it, and the guest's knobs read and move it.
-		knobs.use_focus(view.knobFocus(), [] { view.knobFocusChanged(); });
+		// The knobs' focus requests and owners resolve against the app's song; until a set of knobs is installed over
+		// them, these are the ones the firmware shows.
+		deluge::gui::shell_host::install_knob_resolvers(knobs);
+		knobs.set_publishing(true);
 	}
 };
 
@@ -137,7 +140,7 @@ void setKnobViewState(GuestServices& services) {
 	knobView.automation_on_arranger = automation_on_arranger_view();
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
-	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
+	knobView.mod_button_ui_mode_in_range = deluge::gui::shell_host::mod_button_ui_mode_in_range();
 	knobView.root_is_timeline_view = rootIsTimelineView();
 	services.knobs.set_view_state(knobView);
 }
@@ -224,7 +227,10 @@ bool armFlashOn() {
 void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
                            deluge::ui::scenes::services::GlobalControls* controls,
                            deluge::ui::scenes::services::MidiLearn* learn) {
+	// The knobs the firmware shows are the ones that speak for the UI to the model.
+	sharedModKnobs().set_publishing(false);
 	g_shared_knobs = knobs;
+	sharedModKnobs().set_publishing(true);
 	g_shared_controls = controls;
 	g_shared_learn = learn;
 }

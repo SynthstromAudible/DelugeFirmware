@@ -75,6 +75,7 @@
 #include "project/colour_key.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
+#include "project/edit_keep_alive.h"
 #include "project/iterance.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
@@ -3524,8 +3525,8 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 			    // ...and it doesn't have a currently still-rendering Drum Sound
 			    && (!noteRow->drum || noteRow->drum->type != DrumType::SOUND
 			        || ((SoundDrum*)noteRow->drum)->skippingRendering)
-			    && (!noteRow->drum || noteRow->drum->type != DrumType::SOUND
-			        || !view.knobsOnDrum(*song, *noteRow->drum))) {
+			    && (!noteRow->drum || noteRow->drum->type != DrumType::SOUND || !noteRow->drum->id()
+			        || !deluge::project::edit_keep_alive().keeps_drum(*noteRow->drum->id()))) {
 
 				// OI!! Don't nest any of those conditions inside other if statements. We need the "else" below to take
 				// effect. Thanks

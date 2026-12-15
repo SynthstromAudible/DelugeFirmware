@@ -2,6 +2,7 @@
 /// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -31,7 +32,7 @@ void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {
 	const bool affect_entire = static_cast<InstrumentClip&>(clip).affectEntire;
 	// With AFFECT ENTIRE on, the knobs control the whole kit, whichever row is selected.
 	if (!affect_entire && changed) {
-		view.setActiveModControllableTimelineCounter(&clip, send_midi_feedback);
+		deluge::gui::shell_host::focus_knobs_on(&clip, send_midi_feedback);
 	}
 	if (automation && !affect_entire && changed) {
 		// The automation overview lists the selected drum's params.

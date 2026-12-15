@@ -7,6 +7,7 @@
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
@@ -453,9 +454,9 @@ public:
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			const int32_t distance =
 			    clip->getDistanceToNextNote(last, bridge::row_stack_of(memory, *currentSong, *clip, row));
-			view.setModRegion(first->pos,
-			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
-			                  bridge::address_of(*clip, row));
+			deluge::gui::shell_host::set_mod_region(
+			    first->pos, std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
+			    bridge::address_of(*clip, row));
 		}
 		// The MPE played while the note is held edits it.
 		if (held.slot.has_value()) {

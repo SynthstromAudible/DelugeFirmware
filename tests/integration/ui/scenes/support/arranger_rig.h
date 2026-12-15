@@ -10,6 +10,7 @@
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -407,7 +408,7 @@ struct Rig {
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -443,7 +444,7 @@ struct Rig {
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0;
 		nullifyUIs();
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 
@@ -583,7 +584,7 @@ public:
 		}
 		currentUIMode = UI_MODE_NONE;
 		deluge::gui::ui::sharedMidiLearn().end();
-		view.knobFocus().vu_meter = false; // a case that shows the VU meter leaves the next none
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);

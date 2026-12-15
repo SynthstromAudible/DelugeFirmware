@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/action/action_logger.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -55,6 +56,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "project/edit_keep_alive.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/note_editor_open.h"
@@ -590,7 +592,8 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			else if (clip->type == ClipType::INSTRUMENT) {
 				// The gold knobs edit the selected row's params unless they act on the whole clip
 				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					view.setActiveModControllableTimelineCounter(clip);
+					deluge::project::edit_keep_alive().request_focus(clip->id());
+					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 				}
 			}
 		}
@@ -686,7 +689,8 @@ currentClipSwitchedOver:
 			if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
 				// The gold knobs edit the selected row's params unless they act on the whole clip
 				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					view.setActiveModControllableTimelineCounter(clip);
+					deluge::project::edit_keep_alive().request_focus(clip->id());
+					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 				}
 			}
 		}

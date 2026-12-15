@@ -2,6 +2,7 @@
 /// @brief The host's `TrackAudition`: a track auditioned from its arrangement row, by its id. The arranger's audition
 ///        pad and its landings call the same functions, so each has one copy.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
@@ -124,10 +125,10 @@ void point_knobs_at_track(project::TrackId track) {
 		return;
 	}
 	if (output->getActiveClip() != nullptr) {
-		view.setActiveModControllableTimelineCounter(output->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(output->getActiveClip());
 	}
 	else {
-		view.setActiveModControllableWithoutTimelineCounter(model::owner_of(*output));
+		deluge::gui::shell_host::focus_knobs_on(model::owner_of(*output));
 	}
 }
 

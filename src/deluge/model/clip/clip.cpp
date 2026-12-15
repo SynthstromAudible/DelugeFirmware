@@ -46,6 +46,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/edit_keep_alive.h"
 #include "project/main_keys.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
@@ -639,8 +640,8 @@ Error Clip::resumeOriginalClipFromThisClone(ModelStackWithTimelineCounter* model
 }
 
 bool Clip::deleteSoundsWhichWontSound(Song* song) {
-	return (output->isSkippingRendering() && !song->isClipActive(this) && !view.knobsOnClip(*song, *this)
-	        && this != song->live.sync_scaling_clip);
+	return (output->isSkippingRendering() && !song->isClipActive(this)
+	        && !deluge::project::edit_keep_alive().keeps_clip(id()) && this != song->live.sync_scaling_clip);
 }
 
 void Clip::beginInstance(Song* /*song*/, int32_t arrangementRecordPos) {

@@ -14,6 +14,8 @@
 ///       spec in this binary -- `shortcuts_spec.cpp`'s own `LegacyVersion1` guard exists for the
 ///       same reason -- so each example saves and puts back the setting it drives.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -252,7 +254,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// (`InstrumentClipMinder::focusRegained`); the port has no way to read it, and an
 		// unseeded `ModKnobs` reports `mode() == -1`, which makes its `leds()` declare all eight mod
 		// LEDs off and its indicators declare level 0 on both rings -- every tick the guest runs.
-		view.setActiveModControllableTimelineCounter(f.clip);
+		deluge::gui::shell_host::focus_knobs_on(f.clip);
 		deluge::gui::ui::wireShellGuestServices();
 
 		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
@@ -275,11 +277,11 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(controls->model()).to_equal(static_cast<const deluge::project::Song*>(&f.song->project));
 
 		// Vary it: with no timeline counter, legacy's view points at nothing, and so does the focus.
-		view.setActiveModControllableTimelineCounter(nullptr);
+		deluge::gui::shell_host::focus_knobs_on(nullptr);
 		deluge::gui::ui::wireShellGuestServices();
 		expect(std::holds_alternative<std::monostate>(knobs->focus().owner)).to_be_true();
 
-		view.setActiveModControllableTimelineCounter(nullptr);
+		deluge::gui::shell_host::focus_knobs_on(nullptr);
 		currentSong = saved_song;
 		deluge::gui::ui::wireShellGuestServices();
 	});
@@ -352,7 +354,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // a mode outside View's list
 		deluge::gui::ui::wireShellGuestServices();
-		expect(view.modButtonUIModeInRange()).to_be_false();
+		expect(deluge::gui::shell_host::mod_button_ui_mode_in_range()).to_be_false();
 		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_false();
 
 		currentUIMode = UI_MODE_NONE;
@@ -369,28 +371,28 @@ describe boot_services("the three services, installed into the guest's own Shell
 		Song* const saved_song = currentSong;
 		currentSong = f.song;
 		f.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		view.knobFocus().vu_meter = false;
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		deluge::gui::ui::wireShellGuestServices();
 		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
-		expect(&knobs->focus()).to_equal(&view.knobFocus());
+		expect(&knobs->focus()).to_equal(&deluge::gui::shell_host::knob_focus());
 
 		knobs->mod_button_action(1, true);
 		knobs->mod_button_action(1, false);
-		expect(view.knobMode()).to_equal(1);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
-		expect(view.knobMode()).to_equal(0);
-		expect(view.knobFocus().vu_meter).to_be_true();
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
+		expect(deluge::gui::shell_host::knob_focus().vu_meter).to_be_true();
 
-		view.setModRegion(96, 48);
+		deluge::gui::shell_host::set_mod_region(96, 48);
 		expect(knobs->focus().region).to_equal(deluge::ui::controls::ModRegion{.pos = 96, .length = 48});
 
-		view.setModRegion();
-		view.knobFocus().vu_meter = false;
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
+		deluge::gui::shell_host::release_knobs();
 		currentSong = saved_song;
 		deluge::gui::ui::wireShellGuestServices();
 	});

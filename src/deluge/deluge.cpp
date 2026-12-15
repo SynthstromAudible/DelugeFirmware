@@ -16,6 +16,7 @@
  */
 
 #include "deluge.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
@@ -57,6 +58,7 @@
 #include "libdeluge/app.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/lane_write_hooks.h"
+#include "project/edit_keep_alive.h"
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -810,7 +812,8 @@ void deleteOldSongBeforeLoadingNew() {
 	// song's audio outputs (AudioOutput::cutAllSound()), which that let-go does not touch.
 	AudioEngine::killAllVoices(true);
 
-	view.releaseActiveModControllable();
+	deluge::project::edit_keep_alive().forget_all();
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 
 	// The old song's stutter ends and its tape goes back before the song is let go.
 	if (currentSong != nullptr) {

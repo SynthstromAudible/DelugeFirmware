@@ -19,6 +19,7 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/param_facts.h"
 
@@ -368,7 +369,7 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(currentSong);
+		deluge::gui::shell_host::focus_knobs_on(currentSong);
 		pads_into_fade_store();
 		return;
 	}
@@ -379,12 +380,12 @@ void automation_focus_regained() {
 	if (clip->type == ClipType::AUDIO) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
-		view.setActiveModControllableTimelineCounter(clip);
+		deluge::gui::shell_host::focus_knobs_on(clip);
 		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -440,7 +441,7 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 		return true;
 	}
 	if (getRootUI() != &automationView || !automation_on_arranger_view() || scene().mode() != Mode::Overview
-	    || scene().arming() || view.knobFocus().vu_meter || y < 0 || y >= kDisplayHeight) {
+	    || scene().arming() || deluge::gui::shell_host::knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
 		return false;
 	}
 	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();

@@ -19,6 +19,7 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "gui/views/instrument_clip_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -135,7 +136,7 @@ void InstrumentClipRootHooks::focus_regained() {
 	deluge::gui::ui::note_edit::set_silent(false);
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
-	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
+	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);

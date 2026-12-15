@@ -8,6 +8,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -99,7 +100,8 @@ public:
 			}
 			return;
 		}
-		if (view.knobFocus().vu_meter && (view.knobMode() == 0 || view.vuMeterRendered())) {
+		if (deluge::gui::shell_host::knob_focus().vu_meter
+		    && (deluge::gui::shell_host::knob_mode() == 0 || view.vuMeterRendered())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
 		}
@@ -208,7 +210,8 @@ private:
 	///         (`PerformanceView::padAction`'s guard), and not under a menu, which hands every pad on: a grid-mode
 	///         pad's transition there would wait for the menu to close.
 	[[nodiscard]] static bool sidebar_pads_taken() {
-		return !(view.knobFocus().vu_meter && view.knobMode() == 0) && getCurrentUI() == getRootUI();
+		return !(deluge::gui::shell_host::knob_focus().vu_meter && deluge::gui::shell_host::knob_mode() == 0)
+		       && getCurrentUI() == getRootUI();
 	}
 
 	enum class Open : uint8_t { NONE, CLIP, LEAVE, MENU, SESSION_GRID };

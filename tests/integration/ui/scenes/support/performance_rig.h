@@ -6,6 +6,7 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "modulation/params/param_behaviour.h"
 #include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
@@ -111,7 +112,8 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 	if (!param || param->auto_param == nullptr) {
 		return std::nullopt;
 	}
-	const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
+	const int32_t value =
+	    deluge::players::valuePossiblyAtPos(*param, deluge::gui::shell_host::mod_pos()); // what plays, or the lane
 	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
@@ -200,7 +202,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -271,7 +273,7 @@ struct Rig {
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		setRootUILowLevel(&performanceView);
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
 			playbackHandler.setupPlaybackUsingInternalClock(0, false);
 		}
@@ -479,6 +481,7 @@ public:
 		// shell's router sends it (the mod knobs, then the global controls, then MIDI learn).
 		services_.emplace();
 		services_->song = currentSong;
+		services_->mod_target = currentSong; // the knobs on the song, where the rig's root view puts them
 		services_->installer()(shell_);
 		deluge::ui::scenes::performance::performance_scene().set_global_controls(&*services_->controls);
 		deluge::ui::scenes::session::session_scene().set_learn(&*services_->learn);

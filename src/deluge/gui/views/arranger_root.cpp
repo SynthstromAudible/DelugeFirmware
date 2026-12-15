@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_view.h"
 
 #include "base/divide.h"
@@ -103,7 +104,7 @@ void pads_into_fade_store() {
 void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	if (!arranger_scene().held_instance()) {
-		view.setActiveModControllableTimelineCounter(currentSong);
+		deluge::gui::shell_host::focus_knobs_on(currentSong);
 	}
 	indicator_leds::setLedState(IndicatorLED::BACK, false);
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
@@ -417,7 +418,7 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 
 void arrangerExitSubModeWithoutAction() {
 	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		view.endKnobsStutter();
+		deluge::gui::shell_host::end_knobs_stutter();
 	}
 	arranger_scene().exit_sub_mode();
 	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {

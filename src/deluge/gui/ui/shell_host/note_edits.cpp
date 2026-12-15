@@ -8,6 +8,7 @@
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -737,7 +738,7 @@ void forget_ended_presses() {
 
 void close_edit_presses_if_none() {
 	if (gui::ui::note_edit::count() == 0) {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 	}

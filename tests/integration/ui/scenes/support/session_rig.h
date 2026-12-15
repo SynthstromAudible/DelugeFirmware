@@ -10,6 +10,7 @@
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -253,7 +254,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -277,7 +278,7 @@ struct Rig {
 		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song: hundreds of cases

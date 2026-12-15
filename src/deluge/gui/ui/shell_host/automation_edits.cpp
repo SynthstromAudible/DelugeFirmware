@@ -9,6 +9,7 @@
 /// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -378,7 +379,7 @@ public:
 	void begin_hold() override { enterUIMode(UI_MODE_NOTES_PRESSED); }
 
 	void end_hold() override {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 	}

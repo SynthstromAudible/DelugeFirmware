@@ -20,6 +20,7 @@
 ///        outside callers' members the scene cannot take.
 
 #include "gui/views/session_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -55,7 +56,7 @@ void sessionFocusRegained() {
 		indicator_leds::setLedState(led, false);
 	}
 	if (!deluge::ui::scenes::session::session_scene().held_clip()) {
-		view.setActiveModControllableTimelineCounter(currentSong);
+		deluge::gui::shell_host::focus_knobs_on(currentSong);
 	}
 	if (currentSong != nullptr) {
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;

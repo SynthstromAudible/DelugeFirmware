@@ -31,6 +31,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/note/held_region.h"
 #include "model/note/mpe_capture.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -575,9 +576,10 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 
 		// Only if this exact TimelineCounter is having automation step-edited, we can set the value for just a
 		// region.
-		if (view.stepEditRegionHolds(*modelStack->getTimelineCounter())) {
-			modPos = view.modPos();
-			modLength = view.modLength();
+		if (const std::optional<deluge::model::HeldRegion> held =
+		        deluge::model::held_region_for(*modelStack->getTimelineCounter())) {
+			modPos = static_cast<int32_t>(held->pos);
+			modLength = static_cast<int32_t>(held->length);
 		}
 	}
 

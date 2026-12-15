@@ -25,7 +25,7 @@
 #include "model/model_stack.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
-#include "project/owner_key_cell.h"
+#include "project/owner_key.h"
 #include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
 #include <atomic>
@@ -64,79 +64,6 @@ public:
 	void setModLedStates();
 	void setKnobIndicatorLevels();
 	int32_t convertPatchCableKnobPosToIndicatorLevel(int32_t knobPos);
-	void setActiveModControllableTimelineCounter(TimelineCounter* playPositionCounter,
-	                                             bool shouldSendMidiFeedback = true);
-	void setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner);
-	/// @brief Let both gold knobs go from any centre they are held at (main #5391).
-	void clearModEncoderCenterHolds();
-	/// @brief [interaction] Leave the mod encoders on nothing until a UI gives them something again.
-	///
-	/// For when what the knobs are on is about to go -- a song swapped out or deleted, a clip freed -- since the knobs
-	/// reach the view whichever UI is on top. Writes only the focus; the knob indicators and mod LEDs are left to the
-	/// caller.
-	void releaseActiveModControllable();
-	/// @brief [interaction] The compressor view the knobs' owner follows: the focus's for the song, which alone has
-	///        one; none for any other owner.
-	[[nodiscard]] const deluge::ui::controls::CompView& knobComp() const;
-	/// @brief [interaction] Follow a write another keeper of the focus made (the guest's knobs): the song the focus is
-	///        in, whether it is a clip's, and the param manager the render compares automation against.
-	void knobFocusChanged();
-	/// @brief [interaction] What the gold knobs point at, as addresses: the owner the views set, the region a held pad
-	///        names, the song's compressor view and its VU meter.
-	[[nodiscard]] const deluge::ui::controls::KnobFocus& knobFocus() const { return knobFocus_; }
-	/// @copydoc knobFocus() const
-	[[nodiscard]] deluge::ui::controls::KnobFocus& knobFocus() { return knobFocus_; }
-	/// @brief [interaction] The clip the knobs are on, by id: none for the song, an arranger row with no clip, or no
-	///        focus. A take the arrangement records is named by the session clip it records.
-	[[nodiscard]] std::optional<uint32_t> knobsClipId() const;
-	/// @brief [interaction] Are the knobs on @p clip of @p song? Compares ids and the song's identity; dereferences
-	///        nothing the knobs name.
-	[[nodiscard]] bool knobsOnClip(const Song& song, const Clip& clip) const;
-	/// @brief [interaction] Are the knobs on the kit row @p drum of @p song?
-	[[nodiscard]] bool knobsOnDrum(const Song& song, const Drum& drum) const;
-	/// @brief [interaction] Are the knobs on something of a clip (a track's knobs, a CV track's included), not the
-	///        song's or nothing?
-	[[nodiscard]] bool knobsOnClipContext() const { return knobsOnClipContext_; }
-	/// @brief [interaction] Does a held pad's step-edit region hold on @p counter? Only a clip of the current song the
-	///        knobs are on, or the take the arrangement records it into, holds one.
-	[[nodiscard]] bool stepEditRegionHolds(const TimelineCounter& counter) const;
-	/// @brief [interaction] As stepEditRegionHolds(counter), and on @p row of that clip: the region's row, or, in a
-	///        take the arrangement records, the take's row at its place.
-	[[nodiscard]] bool stepEditRegionHolds(const TimelineCounter& counter, const NoteRow& row) const;
-	/// @brief [interaction] The held region's start, or 0xFFFFFFFF for none (an AutoParam's "current value" pos).
-	[[nodiscard]] uint32_t modPos() const { return knobFocus_.region.pos; }
-	/// @brief [interaction] The held region's length; 0 for none.
-	[[nodiscard]] uint32_t modLength() const { return knobFocus_.region.length; }
-	/// @brief [interaction] Does the UI mode now let a mod button change the knobs' mode? None does, and those a
-	///        held pad or row or a song load holds.
-	[[nodiscard]] bool modButtonUIModeInRange() const;
-	/// @brief [interaction] The mod button the knobs follow, from the records: the song's, a track's, a kit row's
-	///        kit's.
-	/// @return The mode, or -1 for no focus (a CV track's included, which has no modes).
-	[[nodiscard]] int32_t knobMode() const;
-	/// @brief [interaction] End the stutter of the owner the knobs are on.
-	void endKnobsStutter();
-	/// @brief [interaction] Are the focus's ids in the current song? With no song, or a focus another song's, the knobs
-	///        point at nothing.
-	[[nodiscard]] bool knobsOnCurrentSong() const;
-	/// @brief [interaction] The lane of the owner the knobs move (no param), resolved from the focus.
-	/// @return The owner lane, or none while the knobs point at nothing (`knobsOnCurrentSong`, or no owner).
-	[[nodiscard]] std::optional<deluge::bridge::LaneTarget> knobOwnerLane() const;
-	/// @brief [interaction] The clip (its take while the arrangement records it) or song the knobs are on, or null.
-	[[nodiscard]] TimelineCounter* knobTimelineCounter() const;
-	/// @brief [interaction] Take the knobs' owner, which the render compares automation against, from the focus now.
-	void refreshKnobOwner();
-	/// @brief [render] or [interaction] The owner the knobs move, as the render compares an automation's against it;
-	///        none with no focus (or while it is being set).
-	[[nodiscard]] std::optional<deluge::project::OwnerKey> knobOwner() const { return knobOwner_.load(); }
-	/// @brief [interaction] Let go of the knobs if they are on @p clip, which is about to go.
-	void releaseKnobsIfOn(const Clip& clip);
-	/// @brief [interaction] Let go of the knobs if they are on @p song or anything it owns, which is about to go.
-	void releaseKnobsIfOnSong(const Song& song);
-	/// @brief [interaction] Holds the region knob turns write at: from @p pos for @p length (none at 0), on @p row's
-	///        expression params when a note is held.
-	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0,
-	                  std::optional<deluge::project::NoteRowAddress> row = std::nullopt);
 	/// @brief [audio] An automated value of @p owner's changed during playback. Only records it, for the UI routine to
 	///        arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read or written
 	///        on the render tier (main #5362). Counts for the knobs when they move @p owner, for the sound menu when it
@@ -234,10 +161,7 @@ public:
 	// vu meter rendering
 	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
 	/// @brief Whether the VU meter shows: on, and the knobs on level/pan, or a clip's knobs while it already shows.
-	[[nodiscard]] bool vuMeterShows() const {
-		return knobFocus_.vu_meter
-		       && (knobMode() == 0 || (knobsOnClipContext() && deluge::gui::ui::root_knobs::vu_cache().rendered));
-	}
+	[[nodiscard]] bool vuMeterShows() const;
 	/// @brief Whether the VU meter shows, decided and kept as `potentiallyRenderVUMeter` decides it, for a view that
 	///        draws the meter itself: nothing is drawn or marked to send, and the next legacy render draws it afresh.
 	bool updateVUMeterShown();
@@ -265,25 +189,13 @@ public:
 
 	private:
 		bool watching_;
-		const Song* songBefore_{};
 		std::optional<deluge::project::OwnerKey> ownerBefore_;
 	};
 #endif
 
 private:
-	/// @brief Set the focus's owner from @p owner, its lanes in @p timeline (a view's target), keeping its region,
-	///        compressor view and VU meter.
-	void setKnobFocusFrom(TimelineCounter* timeline, deluge::model::LaneOwner owner);
 	/// @brief MIDI follow's feedback for param @p paramId of @p collection (null: no param) at @p knobPos.
 	void sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation);
-	deluge::ui::controls::KnobFocus knobFocus_{};
-	/// The song the focus's ids are in, as an identity only: never dereferenced.
-	const Song* knobSong_{};
-	/// The song the compressor view was opened in, as an identity only: a new song starts out of it.
-	const Song* compSong_{};
-	bool knobsOnClipContext_{};
-	/// The owner the knobs move: the render compares an automation's against it.
-	deluge::project::OwnerKeyCell knobOwner_;
 	static constexpr uint8_t kParamNoticeKnobs = 1;
 	static constexpr uint8_t kParamNoticeSoundMenu = 2;
 	static constexpr uint8_t kParamNoticeModLevels = 4;

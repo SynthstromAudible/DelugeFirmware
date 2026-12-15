@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/session_root.h"
 
 #include "board_controls.hpp"
@@ -78,7 +79,7 @@ public:
 		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
 		view.displayModEncoderValuePopup(runtime.kind, runtime.index, turn.new_knob_pos, source1, source2);
 	}
-	void value_written() override { view.refreshKnobOwner(); }
+	void value_written() override { deluge::gui::shell_host::refresh_knob_owner(); }
 	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
 	void stop_blink_indicator(int32_t knob) override { indicator_leds::stopBlinkingKnobIndicator(knob); }
 	void indicators_changed() override { view.setKnobIndicatorLevels(); }
@@ -134,7 +135,7 @@ RootKnobPresentation root_presentation;
 ///       state this re-tells is what the service already holds, so nothing in the gesture reads a changed value.
 ModKnobs* knobs_now() {
 	refreshKnobsForRoot();
-	return view.knobsOnCurrentSong() ? &sharedModKnobs() : nullptr;
+	return deluge::gui::shell_host::knobs_on_current_song() ? &sharedModKnobs() : nullptr;
 }
 
 } // namespace

@@ -4,6 +4,7 @@
 // plays where automation moves it.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "processing/players/playing_value.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
@@ -106,7 +107,7 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 	midiEngine.midiFollowChannelType[0].channelOrZone = 0;
 	Song* const saved_song = currentSong;
 	deluge::ui::scenes::spec::make_current(synth.song);
-	view.setActiveModControllableTimelineCounter(synth.clip, false);
+	deluge::gui::shell_host::focus_knobs_on(synth.clip, false);
 	deluge::ui::scenes::spec::make_current(saved_song);
 	const std::optional<deluge::project::ParamTarget> target =
 	    deluge::bridge::targetOf(deluge::bridge::OwnerPlugin::INSTRUMENT, deluge::modulation::params::Kind::Patched,
@@ -122,7 +123,7 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 	write();
 	const uint32_t sent = cc != MIDI_CC_NONE ? midiFollow.timeLastCCSent[cc] : 0;
 	AudioEngine::audioSampleTimer = timer;
-	view.releaseActiveModControllable();
+	deluge::gui::shell_host::release_knobs();
 	midiEngine.midiFollowFeedbackChannelType = saved_type;
 	midiEngine.midiFollowChannelType[0] = saved_a;
 	return cc != MIDI_CC_NONE ? std::optional{sent} : std::nullopt;

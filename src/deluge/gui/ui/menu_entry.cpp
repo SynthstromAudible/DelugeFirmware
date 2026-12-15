@@ -16,6 +16,7 @@
  */
 
 #include "util/menu_entry.h"
+#include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
@@ -152,7 +153,7 @@ void clearKitAffectEntireForNoteMode(menu::MenuContext& ctx, Clip* clip) {
 	// (`ui/scenes/menu/bindings.cpp`) would still read `true` and the note-row editor would keep
 	// editing the kit's own `sequenceDirectionMode` instead of the selected drum's row.
 	ctx.affect_entire = false;
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 /// @brief `editKitAffectEntire` for a given clip: a kit clip with affect-entire on.

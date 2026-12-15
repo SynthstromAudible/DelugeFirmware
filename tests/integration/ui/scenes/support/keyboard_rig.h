@@ -7,6 +7,7 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -206,7 +207,7 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -260,7 +261,7 @@ struct Rig {
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 		                                  PgmChangeSend::NEVER);
 		setRootUILowLevel(&keyboardScreen);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 	}
 };
 

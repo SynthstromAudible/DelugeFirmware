@@ -24,7 +24,9 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -49,6 +51,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "ui/shell/scene.h"
@@ -2139,8 +2142,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		// The knobs' own params are the other arm of the test; with them released only the menu's can match.
-		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
-		view.releaseActiveModControllable();
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
+		deluge::gui::shell_host::release_knobs();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
 		                                                             .clip_id = kit.clip->id()});
@@ -2149,8 +2152,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		view.handleParamAutomationNotice();
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.knobFocus() = savedFocus;
-		view.knobFocusChanged();
+		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 		closeGuest();
 	});
 	it("arms nothing for the menu's params once the menu has closed before the UI routine runs", _ {
@@ -2161,16 +2163,15 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		NoteRow* row = static_cast<InstrumentClip*>(kit.clip)->getNoteRowForDrum(drum);
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
-		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
-		view.releaseActiveModControllable();
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
+		deluge::gui::shell_host::release_knobs();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
 		                                                             .clip_id = kit.clip->id()});
 		closeGuest();
 		view.handleParamAutomationNotice();
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
-		view.knobFocus() = savedFocus;
-		view.knobFocusChanged();
+		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 	});
 
 	it("clears the published owner and params when a song swap resets the menu's context", _ {

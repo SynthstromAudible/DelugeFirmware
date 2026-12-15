@@ -8,6 +8,7 @@
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"
@@ -586,7 +587,7 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		r.seed(Sentinel{});
 		deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
 		                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
-		view.setActiveModControllableTimelineCounter(r.f.clip); // the knobs on a clip until the view's focus
+		deluge::gui::shell_host::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
 		setRootUILowLevel(&performanceView);
 		expect(performanceView.opened()).to_be_true();
 		(void)performanceView.timerCallback();

@@ -3,6 +3,7 @@
 ///        session view ran for its create, clone, remove, convert, overdub and arrangement-insert gestures, moved here
 ///        so the view and the session scene run one copy.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -513,7 +514,7 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 	if (instrument != nullptr) {
 		// The held clip has the new instrument now: its name, and the knobs on it.
 		view.displayOutputName(instrument, true, instrument->getActiveClip());
-		view.setActiveModControllableTimelineCounter(instrument->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(instrument->getActiveClip());
 	}
 	redraw_landed();
 }
@@ -523,7 +524,7 @@ void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult
 	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
 	                           : currentSong->navigateThroughPresetsForInstrument(old, offset, sessionClipForLayout());
 	if (output != old) {
-		view.setActiveModControllableTimelineCounter(output->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(output->getActiveClip());
 		redraw_landed();
 	}
 }
@@ -537,14 +538,14 @@ void complete_new_track_clone(uint32_t section, Clip* source, const storage::Acq
 void focus_clip(Clip* clip) {
 	if (clip != nullptr) {
 		currentSong->setCurrentClip(clip);
-		view.setActiveModControllableTimelineCounter(clip);
+		deluge::gui::shell_host::focus_knobs_on(clip);
 		return;
 	}
 	// The knobs leave the clip a press held: a stutter on it ends with the press (legacy's `clipPressEnded`).
 	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		view.endKnobsStutter();
+		deluge::gui::shell_host::end_knobs_stutter();
 	}
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 }
 
 bool record_arrangement() {
@@ -793,7 +794,7 @@ namespace deluge::gui::shell_host {
 
 void toggle_affect_entire() {
 	currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 }
 
 namespace {
@@ -1009,7 +1010,7 @@ public:
 		// The session view's own convert: the model's edit, then the new clip takes the knobs and its name shows.
 		if (::Clip* clip = clip_for(address)) {
 			if (const auto made = sm::convert_to_audio(*clip); made) {
-				view.setActiveModControllableTimelineCounter(*made);
+				deluge::gui::shell_host::focus_knobs_on(*made);
 				view.displayOutputName((*made)->output, true, *made);
 				base::notify::raise(base::notify::Dirty::OutputChanged);
 				gui::ui::ShellRuntime::armTickSoon();

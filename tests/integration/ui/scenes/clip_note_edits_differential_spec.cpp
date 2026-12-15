@@ -1003,6 +1003,10 @@ std::vector<MainFix> main_fixes() {
 	    // legacy's screen stayed clear until its release made the cable. Legacy's repaint of the grid at the earlier
 	    // press (step 36) reads as the shell's, as every frozen repaint does
 	    MainFix{.name = "walk 2 kit (stopped)", .step = 79, .field = "oled"},
+	    // Undoing a row's delete or flip puts the knobs on the row the undo restores, lighting the clip LED (and the
+	    // row's mod LED); main resolves their focus before it puts the row back, which leaves them on nothing.
+	    MainFix{.name = "kit_delete_row kit", .step = 5, .legacy = "leds=b5", .live = "leds=b3 b5"},
+	    MainFix{.name = "kit_flip kit", .step = 10, .legacy = "leds=b5", .live = "leds=b3 b5"},
 	};
 }
 

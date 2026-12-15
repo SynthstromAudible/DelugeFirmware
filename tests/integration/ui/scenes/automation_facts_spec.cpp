@@ -7,6 +7,7 @@
 /// against the frozen frames of the automation differential (`tests/golden/ui/automation_oracle/cases/`), never
 /// against the facts themselves or the scene that draws them.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/automation_root.h"
 #include "support/automation_fakes.h"
 #include "support/automation_ledger.h"
@@ -1139,14 +1140,14 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		deluge::edits::SetParamValue high{*address, 1 << 29, 4 * zoom, 4 * zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
-		view.setModRegion(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
+		deluge::gui::shell_host::set_mod_region(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
 		// `getAutomationParameterKnobPos` takes the value there to its knob position through
 		// `ParamCollection::paramValueToKnobPos`, (value + 2^24) >> 25: 2^29 is 16, -2^29 is -16.
 		expect(facts().shown_knob(*address)).to_equal(std::optional<int32_t>{16});
 		expect(facts().knob_at(*address, 5 * zoom)).to_equal(std::optional<int32_t>{16});
 		// The clip's start reads the low write: a screen reading there would show -16.
 		expect(facts().knob_at(*address, 0)).to_equal(std::optional<int32_t>{-16});
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 	});
 
 	// `main`'s `TimelineView::getPosFromSquare` in the triplets view, with a zoom of 48 under a triplets level of 96: a

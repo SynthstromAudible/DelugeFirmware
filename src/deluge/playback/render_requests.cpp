@@ -16,6 +16,8 @@
  */
 
 #include "playback/render_requests.h"
+#include "base/notify/dirty_set.h"
+#include "project/edit_keep_alive.h"
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
@@ -121,11 +123,9 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	}
 	// Posted, the knobs are let go of only if they still name the outgoing song: an interaction job the render
 	// preempted may have put them on the incoming one since. At the swap itself, nothing else can be under them.
-	if (!posted) {
-		view.releaseActiveModControllable();
-	}
-	else if (outgoing != nullptr) {
-		view.releaseKnobsIfOnSong(*outgoing);
+	if (!posted || outgoing != nullptr) {
+		deluge::project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
 	// Not cleared outright: a note-on a preempted MIDI handler sent to the incoming song keeps its clip, so its
 	// note-off still reaches it.
@@ -241,7 +241,8 @@ void applyRenderRequests() {
 	// A swap whose marker the full queue dropped.
 	applyPendingSwap();
 	if (g_requestsOverflowed.exchange(false, std::memory_order_acq_rel)) {
-		view.releaseActiveModControllable();
+		deluge::project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 		midiFollow.forgetClipsNotOfCurrentSong();
 	}
 	deluge::modulation::applyLaneRequests();

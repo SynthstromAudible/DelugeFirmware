@@ -3,6 +3,7 @@
 ///        id, each through the instance Edits and filed as one undo step as `main` files the arranger's gesture, with
 ///        the arrangement's playback told of every span an edit changes.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
@@ -500,7 +501,7 @@ public:
 			currentSong->setCurrentClip(instance->clip);
 		}
 		// After the clip is current, so MIDI follow's feedback names the instance's clip
-		view.setActiveModControllableTimelineCounter(instance->clip);
+		deluge::gui::shell_host::focus_knobs_on(instance->clip);
 	}
 
 	void end_hold() override { actionLogger.closeAction(ActionType::CLIP_INSTANCE_EDIT); }

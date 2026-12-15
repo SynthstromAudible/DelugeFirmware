@@ -28,6 +28,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
@@ -1992,7 +1993,7 @@ void cleanUpLeg() {
 	}
 	changeRootUI(&sessionView);
 	currentSong->setCurrentClip(g_home);
-	view.setActiveModControllableTimelineCounter(g_home);
+	deluge::gui::shell_host::focus_knobs_on(g_home);
 	g_clip = nullptr;
 	g_row = nullptr;
 }

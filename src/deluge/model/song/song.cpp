@@ -108,6 +108,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "project/param_codec.h"
@@ -2630,7 +2631,7 @@ void Song::deleteSoundsWhichWontSound() {
 	for (ClipIterator it = allClips.begin(); it != allClips.end();) {
 		Clip* clip = *it;
 
-		if (!clip->isActiveOnOutput() && !view.knobsOnClip(*this, *clip)) {
+		if (!clip->isActiveOnOutput() && !deluge::project::edit_keep_alive().keeps_clip(clip->id())) {
 			// Arranger instances may still reference this Clip - remove them so they don't dangle (E455)
 			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::NONE);

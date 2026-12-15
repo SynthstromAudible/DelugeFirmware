@@ -4,6 +4,7 @@
 // preset save moved the baseline moves every clip back by what the turn did.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/session_root.h"
@@ -162,7 +163,7 @@ describe track_link_params("Track Link (params)", ${
 		link(song, *loaded.synth);
 		const project::ParamAddress first = lpf_of(loaded.owner, loaded.clips[0]);
 		const auto armed_by = [&](Clip* knobs_on, int32_t value) {
-			view.setActiveModControllableTimelineCounter(knobs_on, false);
+			deluge::gui::shell_host::focus_knobs_on(knobs_on, false);
 			uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 			expect(turn(first, value)).to_be_true();
 			view.handleParamAutomationNotice();
@@ -172,7 +173,7 @@ describe track_link_params("Track Link (params)", ${
 		};
 		expect(armed_by(loaded.clips[0], 0x30000000)).to_equal(true);
 		expect(armed_by(loaded.clips[1], 0x34000000)).to_equal(true);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		spec::make_current(nullptr);
 	});
 

@@ -6,10 +6,13 @@
 /// frames, the layout files legacy wrote and its answers to outside writes and exits were recorded from the live view
 /// before it was deleted (`tests/golden/ui/performance_oracle/`).
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
+#include "ui/scenes/services/mod_knobs.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -703,7 +706,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		}
 		AudioEngine::approxRMSLevel.l = 0;
 		AudioEngine::approxRMSLevel.r = 0;
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
@@ -913,13 +916,13 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
-		expect(view.knobMode()).to_equal(0);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
 		expect(view.vuMeterShows()).to_equal(true);
 		// Another knob mode on the song's knobs: none.
 		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
 		(void)side.frame(++ms);
-		expect(view.knobMode()).to_equal(1);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
 		expect(view.vuMeterShows()).to_equal(false);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
@@ -945,7 +948,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(deluge::ui::scenes::arranger::arranger_scene().clip_for_selection().has_value()).to_equal(true);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
-		view.knobFocus().vu_meter = true;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		(void)side.frame(++ms);
 		expect(view.vuMeterShows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
@@ -955,7 +958,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		(void)side.frame(ms);
 		AudioEngine::approxRMSLevel.l = 0;
 		AudioEngine::approxRMSLevel.r = 0;
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});

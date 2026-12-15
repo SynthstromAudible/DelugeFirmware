@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "ui/shell/profiles/deluge.h"
@@ -138,7 +139,7 @@ namespace deluge::gui::ui {
 ///    calls `indicator_leds::clearKnobIndicatorLevels()` (`hid/led/indicator_leds.h`)
 ///    *before* `close()`, which puts shadow and hardware back in step at level 0 in time for the
 ///    `focusRegained` that `closeUI` runs on the same call -- every root view's reaches
-///    `view.setActiveModControllableTimelineCounter(...)` and so `setKnobIndicatorLevels()`. See
+///    `deluge::gui::shell_host::focus_knobs_on(...)` and so `setKnobIndicatorLevels()`. See
 ///    that function for the two residual cases.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`

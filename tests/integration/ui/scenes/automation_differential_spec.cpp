@@ -11,11 +11,14 @@
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
 /// the digests they read there.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/automation_ledger.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/received_midi.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -1101,11 +1104,11 @@ describe automation_differential("scenes/automation the automation view against 
 		am::ShimSide scene{rig};
 		const diff::Case c{.name = "sidebar_under_vu_meter arrangement",
 		                   .steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s};
-		view.knobFocus().vu_meter = true;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		const std::vector<diff::Frame> frames = diff::record(c, scene);
 		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		// Each press is refused: the view's state and the model stay as the first frame shows them.
 		for (size_t i = 1; i < frames.size(); ++i) {
 			expect(frames[i].model).to_equal(frames.front().model, std::format("frame {}", i));

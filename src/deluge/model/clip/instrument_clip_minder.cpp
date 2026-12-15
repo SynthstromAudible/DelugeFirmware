@@ -21,6 +21,7 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
@@ -306,7 +307,7 @@ void InstrumentClipMinder::setLedStates() {
 }
 
 void InstrumentClipMinder::focusRegained() {
-	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
+	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 }
 
@@ -368,7 +369,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			if (getCurrentOutputType() == OutputType::KIT) {
 
 				getCurrentInstrumentClip()->affectEntire = !getCurrentInstrumentClip()->affectEntire;
-				view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
+				deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
 			}
 		}
 	}

@@ -15,6 +15,7 @@
 /// `ui_digest` holds the mode, the context, the press count and held auditions in the note-edit session, the UI
 /// mode's bits, the root and current UI, the interpolation and pad-selection toggles, and the lit LEDs.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
@@ -118,7 +119,7 @@ inline void make_audio_clip_current() {
 		if (clip->type == ClipType::AUDIO) {
 			clip->onAutomationClipView = true;
 			currentSong->setCurrentClip(clip);
-			view.setActiveModControllableTimelineCounter(clip, false);
+			deluge::gui::shell_host::focus_knobs_on(clip, false);
 			return;
 		}
 	}

@@ -12,6 +12,7 @@
 /// press or audition state compares against what legacy showed.
 
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -451,7 +452,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -509,7 +510,7 @@ struct Rig {
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
 		nullifyUIs();
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		retire(previous);
 	}
 
@@ -853,7 +854,7 @@ public:
 		deluge::ui::scenes::automation::automation_scene().reset();
 		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
 		// No mod region, as at boot: a press the case before ended holding leaves none behind.
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		// The clipboards, empty as at boot: a case pastes only what it copied.
 		deluge::gui::shell_host::forget_note_clipboard();
 		rig_.reseed();
