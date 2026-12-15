@@ -3,6 +3,7 @@
 // recordNoteOff(), NoteRow::recordNoteOff()), and what doubling the clip then makes of the row's notes.
 #include "CppUTest/TestHarness.h"
 #include "firmware_host.h"
+#include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
@@ -722,4 +723,188 @@ TEST(NoteRecordingTests, ALongNoteRecordedInReverseAndReleasedInsideItselfPlays)
 	CHECK(playing[0]);
 	CHECK(playing[1]);
 	CHECK(!playing[2]);
+}
+
+namespace {
+// A pad pressed, and recorded, while the row plays a long note recorded on the loop before.
+struct PressOverAPlayingNote {
+	bool row_was_playing = false; // As the pad was pressed
+	bool press_sounded = false;   // Rather than auditioning silently, as a press does while the row plays its note
+	bool row_still_playing = false;
+};
+
+PressOverAPlayingNote pressOverAPlayingNote(Instruments& world, KitClipView& clip_view, bool reversed) {
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+		                                         SequenceDirection::REVERSE);
+	}
+	PressOverAPlayingNote press;
+	Recording recording(world);
+	Recording::play(1);
+	// The long note, pressed just before the step at 0 (reversed, 84), then the press inside it on a later loop
+	const std::pair<int32_t, int32_t> at = reversed ? std::pair{86, 64} : std::pair{94, 20};
+	for (int32_t pos : {at.first, at.second}) {
+		for (int32_t ticks = 0; clip_view.rowPos() != pos && ticks < 200; ++ticks) {
+			Recording::play(1);
+		}
+		press.row_was_playing = world.row->sequenced;
+		holdAudition();
+		press.press_sounded =
+		    !instrumentClipView.auditioningSilently && instrumentClipView.lastAuditionedVelocityOnScreen[kRowY] != 255;
+		press.row_still_playing = world.row->sequenced;
+		Recording::play(pos == at.first ? 40 : 3);
+		releaseAudition();
+	}
+	return press;
+}
+} // namespace
+
+// A pad pressed while the row plays a note, and recorded, replaces that note, so it's heard instead: the row stops the
+// note it was playing. Before, the press auditioned silently, as it does for a press that isn't recorded, and the row's
+// note then stopped when the note was cut, so neither was heard until the next loop.
+TEST(NoteRecordingTests, APressRecordedOverAPlayingNoteSoundsInsteadOfIt) {
+	for (bool reversed : {false, true}) {
+		Instruments world;
+		KitClipView clip_view(world);
+		const PressOverAPlayingNote press = pressOverAPlayingNote(world, clip_view, reversed);
+
+		CHECK(press.row_was_playing);
+		CHECK(press.press_sounded);
+		CHECK(!press.row_still_playing);
+	}
+}
+
+namespace {
+enum class Input : uint8_t { CLIP_VIEW, MIDI, KEYBOARD };
+
+// A note played from the clip view's audition pads, MIDI input or the keyboard view, recorded or not, while its row
+// plays a long note recorded on the loop before from the same input.
+struct InputOverAPlayingNote {
+	bool row_was_playing = false; // As the note was played
+	bool note_sounded = false;    // The synth or the drum auditioning it
+	bool row_still_playing = false;
+	Notes notes;
+};
+
+// Presses or releases a note from the clip view's first audition pad, the keyboard view's first pad or MIDI input, on
+// the kit's row or the synth.
+void pressInput(Instruments& world, Input input, bool kit, bool on) {
+	if (input == Input::CLIP_VIEW) {
+		on ? holdAudition() : releaseAudition();
+		return;
+	}
+	if (input == Input::KEYBOARD) {
+		keyboardScreen.padAction(0, 0, on ? 100 : 0);
+		return;
+	}
+	InstrumentClip* clip = kit ? world.kit_clip : world.synth_clip;
+	bool thru = false;
+	std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+	auto* stack = world.stack(stack_memory)->addTimelineCounter(clip);
+	if (kit) {
+		world.kit->receivedNoteForDrum(stack, world.cable, on, 0, 36, 100, playbackHandler.shouldRecordNotesNow(),
+		                               &thru, world.drum);
+	}
+	else {
+		world.synth->receivedNote(stack, world.cable, on, 0, MIDIMatchType::CHANNEL, 60, 100,
+		                          playbackHandler.shouldRecordNotesNow(), &thru);
+	}
+}
+
+InputOverAPlayingNote inputOverAPlayingNote(Instruments& world, Input input, bool kit, bool reversed,
+                                            bool recorded = true) {
+	InstrumentClip* clip = kit ? world.kit_clip : world.synth_clip;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	if (reversed) {
+		clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(clip), SequenceDirection::REVERSE);
+	}
+	world.song->setCurrentClip(clip);
+	world.song->xZoom[NAVIGATION_CLIP] = 6;
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	if (kit) {
+		clip->yScroll = 0; // The kit's row on the audition pad pressed
+	}
+	deluge::gui::changeRootUI(input == Input::KEYBOARD ? static_cast<RootUI*>(&keyboardScreen)
+	                                                   : static_cast<RootUI*>(&instrumentClipView));
+	auto play = [&](bool on) { pressInput(world, input, kit, on); };
+	// The row with notes: the kit's, or the synth's the note played made
+	auto row = [&]() -> NoteRow* {
+		for (int32_t i = 0; i < clip->noteRows.getNumElements(); ++i) {
+			if (clip->noteRows.getElement(i)->notes.getNumElements() != 0) {
+				return clip->noteRows.getElement(i);
+			}
+		}
+		return nullptr;
+	};
+
+	InputOverAPlayingNote result;
+	{
+		Recording recording(world, clip);
+		Recording::play(1);
+		// The long note, played just before the step at 0 (reversed, 84), then the note inside it on the next loop
+		const std::pair<int32_t, int32_t> at = reversed ? std::pair{86, 64} : std::pair{94, 20};
+		for (int32_t pos : {at.first, at.second}) {
+			for (int32_t ticks = 0; static_cast<int32_t>(clip->getLivePos() % 96) != pos && ticks < 300; ++ticks) {
+				Recording::play(1);
+			}
+			if (pos == at.second && !recorded) {
+				playbackHandler.recording = RecordingMode::OFF;
+			}
+			NoteRow* playing = row();
+			result.row_was_playing = playing != nullptr && playing->sequenced;
+			play(true);
+			result.note_sounded = kit ? world.drum->auditioned : !world.synth->notesAuditioned.empty();
+			result.row_still_playing = playing != nullptr && playing->sequenced;
+			Recording::play(pos == at.first ? 40 : 3);
+			play(false);
+		}
+		NoteRow* recorded = row();
+		CHECK(recorded != nullptr);
+		result.notes = notesOf(*recorded);
+	}
+	world.song->setCurrentClip(nullptr);
+	firmware_host::showNoUI();
+	return result;
+}
+} // namespace
+
+// While recording, a note played from MIDI input into a synth or a kit, or from the keyboard view, while its row plays
+// a note, replaces that note, as a pad pressed in the clip view does: the row stops its note, and the note played
+// sounds and is recorded, cutting the row's note. Before, MIDI input and the keyboard view's synth ignored the note,
+// which was neither heard nor recorded; the keyboard view's kit goes through the clip view's pads, which already did.
+TEST(NoteRecordingTests, ANoteRecordedFromMIDIOrTheKeyboardOverAPlayingNoteSoundsInsteadOfIt) {
+	for (Input input : {Input::MIDI, Input::KEYBOARD}) {
+		for (bool kit : {false, true}) {
+			for (bool reversed : {false, true}) {
+				Instruments world;
+				const InputOverAPlayingNote result = inputOverAPlayingNote(world, input, kit, reversed);
+
+				CHECK(result.row_was_playing);
+				CHECK(result.note_sounded);
+				CHECK(!result.row_still_playing);
+				CHECK((result.notes == (reversed ? Notes{{57, 3}, {60, 24}} : Notes{{0, 24}, {24, 3}})));
+			}
+		}
+	}
+}
+
+// While not recording too, a note played from the clip view's audition pads, MIDI input or the keyboard view while its
+// row plays a note replaces that note, so what's played is always heard: the row stops its note, and the note played
+// sounds, recording nothing. Before, the clip view's pads auditioned silently, not to override the row's note, and MIDI
+// input and the keyboard view's synth ignored the note.
+TEST(NoteRecordingTests, ANotePlayedOverAPlayingNoteWhileNotRecordingSoundsInsteadOfIt) {
+	for (Input input : {Input::CLIP_VIEW, Input::MIDI, Input::KEYBOARD}) {
+		for (bool kit : {false, true}) {
+			for (bool reversed : {false, true}) {
+				Instruments world;
+				const InputOverAPlayingNote result = inputOverAPlayingNote(world, input, kit, reversed, false);
+
+				CHECK(result.row_was_playing);
+				CHECK(result.note_sounded);
+				CHECK(!result.row_still_playing);
+				CHECK((result.notes == (reversed ? Notes{{44, 40}} : Notes{{0, 40}})));
+			}
+		}
+	}
 }
