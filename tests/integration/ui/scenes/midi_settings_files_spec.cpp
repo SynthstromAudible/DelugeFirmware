@@ -248,6 +248,42 @@ describe midi_settings_files("SETTINGS/MIDI on the card", ${
 		expect(read_file("SETTINGS/MIDIFollow.XML")).to_equal(std::optional<std::string>{"<defaults/>"});
 	});
 
+	it("a device file deleted takes a lone temp file of it with it", _ {
+		MidiConnection thru;
+		thru.thru = true;
+		MidiSettings held;
+		set_device(held, kDin, thru, MidiZones{});
+		write_file("SETTINGS/MIDI/Devices/DIN.json.tmp",
+		           deluge::serialization::write_json(encode_midi_device(held.devices.front().settings, "c1.0.0")));
+		MidiSettings s;
+		(void)load(s);
+		expect(s.devices.size()).to_equal(size_t{1}, "a power cut left the temp file, and it loads");
+		set_device(s, kDin, MidiConnection{}, MidiZones{});
+		(void)save(s);
+		expect(read_file("SETTINGS/MIDI/Devices/DIN.json.tmp")).to_equal(std::optional<std::string>{});
+		MidiSettings read;
+		(void)load(read);
+		expect(read.devices.size()).to_equal(size_t{0}, "the reset stays reset");
+	});
+
+	it("a document larger than any settings file is unreadable", _ {
+		write_file(settings::kFollowPath, follow_json(MidiFollowSettings{}) + std::string(300 * 1024, ' '));
+		MidiSettings read;
+		(void)load(read);
+		expect(read.follow_state).to_equal(FileState::Unreadable);
+		expect(contains_text(raised(), "Follow.json")).to_equal(true);
+	});
+
+	it("a save with nothing to write makes no folders", _ {
+		(void)deluge::io::unlink("SETTINGS/MIDI/Devices");
+		(void)deluge::io::unlink("SETTINGS/MIDI/Mappings");
+		expect(deluge::io::Directory::open("SETTINGS/MIDI/Devices").has_value()).to_equal(false, "the folder went");
+		MidiSettings clean;
+		const Outcome saved = save(clean);
+		expect(saved.ok).to_equal(true);
+		expect(deluge::io::Directory::open("SETTINGS/MIDI/Devices").has_value()).to_equal(false);
+	});
+
 	it("a device file holding its factory settings and no stack is deleted", _ {
 		MidiSettings s;
 		MidiConnection thru;

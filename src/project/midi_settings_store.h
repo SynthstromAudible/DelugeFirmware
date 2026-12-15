@@ -78,6 +78,11 @@ using FactoryDevice = MidiDeviceSettings (*)(const MidiDeviceRef& device);
 /// @return The label.
 [[nodiscard]] std::string device_label(const MidiDeviceRef& device, std::span<const DeviceFile> taken);
 
+/// @brief Whether @p name can name a settings file in its folder: not empty, no folder in it, nothing FAT refuses, and
+///        no trailing dot or space (FAT drops them, so the file would be another's). Device labels and the maps the
+///        store names are; a stack read from the card keeps only those that are.
+[[nodiscard]] bool is_file_name(std::string_view name);
+
 /// @brief @p device's file, made (dirty, labelled by device_label()) when the store has none.
 /// @return The file, valid until the next device file is made.
 [[nodiscard]] DeviceFile& device_file(MidiSettings& settings, const MidiDeviceRef& device);

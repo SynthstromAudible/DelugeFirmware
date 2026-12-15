@@ -58,6 +58,9 @@ constexpr std::string_view kJson = ".json";
 constexpr std::string_view kTmp = ".tmp";
 /// What a read asks for first; a larger file is read again into the size the channel reports.
 constexpr uint32_t kFirstReadBytes = 4096;
+/// The largest settings document read: past it a file is not one the firmware or the converter wrote (the factory map
+/// unbound whole is under 20 KB), and reading it would take that much memory at boot.
+constexpr uint32_t kMaxDocumentBytes = 256 * 1024;
 
 /// @name One card operation
 /// @{
@@ -93,8 +96,9 @@ struct Op {
 	io::StallBound bound;
 };
 
-/// What runs when an operation ends. It may queue more, which run before anything queued earlier.
-using Then = std::function<void(const Op&)>;
+/// What runs when an operation ends; it may take what the operation read. It may queue more, which run before anything
+/// queued earlier.
+using Then = std::function<void(Op&)>;
 
 struct Step {
 	Op op;
@@ -183,6 +187,10 @@ Result read_inline(Op& op) {
 		return file.error() == io::Status::NOT_FOUND ? Result::Absent : Result::Failed;
 	}
 	const auto size = file->size();
+	if (size.value_or(0) > kMaxDocumentBytes) {
+		(void)file->close();
+		return Result::Failed;
+	}
 	op.bytes.assign(size.value_or(0), '\0');
 	const auto read = file->read(std::as_writable_bytes(std::span{op.bytes}));
 	(void)file->close();
@@ -308,7 +316,7 @@ bool poll_read(Op& op) {
 		return true;
 	case DELUGE_CHANNEL_FAILED:
 		op.issued = false;
-		if (error == DELUGE_ERR_NO_MEMORY && needed > op.bytes.size()) {
+		if (error == DELUGE_ERR_NO_MEMORY && needed > op.bytes.size() && needed <= kMaxDocumentBytes) {
 			op.bytes.resize(needed); // larger than asked for: read again into its own size
 			wake();
 			return false;
@@ -448,14 +456,14 @@ struct Document {
 
 /// Reads @p path, or when it is absent the temp file a swap left in its place.
 void read_document(std::string path, std::function<void(const Document&)> then) {
-	queue(Op::Kind::Read, path, [path, then](const Op& read) {
+	queue(Op::Kind::Read, path, [path, then](Op& read) {
 		if (read.result != Result::Absent) {
-			then(Document{.result = read.result, .bytes = read.bytes, .path = path});
+			then(Document{.result = read.result, .bytes = std::move(read.bytes), .path = path});
 			return;
 		}
 		std::string temp = storage::tempPathFor(path);
-		queue(Op::Kind::Read, temp, [temp, then](const Op& fallback) {
-			then(Document{.result = fallback.result, .bytes = fallback.bytes, .path = temp});
+		queue(Op::Kind::Read, temp, [temp, then](Op& fallback) {
+			then(Document{.result = fallback.result, .bytes = std::move(fallback.bytes), .path = temp});
 		});
 	});
 }
@@ -489,13 +497,13 @@ void write_file(std::string target, std::string text, std::function<void(bool)> 
 	std::string temp = storage::tempPathFor(target);
 	queue(
 	    Op::Kind::Write, temp,
-	    [target, temp, then](const Op& written) {
+	    [target, temp, then](Op& written) {
 		    if (written.result != Result::Ok) {
 			    storage::discardTemp(temp);
 			    then(false);
 			    return;
 		    }
-		    queue(Op::Kind::Swap, target, [then](const Op& swapped) { then(swapped.result == Result::Ok); }, {}, temp);
+		    queue(Op::Kind::Swap, target, [then](Op& swapped) { then(swapped.result == Result::Ok); }, {}, temp);
 	    },
 	    std::move(text));
 }
@@ -562,7 +570,7 @@ void load_maps() {
 }
 
 void load_devices() {
-	queue(Op::Kind::List, std::string{kDevicesDir}, [](const Op& listed) {
+	queue(Op::Kind::List, std::string{kDevicesDir}, [](Op& listed) {
 		if (listed.result == Result::Failed) {
 			g_job.ok = false;
 		}
@@ -583,7 +591,7 @@ void check_legacy(size_t index) {
 	if (index >= kLegacyFiles.size()) {
 		return;
 	}
-	queue(Op::Kind::Read, std::string{kLegacyFiles[index]}, [index](const Op& read) {
+	queue(Op::Kind::Read, std::string{kLegacyFiles[index]}, [index](Op& read) {
 		if (read.result != Result::Ok) {
 			check_legacy(index + 1);
 			return;
@@ -660,8 +668,15 @@ void save_device(DeviceFile& file) {
 		};
 	};
 	if (project::is_default(file, g_job.factory)) {
-		queue(Op::Kind::Unlink, device_path(label),
-		      [done = ended(FileState::Absent)](const Op& removed) { done(removed.result != Result::Failed); });
+		// The temp file too: a power cut mid-swap may have left only it, which a boot loads in the file's place.
+		queue(Op::Kind::Unlink, device_path(label), [label, done = ended(FileState::Absent)](Op& removed) {
+			if (removed.result == Result::Failed) {
+				done(false);
+				return;
+			}
+			queue(Op::Kind::Unlink, storage::tempPathFor(device_path(label)),
+			      [done](Op& temp) { done(temp.result != Result::Failed); });
+		});
 		return;
 	}
 	write_file(
@@ -691,7 +706,7 @@ void save_map(MappingsFile& file) {
 	// Never read: made by a learn, or named by a stack that was not. The card may hold one all the same (an unreadable
 	// Follow.json named it); what it holds is kept under the store's bindings rather than written over.
 	std::string name = file.name;
-	queue(Op::Kind::Read, map_path(name), [name](const Op& read) {
+	queue(Op::Kind::Read, map_path(name), [name](Op& read) {
 		auto& library = g_job.store->library;
 		const auto found = std::ranges::find(library, name, &MappingsFile::name);
 		if (found == library.end()) {
@@ -794,8 +809,14 @@ bool begin_save(MidiSettings& from, project::FactoryDevice factory, Done done, v
 	}
 	g_job.store = &from;
 	g_job.factory = factory;
+	const bool anything = from.follow_dirty || std::ranges::any_of(from.devices, &DeviceFile::dirty)
+	                      || std::ranges::any_of(from.library, &MappingsFile::dirty);
+	if (!anything) {
+		start(Job{.store = &from, .factory = factory, .done = done, .ctx = ctx}); // nothing to write: ends at once
+		return true;
+	}
 	for (std::string_view folder : {kDevicesDir, kMappingsDir}) {
-		queue(Op::Kind::MkdirAll, std::string{folder}, [](const Op& made) {
+		queue(Op::Kind::MkdirAll, std::string{folder}, [](Op& made) {
 			if (made.result == Result::Failed) {
 				g_job.ok = false;
 			}
@@ -820,13 +841,13 @@ bool begin_clear(Done done, void* ctx) {
 	if (busy()) {
 		return false;
 	}
-	const auto note_failure = [](const Op& removed) {
+	const auto note_failure = [](Op& removed) {
 		if (removed.result == Result::Failed) {
 			g_job.ok = false;
 		}
 	};
 	for (std::string_view folder : {kDevicesDir, kMappingsDir}) {
-		queue(Op::Kind::List, std::string{folder}, [folder, note_failure](const Op& listed) {
+		queue(Op::Kind::List, std::string{folder}, [folder, note_failure](Op& listed) {
 			for (const std::string& name : listed.names) {
 				queue(Op::Kind::Unlink, std::string{folder} + "/" + name, note_failure);
 			}

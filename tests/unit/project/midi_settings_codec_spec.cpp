@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace deluge::project;
 using deluge::serialization::parseJson;
@@ -82,6 +83,18 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 		const auto bare = decode_midi_follow(*parseJson(R"({"midiFollow": {}})"));
 		expect(bare.has_value() ? sch::LoadError::Kind::WRONG_TYPE : bare.error().kind)
 		    .to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+	});
+
+	it("drops a stack entry that is no file name", _ {
+		MidiFollowSettings follow;
+		follow.mappings = {"Mine", "../Settings", "a/b", "c\\d", "e:f", "", ".", "Bad?", "Learned DIN"};
+		const auto f = decode_midi_follow(through_text(encode_midi_follow(follow, "x")));
+		expect(f.has_value() ? f->value.mappings : std::vector<std::string>{})
+		    .to_equal(std::vector<std::string>{"Mine", "Learned DIN"});
+		MidiDeviceSettings device{.device = MidiDin{}};
+		device.mappings = {"Ok", "x/../y"};
+		const auto d = decode_midi_device(through_text(encode_midi_device(device, "x")));
+		expect(d.has_value() ? d->value.mappings : std::vector<std::string>{}).to_equal(std::vector<std::string>{"Ok"});
 	});
 
 	it("notes a document of another schema revision, and reads it", _ {

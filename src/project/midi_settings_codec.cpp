@@ -18,8 +18,14 @@
 #include "project/midi_settings_codec.h"
 
 #include "project/clean_header.h"
+#include "project/midi_settings_store.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
+
+#include <algorithm>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace deluge::project {
 namespace {
@@ -31,6 +37,12 @@ constexpr std::string_view kDeviceKind = "midiDevice";
 constexpr std::string_view kMappingsKind = "midiMappings";
 constexpr std::string_view kFollowKind = "midiFollow";
 
+/// @p stack without the entries that name no file: a hand-edited stack would otherwise read and write outside
+/// `Mappings/`.
+void keep_map_names(std::vector<std::string>& stack) {
+	std::erase_if(stack, [](const std::string& name) { return !is_file_name(name); });
+}
+
 } // namespace
 
 Value encode_midi_device(const MidiDeviceSettings& settings, std::string_view firmware) {
@@ -38,7 +50,11 @@ Value encode_midi_device(const MidiDeviceSettings& settings, std::string_view fi
 }
 
 std::expected<sch::Loaded<MidiDeviceSettings>, sch::LoadError> decode_midi_device(const Value& root) {
-	return read_clean_document(root, kDeviceKind, schema::kMidiDeviceSettingsSchema);
+	auto loaded = read_clean_document(root, kDeviceKind, schema::kMidiDeviceSettingsSchema);
+	if (loaded.has_value()) {
+		keep_map_names(loaded->value.mappings);
+	}
+	return loaded;
 }
 
 Value encode_midi_mappings(const MidiMappings& mappings, std::string_view firmware) {
@@ -54,7 +70,11 @@ Value encode_midi_follow(const MidiFollowSettings& follow, std::string_view firm
 }
 
 std::expected<sch::Loaded<MidiFollowSettings>, sch::LoadError> decode_midi_follow(const Value& root) {
-	return read_clean_document(root, kFollowKind, schema::kMidiFollowSchema);
+	auto loaded = read_clean_document(root, kFollowKind, schema::kMidiFollowSchema);
+	if (loaded.has_value()) {
+		keep_map_names(loaded->value.mappings);
+	}
+	return loaded;
 }
 
 } // namespace deluge::project

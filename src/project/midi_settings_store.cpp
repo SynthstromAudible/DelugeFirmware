@@ -33,10 +33,16 @@ constexpr std::string_view kNotInFileNames = R"("*/:<>?\|)";
 /// The prefix of the map a learn makes when the stack in force has none.
 constexpr std::string_view kLearned = "Learned";
 
+[[nodiscard]] bool refused_in_file_names(char c) {
+	return static_cast<unsigned char>(c) < 0x20 || kNotInFileNames.contains(c);
+}
+
 [[nodiscard]] std::string file_safe(std::string_view text) {
 	std::string safe{text};
-	std::ranges::replace_if(
-	    safe, [](char c) { return static_cast<unsigned char>(c) < 0x20 || kNotInFileNames.contains(c); }, '_');
+	std::ranges::replace_if(safe, &refused_in_file_names, '_');
+	if (!safe.empty() && (safe.back() == '.' || safe.back() == ' ')) {
+		safe.back() = '_'; // FAT drops a trailing dot or space, and the file would be another's
+	}
 	return safe;
 }
 
@@ -116,6 +122,11 @@ DeviceFile& device_file(MidiSettings& settings, const MidiDeviceRef& device) {
 	made.settings.device = device;
 	made.dirty = true;
 	return made;
+}
+
+bool is_file_name(std::string_view name) {
+	return !name.empty() && name.back() != '.' && name.back() != ' '
+	       && std::ranges::none_of(name, &refused_in_file_names);
 }
 
 std::string device_label(const MidiDeviceRef& device, std::span<const DeviceFile> taken) {

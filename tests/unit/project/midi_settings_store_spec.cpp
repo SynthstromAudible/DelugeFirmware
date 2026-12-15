@@ -184,6 +184,9 @@ describe midi_settings_store("the MIDI settings store", ${
 		expect(device_label(other, taken)).to_equal(std::string{"SQ-1 port 2 (2)"});
 		const MidiDeviceRef colon{MidiUsbDownstream{.name = "A:B*C", .vendor_id = 1, .product_id = 2}};
 		expect(device_label(colon, taken)).to_equal(std::string{"A_B_C"});
+		const MidiDeviceRef dotted{MidiUsbDownstream{.name = "Synth Co.", .vendor_id = 1, .product_id = 3}};
+		expect(device_label(dotted, taken)).to_equal(std::string{"Synth Co_"}, "FAT would drop the dot");
+		expect(is_file_name(device_label(dotted, taken))).to_equal(true);
 	});
 
 	it("a device file holding its factory settings and no stack is default", _ {
