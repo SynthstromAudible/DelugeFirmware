@@ -42,6 +42,23 @@ describe scroll_text_w("ui::widgets::oled::scroll_text", $ {
 		expect(st.dir).to_equal(int8_t(-1));                       // reached the end and paused
 		expect(st.next_step_ms - r.input.now_ms).to_equal(uint32_t(widgets::core::kScrollTime));
 	});
+	it("is where the time puts it, however often it is drawn: a late render runs the steps it missed", _ {
+		const char* s = "A VERY LONG LABEL THAT DOES NOT FIT ON THE PANEL";
+		const Rect rect{6, 14, 122, 9};
+		const uint32_t end = widgets::core::kScrollTime + 40 * widgets::core::kScrollStepForwardMs + 3;
+		uitest::Rig48 every; widgets::core::ScrollText each;
+		for (uint32_t t = 0; t <= end; t++) {
+			every.input.now_ms = t; scroll_text(every.frame, rect, s, FontId::Apple7, each);
+		}
+		uitest::Rig48 seldom; widgets::core::ScrollText some;
+		for (uint32_t t = 0; t <= end; t += 37) {
+			seldom.input.now_ms = t; scroll_text(seldom.frame, rect, s, FontId::Apple7, some);
+		}
+		seldom.input.now_ms = end; scroll_text(seldom.frame, rect, s, FontId::Apple7, some);
+		expect(each.offset).to_equal(int16_t(41));
+		expect(some.offset).to_equal(each.offset);
+		expect(some.next_step_ms).to_equal(each.next_step_ms);
+	});
 	it("re-arms the initial pause when the text or rect changes underneath it", _ {
 		uitest::Rig48 r; widgets::core::ScrollText st;
 		const char* s1 = "A VERY LONG LABEL THAT DOES NOT FIT ON THE PANEL";

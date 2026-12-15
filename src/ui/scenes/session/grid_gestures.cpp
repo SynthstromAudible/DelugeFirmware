@@ -582,9 +582,13 @@ void SessionScene::advance_pulse() {
 		}
 		return;
 	}
-	// One step per firing, re-armed from the firing, as `uiTimerManager.setTimer(SELECTED_CLIP_PULSE, kPulseRate)`.
+	// One step per firing, as `uiTimerManager.setTimer(SELECTED_CLIP_PULSE, kPulseRate)` re-armed from a firing that
+	// comes on time: each step is timed from when the one before it was due, so how often the scene ticks moves no
+	// step. A tick far behind (the view was away) takes one step and carries on from now.
 	if (static_cast<int32_t>(now_ms_ - pulse_due_ms_) >= 0) {
-		pulse_due_ms_ = now_ms_ + kPulseMs;
+		pulse_due_ms_ = static_cast<int32_t>(now_ms_ - pulse_due_ms_) < static_cast<int32_t>(kPulseMs)
+		                    ? pulse_due_ms_ + kPulseMs
+		                    : now_ms_ + kPulseMs;
 		pulse_step();
 	}
 }
