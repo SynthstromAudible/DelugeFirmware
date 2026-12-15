@@ -182,9 +182,10 @@ public:
 	deluge::dsp::smooth::saturation::Ramp saturationRamp;
 
 	/// The q31 levels normal signals peak at, for a sound and for a kit, audio clip or the song: where the smooth
-	/// saturation's knee and the smooth bitcrush's floor sit
-	static constexpr float kSoundUnit = 67108864.f; // 2^26
-	static constexpr float kClipUnit = 268435456.f; // 2^28
+	/// saturation's knee and the smooth bitcrush's floor are based on expected level. Measured in delugemu off default
+	/// shift+synth
+	static constexpr float kSoundUnit = 4194304.f; // 2^22
+	static constexpr float kClipUnit = 33554432.f; // 2^25
 	FilterMode lpfMode;
 	FilterMode hpfMode;
 	FilterRoute filterRoute;
