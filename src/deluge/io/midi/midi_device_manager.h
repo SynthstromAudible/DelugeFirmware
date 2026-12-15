@@ -120,6 +120,11 @@ extern deluge::midi::Connection dinConnection;
 [[nodiscard]] deluge::midi::GroupProtocol& computerGroup(int32_t controller, deluge::midi::UpstreamPort port);
 /// The live group @p route reaches on @p device's connections, or null where none is connected.
 [[nodiscard]] deluge::midi::GroupProtocol* groupOn(const deluge::midi::Device& device, deluge::midi::Route route);
+/// Sets @p device's @p direction zones, in its configuration (what is saved) and in every live group it has (DIN's, the
+/// computer's, each plugged-in unit's connection): the one path a menu edit and the settings applied both take. Held
+/// notes stay; announcing an output change to the device is the caller's.
+void setPortZones(deluge::midi::Device& device, deluge::midi::Direction direction, uint8_t lower_last,
+                  uint8_t upper_last);
 
 /// Calls @p f with each of the computer's port devices, by cable.
 void forEachComputerPort(std::invocable<deluge::midi::Device&> auto&& f) {

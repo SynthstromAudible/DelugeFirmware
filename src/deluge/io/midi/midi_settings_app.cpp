@@ -106,8 +106,8 @@ void point_at(LearnedMIDI& slot, const std::optional<MidiDeviceRef>& device) {
 	return now;
 }
 
-/// Sets @p device's connection and zones; an output zone that changes is announced to the device, as reading its
-/// settings always has.
+/// Sets @p device's connection and zones, its live groups' too (as a menu edit does); an output zone that changes is
+/// announced to the device, as reading its settings always has.
 void set_engine_device(Device& device, const project::MidiDeviceSettings& settings) {
 	const project::MidiConnection& c = settings.connection;
 	device.settings() = DeviceSettings{.send_clock = c.send_clock,
@@ -118,15 +118,8 @@ void set_engine_device(Device& device, const project::MidiDeviceSettings& settin
 	const MpeZones in = zones_of(settings.zones.in);
 	const MpeZones before = device.expression_config().zones(Direction::Out);
 	const MpeZones after = zones_of(settings.zones.out);
-	const auto set = [&](auto& holder) {
-		(void)holder.expression(Direction::In).set_zones(in);
-		(void)holder.expression(Direction::Out).set_zones(after);
-	};
-	set(device.expression_config());
-	// DIN's and the computer's live groups too; a plugged-in unit keeps its live zones until it is next connected
-	if (device.kind() != deluge::midi::DeviceKind::UsbDownstream) {
-		MIDIDeviceManager::forEachConnectedGroup(device, set);
-	}
+	MIDIDeviceManager::setPortZones(device, Direction::In, in.lower_last_member(), in.upper_last_member());
+	MIDIDeviceManager::setPortZones(device, Direction::Out, after.lower_last_member(), after.upper_last_member());
 	if (after.lower_last_member() != before.lower_last_member()) {
 		midiEngine.send_rpn(device, 0, 6, after.lower_last_member());
 	}

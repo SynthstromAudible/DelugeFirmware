@@ -765,6 +765,57 @@ void leg_twin_sysex() {
 	detach_twins();
 }
 
+// The settings applied (a card read, Reset MIDI Devices) reach a plugged-in unit's live groups, as a menu edit does:
+// both of a twin's connections take the store's input zones.
+void leg_apply_hosted() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	deluge::midi::Device* device = hosted_device(0, 0);
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 4);
+		deluge::midi::settings::apply();
+	}
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	const deluge::midi::GroupProtocol* b = deluge::test::cable_group(connectedUSBMIDIDevices[0][1].connection, 0);
+	check("APPLY-HOSTED",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(b != nullptr ? b->zones(Direction::In).lower_last_member() : 0xFF)},
+	      {4, 4});
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
+// A note held on a channel the applied zones take keeps sounding, as one does through a menu edit (MI-CONN-MENU-HELD:
+// a zone set releases nothing).
+void leg_apply_hosted_held() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	endpoint_in(0, {{0x09, 0x92, 0x3C, 0x40}}); // note 60 on channel 3 (index 2)
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* device = hosted_device(0, 0);
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 4);
+		deluge::midi::settings::apply();
+	}
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	check("APPLY-HOSTED-HELD",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(a != nullptr && a->held(2, 0x3C))},
+	      {4, 1});
+	endpoint_in(0, {{0x08, 0x82, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
 // One unit going mid-SysEx leaves the other's SysEx on the same port whole.
 void leg_twin_gone_mid_sysex() {
 	attach_twins();
@@ -1007,6 +1058,8 @@ constexpr void (*kLegs[])() = {leg_conn_boot_zones,
                                leg_twin_sysex,
                                leg_twin_gone_mid_sysex,
                                leg_mcm_snapshot,
+                               leg_apply_hosted,
+                               leg_apply_hosted_held,
                                leg_flash_any_port,
                                leg_bend_snapshot,
                                leg_sysex_after_unplug,

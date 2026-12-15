@@ -171,6 +171,12 @@ deluge::midi::GroupProtocol* groupOn(const Device& device, deluge::midi::Route r
 	return nullptr;
 }
 
+void setPortZones(Device& device, deluge::midi::Direction direction, uint8_t lower_last, uint8_t upper_last) {
+	(void)device.expression_config().set_zones(direction, lower_last, upper_last);
+	forEachConnectedGroup(
+	    device, [&](deluge::midi::GroupProtocol& group) { (void)group.set_zones(direction, lower_last, upper_last); });
+}
+
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
 

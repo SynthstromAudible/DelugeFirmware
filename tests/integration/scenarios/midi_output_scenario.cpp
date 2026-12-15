@@ -40,6 +40,7 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/usb_midi_capture.h"
 #include "support/midi_live_group.h"
+#include "support/midi_settings_held.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -1001,6 +1002,37 @@ void leg_sysex_port_recount() {
 	check("SYSEX-PORT-RECOUNT", {with}, {without});
 }
 
+// The settings applied set a plugged-in unit's output zones on its live group and announce them to it with the RPN 6
+// a menu edit sends (`midiEngine.send_rpn` on channel 1, as the menu writer calls it).
+void leg_apply_hosted_announce() {
+	using deluge::midi::Direction;
+	fresh();
+	const DelugeMidiEndpoint seam = endpoint("MO-APPLY", 1, 1, 0x1209, 0x0eaa);
+	deluge_host_usb_endpoint_attach(0, &seam);
+	connect_routines();
+	deluge::midi::Device* device = hosted_named("MO-APPLY");
+	Bytes got;
+	Bytes want;
+	if (device != nullptr) {
+		{
+			const deluge::test::midi_settings::Held held;
+			deluge::test::midi_settings::store_lower_members(*device, Direction::Out, 6);
+			deluge::midi::settings::apply();
+			got = flatten(drain_endpoint(0));
+			const deluge::midi::GroupProtocol* live =
+			    deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+			got.push_back(live != nullptr ? live->zones(Direction::Out).lower_last_member() : 0xFF);
+		}
+		(void)drain_endpoint(0); // the store put back
+		midiEngine.send_rpn(*device, 0, 6, 6);
+		want = flatten(drain_endpoint(0));
+		want.push_back(6);
+	}
+	check("APPLY-HOSTED-ANNOUNCE", got, want.empty() ? Bytes{0xFF} : want);
+	deluge_host_usb_endpoint_detach(0);
+	connect_routines();
+}
+
 // A real LUMI Keys BLOCK is a device the Deluge sends no music to, but its own configuration (zones, colours, scale)
 // is still sent to it: the policy drops music and replies, not what the device's driver addresses to it.
 void leg_lumi_block_config() {
@@ -1124,6 +1156,7 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_sysex_port_announce,
                                leg_sysex_port_recount,
                                leg_lumi_block_config,
+                               leg_apply_hosted_announce,
                                leg_feedback_bound,
                                leg_feedback_unbound};
 
