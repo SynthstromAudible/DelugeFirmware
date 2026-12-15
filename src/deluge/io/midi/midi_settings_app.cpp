@@ -48,6 +48,8 @@ uint32_t g_generation = 0;
 
 /// A save asked for while a load or save ran.
 bool g_save_pending = false;
+/// A load asked for while a load or save ran: a card reinserted.
+bool g_load_pending = false;
 /// The factory reset's emptying of `SETTINGS/MIDI/`, asked for while a load or save ran.
 bool g_clear_pending = false;
 /// The import ran with the c1.1/c1.2 follow settings in flash: once the save lands, flash is stamped.
@@ -249,11 +251,19 @@ void import_from_flash() {
 }
 
 void cleared(bool ok, void* ctx);
+void load_done(bool ok, void* ctx);
 
 /// Runs what waited for the load or save that just ended.
 void run_pending() {
 	if (g_clear_pending) {
 		g_clear_pending = !begin_clear(&cleared, nullptr);
+		return;
+	}
+	if (g_load_pending) {
+		// The card's files replace the store: a save waiting would write another card's settings onto this one.
+		g_load_pending = false;
+		g_save_pending = false;
+		(void)begin_load(g_store, &load_done, nullptr);
 		return;
 	}
 	if (g_save_pending) {
@@ -295,6 +305,11 @@ void write_store() {
 }
 
 void load_done(bool ok, void* /*ctx*/) {
+	if (g_load_pending) {
+		// Read from a card since swapped: nothing it read is projected or imported. Its caller hears the re-read's end.
+		run_pending();
+		return;
+	}
 	// An unreadable Follow.json holds the import flag the store cannot see: importing would write over it, and the
 	// slots flash still holds are imported once it reads again.
 	if (!g_store.follow.flash_imported && g_store.follow_state != project::FileState::Unreadable) {
@@ -361,6 +376,10 @@ void capture() {
 }
 
 void save() {
+	if (busy()) {
+		g_save_pending = true; // captured when it runs: a load running holds a store not yet the card's
+		return;
+	}
 	capture();
 	if (std::ranges::any_of(g_store.devices, [](const project::DeviceFile& f) { return f.dirty; })) {
 		tell_hosted_devices();
@@ -369,10 +388,13 @@ void save() {
 }
 
 bool load(bytes::DoneFn on_done) {
-	if (busy()) {
-		return false;
+	if (on_done != nullptr || !busy()) {
+		g_load_done = on_done;
 	}
-	g_load_done = on_done;
+	if (busy()) {
+		g_load_pending = true;
+		return true;
+	}
 	return begin_load(g_store, &load_done, nullptr);
 }
 

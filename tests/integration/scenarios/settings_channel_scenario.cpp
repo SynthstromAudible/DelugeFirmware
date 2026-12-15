@@ -50,12 +50,17 @@
 #include "io/file.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_engine.h"
 #include "io/midi/midi_settings_app.h"
+#include "io/midi/midi_settings_files.h"
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
+#include "libdeluge/file_io.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
+#include "serialization/parse_json.h"
 #include "storage/byte_channel.h"
 #include "ui/scenes/performance/performance_state.h"
 
@@ -65,6 +70,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
@@ -228,6 +234,14 @@ enum class Stage : uint8_t {
 	MidiLargeLoad,
 	MidiLargeLoadWait,
 	MidiLargeCheck,
+	MidiSwapSave,
+	MidiSwapWait,
+	MidiSwapCheck,
+	MidiLoadSavePrep,
+	MidiLoadSavePrepWait,
+	MidiLoadSave,
+	MidiLoadSaveWait,
+	MidiLoadSaveCheck,
 	UnlinkWrite,
 	UnlinkWait,
 	UnlinkCheck,
@@ -307,6 +321,10 @@ constexpr const char* kLargeMap = "Large";
 constexpr const char* kLargeMapFile = "SETTINGS/MIDI/Mappings/Large.json";
 constexpr int32_t kLargeBindings = 240;
 
+/// The MIDI swap stage's reading of Follow.json before its save, and whether the load asked across the swap began.
+int32_t g_swapKitRootBefore = -1;
+bool g_swapLoadBegan = false;
+
 /// The large map's bindings: a note command each, on every channel and note in turn.
 std::vector<deluge::project::MidiBinding> largeBindings() {
 	std::vector<deluge::project::MidiBinding> bindings;
@@ -354,6 +372,21 @@ bool readWholeFile(const char* path, std::vector<uint8_t>& out) {
 	}
 	(void)opened->close();
 	return true;
+}
+
+/// The kit root note `SETTINGS/MIDI/Follow.json` on the card holds; -1 when it does not read.
+int32_t kitRootOnCard() {
+	std::vector<uint8_t> text;
+	if (!readWholeFile(std::string{deluge::midi::settings::kFollowPath}.c_str(), text)) {
+		return -1;
+	}
+	const auto root =
+	    deluge::serialization::parseJson(std::string_view{reinterpret_cast<const char*>(text.data()), text.size()});
+	if (!root.has_value()) {
+		return -1;
+	}
+	const auto follow = deluge::project::decode_midi_follow(*root);
+	return follow.has_value() ? follow->value.kit_root_note : -1;
 }
 
 /// Advance to `next` once the seam is idle; the wait reports it and the scenario moves to `onTimeout` if it never is.
@@ -547,7 +580,8 @@ void runTick() {
 			if (!head) {
 				missing++;
 			}
-			// Every settings document must fit the channel: after boot, one that does not has no way onto the card.
+			// These documents go through the channel's copying read and write, so each must fit it. (The MIDI settings
+			// are read and written whole, at any size: MIDI-LARGE below; these small ones fit all the same.)
 			const size_t bound = DELUGE_FILE_BYTES_MAX_BYTES;
 			printf("SC-FITS file=%s bytes=%zu bound=%zu\n", path, bytes.size(), bound);
 			if (!read || bytes.size() > bound) {
@@ -629,6 +663,89 @@ void runTick() {
 		std::erase(store.follow.mappings, std::string{kLargeMap});
 		store.follow_dirty = true;
 		std::erase_if(store.library, [](const deluge::project::MappingsFile& f) { return f.name == kLargeMap; });
+		g_stage = Stage::MidiSwapSave;
+		break;
+	}
+
+	case Stage::MidiSwapSave: {
+		// A card swapped while a save runs (the card is remounted, as reinserting one does): the save is not carried
+		// on onto the card now in the slot, and the re-read the reinsert asks for is not refused for the save running.
+		g_swapKitRootBefore = kitRootOnCard();
+		midiEngine.midiFollowKitRootNote = static_cast<uint8_t>((g_swapKitRootBefore + 7) % 128); // a menu edit
+		deluge::midi::settings::save();
+		(void)deluge_efatfs_remount();
+		g_swapLoadBegan = deluge::midi::settings::load(nullptr);
+		g_stage = Stage::MidiSwapWait;
+		break;
+	}
+
+	case Stage::MidiSwapWait:
+		if (deluge::midi::settings::busy()) {
+			break; // the load the swap asked for, after the save it ended
+		}
+		waitIdleThen("MIDI-SWAP the settings seam going idle", Stage::MidiSwapCheck, Stage::Restore);
+		break;
+
+	case Stage::MidiSwapCheck: {
+		const int32_t onCard = kitRootOnCard();
+		const int32_t held = deluge::midi::settings::store().follow.kit_root_note;
+		printf("SC-MIDI-SWAP before=%d on_card=%d held=%d load_began=%d\n", g_swapKitRootBefore, onCard, held,
+		       (int)g_swapLoadBegan);
+		if (!g_swapLoadBegan) {
+			g_report.fail("MIDI-SWAP the re-read a reinserted card asks for was refused while a save ran");
+		}
+		if (onCard != g_swapKitRootBefore || held != g_swapKitRootBefore) {
+			g_report.fail("MIDI-SWAP a save begun before the swap was carried on, or the store is not the card's");
+		}
+		// Back to what MIDI-LARGE left for the stages after: the large map out of the stack.
+		deluge::project::MidiSettings& store = deluge::midi::settings::store();
+		std::erase(store.follow.mappings, std::string{kLargeMap});
+		store.follow_dirty = true;
+		g_stage = Stage::MidiLoadSavePrep;
+		break;
+	}
+
+	case Stage::MidiLoadSavePrep:
+		// DIN off its factory settings, saved: the card holds its file.
+		MIDIDeviceManager::dinMIDIPorts.settings().thru = true;
+		deluge::midi::settings::save();
+		g_stage = Stage::MidiLoadSavePrepWait;
+		break;
+
+	case Stage::MidiLoadSavePrepWait:
+		if (deluge::midi::settings::busy()) {
+			break;
+		}
+		waitIdleThen("MIDI-LOAD-SAVE the settings seam going idle", Stage::MidiLoadSave, Stage::Restore);
+		break;
+
+	case Stage::MidiLoadSave:
+		// A save point reached while a load runs (a song saved just after a card went back in): what it captures from
+		// the engine is the old card's, and the store being filled is the new one's, so it waits for the load.
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = true;
+		(void)deluge::midi::settings::load(nullptr);
+		deluge::midi::settings::save();
+		g_stage = Stage::MidiLoadSaveWait;
+		break;
+
+	case Stage::MidiLoadSaveWait:
+		if (deluge::midi::settings::busy()) {
+			break;
+		}
+		waitIdleThen("MIDI-LOAD-SAVE the settings seam going idle", Stage::MidiLoadSaveCheck, Stage::Restore);
+		break;
+
+	case Stage::MidiLoadSaveCheck: {
+		const auto& devices = deluge::midi::settings::store().devices;
+		const auto din = std::ranges::count_if(devices, [](const deluge::project::DeviceFile& f) {
+			return f.settings.device == deluge::project::MidiDeviceRef{deluge::project::MidiDin{}};
+		});
+		printf("SC-MIDI-LOAD-SAVE din_files=%td\n", din);
+		if (din > 1) {
+			g_report.fail("MIDI-LOAD-SAVE a save during a load left two files for one device");
+		}
+		MIDIDeviceManager::dinMIDIPorts.settings().thru = false;
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = false;
 		g_stage = Stage::UnlinkWrite;
 		break;
 	}

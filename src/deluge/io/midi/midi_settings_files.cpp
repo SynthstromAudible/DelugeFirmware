@@ -21,6 +21,7 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "libdeluge/file_bytes.h"
+#include "libdeluge/file_io.h"
 #include "project/midi_settings_codec.h"
 #include "runtime/app_loop.h"
 #include "serialization/parse_json.h"
@@ -113,7 +114,8 @@ struct Job {
 	void* ctx{nullptr};
 	bool ok{true}; ///< no operation the card refused
 	bool running{false};
-	bool took{false}; ///< a save merged a map the card held into the store's
+	bool took{false};  ///< a save merged a map the card held into the store's
+	uint32_t mount{0}; ///< the card's mount generation when it began: another card is not this job's
 };
 
 bool g_took_from_card = false;
@@ -269,6 +271,11 @@ bool poll_swap(Op& op) {
 	return false;
 }
 
+/// Whether the card was remounted since the running job began: a card swapped, which nothing more is done to.
+[[nodiscard]] bool card_changed() {
+	return g_job.running && deluge_efatfs_mount_generation() != g_job.mount;
+}
+
 /// Asks again for a document read or write the channel refused, within the stall bound: only a channel that finished
 /// nothing in that span fails it. Whether it ended.
 bool refused(Op& op) {
@@ -292,6 +299,10 @@ bool waiting() {
 /// copying through its own bounded buffer, so a large mappings file reads as a small one does. Whether it ended.
 bool poll_read(Op& op) {
 	if (!op.issued) {
+		if (card_changed()) {
+			op.result = Result::Failed;
+			return true;
+		}
 		if (op.bytes.empty()) {
 			op.bytes.resize(kFirstReadBytes);
 		}
@@ -334,6 +345,10 @@ bool poll_read(Op& op) {
 /// One poll of a whole-document write from the op's bytes, of any size. Whether it ended.
 bool poll_write(Op& op) {
 	if (!op.issued) {
+		if (card_changed()) {
+			op.result = Result::Failed; // never onto the card now in the slot
+			return true;
+		}
 		if (!deluge_file_bytes_request_write_from(op.path.c_str(), op.bytes.data(),
 		                                          static_cast<uint32_t>(op.bytes.size()), true)) {
 			return refused(op);
@@ -763,6 +778,7 @@ void finish() {
 void start(Job job) {
 	g_job = job;
 	g_job.running = true;
+	g_job.mount = deluge_efatfs_mount_generation();
 	admit_queued();
 	service();
 }
@@ -781,6 +797,14 @@ void service() {
 	while (!g_steps.empty()) {
 		if (!advance(g_steps.front().op)) {
 			return;
+		}
+		if (card_changed()) {
+			// The card was swapped: what is left was meant for the one taken out. Only the operation in hand had
+			// started, and it has ended, so nothing the channel holds goes with the rest.
+			g_steps.clear();
+			g_queued.clear();
+			g_job.ok = false;
+			break;
 		}
 		Step step = std::move(g_steps.front());
 		g_steps.pop_front();

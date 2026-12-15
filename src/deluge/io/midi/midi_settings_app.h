@@ -48,14 +48,17 @@ void apply();
 ///        channels and settings, each device's connection and zones) into the store.
 void capture();
 
-/// @brief A save point: capture(), then write what changed. A save asked for while one runs follows it.
+/// @brief A save point: capture(), then write what changed. A save asked for while a load or save runs follows it, and
+///        captures then: a load running holds a store that is not yet the card's.
 void save();
 
 /// @brief Reads the card's settings, replacing the store; imports the old flash settings once; projects; saves what the
 ///        import or the old-card notice changed.
 /// @param on_done Called once when it ends (outcome Parsed, or Unreadable when the card refused something); may be
 ///                nullptr.
-/// @return Whether it began: false while a load or save runs.
+/// @return Whether it was taken (always): one asked for while a load or save runs follows it, before any save waiting
+///         (a reinserted card's files replace the store, so what the save would write is not this card's), and a
+///         load running when the card changes ends without projecting what it read.
 bool load(storage::bytes::DoneFn on_done);
 
 /// @brief A global command's engine slot was learned or cleared (MIDI learn): the store learns or unlearns it, then
