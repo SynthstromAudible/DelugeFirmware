@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::midi::settings {
@@ -175,7 +176,10 @@ void apply_follow() {
 
 void apply_devices() {
 	for (const project::DeviceFile& file : g_store.devices) {
-		if (Device* device = bridge::cable_for(file.settings.device); device != nullptr) {
+		// Only to the cable the file names: a multi-port device's any-port file (a command learned from any of its
+		// ports) holds a stack, not one port's settings
+		Device* device = bridge::cable_for(file.settings.device);
+		if (device != nullptr && bridge::reference_of(*device, false) == file.settings.device) {
 			set_engine_device(*device, file.settings);
 		}
 	}
@@ -214,6 +218,17 @@ void apply_devices() {
 
 /// The old flash settings as the import reads them: the slots flash filled the engine's with at boot, and the c1.1/c1.2
 /// follow settings when flash still held them.
+/// Gives each device file the store made past the first @p had its device's factory settings: the store makes a file
+/// for a device it learns a command from with none of the device's settings, and applying it would set the device's
+/// connection and zones to nothing.
+void start_at_factory(size_t had) {
+	for (project::DeviceFile& file : std::span{g_store.devices}.subspan(had)) {
+		const project::MidiDeviceSettings factory = factory_device(file.settings.device);
+		file.settings.connection = factory.connection;
+		file.settings.zones = factory.zones;
+	}
+}
+
 void import_from_flash() {
 	std::array<project::LegacySlot, project::kGlobalCommandCount> slots{};
 	for (size_t c = 0; c < slots.size(); ++c) {
@@ -223,9 +238,11 @@ void import_from_flash() {
 		                               .device = device_of(slot.cable, slot.any_port)};
 	}
 	const bool legacy_follow = FlashStorage::areLegacyMidiFollowSettingsPending();
+	const size_t had = g_store.devices.size();
 	project::import_flash(
 	    g_store, slots, legacy_follow ? std::optional{engine_follow()} : std::optional<project::MidiFollowSettings>{});
 	g_stamp_after_save = legacy_follow;
+	start_at_factory(had);
 }
 
 void cleared(bool ok, void* ctx);
@@ -356,8 +373,10 @@ void slot_changed(project::GlobalCommand command) {
 	const std::optional<project::MidiControl> control =
 	    project::command_control_of_legacy(command, slot.channelOrZone, slot.noteOrCC);
 	if (control.has_value()) {
+		const size_t had = g_store.devices.size();
 		project::learn_command(g_store, command, *control, device_of(slot.cable, slot.any_port),
 		                       MIDIDeviceManager::differentiatingInputsByDevice);
+		start_at_factory(had);
 	}
 	else {
 		project::unlearn_command(g_store, command);

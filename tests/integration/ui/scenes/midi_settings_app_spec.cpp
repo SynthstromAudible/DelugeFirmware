@@ -30,11 +30,13 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_settings_app.h"
 #include "io/midi/midi_settings_files.h"
+#include "model/project_bridge/midi_command.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "serialization/parse_json.h"
 #include "support/midi_settings_held.h"
 #include "support/printers/midi_settings_printer.h"
+#include "support/spec_device.h"
 
 #include <algorithm>
 #include <optional>
@@ -166,6 +168,40 @@ describe midi_settings_app("the app on the MIDI settings store", ${
 		expect(follow.value_or(MidiFollowSettings{}).flash_imported).to_equal(true);
 		reload();
 		expect(bindings_of("Commands")).to_equal(std::vector{note_command(GlobalCommand::RECORD, 0, 62)}, "not imported twice");
+	});
+
+	it("a slot imported from the MPE port leaves the port's zones as the factory set them", _ {
+		const deluge::midi::Device& mpe = MIDIDeviceManager::upstreamUSBMIDICable2;
+		const uint8_t lower = mpe.group().zones(deluge::midi::Direction::In).lower_last_member();
+		const uint8_t upper = mpe.group().zones(deluge::midi::Direction::In).upper_last_member();
+		settings::store() = MidiSettings{};
+		slot(GlobalCommand::PLAY).cable = &MIDIDeviceManager::upstreamUSBMIDICable2;
+		slot(GlobalCommand::PLAY).any_port = false;
+		slot(GlobalCommand::PLAY).channelOrZone = 0;
+		slot(GlobalCommand::PLAY).noteOrCC = 61;
+		reload();
+		expect(bindings_of("Learned USB MPE")).to_equal(std::vector{note_command(GlobalCommand::PLAY, 0, 61)});
+		expect(mpe.group().zones(deluge::midi::Direction::In).lower_last_member()).to_equal(lower);
+		expect(mpe.group().zones(deluge::midi::Direction::In).upper_last_member()).to_equal(upper);
+		slot(GlobalCommand::PLAY).cable = nullptr;
+	});
+
+	it("a slot imported from a device on any port leaves each port's settings alone", _ {
+		deluge::ui::test::SpecDevice sq{"SQ-1", 0x1c75, 0x0288};
+		sq.own_endpoint.set_multi_port(); // a port of its own, so its settings are not the any-port binding's
+		const deluge::ui::test::PluggedIn plugged{sq};
+		const bool held = !sq.settings().send_clock;
+		sq.settings().send_clock = held;
+		settings::store() = MidiSettings{};
+		settings::save(); // the card holds the port's settings and a Follow.json not yet imported
+		slot(GlobalCommand::PLAY).cable = &sq;
+		slot(GlobalCommand::PLAY).any_port = true;
+		slot(GlobalCommand::PLAY).channelOrZone = 0;
+		slot(GlobalCommand::PLAY).noteOrCC = 61;
+		reload();
+		expect(sq.settings().send_clock).to_equal(held);
+		slot(GlobalCommand::PLAY).cable = nullptr;
+		slot(GlobalCommand::PLAY).any_port = false;
 	});
 
 	it("a re-read replaces the store", _ {
