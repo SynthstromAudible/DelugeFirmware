@@ -16,7 +16,7 @@ inline constexpr plugin::CodecContext kAtOne{.input_tick_magnitude = 1};
 /// Every effect setting away from its default.
 inline EffectStates busy() {
 	EffectStates s;
-	s.filter = {.lpf_mode = FilterMode::SVF_NOTCH, .hpf_mode = FilterMode::SVF_BAND, .route = FilterRoute::Parallel};
+	s.filter = {.lpf_mode = LpfMode::SvfNotch, .hpf_mode = HpfMode::SvfBand, .route = FilterRoute::Parallel};
 	s.saturation.clipping_amount = 3;
 	s.mod_fx.type = ModFxType::Grain;
 	s.delay = {.ping_pong = false,

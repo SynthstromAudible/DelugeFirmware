@@ -134,10 +134,10 @@ bool write_effect_setting(EffectStates& states, std::string_view path, const ser
 		states.mod_fx.type = parse_mod_fx_type(value.str());
 	}
 	else if (entry == "lpfMode") {
-		states.filter.lpf_mode = parse_filter_mode(value.str());
+		states.filter.lpf_mode = parse_lpf_mode(value.str());
 	}
 	else if (entry == "hpfMode") {
-		states.filter.hpf_mode = parse_filter_mode(value.str());
+		states.filter.hpf_mode = parse_hpf_mode(value.str());
 	}
 	else if (entry == "filterRoute") {
 		states.filter.route = parse_filter_route(value.str());

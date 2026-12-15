@@ -123,7 +123,7 @@ describe effect_codec("an owner element's effect entries", ${
 		auto doc = deluge::serialization::parseXml(R"(<sound lpfMode="12dB"/>)");
 		EffectStates read = busy();
 		decode(*doc->find("sound"), read, kAtOne);
-		expect(read.filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_12DB);
+		expect(read.filter.lpf_mode).to_equal(LpfMode::Transistor12dB);
 		expect(read.delay).to_equal(busy().delay);
 	});
 });

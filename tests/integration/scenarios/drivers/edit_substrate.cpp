@@ -108,6 +108,8 @@
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
 
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace {
@@ -1283,7 +1285,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 			return deluge::edits::apply(ctx, edit);
 		};
 		check(applied("lpfMode", Value::makeScalar("SVF_Notch")) == Error::NONE, (name + ": lpfMode applied").c_str());
-		check(deluge::model::effects_owner_of(o.owner)->effects().filter.lpf_mode == FilterMode::SVF_NOTCH,
+		check(deluge::model::effects_owner_of(o.owner)->effects().filter.lpf_mode == LpfMode::SvfNotch,
 		      (name + ": the owner's filter").c_str());
 		check(deluge::model::effects_owner_of(o.owner)->binding->renderEffects()
 		          == deluge::model::effects_owner_of(o.owner)->effects(),
@@ -1291,7 +1293,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		deluge::project::FxChain* chain = ctx.model.resolveChain(o.address);
 		const deluge::effects::EffectStates* held =
 		    chain != nullptr ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
-		check(held != nullptr && held->filter.lpf_mode == FilterMode::SVF_NOTCH,
+		check(held != nullptr && held->filter.lpf_mode == LpfMode::SvfNotch,
 		      (name + ": the chain record holds it").c_str());
 		check(deluge::harness::chainIncoherence(ctx.song).empty(), (name + ": the chain is coherent").c_str());
 
@@ -1484,13 +1486,13 @@ void testChainRecordOwnsState(deluge::edits::Context& ctx) {
 	Instrument* kitOutput = StorageManager::createNewInstrument(OutputType::KIT, &kitParams);
 	auto& kit = *static_cast<Kit*>(kitOutput);
 	deluge::effects::EffectStates seeded = kit.effectsOwner()->effects();
-	seeded.filter.lpf_mode = FilterMode::SVF_BAND;
+	seeded.filter.lpf_mode = LpfMode::SvfBand;
 	deluge::model::storeEffects(*kit.effectsOwner(), seeded); // what it plays before it joins the song
 	ctx.song.addOutput(kitOutput);
 	const ChainAddress kitChain{.kind = ChainAddress::Kind::OUTPUT, .id = kitOutput->id().value_or(0)};
 	check(recordEffects(ctx, kitChain) == &kit.effectsOwner()->effects(),
 	      "chain ownership: a kit plays its record's effects");
-	check(kit.effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_BAND,
+	check(kit.effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfBand,
 	      "chain ownership: its record took what it played");
 
 	AudioOutput* audio = ctx.song.createNewAudioOutput();
@@ -1507,33 +1509,33 @@ void testChainRecordOwnsState(deluge::edits::Context& ctx) {
 
 	AudioOutput* clone = ctx.song.createNewAudioOutput();
 	deluge::effects::EffectStates notch = audio->effectsOwner()->effects();
-	notch.filter.lpf_mode = FilterMode::SVF_NOTCH;
+	notch.filter.lpf_mode = LpfMode::SvfNotch;
 	deluge::model::storeEffects(*audio->effectsOwner(), notch);
 	clone->cloneFrom(audio);
 	const ChainAddress cloneChain{.kind = ChainAddress::Kind::OUTPUT, .id = clone->id().value_or(0)};
 	check(recordEffects(ctx, cloneChain) == &clone->effectsOwner()->effects()
 	          && &clone->effectsOwner()->effects() != &audio->effectsOwner()->effects()
-	          && clone->effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_NOTCH,
+	          && clone->effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfNotch,
 	      "chain ownership: a cloned audio track plays its own record, holding what it cloned");
 
 	// Deleted as a track is: the record goes now, the owner when the render lets go of it.
 	const deluge::effects::EffectStates* kitRecord = &kit.effectsOwner()->effects();
 	ctx.song.deleteOutputThatIsInMainList(&kit, false);
 	check(&kit.effectsOwner()->effects() != kitRecord
-	          && kit.effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_BAND
+	          && kit.effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfBand
 	          && kit.effectsOwner()->view->filterType() == FilterType::Hpf,
 	      "chain ownership: a kit whose record goes keeps its effects and view");
 	deluge::effects::EffectStates after = kit.effectsOwner()->effects();
-	after.filter.lpf_mode = FilterMode::SVF_NOTCH;
+	after.filter.lpf_mode = LpfMode::SvfNotch;
 	deluge::model::storeEffects(*kit.effectsOwner(), after);
-	check(kit.effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_NOTCH,
+	check(kit.effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfNotch,
 	      "chain ownership: and a direct store still writes them");
 	AudioEngine::retire(&kit);
 
 	const deluge::effects::EffectStates* audioRecord = &audio->effectsOwner()->effects();
 	ctx.song.deleteOutputThatIsInMainList(audio, false);
 	check(&audio->effectsOwner()->effects() != audioRecord
-	          && audio->effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_NOTCH,
+	          && audio->effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfNotch,
 	      "chain ownership: an audio track whose record goes keeps its effects");
 	AudioEngine::retire(audio);
 }
@@ -1547,7 +1549,7 @@ void testGestureOnUndoHeldOwner(deluge::edits::Context& ctx) {
 	ctx.song.addOutput(kitOutput);
 	ctx.song.removeOutputFromMainList(kitOutput); // as an undo of its creation removes it
 	deluge::edits::changeEffect(ctx.song, &kit, "lpfMode", deluge::serialization::Value::makeScalar("SVF_Notch"));
-	check(kit.effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_NOTCH,
+	check(kit.effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfNotch,
 	      "undo-held owner: a gesture still reaches it");
 	ctx.song.addOutput(kitOutput, true); // as its redo puts it back
 	check(deluge::harness::chainIncoherence(ctx.song).empty(), "undo-held owner: put back, it plays its record");

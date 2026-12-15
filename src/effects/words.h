@@ -17,23 +17,14 @@
 
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
 namespace deluge::effects {
-
-/// @brief A filter's circuit. The ladders come first and are contiguous; SVF_BAND is the first high-pass mode and
-/// SVF_NOTCH the last low-pass one; OFF is last and means no filter.
-enum class FilterMode : uint8_t {
-	TRANSISTOR_12DB,
-	TRANSISTOR_24DB,
-	TRANSISTOR_24DB_DRIVE,
-	SVF_BAND,
-	SVF_NOTCH,
-	HPLADDER,
-	OFF,
-};
 
 /// @brief Which filter a chain's filter knob edits, in the order the file words name them (`kFilterTypeWords` in
 /// effects/chain.h).
@@ -84,60 +75,121 @@ enum class ModFxParam : uint8_t {
 /// @brief How many mod-FX params there are.
 inline constexpr int32_t kNumModFxParams = std::to_underlying(ModFxParam::Offset) + 1;
 
-/// @brief How many modes the low-pass filter cycles through: the modes up to and including SVF_NOTCH.
-inline constexpr int32_t kNumLPFModes = std::to_underlying(FilterMode::SVF_NOTCH) + 1;
-/// @brief The first high-pass mode, as an index.
-inline constexpr int32_t kFirstHPFMode = std::to_underlying(FilterMode::SVF_BAND);
-/// @brief How many modes the high-pass filter cycles through: SVF_BAND up to, not including, OFF.
-inline constexpr int32_t kNumHPFModes = std::to_underlying(FilterMode::OFF) - kFirstHPFMode;
+/// @brief A low-pass filter's circuit, in the order its mode menu lists them; Off is no filter.
+enum class LpfMode : uint8_t {
+	Transistor12dB,
+	Transistor24dB,
+	Transistor24dBDrive,
+	SvfBand,
+	SvfNotch,
+	Off,
+};
+
+/// @brief A high-pass filter's circuit, in the order its mode menu lists them; Off is no filter.
+enum class HpfMode : uint8_t {
+	SvfBand,
+	SvfNotch,
+	HpLadder,
+	Off,
+};
+
+/// @brief The low-pass circuits a mode change cycles through, in menu order (Off is not among them).
+inline constexpr std::array kLpfModes{LpfMode::Transistor12dB, LpfMode::Transistor24dB, LpfMode::Transistor24dBDrive,
+                                      LpfMode::SvfBand, LpfMode::SvfNotch};
+/// @brief The high-pass circuits a mode change cycles through, in menu order (Off is not among them).
+inline constexpr std::array kHpfModes{HpfMode::SvfBand, HpfMode::SvfNotch, HpfMode::HpLadder};
+
+/// @brief The low-pass mode a mode change moves to from @p mode: the next circuit, wrapping. From Off it is
+/// 24dBDrive, where the device has always gone.
+[[nodiscard]] constexpr LpfMode next_mode(LpfMode mode) noexcept {
+	if (mode == LpfMode::Off) {
+		return LpfMode::Transistor24dBDrive;
+	}
+	const auto* const at = std::ranges::find(kLpfModes, mode);
+	return std::next(at) == kLpfModes.end() ? kLpfModes.front() : *std::next(at);
+}
+
+/// @brief The high-pass mode a mode change moves to from @p mode: the next circuit, wrapping. From Off it is
+/// SVF_Notch, where the device has always gone.
+[[nodiscard]] constexpr HpfMode next_mode(HpfMode mode) noexcept {
+	if (mode == HpfMode::Off) {
+		return HpfMode::SvfNotch;
+	}
+	const auto* const at = std::ranges::find(kHpfModes, mode);
+	return std::next(at) == kHpfModes.end() ? kHpfModes.front() : *std::next(at);
+}
 
 /// @brief @p mode as a file writes it.
-[[nodiscard]] constexpr std::string_view to_string(FilterMode mode) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(LpfMode mode) noexcept {
 	switch (mode) {
-	case FilterMode::TRANSISTOR_12DB:
+	case LpfMode::Transistor12dB:
 		return "12dB";
-	case FilterMode::TRANSISTOR_24DB:
+	case LpfMode::Transistor24dB:
 		return "24dB";
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
+	case LpfMode::Transistor24dBDrive:
 		return "24dBDrive";
-	case FilterMode::SVF_BAND:
+	case LpfMode::SvfBand:
 		return "SVF_Band";
-	case FilterMode::SVF_NOTCH:
+	case LpfMode::SvfNotch:
 		return "SVF_Notch";
-	case FilterMode::HPLADDER:
-		return "HPLadder";
-	case FilterMode::OFF:
+	case LpfMode::Off:
 		break;
 	}
 	return "Off";
 }
 
-/// @brief The filter mode a file names @p text; OFF for a name no mode has.
-[[nodiscard]] constexpr FilterMode parse_filter_mode(std::string_view text) noexcept {
-	for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB_DRIVE,
-	                        FilterMode::SVF_BAND, FilterMode::SVF_NOTCH, FilterMode::HPLADDER}) {
-		if (to_string(mode) == text) {
-			return mode;
-		}
+/// @brief @p mode as a file writes it.
+[[nodiscard]] constexpr std::string_view to_string(HpfMode mode) noexcept {
+	switch (mode) {
+	case HpfMode::SvfBand:
+		return "SVF_Band";
+	case HpfMode::SvfNotch:
+		return "SVF_Notch";
+	case HpfMode::HpLadder:
+		return "HPLadder";
+	case HpfMode::Off:
+		break;
 	}
-	return FilterMode::OFF;
+	return "Off";
 }
 
-/// @brief The family a filter mode belongs to.
-/// @param mode The filter mode.
-/// @return The family; NONE for OFF.
-[[nodiscard]] constexpr FilterFamily filter_family(FilterMode mode) noexcept {
+/// @brief The low-pass mode a file names @p text; Off for a word no low-pass circuit has (a high-pass's included).
+[[nodiscard]] constexpr LpfMode parse_lpf_mode(std::string_view text) noexcept {
+	const auto* const at = std::ranges::find(kLpfModes, text, [](LpfMode mode) { return to_string(mode); });
+	return at == kLpfModes.end() ? LpfMode::Off : *at;
+}
+
+/// @brief The high-pass mode a file names @p text; Off for a word no high-pass circuit has (a low-pass's included).
+[[nodiscard]] constexpr HpfMode parse_hpf_mode(std::string_view text) noexcept {
+	const auto* const at = std::ranges::find(kHpfModes, text, [](HpfMode mode) { return to_string(mode); });
+	return at == kHpfModes.end() ? HpfMode::Off : *at;
+}
+
+/// @brief The family a low-pass mode belongs to; None for Off.
+[[nodiscard]] constexpr FilterFamily filter_family(LpfMode mode) noexcept {
 	switch (mode) {
-	case FilterMode::TRANSISTOR_12DB:
-	case FilterMode::TRANSISTOR_24DB:
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
+	case LpfMode::Transistor12dB:
+	case LpfMode::Transistor24dB:
+	case LpfMode::Transistor24dBDrive:
 		return FilterFamily::LpLadder;
-	case FilterMode::SVF_BAND:
-	case FilterMode::SVF_NOTCH:
+	case LpfMode::SvfBand:
+	case LpfMode::SvfNotch:
 		return FilterFamily::Svf;
-	case FilterMode::HPLADDER:
+	case LpfMode::Off:
+		break;
+	}
+	return FilterFamily::None;
+}
+
+/// @brief The family a high-pass mode belongs to; None for Off.
+[[nodiscard]] constexpr FilterFamily filter_family(HpfMode mode) noexcept {
+	switch (mode) {
+	case HpfMode::SvfBand:
+	case HpfMode::SvfNotch:
+		return FilterFamily::Svf;
+	case HpfMode::HpLadder:
 		return FilterFamily::HpLadder;
-	case FilterMode::OFF:
+	case HpfMode::Off:
 		break;
 	}
 	return FilterFamily::None;

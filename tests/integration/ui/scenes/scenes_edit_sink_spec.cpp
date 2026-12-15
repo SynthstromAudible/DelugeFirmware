@@ -287,7 +287,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                               .menu_value = deluge::plugin::to_menu(row, 4)}); // SVF_Notch
 		const auto chain = deluge::project::ChainAddress{.id = kit->id().value_or(0)};
 		expect(deluge::bridge::chainAt(chain, *f.song)->effects().filter.lpf_mode)
-		    .to_equal(deluge::effects::FilterMode::SVF_NOTCH);
+		    .to_equal(deluge::effects::LpfMode::SvfNotch);
 		expect(drum->effects().filter.lpf_mode).to_equal(row_before);
 	});
 

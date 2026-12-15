@@ -33,6 +33,9 @@
 #include "support/printers/effect_states_printer.h"
 #include "support/spec_main.h"
 
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace spec = deluge::ui::scenes::spec;
@@ -58,9 +61,8 @@ std::vector<SettingCase> settingCases() {
 	using E = fx::EffectStates;
 	return {
 	    {"modFXType", word(fx::to_string(ModFxType::Chorus)), [](E& e) { e.mod_fx.type = ModFxType::Chorus; }},
-	    {"lpfMode", word(fx::to_string(FilterMode::SVF_NOTCH)),
-	     [](E& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; }},
-	    {"hpfMode", word(fx::to_string(FilterMode::SVF_BAND)), [](E& e) { e.filter.hpf_mode = FilterMode::SVF_BAND; }},
+	    {"lpfMode", word(fx::to_string(LpfMode::SvfNotch)), [](E& e) { e.filter.lpf_mode = LpfMode::SvfNotch; }},
+	    {"hpfMode", word(fx::to_string(HpfMode::SvfBand)), [](E& e) { e.filter.hpf_mode = HpfMode::SvfBand; }},
 	    {"filterRoute", word(fx::to_string(FilterRoute::Parallel)),
 	     [](E& e) { e.filter.route = FilterRoute::Parallel; }},
 	    {"clippingAmount", Value::makeNumber(7), [](E& e) { e.saturation.clipping_amount = 7; }},
@@ -174,7 +176,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			deluge::model::unbindChain(owner);
 			expect(owner.view->bound()).to_be_null("the record bound before binding");
 			deluge::model::setChainView(owner, ModFXParam::Depth, FilterType::Lpf);
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_BAND; });
+			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::SvfBand; });
 
 			deluge::project::FxChain chain{};
 			deluge::model::bindChain(owner, chain);
@@ -183,14 +185,14 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const auto* seeded = chain.effects.as<deluge::effects::DelugeEffects>();
 			expect(seeded).not_().to_be_null("the seeded effects");
 			if (seeded != nullptr) {
-				expect(int(seeded->filter.lpf_mode)).to_equal(int(FilterMode::SVF_BAND), "the seeded LPF mode");
+				expect(int(seeded->filter.lpf_mode)).to_equal(int(LpfMode::SvfBand), "the seeded LPF mode");
 			}
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; });
+			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::SvfNotch; });
 			deluge::model::setChainView(owner, ModFXParam::Feedback, FilterType::Hpf);
 
 			deluge::model::unbindChain(owner);
 			expect(owner.view->bound()).to_be_null("the record bound after unbinding");
-			expect(int(owner.effects().filter.lpf_mode)).to_equal(int(FilterMode::SVF_NOTCH), "the LPF mode taken back");
+			expect(int(owner.effects().filter.lpf_mode)).to_equal(int(LpfMode::SvfNotch), "the LPF mode taken back");
 			expect(int(owner.view->modFXParam())).to_equal(int(ModFXParam::Feedback), "the mod FX view taken back");
 			expect(int(owner.view->filterType())).to_equal(int(FilterType::Hpf), "the filter view taken back");
 		});
@@ -286,7 +288,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			spec::SongFixture f = spec::make_synth_song();
 			const EffectsOwner owner = *static_cast<SoundInstrument*>(f.instrument)->effectsOwner();
 			deluge::effects::EffectStates next = owner.effects();
-			next.filter.lpf_mode = FilterMode::SVF_NOTCH;
+			next.filter.lpf_mode = LpfMode::SvfNotch;
 			next.stutter.reversed = true;
 			deluge::model::storeEffects(owner, next);
 			expect(owner.effects()).to_equal(next, "the stored settings");

@@ -184,7 +184,7 @@ Sound::Sound()
 	                             [](deluge::effects::EffectStates& e) { e.mod_fx.type = ModFxType::None; });
 
 	deluge::model::changeEffects(*effectsOwner(), [](deluge::effects::EffectStates& e) {
-		e.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
+		e.filter.lpf_mode = deluge::effects::LpfMode::Transistor24dB;
 	}); // Good for samples, I think
 
 	// The default knobs: the instrument's published page for each mod button.
@@ -778,7 +778,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	case params::LOCAL_LPF_FREQ:
 	case params::LOCAL_LPF_MORPH:
 	case params::LOCAL_LPF_RESONANCE:
-		if (renderEffects().filter.lpf_mode == FilterMode::OFF) {
+		if (renderEffects().filter.lpf_mode == deluge::effects::LpfMode::Off) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		break;
@@ -786,7 +786,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	case params::LOCAL_HPF_FREQ:
 	case params::LOCAL_HPF_MORPH:
 	case params::LOCAL_HPF_RESONANCE:
-		if (renderEffects().filter.hpf_mode == FilterMode::OFF) {
+		if (renderEffects().filter.hpf_mode == deluge::effects::HpfMode::Off) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		break;
@@ -2355,7 +2355,8 @@ bool Sound::anyNoteIsOn() {
 }
 
 bool Sound::hasFilters() {
-	return (renderEffects().filter.lpf_mode != FilterMode::OFF || renderEffects().filter.hpf_mode != FilterMode::OFF);
+	return (renderEffects().filter.lpf_mode != deluge::effects::LpfMode::Off
+	        || renderEffects().filter.hpf_mode != deluge::effects::HpfMode::Off);
 }
 
 void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,

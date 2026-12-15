@@ -226,8 +226,8 @@ void check_params(auto& self, std::span<const deluge::plugin::ParamInfo> table, 
 		const Legacy legacy = legacy_of(row.id, which);
 		to_be_at_least(expect(legacy.index), 0);
 		// Legacy's plain name is the SVF one: the default filter modes are ladders, which rename the morph params.
-		const ParamNameContext state{.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH,
-		                             .hpf_mode = deluge::effects::FilterMode::SVF_BAND};
+		const ParamNameContext state{.lpf_mode = deluge::effects::LpfMode::SvfNotch,
+		                             .hpf_mode = deluge::effects::HpfMode::SvfBand};
 		expect(std::string{row.file_name} + " " + param_text(which, row.id, state))
 		    .to_equal(std::string{row.file_name} + " " + params::getParamDisplayName(legacy.kind, legacy.index));
 	}
@@ -246,13 +246,13 @@ void check_morphs(auto& self) {
 	    {deluge::host::chains::param::kLpfMorph, plugin::kGlobalEffectable},
 	    {deluge::host::chains::param::kHpfMorph, plugin::kGlobalEffectable},
 	};
-	using deluge::effects::FilterMode;
-	const FilterMode lpf_modes[] = {
-	    FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB_DRIVE,
-	    FilterMode::SVF_BAND,        FilterMode::SVF_NOTCH,       FilterMode::OFF};
-	const FilterMode hpf_modes[] = {FilterMode::SVF_BAND, FilterMode::SVF_NOTCH, FilterMode::HPLADDER, FilterMode::OFF};
-	for (const FilterMode lpf_mode : lpf_modes) {
-		for (const FilterMode hpf_mode : hpf_modes) {
+	using deluge::effects::HpfMode;
+	using deluge::effects::LpfMode;
+	const LpfMode lpf_modes[] = {LpfMode::Transistor12dB, LpfMode::Transistor24dB, LpfMode::Transistor24dBDrive,
+	                             LpfMode::SvfBand,        LpfMode::SvfNotch,       LpfMode::Off};
+	const HpfMode hpf_modes[] = {HpfMode::SvfBand, HpfMode::SvfNotch, HpfMode::HpLadder, HpfMode::Off};
+	for (const LpfMode lpf_mode : lpf_modes) {
+		for (const HpfMode hpf_mode : hpf_modes) {
 			const int lpf = static_cast<int>(lpf_mode);
 			const int hpf = static_cast<int>(hpf_mode);
 			deluge::edits::effectSettingFor(deluge::ui::scenes::spec::menu_engine(ctx, song_of(Where::SYNTH)).mod,

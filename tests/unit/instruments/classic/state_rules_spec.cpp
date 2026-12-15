@@ -9,7 +9,8 @@
 #include <vector>
 
 using namespace deluge::instruments::classic;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 
 namespace {
 
@@ -26,35 +27,35 @@ std::vector<deluge::synth::SourceRange> three_samples() {
 describe state_rules("what changes with a sound's engine, oscillator type and loop mode", ${
 	it("turns both filters off going into FM", _ {
 		SoundState s;
-		sound_effects(s).filter.lpf_mode = FilterMode::SVF_BAND;
+		sound_effects(s).filter.lpf_mode = LpfMode::SvfBand;
 		const SoundState fm = switch_engine(s, SynthMode::Fm);
 		expect(synth_mode(fm)).to_equal(SynthMode::Fm);
-		expect(sound_effects(fm).filter.lpf_mode).to_equal(FilterMode::OFF);
-		expect(sound_effects(fm).filter.hpf_mode).to_equal(FilterMode::OFF);
+		expect(sound_effects(fm).filter.lpf_mode).to_equal(LpfMode::Off);
+		expect(sound_effects(fm).filter.hpf_mode).to_equal(HpfMode::Off);
 	});
 
 	it("turns an off filter back on coming out of FM, and leaves one that is on", _ {
 		SoundState s = switch_engine(SoundState{}, SynthMode::Fm);
-		sound_effects(s).filter.lpf_mode = FilterMode::OFF;
-		sound_effects(s).filter.hpf_mode = FilterMode::SVF_NOTCH;
+		sound_effects(s).filter.lpf_mode = LpfMode::Off;
+		sound_effects(s).filter.hpf_mode = HpfMode::SvfNotch;
 		const SoundState sub = switch_engine(s, SynthMode::Subtractive);
-		expect(sound_effects(sub).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
-		expect(sound_effects(sub).filter.hpf_mode).to_equal(FilterMode::SVF_NOTCH);
+		expect(sound_effects(sub).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
+		expect(sound_effects(sub).filter.hpf_mode).to_equal(HpfMode::SvfNotch);
 	});
 
 	it("turns both filters back on coming out of FM when both are off", _ {
 		SoundState s = switch_engine(SoundState{}, SynthMode::Fm);
-		sound_effects(s).filter.lpf_mode = FilterMode::OFF;
-		sound_effects(s).filter.hpf_mode = FilterMode::OFF;
+		sound_effects(s).filter.lpf_mode = LpfMode::Off;
+		sound_effects(s).filter.hpf_mode = HpfMode::Off;
 		const SoundState sub = switch_engine(s, SynthMode::Ringmod);
-		expect(sound_effects(sub).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
-		expect(sound_effects(sub).filter.hpf_mode).to_equal(FilterMode::HPLADDER);
+		expect(sound_effects(sub).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
+		expect(sound_effects(sub).filter.hpf_mode).to_equal(HpfMode::HpLadder);
 	});
 
 	it("leaves the filters between two engines that are not FM", _ {
 		SoundState s;
-		sound_effects(s).filter.lpf_mode = FilterMode::OFF;
-		expect(sound_effects(switch_engine(s, SynthMode::Ringmod)).filter.lpf_mode).to_equal(FilterMode::OFF);
+		sound_effects(s).filter.lpf_mode = LpfMode::Off;
+		expect(sound_effects(switch_engine(s, SynthMode::Ringmod)).filter.lpf_mode).to_equal(LpfMode::Off);
 	});
 
 	it("keeps only the top notes when the ranges change kind", _ {
@@ -111,7 +112,7 @@ describe state_rules("what changes with a sound's engine, oscillator type and lo
 		const SoundState s = deluge::test::with(SoundState{}, "unison/detune", "33");
 		const SoundState sample = as_sample_sound(s);
 		expect(voicing(sample).polyphony).to_equal(PolyphonyMode::Auto);
-		expect(sound_effects(sample).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
+		expect(sound_effects(sample).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
 		expect(source_type(sample, SourceId::A)).to_equal(OscType::Sample);
 		expect(source_type(sample, SourceId::B)).to_equal(OscType::Sample);
 		expect(int{unison(sample).detune}).to_equal(33);
@@ -124,7 +125,7 @@ describe state_rules("what changes with a sound's engine, oscillator type and lo
 		expect(int{voicing(synth).master.transpose}).to_equal(-12);
 		expect(int{unison(synth).count}).to_equal(4);
 		expect(int{unison(synth).detune}).to_equal(10);
-		expect(sound_effects(synth).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
+		expect(sound_effects(synth).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
 	});
 
 	it("sets up a blank DX7 synth in DX7 mode on the init voice, and leaves a blank synth's oscillators", _ {

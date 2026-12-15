@@ -806,8 +806,8 @@ describe descriptor_coherence_body("The scenes' menu tables against the setting 
 			if (row == nullptr) {
 				continue;
 			}
-			const deluge::l10n::ParamNameContext state{.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH,
-			                                           .hpf_mode = deluge::effects::FilterMode::SVF_BAND};
+			const deluge::l10n::ParamNameContext state{.lpf_mode = deluge::effects::LpfMode::SvfNotch,
+			                                           .hpf_mode = deluge::effects::HpfMode::SvfBand};
 			const std::string table_name =
 			    arp ? std::string{deluge::l10n::param_name(deluge::plugin::ParamKind::Arp, id)}
 			        : deluge::l10n::get(deluge::l10n::param_name(

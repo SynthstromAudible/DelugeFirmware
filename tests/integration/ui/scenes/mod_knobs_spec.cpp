@@ -133,6 +133,8 @@
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
+using deluge::effects::LpfMode;
+
 using namespace deluge::ui::scenes;
 using deluge::modulation::params::Kind;
 using deluge::ui::scenes::services::ModKnobs;
@@ -2188,7 +2190,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		auto* sound = static_cast<SoundInstrument*>(f.instrument);
 		// A ladder LPF is what makes the rename fire; an SVF or a filter that is off keeps the
 		// default name (`getParamDisplayName`'s own comment in `modulation/params/param.cpp`).
-		deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::TRANSISTOR_24DB; });
+		deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::Transistor24dB; });
 
 		constexpr int32_t kMorph = deluge::modulation::params::LOCAL_LPF_MORPH;
 
@@ -2205,7 +2207,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(overlay::param_popup_scene().remaining_ms()).to_equal(uint32_t(0));
 		overlay::PopupContext popup_context; // not `context`: CppSpec's own DSL owns that name here
 		deluge::effects::EffectStates effects;
-		effects.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
+		effects.filter.lpf_mode = LpfMode::Transistor24dB;
 		popup_context.filter = effects.filter;
 		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::None, PatchSource::None, 60000,
 		                                  popup_context);

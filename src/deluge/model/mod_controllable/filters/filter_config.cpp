@@ -8,10 +8,3 @@ char const* filterRouteToString(FilterRoute route) {
 FilterRoute stringToFilterRoute(char const* string) {
 	return deluge::effects::parse_filter_route(string);
 }
-
-FilterMode stringToLPFType(char const* string) {
-	return deluge::effects::parse_filter_mode(string);
-}
-char const* lpfTypeToString(FilterMode mode) {
-	return deluge::effects::to_string(mode).data(); // a view of a string literal
-}

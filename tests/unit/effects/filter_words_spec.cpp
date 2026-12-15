@@ -19,6 +19,7 @@
 #include "effects/words.h"
 
 #include <cppspec.hpp>
+#include <cstddef>
 #include <string_view>
 #include <utility>
 
@@ -36,13 +37,50 @@ describe filter_words("the filter types and families", ${
 		expect(kNumFilterTypes).to_equal(3);
 	});
 	it("puts the ladder modes in the ladder families and the SVF modes in the SVF family", _ {
-		expect(filter_family(FilterMode::TRANSISTOR_12DB)).to_equal(FilterFamily::LpLadder);
-		expect(filter_family(FilterMode::TRANSISTOR_24DB)).to_equal(FilterFamily::LpLadder);
-		expect(filter_family(FilterMode::TRANSISTOR_24DB_DRIVE)).to_equal(FilterFamily::LpLadder);
-		expect(filter_family(FilterMode::SVF_BAND)).to_equal(FilterFamily::Svf);
-		expect(filter_family(FilterMode::SVF_NOTCH)).to_equal(FilterFamily::Svf);
-		expect(filter_family(FilterMode::HPLADDER)).to_equal(FilterFamily::HpLadder);
-		expect(filter_family(FilterMode::OFF)).to_equal(FilterFamily::None);
+		expect(filter_family(LpfMode::Transistor12dB)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(LpfMode::Transistor24dB)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(LpfMode::Transistor24dBDrive)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(LpfMode::SvfBand)).to_equal(FilterFamily::Svf);
+		expect(filter_family(LpfMode::SvfNotch)).to_equal(FilterFamily::Svf);
+		expect(filter_family(LpfMode::Off)).to_equal(FilterFamily::None);
+		expect(filter_family(HpfMode::SvfBand)).to_equal(FilterFamily::Svf);
+		expect(filter_family(HpfMode::SvfNotch)).to_equal(FilterFamily::Svf);
+		expect(filter_family(HpfMode::HpLadder)).to_equal(FilterFamily::HpLadder);
+		expect(filter_family(HpfMode::Off)).to_equal(FilterFamily::None);
+	});
+	it("each filter's words round-trip", _ {
+		for (const LpfMode mode : kLpfModes) {
+			expect(parse_lpf_mode(to_string(mode))).to_equal(mode);
+		}
+		expect(parse_lpf_mode(to_string(LpfMode::Off))).to_equal(LpfMode::Off);
+		for (const HpfMode mode : kHpfModes) {
+			expect(parse_hpf_mode(to_string(mode))).to_equal(mode);
+		}
+		expect(parse_hpf_mode(to_string(HpfMode::Off))).to_equal(HpfMode::Off);
+	});
+	it("a word a filter lacks loads as Off", _ {
+		expect(parse_hpf_mode("24dB")).to_equal(HpfMode::Off);
+		expect(parse_lpf_mode("HPLadder")).to_equal(LpfMode::Off);
+		expect(parse_lpf_mode("flanger")).to_equal(LpfMode::Off);
+		expect(parse_hpf_mode("LPG")).to_equal(HpfMode::Off);
+	});
+	it("lists each filter's modes in its menu's order", _ {
+		expect(kLpfModes.size()).to_equal(std::size_t{5});
+		expect(kHpfModes.size()).to_equal(std::size_t{3});
+		for (std::size_t i = 0; i < kLpfModes.size(); ++i) {
+			expect(std::size_t{std::to_underlying(kLpfModes[i])}).to_equal(i);
+		}
+		for (std::size_t i = 0; i < kHpfModes.size(); ++i) {
+			expect(std::size_t{std::to_underlying(kHpfModes[i])}).to_equal(i);
+		}
+	});
+	it("cycling keeps today's order", _ {
+		expect(next_mode(LpfMode::Transistor12dB)).to_equal(LpfMode::Transistor24dB);
+		expect(next_mode(LpfMode::SvfNotch)).to_equal(LpfMode::Transistor12dB);
+		expect(next_mode(LpfMode::Off)).to_equal(LpfMode::Transistor24dBDrive);
+		expect(next_mode(HpfMode::SvfBand)).to_equal(HpfMode::SvfNotch);
+		expect(next_mode(HpfMode::HpLadder)).to_equal(HpfMode::SvfBand);
+		expect(next_mode(HpfMode::Off)).to_equal(HpfMode::SvfNotch);
 	});
 	it("orders the families ladder, SVF, high-pass ladder, none", _ {
 		expect(std::to_underlying(FilterFamily::LpLadder)).to_equal(0);

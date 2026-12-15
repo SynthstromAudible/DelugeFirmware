@@ -65,12 +65,11 @@ std::optional<Stepped> step_setting(plugin::ParamId id, const EffectStates& fx, 
 		return worded(after, to_string(after.delay.type));
 	}
 	if (id == setting::kLpfMode) {
-		after.filter.lpf_mode = static_cast<FilterMode>((std::to_underlying(fx.filter.lpf_mode) + 1) % kNumLPFModes);
+		after.filter.lpf_mode = next_mode(fx.filter.lpf_mode);
 		return worded(after, to_string(after.filter.lpf_mode));
 	}
 	if (id == setting::kHpfMode) {
-		after.filter.hpf_mode =
-		    static_cast<FilterMode>((std::to_underlying(fx.filter.hpf_mode) + 1) % kNumHPFModes + kFirstHPFMode);
+		after.filter.hpf_mode = next_mode(fx.filter.hpf_mode);
 		return worded(after, to_string(after.filter.hpf_mode));
 	}
 	if (id == setting::kSidechainSyncLevel) {

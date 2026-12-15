@@ -14,7 +14,7 @@ constexpr std::pair<int32_t, int32_t> kNone{-1, -1};
 
 EffectStates busy() {
 	EffectStates s;
-	s.filter = {.lpf_mode = FilterMode::SVF_NOTCH, .hpf_mode = FilterMode::SVF_BAND, .route = FilterRoute::Parallel};
+	s.filter = {.lpf_mode = LpfMode::SvfNotch, .hpf_mode = HpfMode::SvfBand, .route = FilterRoute::Parallel};
 	s.saturation.clipping_amount = 3;
 	s.mod_fx.type = ModFxType::Grain;
 	s.delay = {.ping_pong = false,

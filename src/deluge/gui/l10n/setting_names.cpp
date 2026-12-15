@@ -1257,19 +1257,20 @@ String param_name(plugin::PluginId engine, ParamId id, const ParamNameContext& s
 	// The ladder filters repurpose morph, so legacy names it for what it does there; the SVF modes really morph.
 	if (engine == plugin::kDelugeInstrument) {
 		if (id == instruments::classic::param::kLpfMorph
-		    && state.lpf_mode <= effects::FilterMode::TRANSISTOR_24DB_DRIVE) {
+		    && effects::filter_family(state.lpf_mode) == effects::FilterFamily::LpLadder) {
 			return STRING_FOR_LPF_DRIVE;
 		}
-		if (id == instruments::classic::param::kHpfMorph && state.hpf_mode == effects::FilterMode::HPLADDER) {
+		if (id == instruments::classic::param::kHpfMorph && state.hpf_mode == effects::HpfMode::HpLadder) {
 			return STRING_FOR_HPF_FM;
 		}
 		return name_in(kInstrumentParamNames, id);
 	}
 	if (engine == plugin::kGlobalEffectable) {
-		if (id == host::chains::param::kLpfMorph && state.lpf_mode <= effects::FilterMode::TRANSISTOR_24DB_DRIVE) {
+		if (id == host::chains::param::kLpfMorph
+		    && effects::filter_family(state.lpf_mode) == effects::FilterFamily::LpLadder) {
 			return STRING_FOR_LPF_DRIVE;
 		}
-		if (id == host::chains::param::kHpfMorph && state.hpf_mode == effects::FilterMode::HPLADDER) {
+		if (id == host::chains::param::kHpfMorph && state.hpf_mode == effects::HpfMode::HpLadder) {
 			return STRING_FOR_HPF_FM;
 		}
 		return name_in(kGlobalEffectableParamNames, id);

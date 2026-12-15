@@ -83,9 +83,9 @@ std::string_view mod_fx_param_name(effects::ModFxType type, effects::ModFxParam 
 	return getView(short_name ? names.short_name : names.long_name);
 }
 
-std::string_view filter_morph_name(effects::FilterMode mode, bool short_name) {
+std::string_view filter_morph_name(effects::FilterFamily family, bool short_name) {
 	using enum String;
-	switch (effects::filter_family(mode)) {
+	switch (family) {
 	case effects::FilterFamily::LpLadder:
 		return getView(STRING_FOR_DRIVE);
 	case effects::FilterFamily::HpLadder:

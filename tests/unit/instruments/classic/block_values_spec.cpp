@@ -5,7 +5,8 @@
 #include <limits>
 
 using namespace deluge::instruments::classic;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 using LowPass = deluge::dsp::fixed::LowPassSlot;
 using HighPass = deluge::dsp::fixed::HighPassSlot;
 
@@ -16,8 +17,8 @@ constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 /// Facts whose filters are set but could not be heard: the low-pass open, the high-pass closed, neither morphed.
 SoundBlockFacts quiet() {
 	return {.has_filters = true,
-	        .lpf_mode = FilterMode::TRANSISTOR_24DB,
-	        .hpf_mode = FilterMode::HPLADDER,
+	        .lpf_mode = LpfMode::Transistor24dB,
+	        .hpf_mode = HpfMode::HpLadder,
 	        .lpf_morph = kMin,
 	        .lpf_freq = 0x7FFFFFFF,
 	        .hpf_morph = kMin,
@@ -51,7 +52,7 @@ describe block_values("a block's values", ${
 
 	it("runs the low-pass when driven, modulated, below its top or morphed", _{
 		SoundBlockFacts driven = quiet();
-		driven.lpf_mode = FilterMode::TRANSISTOR_24DB_DRIVE;
+		driven.lpf_mode = LpfMode::Transistor24dBDrive;
 		expect(lowRuns(driven)).to_equal(true);
 		expect(lowRuns(with([](SoundBlockFacts& f) { f.lpf_modulated = true; }))).to_equal(true);
 		SoundBlockFacts lower = quiet();
@@ -84,7 +85,7 @@ describe block_values("a block's values", ${
 	it("runs no filter without filters, whatever else holds", _{
 		SoundBlockFacts none = quiet();
 		none.has_filters = false;
-		none.lpf_mode = FilterMode::TRANSISTOR_24DB_DRIVE;
+		none.lpf_mode = LpfMode::Transistor24dBDrive;
 		none.lpf_modulated = true;
 		none.hpf_modulated = true;
 		expect(lowRuns(none)).to_equal(false);

@@ -7,7 +7,8 @@
 #include <cstdlib>
 
 using namespace deluge::instruments::classic;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 
 namespace {
 
@@ -29,19 +30,19 @@ constexpr const char* kSubtractive = R"(<sound mode="subtractive" lpfMode="24dB"
 describe settled_as_written("a sound read as the firmware that wrote it played it", ${
 	it("turns off an FM sound's filters before community 1.2, which rendered none", _ {
 		const SoundState fm = settled(kFm, "c1.1.0");
-		expect(sound_effects(fm).filter.lpf_mode).to_equal(FilterMode::OFF);
-		expect(sound_effects(fm).filter.hpf_mode).to_equal(FilterMode::OFF);
-		expect(sound_effects(settled(kFm, "4.1.4")).filter.lpf_mode).to_equal(FilterMode::OFF);
+		expect(sound_effects(fm).filter.lpf_mode).to_equal(LpfMode::Off);
+		expect(sound_effects(fm).filter.hpf_mode).to_equal(HpfMode::Off);
+		expect(sound_effects(settled(kFm, "4.1.4")).filter.lpf_mode).to_equal(LpfMode::Off);
 	});
 
 	it("keeps an FM sound's filters from community 1.2 on", _ {
 		const SoundState fm = settled(kFm, "c1.2.0");
-		expect(sound_effects(fm).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
-		expect(sound_effects(fm).filter.hpf_mode).to_equal(FilterMode::HPLADDER);
+		expect(sound_effects(fm).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
+		expect(sound_effects(fm).filter.hpf_mode).to_equal(HpfMode::HpLadder);
 	});
 
 	it("keeps any other sound's filters, however old its file", _ {
-		expect(sound_effects(settled(kSubtractive, "c1.1.0")).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
+		expect(sound_effects(settled(kSubtractive, "c1.1.0")).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
 	});
 });
 // clang-format on

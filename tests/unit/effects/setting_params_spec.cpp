@@ -56,23 +56,30 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the low-pass mode through the low-pass modes, by their words", _{
 		EffectStates fx{};
-		fx.filter.lpf_mode = FilterMode::TRANSISTOR_12DB;
+		fx.filter.lpf_mode = LpfMode::Transistor12dB;
 		for (const char* next : {"24dB", "24dBDrive", "SVF_Band", "SVF_Notch", "12dB"}) {
 			const auto s = step_setting(setting::kLpfMode, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_12DB);
+		expect(fx.filter.lpf_mode).to_equal(LpfMode::Transistor12dB);
 	});
 	it("cycles the high-pass mode through the high-pass modes, by their words", _{
 		EffectStates fx{};
-		fx.filter.hpf_mode = FilterMode::SVF_BAND;
+		fx.filter.hpf_mode = HpfMode::SvfBand;
 		for (const char* next : {"SVF_Notch", "HPLadder", "SVF_Band"}) {
 			const auto s = step_setting(setting::kHpfMode, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.filter.hpf_mode).to_equal(FilterMode::SVF_BAND);
+		expect(fx.filter.hpf_mode).to_equal(HpfMode::SvfBand);
+	});
+	it("cycles each filter from Off to the mode it always went to", _{
+		EffectStates fx{};
+		fx.filter.lpf_mode = LpfMode::Off;
+		fx.filter.hpf_mode = HpfMode::Off;
+		expect(step_setting(setting::kLpfMode, fx, {})->value.str()).to_equal(std::string{"24dBDrive"});
+		expect(step_setting(setting::kHpfMode, fx, {})->value.str()).to_equal(std::string{"SVF_Notch"});
 	});
 	it("toggles the sidechain between the song's slow and fast levels, both ways, at each tick magnitude", _{
 		for (const int32_t magnitude : {0, 1, 2}) {

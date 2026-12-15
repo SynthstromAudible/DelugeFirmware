@@ -268,10 +268,10 @@ void decode(const Value& element, EffectStates& states, const plugin::CodecConte
 			states.mod_fx.type = parse_mod_fx_type(text_or_empty(value));
 		}
 		else if (key == "lpfMode") {
-			states.filter.lpf_mode = parse_filter_mode(text_or_empty(value));
+			states.filter.lpf_mode = parse_lpf_mode(text_or_empty(value));
 		}
 		else if (key == "hpfMode") {
-			states.filter.hpf_mode = parse_filter_mode(text_or_empty(value));
+			states.filter.hpf_mode = parse_hpf_mode(text_or_empty(value));
 		}
 		else if (key == "filterRoute") {
 			states.filter.route = parse_filter_route(text_or_empty(value));

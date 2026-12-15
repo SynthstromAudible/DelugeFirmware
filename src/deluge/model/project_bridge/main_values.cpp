@@ -42,7 +42,7 @@ std::string_view fallback_of(std::string_view key, std::string_view text) {
 		return instruments::classic::to_string(instruments::classic::parse_synth_mode(text));
 	}
 	if (key == "lpfMode") {
-		return effects::to_string(effects::parse_filter_mode(text));
+		return effects::to_string(effects::parse_lpf_mode(text));
 	}
 	return effects::to_string(effects::parse_mod_fx_type(text)); // modFXType
 }

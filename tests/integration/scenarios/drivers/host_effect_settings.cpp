@@ -43,6 +43,8 @@
 #include <string_view>
 #include <vector>
 
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace {
@@ -280,7 +282,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 		if (!runtime) {
 			fail(owner, "round trip", Value::makeScalar("-"), "gone after the reload");
 		}
-		else if (runtime->effects().filter.lpf_mode != FilterMode::SVF_NOTCH
+		else if (runtime->effects().filter.lpf_mode != LpfMode::SvfNotch
 		         || runtime->effects().compressor.attack != kAttack) {
 			fail(owner, "round trip", Value::makeScalar("-"), "a change did not survive the reload");
 		}
@@ -437,7 +439,7 @@ void hibernationLeg(Song& song) {
 		return;
 	}
 	auto* runtime = static_cast<Kit*>(kit);
-	if (runtime->effectsOwner()->effects().filter.lpf_mode != FilterMode::SVF_NOTCH
+	if (runtime->effectsOwner()->effects().filter.lpf_mode != LpfMode::SvfNotch
 	    || runtime->effectsOwner()->effects().delay.ping_pong) {
 		fail(owner, "-", Value::makeScalar("-"), "an edit did not reach the hibernating kit");
 		return;
@@ -448,7 +450,7 @@ void hibernationLeg(Song& song) {
 	}
 	song.removeInstrumentFromHibernationList(kit);
 	song.addOutput(kit);
-	if (runtime->effectsOwner()->effects().filter.lpf_mode != FilterMode::SVF_NOTCH
+	if (runtime->effectsOwner()->effects().filter.lpf_mode != LpfMode::SvfNotch
 	    || runtime->effectsOwner()->effects().delay.ping_pong) {
 		fail(owner, "-", Value::makeScalar("-"), "the revived kit lost an edit");
 		return;
@@ -460,7 +462,7 @@ void hibernationLeg(Song& song) {
 	Song* reloaded = savedAndReloaded(song);
 	const std::optional<deluge::model::EffectsOwner> read =
 	    reloaded == nullptr ? std::nullopt : deluge::bridge::chainAt(owner.address, *reloaded);
-	if (!read || read->effects().filter.lpf_mode != FilterMode::SVF_NOTCH || read->effects().delay.ping_pong) {
+	if (!read || read->effects().filter.lpf_mode != LpfMode::SvfNotch || read->effects().delay.ping_pong) {
 		fail(owner, "saved", Value::makeScalar("-"), "the revived kit's edits did not survive a save");
 		return;
 	}

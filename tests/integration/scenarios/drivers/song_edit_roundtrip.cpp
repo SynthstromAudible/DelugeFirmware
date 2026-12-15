@@ -75,6 +75,9 @@
 #include <string>
 #include <string_view>
 
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace {
@@ -457,10 +460,10 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 			const deluge::effects::EffectStates effectsBefore = sound.effects();
 			deluge::model::changeEffects(*sound.effectsOwner(), [&](deluge::effects::EffectStates& e) {
 				e.saturation.clipping_amount = effectsBefore.saturation.clipping_amount == 3 ? 4 : 3;
-				e.filter.lpf_mode = effectsBefore.filter.lpf_mode == FilterMode::SVF_BAND ? FilterMode::SVF_NOTCH
-				                                                                          : FilterMode::SVF_BAND;
+				e.filter.lpf_mode =
+				    effectsBefore.filter.lpf_mode == LpfMode::SvfBand ? LpfMode::SvfNotch : LpfMode::SvfBand;
 				e.filter.hpf_mode =
-				    effectsBefore.filter.hpf_mode == FilterMode::HPLADDER ? FilterMode::SVF_BAND : FilterMode::HPLADDER;
+				    effectsBefore.filter.hpf_mode == HpfMode::HpLadder ? HpfMode::SvfBand : HpfMode::HpLadder;
 				e.filter.route = effectsBefore.filter.route == FilterRoute::Parallel ? FilterRoute::HighToLow
 				                                                                     : FilterRoute::Parallel;
 			});

@@ -24,7 +24,7 @@ namespace deluge::model {
 void initChannelSettings(EffectsBinding& binding, const ChainView& view, effects::ChainCore& core,
                          effects::Filter& filter) {
 	effects::EffectStates next = binding.effects();
-	next.filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
+	next.filter.lpf_mode = effects::LpfMode::Transistor24dB;
 	binding.store(next);
 	binding.project(core, 0, view.modFXParam());
 	filter.reset();

@@ -148,8 +148,8 @@ inline constexpr std::size_t kMaxFrames = 128;
 /// @return The settings an owner holds for @p w.
 inline fx::EffectStates settings(const Workload& w) {
 	fx::EffectStates s;
-	s.filter = {.lpf_mode = fx::FilterMode::TRANSISTOR_24DB,
-	            .hpf_mode = fx::FilterMode::HPLADDER,
+	s.filter = {.lpf_mode = fx::LpfMode::Transistor24dB,
+	            .hpf_mode = fx::HpfMode::HpLadder,
 	            .route = fx::FilterRoute::HighToLow};
 	s.saturation.clipping_amount = 3;
 	s.mod_fx.type = w.mod_fx;

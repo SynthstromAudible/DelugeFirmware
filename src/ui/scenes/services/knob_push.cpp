@@ -97,30 +97,30 @@ const char* filter_type_name(effects::FilterType type) {
 	return text(String::STRING_FOR_NONE);
 }
 
-const char* lpf_mode_name(effects::FilterMode mode) {
+const char* lpf_mode_name(effects::LpfMode mode) {
 	switch (mode) {
-	case effects::FilterMode::TRANSISTOR_12DB:
+	case effects::LpfMode::Transistor12dB:
 		return text(String::STRING_FOR_12DB_LADDER);
-	case effects::FilterMode::TRANSISTOR_24DB:
+	case effects::LpfMode::Transistor24dB:
 		return text(String::STRING_FOR_24DB_LADDER);
-	case effects::FilterMode::TRANSISTOR_24DB_DRIVE:
+	case effects::LpfMode::Transistor24dBDrive:
 		return text(String::STRING_FOR_DRIVE);
-	case effects::FilterMode::SVF_BAND:
+	case effects::LpfMode::SvfBand:
 		return text(String::STRING_FOR_SVF_BAND);
-	case effects::FilterMode::SVF_NOTCH:
+	case effects::LpfMode::SvfNotch:
 		return text(String::STRING_FOR_SVF_NOTCH);
 	default:
 		return text(String::STRING_FOR_NONE);
 	}
 }
 
-const char* hpf_mode_name(effects::FilterMode mode) {
+const char* hpf_mode_name(effects::HpfMode mode) {
 	switch (mode) {
-	case effects::FilterMode::HPLADDER:
+	case effects::HpfMode::HpLadder:
 		return text(String::STRING_FOR_HPLADDER);
-	case effects::FilterMode::SVF_BAND:
+	case effects::HpfMode::SvfBand:
 		return text(String::STRING_FOR_SVF_BAND);
-	case effects::FilterMode::SVF_NOTCH:
+	case effects::HpfMode::SvfNotch:
 		return text(String::STRING_FOR_SVF_NOTCH);
 	default:
 		return text(String::STRING_FOR_NONE);

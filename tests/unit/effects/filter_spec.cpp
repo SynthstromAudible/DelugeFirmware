@@ -247,14 +247,14 @@ describe filter("a host chain's filters, switched on by their params", ${
 	it("runs the drive ladder fully open", _ {
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
-		expect(rig.run({.lpf_mode = FilterMode::TRANSISTOR_24DB_DRIVE}, kOpen)).to_equal(kDriveOpen);
+		expect(rig.run({.lpf_mode = LpfMode::Transistor24dBDrive}, kOpen)).to_equal(kDriveOpen);
 		expect(rig.volume).to_equal(kDriveOpenVolume);
 		expect(static_cast<int32_t>(deluge::synth_noise.state())).to_equal(kDriveOpenNoiseAfter);
 	});
 	it("runs the low-pass while its morph is above minimum", _ {
 		FilterParams params = kOpen;
 		params.lpf_morph_param = kMinimum + 1;
-		const Fresh run = fresh({.lpf_mode = FilterMode::SVF_BAND}, params);
+		const Fresh run = fresh({.lpf_mode = LpfMode::SvfBand}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kLowMorphGate);
 		expect(run.volume).to_equal(kLowMorphGateVolume);
@@ -285,14 +285,14 @@ describe filter("a host chain's filters, switched on by their params", ${
 		FilterParams params = kOpen;
 		params.hpf_morph_param = kMinimum + 1;
 		params.hpf_morph = 1 << 26;
-		const Fresh run = fresh({.hpf_mode = FilterMode::SVF_NOTCH}, params);
+		const Fresh run = fresh({.hpf_mode = HpfMode::SvfNotch}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kHighMorphNotch);
 		expect(run.volume).to_equal(kHighMorphNotchVolume);
 	});
 	it("runs the low-pass in the state's mode", _ {
-		const Fresh half = fresh({.lpf_mode = FilterMode::TRANSISTOR_12DB}, kLowOnlyParams);
-		const Fresh full = fresh({.lpf_mode = FilterMode::TRANSISTOR_24DB}, kLowOnlyParams);
+		const Fresh half = fresh({.lpf_mode = LpfMode::Transistor12dB}, kLowOnlyParams);
+		const Fresh full = fresh({.lpf_mode = LpfMode::Transistor24dB}, kLowOnlyParams);
 		expect(half.output).not_().to_equal(full.output);
 		expect(half.output).to_equal(kLow12dB);
 		expect(half.volume).to_equal(kLow12dBVolume);
@@ -302,7 +302,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 	it("runs both in parallel, the high-pass switched on fading in", _ {
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
-		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::Parallel};
+		const FilterState state{.lpf_mode = LpfMode::Transistor24dB, .route = FilterRoute::Parallel};
 		expect(rig.run(state, kLowOnlyParams)).to_equal(kLowOnly);
 		expect(rig.volume).to_equal(kLowOnlyVolume);
 		FilterParams both = kLowOnlyParams;
@@ -312,7 +312,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 		expect(static_cast<int32_t>(deluge::synth_noise.state())).to_equal(kNoiseAfter);
 	});
 	it("resets to a fresh filter", _ {
-		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::Parallel};
+		const FilterState state{.lpf_mode = LpfMode::Transistor24dB, .route = FilterRoute::Parallel};
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
 		std::ignore = rig.run(state, kLowOnlyParams);

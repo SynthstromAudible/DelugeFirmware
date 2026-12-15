@@ -56,7 +56,8 @@ PLUGIN_WORDS = (
     "StutterState",
     "CompressorState",
     "SidechainState",
-    "FilterMode",
+    "LpfMode",
+    "HpfMode",
     "FilterRoute",
     "ModFxType",
 )

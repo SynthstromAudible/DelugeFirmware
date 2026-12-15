@@ -44,7 +44,7 @@ FilterParams Filter::params_from(const Words& words, bool allow_oversampling) {
 
 dsp::Q<27> Filter::configure(const FilterState& state, const FilterParams& params, dsp::Q<27> post_fx_volume) {
 	constexpr int32_t kMinimum = std::numeric_limits<int32_t>::min();
-	const bool low_on = state.lpf_mode == FilterMode::TRANSISTOR_24DB_DRIVE || params.lpf_frequency_param < kLowPassOpen
+	const bool low_on = state.lpf_mode == LpfMode::Transistor24dBDrive || params.lpf_frequency_param < kLowPassOpen
 	                    || params.lpf_morph_param > kMinimum;
 	const bool high_on = params.hpf_frequency_param > kMinimum || params.hpf_morph_param > kMinimum;
 	// FilterParams holds final_value's words; each field's format is its doc's. The set's gain is a word in any

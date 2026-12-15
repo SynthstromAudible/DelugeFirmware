@@ -448,20 +448,17 @@ ValueText mod_fx_offset_text(const MenuContext& ctx, int32_t, ValueTextUse use, 
 
 namespace {
 
-/// @brief The filter mode the LPF or HPF mode node reads; OFF for a low-pass index past the last low-pass mode.
-deluge::effects::FilterMode filter_mode_of(const MenuContext& ctx, bool hpf) {
-	using deluge::effects::FilterMode;
-	const int32_t index = bindings::read(hpf ? hpf_mode : lpf_mode, ctx);
-	if (hpf) {
-		return static_cast<FilterMode>(index + deluge::effects::kFirstHPFMode);
-	}
-	return index < deluge::effects::kNumLPFModes ? static_cast<FilterMode>(index) : FilterMode::OFF;
-}
-
 /// @brief The family of the LPF or HPF whose mode node @p ctx reads (`FilterInfo::getMode`,
-/// `origin/main:src/deluge/gui/menu_item/filter/info.h`).
+/// `origin/main:src/deluge/gui/menu_item/filter/info.h`); an index past the last circuit is Off, of no family.
 deluge::effects::FilterFamily filter_family_of(const MenuContext& ctx, bool hpf) {
-	return deluge::effects::filter_family(filter_mode_of(ctx, hpf));
+	using deluge::effects::FilterFamily;
+	using deluge::effects::kHpfModes;
+	using deluge::effects::kLpfModes;
+	const auto index = static_cast<std::size_t>(bindings::read(hpf ? hpf_mode : lpf_mode, ctx));
+	if (hpf) {
+		return index < kHpfModes.size() ? deluge::effects::filter_family(kHpfModes[index]) : FilterFamily::None;
+	}
+	return index < kLpfModes.size() ? deluge::effects::filter_family(kLpfModes[index]) : FilterFamily::None;
 }
 
 std::optional<ui::widgets::oled::DrawColumn> graph(const MenuContext& ctx, int32_t freq, const Node& reso,
@@ -482,7 +479,7 @@ ValueText morph_text(const MenuContext& ctx, ValueTextUse use, std::span<char> o
 	if (use != ValueTextUse::Label && use != ValueTextUse::Name && use != ValueTextUse::Title) {
 		return kValueTextFallback;
 	}
-	return put(deluge::l10n::filter_morph_name(filter_mode_of(ctx, hpf), use == ValueTextUse::Label), out);
+	return put(deluge::l10n::filter_morph_name(filter_family_of(ctx, hpf), use == ValueTextUse::Label), out);
 }
 
 std::optional<ui::widgets::oled::DrawColumn> morph_draw(const MenuContext& ctx, int32_t value, bool hpf) {

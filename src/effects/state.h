@@ -28,8 +28,8 @@ namespace deluge::effects {
 
 /// @brief The filters' circuits and their order. A sound runs its filters per voice; a host chain runs one pair.
 struct FilterState {
-	FilterMode lpf_mode{FilterMode::TRANSISTOR_24DB};
-	FilterMode hpf_mode{FilterMode::HPLADDER};
+	LpfMode lpf_mode{LpfMode::Transistor24dB};
+	HpfMode hpf_mode{HpfMode::HpLadder};
 	FilterRoute route{FilterRoute::HighToLow};
 	bool operator==(const FilterState&) const = default;
 };

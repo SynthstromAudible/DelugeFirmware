@@ -7,13 +7,19 @@ using namespace deluge::effects;
 
 // clang-format off
 describe effect_words("the effects' words as a file writes them", ${
-	it("names every filter mode and reads each name back", _ {
-		for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB_DRIVE,
-		                        FilterMode::SVF_BAND, FilterMode::SVF_NOTCH, FilterMode::HPLADDER, FilterMode::OFF}) {
-			expect(parse_filter_mode(to_string(mode))).to_equal(mode);
-		}
-		expect(to_string(FilterMode::TRANSISTOR_24DB_DRIVE)).to_equal(std::string_view("24dBDrive"));
-		expect(parse_filter_mode("nonsense")).to_equal(FilterMode::OFF);
+	it("names every filter mode as a file writes it", _ {
+		expect(to_string(LpfMode::Transistor12dB)).to_equal(std::string_view("12dB"));
+		expect(to_string(LpfMode::Transistor24dB)).to_equal(std::string_view("24dB"));
+		expect(to_string(LpfMode::Transistor24dBDrive)).to_equal(std::string_view("24dBDrive"));
+		expect(to_string(LpfMode::SvfBand)).to_equal(std::string_view("SVF_Band"));
+		expect(to_string(LpfMode::SvfNotch)).to_equal(std::string_view("SVF_Notch"));
+		expect(to_string(LpfMode::Off)).to_equal(std::string_view("Off"));
+		expect(to_string(HpfMode::SvfBand)).to_equal(std::string_view("SVF_Band"));
+		expect(to_string(HpfMode::SvfNotch)).to_equal(std::string_view("SVF_Notch"));
+		expect(to_string(HpfMode::HpLadder)).to_equal(std::string_view("HPLadder"));
+		expect(to_string(HpfMode::Off)).to_equal(std::string_view("Off"));
+		expect(parse_lpf_mode("nonsense")).to_equal(LpfMode::Off);
+		expect(parse_hpf_mode("nonsense")).to_equal(HpfMode::Off);
 	});
 	it("names every filter route", _ {
 		expect(to_string(FilterRoute::LowToHigh)).to_equal(std::string_view("L2H"));
