@@ -68,17 +68,9 @@ project::LaneView PublishedLane::view(project::LaneFrame frame) const {
 }
 
 bool PublishedLane::equals(const project::DocAutoParam& lane) const {
-	if (clip_offset() != lane.clip_offset || absolute_nodes != lane.absolute_nodes
-	    || count != static_cast<uint32_t>(lane.nodes().size())) {
-		return false;
-	}
-	const project::RelativeParamNode* mine = nodesOf(this);
-	for (uint32_t i = 0; i < count; i++) {
-		if (mine[i] != lane.nodes()[static_cast<int32_t>(i)]) {
-			return false;
-		}
-	}
-	return true;
+	// A lane's node-state id names its nodes: a write that changes them gives it a new one
+	return node_state == lane.node_state() && clip_offset() == lane.clip_offset
+	       && absolute_nodes == lane.absolute_nodes;
 }
 
 #if ALPHA_OR_BETA_VERSION
@@ -105,6 +97,7 @@ const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
 	auto* copy = new (memory) PublishedLane{.clip_offset_low = static_cast<uint32_t>(bits),
 	                                        .clip_offset_high = static_cast<uint32_t>(bits >> 32),
 	                                        .count = count,
+	                                        .node_state = lane.node_state(),
 	                                        .absolute_nodes = lane.absolute_nodes};
 	if (count != 0) {
 		std::memcpy(static_cast<void*>(copy + 1), &*lane.nodes().begin(), count * sizeof(project::RelativeParamNode));
