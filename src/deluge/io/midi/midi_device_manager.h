@@ -117,6 +117,8 @@ extern deluge::midi::Device dinMIDIPorts;
 /// The computer's connection: its ports are upstreamUSBMIDICable1, 2 and 3 (cables 0 to 2), the third for tools only
 /// (SysEx in, replies out).
 extern deluge::midi::Endpoint computerEndpoint;
+/// DIN's endpoint: the DIN sockets, one port (dinMIDIPorts).
+extern deluge::midi::Endpoint dinEndpoint;
 
 /// Calls @p f with each of the computer's port devices, by cable.
 void forEachComputerPort(std::invocable<deluge::midi::Device&> auto&& f) {

@@ -101,8 +101,7 @@ void writeReferenceAttributes(const Device& device, Serializer& writer, bool any
 		break;
 	case DeviceKind::UsbDownstream:
 		// The device's name, not its port's: a reference names the device, then (hostPort) its port
-		writer.writeAttribute("name",
-		                      device.endpoint() != nullptr ? device.endpoint()->name().c_str() : device.name().c_str());
+		writer.writeAttribute("name", device.endpoint().name().c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id(), 4);
 		writer.writeAttributeHex("productId", device.product_id(), 4);
 		// A port of a several-port device is named, from 1; a reference meaning any port names none

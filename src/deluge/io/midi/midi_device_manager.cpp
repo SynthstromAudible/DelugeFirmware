@@ -80,9 +80,20 @@ void insertSorted(Endpoint* endpoint) {
 } // namespace
 
 namespace {
+/// DIN's endpoint: one port, which sends and hears everything.
+Endpoint makeDinEndpoint() {
+	Endpoint din{deluge::midi::EndpointKind::Din, "DIN", 0, 0};
+	din.set_port(0, &dinMIDIPorts);
+	return din;
+}
+} // namespace
+
+PLACE_SDRAM_BSS Endpoint dinEndpoint = makeDinEndpoint();
+
+namespace {
 /// DIN, routed to the DIN port: it is always connected.
 Device dinDevice() {
-	Device device = Device::din(midiEngine.midiThru);
+	Device device = Device::din(dinEndpoint, midiEngine.midiThru);
 	(void)device.routes().add({.port = DELUGE_MIDI_DIN, .group = 0, .may_send = true});
 	return device;
 }
@@ -351,8 +362,7 @@ Device* getOrCreateHostedPortFromDetails(std::string* name, uint16_t vendorId, u
 }
 
 std::optional<uint8_t> savedHostPort(const Device& device, bool any_port) {
-	if (any_port || device.kind() != deluge::midi::DeviceKind::UsbDownstream || device.endpoint() == nullptr
-	    || !device.endpoint()->multi_port()) {
+	if (any_port || device.kind() != deluge::midi::DeviceKind::UsbDownstream || !device.endpoint().multi_port()) {
 		return std::nullopt;
 	}
 	return static_cast<uint8_t>(device.port() + 1);

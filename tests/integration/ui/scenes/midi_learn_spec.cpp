@@ -248,7 +248,14 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 /// @brief A device that is none of the app's own ports and not hosted (a DIN-kind device that is not the DIN port):
 ///        one the bridge has no reference for.
 struct UnnamedCable final : deluge::midi::Device {
-	UnnamedCable() : Device{Device::din(false)} {}
+	UnnamedCable() : Device{Device::din(endpoint(), false)} {}
+
+private:
+	/// @brief A DIN-kind endpoint of the specs' own: not the DIN port's.
+	static const deluge::midi::Endpoint& endpoint() {
+		static const deluge::midi::Endpoint kEndpoint{deluge::midi::EndpointKind::Din, "unnamed", 0, 0};
+		return kEndpoint;
+	}
 };
 
 /// @brief A real `RootUI` that claims nothing of its own and forwards to `View::buttonAction`.
