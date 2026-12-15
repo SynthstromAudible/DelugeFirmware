@@ -21,6 +21,7 @@
 #include "project/audio_clip_structure.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/chain_writer.h"
 #include "project/clip_address.h"
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
@@ -76,13 +77,16 @@ public:
 	/// @param address The controls' address.
 	/// @return The mappings, or nullptr.
 	std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
-	/// @brief The chain @p address names: a kit's or an audio track's, or the master's; nullptr for an output this song
-	/// has no record of or whose record holds no chain.
+	/// @brief The chain @p address names, to read: a kit's or an audio track's, or the master's; nullptr for an output
+	/// this song has no record of or whose record holds no chain. Valid until the owner's record is next written.
 	/// @param address The chain's address.
 	/// @return The chain, or nullptr.
-	[[nodiscard]] FxChain* resolveChain(ChainAddress address);
-	/// @copydoc resolveChain
 	[[nodiscard]] const FxChain* resolveChain(ChainAddress address) const;
+	/// @brief The chain @p address names, to write, through its owner's record write; nullopt where resolveChain finds
+	/// none.
+	/// @param address The chain's address.
+	/// @return The chain's writer, or nullopt.
+	[[nodiscard]] std::optional<ChainWriter> writeChain(ChainAddress address);
 
 	/// @brief Find a clip's DOM-owned structural record.
 	///
@@ -129,8 +133,10 @@ public:
 	DocParamManager master_params;
 	/// Every MIDI-learned binding of the song, keyed by what it controls.
 	MappingTable mappings;
-	/// The song master's effects: refreshed from the runtime at load, written by its Edits.
-	FxChain master_effects;
+	/// The song master's effects: refreshed from the runtime at load, written by its Edits. Always holds a chain.
+	/// Public, as every other part of the song.
+	Record<FxChain> master_effects{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+	                               Shared<FxChain>::make()};
 	ClipParams clip_params;     // per-clip automation stores, keyed by Clip::id (id-addressable node storage)
 	BackedParams backed_params; // instrument-shared automation, keyed by (owner, clip) — persistent form of ParamBackup
 	/// Each owner's baselines: the values its sets' lanes are offsets from (project/baselines.h). Public, as every

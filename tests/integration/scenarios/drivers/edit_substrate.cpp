@@ -1292,7 +1292,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		check(deluge::model::effects_owner_of(o.owner)->binding->renderEffects()
 		          == deluge::model::effects_owner_of(o.owner)->effects(),
 		      (name + ": its render copy").c_str());
-		deluge::project::FxChain* chain = ctx.model.resolveChain(o.address);
+		const deluge::project::FxChain* chain = ctx.model.resolveChain(o.address);
 		const deluge::effects::EffectStates* held =
 		    chain != nullptr ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
 		check(held != nullptr && held->filter.lpf_mode == FilterMode::SVF_NOTCH,
@@ -1475,7 +1475,7 @@ void testTwoOutputsOneIdInFile() {
 
 /// The effects a chain record holds for @p address, or null.
 const deluge::effects::EffectStates* recordEffects(deluge::edits::Context& ctx, deluge::project::ChainAddress address) {
-	deluge::project::FxChain* chain = ctx.model.resolveChain(address);
+	const deluge::project::FxChain* chain = ctx.model.resolveChain(address);
 	return chain != nullptr ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
 }
 

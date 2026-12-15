@@ -323,7 +323,8 @@ Song::Song() {
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
 	// The master plays its chain record from the start: a read of its effects lands in the record.
-	deluge::bridge::adoptChainState(*live.master_channel.effectsOwner(), project.master_effects,
+	deluge::bridge::adoptChainState(*live.master_channel.effectsOwner(), project,
+	                                deluge::project::ChainAddress{.kind = deluge::project::ChainAddress::Kind::SONG},
 	                                deluge::project::ChainHome::MASTER);
 }
 

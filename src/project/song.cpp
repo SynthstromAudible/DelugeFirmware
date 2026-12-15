@@ -125,14 +125,29 @@ std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 
 const FxChain* Song::resolveChain(ChainAddress address) const {
 	if (address.kind == ChainAddress::Kind::SONG) {
-		return &master_effects;
+		return master_effects.get();
 	}
 	const DocOutput* output = output_structure.find(address.id);
 	return output != nullptr && output->effects ? &*output->effects : nullptr;
 }
 
-FxChain* Song::resolveChain(ChainAddress address) {
-	return const_cast<FxChain*>(std::as_const(*this).resolveChain(address)); // the song is not const, so neither is it
+std::optional<ChainWriter> Song::writeChain(ChainAddress address) {
+	if (address.kind == ChainAddress::Kind::SONG) {
+		RecordWriter<FxChain> writer = master_effects.write();
+		FxChain& chain = *writer;
+		return std::optional<ChainWriter>{std::in_place, std::move(writer), chain};
+	}
+	const DocOutput* output = output_structure.find(address.id);
+	if (output == nullptr || !output->effects) {
+		return std::nullopt;
+	}
+	RecordWriter<DocOutput> writer = output_structure.write(address.id);
+	std::optional<FxChain>& effects = writer->effects;
+	if (!effects) {
+		return std::nullopt;
+	}
+	FxChain& chain = *effects;
+	return std::optional<ChainWriter>{std::in_place, std::move(writer), chain};
 }
 
 // A clip's structural record is tree-resident by its durable id (clip_structure), always set at construction, so

@@ -318,7 +318,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 
 		const deluge::project::ChainAddress song_chain{.kind = deluge::project::ChainAddress::Kind::SONG};
 		expect(sink.chain_view(song_chain, "currentFilterType", "hpf")).to_be_true();
-		expect(model.master_effects.filter_type).to_equal(uint8_t{1});
+		expect(model.master_effects.get()->filter_type).to_equal(uint8_t{1});
 		expect(sink.chain_view(song_chain, "currentFilterType", "none")).to_be_false();
 
 		std::vector<deluge::project::ControllerMapping> controls = model.output_structure.find(id)->controls;

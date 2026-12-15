@@ -798,9 +798,9 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	if (int r = compare_mappings("the song's mappings differ", m.mappings, "engine", d.mappings, "decoded")) {
 		return r;
 	}
-	if (!sameChain(m.master_effects, d.master_effects)) {
+	if (!sameChain(*m.master_effects.get(), d.master_effects)) {
 		std::fprintf(io.err, "DECODE DIFF: the master's effects differ (engine %zu slots, decoded %zu)\n",
-		             m.master_effects.slots.size(), d.master_effects.slots.size());
+		             m.master_effects.get()->slots.size(), d.master_effects.slots.size());
 		return 3;
 	}
 	// The slots: each sound plays its slot's state, so the song that wrote the file holds what it wrote and the song

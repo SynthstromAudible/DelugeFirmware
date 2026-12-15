@@ -18,13 +18,13 @@ Error SetEffectSetting::apply(Context& ctx) {
 	if (!deluge::effects::check_effect_setting(path_, value_)) {
 		return Error::UNSPECIFIED;
 	}
-	deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
+	const deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
 	const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainAt(chain_, ctx.song);
 	const std::optional<std::string_view> effect = deluge::effects::effect_of_setting(path_);
 	if (chain == nullptr || !owner || !effect) {
 		return Error::UNSPECIFIED;
 	}
-	if (owner->view->bound() != chain
+	if (owner->view->model() != &ctx.model || owner->view->address() != chain_
 	    || std::ranges::none_of(chain->slots, [&](const auto& s) { return s.effect == *effect; })) {
 		return Error::UNSPECIFIED;
 	}

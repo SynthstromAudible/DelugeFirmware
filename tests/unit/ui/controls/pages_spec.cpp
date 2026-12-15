@@ -152,7 +152,7 @@ describe pages("the pages a press moves between, from the published records and 
 		project::Song song = song_in_mode(5);
 		effects::EffectStates flanger{};
 		flanger.mod_fx.type = effects::ModFXType::FLANGER;
-		song.master_effects.effects = plugin::StateHandle::of<effects::DelugeEffects>(flanger);
+		song.master_effects.write()->effects = plugin::StateHandle::of<effects::DelugeEffects>(flanger);
 		g_view = {.current = 0};
 		const ui::controls::SectionPages pages = ui::controls::section_pages(song, kSong, kSources);
 		expect(int(pages.current.page_id)).to_equal(0);

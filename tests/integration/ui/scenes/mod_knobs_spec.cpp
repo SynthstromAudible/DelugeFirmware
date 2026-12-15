@@ -1052,7 +1052,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.focus().comp.editing).to_be_true();
 		expect(rig.knobs.focus().comp.param).to_equal(uint8_t{2});
 		expect(song.song->live.master_channel.binding().effects().compressor.release).to_equal(167772160);
-		const auto* recorded = song.song->project.master_effects.effects.as<deluge::effects::DelugeEffects>();
+		const auto* recorded = song.song->project.master_effects.get()->effects.as<deluge::effects::DelugeEffects>();
 		expect(recorded).not_().to_be_null("the master channel's effects");
 		if (recorded != nullptr) {
 			expect(recorded->compressor.release).to_equal(167772160);
@@ -2552,12 +2552,12 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfResonance});
 
 		rig.set_target_without_timeline(&f.song->live.master_channel);
-		const uint8_t before = f.song->project.master_effects.filter_type;
+		const uint8_t before = f.song->project.master_effects.get()->filter_type;
 		rig.knobs.mod_button_action(1, true);
 		rig.knobs.mod_button_action(1, false);
 		(void)rig.knobs.handle(push, plain.ctx);
 		expect(before).to_equal(uint8_t{0});                                  // low-pass
-		expect(f.song->project.master_effects.filter_type).to_equal(uint8_t{1}); // high-pass
+		expect(f.song->project.master_effects.get()->filter_type).to_equal(uint8_t{1}); // high-pass
 		currentSong = nullptr;
 	});
 

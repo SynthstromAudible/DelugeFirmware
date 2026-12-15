@@ -606,7 +606,7 @@ void checkChainKnobs(Checker& check) {
 		else {
 			focus.owner = bind::SongFocus{};
 		}
-		project::FxChain& chain = clip ? *output->effects : song->master_effects;
+		project::FxChain& chain = clip ? *output->effects : *song->master_effects.write(); // held by nothing else
 		for (int32_t m = 0; m < kNumModButtons; ++m) {
 			song->mod_knob_mode = static_cast<uint8_t>(m);
 			output->mod_knob_mode = static_cast<uint8_t>(m);

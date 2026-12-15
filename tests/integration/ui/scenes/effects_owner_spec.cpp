@@ -6,6 +6,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/ui.h"
+#include "instruments/classic/state_access.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
@@ -176,9 +177,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			deluge::model::setChainView(owner, ModFXParam::DEPTH, FilterType::LPF);
 			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_BAND; });
 
-			deluge::project::FxChain chain{};
-			deluge::model::bindChain(owner, chain);
-			expect(owner.view->bound()).to_equal(static_cast<const deluge::project::FxChain*>(&chain), "the bound record");
+			deluge::project::Song model; // another model, whose master chain record the kit's chain binds
+			deluge::model::bindChain(owner, model, {.kind = deluge::project::ChainAddress::Kind::SONG});
+			const deluge::project::FxChain& chain = *model.master_effects.get();
+			expect(owner.view->bound()).to_equal(&chain, "the bound record");
 			expect(int(chain.mod_fx_param)).to_equal(int(ModFXParam::DEPTH), "the seeded mod FX view");
 			const auto* seeded = chain.effects.as<deluge::effects::DelugeEffects>();
 			expect(seeded).not_().to_be_null("the seeded effects");
@@ -302,20 +304,17 @@ describe effects_owner("an owner's EffectsOwner", ${
 			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::DEPTH), "the render's mod FX view");
 		});
 
-		it("plays a bound record's settings, keeps stores in it, and takes them back when unbound", _ {
+		it("plays a bound record's settings, keeps stores in its owner's record, and takes them back when unbound", _ {
 			spec::SongFixture f = spec::make_synth_song();
-			const EffectsOwner owner = *static_cast<SoundInstrument*>(f.instrument)->effectsOwner();
-			deluge::effects::EffectStates held = owner.effects();
-			held.delay.ping_pong = !held.delay.ping_pong;
-
-			deluge::effects::EffectStates record = held;
-			deluge::model::bindEffects(owner, &record);
-			expect(owner.effects()).to_equal(held, "the settings it plays");
-			expect(owner.binding->renderEffects()).to_equal(held, "the render's copy");
-			deluge::effects::EffectStates next = held;
+			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+			const EffectsOwner owner = *sound.effectsOwner();
+			expect(owner.effects()).to_equal(deluge::instruments::classic::sound_effects(sound.state()),
+			                                 "the settings it plays are its record's");
+			deluge::effects::EffectStates next = owner.effects();
 			next.stutter.quantized = !next.stutter.quantized;
 			deluge::model::storeEffects(owner, next);
-			expect(record).to_equal(next, "the bound record after a store");
+			expect(deluge::instruments::classic::sound_effects(sound.state())).to_equal(next, "its record after a store");
+			expect(owner.binding->renderEffects()).to_equal(next, "the render's copy");
 
 			deluge::model::bindEffects(owner, nullptr);
 			expect(owner.effects()).to_equal(next, "the settings taken back");

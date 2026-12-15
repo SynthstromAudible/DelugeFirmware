@@ -253,8 +253,8 @@ std::string chainIncoherence(::Song& song) {
 			}
 		}
 	}
-	if (const std::string d = chainDifference(*song.live.master_channel.effectsOwner(), song.project.master_effects,
-	                                          song.getInputTickMagnitude());
+	if (const std::string d = chainDifference(*song.live.master_channel.effectsOwner(),
+	                                          *song.project.master_effects.get(), song.getInputTickMagnitude());
 	    !d.empty()) {
 		return "master effects: " + d;
 	}

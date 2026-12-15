@@ -1,11 +1,16 @@
 /// @file
 /// @brief The engine finds its owner records by id, in its own song, and reads what each write leaves.
 
+#include "effects/plugin.h"
+#include "effects/settings.h"
+#include "effects/state.h"
 #include "instruments/classic/settings.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
+#include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
@@ -29,6 +34,18 @@ namespace {
 /// @return @p state's synth mode, as a setting word.
 std::string mode_of(const classic::SoundState& state) {
 	return classic::setting_value(state, "mode")->str();
+}
+
+/// @brief Whether @p chain's stutter is quantized, as its record holds it.
+bool quantized_in(const deluge::project::FxChain& chain) {
+	return chain.effects.as<deluge::effects::DelugeEffects>()->stutter.quantized;
+}
+
+/// @brief Sets the stutter of the chain @p address names free, by the Edit its menu makes.
+Error set_stutter_free(Song& song, deluge::project::ChainAddress address) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetEffectSetting edit{address, "stutter/quantized", deluge::serialization::Value::makeNumber(0)};
+	return deluge::edits::apply(ctx, edit);
 }
 
 } // namespace
@@ -94,6 +111,28 @@ describe owner_records("the engine's owner records", ${
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 		expect(std::pair{mode_of(sound.state()), mode_of(*held->instrument->state.as<classic::DelugeSynth>())})
 		    .to_equal(std::pair{std::string{"ringmod"}, before});
+		spec::make_current(nullptr);
+	});
+
+	it("an effect setting on a held kit chain reaches the kit", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		const auto held = f.song->project.output_structure.version(*kit->id());
+		const deluge::project::ChainAddress address{.kind = deluge::project::ChainAddress::Kind::OUTPUT,
+		                                            .id = *kit->id()};
+		expect(set_stutter_free(*f.song, address)).to_equal(Error::NONE);
+		expect(std::pair{kit->effectsOwner()->binding->renderEffects().stutter.quantized, quantized_in(*held->effects)})
+		    .to_equal(std::pair{false, true});
+		spec::make_current(nullptr);
+	});
+
+	it("the master chain's setting reaches the song", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const auto held = f.song->project.master_effects.version();
+		expect(set_stutter_free(*f.song, {.kind = deluge::project::ChainAddress::Kind::SONG})).to_equal(Error::NONE);
+		expect(std::pair{f.song->live.master_channel.effectsOwner()->binding->renderEffects().stutter.quantized,
+		                 quantized_in(*held)})
+		    .to_equal(std::pair{false, true});
 		spec::make_current(nullptr);
 	});
 

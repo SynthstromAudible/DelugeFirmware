@@ -53,19 +53,19 @@ controls::SectionPages pages_of(const project::Song& song, const controls::KnobF
 describe chain_view("the Deluge's reading of a chain's view", ${
 	it("puts a chain's filter knobs on the page of its filter view, a view past EQ on EQ", _ {
 		project::Song song = song_in_mode(1);
-		song.master_effects.filter_type = 1;
+		song.master_effects.write()->filter_type = 1;
 		expect(int(pages_of(song, kSong).current.page_id)).to_equal(1);
-		song.master_effects.filter_type = 7;
+		song.master_effects.write()->filter_type = 7;
 		const controls::SectionPages pages = pages_of(song, kSong);
 		expect(int(pages.current.page_id)).to_equal(int(deluge::host::chains::kEqPage));
 		expect(turned(pages.current, 1)).to_equal(ge::kTreble, "the EQ page's second knob");
 	});
 	it("puts a chain's mod FX knobs on the view its record holds, even one its type has no param for", _ {
 		project::Song song = song_in_mode(5);
-		song.master_effects.mod_fx_param = 0;
+		song.master_effects.write()->mod_fx_param = 0;
 		deluge::effects::EffectStates flanger{};
 		flanger.mod_fx.type = deluge::effects::ModFXType::FLANGER;
-		song.master_effects.effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);
+		song.master_effects.write()->effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);
 		const controls::SectionPages pages = pages_of(song, kSong);
 		expect(int(pages.current.page_id)).to_equal(0);
 		expect(turned(pages.current, 0)).to_equal(ge::kModFXDepth, "the mod FX page's first knob");
