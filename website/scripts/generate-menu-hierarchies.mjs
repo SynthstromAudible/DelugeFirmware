@@ -119,7 +119,7 @@ function extractIsRelevantBodies(menuItemCorpus, typeName) {
     const qualifiedBodies = extractMethodBodies(
       menuItemCorpus,
       new RegExp(
-        `${escapeForRegex(candidate)}::isRelevant\\s*\\([^)]*\\)`,
+        `(?<![\\w:])${escapeForRegex(candidate)}::isRelevant\\s*\\([^)]*\\)`,
         "g",
       ),
     )
@@ -207,6 +207,469 @@ function filterMenuTreeForContext(node, sourceStructure, context) {
     ...node,
     children: filteredChildren,
   }
+}
+
+// The menus whose sound editor context isn't a Sound: the song's, an audio clip's, a kit's own, a MIDI or gate row's
+// (which has none) and a MIDI or CV instrument's. Items there only show what the firmware offers without a sound.
+const NON_SOUND_TREES = new Set([
+  "songMenu",
+  "performFxMenu",
+  "audioClipMenu",
+  "kitFxMenu",
+  "kitMidiDrumMenu",
+  "kitGateDrumMenu",
+  "midiInstrumentMenu",
+  "cvInstrumentMenu",
+])
+
+const SOUND_CAST_PATTERN =
+  /static_cast\s*<\s*(?:const\s+)?Sound\s*\*\s*>\s*\(\s*modControllable\s*\)|\(\s*Sound\s*\*\s*\)\s*modControllable/
+
+// An item whose isRelevant() reads its context as a Sound, which only a synth or a kit's sound row has.
+function isRelevantRequiresSound(typeName, sourceStructure) {
+  const cache = (sourceStructure.requiresSoundCache ??= new Map())
+  const key = typeName
+  if (!cache.has(key)) {
+    cache.set(key, isRelevantRequiresSoundUncached(typeName, sourceStructure))
+  }
+  return cache.get(key)
+}
+
+function isRelevantRequiresSoundUncached(typeName, sourceStructure) {
+  if (!typeName) {
+    return false
+  }
+  // Only where nothing returns before the cast, e.g. not FileSelector's, which returns early for an audio clip
+  return extractIsRelevantBodies(sourceStructure.menuItemCorpus, typeName).some(
+    (body) => {
+      const cast = SOUND_CAST_PATTERN.exec(body)
+      const firstReturn = body.search(/\breturn\b/)
+      return cast !== null && (firstReturn < 0 || cast.index < firstReturn)
+    },
+  )
+}
+
+// A class's definition, not its forward declarations: `class Name : bases {` or `class Name {`.
+function extractClassDefinitionBody(source, className) {
+  const match = new RegExp(
+    `\\bclass\\s+${escapeForRegex(className)}\\s*(?:final\\s*)?(?::[^;{]*)?\\{`,
+  ).exec(source)
+  if (!match) {
+    return null
+  }
+  const open = (match.index ?? 0) + match[0].length - 1
+  const close = findMatchingBrace(source, open)
+  return close > open ? source.slice(open + 1, close) : null
+}
+
+// A ModControllableAudio query only a Sound answers true, e.g. offersLowpassGate().
+function isSoundOnlyCapability(methodName, sourceStructure) {
+  const cache = (sourceStructure.soundOnlyCapabilityCache ??= new Map())
+  const key = methodName
+  if (!cache.has(key)) {
+    cache.set(key, isSoundOnlyCapabilityUncached(methodName, sourceStructure))
+  }
+  return cache.get(key)
+}
+
+function isSoundOnlyCapabilityUncached(methodName, sourceStructure) {
+  const returnsTrue = new RegExp(
+    `\\b${escapeForRegex(methodName)}\\s*\\(\\s*\\)\\s*const\\s*(?:final|override)?\\s*\\{\\s*return\\s+true\\s*;`,
+  )
+  const returnsFalse = new RegExp(
+    `\\b${escapeForRegex(methodName)}\\s*\\(\\s*\\)\\s*const\\s*\\{\\s*return\\s+false\\s*;`,
+  )
+  const soundBody = extractClassDefinitionBody(
+    sourceStructure.sourceCorpus,
+    "Sound",
+  )
+  const baseBody = extractClassDefinitionBody(
+    sourceStructure.sourceCorpus,
+    "ModControllableAudio",
+  )
+  return Boolean(
+    soundBody &&
+    returnsTrue.test(soundBody) &&
+    baseBody &&
+    returnsFalse.test(baseBody),
+  )
+}
+
+// What the sound editor knows of its context in each menu tree (SoundEditor::editing...() and what setup() sets),
+// for evaluating an item's isRelevant() where it depends on nothing else.
+const TREE_EDITOR_CONTEXT = {
+  synthSoundMenu: { outputType: "SYNTH", kitRow: false, drum: null },
+  kitSoundDrumMenu: { outputType: "KIT", kitRow: true, drum: "SOUND" },
+  kitFxMenu: { outputType: "KIT", kitRow: false, drum: null },
+  kitMidiDrumMenu: { outputType: "KIT", kitRow: true, drum: "MIDI" },
+  kitGateDrumMenu: { outputType: "KIT", kitRow: true, drum: "GATE" },
+  midiInstrumentMenu: { outputType: "MIDI_OUT", kitRow: false, drum: null },
+  // A CV clip's parameters have no collections (ParamManager::containsAnyMainParamCollections())
+  cvInstrumentMenu: {
+    outputType: "CV",
+    kitRow: false,
+    drum: null,
+    mainParamCollections: false,
+  },
+  audioClipMenu: { outputType: "AUDIO", kitRow: false, drum: null },
+  songMenu: { outputType: "NONE", kitRow: false, drum: null },
+  performFxMenu: { outputType: "NONE", kitRow: false, drum: null },
+}
+
+// Whose ModControllable the sound editor edits there: a Sound's for a synth or a kit's sound row, the song's for the
+// song's own menus
+for (const [treeKey, context] of Object.entries(TREE_EDITOR_CONTEXT)) {
+  context.isSound =
+    treeKey === "synthSoundMenu" || treeKey === "kitSoundDrumMenu"
+  context.isSong = treeKey === "songMenu" || treeKey === "performFxMenu"
+  // A clip's own menus edit no single row; a kit row's edit that row (the row editor isn't evaluated)
+  context.individualNoteRow = context.kitRow
+}
+
+function editorPredicates(context) {
+  const kit = context.outputType === "KIT"
+  const nonAudioDrum = context.drum === "MIDI" || context.drum === "GATE"
+  // A MIDI or gate row has no parameters of its own (SoundEditor::setup())
+  const paramManager = !nonAudioDrum
+  return {
+    editingKit: kit,
+    editingKitRow: kit && context.kitRow,
+    editingKitAffectEntire: kit && !context.kitRow,
+    editingCVOrMIDIClip:
+      context.outputType === "MIDI_OUT" || context.outputType === "CV",
+    editingNonAudioDrumRow: nonAudioDrum,
+    editingMidiDrumRow: context.drum === "MIDI",
+    editingGateDrumRow: context.drum === "GATE",
+    paramManager,
+    mainParamCollections: paramManager
+      ? (context.mainParamCollections ?? null)
+      : false,
+  }
+}
+
+// An isRelevant() expression with the sound editor's predicates resolved: true, false, or null where it depends on
+// something else (the sound's settings, the clip's state...). && and || are three-valued.
+function evaluateRelevanceExpression(expression, context, sourceStructure) {
+  const predicates = editorPredicates(context)
+  const literal = (value) =>
+    value === true ? " T " : value === false ? " F " : " U "
+  let text = ` ${expression} `
+    .replace(/\/\/[^\n]*/g, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\band\b/g, "&&")
+    .replace(/\bor\b/g, "||")
+    .replace(/\bnot\b/g, "!")
+  text = text.replace(
+    /(?:soundEditor\s*\.\s*)?(editing[A-Za-z]+)\s*\(\s*\)/g,
+    (match, name) =>
+      name in predicates ? literal(predicates[name]) : literal(null),
+  )
+  text = text.replace(
+    /getCurrentOutputType\s*\(\s*\)\s*(==|!=)\s*OutputType::([A-Z_]+)/g,
+    (match, operator, type) =>
+      literal((context.outputType === type) === (operator === "==")),
+  )
+  text = text.replace(/\btrue\b/g, " T ").replace(/\bfalse\b/g, " F ")
+  // Play direction's None: offered for a row, which a kit row is (sequence::Direction::getIndividualNoteRow())
+  text = text.replace(
+    /[\w>-]*getNoteRowAllowNull\s*\(\s*\)\s*(==|!=)\s*nullptr/g,
+    (match, operator) =>
+      literal(
+        context.individualNoteRow === undefined
+          ? null
+          : context.individualNoteRow === (operator === "!="),
+      ),
+  )
+  text = text.replace(
+    /soundEditor\s*\.\s*currentModControllable\s*->\s*([A-Za-z_]\w*)\s*\(\s*\)/g,
+    (match, method) => {
+      if (method === "isSong") {
+        return literal(context.isSong)
+      }
+      if (sourceStructure && isSoundOnlyCapability(method, sourceStructure)) {
+        return literal(context.isSound)
+      }
+      return literal(null)
+    },
+  )
+  text = text.replace(
+    /soundEditor\s*\.\s*currentParamManager\s*->\s*containsAnyMainParamCollections\s*\(\s*\)/g,
+    () => literal(predicates.mainParamCollections),
+  )
+  text = text.replace(
+    /\(?\s*soundEditor\s*\.\s*currentParamManager\s*(==|!=)\s*nullptr\s*\)?/g,
+    (match, operator) =>
+      literal(predicates.paramManager === (operator === "!=")),
+  )
+  // Anything else is unknown: calls, comparisons and names
+  for (let previous = null; previous !== text;) {
+    previous = text
+    text = text.replace(
+      /[A-Za-z_][\w:.]*(?:\s*->\s*[\w:]+)*\s*\([^()]*\)/g,
+      " U ",
+    )
+  }
+  text = text.replace(/[^&|()!]*?(?:==|!=|<=|>=|<|>)[^&|()]*/g, " U ")
+  text = text.replace(
+    /\b(?!T\b|F\b|U\b)[A-Za-z_][\w:.]*(?:\s*->\s*[\w:]+)*/g,
+    " U ",
+  )
+
+  const tokens = text.match(/&&|\|\||!|\(|\)|\bT\b|\bF\b|\bU\b|\S/g) ?? []
+  let position = 0
+  const or = () => {
+    let left = and()
+    while (tokens[position] === "||") {
+      position++
+      const right = and()
+      left =
+        left === true || right === true
+          ? true
+          : left === false && right === false
+            ? false
+            : null
+    }
+    return left
+  }
+  const and = () => {
+    let left = unary()
+    while (tokens[position] === "&&") {
+      position++
+      const right = unary()
+      left =
+        left === false || right === false
+          ? false
+          : left === true && right === true
+            ? true
+            : null
+    }
+    return left
+  }
+  const unary = () => {
+    const token = tokens[position++]
+    if (token === "!") {
+      const value = unary()
+      return value === null ? null : !value
+    }
+    if (token === "(") {
+      const value = or()
+      if (tokens[position++] !== ")") {
+        throw new Error("unbalanced")
+      }
+      return value
+    }
+    if (token === "T") return true
+    if (token === "F") return false
+    if (token === "U") return null
+    throw new Error(`unexpected ${token}`)
+  }
+  try {
+    const value = or()
+    return position === tokens.length ? value : null
+  } catch {
+    return null
+  }
+}
+
+// Whether an isRelevant() body is false in this context: a `return false` guarded by a condition that's true there,
+// before anything else returns, or a body that's only `return <expression>` with the expression false there.
+function isRelevantBodyFalseInContext(body, context) {
+  let rest = body
+  for (;;) {
+    const guard =
+      /^\s*if\s*\(([\s\S]*?)\)\s*(?:\{\s*return\s+false\s*;\s*\}|return\s+false\s*;)/.exec(
+        rest,
+      )
+    if (!guard) {
+      break
+    }
+    if (evaluateRelevanceExpression(guard[1], context) === true) {
+      return true
+    }
+    rest = rest.slice(guard[0].length)
+  }
+  // Local declarations before it, e.g. `Sound* sound = static_cast<Sound*>(modControllable);`, read as unknowns
+  const onlyReturn =
+    /^(?:\s*(?!return\b|if\b)[^;{}()]*?[\w>*&\s]\s*[A-Za-z_]\w*\s*=[^;{}]*;)*\s*return\s+([\s\S]*?);\s*$/.exec(
+      rest.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, ""),
+    )
+  return (
+    onlyReturn !== null &&
+    evaluateRelevanceExpression(onlyReturn[1], context) === false
+  )
+}
+
+function isVarIrrelevantInTree(varName, sourceStructure, context) {
+  const cache = (sourceStructure.irrelevantInTreeCache ??= new Map())
+  const key = `${varName}|${JSON.stringify(context)}`
+  if (!cache.has(key)) {
+    cache.set(
+      key,
+      isVarIrrelevantInTreeUncached(varName, sourceStructure, context),
+    )
+  }
+  return cache.get(key)
+}
+
+function isVarIrrelevantInTreeUncached(varName, sourceStructure, context) {
+  const typeName = sourceStructure.varToType.get(varName)
+  if (!typeName) {
+    return false
+  }
+  // Without comments, which may name isRelevant() in passing
+  sourceStructure.menuItemCorpusWithoutComments ??=
+    sourceStructure.menuItemCorpus
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/[^\n]*/g, "")
+  const bodies = extractIsRelevantBodies(
+    sourceStructure.menuItemCorpusWithoutComments,
+    typeName,
+  )
+  return (
+    bodies.length > 0 &&
+    bodies.every((body) => isRelevantBodyFalseInContext(body, context))
+  )
+}
+
+function filterMenuTreeForNonSoundContext(node, sourceStructure) {
+  if (!node || typeof node !== "object") {
+    return node
+  }
+
+  const children = (node.children ?? [])
+    .filter(
+      (child) =>
+        child.varName?.startsWith("virtual") ||
+        !isRelevantRequiresSound(
+          sourceStructure.varToType.get(child.varName) ?? "",
+          sourceStructure,
+        ),
+    )
+    .map((child) => filterMenuTreeForNonSoundContext(child, sourceStructure))
+
+  return { ...node, children }
+}
+
+// A selection's getOptions() blocks guarded by a condition, e.g.
+// `if (soundEditor.editingKit()) { options.push_back(... STRING_FOR_CHOKE ...); }`: each block's option tokens and
+// its condition.
+function extractGuardedOptionBlocks(typeName, sourceStructure) {
+  const cache = (sourceStructure.guardedOptionBlocksCache ??= new Map())
+  const key = typeName
+  if (!cache.has(key)) {
+    cache.set(
+      key,
+      extractGuardedOptionBlocksUncached(typeName, sourceStructure),
+    )
+  }
+  return cache.get(key)
+}
+
+function extractGuardedOptionBlocksUncached(typeName, sourceStructure) {
+  const blocks = []
+  for (const body of extractOptionBodiesForType(
+    sourceStructure.menuItemCorpus,
+    typeName,
+  )) {
+    for (const match of body.matchAll(/\bif\s*\(/g)) {
+      const conditionStart = (match.index ?? 0) + match[0].length
+      let depth = 1
+      let conditionEnd = conditionStart
+      while (conditionEnd < body.length && depth > 0) {
+        if (body[conditionEnd] === "(") depth++
+        if (body[conditionEnd] === ")") depth--
+        conditionEnd++
+      }
+      const condition = body.slice(conditionStart, conditionEnd - 1)
+      let start = conditionEnd
+      while (/\s/.test(body[start] ?? "")) start++
+      let guarded
+      if (body[start] === "{") {
+        const end = findMatchingBrace(body, start)
+        guarded = end > start ? body.slice(start + 1, end) : ""
+      } else {
+        const end = body.indexOf(";", start)
+        guarded = end > start ? body.slice(start, end) : ""
+      }
+      if (/\breturn\b/.test(guarded)) {
+        continue // an alternative list, not options added to one
+      }
+      const tokens = extractSelectionTokensFromBody(
+        normalizeShortOptBranches(guarded),
+      )
+      if (tokens.length > 0) {
+        blocks.push({ condition, tokens })
+      }
+    }
+  }
+  return blocks
+}
+
+// A condition with the class's one-line helpers, e.g. `bool mayUseDx() const { return sourceId_ == 0; }`, written out.
+function inlineHelperCalls(condition, typeName, sourceStructure) {
+  const classBody =
+    extractClassBody(sourceStructure.menuItemCorpus, typeName) ?? ""
+  return condition.replace(
+    /(?<![\w.>:])([A-Za-z_]\w*)\s*\(\s*\)/g,
+    (call, name) => {
+      const helper = new RegExp(
+        `\\bbool\\s+${escapeForRegex(name)}\\s*\\(\\s*\\)\\s*(?:const\\s*)?\\{\\s*return\\s+([^;{}]*);\\s*\\}`,
+      ).exec(classBody)
+      return helper ? `(${helper[1]})` : call
+    },
+  )
+}
+
+// The source (oscillator) an item edits: the last number its initializer gives, e.g. `osc1TypeMenu{..., 1}`.
+function sourceIdOfVar(varName, sourceStructure) {
+  const initializer = extractInitializerBody(sourceStructure.combined, varName)
+  const lastArgument = initializer
+    ? splitInitializerArgs(initializer).at(-1)
+    : undefined
+  return /^\d+$/.test(lastArgument ?? "") ? Number(lastArgument) : null
+}
+
+// Options a selection adds only under a condition that's false in this tree's context, e.g. a kit's Choke polyphony
+// in a synth, or the lowpass gate in the song's filter.
+function filterGuardedOptions(node, sourceStructure, context) {
+  if (!node || typeof node !== "object") {
+    return node
+  }
+  const typeName = sourceStructure.varToType.get(node.varName) ?? ""
+  const dropped = new Set()
+  if (typeName) {
+    const sourceId = sourceIdOfVar(node.varName, sourceStructure)
+    for (const { condition, tokens } of extractGuardedOptionBlocks(
+      typeName,
+      sourceStructure,
+    )) {
+      const expression = inlineHelperCalls(
+        condition,
+        typeName,
+        sourceStructure,
+      ).replace(
+        /\b(?:sourceId_|source_id_)\s*(==|!=)\s*(\d+)/g,
+        (match, operator, id) =>
+          sourceId === null
+            ? match
+            : String((sourceId === Number(id)) === (operator === "==")),
+      )
+      if (
+        evaluateRelevanceExpression(expression, context, sourceStructure) ===
+        false
+      ) {
+        tokens.forEach((token) => dropped.add(token))
+      }
+    }
+  }
+  const children = (node.children ?? [])
+    .filter(
+      (child) =>
+        !(child.varName?.startsWith("virtual") && dropped.has(child.token)),
+    )
+    .map((child) => filterGuardedOptions(child, sourceStructure, context))
+  return { ...node, children }
 }
 
 function validateInputPaths(inputPaths) {
@@ -1297,6 +1760,77 @@ function extractArrayChildren(sourceText) {
   return map
 }
 
+// Handles menu items whose title token and child list are fixed by the class
+// constructor, e.g. `LearnMenu(LearnList& mappings, MenuItem& follow, ...)
+// : Submenu(l10n::String::STRING_FOR_LEARN, {&mappings, &follow, ...})`.
+function extractConstructorWiredMenus(menusSource, menuItemCorpus, varToToken) {
+  const result = new Map()
+  const declarationPattern =
+    /^\s*(?:PLACE_SDRAM_BSS\s+|PLACE_SDRAM_DATA\s+)?([A-Za-z_][A-Za-z0-9_:]*)\s+([A-Za-z_][A-Za-z0-9_:]*)\s*\{([^;]*?)\};/gm
+
+  for (const match of menusSource.matchAll(declarationPattern)) {
+    const className = simpleTypeName(match[1])
+    const varName = stripNamespace(match[2])
+
+    // The base's title is a string, or a constructor parameter the declaration gives one for
+    const ctorPattern = new RegExp(
+      `\\b${escapeForRegex(className)}\\s*\\(([^)]*)\\)\\s*:\\s*[A-Za-z_][A-Za-z0-9_:]*\\s*\\(\\s*(?:l10n::String::(STRING_FOR_[A-Z0-9_]+)|[A-Za-z_]\\w*)\\s*(?:,\\s*[A-Za-z_][\\w:]*\\s*)?(?:,\\s*\\{([^}]*)\\})?`,
+    )
+    const ctorMatch = ctorPattern.exec(menuItemCorpus)
+    if (!ctorMatch) {
+      continue
+    }
+    const token = ctorMatch[2] ?? varToToken.get(varName)
+    if (!token || (varToToken.has(varName) && !ctorMatch[3])) {
+      continue
+    }
+
+    const paramNames = splitInitializerArgs(ctorMatch[1]).map(
+      (param) =>
+        param
+          .replace(/=.*$/, "")
+          .trim()
+          .match(/([A-Za-z_][A-Za-z0-9_]*)$/)?.[1] ?? "",
+    )
+    const args = splitInitializerArgs(match[3])
+    // What follows the base's initializer: the members' own, e.g. `live_(*this, ..., l10n::String::STRING_FOR_LIVE_VOICE_COUNT, ...)`
+    const memberInitializers = menuItemCorpus.slice(
+      (ctorMatch.index ?? 0) + ctorMatch[0].length,
+      menuItemCorpus.indexOf(
+        "{}",
+        (ctorMatch.index ?? 0) + ctorMatch[0].length,
+      ),
+    )
+    const children = []
+    for (const childRef of (ctorMatch[3] ?? "").matchAll(
+      /&\s*([A-Za-z_][A-Za-z0-9_]*)/g,
+    )) {
+      const parameterIndex = paramNames.indexOf(childRef[1])
+      if (parameterIndex >= 0) {
+        const childVar = args[parameterIndex]?.replace(/^&\s*/, "").trim()
+        if (childVar && /^[A-Za-z_][A-Za-z0-9_:]*$/.test(childVar)) {
+          children.push(stripNamespace(childVar))
+        }
+        continue
+      }
+      // A member the class makes itself, named by the first string its initializer gives it
+      const member = new RegExp(
+        `\\b${escapeForRegex(childRef[1])}\\s*\\([^;{}]*?l10n::String::(STRING_FOR_[A-Z0-9_]+)`,
+      ).exec(memberInitializers)
+      if (member) {
+        children.push({
+          token: member[1],
+          varName: `virtualMember_${varName}_${childRef[1]}`,
+        })
+      }
+    }
+
+    result.set(varName, { token, children })
+  }
+
+  return result
+}
+
 function extractChildren(sourceText, arrayChildren, varName) {
   const body = extractInitializerBody(sourceText, varName)
   if (!body) {
@@ -1482,6 +2016,14 @@ function build() {
     ...collectVarToType(menuItemCorpus),
     ...collectVarToType(sourceCorpus),
   ])
+  const constructorWiredMenus = extractConstructorWiredMenus(
+    menusCpp,
+    menuItemCorpus,
+    varToToken,
+  )
+  for (const [varName, { token }] of constructorWiredMenus) {
+    varToToken.set(varName, token)
+  }
   const arrayChildren = extractArrayChildren(`${combined}\n${menuItemCorpus}`)
   const syncOptionContext = buildSyncOptionContext(sourceCorpus)
   const iteranceConstants = extractConstexprIntegers(sourceCorpus)
@@ -1509,6 +2051,7 @@ function build() {
     sevenSeg,
     menuItemCorpus,
     sourceCorpus,
+    constructorWiredMenus,
     numericDefines,
     typeInheritanceCache: new Map(),
     presetScaleNames: extractPresetScaleNames(sourceCorpus),
@@ -1531,6 +2074,9 @@ function build() {
 
   const trees = {}
   for (const [treeKey, rootVar] of Object.entries(MENU_TREES)) {
+    // Items the tree's context hides are left out as it's built, before same-named siblings are merged: a menu may
+    // list one variant of an item for sounds and another for MIDI and CV, under one name.
+    sourceStructure.editorContext = TREE_EDITOR_CONTEXT[treeKey] ?? null
     const node = buildNode(
       combined,
       arrayChildren,
@@ -1545,6 +2091,27 @@ function build() {
     if (node) {
       trees[treeKey] = applyDerivedMenuTags(
         applyMenuTags(node, menuTagsByVarName),
+      )
+    }
+  }
+
+  sourceStructure.editorContext = null
+
+  for (const [treeKey, context] of Object.entries(TREE_EDITOR_CONTEXT)) {
+    if (trees[treeKey]) {
+      trees[treeKey] = filterGuardedOptions(
+        trees[treeKey],
+        sourceStructure,
+        context,
+      )
+    }
+  }
+
+  for (const treeKey of NON_SOUND_TREES) {
+    if (trees[treeKey]) {
+      trees[treeKey] = filterMenuTreeForNonSoundContext(
+        trees[treeKey],
+        sourceStructure,
       )
     }
   }
@@ -1714,9 +2281,12 @@ function applyVarNameLabelOverrides(varName, label) {
     )
   }
 
+  // Numbered from 1, as the firmware names them (osc::AudioRecorder: sourceId + 1)
   const sampleMatch = /^sample(\d+)RecorderMenu$/.exec(varName)
   if (sampleMatch && label.oled.includes("*")) {
-    return replaceWildcardWithNumber(sampleMatch[1])
+    return replaceWildcardWithNumber(
+      String(Number.parseInt(sampleMatch[1], 10) + 1),
+    )
   }
 
   const modulatorMatch = /^modulator(\d+)Volume$/.exec(varName)
@@ -1982,7 +2552,12 @@ function extractSelectionReturnBodyForInitializerEnum(
       const selectedBranchBody = useIfBranch
         ? body.slice(ifOpenIndex + 1, ifCloseIndex)
         : extractAlternativeIfBranchBody(body, ifCloseIndex)
-      const optionBody = extractOptionReturnBody(selectedBranchBody)
+      // The branch may build its options incrementally (push_back) rather than return a list
+      const optionBody =
+        extractOptionReturnBody(selectedBranchBody) ??
+        (/\bSTRING_FOR_[A-Z0-9_]+\b/.test(selectedBranchBody)
+          ? normalizeShortOptBranches(selectedBranchBody)
+          : null)
       if (optionBody) {
         return optionBody
       }
@@ -2002,7 +2577,7 @@ function extractOptionBodiesForType(sourceText, typeName) {
     const qualifiedBodies = extractMethodBodies(
       sourceText,
       new RegExp(
-        `${escapeForRegex(candidate)}::getOptions\\s*\\([^)]*\\)`,
+        `(?<![\\w:])${escapeForRegex(candidate)}::getOptions\\s*\\([^)]*\\)`,
         "g",
       ),
     )
@@ -2050,7 +2625,7 @@ function typeBodyReferences(sourceText, typeName, pattern) {
     const methodBodies = extractMethodBodies(
       sourceText,
       new RegExp(
-        `${escapeForRegex(candidate)}::[A-Za-z_][A-Za-z0-9_]*\\s*\\([^)]*\\)`,
+        `(?<![\\w:])${escapeForRegex(candidate)}::[A-Za-z_][A-Za-z0-9_]*\\s*\\([^)]*\\)`,
         "g",
       ),
     )
@@ -2064,7 +2639,12 @@ function typeBodyReferences(sourceText, typeName, pattern) {
 
 function extractSelectionLiteralsFromBody(body) {
   const literals = []
-  for (const literalMatch of normalizeShortOptBranches(body).matchAll(
+  // One option shown by either display: `display->haveOLED() ? "QWERTZ" : "QRTZ"` is QWERTZ
+  const oledText = body.replace(
+    /display->haveOLED\s*\(\s*\)\s*\?\s*("[^"\n]*")\s*:\s*"[^"\n]*"/g,
+    "$1",
+  )
+  for (const literalMatch of normalizeShortOptBranches(oledText).matchAll(
     /"([^"\\n]+)"/g,
   )) {
     literals.push(literalMatch[1])
@@ -2089,7 +2669,46 @@ function extractReturnedSelectionTokensForFunction(
   return unique(tokens)
 }
 
+// The namespace a position in the source is in: the nearest `namespace a::b {` before it.
+const namespaceDeclarationsBySource = new Map()
+function enclosingNamespaceAt(source, index) {
+  let declarations = namespaceDeclarationsBySource.get(source)
+  if (!declarations) {
+    declarations = [...source.matchAll(/namespace\s+([\w:]+)\s*\{/g)].map(
+      (match) => ({ index: match.index ?? 0, name: match[1] }),
+    )
+    namespaceDeclarationsBySource.set(source, declarations)
+  }
+  let low = 0
+  let high = declarations.length - 1
+  let found = ""
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    if (declarations[middle].index < index) {
+      found = declarations[middle].name
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return found
+}
+
+// Memoised: a pure function of the source and the type
+const extractClassBodyCache = new Map()
 function extractClassBody(source, typeName) {
+  let bySource = extractClassBodyCache.get(source)
+  if (!bySource) {
+    bySource = new Map()
+    extractClassBodyCache.set(source, bySource)
+  }
+  if (!bySource.has(typeName)) {
+    bySource.set(typeName, extractClassBodyUncached(source, typeName))
+  }
+  return bySource.get(typeName)
+}
+
+function extractClassBodyUncached(source, typeName) {
   const typeParts = typeName.split("::")
   const className = typeParts.at(-1) ?? typeName
   const namespaceHint = typeParts.length > 1 ? typeParts.at(-2) : null
@@ -2109,17 +2728,20 @@ function extractClassBody(source, typeName) {
     if (openBraceIndex < 0) {
       continue
     }
+    // A definition, not a forward declaration (`class Mode;`) borrowing a later brace
+    if (source.slice(match.index, openBraceIndex).includes(";")) {
+      continue
+    }
 
     const closeBraceIndex = findMatchingBrace(source, openBraceIndex)
     if (closeBraceIndex < 0) {
       continue
     }
 
-    const prefix = source.slice(Math.max(0, match.index - 1200), match.index)
     const namespaceMatch = namespaceHint
-      ? new RegExp(
-          `namespace\\s+[^\\n{;]*\\b${escapeForRegex(namespaceHint)}\\b`,
-        ).test(prefix)
+      ? enclosingNamespaceAt(source, match.index)
+          .split("::")
+          .includes(namespaceHint)
       : false
 
     candidates.push({
@@ -2136,7 +2758,21 @@ function simpleTypeName(typeName) {
   return typeName.split("::").at(-1) ?? typeName
 }
 
+// Memoised: a pure function of the source and the type
+const extractDirectBaseTypesCache = new Map()
 function extractDirectBaseTypes(source, typeName) {
+  let bySource = extractDirectBaseTypesCache.get(source)
+  if (!bySource) {
+    bySource = new Map()
+    extractDirectBaseTypesCache.set(source, bySource)
+  }
+  if (!bySource.has(typeName)) {
+    bySource.set(typeName, extractDirectBaseTypesUncached(source, typeName))
+  }
+  return bySource.get(typeName)
+}
+
+function extractDirectBaseTypesUncached(source, typeName) {
   const typeParts = typeName.split("::")
   const className = typeParts.at(-1) ?? typeName
   const namespaceHint = typeParts.length > 1 ? typeParts.at(-2) : null
@@ -2232,25 +2868,78 @@ function typeExtends(
   return false
 }
 
+// Memoised: a pure function of the source and the type
+const extractSelectionOptionsTokensForTypeCache = new Map()
 function extractSelectionOptionsTokensForType(menuItemCorpus, typeName) {
+  let bySource = extractSelectionOptionsTokensForTypeCache.get(menuItemCorpus)
+  if (!bySource) {
+    bySource = new Map()
+    extractSelectionOptionsTokensForTypeCache.set(menuItemCorpus, bySource)
+  }
+  if (!bySource.has(typeName)) {
+    bySource.set(
+      typeName,
+      extractSelectionOptionsTokensForTypeUncached(menuItemCorpus, typeName),
+    )
+  }
+  return bySource.get(typeName)
+}
+
+function extractSelectionOptionsTokensForTypeUncached(
+  menuItemCorpus,
+  typeName,
+) {
   const tokens = []
+  const classBody = extractClassBody(menuItemCorpus, typeName)
+
+  // getOptions() may loop over a token array, e.g. `for (auto name : kOptionNames)`
+  const tokensFromBody = (body) => {
+    const direct = extractSelectionTokensFromBody(body)
+    if (direct.length > 0) {
+      return direct
+    }
+    const loopMatch =
+      /for\s*\([^;)]*?(?<!:):(?!:)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)/.exec(body)
+    if (!loopMatch) {
+      return direct
+    }
+    const arrayBody = extractInitializerBody(
+      classBody ?? menuItemCorpus,
+      loopMatch[1],
+    )
+    return arrayBody ? extractSelectionTokensFromBody(arrayBody) : direct
+  }
 
   const qualifiedBodies = extractMethodBodies(
     menuItemCorpus,
-    new RegExp(`${escapeForRegex(typeName)}::getOptions\\s*\\([^)]*\\)`, "g"),
+    new RegExp(
+      `(?<![\\w:])${escapeForRegex(typeName)}::getOptions\\s*\\([^)]*\\)`,
+      "g",
+    ),
   )
   for (const body of qualifiedBodies) {
-    tokens.push(...extractSelectionTokensFromBody(body))
+    tokens.push(...tokensFromBody(body))
   }
 
-  const classBody = extractClassBody(menuItemCorpus, typeName)
   if (classBody) {
     const unqualifiedBodies = extractMethodBodies(
       classBody,
       /getOptions\s*\([^)]*\)\s*(?:override\s*)?/g,
     )
     for (const body of unqualifiedBodies) {
-      tokens.push(...extractSelectionTokensFromBody(body))
+      tokens.push(...tokensFromBody(body))
+    }
+  }
+
+  // Options a base class gives, e.g. sample::Interpolation's from AudioInterpolation
+  if (tokens.length === 0) {
+    for (const baseType of extractDirectBaseTypes(menuItemCorpus, typeName)) {
+      tokens.push(
+        ...extractSelectionOptionsTokensForType(menuItemCorpus, baseType),
+      )
+      if (tokens.length > 0) {
+        break
+      }
     }
   }
 
@@ -2262,7 +2951,10 @@ function extractSelectionOptionLiteralsForType(menuItemCorpus, typeName) {
 
   const qualifiedBodies = extractMethodBodies(
     menuItemCorpus,
-    new RegExp(`${escapeForRegex(typeName)}::getOptions\\s*\\([^)]*\\)`, "g"),
+    new RegExp(
+      `(?<![\\w:])${escapeForRegex(typeName)}::getOptions\\s*\\([^)]*\\)`,
+      "g",
+    ),
   )
   for (const body of qualifiedBodies) {
     literals.push(...extractSelectionLiteralsFromBody(body))
@@ -2296,7 +2988,7 @@ function extractDisplayConditionalSingleOptionPairForType(
     const qualifiedBodies = extractMethodBodies(
       menuItemCorpus,
       new RegExp(
-        `${escapeForRegex(candidate)}::getOptions\\s*\\([^)]*\\)`,
+        `(?<![\\w:])${escapeForRegex(candidate)}::getOptions\\s*\\([^)]*\\)`,
         "g",
       ),
     )
@@ -2385,7 +3077,7 @@ function extractSelectButtonTargetForType(menuItemCorpus, typeName) {
 
   for (const candidate of typeCandidates) {
     const pattern = new RegExp(
-      `${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?return\\s*&\\s*([A-Za-z_][A-Za-z0-9_:]*)\\s*;`,
+      `(?<![\\w:])${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?return\\s*&\\s*([A-Za-z_][A-Za-z0-9_:]*)\\s*;`,
       "g",
     )
     const match = pattern.exec(menuItemCorpus)
@@ -2396,7 +3088,7 @@ function extractSelectButtonTargetForType(menuItemCorpus, typeName) {
     const qualifiedBodies = extractMethodBodies(
       menuItemCorpus,
       new RegExp(
-        `${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
+        `(?<![\\w:])${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
         "g",
       ),
     )
@@ -2443,7 +3135,7 @@ function extractSelectButtonBodyMatchesForType(menuItemCorpus, typeName) {
       ...extractMethodBodyMatches(
         menuItemCorpus,
         new RegExp(
-          `${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
+          `(?<![\\w:])${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
           "g",
         ),
       ),
@@ -2615,6 +3307,46 @@ function resolveSymbolGuardedTarget(
   return undefined
 }
 
+function extractSymbolEqualityTargetBranches(body) {
+  const branches = []
+  for (const match of body.matchAll(
+    /if\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*==\s*([A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\{\s*return\s*&\s*([A-Za-z_][A-Za-z0-9_:]*)\s*;/g,
+  )) {
+    branches.push({
+      identity: normalizeOptionIdentity(match[1]),
+      target: stripNamespace(match[2]),
+    })
+  }
+  return branches
+}
+
+function resolveSymbolEqualityTarget(
+  body,
+  optionIndex,
+  optionTokens,
+  optionLiterals,
+) {
+  const branches = extractSymbolEqualityTargetBranches(body)
+  if (branches.length === 0) {
+    return undefined
+  }
+
+  const optionIdentity = optionIdentityAtIndex(
+    optionIndex,
+    optionTokens,
+    optionLiterals,
+  )
+  if (!optionIdentity) {
+    return undefined
+  }
+
+  const branch = branches.find(
+    ({ identity }) =>
+      identity === optionIdentity || optionIdentity.endsWith(identity),
+  )
+  return branch ? branch.target : null
+}
+
 function extractSelectButtonTargetForOptionIndex(
   menuItemCorpus,
   typeName,
@@ -2669,6 +3401,16 @@ function extractSelectButtonTargetForOptionIndex(
       return unresolvedEqualityBranches[0].target
     }
 
+    const symbolEqualityTarget = resolveSymbolEqualityTarget(
+      body,
+      optionIndex,
+      optionTokens,
+      optionLiterals,
+    )
+    if (symbolEqualityTarget !== undefined) {
+      return symbolEqualityTarget
+    }
+
     const symbolGuardedTarget = resolveSymbolGuardedTarget(
       body,
       defaultTarget,
@@ -2717,7 +3459,7 @@ function extractSizeReturnForType(menuItemCorpus, typeName) {
 
   for (const candidate of typeCandidates) {
     const qualifiedMatch = new RegExp(
-      `${escapeForRegex(candidate)}::size\\s*\\([^)]*\\)\\s*(?:const\\s*)?(?:override\\s*)?\\{[\\s\\S]*?return\\s+([A-Za-z_][A-Za-z0-9_]*|\\d+)\\s*;`,
+      `(?<![\\w:])${escapeForRegex(candidate)}::size\\s*\\([^)]*\\)\\s*(?:const\\s*)?(?:override\\s*)?\\{[\\s\\S]*?return\\s+([A-Za-z_][A-Za-z0-9_]*|\\d+)\\s*;`,
       "m",
     ).exec(menuItemCorpus)
     if (qualifiedMatch) {
@@ -2921,7 +3663,7 @@ function extractMethodBodiesForType(menuItemCorpus, typeName, methodName) {
       ...extractMethodBodies(
         menuItemCorpus,
         new RegExp(
-          `${escapeForRegex(candidate)}::${escapeForRegex(methodName)}\\s*\\([^)]*\\)`,
+          `(?<![\\w:])${escapeForRegex(candidate)}::${escapeForRegex(methodName)}\\s*\\([^)]*\\)`,
           "g",
         ),
       ),
@@ -3215,7 +3957,7 @@ function extractConstructorSubmenuArrayName(menuItemCorpus, typeName) {
 
   for (const candidate of typeCandidates) {
     const pattern = new RegExp(
-      `${escapeForRegex(candidate)}::${escapeForRegex(constructorName)}\\s*\\([^)]*\\)\\s*:\\s*[^\\{;]*\\bSubmenu\\s*\\(([^)]*)\\)`,
+      `(?<![\\w:])${escapeForRegex(candidate)}::${escapeForRegex(constructorName)}\\s*\\([^)]*\\)\\s*:\\s*[^\\{;]*\\bSubmenu\\s*\\(([^)]*)\\)`,
       "g",
     )
 
@@ -3425,7 +4167,7 @@ function extractQualifiedSelectButtonBodyMatchesForType(
       ...extractMethodBodyMatches(
         menuItemCorpus,
         new RegExp(
-          `${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
+          `(?<![\\w:])${escapeForRegex(candidate)}::selectButtonPress\\s*\\([^)]*\\)`,
           "g",
         ),
       ),
@@ -4585,20 +5327,33 @@ function buildNode(
     }
   }
 
-  const childVars = extractChildren(sourceText, arrayChildren, varName)
+  const childVars = (
+    sourceStructure.constructorWiredMenus?.get(varName)?.children ??
+    extractChildren(sourceText, arrayChildren, varName)
+  ).filter(
+    (childVar) =>
+      !sourceStructure.editorContext ||
+      !isVarIrrelevantInTree(
+        childVar,
+        sourceStructure,
+        sourceStructure.editorContext,
+      ),
+  )
   const childrenFromStructure = childVars
     .map((childVar) =>
-      buildNode(
-        sourceText,
-        arrayChildren,
-        varToToken,
-        english,
-        sevenSeg,
-        sourceStructure,
-        childVar,
-        [...ancestors, varName],
-        depth + 1,
-      ),
+      typeof childVar === "object"
+        ? makeVirtualNode(english, sevenSeg, childVar.token, childVar.varName)
+        : buildNode(
+            sourceText,
+            arrayChildren,
+            varToToken,
+            english,
+            sevenSeg,
+            sourceStructure,
+            childVar,
+            [...ancestors, varName],
+            depth + 1,
+          ),
     )
     .filter(Boolean)
 

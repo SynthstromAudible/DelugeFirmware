@@ -107,3 +107,7 @@ std::string& firmware_host::consoleTextShown() {
 std::string& firmware_host::popupTextShown() {
 	return test_display.popup_text;
 }
+bool& firmware_host::usbMultitrackSession() {
+	static bool multitrack = false;
+	return multitrack;
+}

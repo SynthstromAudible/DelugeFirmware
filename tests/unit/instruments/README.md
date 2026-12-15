@@ -6,17 +6,18 @@ A test's CC or pitch bend enters where the MIDI engine hands it to the firmware,
 `PlaybackHandler::midiCCReceived()` or `pitchBendReceived()`, and everything from there to the parameter is the
 firmware's code.
 
-The parameter tests (`../parameters`) send the same input to a synth, for what it does to the parameters. These
-cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
-`Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
-`song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
-in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
-in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
-`arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
-firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
-pads, MIDI input and the keyboard view during playback, forward, in reverse and ping-pong, notes played over the notes
-a row plays, and doubling the clip they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a load's
-loading animation.
+The parameter tests (`../parameters`) send the same input to a synth, for what it does to the parameters. The
+instrument tests, by file:
+
+| File | Covers |
+| --- | --- |
+| `instrument_input_tests.cpp` | How each instrument passes a message on, and MIDI Follow's way to a parameter through `Output::getModelStackWithParam()` |
+| `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files |
+| `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's |
+| `automation_view_tests.cpp` | The automation view as its documentation describes it |
+| `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
+| `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
+| `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -79,6 +80,7 @@ unnoticed.
 | `ARowInAnotherClipIsBoundToTheSameDrum` | A second kit clip's row for the same drum is bound to it, and with Track Link follows its knob |
 | `AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft` | A clip is deleted from the song view; a new clip of the synth takes what it left |
 | `AnInstrumentIsReplacedInASongWhichGoesOn` | A new synth replaces the song's; the track keeps its learned knob and its Track Link |
+| `EachContextsMenusAreWalkedAsTheFirmwareShowsThem` | Each context's menus walk, with each selection set to each value, without reaching unbuilt firmware; with `DELUGE_MENU_HIERARCHY_DUMP` set, written there for the website's check |
 
 The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
 for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one
