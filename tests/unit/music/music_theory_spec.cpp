@@ -553,18 +553,18 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet pentatonicMajor = PitchClassSet{0, 2, 4,    7, 9};
 		PitchClassSet notes = pentatonicMajor;
 
-		ScaleChange changes;
-		bool ok = scaleMapper.computeChangeFrom(notes, diatonicMajor, pentatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = scaleMapper.change(notes, diatonicMajor, pentatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		// only legal transformation!
 		expect(targetNotes).to_equal(pentatonicMajor);
 
 		// Now reverse
 
-		ok = scaleMapper.computeChangeFrom(targetNotes, pentatonicMajor, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet reverseNotes = changes.apply_to(targetNotes);
+		changes = scaleMapper.change(targetNotes, pentatonicMajor, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet reverseNotes = changes->apply_to(targetNotes);
 		expect(reverseNotes).to_equal(notes);
 	});
 
@@ -574,18 +574,18 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet pentatonicMajor = PitchClassSet{0, 2, 4,    7, 9};
 		const PitchClassSet notes =           PitchClassSet{0,    4,    7};
 
-		ScaleChange changes;
-		bool ok = scaleMapper.computeChangeFrom(notes, diatonicMajor, pentatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = scaleMapper.change(notes, diatonicMajor, pentatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		// one possible transformation
 		expect(targetNotes).to_equal(notes);
 
 		// Now reverse
 
-		ok = scaleMapper.computeChangeFrom(targetNotes, pentatonicMajor, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet reverseNotes = changes.apply_to(targetNotes);
+		changes = scaleMapper.change(targetNotes, pentatonicMajor, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet reverseNotes = changes->apply_to(targetNotes);
 		expect(reverseNotes).to_equal(notes);
 	});
 
@@ -595,18 +595,18 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet pentatonicMajor = PitchClassSet{0, 2, 4,    7, 9};
 		const PitchClassSet notes =           PitchClassSet{0,    4,    7, 9, 11};
 
-		ScaleChange changes;
-		bool ok = scaleMapper.computeChangeFrom(notes, diatonicMajor, pentatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = scaleMapper.change(notes, diatonicMajor, pentatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		// only legal transformation!
 		expect(targetNotes).to_equal(pentatonicMajor);
 
 		// Now reverse
 
-		ok = scaleMapper.computeChangeFrom(targetNotes, pentatonicMajor, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet reverseNotes = changes.apply_to(targetNotes);
+		changes = scaleMapper.change(targetNotes, pentatonicMajor, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet reverseNotes = changes->apply_to(targetNotes);
 		expect(reverseNotes).to_equal(notes);
 	});
 
@@ -618,18 +618,18 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet notes =           PitchClassSet{   2, 4,    7,    11};
 		const PitchClassSet want =            PitchClassSet{   2, 4,    7, 9};
 
-		ScaleChange changes;
-		bool ok = scaleMapper.computeChangeFrom(notes, diatonicMajor, pentatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = scaleMapper.change(notes, diatonicMajor, pentatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		// the only legal transformation - assuming we don't transpose non-root notes to root.
 		expect(targetNotes).to_equal(want);
 
 		// Now reverse
 
-		ok = scaleMapper.computeChangeFrom(targetNotes, pentatonicMajor, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet reverseNotes = changes.apply_to(targetNotes);
+		changes = scaleMapper.change(targetNotes, pentatonicMajor, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet reverseNotes = changes->apply_to(targetNotes);
 		expect(reverseNotes).to_equal(notes);
 	});
 
@@ -640,18 +640,18 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet notes =           PitchClassSet{0,    3,    7, 9};
 		const PitchClassSet want =            PitchClassSet{0,    4,    7, 9};
 
-		ScaleChange changes;
-		bool ok = scaleMapper.computeChangeFrom(notes, pentatonicMinor, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = scaleMapper.change(notes, pentatonicMinor, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		// not the only legal transformation, but certainly the most intuitive one...
 		expect(targetNotes).to_equal(want);
 
 		// Now reverse
 
-		ok = scaleMapper.computeChangeFrom(targetNotes, diatonicMajor, pentatonicMinor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet reverseNotes = changes.apply_to(targetNotes);
+		changes = scaleMapper.change(targetNotes, diatonicMajor, pentatonicMinor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet reverseNotes = changes->apply_to(targetNotes);
 		expect(reverseNotes).to_equal(notes);
 	});
 
@@ -662,15 +662,15 @@ describe scale_mapper_group("scale mapper", ${
 		const PitchClassSet diatonicMajor = PitchClassSet{0,    2,    4, 5,    7,    9,     11};
 		const PitchClassSet notes =         PitchClassSet{0,    2,    4,       7};
 
-		ScaleChange changes;
-		bool ok = guarded.mapper.computeChangeFrom(notes, chromatic, diatonicMajor, changes);
-		expect(ok).to_be_true();
-		PitchClassSet targetNotes = changes.apply_to(notes);
+		std::optional<ScaleChange> changes;
+		changes = guarded.mapper.change(notes, chromatic, diatonicMajor);
+		expect(changes.has_value()).to_be_true();
+		PitchClassSet targetNotes = changes->apply_to(notes);
 		expect(targetNotes.is_subset_of(diatonicMajor)).to_be_true();
 
-		ok = guarded.mapper.computeChangeFrom(targetNotes, diatonicMajor, chromatic, changes);
-		expect(ok).to_be_true();
-		expect(changes.apply_to(targetNotes)).to_equal(notes);
+		changes = guarded.mapper.change(targetNotes, diatonicMajor, chromatic);
+		expect(changes.has_value()).to_be_true();
+		expect(changes->apply_to(targetNotes)).to_equal(notes);
 		expect(guarded.after.empty()).to_be_true();
 	});
 
@@ -715,7 +715,7 @@ describe scale_mapper_group("scale mapper", ${
 		// scale flushing logic.
 		ScaleMapper scaleMapper;
 		for (auto& sourceScale : scales) {
-			ScaleChange changes;
+			std::optional<ScaleChange> changes;
 			PitchClassSet sourceNotes = randomNotesIn(sourceScale, engine);
 			int size = sourceNotes.scale_size();
 			int start = scaleRanges[size];
@@ -725,14 +725,14 @@ describe scale_mapper_group("scale mapper", ${
 			PitchClassSet testNotes = sourceNotes;
 			for (int n : randomWorklist(start, end, engine)) {
 				PitchClassSet targetScale = scales[n];
-				bool ok = scaleMapper.computeChangeFrom(testNotes, testScale, targetScale, changes);
-				expect(ok).to_be_true();
-				testNotes = changes.apply_to(testNotes);
+				changes = scaleMapper.change(testNotes, testScale, targetScale);
+				expect(changes.has_value()).to_be_true();
+				testNotes = changes->apply_to(testNotes);
 				testScale = targetScale;
 				expect(testNotes.is_subset_of(testScale)).to_be_true();
-				ok = scaleMapper.computeChangeFrom(testNotes, testScale, sourceScale, changes);
-				expect(ok).to_be_true();
-				PitchClassSet reverse = changes.apply_to(testNotes);
+				changes = scaleMapper.change(testNotes, testScale, sourceScale);
+				expect(changes.has_value()).to_be_true();
+				PitchClassSet reverse = changes->apply_to(testNotes);
 				expect(reverse).to_equal(sourceNotes);
 			}
 		}

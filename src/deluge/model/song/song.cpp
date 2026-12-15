@@ -88,7 +88,6 @@
 #include "modulation/sidechain/sidechain.h"
 #include "music/pitch.h"
 #include "music/scale_change.h"
-#include "music/scale_changes.h"
 #include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -853,7 +852,7 @@ Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool a
 		}
 	}
 
-	project.scale.key.mode = changes.target;
+	project.scale.key.mode = changes.target();
 	if (error != Error::NONE) {
 		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
 	}

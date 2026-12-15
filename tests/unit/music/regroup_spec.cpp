@@ -3,7 +3,7 @@
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/regroup.h"
-#include "music/scale_changes.h"
+#include "music/scale_change.h"
 
 #include "mock_panic.h"
 
@@ -57,8 +57,8 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 		const InKeyTranspose t = in_key_transpose(kMajor, 1);
 		const RegroupPlanner planner{c_major(), t.change, AccidentalHandling::FollowAnchor, t.semitones};
 		expect(planner.moves_whole_rows(rows_of({60, 62, 64}))).to_equal(true);
-		expect(planner.whole_row_pitch(60)).to_equal(60 + t.change.offsets[0]);
-		expect(planner.whole_row_pitch(64)).to_equal(64 + t.change.offsets[2]);
+		expect(planner.whole_row_pitch(60)).to_equal(60 + t.change.offset(0));
+		expect(planner.whole_row_pitch(64)).to_equal(64 + t.change.offset(2));
 	});
 
 	it("does not move whole rows when a row is an accidental", _ {
@@ -118,7 +118,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 		const NoteDestination d = destination(61, AnchorMarker::derived(), SpelledKey{c_major()}, t.change,
 		                                      AccidentalHandling::FollowAnchor);
 		Key final_key = c_major();
-		final_key.mode = t.change.target;
+		final_key.mode = t.change.target();
 		final_key.root = static_cast<int16_t>(t.semitones);
 		expect(fate.pitch).to_equal(d.pitch);
 		expect(fate.marker == d.marker_under(SpelledKey{final_key}, t.semitones)).to_equal(true);

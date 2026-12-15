@@ -11,6 +11,7 @@
 
 #include <cppspec.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -153,32 +154,48 @@ describe key("PitchClassSet, the preset scales, Key and ScaleMapper", ${
 		expect(key.scale_in(built_in_scales())).to_equal(built_in_scales().find("major"));
 	});
 
-	it("maps the notes in use from major to pentatonic", _ {
-		ScaleMapper mapper;
-		ScaleChange changes;
-		PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
-		PitchClassSet pentatonic{0, 2, 4, 7, 9};
-		expect(mapper.computeChangeFrom(PitchClassSet{0, 4, 7}, major, pentatonic, changes)).to_equal(true);
+	it("shifts each degree by its offset, its target the source moved", _ {
+		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
+		std::array<int8_t, PitchClassSet::kSize> by{};
+		by[2] = -1; // E to Eb
+		const ScaleChange change = ScaleChange::shifting(major, by);
+		expect(static_cast<int>(change.offset(2))).to_equal(-1);
+		expect(change.target()).to_equal(PitchClassSet{0, 2, 3, 5, 7, 9, 11});
+		expect(change.is_identity()).to_be_false();
+		deluge::test::clear_freeze();
+		ScaleChange outside{major, major};
+		outside.set_offset(PitchClassSet::kSize, 1);
+		expect(deluge::test::last_freeze()).to_equal(std::string{"SC01"});
 	});
 
-	it("refuses, freezing with SM01, when the notes in use do not fit the target scale", _ {
+	it("maps the notes in use from major to pentatonic", _ {
+		ScaleMapper mapper;
+		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
+		const PitchClassSet pentatonic{0, 2, 4, 7, 9};
+		const std::optional<ScaleChange> change = mapper.change(PitchClassSet{0, 4, 7}, major, pentatonic);
+		expect(change.has_value()).to_be_true();
+		expect(change->source()).to_equal(major);
+		expect(change->target()).to_equal(pentatonic);
+		expect(change->apply_to(PitchClassSet{0, 4, 7})).to_equal(PitchClassSet{0, 4, 7});
+	});
+
+	// Today's mapper returned false for both inputs below.
+	it("reports no change where today's mapper returned false: the notes in use do not fit the target scale", _ {
 		// Five notes, but the root is always implied: transposing another note onto the root maps many to one.
 		ScaleMapper mapper;
-		ScaleChange changes;
-		PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
-		PitchClassSet pentatonic{0, 2, 4, 7, 9};
+		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
+		const PitchClassSet pentatonic{0, 2, 4, 7, 9};
 		deluge::test::clear_freeze();
-		expect(mapper.computeChangeFrom(PitchClassSet{2, 4, 7, 9, 11}, major, pentatonic, changes)).to_equal(false);
+		expect(mapper.change(PitchClassSet{2, 4, 7, 9, 11}, major, pentatonic).has_value()).to_be_false();
 		expect(deluge::test::last_freeze()).to_equal(std::string{"SM01"});
 	});
 
-	it("refuses, freezing with SM01, when a note in use is not in the source scale", _ {
+	it("reports no change where today's mapper returned false: a note in use is not in the source scale", _ {
 		ScaleMapper mapper;
-		ScaleChange changes;
-		PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
-		PitchClassSet pentatonic{0, 2, 4, 7, 9};
+		const PitchClassSet major{0, 2, 4, 5, 7, 9, 11};
+		const PitchClassSet pentatonic{0, 2, 4, 7, 9};
 		deluge::test::clear_freeze();
-		expect(mapper.computeChangeFrom(PitchClassSet{3}, major, pentatonic, changes)).to_equal(false);
+		expect(mapper.change(PitchClassSet{3}, major, pentatonic).has_value()).to_be_false();
 		expect(deluge::test::last_freeze()).to_equal(std::string{"SM01"});
 	});
 });

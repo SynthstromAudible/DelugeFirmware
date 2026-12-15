@@ -48,7 +48,7 @@ public:
 	/// one, no note is marked, and the rows stay in strictly ascending order.
 	template <RowSource R>
 	[[nodiscard]] bool moves_whole_rows(const R& rows) const {
-		if (change_.letter_mapping) {
+		if (change_.letter_mapping()) {
 			return false;
 		}
 		std::optional<int32_t> below;

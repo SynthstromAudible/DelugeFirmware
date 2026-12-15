@@ -1526,8 +1526,8 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::musi
 		return restructured; // the clip's notes stay where they were
 	}
 
-	uint8_t oldSize = changes.source.scale_size();
-	uint8_t newSize = changes.target.scale_size();
+	uint8_t oldSize = changes.source().scale_size();
+	uint8_t newSize = changes.target().scale_size();
 
 	// Which octave & scale degree was at the bottom of the view before scale change?
 	int yOctave = yScroll / oldSize;
@@ -1749,11 +1749,9 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	if (perNote) {
 		// The nudge as a semitone shift per scale degree; the mode stays. Accidentals follow their anchor, and rows
 		// landing on each other merge. Without room to plan it the rows stay where they were.
-		deluge::music::ScaleChange nudge;
-		nudge.source = key.mode;
-		nudge.target = key.mode;
+		deluge::music::ScaleChange nudge{key.mode, key.mode};
 		for (int32_t degree = 0; degree < numModeNotes; degree++) {
-			nudge.offsets[static_cast<uint8_t>(degree)] = static_cast<int8_t>(shiftForInterval[key.mode.at(degree)]);
+			nudge.set_offset(static_cast<uint8_t>(degree), static_cast<int8_t>(shiftForInterval[key.mode.at(degree)]));
 		}
 		if (!NoteRegrouper{*this, modelStack}.regroup(nudge, deluge::music::AccidentalHandling::FollowAnchor, 0,
 		                                              detached)) {

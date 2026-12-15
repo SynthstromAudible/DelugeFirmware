@@ -12,7 +12,6 @@ add_library(deluge_music STATIC
     scales.cpp
     regroup.cpp
     scale_change.cpp
-    scale_changes.cpp
     scale_mapper.cpp
     spelling.cpp
 )

@@ -134,7 +134,7 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 	if (!degree) {
 		return {.pitch = pitch, .anchor = pitch}; // no anchor to follow
 	}
-	const int32_t new_anchor = anchor + change.offsets[*degree];
+	const int32_t new_anchor = anchor + change.offset(*degree);
 	return {.pitch = new_anchor + (pitch - anchor), .anchor = new_anchor};
 }
 
@@ -142,11 +142,11 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 
 NoteDestination destination(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
                             AccidentalHandling handling) {
-	if (change.letter_mapping) {
-		return by_letter(pitch, marker, old_key, *change.letter_mapping);
+	if (change.letter_mapping()) {
+		return by_letter(pitch, marker, old_key, *change.letter_mapping());
 	}
 	if (change.is_identity()) {
-		return keeping_pitch(pitch, marker, old_key, change.target);
+		return keeping_pitch(pitch, marker, old_key, change.target());
 	}
 	return by_degree(pitch, marker, old_key, change, handling);
 }

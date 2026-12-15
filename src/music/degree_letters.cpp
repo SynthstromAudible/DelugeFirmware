@@ -145,17 +145,14 @@ std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target) {
 		return std::nullopt;
 	}
 	const LetterNotes target_notes = letter_notes(*target_letters);
-	ScaleChange change;
-	change.source = key.mode;
-	change.target = target;
-	change.letter_mapping = LetterMapping{
-	    .source_spelling = spelling_of(key),
-	    .source_letter = *source_letters,
-	    .source_primary = letter_notes(*source_letters).primary,
-	    .target_primary = target_notes.primary,
-	    .target_second = target_notes.secondary,
-	};
-	return change;
+	return ScaleChange{key.mode, target,
+	                   LetterMapping{
+	                       .source_spelling = spelling_of(key),
+	                       .source_letter = *source_letters,
+	                       .source_primary = letter_notes(*source_letters).primary,
+	                       .target_primary = target_notes.primary,
+	                       .target_second = target_notes.secondary,
+	                   }};
 }
 
 } // namespace deluge::music

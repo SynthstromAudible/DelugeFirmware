@@ -6,7 +6,7 @@ namespace deluge::music {
 namespace {
 
 Key final_key_of(Key key, const ScaleChange& change, int32_t pending_transpose) {
-	key.mode = change.target;
+	key.mode = change.target();
 	key.root = static_cast<int16_t>(key.root + pending_transpose);
 	return key;
 }
@@ -24,7 +24,7 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 	if (!degree) {
 		return std::nullopt;
 	}
-	const int32_t moved = pitch + change_.offsets[*degree];
+	const int32_t moved = pitch + change_.offset(*degree);
 	if (!is_in_key(final_key_.key, moved + pending_transpose_)) {
 		return std::nullopt;
 	}
@@ -34,7 +34,7 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 int32_t RegroupPlanner::whole_row_pitch(int32_t pitch) const {
 	// moves_whole_rows() found every row in the key; a row outside it would stay where it is
 	const std::optional<uint8_t> degree = old_key_.key.degree_of(pitch);
-	return degree ? pitch + change_.offsets[*degree] : pitch;
+	return degree ? pitch + change_.offset(*degree) : pitch;
 }
 
 RegroupPlanner::RowPlan RegroupPlanner::plan_row(int32_t pitch, std::optional<AnchorMarker> lead_marker) const {

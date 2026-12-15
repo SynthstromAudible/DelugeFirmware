@@ -3,7 +3,6 @@
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
-#include "music/scale_changes.h"
 #include "music/scale_mapper.h"
 #include "music/scales.h"
 #include "music/spelling.h"
@@ -60,7 +59,7 @@ struct SimSong {
 	/// Markers are chosen against the key as it will be after @p pending_transpose, which the caller applies after.
 	void regroup(const ScaleChange& change, AccidentalHandling handling, int32_t pending_transpose = 0) {
 		Key new_key = key;
-		new_key.mode = change.target;
+		new_key.mode = change.target();
 		Key final_key = new_key;
 		final_key.root = static_cast<int16_t>(final_key.root + pending_transpose);
 		const SpelledKey old_spelling{key};
