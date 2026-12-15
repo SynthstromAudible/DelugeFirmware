@@ -128,9 +128,9 @@ void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
 	}
 	deluge::bridge::drop_held_params(drum);
 	bridge::release_owner_lanes(song, project::OwnerId::drum(std::to_underlying(id)));
-	if (drum->docDrum_ != nullptr) {
+	if (drum->doc() != nullptr) {
 		song.removeDocDrum(drum);
-		drum->docDrum_ = nullptr;
+		drum->unbindModel();
 	}
 	destroy_drum(drum);
 }

@@ -1762,7 +1762,7 @@ struct FakesRig {
 	RecorderScene scene;
 
 	FakesRig() {
-		deluge::project::DocOutput& output = model.output_structure.getOrCreate(kSynthOutputId);
+		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
 		output.instrument = deluge::project::InstrumentSlot{.plugin = "deluge.instrument"};
 		host.sound.take = 0; // the range the take began on is still there
 		drain_notices();

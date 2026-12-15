@@ -212,7 +212,7 @@ describe model_targets("a model target's write reaches the record its menu names
 	it("seeds a lane's arp record from its drum before writing one of its settings", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		auto* drum = spec::add_drum<MIDIDrum>(f);
-		drum->docDrum_->arp.reset(); // as a lane the song never recorded an arp for
+		drum->writeDoc()->arp.reset(); // as a lane the song never recorded an arp for
 		drum->arpSettings.numOctaves = 3;
 		const MenuContext ctx = clip_root(*f.song, f.clip);
 		write(ctx, SettingGroupId::CLIP_ARP, "arpeggiator/stepRepeat", 2);

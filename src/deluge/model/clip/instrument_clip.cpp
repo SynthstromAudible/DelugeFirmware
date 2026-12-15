@@ -2616,7 +2616,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	Instrument* instrument = (Instrument*)output;
 
 	// The output's channel is its record's; an output not adopted into a song has only its own.
-	const deluge::project::DocOutput* record = output->docOutput_;
+	const deluge::project::DocOutput* record = output->doc();
 	if (output->type == OutputType::MIDI_OUT) {
 		const auto* midi = static_cast<const MIDIInstrument*>(instrument);
 		writer.writeAttribute("midiChannel", record != nullptr ? record->channel : midi->getChannel());

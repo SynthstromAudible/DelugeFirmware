@@ -670,7 +670,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/numOctaves", Value::makeNumber(4));
 		const auto lane = deluge::bridge::laneAddressOf(*drum, *f.song);
 		expect(lane.has_value()).to_be_true();
-		expect(static_cast<int>(drum->docDrum_->arp->num_octaves)).to_equal(4);
+		expect(static_cast<int>(drum->doc()->arp->num_octaves)).to_equal(4);
 		expect(static_cast<int>(drum->arpSettings.numOctaves)).to_equal(4);
 	});
 

@@ -122,7 +122,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 
 	it("seeds each lane's record from its drum's arp before writing", _ {
 		Lanes l;
-		l.midi->docDrum_->arp.reset();
+		l.midi->writeDoc()->arp.reset();
 		l.midi->arpSettings.numOctaves = 5;
 		(void)apply(l, "arpeggiator/stepRepeat", Value::makeNumber(2));
 		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal("5");

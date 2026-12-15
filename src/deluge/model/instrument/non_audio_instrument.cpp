@@ -33,8 +33,8 @@
 // song.cpp/view.cpp.
 void NonAudioInstrument::seedDocOutputIdentity() {
 	MelodicInstrument::seedDocOutputIdentity();
-	if (docOutput_ != nullptr) {
-		docOutput_->channel = getChannel();
+	if (doc() != nullptr) {
+		writeDoc()->channel = getChannel();
 	}
 }
 
@@ -42,8 +42,8 @@ void NonAudioInstrument::seedDocOutputIdentity() {
 // Output::set*()/Instrument::set*().
 void NonAudioInstrument::setChannel(int newChannel) {
 	channel = newChannel;
-	if (docOutput_ != nullptr) {
-		docOutput_->channel = getChannel();
+	if (doc() != nullptr) {
+		writeDoc()->channel = getChannel();
 	}
 }
 

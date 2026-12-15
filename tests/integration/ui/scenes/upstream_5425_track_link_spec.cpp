@@ -50,7 +50,7 @@ Loaded open(const std::vector<std::string>& clips) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.find(*output.id())->track_link = on;
+	song.project.output_structure.write(*output.id())->track_link = on;
 }
 
 project::ParamAddress param_of(const project::OwnerId& owner, const Clip* clip, deluge::plugin::ParamId id) {

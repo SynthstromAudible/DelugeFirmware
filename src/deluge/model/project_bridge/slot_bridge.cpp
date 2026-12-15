@@ -80,11 +80,11 @@ deluge::project::InstrumentSlot* slotOf(::Sound& sound) {
 	std::optional<deluge::project::InstrumentSlot>* slot = nullptr;
 	if (sound.isDrum()) {
 		auto& drum = static_cast<SoundDrum&>(sound);
-		slot = drum.docDrum_ != nullptr ? &drum.docDrum_->instrument : nullptr;
+		slot = drum.doc() != nullptr ? &drum.writeDoc()->instrument : nullptr;
 	}
 	else {
 		auto& synth = static_cast<SoundInstrument&>(sound);
-		slot = synth.docOutput_ != nullptr ? &synth.docOutput_->instrument : nullptr;
+		slot = synth.doc() != nullptr ? &synth.writeDoc()->instrument : nullptr;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }

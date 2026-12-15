@@ -24,19 +24,24 @@
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 
-// Reads the channel from the authoritative DOM record (the drum is bound before any read — adopt precedes tag reads at
-// load; runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
+// The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
+// runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t NonAudioDrum::channel() const {
-	if (ALPHA_OR_BETA_VERSION && docDrum_ == nullptr) {
+	if (ALPHA_OR_BETA_VERSION && model() == nullptr) {
 		FREEZE_WITH_ERROR("Dr3C");
 	}
-	return docDrum_->channel;
+	return channel_;
 }
 
-// The write funnel for the channel — writes the authoritative `DocDrum::channel` (the drum is bound before any
-// write). modChange writes `docDrum_->channel` in place through a raw `uint8_t*`.
 void NonAudioDrum::setChannel(uint8_t newChannel) {
-	docDrum_->channel = newChannel;
+	writeDoc()->channel = newChannel;
+	channel_ = newChannel;
+}
+
+void NonAudioDrum::projectRecord() {
+	if (const deluge::project::DocDrum* record = doc()) {
+		channel_ = record->channel;
+	}
 }
 
 void NonAudioDrum::killAllVoices() {
@@ -49,7 +54,8 @@ void NonAudioDrum::killAllVoices() {
 bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_t offset, uint8_t whichModEncoder) {
 	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
 	    && whichModEncoder == 0) {
-		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &docDrum_->channel, getNumChannels());
+		return modChange(modelStack, offset, &channelEncoderCurrentOffset, &deluge::project::DocDrum::channel,
+		                 getNumChannels());
 	}
 	return false;
 }
@@ -57,7 +63,7 @@ bool NonAudioDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, i
 extern int16_t zeroMPEValues[];
 
 bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
-                             uint8_t* value, int32_t numValues) {
+                             uint8_t deluge::project::DocDrum::* field, int32_t numValues) {
 
 	*encoderOffset += offset;
 
@@ -79,7 +85,7 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 
 	*encoderOffset = 0;
 
-	int32_t newValue = (int32_t)*value + valueChange;
+	int32_t newValue = static_cast<int32_t>(doc()->*field) + valueChange;
 	if (newValue < 0) {
 		newValue += numValues;
 	}
@@ -87,9 +93,11 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		newValue -= numValues;
 	}
 
-	// `value` points straight at the authoritative DOM scalar (`&docDrum_->channel` from
-	// NonAudioDrum::modEncoderAction, or `&docDrum_->note` from MIDIDrum), so writing it IS the model write.
-	*value = newValue;
+	{
+		auto record = writeDoc();
+		(*record).*field = static_cast<uint8_t>(newValue);
+	}
+	projectRecord();
 
 	if (wasOn) {
 		noteOn(modelStack, lastVelocity, zeroMPEValues);
@@ -99,8 +107,8 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 
 void NonAudioDrum::writeArpeggiatorToFile(Serializer& writer) {
 	writer.writeOpeningTagBeginning("arpeggiator");
-	deluge::bridge::writeArpAttributes(
-	    writer, arpSettings, docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, true, std::nullopt);
+	deluge::bridge::writeArpAttributes(writer, arpSettings, doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr,
+	                                   true, std::nullopt);
 	writer.closeTag();
 }
 
@@ -122,8 +130,8 @@ bool NonAudioDrum::readDrumTagFromFile(Deserializer& reader, char const* tagName
 			}
 		}
 		reader.match('}'); // End arpeggiator value object.
-		if (docDrum_ != nullptr) {
-			docDrum_->arp = deluge::bridge::arpRecordOf(arpSettings, true);
+		if (doc() != nullptr) {
+			writeDoc()->arp = deluge::bridge::arpRecordOf(arpSettings, true);
 		}
 	}
 	else if (Drum::readDrumTagFromFile(reader, tagName)) {}

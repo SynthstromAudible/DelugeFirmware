@@ -35,7 +35,7 @@ using deluge::model::ControlLayer;
 namespace {
 
 void link(Song& song, const Output& output) {
-	song.project.output_structure.find(*output.id())->track_link = true;
+	song.project.output_structure.write(*output.id())->track_link = true;
 }
 
 project::ParamAddress lpf_of(const project::OwnerId& owner, const Clip* clip) {

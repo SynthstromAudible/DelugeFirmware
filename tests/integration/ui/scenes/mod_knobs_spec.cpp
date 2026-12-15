@@ -607,8 +607,7 @@ struct FakeKnobs {
 
 	FakeKnobs() {
 		fakes.hold_synth(deluge::instruments::classic::SoundState{});
-		deluge::project::DocOutput& output =
-		    fakes.model.output_structure.getOrCreate(spec::FakeHostRig::kSynthOutputId);
+		deluge::project::DocOutput& output = (*fakes.model.output_structure.write(spec::FakeHostRig::kSynthOutputId));
 		output.mod_knob_mode = 1;
 		output.controls = {
 		    {.control = {.button = 1, .knob = 1},
@@ -733,7 +732,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		spec::SongFixture f = spec::make_synth_song();
 		const uint8_t mode = f.instrument->modKnobMode;
-		deluge::project::DocOutput* record = f.song->project.output_structure.find(*f.instrument->id());
+		deluge::project::DocOutput* record = f.song->project.output_structure.writable(*f.instrument->id());
 		expect(record).not_().to_be_null();
 		if (record == nullptr) {
 			return;

@@ -155,15 +155,15 @@ void forEachSound(Output& output, const std::function<void(Sound&, const char*)>
 /// 0 when every sound of @p output is bound to its slot, else 3 after printing the first that is not.
 int expectBound(Output& output, const char* how) {
 	int code = 0;
-	if (output.docOutput_ == nullptr) {
+	if (output.doc() == nullptr) {
 		std::fprintf(io.err, "UNBOUND %s: output %s has no record\n", how, output.name.c_str());
 		return 3;
 	}
 	forEachSound(output, [&](Sound& sound, const char* kind) {
 		const bool slotted = kind == std::string_view{"synth"}
-		                         ? output.docOutput_->instrument.has_value()
-		                         : (static_cast<SoundDrum&>(sound).docDrum_ != nullptr
-		                            && static_cast<SoundDrum&>(sound).docDrum_->instrument.has_value());
+		                         ? output.doc()->instrument.has_value()
+		                         : (static_cast<SoundDrum&>(sound).doc() != nullptr
+		                            && static_cast<SoundDrum&>(sound).doc()->instrument.has_value());
 		if (code == 0 && !slotted) {
 			std::fprintf(io.err, "UNBOUND %s: a %s of %s has no slot\n", how, kind, output.name.c_str());
 			code = 3;
@@ -1057,14 +1057,14 @@ int sharedDrumIdLeg(std::string_view bytes, deluge::storage::DocumentFormat form
 		}
 		std::vector<const void*> records;
 		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
-			if (drum->type != DrumType::SOUND || drum->docDrum_ == nullptr) {
+			if (drum->type != DrumType::SOUND || drum->doc() == nullptr) {
 				continue;
 			}
-			if (std::ranges::find(records, static_cast<const void*>(drum->docDrum_)) != records.end()) {
+			if (std::ranges::find(records, static_cast<const void*>(drum->doc())) != records.end()) {
 				std::fprintf(io.err, "SHARED drum record in kit %s\n", output->name.c_str());
 				return 3;
 			}
-			records.push_back(drum->docDrum_);
+			records.push_back(drum->doc());
 		}
 	}
 	return 0;
@@ -1076,7 +1076,7 @@ int presetArpLeg(std::string_view bytes, deluge::storage::DocumentFormat format,
 	std::optional<deluge::storage::Value> tree = parseDocument(bytes, format);
 	const deluge::storage::Value* element = tree ? tree->find("sound") : nullptr;
 	const bool held = element != nullptr && element->find("arpeggiator") != nullptr;
-	const bool recorded = synth.docOutput_ != nullptr && synth.docOutput_->arp.has_value();
+	const bool recorded = synth.doc() != nullptr && synth.doc()->arp.has_value();
 	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
 	{
 		ActiveWriterScope scope(writer);

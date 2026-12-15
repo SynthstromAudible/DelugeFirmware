@@ -19,7 +19,10 @@
 
 #include "project/containers.h"
 #include "project/doc_output.h"
+#include "project/record_store.h"
+#include "project/shared.h"
 #include <cstdint>
+#include <utility>
 
 namespace deluge::project {
 
@@ -30,28 +33,21 @@ namespace deluge::project {
 /// `Output*` or list position — it is unaffected by output reorders. A component of `deluge::project::Song` (a single
 /// instance keyed by serial id; every output gets its id via `assignMissingIds`).
 struct OutputStructure {
-	model_map<uint32_t, DocOutput> by_id;
+	RecordStore<uint32_t, DocOutput> by_id;
 
-	/// @brief The output's DocOutput, or nullptr if this output has no tree-resident record.
-	/// @param id The output's stable id.
-	/// @return The output's DocOutput, or nullptr if it has no tree-resident record.
-	DocOutput* find(uint32_t id) {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-	/// @copydoc find
-	const DocOutput* find(uint32_t id) const {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-
-	/// @brief The output's DocOutput, creating an empty one if absent.
-	/// @param id The output's stable id.
-	/// @return The output's DocOutput.
-	DocOutput& getOrCreate(uint32_t id) { return by_id[id]; }
-
+	/// @return The output's record, to read, or nullptr when it has none. Valid until the record's next write.
+	[[nodiscard]] const DocOutput* find(uint32_t id) const { return by_id.find(id); }
+	/// @return The output's record, to write: made empty when absent, copied while anything else holds it.
+	[[nodiscard]] RecordWriter<DocOutput> write(uint32_t id) { return by_id.write(id); }
+	/// @return The output's record, to write in place, or nullptr when it has none: the write is noted now (copied
+	/// while anything else holds it). The pointer is valid until the record is next held or written: take it for one
+	/// write.
+	[[nodiscard]] DocOutput* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
+	/// @return The output's version, shared, or none.
+	[[nodiscard]] Shared<DocOutput> version(uint32_t id) const { return by_id.version(id); }
+	/// @brief The output's record holds @p version (none erases it).
+	void restore(uint32_t id, Shared<DocOutput> version) { by_id.restore(id, std::move(version)); }
 	/// @brief Drop the output's record (on output destruction).
-	/// @param id The output's stable id.
 	void remove(uint32_t id) { by_id.erase(id); }
 };
 

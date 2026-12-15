@@ -821,8 +821,8 @@ void testRecordsOfAbandonedKitRows(deluge::edits::Context& ctx) {
 	Instrument* abandoned = StorageManager::createNewInstrument(OutputType::KIT, &abandonedParams);
 	auto* row = static_cast<SoundDrum*>(StorageManager::createNewDrum(DrumType::SOUND));
 	static_cast<Kit*>(abandoned)->addDrum(row, &ctx.song); // adopted as a row read into the song is
-	check(row->docDrum_ != nullptr
-	          && row->docDrum_->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &row->state(),
+	check(row->doc() != nullptr
+	          && row->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &row->state(),
 	      "abandoned rows: the row plays its record's state");
 	const uint32_t rowId = *row->id();
 	void* abandonedMemory = dynamic_cast<void*>(abandoned);
@@ -845,7 +845,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
 	ctx.song.addOutput(synth);
 	const deluge::instruments::classic::SoundState* record =
-	    synth->docOutput_->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
+	    synth->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
 	check(record == &sound.state() && record->recall.slots[0].ranges.data() == buffer,
 	      "handover: adoption moves the sound's own state into its record");
 	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold == 12345,
@@ -864,7 +864,7 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams);
 	ctx.song.addOutput(synth);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
-	deluge::project::InstrumentSlot& slot = *synth->docOutput_->instrument;
+	deluge::project::InstrumentSlot& slot = *synth->writeDoc()->instrument;
 	check(slot.state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state(),
 	      "ownership: a synth plays its record's state");
 	deluge::edits::SetEngineSetting toFive{*deluge::bridge::slotAddressOf(sound), "transpose",
@@ -889,9 +889,8 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	auto* removed = static_cast<SoundDrum*>(StorageManager::createNewDrum(DrumType::SOUND));
 	kit.addDrum(kept);
 	kit.addDrum(removed);
-	check(removed->docDrum_ != nullptr
-	          && removed->docDrum_->instrument->state.as<deluge::instruments::classic::DelugeSynth>()
-	                 == &removed->state(),
+	check(removed->doc() != nullptr
+	          && removed->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &removed->state(),
 	      "ownership: a kit row plays its record's state");
 	deluge::edits::SetEngineSetting rowTranspose{*deluge::bridge::slotAddressOf(*removed), "transpose",
 	                                             serialization::Value::makeNumber(-3)};
@@ -911,14 +910,14 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 // kit's, one bound outside the load) keeps its record to itself.
 void testDrumIdsAreUnique(deluge::edits::Context& ctx) {
 	const uint32_t next = ctx.song.generateNewDrumId();
-	ctx.model.drum_structure.getOrCreate(next + 1);
+	(void)ctx.model.drum_structure.write(next + 1);
 	const uint32_t minted = ctx.song.generateNewDrumId();
 	check(minted != next + 1, "drum ids: a new id is not one a record already holds");
 	check(ctx.model.drum_structure.find(minted) == nullptr, "drum ids: the new id has no record yet");
 	ctx.model.drum_structure.remove(next + 1);
 
 	const uint32_t nextOutput = ctx.song.generateNewOutputId();
-	ctx.model.output_structure.getOrCreate(nextOutput + 1);
+	(void)ctx.model.output_structure.write(nextOutput + 1);
 	const uint32_t mintedOutput = ctx.song.generateNewOutputId();
 	check(mintedOutput != nextOutput + 1, "output ids: a new id is not one a record already holds");
 	ctx.model.output_structure.remove(nextOutput + 1);
@@ -928,14 +927,16 @@ void testDrumIdsAreUnique(deluge::edits::Context& ctx) {
 // song (the outgoing one, torn down after a swap) that shares an id leaves this song's record alone.
 void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	const uint32_t id = ctx.song.generateNewDrumId();
-	deluge::project::DocDrum& ours = ctx.model.drum_structure.getOrCreate(id);
-	deluge::project::DocDrum theirs;
+	(void)ctx.model.drum_structure.write(id);
+	const auto ours = ctx.model.drum_structure.version(id);
+	deluge::project::Song theirs; // another song's model, holding a record under the same id
+	(void)theirs.drum_structure.write(id);
 	Drum* stranger = StorageManager::createNewDrum(DrumType::SOUND);
 	stranger->setId(id);
-	stranger->bindDocDrum(&theirs);
+	stranger->bindModel(theirs);
 	ctx.song.removeDocDrum(stranger);
-	check(ctx.model.drum_structure.find(id) == &ours, "removal: another song's drum leaves this song's record");
-	stranger->bindDocDrum(nullptr);
+	check(ctx.model.drum_structure.version(id) == ours, "removal: another song's drum leaves this song's record");
+	stranger->unbindModel();
 	ctx.model.drum_structure.remove(id);
 	AudioEngine::retire(static_cast<SoundDrum*>(stranger));
 
@@ -948,19 +949,22 @@ void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	second->setId(shared);
 	ctx.song.adoptDrum(first);
 	ctx.song.adoptDrum(second);
-	check(second->docDrum_ != first->docDrum_, "adoption: a taken id is not shared");
+	check(second->doc() != first->doc(), "adoption: a taken id is not shared");
 	check(second->id() != first->id(), "adoption: the second drum gets an id of its own");
 
 	ParamManagerForTimeline paramManager;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	const uint32_t outputId = ctx.song.generateNewOutputId();
-	deluge::project::DocOutput& ourOutput = ctx.model.output_structure.getOrCreate(outputId);
-	deluge::project::DocOutput theirOutput;
+	(void)ctx.model.output_structure.write(outputId);
+	const auto ourOutput = ctx.model.output_structure.version(outputId);
+	deluge::project::Song theirModel;
+	(void)theirModel.output_structure.write(outputId);
 	synth->setId(outputId);
-	synth->bindDocOutput(&theirOutput);
+	synth->bindModel(theirModel);
 	ctx.song.removeDocOutput(synth);
-	check(ctx.model.output_structure.find(outputId) == &ourOutput,
+	check(ctx.model.output_structure.version(outputId) == ourOutput,
 	      "removal: another song's output leaves this song's record");
+	synth->unbindModel();
 	ctx.model.output_structure.remove(outputId);
 }
 
@@ -1216,7 +1220,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 		      "handover: the table gives the knob to the new synth");
 	}
 	check(ctx.model.mappings.params_of(*oldAddress).empty(), "handover: the table takes the knob from the old synth");
-	if (oldSynth->docOutput_ != nullptr) {
+	if (oldSynth->doc() != nullptr) {
 		check(deluge::harness::soundIncoherence(oldSound, ctx.song).empty(),
 		      "handover: the old synth's record no longer holds it");
 	}
@@ -1572,7 +1576,7 @@ void testTwoHostOwnersOneIdInFile() {
 		if (owner->id()) {
 			ids.insert(*owner->id());
 		}
-		check(owner->docOutput_ != nullptr && owner->docOutput_->effects.has_value(),
+		check(owner->doc() != nullptr && owner->doc()->effects.has_value(),
 		      "read host ids: each host owner has a chain record");
 	}
 	check(ids.size() == owners.size(), "read host ids: a second host owner on one id takes an id of its own");

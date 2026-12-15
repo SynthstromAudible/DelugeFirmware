@@ -281,11 +281,12 @@ Error applyTrackSetting(::Output& output, std::string_view path, const Value& va
 			// not what the unset record reads as, so the record reads what plays; a match records nothing, so a save
 			// writes no range the track never set.
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
-			if (created && output.docOutput_ != nullptr) {
-				std::optional<int32_t>& record =
-				    other == BEND_RANGE_MAIN ? output.docOutput_->bend_range : output.docOutput_->bend_range_mpe;
-				if (!record && expression->bendRange(other) != trackBendRangeRecordDefault(other)) {
-					record = expression->bendRange(other);
+			if (created && output.doc() != nullptr) {
+				auto field =
+				    other == BEND_RANGE_MAIN ? &project::DocOutput::bend_range : &project::DocOutput::bend_range_mpe;
+				if (!(output.doc()->*field) && expression->bendRange(other) != trackBendRangeRecordDefault(other)) {
+					auto record = output.writeDoc();
+					(*record).*field = expression->bendRange(other);
 				}
 			}
 		}
@@ -622,8 +623,8 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 	if (const auto* lane = std::get_if<project::LaneAddress>(&address.owner);
 	    lane != nullptr && address.group == project::SettingGroupId::LANE_ARP) {
 		::Drum* drum = drumWithId(song, lane->drum_id);
-		if (drum != nullptr && drum->docDrum_ != nullptr) {
-			seedArpRecord(drum->docDrum_->arp, drum->arpSettings, drum->type != DrumType::SOUND);
+		if (drum != nullptr && drum->doc() != nullptr) {
+			seedArpRecord(drum->writeDoc()->arp, drum->arpSettings, drum->type != DrumType::SOUND);
 		}
 		return;
 	}
@@ -877,11 +878,11 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 }
 
 void projectCliplessBendRanges(::Output& output) {
-	if (output.docOutput_ == nullptr) {
+	if (output.doc() == nullptr) {
 		return;
 	}
-	for (const auto& [path, range] : {std::pair{std::string_view{"bendRange"}, output.docOutput_->bend_range},
-	                                  std::pair{std::string_view{"bendRangeMPE"}, output.docOutput_->bend_range_mpe}}) {
+	for (const auto& [path, range] : {std::pair{std::string_view{"bendRange"}, output.doc()->bend_range},
+	                                  std::pair{std::string_view{"bendRangeMPE"}, output.doc()->bend_range_mpe}}) {
 		if (range) {
 			(void)applyTrackSetting(output, path, Value::makeNumber(*range));
 		}
@@ -895,7 +896,7 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	}
 	if (path == "trackLink") {
 		// The record alone holds it (applyTrackSetting): the engine's value is the record's
-		const deluge::project::DocOutput* record = output.docOutput_;
+		const deluge::project::DocOutput* record = output.doc();
 		return Value::makeNumber(record != nullptr && record->track_link ? 1 : 0);
 	}
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
@@ -904,7 +905,7 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 		if (const ExpressionParamSet* expression = cliplessExpression(output, false)) {
 			return Value::makeNumber(expression->bendRange(which));
 		}
-		const deluge::project::DocOutput* record = output.docOutput_;
+		const deluge::project::DocOutput* record = output.doc();
 		const std::optional<int32_t> recorded = record == nullptr          ? std::nullopt
 		                                        : which == BEND_RANGE_MAIN ? record->bend_range
 		                                                                   : record->bend_range_mpe;

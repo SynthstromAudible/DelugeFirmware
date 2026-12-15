@@ -157,31 +157,32 @@ void remapKnobsForMode(::Sound& sound, ::Song& song, deluge::instruments::classi
 
 void refreshControls(::Song& song) {
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		if (output->docOutput_ == nullptr) {
+		if (output->doc() == nullptr) {
 			continue;
 		}
 		switch (output->type) {
 		case OutputType::SYNTH: {
 			auto& sound = *static_cast<SoundInstrument*>(output);
-			output->docOutput_->controls = controlsOf(sound);
+			output->writeDoc()->controls = controlsOf(sound);
 			break;
 		}
 		case OutputType::KIT: {
 			Kit* kit = static_cast<Kit*>(output);
-			output->docOutput_->controls.clear();
+			output->writeDoc()->controls.clear();
 			for (Drum* drum : kit->drums()) {
 				if (drum->type != DrumType::SOUND || !drum->id()) {
 					continue;
 				}
 				auto& sound = *static_cast<SoundDrum*>(drum);
-				if (deluge::project::DocDrum* record = song.project.drum_structure.find(*drum->id())) {
-					record->controls = controlsOf(sound);
+				if (song.project.drum_structure.find(*drum->id()) != nullptr) {
+					auto controls = controlsOf(sound);
+					song.project.drum_structure.write(*drum->id())->controls = std::move(controls);
 				}
 			}
 			break;
 		}
 		case OutputType::AUDIO:
-			output->docOutput_->controls.clear();
+			output->writeDoc()->controls.clear();
 			break;
 		default:
 			break;
@@ -216,12 +217,12 @@ std::optional<deluge::project::ControlsAddress> controlsAddressOf(::Sound& sound
 	using Kind = deluge::project::ControlsAddress::Kind;
 	if (sound.isDrum()) {
 		auto& drum = static_cast<SoundDrum&>(sound);
-		return drum.docDrum_ != nullptr && drum.id()
+		return drum.doc() != nullptr && drum.id()
 		           ? std::optional{deluge::project::ControlsAddress{Kind::DRUM, *drum.id()}}
 		           : std::nullopt;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
-	return synth.docOutput_ != nullptr && synth.id()
+	return synth.doc() != nullptr && synth.id()
 	           ? std::optional{deluge::project::ControlsAddress{Kind::OUTPUT, *synth.id()}}
 	           : std::nullopt;
 }
@@ -267,7 +268,7 @@ std::optional<deluge::project::ControlsAddress> controlsAddressOf(const deluge::
 	}
 	std::optional<deluge::project::ControlsAddress> found;
 	forEachOutput(song, [&](Output& output) {
-		if (ownControlsOf(output) == owner && output.docOutput_ != nullptr && output.id()) {
+		if (ownControlsOf(output) == owner && output.doc() != nullptr && output.id()) {
 			found = deluge::project::ControlsAddress{Kind::OUTPUT, *output.id()};
 			return true;
 		}
@@ -358,7 +359,7 @@ void applyControls(::Sound& sound, const std::vector<ControllerMapping>& control
 }
 
 void recordOutputControls(::Output& output, ::Song& song) {
-	if (output.docOutput_ == nullptr || !output.id()) {
+	if (output.doc() == nullptr || !output.id()) {
 		return;
 	}
 	std::vector<ControllerMapping>* record =

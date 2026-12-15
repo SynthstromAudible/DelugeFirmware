@@ -280,15 +280,15 @@ int compare_loaded_controls(const deluge::project::Song& loaded, const SongDocum
 		return r;
 	}
 	for (const auto& [id, output] : file.outputs) {
-		auto it = loaded.output_structure.by_id.find(id);
-		if (it != loaded.output_structure.by_id.end() && !(it->second.controls == output.controls)) {
+		const deluge::project::DocOutput* record = loaded.output_structure.find(id);
+		if (record != nullptr && !(record->controls == output.controls)) {
 			std::fprintf(io.err, "DECODE DIFF: output %u's knobs after loading are not the file's\n", id);
 			return 3;
 		}
 	}
 	for (const auto& [id, drum] : file.drums) {
-		auto it = loaded.drum_structure.by_id.find(id);
-		if (it != loaded.drum_structure.by_id.end() && !(it->second.controls == drum.controls)) {
+		const deluge::project::DocDrum* record = loaded.drum_structure.find(id);
+		if (record != nullptr && !(record->controls == drum.controls)) {
 			std::fprintf(io.err, "DECODE DIFF: drum %u's knobs after loading are not the file's\n", id);
 			return 3;
 		}
@@ -384,6 +384,18 @@ int compare_store(const char* what, const Store& engine, const Map& decoded) {
 	return 0;
 }
 
+/// @return The record under @p id in a plain map of records, or nullptr.
+template <typename T>
+const T* entry(const std::map<uint32_t, T>& records, uint32_t id) {
+	const auto it = records.find(id);
+	return it == records.end() ? nullptr : &it->second;
+}
+/// @return The record under @p id in a record store, or nullptr.
+template <typename T>
+const T* entry(const deluge::project::RecordStore<uint32_t, T>& records, uint32_t id) {
+	return records.find(id);
+}
+
 /// 0 when every synth track's and sound kit row's slot in the engine's records equals the one decoded from the file,
 /// else 3 after printing which and where. With @p withRecall, each sound's recall (the settings it keeps for its other
 /// synth modes, which no save writes) must be equal too: for records read from the same bytes as the decode.
@@ -424,14 +436,12 @@ int compare_slots(const char* label, const Outputs& engineOutputs, const Drums& 
 		return 3;
 	};
 	for (const auto& [id, decoded] : d.outputs) {
-		auto it = engineOutputs.find(id);
-		if (int r = check("output", id, it == engineOutputs.end() ? nullptr : &it->second, decoded)) {
+		if (int r = check("output", id, entry(engineOutputs, id), decoded)) {
 			return r;
 		}
 	}
 	for (const auto& [id, decoded] : d.drums) {
-		auto it = engineDrums.find(id);
-		if (int r = check("drum", id, it == engineDrums.end() ? nullptr : &it->second, decoded)) {
+		if (int r = check("drum", id, entry(engineDrums, id), decoded)) {
 			return r;
 		}
 	}
@@ -627,11 +637,11 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	const deluge::project::Song& m = song->project;
 	std::map<uint32_t, deluge::project::DocOutput> outputs;
 	for (const auto& [engineId, decodedId] : ids.outputs) {
-		outputs.emplace(decodedId, m.output_structure.by_id.at(engineId));
+		outputs.emplace(decodedId, *m.output_structure.find(engineId));
 	}
 	std::map<uint32_t, deluge::project::DocDrum> drums;
 	for (const auto& [engineId, decodedId] : ids.drums) {
-		drums.emplace(decodedId, m.drum_structure.by_id.at(engineId));
+		drums.emplace(decodedId, *m.drum_structure.find(engineId));
 	}
 	if (int r = compare_store("output", outputs, d.outputs)) {
 		return r;

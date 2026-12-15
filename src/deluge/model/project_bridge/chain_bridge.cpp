@@ -185,10 +185,10 @@ void recordOutputChain(::Output& output, ::Song& song) {
 	if (!owner || !output.id()) {
 		return;
 	}
-	deluge::project::DocOutput* record = song.project.output_structure.find(*output.id());
-	if (record == nullptr || record != output.docOutput_) {
+	if (output.model() != &song.project || output.doc() == nullptr) {
 		return;
 	}
+	auto record = output.writeDoc();
 	if (!record->effects) {
 		record->effects.emplace();
 	}

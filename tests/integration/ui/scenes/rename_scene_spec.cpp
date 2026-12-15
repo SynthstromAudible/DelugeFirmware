@@ -948,7 +948,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		r.type(std::string_view{"PAD"});
 		(void)commit(rename_scene());
 		expect(std::string{f.instrument->name}).to_equal(std::string{"Pad"});
-		expect(f.instrument->docOutput_->name).to_equal(std::string{"Pad"});
+		expect(f.instrument->doc()->name).to_equal(std::string{"Pad"});
 	});
 
 	it("commits a clip name and a drum name into the record", _ {

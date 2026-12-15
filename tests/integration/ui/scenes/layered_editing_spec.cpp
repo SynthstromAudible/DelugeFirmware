@@ -251,7 +251,7 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.find(*output.id())->track_link = on;
+	song.project.output_structure.write(*output.id())->track_link = on;
 }
 
 /// Whether the lane's player holds an override (a knob's value over the automation it plays).

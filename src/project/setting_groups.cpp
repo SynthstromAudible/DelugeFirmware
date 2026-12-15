@@ -527,16 +527,32 @@ constexpr SettingInfo kSoundRoutingTable[] = {
 static_assert(plugin::conditions_are_valid(kSoundRoutingTable));
 static_assert(plugin::mappings_are_valid(kSoundRoutingTable));
 
+/// The output record @p id of @p song: to read from a const song; to write in place from a mutable one (the write is
+/// noted, and the pointer is good for that write alone).
+const DocOutput* output_record(const Song& song, uint32_t id) {
+	return song.output_structure.find(id);
+}
+DocOutput* output_record(Song& song, uint32_t id) {
+	return song.output_structure.writable(id);
+}
+/// @copydoc output_record
+const DocDrum* drum_record(const Song& song, uint32_t id) {
+	return song.drum_structure.find(id);
+}
+DocDrum* drum_record(Song& song, uint32_t id) {
+	return song.drum_structure.writable(id);
+}
+
 /// The routing record @p owner names: a synth track's or a sound kit row's, or nullptr where it has no instrument.
 template <class SongT>
 auto* routing_of(SongT& song, const SettingOwner& owner) {
-	using Routing = decltype(&song.output_structure.find(0)->instrument->routing);
+	using Routing = decltype(&output_record(song, 0)->instrument->routing);
 	if (const auto* track = std::get_if<TrackAddress>(&owner)) {
-		auto* output = song.output_structure.find(track->output_id);
+		auto* output = output_record(song, track->output_id);
 		return output != nullptr && output->instrument ? static_cast<Routing>(&output->instrument->routing) : nullptr;
 	}
 	if (const auto* lane = std::get_if<LaneAddress>(&owner)) {
-		auto* drum = song.drum_structure.find(lane->drum_id);
+		auto* drum = drum_record(song, lane->drum_id);
 		return drum != nullptr && drum->instrument ? static_cast<Routing>(&drum->instrument->routing) : nullptr;
 	}
 	return static_cast<Routing>(nullptr);
@@ -783,7 +799,7 @@ auto* arp_record_of(SongT& song, const SettingAddress& address) {
 		return record != nullptr ? &record->values.arp : nullptr;
 	}
 	const auto* lane = std::get_if<LaneAddress>(&address.owner);
-	auto* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
+	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id) : nullptr;
 	return drum != nullptr ? &drum->arp : nullptr;
 }
 
@@ -1006,7 +1022,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	case SettingGroupId::TRACK:
 	case SettingGroupId::INSTRUMENT_DEVICE: {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
 		if (output == nullptr) {
 			return false;
 		}
@@ -1015,7 +1031,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::AUDIO_INPUT: {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
 		if (output == nullptr) {
 			return false;
 		}
@@ -1024,7 +1040,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
-		DocDrum* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
+		DocDrum* drum = lane != nullptr ? song.drum_structure.writable(lane->drum_id) : nullptr;
 		if (drum == nullptr) {
 			return false;
 		}
@@ -1116,7 +1132,7 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 	}
 	if (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE")) {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		auto* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		auto* output = track != nullptr ? output_record(song, track->output_id) : nullptr;
 		if (output == nullptr) {
 			return static_cast<Slot>(nullptr);
 		}

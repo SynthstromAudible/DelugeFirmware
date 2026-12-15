@@ -60,7 +60,7 @@ std::string fixture(std::string_view name) {
 }
 
 deluge::project::DocOutput& record_of(Song& song, const Output& output) {
-	return *song.project.output_structure.find(*output.id());
+	return *song.project.output_structure.writable(*output.id());
 }
 
 void link(Song& song, const Output& output) {

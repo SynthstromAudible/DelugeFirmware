@@ -552,7 +552,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		deluge::ui::scenes::spec::SongFixture a = deluge::ui::scenes::spec::make_synth_song();
 		Side side = synth_side(a);
 		currentSong = side.song;
-		deluge::project::DocOutput* record = side.song->project.output_structure.find(*a.instrument->id());
+		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;

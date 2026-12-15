@@ -39,10 +39,10 @@ describe sound_routing_lifetime("a sound's routing, from its own to its kit row'
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = row_holding(f, kRouted);
 		static_cast<Kit*>(f.instrument)->addDrum(drum);
-		expect(drum->docDrum_).not_().to_be_null();
-		expect(drum->docDrum_->instrument.has_value()).to_be_true();
-		expect(drum->docDrum_->instrument->routing).to_equal(kRouted);
-		expect(&drum->routing()).to_equal(&drum->docDrum_->instrument->routing);
+		expect(drum->doc()).not_().to_be_null();
+		expect(drum->doc()->instrument.has_value()).to_be_true();
+		expect(drum->doc()->instrument->routing).to_equal(kRouted);
+		expect(&drum->routing()).to_equal(&drum->doc()->instrument->routing);
 		expect(drum->sideChainSendLevel).to_equal(int32_t{123456});
 		expect(static_cast<int>(drum->outputMidiChannel)).to_equal(4);
 		expect(static_cast<int>(drum->outputMidiNoteForDrum)).to_equal(40);
@@ -52,7 +52,7 @@ describe sound_routing_lifetime("a sound's routing, from its own to its kit row'
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = row_holding(f, kRouted);
 		static_cast<Kit*>(f.instrument)->addDrum(drum);
-		const deluge::project::SoundRouting* slot = &drum->docDrum_->instrument->routing;
+		const deluge::project::SoundRouting* slot = &drum->doc()->instrument->routing;
 		f.song->removeDocDrum(drum);
 		expect(&drum->routing()).not_().to_equal(slot);
 		expect(drum->routing()).to_equal(kRouted);

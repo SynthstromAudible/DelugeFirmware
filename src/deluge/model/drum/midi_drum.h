@@ -47,9 +47,8 @@ public:
 
 	int8_t noteEncoderCurrentOffset{};
 
-	/// @brief The MIDI drum note, read from the authoritative store `DocDrum::note`.
-	///
-	/// Body lives in midi_drum.cpp for the complete DocDrum type.
+	/// @brief The MIDI drum note: the engine's copy of `DocDrum::note`, which projectRecord() takes after each write
+	///        of the record.
 	/// @pre The drum is bound to its DocDrum.
 	/// @return The MIDI note number.
 	[[nodiscard]] uint8_t note() const;
@@ -57,4 +56,8 @@ public:
 	/// @pre The drum is bound to its DocDrum.
 	/// @param newNote The MIDI note number.
 	void setNote(uint8_t newNote);
+	void projectRecord() override;
+
+private:
+	uint8_t note_{0}; ///< the record's note, as projectRecord() last took it
 };

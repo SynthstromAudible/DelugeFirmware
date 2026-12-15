@@ -19,7 +19,10 @@
 
 #include "project/containers.h"
 #include "project/doc_drum.h"
+#include "project/record_store.h"
+#include "project/shared.h"
 #include <cstdint>
+#include <utility>
 
 namespace deluge::project {
 
@@ -31,23 +34,20 @@ namespace deluge::project {
 /// by serial id; unlike clips there is no session/serial twin, since every drum gets its id via
 /// `assignMissingIds`).
 struct DrumStructure {
-	model_map<uint32_t, DocDrum> by_id;
+	RecordStore<uint32_t, DocDrum> by_id;
 
-	/// The drum's DocDrum, or nullptr if this drum has no tree-resident record.
-	DocDrum* find(uint32_t id) {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-	/// @copydoc find
-	const DocDrum* find(uint32_t id) const {
-		auto it = by_id.find(id);
-		return it == by_id.end() ? nullptr : &it->second;
-	}
-
-	/// The drum's DocDrum, creating an empty one if absent.
-	DocDrum& getOrCreate(uint32_t id) { return by_id[id]; }
-
-	/// Drop the drum's record (on drum destruction).
+	/// @return The drum's record, to read, or nullptr when it has none. Valid until the record's next write.
+	[[nodiscard]] const DocDrum* find(uint32_t id) const { return by_id.find(id); }
+	/// @return The drum's record, to write: made empty when absent, copied while anything else holds it.
+	[[nodiscard]] RecordWriter<DocDrum> write(uint32_t id) { return by_id.write(id); }
+	/// @return The drum's record, to write in place, or nullptr when it has none: the write is noted now (copied while
+	/// anything else holds it). The pointer is valid until the record is next held or written: take it for one write.
+	[[nodiscard]] DocDrum* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
+	/// @return The drum's version, shared, or none.
+	[[nodiscard]] Shared<DocDrum> version(uint32_t id) const { return by_id.version(id); }
+	/// @brief The drum's record holds @p version (none erases it).
+	void restore(uint32_t id, Shared<DocDrum> version) { by_id.restore(id, std::move(version)); }
+	/// @brief Drop the drum's record (on drum destruction).
 	void remove(uint32_t id) { by_id.erase(id); }
 };
 

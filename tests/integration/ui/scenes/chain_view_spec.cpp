@@ -73,7 +73,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 	});
 	it("gives a chain that does not resolve a new chain's mod FX view", _ {
 		project::Song song{};
-		song.output_structure.getOrCreate(8).mod_knob_mode = 5;
+		(*song.output_structure.write(8)).mod_knob_mode = 5;
 		expect(int(pages_of(song, kKitChain).current.page_id)).to_equal(int(project::FxChain{}.mod_fx_param));
 	});
 	it("enters the song's compressor group at the setting its compressor view holds, and edits it while editing", _ {
@@ -110,7 +110,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 	});
 	it("keeps a clip's chain on its reverb page whatever the compressor view holds", _ {
 		project::Song song{};
-		song.output_structure.getOrCreate(8).mod_knob_mode = 4;
+		(*song.output_structure.write(8)).mod_knob_mode = 4;
 		controls::KnobFocus focus = kKitChain;
 		focus.comp = {.editing = true, .param = 2};
 		expect(int(pages_of(song, focus).current.page_id)).to_equal(0);

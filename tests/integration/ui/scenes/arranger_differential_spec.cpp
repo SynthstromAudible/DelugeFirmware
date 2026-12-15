@@ -217,7 +217,7 @@ diff::Mask guest_keys() {
 void records_named() {
 	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 		if (deluge::project::DocOutput* const record =
-		        output->id() ? currentSong->project.output_structure.find(*output->id()) : nullptr) {
+		        output->id() ? currentSong->project.output_structure.writable(*output->id()) : nullptr) {
 			record->name = output->name.c_str();
 		}
 	}

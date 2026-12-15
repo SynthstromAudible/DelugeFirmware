@@ -81,7 +81,7 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 	        : nullptr;
 	// A preset saves its clip's arp; a song saves the track's own, which a new clip on it starts from, when its record
 	// holds one (it was loaded with one).
-	const deluge::project::ArpRecord* ownArp = docOutput_ != nullptr && docOutput_->arp ? &*docOutput_->arp : nullptr;
+	const deluge::project::ArpRecord* ownArp = doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr;
 	ArpeggiatorSettings* arp = presetClip != nullptr ? &presetClip->arpSettings
 	                           : ownArp != nullptr   ? &defaultArpSettings
 	                                                 : nullptr;

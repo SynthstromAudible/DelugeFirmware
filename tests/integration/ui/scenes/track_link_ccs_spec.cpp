@@ -72,7 +72,7 @@ MidiSong open() {
 	}
 	loaded.clips = clips_of(*loaded.song, loaded.midi);
 	loaded.owner = project::OwnerId::instrument(*loaded.midi->id());
-	loaded.song->project.output_structure.find(*loaded.midi->id())->track_link = true;
+	loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
 	changeRootUI(&sessionView);
 	return loaded;
 }

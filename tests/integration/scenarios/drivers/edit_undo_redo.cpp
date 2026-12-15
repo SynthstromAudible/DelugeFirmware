@@ -1520,7 +1520,7 @@ void ccTarget(Song* song) {
 /// CC's nodes and base) back, redo moves them again (P5-4a2c3b3, decision 6).
 void knobMoveTarget(Song* song) {
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
-		if (output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr || !output->id()) {
+		if (output->type != OutputType::MIDI_OUT || output->doc() == nullptr || !output->id()) {
 			continue;
 		}
 		auto& midi = *static_cast<MIDIInstrument*>(output);

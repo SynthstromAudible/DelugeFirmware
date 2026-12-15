@@ -39,16 +39,16 @@
 #include <new>
 
 const std::string& SoundDrum::path() const {
-	return docDrum_ != nullptr ? docDrum_->path : unbound_path_;
+	return doc() != nullptr ? doc()->path : unbound_path_;
 }
 
 void SoundDrum::set_path(std::string path) {
-	(docDrum_ != nullptr ? docDrum_->path : unbound_path_) = std::move(path);
+	(doc() != nullptr ? writeDoc()->path : unbound_path_) = std::move(path);
 }
 
 void SoundDrum::take_unbound_path() {
-	if (docDrum_ != nullptr && docDrum_->path.empty() && !unbound_path_.empty()) {
-		docDrum_->path = std::move(unbound_path_);
+	if (doc() != nullptr && doc()->path.empty() && !unbound_path_.empty()) {
+		writeDoc()->path = std::move(unbound_path_);
 	}
 	unbound_path_.clear();
 }
@@ -144,7 +144,7 @@ void SoundDrum::writeToFileAsInstrument(bool savingSong, ParamManager* paramMana
 	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
 	// A row saved on its own: its knobs are the ones the song it is saved from holds for it.
 	Sound::writeToFile(writer, savingSong, paramManager, currentSong, &arpSettings,
-	                   docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, NULL);
+	                   doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr, NULL);
 
 	if (savingSong) {}
 
@@ -155,14 +155,14 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	writer.writeOpeningTagBeginning("sound", true);
 	writeDrumTagsToFile(writer, savingSong);
 	// Main's keys of a drum (its choke group) belong to it in a kit, never to the row saved on its own as a synth
-	if (docDrum_ != nullptr) {
+	if (doc() != nullptr) {
 		auto attributes = deluge::serialization::Value::makeMap();
-		deluge::project::write_main_keys(docDrum_->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
+		deluge::project::write_main_keys(doc()->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
 		writer.writeValue(attributes);
 	}
 
 	Sound::writeToFile(writer, savingSong, paramManager, song, &arpSettings,
-	                   docDrum_ != nullptr && docDrum_->arp ? &*docDrum_->arp : nullptr, path().c_str());
+	                   doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr, path().c_str());
 
 	if (savingSong) {
 		Drum::writeMIDICommandsToFile(writer, song);
@@ -181,13 +181,13 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 
 	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
 	const Error error = Sound::readFromFile(reader, modelStack, readAutomationUpToPos, &arpSettings);
-	if (error == Error::NONE && docDrum_ != nullptr && element != nullptr) {
-		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, docDrum_->extras);
+	if (error == Error::NONE && doc() != nullptr && element != nullptr) {
+		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, writeDoc()->extras);
 	}
-	if (error == Error::NONE && docDrum_ != nullptr) {
+	if (error == Error::NONE && doc() != nullptr) {
 		// Adopted before it was read, so its record takes what the read settled now.
-		deluge::bridge::adoptSoundState(*this, docDrum_->instrument, *song);
-		docDrum_->arp = deluge::bridge::arpRecordOf(arpSettings, false);
+		deluge::bridge::adoptSoundState(*this, writeDoc()->instrument, *song);
+		writeDoc()->arp = deluge::bridge::arpRecordOf(arpSettings, false);
 	}
 	return error;
 }

@@ -67,7 +67,7 @@ struct FakeHostRig {
 	/// @param state The synth's state.
 	void hold_synth(const instruments::classic::SoundState& state) {
 		host.sound.states[kSynthSlot.id] = state;
-		model.output_structure.getOrCreate(kSynthSlot.id).instrument = project::InstrumentSlot{
+		(*model.output_structure.write(kSynthSlot.id)).instrument = project::InstrumentSlot{
 		    .plugin = "deluge.instrument", .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(state)};
 	}
 

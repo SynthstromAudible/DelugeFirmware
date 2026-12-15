@@ -82,12 +82,12 @@ DocAutoParam* Song::resolveParam(const ParamAddress& address) {
 InstrumentSlot* Song::resolveSlot(SlotAddress address) {
 	std::optional<InstrumentSlot>* slot = nullptr;
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
-		if (DocOutput* output = output_structure.find(address.id)) {
-			slot = &output->instrument;
+		if (output_structure.find(address.id) != nullptr) {
+			slot = &output_structure.write(address.id)->instrument;
 		}
 	}
-	else if (DocDrum* drum = drum_structure.find(address.id)) {
-		slot = &drum->instrument;
+	else if (drum_structure.find(address.id) != nullptr) {
+		slot = &drum_structure.write(address.id)->instrument;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
@@ -99,12 +99,10 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
-		DocOutput* output = output_structure.find(address.id);
-		return output != nullptr ? &output->controls : nullptr;
+		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
-		DocDrum* drum = drum_structure.find(address.id);
-		return drum != nullptr ? &drum->controls : nullptr;
+		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;

@@ -229,7 +229,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		currentSong = f.song;
 		deluge::edits::bendRangeFor(*f.instrument, nullptr, nullptr, BEND_RANGE_MAIN, 5);
-		expect(f.instrument->docOutput_->bend_range).to_equal(std::optional<int32_t>{});
+		expect(f.instrument->doc()->bend_range).to_equal(std::optional<int32_t>{});
 		currentSong = nullptr;
 	});
 

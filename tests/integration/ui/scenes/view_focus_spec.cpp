@@ -552,7 +552,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
 		f.song->project.mod_knob_mode = 3;
-		f.song->project.output_structure.find(*f.instrument->id())->mod_knob_mode = 5;
+		f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		expect(view.knobMode()).to_equal(5);
 		f.song->persistentView.affectEntire = true;

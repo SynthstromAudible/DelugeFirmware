@@ -220,7 +220,7 @@ struct KnobRig {
 		return std::ranges::none_of(clips(), [&](InstrumentClip* clip) { return automated(*clip, cc); });
 	}
 	[[nodiscard]] int32_t knob() const { return midi->modKnobCCAssignments[0]; }
-	[[nodiscard]] ModKnobCc knob_record() const { return midi->docOutput_->mod_knob_ccs[0]; }
+	[[nodiscard]] ModKnobCc knob_record() const { return midi->doc()->mod_knob_ccs[0]; }
 	[[nodiscard]] std::optional<int32_t> move() const {
 		return deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0, 1);
 	}

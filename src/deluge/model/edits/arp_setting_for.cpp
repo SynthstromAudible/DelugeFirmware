@@ -40,8 +40,8 @@ void laneArpSettingFor(::Drum& drum, std::string_view path, serialization::Value
 		return;
 	}
 	if (const std::optional<deluge::project::LaneAddress> lane = deluge::bridge::laneAddressOf(drum, *currentSong)) {
-		if (drum.docDrum_ != nullptr) {
-			deluge::bridge::seedArpRecord(drum.docDrum_->arp, drum.arpSettings, drum.type != DrumType::SOUND);
+		if (drum.doc() != nullptr) {
+			deluge::bridge::seedArpRecord(drum.writeDoc()->arp, drum.arpSettings, drum.type != DrumType::SOUND);
 		}
 		applySettingEdit({SettingGroupId::LANE_ARP, *lane}, path, std::move(value));
 		return;
