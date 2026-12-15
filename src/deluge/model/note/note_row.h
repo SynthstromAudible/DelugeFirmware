@@ -183,6 +183,13 @@ public:
 	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
 	uint32_t ignoreNoteOnsBefore_;
 
+	/// The note being recorded on this row, from its note on until its note off (InstrumentClip::recordNoteOn() and
+	/// recordNoteOff()): where it was added, a tick long, or -1, and how many ticks after the pad was pressed the row
+	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press). Its
+	/// note off ends it, overwriting the notes it was held across.
+	int32_t recordingNotePos_;
+	int32_t recordingNoteDelay_;
+
 	int32_t getDefaultProbability();
 	Iterance getDefaultIterance();
 	int32_t getDefaultFill(ModelStackWithNoteRow* modelStack);
@@ -208,6 +215,8 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
 	void trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId);
 	void recordNoteOff(uint32_t pos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	bool endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	void makeRoomToRecordAt(int32_t pos, int32_t effectiveLength, bool startsAtItsEnd);
 	int8_t getColourOffset(InstrumentClip* clip);
 	void rememberDrumName();
 	void shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftAutomation,

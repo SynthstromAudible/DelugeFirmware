@@ -4484,11 +4484,17 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
+	// Where the pad was pressed and where the note goes, before any wrapping round the loop, for its note off
+	int32_t pressedAt = 0;
+	int32_t noteOnAt = 0;
+
 	if (forcePos0) {
 		noteRow->ignoreNoteOnsBefore_ = 1;
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
+		pressedAt = static_cast<int32_t>(unquantizedPos);
+		noteOnAt = pressedAt;
 
 		bool quantizedLater = false;
 
@@ -4513,6 +4519,8 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 				amountLaterThanMiddle = 1 - amountLaterThanMiddle;
 			}
 			quantizedLater = (amountLaterThanMiddle >= 0);
+			pressedAt = static_cast<int32_t>(unquantizedPos);
+			noteOnAt = quantizedPos + ((quantizedLater != reversed) ? quantizeInterval : 0);
 
 			// If quantizing to the right...
 			if (quantizedLater != reversed) {
@@ -4621,10 +4629,29 @@ doNormal: // Wrap it back to the start.
 
 	int32_t distanceToNextNote;
 
-	// Add the actual note
+	// Make room for it, unless linear recording placed it past the end
+	if (quantizedPos < effectiveLength) {
+		const bool startsAtItsEnd = reversed && allowNoteTails(modelStack);
+		int32_t insertionPos = quantizedPos - static_cast<int32_t>(startsAtItsEnd);
+		if (insertionPos < 0) {
+			insertionPos += effectiveLength;
+		}
+		noteRow->makeRoomToRecordAt(insertionPos, effectiveLength, startsAtItsEnd);
+	}
+
+	// Add the actual note, and remember where, for its note off (NoteRow::endRecordingNote()), with how many ticks
+	// after the press the row reaches its note on
+	int32_t addedAt = quantizedPos;
+	int32_t noteOnDelay = noteOnAt - pressedAt;
 	if (reversed) {
 		bool allowingNoteTails = allowNoteTails(modelStack);
 		distanceToNextNote = noteRow->attemptNoteAddReversed(modelStack, quantizedPos, velocity, allowingNoteTails);
+		// The reversed note goes just before its position with a tail, and the row reaches it at its end
+		addedAt -= static_cast<int32_t>(allowingNoteTails);
+		noteOnDelay = pressedAt - (noteOnAt - static_cast<int32_t>(allowingNoteTails) + 1);
+		if (addedAt < 0) {
+			addedAt += effectiveLength;
+		}
 	}
 
 	else {
@@ -4635,6 +4662,8 @@ doNormal: // Wrap it back to the start.
 		distanceToNextNote =
 		    noteRow->attemptNoteAdd(quantizedPos, 1, velocity, probability, iterance, fill, modelStack, nullptr);
 	}
+	noteRow->recordingNotePos_ = distanceToNextNote ? addedAt : -1;
+	noteRow->recordingNoteDelay_ = noteOnDelay;
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.
 	if (!distanceToNextNote && quantizedPos < effectiveLength) {
