@@ -153,9 +153,9 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 	onKeyboardScreen = false;
 
 	if (initViewFromSong) {
-		int32_t yNote = ((uint16_t)(song.project.scale.key.rootNote + 120) % 12) + 60;
+		int32_t yNote = deluge::music::note_from(5, deluge::music::pitch_class(song.project.scale.key.rootNote));
 		if (yNote > 66) {
-			yNote -= 12;
+			yNote = deluge::music::shift_octaves(yNote, -1);
 		}
 		yScroll = getYVisualFromYNote(yNote,
 		                              &song); // This takes into account the rootNote, which could be anything. Must be
@@ -1631,16 +1631,16 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	// The semitone shift each note row will receive, indexed by the row's interval above
 	// the key's root. Every entry moves in the same direction as `change`, but rows can
 	// move by differing amounts, since scale degrees are unevenly spaced.
-	std::array<int32_t, 12> shiftForInterval;
+	std::array<int32_t, deluge::music::kStepsPerOctave> shiftForInterval;
 
 	if (!isScaleModeClip() || std::abs(change) == numModeNotes) {
 		// Non scale clip (semitone or octave jumps), or a scale clip moving a whole
 		// octave: every row moves by the same fixed amount.
-		shiftForInterval.fill(isScaleModeClip() ? ((change > 0) ? 12 : -12) : change);
+		shiftForInterval.fill(isScaleModeClip() ? deluge::music::octave_steps((change > 0) ? 1 : -1) : change);
 	}
 	else {
 		// Scale clip changing less than an octave, transpose by scale note jumps
-		for (int32_t interval = 0; interval < 12; interval++) {
+		for (uint8_t interval = 0; interval < deluge::music::kStepsPerOctave; interval++) {
 			const std::optional<uint8_t> degree = key.modeNotes.degree_of(interval);
 			if (!degree) {
 				continue; // accidentals follow their display anchor, below
@@ -1649,7 +1649,8 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			// A degree outside the scale's bounds wraps into the octave above or below.
 			int32_t wrappedDegree = mod(newDegree, numModeNotes);
 			int32_t octaves = (newDegree - wrappedDegree) / numModeNotes;
-			shiftForInterval[interval] = key.modeNotes.at(wrappedDegree) + 12 * octaves - interval;
+			shiftForInterval[interval] =
+			    key.modeNotes.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
 		}
 
 		// Out-of-scale rows (accidentals) move by the same number of semitones as the in-scale row they are displayed
@@ -3473,7 +3474,9 @@ noteRowFailed: {}
 		chosenNoteRow = &noteRows[0];
 		chosenNoteRowIndex = 0;
 useRootNote:
-		chosenNoteRow->setY((song->project.scale.key.rootNote % 12) + 60); // Just do this even if we're not in key-mode
+		chosenNoteRow->setY(deluge::music::note_from(
+		    5, deluge::music::pitch_class(
+		           song->project.scale.key.rootNote))); // Just do this even if we're not in key-mode
 	}
 
 	// Now, give all the other NoteRows yNotes

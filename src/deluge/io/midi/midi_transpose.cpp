@@ -11,6 +11,7 @@
 #include "model/edits/change_scale.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
+#include "music/pitch.h"
 #include "playback/render_requests.h"
 #include "util/notify.h"
 
@@ -36,13 +37,14 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 	if (on) {
 		if (!currentSong->hasBeenTransposed) {
 			/* First transpose event in a new song snaps to nearest octave */
-			currentSong->transposeOffset = (currentSong->project.scale.key.rootNote - newNoteOrCC) / 12;
+			currentSong->transposeOffset =
+			    (currentSong->project.scale.key.rootNote - newNoteOrCC) / deluge::music::kStepsPerOctave;
 			if (currentSong->project.scale.key.rootNote < newNoteOrCC) {
-				if (abs((currentSong->project.scale.key.rootNote - newNoteOrCC) % 12) > 6) {
+				if (abs((currentSong->project.scale.key.rootNote - newNoteOrCC) % deluge::music::kStepsPerOctave) > 6) {
 					currentSong->transposeOffset -= 1;
 				}
 			}
-			currentSong->transposeOffset *= 12;
+			currentSong->transposeOffset = deluge::music::octave_steps(currentSong->transposeOffset);
 			currentSong->hasBeenTransposed = true;
 		}
 
@@ -53,13 +55,7 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 
 			int8_t degree = currentSong->project.scale.key.degreeOf(newNoteOrCC);
 			if (degree >= 0) {
-				int8_t octaves;
-				if (semitones < 0) {
-					octaves = ((semitones + 1) / 12) - 1;
-				}
-				else {
-					octaves = (semitones / 12);
-				}
+				const auto octaves = static_cast<int8_t>(deluge::music::octave_of(semitones));
 				int32_t steps = octaves * currentSong->project.scale.key.modeNotes.count() + degree;
 
 				(void)deluge::edits::change_scale(

@@ -7,6 +7,7 @@
 /// Plain data: no behaviour and no pointers, so a copy (a cloned clip's) is the clip's own. The keyboard draws and
 /// plays from it; the clip's file form reads and writes it.
 
+#include "music/pitch.h"
 #include "music/preset_scales.h"
 
 #include <array>
@@ -51,16 +52,16 @@ struct KeyboardPianoState {
 	bool operator==(const KeyboardPianoState&) const = default;
 };
 struct KeyboardChordState {
-	int32_t note_offset = 12 * 4;
+	int32_t note_offset = music::octave_steps(4);
 	int32_t mod_offset = 0;
 	int32_t scale_offset = 0;
 	bool auto_voice_leading = false;
 	bool operator==(const KeyboardChordState&) const = default;
 };
 struct KeyboardChordLibraryState {
-	int32_t row_interval = 12;
+	int32_t row_interval = music::kStepsPerOctave;
 	int32_t scroll_offset = 0;
-	int32_t note_offset = 12 * 4;
+	int32_t note_offset = music::octave_steps(4);
 	int32_t row_colour_multiplier = 5;
 	std::array<int8_t, kChordLibraryChords> voicing_offset{}; ///< each chord's voicing, moved from its first
 	uint8_t chord_row_offset = 0;

@@ -1,6 +1,7 @@
 #include "music/scale_changes.h"
 
 #include "music/degree_letters.h"
+#include "music/pitch.h"
 
 namespace deluge::music {
 
@@ -14,7 +15,7 @@ ScaleChange mode_rotation(PitchClassSet mode, int32_t steps) {
 		int32_t shift =
 		    (mode.at(static_cast<uint8_t>((i + rotation) % count)) - new_root) - mode.at(static_cast<uint8_t>(i));
 		if (i >= count - rotation) {
-			shift += 12;
+			shift += kStepsPerOctave;
 		}
 		change.offsets[static_cast<uint8_t>(i)] = static_cast<int8_t>(shift);
 	}
@@ -35,7 +36,7 @@ InKeyTranspose in_key_transpose(PitchClassSet mode, int32_t steps) {
 		root_index = steps % count;
 	}
 	return {.change = mode_rotation(mode, steps),
-	        .semitones = 12 * octaves + mode.at(static_cast<uint8_t>(root_index))};
+	        .semitones = octave_steps(octaves) + mode.at(static_cast<uint8_t>(root_index))};
 }
 
 ScaleChange degree_change(PitchClassSet mode, uint8_t degree, int8_t by) {

@@ -27,7 +27,7 @@ struct PitchClassName {
 };
 
 /// @brief The twelve pitch classes' spellings, from C.
-inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
+inline constexpr std::array<PitchClassName, kStepsPerOctave> kPitchClassNames{{
     {.sharp_letter = 'C', .flat_letter = 'C', .black_key = false},
     {.sharp_letter = 'C', .flat_letter = 'D', .black_key = true},
     {.sharp_letter = 'D', .flat_letter = 'D', .black_key = false},
@@ -63,7 +63,7 @@ inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
 ///             the octave under C-2 (-1 is B-3).
 /// @return The octave number.
 [[nodiscard]] constexpr int32_t note_octave(int32_t note) {
-	return (note - pitch_class(note)) / 12 - 2;
+	return octave_of(note) - 2;
 }
 
 /// @brief A note's name in its parts.

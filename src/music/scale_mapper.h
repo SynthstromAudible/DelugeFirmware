@@ -28,8 +28,8 @@ public:
 private:
 	/// Stores the transition notes from the last computed scale change.
 	PitchClassSet lastTransitionNotes;
-	/// Indexed by scale size (number of notes, 1-12), storing the transition scale for that size. Index 0 is
-	/// unused.
+	/// Indexed by scale size (number of notes, 1 to PitchClassSet::kSize), storing the transition scale for that size.
+	/// Index 0 is unused.
 	///
 	/// Note: we include 12 tone scales both for simplicity, and in order to support 12-tone scales with
 	/// bent notes.

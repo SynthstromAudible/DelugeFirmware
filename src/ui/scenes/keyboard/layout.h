@@ -25,7 +25,6 @@ namespace deluge::ui::scenes::keyboard {
 inline constexpr int32_t kWidth = 16;
 inline constexpr int32_t kHeight = 8;
 inline constexpr int32_t kSidebarWidth = 2;
-inline constexpr int32_t kOctave = 12;
 
 /// @brief A layout's pads, row by row (y 0 at the bottom), the sidebar's two columns last.
 using PadImage = std::array<std::array<RGB, kWidth + kSidebarWidth>, kHeight>;

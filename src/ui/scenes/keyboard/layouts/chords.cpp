@@ -51,7 +51,7 @@ constexpr std::array<music::Scale, 7> kChordScales{music::MAJOR_SCALE,    music:
 
 /// @brief The quality of the chord built on the scale degree @p steps semitones above the root.
 ChordQuality quality_on(music::PitchClassSet scale, int32_t steps) {
-	return music::chord_quality(scale.rotated(static_cast<uint8_t>(kOctave - steps)));
+	return music::chord_quality(scale.rotated(static_cast<uint8_t>(music::kStepsPerOctave - steps)));
 }
 
 } // namespace
@@ -101,7 +101,7 @@ int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const 
 	const int32_t count = scale_note_count();
 	const int32_t degree = y + kRowSteps[x] + s.scale_offset;
 	const int32_t octave = s.auto_voice_leading ? 0 : static_cast<int32_t>(base::floor_div(degree, count));
-	return static_cast<uint8_t>(root + scale_notes().at(wrap(degree, count)) + octave * kOctave);
+	return static_cast<uint8_t>(root + scale_notes().at(wrap(degree, count)) + music::octave_steps(octave));
 }
 
 void ChordKeyboardLayout::evaluate_row(const PressedPad& pad) {
@@ -143,8 +143,9 @@ void ChordKeyboardLayout::evaluate_column(const PressedPad& pad) {
 		if (offset == music::kNoChordNote) {
 			continue;
 		}
-		const int32_t note =
-		    s.auto_voice_leading ? root + (offset + octave * kOctave) % kOctave : root + offset + octave * kOctave;
+		const int32_t note = s.auto_voice_leading
+		                         ? root + (music::shift_octaves(offset, octave) % music::kStepsPerOctave)
+		                         : root + music::shift_octaves(offset, octave);
 		enable_note(static_cast<uint8_t>(note), velocity);
 	}
 }
@@ -325,7 +326,7 @@ void ChordLibraryLayout::render(PadImage& image) {
 	const music::PitchClassSet octave_scale = in_scale ? scale_notes() : music::PitchClassSet{};
 	for (int32_t x = 0; x < kWidth; x++) {
 		const int32_t root = root_at(x);
-		const auto in_octave = static_cast<uint16_t>(static_cast<uint16_t>((root + kOctave) - root_note()) % kOctave);
+		const auto in_octave = static_cast<uint16_t>(music::pitch_class(root - root_note()));
 		const RGB colour = colours_[x % colours_.size()];
 		for (int32_t y = 0; y < kHeight; ++y) {
 			const int32_t chord_no = chord_at(y);

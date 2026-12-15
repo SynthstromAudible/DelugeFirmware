@@ -804,9 +804,10 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 
 	// Compensation for the change in root note itself
 	int32_t rootNoteChange = project.scale.key.rootNote - oldRootNote;
-	int32_t rootNoteChangeEffect =
-	    rootNoteChange * (12 - project.scale.key.modeNotes.count())
-	    / 12; // I wasn't quite sure whether this should use key.modeNotes.count() or oldNumModeNotes
+	int32_t rootNoteChangeEffect = rootNoteChange
+	                               * (deluge::music::kStepsPerOctave - project.scale.key.modeNotes.count())
+	                               / deluge::music::kStepsPerOctave; // I wasn't quite sure whether this should use
+	                                                                 // key.modeNotes.count() or oldNumModeNotes
 
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip != clipToAvoidAdjustingScrollFor && instrumentClip->isScaleModeClip()) {

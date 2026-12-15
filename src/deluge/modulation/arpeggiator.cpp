@@ -23,6 +23,7 @@
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
 #include "modulation/params/param_set.h"
+#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
 #include "project/arp_record.h"
@@ -873,14 +874,14 @@ void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnIn
 			note = noteForDrum
 			       + chordTypeSemitoneOffsets[settings->chordTypeIndex]
 			                                 [(getRandom255() % numActiveNotes) % MAX_CHORD_NOTES]
-			       + (int16_t)(getRandom255() % settings->numOctaves) * 12;
+			       + deluge::music::octave_steps(getRandom255() % settings->numOctaves);
 		}
 		else {
 			// Normal pattern step
-			int16_t diff = (int16_t)currentOctave * 12;
+			auto diff = static_cast<int16_t>(deluge::music::octave_steps(currentOctave));
 			if (spreadOctaveForCurrentStep != 0) {
 				// Now apply octave spread to the base note
-				diff = diff + spreadOctaveForCurrentStep * 12;
+				diff = static_cast<int16_t>(diff + deluge::music::octave_steps(spreadOctaveForCurrentStep));
 			}
 			note = noteForDrum
 			       + chordTypeSemitoneOffsets[settings->chordTypeIndex][whichNoteCurrentlyOnPostArp % MAX_CHORD_NOTES]
@@ -1447,14 +1448,14 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 		else if (shouldPlayRandomStep) {
 			// Random step
 			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)]
-			       + (int16_t)(getRandom255() % settings->numOctaves) * 12;
+			       + deluge::music::octave_steps(getRandom255() % settings->numOctaves);
 		}
 		else {
 			// Normal pattern step
-			int16_t diff = (int16_t)currentOctave * 12;
+			auto diff = static_cast<int16_t>(deluge::music::octave_steps(currentOctave));
 			if (spreadOctaveForCurrentStep != 0) {
 				// Now apply octave spread to the base note
-				diff = diff + spreadOctaveForCurrentStep * 12;
+				diff = static_cast<int16_t>(diff + deluge::music::octave_steps(spreadOctaveForCurrentStep));
 			}
 			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] + diff;
 		}
@@ -1505,7 +1506,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 						    musical_key.modeNotes.at((degree + degree_offsets[n - 1]) % musical_key.modeNotes.count());
 						if (target_offset <= base_offset) {
 							// If the note is lower than the base note, we need to add an octave
-							target_offset += 12;
+							target_offset = static_cast<int8_t>(deluge::music::shift_octaves(target_offset, 1));
 						}
 						arpNote->noteCodeOnPostArp[n] = note + target_offset - base_offset;
 						arpNote->noteStatus[n] = ArpNoteStatus::PENDING;

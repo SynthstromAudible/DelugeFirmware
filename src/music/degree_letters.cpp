@@ -1,4 +1,5 @@
 #include "music/degree_letters.h"
+#include "music/pitch.h"
 
 #include <array>
 #include <cstdlib>
@@ -112,7 +113,7 @@ uint8_t spell_letter(uint8_t interval, Spelling spelling) {
 
 LetterNotes letter_notes(const DegreeLetters& letters) {
 	LetterNotes notes{};
-	for (uint8_t interval = 0; interval < 12; interval++) {
+	for (uint8_t interval = 0; interval < kStepsPerOctave; interval++) {
 		const std::optional<uint8_t> letter = letters[interval];
 		if (!letter) {
 			continue;

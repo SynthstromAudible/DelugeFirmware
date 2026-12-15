@@ -16,6 +16,7 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
@@ -24,7 +25,7 @@
 namespace deluge::gui::shell_host {
 
 /// @brief The notes the keyboard can show: twelve octaves.
-constexpr int32_t kHighestKeyboardNote = 12 * 12;
+constexpr int32_t kHighestKeyboardNote = deluge::music::octave_steps(12);
 
 static_assert(kHighestKeyboardNote == 144, "shell_host.h names the highlight arrays' size");
 

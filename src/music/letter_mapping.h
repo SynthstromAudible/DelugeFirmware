@@ -1,5 +1,6 @@
 #pragma once
 
+#include "music/pitch.h"
 #include "music/spelling.h"
 
 #include <array>
@@ -9,7 +10,7 @@
 namespace deluge::music {
 
 /// @brief The diatonic letter (0..6: the 1st to the 7th) of each interval of a scale; none for intervals not in it.
-using DegreeLetters = std::array<std::optional<uint8_t>, 12>;
+using DegreeLetters = std::array<std::optional<uint8_t>, kStepsPerOctave>;
 
 /// @brief For each letter 0..6, an interval of a scale with that letter; none where the scale has none.
 using LetterIntervals = std::array<std::optional<uint8_t>, 7>;

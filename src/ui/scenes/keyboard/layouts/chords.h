@@ -41,7 +41,7 @@ private:
 	[[nodiscard]] int32_t row_note(int32_t x, int32_t y, int32_t root) const;
 
 	music::Scale last_scale_ = music::NO_SCALE;
-	std::array<music::ChordQuality, kOctave + kHeight + kWidth> qualities_{};
+	std::array<music::ChordQuality, music::kStepsPerOctave + kHeight + kWidth> qualities_{};
 };
 
 /// @brief The chord library: each row a chord, each column a root a semitone apart.
@@ -67,7 +67,7 @@ private:
 	}
 	[[nodiscard]] int32_t chord_at(int32_t y) const { return state().chord_library.chord_row_offset + y; }
 
-	std::array<RGB, kOctave> colours_{};
+	std::array<RGB, music::kStepsPerOctave> colours_{};
 	std::array<RGB, kPages> page_colours_{};
 	/// @brief Whether the first visit has moved the roots onto the song's key (once a boot, as legacy).
 	bool rooted_ = false;
