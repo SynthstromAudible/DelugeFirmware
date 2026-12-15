@@ -57,17 +57,23 @@ double the clip. On the device the read doesn't fault, so expect no freeze: the 
 
 ### 3. A note recorded in reverse ahead of earlier notes silences them
 
-A press placed on the step ahead tells the row to ignore note-ons up to that step, so it doesn't play the new note
-again. Playback counts that step in the direction the row plays, but recording set it as a position from the loop's
-start. In reverse, the row then ignored every note until near the loop's end, and the new note's release was ignored.
+Record quantize places a press made just before a step on that step, which the playhead is about to reach, and tells
+the row to ignore note-ons up to it, so it doesn't play the new note again. Playback counts that step in the direction
+the row plays, but recording set it as a position from the loop's start. In reverse, the row then ignored every note
+until near the loop's end, and the new note's release was ignored. A press just after a step is placed back on that
+step, sets nothing to ignore, and records correctly, so the press has to come just before a step: with record quantize
+at 1/16 and 120 BPM, in the last 60 ms or so before the playhead reaches it. A lower tempo widens that window.
 
-1. Set the play direction to REVERSE.
+1. Set the tempo to around 60 BPM, and the play direction to REVERSE. Leave record quantize at 1/16.
 2. Press RECORD, then PLAY.
-3. On the first loop, tap a row's audition pad twice, a few steps apart.
-4. On the next loop, tap the same row's pad a step or two before the playhead reaches the first of those notes.
+3. On the first loop, tap a row's audition pad near the loop's end, which plays first in reverse, then twice more a
+   few steps apart around the middle.
+4. On the next loop, a step or two before the playhead reaches the first of the middle notes, press the same pad just
+   before the playhead reaches a step, and hold it for about a step.
 
-**Expected:** all three notes play on the next loops, each as long as it was held. **On main:** the two earlier notes
-go silent, and the new note is a tick long.
+**Expected:** all the notes play on the next loops, and the new note lasts as long as it was held. **On main:** the
+two middle notes are silent for the rest of that loop, and the new note is a tick long. The row doesn't need a length
+of its own.
 
 **Fix:** "Count a recorded note's ignore position in the direction its row plays".
 
