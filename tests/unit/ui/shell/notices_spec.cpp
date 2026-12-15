@@ -159,44 +159,6 @@ Notice make_notification(std::string_view title, std::string_view value) {
 	return n;
 }
 
-/// @brief Records every call a `NotificationSink` receives.
-struct SinkSpy {
-	static inline int shows = 0;
-	static inline int cancels = 0;
-	static inline int popup_cancels = 0;
-	static inline int working_removals = 0;
-	static inline std::string title;
-	static inline std::string value;
-	static void show(const char* t, const char* v) {
-		shows++;
-		title = t;
-		value = v;
-	}
-	static void cancel() { cancels++; }
-	static void cancel_popup() { popup_cancels++; }
-	static void remove_working() { working_removals++; }
-};
-
-/// @brief Installs `SinkSpy` for one example's scope, and always takes it back down.
-struct InstalledSink {
-	NotificationSink sink{.show = &SinkSpy::show,
-	                      .cancel = &SinkSpy::cancel,
-	                      .cancel_popup = &SinkSpy::cancel_popup,
-	                      .remove_working = &SinkSpy::remove_working};
-	InstalledSink() {
-		SinkSpy::shows = 0;
-		SinkSpy::cancels = 0;
-		SinkSpy::popup_cancels = 0;
-		SinkSpy::working_removals = 0;
-		SinkSpy::title.clear();
-		SinkSpy::value.clear();
-		set_notification_sink(&sink);
-	}
-	~InstalledSink() { set_notification_sink(nullptr); }
-	InstalledSink(const InstalledSink&) = delete;
-	InstalledSink& operator=(const InstalledSink&) = delete;
-};
-
 /// @return Whether a scene of kind @p kind is anywhere on @p r's stack.
 bool stacked(Rig& r, SceneKind kind) {
 	for (Scene* scene : r.stack.scenes()) {
@@ -316,6 +278,18 @@ describe shell_notices("shell::Notices", $ {
 		(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
 		r.notices.drain(r.queue, 1'000'000);
 		expect(r.stack.top().kind()).not_().to_equal(SceneKind::Popup);
+	});
+
+	it("CancelPopup also runs the legacy popup cancel, once per cancel and never for a CancelNotification", _ {
+		static int cancels = 0;
+		cancels = 0;
+		deluge::ui::shell::set_legacy_popup_cancel([] { cancels++; });
+		Rig r;
+		(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
+		(void)r.queue.push(make_notice(Notice::Kind::CancelNotification));
+		r.notices.drain(r.queue, 0);
+		deluge::ui::shell::set_legacy_popup_cancel(nullptr);
+		expect(cancels).to_equal(1);
 	});
 
 	it("a null text/error lookup shows the id as digits, not an empty box", _ {
@@ -519,9 +493,8 @@ describe shell_notices("shell::Notices", $ {
 		expect(bar).to_be_true();
 	});
 
-	it("a Notification with no sink pushes the banner: top-pinned, transparent, input-transparent, "
+	it("a Notification pushes the banner: top-pinned, transparent, input-transparent, "
 	   "drawn with ui::widgets::oled::notification", _ {
-		expect(notification_sink()).to_be_null();
 		Rig r;
 		(void)r.queue.push(make_notification("Probability", "100%"));
 		r.notices.drain(r.queue, 0);
@@ -720,20 +693,7 @@ describe shell_notices("shell::Notices", $ {
 		expect(stacked(r, SceneKind::Notification)).to_be_false();
 	});
 
-	it("with a sink installed, a Notification calls it once with (title, value) and pushes nothing", _ {
-		Rig r;
-		InstalledSink installed;
-		(void)r.queue.push(make_notification("Probability", "100%"));
-		r.notices.drain(r.queue, 0);
-
-		expect(SinkSpy::shows).to_equal(1);
-		expect(SinkSpy::title).to_equal(std::string("Probability"));
-		expect(SinkSpy::value).to_equal(std::string("100%"));
-		expect(SinkSpy::cancels).to_equal(0);
-		expect(r.stack.depth()).to_equal(size_t(0));
-	});
-
-	it("CancelNotification with no sink removes only the banner: a popup, a Console line and a scene "
+	it("CancelNotification removes only the banner: a popup, a Console line and a scene "
 	   "above all stay", _ {
 		// Main's cancel is guarded on the slot holding a NOTIFICATION (`HorizontalMenu::switchVisiblePage`,
 		// `switchHorizontalMenu` and `endSession` in `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), and
@@ -758,41 +718,6 @@ describe shell_notices("shell::Notices", $ {
 		expect(stacked(q, SceneKind::Console)).to_be_true();
 		expect(stacked(q, SceneKind::FirstApp)).to_be_true();
 		expect(q.stack.depth()).to_equal(size_t(2));
-	});
-
-	it("CancelNotification with a sink calls the sink's cancel once and touches no scene", _ {
-		Rig r;
-		(void)r.queue.push(make_notice(Notice::Kind::Console, "UNRELATED"));
-		r.notices.drain(r.queue, 0);
-		InstalledSink installed;
-		(void)r.queue.push(make_notice(Notice::Kind::CancelNotification));
-		r.notices.drain(r.queue, 10);
-
-		expect(SinkSpy::cancels).to_equal(1);
-		expect(SinkSpy::shows).to_equal(0);
-		expect(r.stack.depth()).to_equal(size_t(1));
-		expect(r.stack.top().kind()).to_equal(SceneKind::Console);
-	});
-
-	it("CancelPopup and ClearWorking with a sink also reach legacy's slot, and still take down the shell's scenes", _ {
-		// A popup or working animation legacy drew before the guest owned the queue is still in legacy's slot; the
-		// cancel for it may be popped here.
-		Rig r;
-		InstalledSink installed;
-		(void)r.queue.push(make_notice(Notice::Kind::Text, "SAVED"));
-		r.notices.drain(r.queue, 0);
-		expect(stacked(r, SceneKind::Popup)).to_be_true();
-
-		(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
-		r.notices.drain(r.queue, 10);
-		expect(SinkSpy::popup_cancels).to_equal(1);
-		expect(stacked(r, SceneKind::Popup)).to_be_false();
-
-		(void)r.queue.push(make_notice(Notice::Kind::ClearWorking));
-		r.notices.drain(r.queue, 20);
-		expect(SinkSpy::working_removals).to_equal(1);
-		expect(SinkSpy::cancels).to_equal(0);
-		expect(SinkSpy::shows).to_equal(0);
 	});
 
 	it("the banner shares legacy's one popup slot: a popup replaces it, it replaces a popup, and "

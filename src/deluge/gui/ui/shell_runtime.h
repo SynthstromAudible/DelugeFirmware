@@ -163,15 +163,17 @@ public:
 	///        sets it as it opens, and the guest keeps that scene across its own sessions only while that view is
 	///        still the root.
 	[[nodiscard]] const ::UI* rootHost() const { return root_host_; }
-	/// @brief Whether a root view's ticks draw the scenes the notices show (`Shell::set_draws_notice_popups`); the
-	///        guest's always do. A differential sets false: the legacy frames it compares drew a root view's popups and
-	///        console on a layer of their own, and it compares the popups apart from the frames.
+	/// @brief Whether a root view's ticks draw the scenes the notices show (`Shell::set_draws_notice_popups`), and any
+	///        tick the notification banner (`Shell::set_draws_notification`); the guest's draw its other notices
+	///        always. A differential sets false: the legacy frames it compares drew a root view's popups and console,
+	///        and the banner, on a layer of their own, and it compares the popups apart from the frames.
 	void setRootNoticePopupsDrawn(bool drawn) { root_notice_popups_drawn_ = drawn; }
 	/// @brief Draw the notices' scenes as @p owner's frames do (`setRootNoticePopupsDrawn`): each tick, and as the
 	///        guest closes onto the root, whose frames follow before its next tick.
 	/// @param owner The guest or a root view.
 	void drawNoticePopupsFor(const ::UI* owner) {
 		shell_.set_draws_notice_popups(root_notice_popups_drawn_ || owner != root_host_);
+		shell_.set_draws_notification(root_notice_popups_drawn_);
 	}
 	/// @brief Show the notices while no UI is current (a song swap), as legacy's display kept showing its popups over
 	///        its last image: the shell draws only its notice scenes over the main panel's last frame

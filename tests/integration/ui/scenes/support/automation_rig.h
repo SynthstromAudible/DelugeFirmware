@@ -384,14 +384,15 @@ template <typename Lit>
 	return out;
 }
 
-/// @brief Which root the menu opened at and how deep it stands, when the menu is the UI over the view: the root's index
+/// @brief Which root the menu opened at and how deep it stands, when the menu is the UI over the view (a banner over it
+///        takes no input, and leaves it so): the root's index
 ///        in `MenuScene::roots()` (`MenuContext::Root`), or `?` for a node outside them; empty with no menu on top. The
 ///        root the context chose counts as its slot, so a CV output's CV-titled MIDI/CV root (`MenuScene::root_for`)
 ///        is that root's index.
 [[nodiscard]] inline std::string menu_root_text() {
 	using deluge::ui::scenes::menu::MenuScene;
 	auto& menu = deluge::ui::scenes::menu_scene();
-	if (&deluge::gui::ui::shellRuntime().shell().stack().top() != &menu) {
+	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &menu) {
 		return {};
 	}
 	const deluge::ui::scenes::menu::Node* const root = menu.state().path[0];

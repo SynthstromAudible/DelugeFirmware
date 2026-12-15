@@ -272,6 +272,14 @@ public:
 		}
 		draws_notice_popups_ = draws;
 	}
+	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
+	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
+	void set_draws_notification(bool draws) {
+		if (draws != draws_notification_) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		}
+		draws_notification_ = draws;
+	}
 
 	/// @brief The clock encoder acceleration is timed on for the next tick (`UiContext::acceleration_clock_ms`).
 	/// @param ms The host's reading of that clock, in milliseconds.
@@ -671,8 +679,7 @@ private:
 	PopupScene popup_;
 	ConsoleScene console_;
 	WorkingScene working_;
-	/// The horizontal-menu notification banner `Notices` draws when no `NotificationSink` is
-	/// installed; installed into `table_` beside the three above.
+	/// The horizontal-menu notification banner `Notices` draws; installed into `table_` beside the three above.
 	NotificationScene notification_;
 	/// The shell's own boot splash and song-loading scenes, installed into `table_` alongside
 	/// `popup_`/`console_`/`working_` above -- unlike `SceneKind::Screensaver`, which names no
@@ -762,6 +769,8 @@ private:
 	bool owns_notices_ = true;
 	/// `set_draws_notice_popups`.
 	bool draws_notice_popups_ = true;
+	/// `set_draws_notification`.
+	bool draws_notification_ = true;
 	/// The main panel's last frame as it stood beneath the notice scenes, for `tick_notices` to draw them over.
 	std::array<uint8_t, kOledStorageBytes> oled_beneath_notices_{};
 	/// When `tick_notices` next redraws for a notice scene's own timer (a console step, the working animation).

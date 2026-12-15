@@ -940,7 +940,7 @@ bool Shell::render_oled(OledSurface& s) {
 				save_beneath_notices(s);
 				saved_beneath = true;
 			}
-			if (!draws_notice_popups_) {
+			if (!draws_notice_popups_ || (!draws_notification_ && scenes[k]->kind() == SceneKind::Notification)) {
 				continue;
 			}
 		}

@@ -269,44 +269,8 @@ private:
 	widgets::core::Blink blink_{};
 };
 
-/// @brief Where a `Notice::Kind::Notification` goes when the application owns a legacy display, and how
-///        the cancels reach that display: plain function pointers, installed once at boot.
-///
-/// Legacy draws the horizontal-menu notification in its display's single popup slot, typed `PopupType::NOTIFICATION`
-/// (`OLED::displayNotification` in `hid/display/oled.cpp`), and other legacy code keys on that slot being occupied --
-/// `View::displayModEncoderValuePopup` only re-reads its change cache while a `NOTIFICATION` popup is up
-/// (`gui/views/view.cpp`). In the application two consumers pop the one notice queue, legacy's `drain_notifications`
-/// and `Notices::drain`, so a notification either of them draws differently lands differently. With a sink installed,
-/// `Notices::drain` hands the notice to legacy's own slot instead of drawing it, which is exactly what the other
-/// consumer does, so whichever pops it the result is the same legacy call.
-///
-/// `src/ui/shell` may not include legacy, so the sink is inverted into pointers the application
-/// installs (`gui/ui/shell_notification_sink.cpp`); a board with no legacy display installs none,
-/// and `Notices` draws `NotificationScene` itself.
-struct NotificationSink {
-	/// @brief Show the banner. Both arguments are NUL-terminated (`Notice::notification_title`/
-	///        `notification_value`); @p value is empty for a title-only notification.
-	void (*show)(const char* title, const char* value) = nullptr;
-	/// @brief Take the banner down, if one is up.
-	void (*cancel)() = nullptr;
-	/// @brief Clear legacy's popup slot, whatever it holds (`Notice::Kind::CancelPopup`). A popup legacy drew before
-	///        the guest became current is still in that slot, and its cancel may be popped here.
-	void (*cancel_popup)() = nullptr;
-	/// @brief Take down legacy's working animation (`Notice::Kind::ClearWorking`), for the same reason.
-	void (*remove_working)() = nullptr;
-};
-
-/// @brief Install the notification sink, or `nullptr` to remove it (a spec must be able to take
-///        back down whatever it installed).
-/// @param sink The sink, which must outlive its installation.
-void set_notification_sink(const NotificationSink* sink);
-
-/// @return The installed notification sink, or `nullptr` if none is.
-const NotificationSink* notification_sink();
-
 /// @brief The one-line "title: value" banner pinned to the top of the panel: legacy's
-///        `OLED::displayNotification`, for a shell with no
-///        notification sink.
+///        `OLED::displayNotification`.
 ///
 /// Driven entirely by `Notices`, like the three scenes above. What it ports, statement by
 /// statement:
@@ -373,8 +337,8 @@ private:
 };
 
 /// @brief Bridges `notify::NoticeQueue` to the shell's scene stack: the tick-context service that
-///        drains raised notices into the four overlay scenes above (or, for a notification, the
-///        installed `NotificationSink`), and polls them for expiry/clearing every tick.
+///        drains raised notices into the four overlay scenes above, and polls them for expiry/clearing every
+///        tick.
 ///
 /// A `Service` rather than a `Scene`: `Notices` is not itself pushed or popped, has no render
 /// surface of its own, and -- unlike a `Scene` -- is allowed to call `SceneStack::push`/`pop`
@@ -386,8 +350,7 @@ public:
 	/// @param popup   The popup scene `drain()`/`tick()`/`show_popup()` drive.
 	/// @param console The console scene `drain()` appends to.
 	/// @param working The working scene `drain()`/`tick()` arm, clear, and pop.
-	/// @param notification The banner `drain()` shows and `tick()` expires when no
-	///                     `NotificationSink` is installed.
+	/// @param notification The banner `drain()` shows and `tick()` expires.
 	Notices(SceneStack& stack, const BoardProfile& profile, PopupScene& popup, ConsoleScene& console,
 	        WorkingScene& working, NotificationScene& notification)
 	    : stack_(stack), profile_(profile), popup_(popup), console_(console), working_(working),
@@ -412,19 +375,16 @@ public:
 	/// must not take that scene down with it -- it excises just the popup and closes the gap, leaving whatever else is
 	/// on the stack exactly where it was. A no-op when no popup is stacked at all.
 	///
-	/// `Kind::Notification` is legacy's `display->displayNotification(title, value)`. With a `NotificationSink`
-	/// installed it calls `sink->show(title, value)` and pushes nothing -- the application's sink is that legacy call,
-	/// which legacy's own `drain_notifications` makes for the same kind, so the result does not depend on which
-	/// consumer popped the notice. With none, it shows `NotificationScene` (rewritten, lifetime re-armed, and removed
-	/// and pushed again when already up, so the rewrite reaches the panel on a tick with no input). Legacy has one
-	/// popup slot shared by `displayPopup` and `displayNotification` (`OLED::setupPopup`, `oled.cpp`), so without a
-	/// sink the banner and `PopupScene` displace each other: a notification removes a live popup, and `Error`/`Text`
-	/// (through `show_popup_with_timeout`) remove a live banner. `CancelPopup` removes the banner too (`removePopup`
-	/// has no type test, `oled.cpp`), and so does `ClearWorking` (`removeWorkingAnimation`, `oled.cpp`).
-	/// `Kind::CancelNotification` is the guarded cancel (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
-	/// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): `sink->cancel()` with a sink,
-	/// `stack_.remove(SceneKind::Notification)` without -- which can only ever take down a notification, the guard's
-	/// own meaning.
+	/// `Kind::Notification` is legacy's `display->displayNotification(title, value)`: it shows `NotificationScene`
+	/// (rewritten, lifetime re-armed, and removed and pushed again when already up, so the rewrite reaches the panel on
+	/// a tick with no input). Legacy has one popup slot shared by `displayPopup` and `displayNotification`
+	/// (`OLED::setupPopup`, `oled.cpp`), so the banner and `PopupScene` displace each other: a notification removes a
+	/// live popup, and `Error`/`Text` (through `show_popup_with_timeout`) remove a live banner. `CancelPopup` removes
+	/// the banner too (`removePopup` has no type test, `oled.cpp`), and so does `ClearWorking`
+	/// (`removeWorkingAnimation`, `oled.cpp`). `Kind::CancelNotification` is the guarded cancel
+	/// (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
+	/// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): `stack_.remove(SceneKind::Notification)`, which can
+	/// only ever take down a notification, the guard's own meaning.
 	///
 	/// Every string id and error code here is resolved through `BoardProfile::text_or_digits` /
 	/// `error_text_or_digits`, so a profile with no l10n bridge shows the id's digits rather than
@@ -572,5 +532,10 @@ private:
 	/// The token of the popup `popup_` shows, ended when it times out or is removed for a newer one.
 	base::notify::PopupToken shown_token_ = 0;
 };
+
+/// @brief The cancel a drained `Notice::Kind::CancelPopup` also runs, for the popups still drawn outside the shell: the
+///        root knobs' value and text popups on legacy's display, which hold the same one slot.
+/// @param cancel Takes those popups down; null runs none.
+void set_legacy_popup_cancel(void (*cancel)());
 
 } // namespace deluge::ui::shell

@@ -1696,6 +1696,7 @@ bool MenuScene::go_up_one_level() {
 		return false; // `SoundEditor::goUpOneLevel`'s depth-0 arm, on the loop's first pass
 	}
 	walk_.ascend(core(), visit_.session);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
 	// `SoundEditor::goUpOneLevel`'s depth-0 arm on a later pass: `ascend()` stepped down to depth 0 and that arm
 	// refused that level too, so it asked for the close. The caller closes the editor itself, so the request is taken
 	// back here.
@@ -1703,8 +1704,9 @@ bool MenuScene::go_up_one_level() {
 }
 
 void MenuScene::enter_submenu(const Node& node) {
-	walk_.descend_to(core(), visit_.session,
-	                 node); // `SoundEditor::enterSubmenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
+	// `SoundEditor::enterSubmenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), whose `beginScreen` redraws.
+	walk_.descend_to(core(), visit_.session, node);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
 }
 
 bool is_automation_item(const Node& item) {

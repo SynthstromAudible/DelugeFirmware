@@ -215,6 +215,18 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(&r.st.input_top()).to_equal(static_cast<Scene*>(&r.b));
 	});
 
+	it("replace_top swaps the scene beneath the popup layer, the popup staying on top, unexited", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.replace_top({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.id_at(0)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(SceneKind::Popup);
+		expect(r.a.exits).to_equal(1);
+		expect(r.p.exits).to_equal(0);
+	});
+
 	it("replace_root keeps the popup over the new root, neither saved nor exited", _ {
 		PopupRig r;
 		expect(r.st.push({kA})).to_be_true();

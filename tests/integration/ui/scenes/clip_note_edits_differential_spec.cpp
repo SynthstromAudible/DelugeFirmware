@@ -1012,6 +1012,10 @@ std::vector<MainFix> main_fixes() {
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A note pressed in the note-row editor enters the note editor's page while it is held, and the menu redraws, as
+    // main's `enterSubmenu` does; the frozen frames were recorded while that move drew nothing.
+    {.run = "rf4_kit_rows (stopped)", .step = 15, .field = "oled", .lingers = true},
+    {.run = "rf4_kit_rows (playing)", .step = 15, .field = "oled", .lingers = true},
     // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
     // over the root instead, as main's one display keeps it.
     {.run = "walk 1 synth (stopped)", .step = 50, .field = "popups", .legacy = "popup Select Note"},

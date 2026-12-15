@@ -1050,6 +1050,10 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 
 /// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
 constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The knob's banner over the note editor, which the frozen frames drew into the panel and kept over the cancel two
+    // steps on: the frames compared here leave every banner out, as legacy's display kept it on its popup layer.
+    {.run = "walk 3 synth (stopped)", .step = 79, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (playing)", .step = 79, .field = "oled", .lingers = true},
     // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
     // over the root instead, as main's one display keeps it.
     {.run = "walk 3 synth (stopped)", .step = 18, .field = "popups", .legacy = "popup Parameter not applicable"},
@@ -1060,8 +1064,6 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     {.run = "audition_with_note kit (playing)", .step = 5, .field = "oled", .lingers = true},
     {.run = "audition_with_note synth (stopped)", .step = 5, .field = "oled", .lingers = true},
     {.run = "audition_with_note synth (playing)", .step = 5, .field = "oled", .lingers = true},
-    {.run = "walk 3 synth (stopped)", .step = 81, .field = "oled", .lingers = true},
-    {.run = "walk 3 synth (playing)", .step = 81, .field = "oled", .lingers = true},
     {.run = "walk 7 synth (stopped)", .step = 138, .field = "oled", .lingers = true},
     {.run = "walk 7 synth (playing)", .step = 138, .field = "oled", .lingers = true},
     // Two slots' consequences: the knob popup the frozen frames kept after a release's cancel (walk 3); the error popup

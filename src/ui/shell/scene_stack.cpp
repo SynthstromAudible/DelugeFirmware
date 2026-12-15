@@ -266,13 +266,24 @@ bool SceneStack::replace_top(SceneId id) {
 	if (n_ == 0) {
 		return push(id); // which flags it, if it takes
 	}
+	// The popup layer stays above every other scene, as `push` keeps it: a scene not on it replaces the topmost scene
+	// beneath it.
+	size_t at = n_ - 1;
+	if (!on_popup_layer(*scene)) {
+		while (at > 0 && on_popup_layer(*stack_[at])) {
+			at--;
+		}
+		if (on_popup_layer(*stack_[at])) {
+			return push(id); // only the popup layer is stacked: nothing beneath it to replace
+		}
+	}
 	changed_ = true;
 
-	Scene* previous = stack_[n_ - 1];
-	const SceneId previous_id = ids_[n_ - 1];
+	Scene* previous = stack_[at];
+	const SceneId previous_id = ids_[at];
 	previous->on_exit();
-	stack_[n_ - 1] = scene;
-	ids_[n_ - 1] = id;
+	stack_[at] = scene;
+	ids_[at] = id;
 	if (!scene->on_enter(id)) {
 		// Put the previous scene back and resume it -- **unconditionally**, which is the one arm
 		// that does not wait for the input top to change hands.
@@ -284,8 +295,8 @@ bool SceneStack::replace_top(SceneId id) {
 		// leave a scene that had been told it left the stack with no notice that it is back.
 		// `changeUIAtLevel`'s own failure path does the same thing for the same reason
 		// (`gui/ui/ui.cpp`, `oldUI->focusRegained()` after restoring the hierarchy).
-		stack_[n_ - 1] = previous;
-		ids_[n_ - 1] = previous_id;
+		stack_[at] = previous;
+		ids_[at] = previous_id;
 		previous->on_resume();
 		return false;
 	}

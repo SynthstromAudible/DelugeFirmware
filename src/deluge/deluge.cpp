@@ -106,12 +106,12 @@
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/notices.h"
 
 namespace encoders = deluge::hid::encoders;
 
@@ -716,10 +716,9 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Install the slicer's host: `SlicerScene`'s slices, performed with `SliceCore`.
 	deluge::gui::ui::wireShellSliceOps();
 
-	// Install the notification sink: the shell's `Notice::Kind::Notification` consumer, pointed at
-	// the same `display->displayNotification` call legacy's `drain_notifications` makes for that
-	// kind, so whichever of the two pops a horizontal-menu notification, legacy's popup slot holds it.
-	deluge::gui::ui::wireShellNotificationSink();
+	// The root knobs' value and text popups are drawn on legacy's display, in the one slot the shell's popups share:
+	// a cancel the shell drains takes them down too.
+	deluge::ui::shell::set_legacy_popup_cancel([] { display->cancelPopup(); });
 
 	// Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's.
 	deluge::gui::ui::wireShellClipCloneViews();

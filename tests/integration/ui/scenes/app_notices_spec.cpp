@@ -1,11 +1,8 @@
 /// @file
-/// @brief The horizontal-menu notification's two consumers in the application.
+/// @brief The application's notices: the shell is their one consumer, and draws them in its own scenes.
 ///
-/// The shell's `Notices::drain` (`Shell::tick`) is the one consumer of the notice queue; legacy's `drain_notifications`
-/// (`gui/ui/ui.cpp`) leaves it alone. With the application's sink installed, a `Notice::Kind::Notification` ends in
-/// `display->displayNotification(title, value)`, the call `HorizontalMenu::displayNotification` makes itself
-/// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), compared byte for byte here against that direct call
-/// on a real `deluge::hid::display::OLED`.
+/// Legacy's `drain_notifications` (`gui/ui/ui.cpp`) leaves the notice queue alone; the shell's `Notices::drain`
+/// (`Shell::tick`) pops it and draws every kind itself, so legacy's display holds no popup of theirs.
 ///
 /// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
@@ -15,7 +12,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -70,32 +66,6 @@ struct LegacyDisplay {
 	LegacyDisplay& operator=(const LegacyDisplay&) = delete;
 };
 
-/// @return The bytes of legacy's popup canvas, `OLED::popup`.
-std::vector<uint8_t> popup_bytes() {
-	const auto bytes = OLED::popup.bytes();
-	return std::vector<uint8_t>(bytes.begin(), bytes.end());
-}
-
-/// @brief What legacy's own call leaves in the popup slot: `HorizontalMenu::displayNotification`'s
-///        `display->displayNotification(menuItem->getName(), notificationValueBuf.data())`
-///        (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), made directly and then cleared again.
-std::vector<uint8_t> direct_call(const char* title, const char* value) {
-	OLED::popup.clear();
-	display->displayNotification(title, value);
-	std::vector<uint8_t> out = popup_bytes();
-	display->cancelPopup();
-	OLED::popup.clear();
-	return out;
-}
-
-/// @brief The application's notification sink, installed for one example's scope.
-struct AppSink {
-	AppSink() { deluge::gui::ui::wireShellNotificationSink(); }
-	~AppSink() { deluge::ui::shell::set_notification_sink(nullptr); }
-	AppSink(const AppSink&) = delete;
-	AppSink& operator=(const AppSink&) = delete;
-};
-
 /// @brief A `Shell` over the fake surfaces with the application's registry, as the other scenes
 ///        specs build it.
 struct ShellRig {
@@ -126,54 +96,43 @@ struct FreezeRecordingDisplay {
 	FreezeRecordingDisplay& operator=(const FreezeRecordingDisplay&) = delete;
 };
 
-/// @brief A notification sink whose banner takes every UI down, as a song load does: called from the shell's drain,
-///        inside the guest's tick.
-struct TeardownSink {
-	static constexpr deluge::ui::shell::NotificationSink kSink{.show = [](const char*, const char*) { nullifyUIs(); }};
-	TeardownSink() { deluge::ui::shell::set_notification_sink(&kSink); }
-	~TeardownSink() { deluge::ui::shell::set_notification_sink(nullptr); }
-	TeardownSink(const TeardownSink&) = delete;
-	TeardownSink& operator=(const TeardownSink&) = delete;
-};
-
-bool any_lit(const std::vector<uint8_t>& bytes) {
-	for (uint8_t b : bytes) {
-		if (b != 0) {
-			return true;
+/// @brief Takes every UI down as the shell pops a notice, as a song load would from inside the guest's tick, for one
+///        example's scope.
+struct TeardownOnPop {
+	static void observe(const Notice&, deluge::base::notify::NoticeTurn turn) {
+		if (turn == deluge::base::notify::NoticeTurn::Popped) {
+			nullifyUIs();
 		}
 	}
-	return false;
-}
+	TeardownOnPop() { deluge::base::notify::set_notice_observer(&observe); }
+	~TeardownOnPop() { deluge::base::notify::set_notice_observer(nullptr); }
+	TeardownOnPop(const TeardownOnPop&) = delete;
+	TeardownOnPop& operator=(const TeardownOnPop&) = delete;
+};
 
 } // namespace
 
 // clang-format off
-describe notification_sink_spec_body("the horizontal-menu notification's two application consumers", $ {
-	it("with the application's sink installed, the shell's drain ends in the identical legacy call "
-	   "and pushes no banner", _ {
+describe app_notices_spec_body("the application's notices, drawn by the shell alone", $ {
+	it("a notification is the shell's banner, not legacy's popup, and its cancel takes it down", _ {
 		LegacyDisplay legacy;
-		const std::vector<uint8_t> expected = direct_call("Probability", "100%");
-		AppSink sink;
-		expect(deluge::ui::shell::notification_sink()).not_().to_be_null();
 		ShellRig r;
 
 		deluge::base::notify::notice_notification("Probability", "100%");
-		r.shell.tick(0); // step 2, `Notices::drain`, pops it -- legacy's drain never runs here
+		r.shell.tick(0);
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
-
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
-		expect(popup_bytes()).to_equal(expected);
-		expect(r.shell.state_lines()).not_().to_contain("scene Notification");
+		expect(r.shell.state_lines()).to_contain("scene Notification");
+		expect(display->hasPopup()).to_be_false();
 
 		deluge::base::notify::notice_kind(Notice::Kind::CancelNotification);
 		r.shell.tick(10);
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_false();
+		expect(r.shell.state_lines()).not_().to_contain("scene Notification");
+		expect(display->hasPopup()).to_be_false();
 	});
 
-	it("with no sink, a replacement banner reaches the panel on the tick that drains it, with no input", _ {
+	it("a replacement banner reaches the panel on the tick that drains it, with no input", _ {
 		// Legacy's replacement is a redraw as well as a rewrite: `displayNotification` ends in
 		// `markChanged()` (`oled.cpp`), so the new title is on the panel at once.
-		expect(deluge::ui::shell::notification_sink()).to_be_null();
 		Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
 		ShellRig r;
@@ -252,14 +211,16 @@ describe notification_sink_spec_body("the horizontal-menu notification's two app
 	it("freezes when every UI is taken down from inside the guest's own tick", _ {
 		// The teardown resets the stack, which a tick is walking: it runs only between ticks.
 		FreezeRecordingDisplay frozen;
-		TeardownSink sink;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		deluge::base::notify::notice_notification("TITLE", "VALUE");
-		(void)shellHostUI.timerCallback();
+		{
+			TeardownOnPop teardown;
+			deluge::base::notify::notice_notification("TITLE", "VALUE");
+			(void)shellHostUI.timerCallback();
+		}
 		expect(frozen.oled.frozen).to_equal(std::string("SHT1"));
 		frozen.oled.frozen.clear();
 		nullifyUIs(); // between ticks, as a song load runs it
@@ -280,4 +241,4 @@ describe notification_sink_spec_body("the horizontal-menu notification's two app
 		expect(display->hasPopup()).to_be_false();
 	});
 });
-DELUGE_SPEC(notification_sink_spec, notification_sink_spec_body)
+DELUGE_SPEC(app_notices_spec, app_notices_spec_body)

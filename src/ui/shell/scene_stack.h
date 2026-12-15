@@ -141,7 +141,9 @@ public:
 
 	/// @brief Swap the top scene for \p id without saving state.
 	///
-	/// The sideways move between peer scenes. On an empty stack this is a plain `push`.
+	/// The sideways move between peer scenes. On an empty stack this is a plain `push`. The popup layer stays on top,
+	/// as `push` keeps it: a scene not on it replaces the topmost scene beneath it, and is pushed beneath it when the
+	/// popup layer is all there is.
 	/// @param id The replacement.
 	/// @return False when the kind is unregistered (the stack is untouched) or the replacement's
 	///         `on_enter` refused -- in which case the previous top is put back and resumed,

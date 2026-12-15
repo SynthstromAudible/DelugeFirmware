@@ -65,6 +65,14 @@ inline constexpr int16_t kErrorNone = 0;
 inline constexpr int16_t kErrorAbortedByUser = 19;
 /// @}
 
+using LegacyPopupCancel = void (*)();
+
+/// The hook `set_legacy_popup_cancel` installs.
+LegacyPopupCancel& legacy_popup_cancel() {
+	static LegacyPopupCancel cancel = nullptr;
+	return cancel;
+}
+
 } // namespace
 
 const char* popup_type_name(uint8_t popup_type) {
@@ -333,19 +341,6 @@ void ConsoleScene::render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& f
 	}
 }
 
-namespace {
-/// The one installed `NotificationSink`, or null -- see `set_notification_sink`.
-const NotificationSink* g_notification_sink = nullptr;
-} // namespace
-
-void set_notification_sink(const NotificationSink* sink) {
-	g_notification_sink = sink;
-}
-
-const NotificationSink* notification_sink() {
-	return g_notification_sink;
-}
-
 void NotificationScene::show(std::string_view title, std::string_view value, uint32_t now_ms) {
 	copy_bounded(title_, sizeof(title_), title);
 	copy_bounded(value_, sizeof(value_), value);
@@ -478,10 +473,6 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// `OLED::removeWorkingAnimation` also takes down a `NOTIFICATION` popup
 			// (`oled.cpp`), so the banner goes with it -- a no-op when none is stacked.
 			stack_.remove(SceneKind::Notification);
-			if (const NotificationSink* sink = g_notification_sink;
-			    sink != nullptr && sink->remove_working != nullptr) {
-				sink->remove_working();
-			}
 			break;
 		case base::notify::Notice::Kind::CancelPopup:
 			// `remove`, not `pop`: a popup is `input_transparent()`, so a scene pushed above a
@@ -492,21 +483,13 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// Legacy's `cancelPopup()` is `removePopup()` (`oled.h`), which clears the one popup
 			// slot whatever its type (`oled.cpp`) -- so it takes the banner and the knob popup down too.
 			take_slot_for(SceneKind::Null);
-			if (const NotificationSink* sink = g_notification_sink; sink != nullptr && sink->cancel_popup != nullptr) {
-				sink->cancel_popup();
+			if (const LegacyPopupCancel cancel = legacy_popup_cancel(); cancel != nullptr) {
+				cancel();
 			}
 			break;
 		case base::notify::Notice::Kind::Notification: {
 			// Legacy's `display->displayNotification(title, value)` (`HorizontalMenu::displayNotification` in
-			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). With a sink installed this *is* that call,
-			// in legacy's own popup slot -- the same call legacy's `drain_notifications` makes for this kind, so it
-			// does not matter which consumer popped it. With none, the port's banner stands in for the slot. See
-			// `NotificationSink`.
-			const NotificationSink* sink = g_notification_sink;
-			if (sink != nullptr && sink->show != nullptr) {
-				sink->show(n.notification_title(), n.notification_value());
-				break;
-			}
+			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 			notification_.show(n.notification_title(), n.notification_value(), now_ms);
 			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::NOTIFICATION, ...)` overwrites
 			// whatever popup held it, so a live `PopupScene` or knob popup goes.
@@ -527,14 +510,8 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// Legacy's guarded cancel,
 			// `if (display->hasPopupOfType(PopupType::NOTIFICATION)) { display->cancelPopup(); }`
 			// (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
-			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). With a sink, that call; with none, removing
-			// the banner is the same guard -- it can only ever take down a notification, never a `PopupScene` or a
-			// console line.
-			const NotificationSink* sink = g_notification_sink;
-			if (sink != nullptr && sink->cancel != nullptr) {
-				sink->cancel();
-				break;
-			}
+			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). Removing the banner is the same guard: it
+			// can only ever take down a notification, never a `PopupScene` or a console line.
 			stack_.remove(SceneKind::Notification);
 			break;
 		}
@@ -696,6 +673,10 @@ std::optional<Notices::ShownPopup> Notices::shown_popup(uint32_t now_ms) const {
 uint32_t Notices::timeout_for(uint8_t popup_type) const {
 	(void)popup_type; // Flat across every PopupType -- see this method's doc for the citation.
 	return kPopupTimeoutMs;
+}
+
+void set_legacy_popup_cancel(void (*cancel)()) {
+	legacy_popup_cancel() = cancel;
 }
 
 } // namespace deluge::ui::shell

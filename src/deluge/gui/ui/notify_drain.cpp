@@ -153,26 +153,3 @@ void drain_notifications() {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }
-
-void showNoticeNotification(const char* title, const char* value) {
-	// `HorizontalMenu::displayNotification`'s own call (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-	display->displayNotification(title, value);
-}
-
-void cancelNoticePopup() {
-	display->cancelPopup();
-}
-
-void removeNoticeWorking() {
-	// Display::removeLoadingAnimation() is removeWorkingAnimation() on the only implementation there is (oled.h), so
-	// one call clears both spellings.
-	display->removeWorkingAnimation();
-}
-
-void cancelNoticeNotification() {
-	// `HorizontalMenu::switchVisiblePage`/`endSession`'s own guarded cancel
-	// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-	if (display->hasPopupOfType(PopupType::NOTIFICATION)) {
-		display->cancelPopup();
-	}
-}

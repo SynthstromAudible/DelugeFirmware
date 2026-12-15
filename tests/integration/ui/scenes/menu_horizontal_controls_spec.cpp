@@ -56,7 +56,6 @@
 #include "fakes.h"
 #include "support/lane_stacks.h"
 #include "support/menu_engine.h"
-#include "support/no_notification_sink.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -96,8 +95,6 @@ using deluge::ui::shell::UiEvent;
 namespace {
 
 using deluge::test::matchers::address_of;
-
-using deluge::ui::scenes::spec::NoNotificationSink;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -1411,7 +1408,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(600);
 		expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1);
 		expect(static_cast<int>(menu_scene().state().depth)).to_equal(1);
-		expect(r.shell.stack().depth()).to_equal(size_t(1));
+		// The menu entered the column in place: no scene above it takes input (the focus's banner takes none).
+		expect(&r.shell.stack().input_top()).to_equal(static_cast<deluge::ui::shell::Scene*>(&menu_scene()));
 		expect(menu_scene().focused()).to_equal(&session_plain_col);
 	});
 
@@ -2236,7 +2234,6 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// path `descend_to`/`ascend`'s own cancels do not cover, since neither runs for a Back that
 		// closes the whole menu. Ships for real: `reroot_to_scene_opener_page()` lands a claimed
 		// file selector's browser back at depth 0.
-		const NoNotificationSink no_sink;
 		select_language();
 		deluge::base::notify::dirty().drain();
 		Rig r;
@@ -2263,7 +2260,6 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		// `cancelPopup` -> `removePopup` clears only the popup slot (`oled.h`,
 		// `oled.cpp`). The menu's notification is its own `Notification` banner, so
 		// cancelling it must take the banner down and leave the unrelated line, and its scene, up.
-		const NoNotificationSink no_sink;
 		select_language();
 		deluge::base::notify::dirty().drain();
 		Rig r;
