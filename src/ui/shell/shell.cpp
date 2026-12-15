@@ -710,6 +710,9 @@ void Shell::apply_dirty(const base::notify::DirtySet& dirty, std::optional<uint3
 			gate.request_repaint();
 		}
 	};
+	for (Service* service : service_list_) {
+		service->on_model_changed(dirty);
+	}
 	for (Scene* scene : stack_.scenes()) {
 		scene->on_model_changed(dirty);
 	}

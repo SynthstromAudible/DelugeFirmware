@@ -94,6 +94,36 @@ private:
 	std::string name_;
 };
 
+/// @brief A service that logs when its fact hook sees `Dirty::ModTarget`.
+class FactService final : public Service {
+public:
+	explicit FactService(std::vector<std::string>* order) : order_(order) {}
+	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override {
+		if (dirty.has(deluge::base::notify::Dirty::ModTarget)) {
+			order_->push_back("service");
+		}
+	}
+
+private:
+	std::vector<std::string>* order_;
+};
+
+/// @brief A scene that logs when its fact hook sees `Dirty::ModTarget`.
+class FactScene final : public Scene {
+public:
+	explicit FactScene(std::vector<std::string>* order) : order_(order) {}
+	SceneKind kind() const override { return kBase; }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override {
+		if (dirty.has(deluge::base::notify::Dirty::ModTarget)) {
+			order_->push_back("scene");
+		}
+	}
+
+private:
+	std::vector<std::string>* order_;
+};
+
 /// @brief A knobs' service that keeps every event the router hands it, and takes it.
 class KnobRecorder final : public Service {
 public:
@@ -189,6 +219,25 @@ describe shell_services("shell::Shell::set_services", $ {
 		r.log.clear();
 		r.press(kMod0X, kMod0Y, 30);
 		expect(r.log).to_equal(std::vector<std::string>{"mod", "global", "learn"});
+	});
+
+	it("hands each fact to the installed services before the scenes", _ {
+		deluge::base::notify::dirty().drain();
+		std::vector<std::string> order;
+		BoardProfile profile = services_profile();
+		FactScene scene{&order};
+		std::array<Scene*, 18> table = table_for(scene);
+		SceneRegistry reg{std::span<Scene* const>{table}};
+		uitest::FakeSurfaceSet fake{uitest::kBoard2, profile};
+		Shell shell{fake, profile, reg, Services{}, ShellConfig{}};
+		FactService service{&order};
+		shell.set_services(Services{.mod_knobs = &service});
+		shell.init({kBase, 0});
+		shell.tick(0);
+
+		deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::ModTarget);
+		shell.tick(10);
+		expect(order).to_equal(std::vector<std::string>{"service", "scene"});
 	});
 
 	it("ticks, lights and polls the timer of every installed service", _ {
