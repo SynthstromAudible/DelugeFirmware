@@ -242,3 +242,66 @@ TEST(NoteRecordingTests, DoublingDropsANotePastItsRowsEnd) {
 	LONGS_EQUAL(180, world.row->loopLengthIfIndependent);
 	LONGS_EQUAL(0, world.row->notes.getNumElements());
 }
+
+// With the clip playing in reverse, a note recorded on the next loop ahead of notes already recorded, which recording
+// quantizes to the step it's about to reach, keeps the length it was held for, and the notes after it in that loop
+// still play. A note near the loop's start, which plays before it, means the row is playing when it's recorded.
+TEST(NoteRecordingTests, ANoteRecordedInReverseAheadOfOthersLeavesThemPlaying) {
+	Instruments world;
+	KitClipView clip_view(world);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	world.kit_clip->setSequenceDirectionMode(world.stack(memory)->addTimelineCounter(world.kit_clip),
+	                                         SequenceDirection::REVERSE);
+	int32_t placed_at = -1;
+	int32_t released_at = 0;
+	int32_t num_later_notes = 0;
+	int32_t started = 0;
+	{
+		Recording recording(world);
+		// The first loop's notes: one near its start, and two later in it.
+		for (auto [wait, hold] : std::array<std::pair<int32_t, int32_t>, 3>{{{2, 3}, {19, 6}, {26, 6}}}) {
+			Recording::play(wait);
+			holdAudition();
+			Recording::play(hold);
+			releaseAudition();
+		}
+		// On the next loop, past the first note and ahead of the other two.
+		Recording::play(44);
+		const int32_t pressed_at = clip_view.rowPos();
+		for (int32_t k = 0; k < world.row->notes.getNumElements(); ++k) {
+			num_later_notes += world.row->notes.getElement(k)->pos < pressed_at - 6 ? 1 : 0;
+		}
+		holdAudition();
+		for (int32_t k = 0; k < world.row->notes.getNumElements(); ++k) {
+			const int32_t pos = world.row->notes.getElement(k)->pos;
+			if (pos < pressed_at && pos >= pressed_at - 6) {
+				placed_at = pos;
+			}
+		}
+		Recording::play(6);
+		released_at = clip_view.rowPos();
+		releaseAudition();
+		// The rest of the loop, each note starting as the row marks it playing.
+		bool playing = world.row->sequenced;
+		for (int32_t pos = clip_view.rowPos(); pos > 0; pos = clip_view.rowPos()) {
+			Recording::play(1);
+			started += (world.row->sequenced && !playing) ? 1 : 0;
+			playing = world.row->sequenced;
+			if (clip_view.rowPos() > pos) {
+				break;
+			}
+		}
+	}
+	const Note* recorded = nullptr;
+	for (int32_t k = 0; k < world.row->notes.getNumElements(); ++k) {
+		if (world.row->notes.getElement(k)->pos == released_at) {
+			recorded = world.row->notes.getElement(k);
+		}
+	}
+
+	LONGS_EQUAL(2, num_later_notes);
+	LONGS_EQUAL(num_later_notes, started);
+	CHECK(placed_at >= 0);
+	CHECK(recorded != nullptr);
+	LONGS_EQUAL(placed_at - released_at, recorded->length);
+}
