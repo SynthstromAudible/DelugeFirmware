@@ -68,7 +68,10 @@ def differences(
 
 
 def _legs(run: Path) -> set[str]:
-    return {p.name for p in run.iterdir() if p.is_dir()} if run.is_dir() else set()
+    """A run's leg directories; a backend keeps its own files in a dot directory beside them."""
+    if not run.is_dir():
+        return set()
+    return {p.name for p in run.iterdir() if p.is_dir() and not p.name.startswith(".")}
 
 
 def compare_runs(a: Path, b: Path, out: Path, *, cross_backend: bool = False) -> int:
