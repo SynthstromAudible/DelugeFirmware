@@ -288,9 +288,7 @@ private:
 		case Notice::Kind::Error:
 			return {.kind = PopupEvent::Kind::ERROR_CODE, .text = std::to_string(n.error_code)};
 		case Notice::Kind::Text:
-			return {.kind =
-			            n.severity == Notice::Severity::Warn ? PopupEvent::Kind::PERSISTENT : PopupEvent::Kind::POPUP,
-			        .text = text};
+			return {.kind = n.persistent ? PopupEvent::Kind::PERSISTENT : PopupEvent::Kind::POPUP, .text = text};
 		case Notice::Kind::Console:
 			return {.kind = PopupEvent::Kind::CONSOLE, .text = text};
 		case Notice::Kind::Working:

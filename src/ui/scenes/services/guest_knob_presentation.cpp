@@ -118,7 +118,7 @@ void GuestKnobPresentation::note_tails_changed() {
 void GuestKnobPresentation::popup_text(std::string_view text) {
 	deluge::base::notify::Notice n;
 	n.kind = deluge::base::notify::Notice::Kind::Text;
-	n.severity = deluge::base::notify::Notice::Severity::Warn; // stays until something removes it
+	n.persistent = true; // stays until something removes it
 	const size_t length = text.copy(n.text, sizeof(n.text) - 1);
 	n.text[length] = '\0';
 	(void)deluge::base::notify::notices().push(n);

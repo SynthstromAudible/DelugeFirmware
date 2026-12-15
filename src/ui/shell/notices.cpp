@@ -2,7 +2,9 @@
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <utility>
 
 namespace deluge::ui::shell {
 
@@ -279,18 +281,16 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// default in `hid/display/display.h`) -- always General, never `n.popup_type` -- and the ordinary
 			// (non-persistent) timeout: `Display::displayError` never reads severity.
 			show_popup_with_timeout(profile_.error_text_or_digits(n.error_code, scratch), kPopupTypeGeneral, now_ms,
-			                        timeout_for(kPopupTypeGeneral), base::notify::Notice::Kind::Error);
+			                        timeout_for(kPopupTypeGeneral), base::notify::Notice::Kind::Error, 0);
 			break;
 		case base::notify::Notice::Kind::Text: {
 			const std::string_view text =
 			    n.string_id ? profile_.text_or_digits(n.string_id, scratch) : std::string_view{n.text};
 			const uint8_t type = popup_type_of(n.popup_type);
-			// Severity::Warn -> persistent, exactly as legacy's `drain_notifications` (`notify_drain.cpp`)
-			// (`flashes = (severity == Warn) ? 0 : 3`) feeds OLED::displayPopup's inline
-			// `persistent = !numFlashes` (in `oled.h`), which `OLED::popupText` turns into "never set
-			// the DISPLAY timer" -- everything else keeps the ordinary timeout_for() duration.
-			const uint32_t timeout_ms = n.severity == base::notify::Notice::Severity::Warn ? 0 : timeout_for(type);
-			show_popup_with_timeout(text, type, now_ms, timeout_ms, base::notify::Notice::Kind::Text);
+			// A persistent popup never sets the DISPLAY timer (`OLED::popupText`, `oled.cpp`); every other keeps the
+			// ordinary timeout_for() duration.
+			const uint32_t timeout_ms = n.persistent ? 0 : timeout_for(type);
+			show_popup_with_timeout(text, type, now_ms, timeout_ms, base::notify::Notice::Kind::Text, n.token);
 			break;
 		}
 		case base::notify::Notice::Kind::Console: {
@@ -357,10 +357,9 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// took input) and must not be taken down just because the popup itself is being
 			// cancelled. `remove(kind)` excises only the popup and closes the gap; a no-op when
 			// no popup is stacked at all.
-			stack_.remove(SceneKind::Popup);
 			// Legacy's `cancelPopup()` is `removePopup()` (`oled.h`), which clears the one popup
-			// slot whatever its type (`oled.cpp`) -- so it takes the banner down too.
-			stack_.remove(SceneKind::Notification);
+			// slot whatever its type (`oled.cpp`) -- so it takes the banner and the knob popup down too.
+			take_slot_for(SceneKind::Null);
 			if (const NotificationSink* sink = g_notification_sink; sink != nullptr && sink->cancel_popup != nullptr) {
 				sink->cancel_popup();
 			}
@@ -378,8 +377,8 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			}
 			notification_.show(n.notification_title(), n.notification_value(), now_ms);
 			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::NOTIFICATION, ...)` overwrites
-			// whatever popup held it, so a live `PopupScene` goes.
-			stack_.remove(SceneKind::Popup);
+			// whatever popup held it, so a live `PopupScene` or knob popup goes.
+			take_slot_for(SceneKind::Notification);
 			// Pushed -- and, when a banner is already up, removed first and pushed again, where the
 			// popup case re-targets its entry in place. Legacy's replacement is a redraw as well as a
 			// rewrite (`displayNotification` ends in `markChanged()`, `oled.cpp`), and a stack
@@ -415,15 +414,50 @@ void Notices::show_popup(std::string_view text, uint8_t popup_type, uint32_t now
 	const uint8_t type = popup_type_of(popup_type);
 	// `Kind::Text`: an `Action::Kind::Popup` draws the same popup a text notice does, through this
 	// same funnel -- see this method's own doc -- so that is the kind `.state` reports for it.
-	show_popup_with_timeout(text, type, now_ms, timeout_for(type), base::notify::Notice::Kind::Text);
+	show_popup_with_timeout(text, type, now_ms, timeout_for(type), base::notify::Notice::Kind::Text, 0);
+	// Not raised as a notice, so the slot's owner hears it here.
+	base::notify::popup_slot_taken();
+}
+
+void Notices::take_slot_for(SceneKind keep) {
+	std::array<SceneKind, 4> others{};
+	size_t count = 0;
+	for (Scene* scene : stack_.scenes()) {
+		if (scene->in_popup_slot() && scene->kind() != keep && count < others.size()) {
+			others[count++] = scene->kind();
+		}
+	}
+	for (size_t i = 0; i < count; ++i) {
+		stack_.remove(others[i]);
+	}
+}
+
+void Notices::keep_newest_in_slot() {
+	SceneKind newest = SceneKind::Null;
+	for (Scene* scene : stack_.scenes()) {
+		if (scene->in_popup_slot()) {
+			newest = scene->kind();
+		}
+	}
+	if (newest == SceneKind::Null) {
+		return;
+	}
+	const bool popup_goes = newest != SceneKind::Popup && std::ranges::any_of(stack_.scenes(), [](const Scene* scene) {
+		                        return scene->kind() == SceneKind::Popup;
+	                        });
+	take_slot_for(newest);
+	if (popup_goes) {
+		base::notify::popup_gone(std::exchange(shown_token_, 0));
+	}
 }
 
 void Notices::show_popup_with_timeout(std::string_view text, uint8_t popup_type, uint32_t now_ms, uint32_t timeout_ms,
-                                      base::notify::Notice::Kind kind) {
+                                      base::notify::Notice::Kind kind, base::notify::PopupToken token) {
 	last_notice_kind_ = kind;
+	shown_token_ = token;
 	// One popup slot: `popupText` -> `setupPopup` overwrites a `NOTIFICATION` popup like any other
-	// (`oled.cpp`), so a live banner goes.
-	stack_.remove(SceneKind::Notification);
+	// (`oled.cpp`), so a live banner or knob popup goes.
+	take_slot_for(SceneKind::Popup);
 	// `PopupScene::show` fully overwrites text/type/timeout on every call, whatever the previous
 	// call's persistence was -- exactly as legacy's OLED::popupText unconditionally sets or unsets
 	// TimerName::DISPLAY for *this* call (`oled.cpp`), never consulting the popup's prior
@@ -465,8 +499,9 @@ void Notices::tick(uint32_t now_ms, uint32_t dt_ms) {
 	// calling it on every tick costs one downward scan.
 	// `OLED::timerRoutine`: while the working animation runs, the popup's timer animates it
 	// instead of removing the popup.
-	if (!working_.armed() && popup_.expired(now_ms)) {
-		stack_.remove(SceneKind::Popup);
+	keep_newest_in_slot();
+	if (!working_.armed() && popup_.expired(now_ms) && stack_.remove(SceneKind::Popup)) {
+		base::notify::popup_gone(std::exchange(shown_token_, 0));
 	}
 	if (!working_.armed()) {
 		stack_.remove(SceneKind::Working);

@@ -108,6 +108,7 @@ public:
 	/// not UIs. See `Scene::input_transparent`.
 	/// @return Always true.
 	bool input_transparent() const override { return true; }
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 
 private:
@@ -350,6 +351,7 @@ public:
 	///        `PopupScene::input_transparent`.
 	/// @return Always true.
 	bool input_transparent() const override { return true; }
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 
 private:
@@ -386,12 +388,10 @@ public:
 	/// default in `hid/display/display.h`) -- *unless* \p n.error_code is legacy's `Error::NONE` or
 	/// `Error::ABORTED_BY_USER`, which `OLED::displayError` suppresses entirely (`return;` before ever reaching
 	/// `displayPopup`); this drops the notice the same way, showing nothing. `Kind::Text` also resolves to a popup, but
-	/// not always through the plain `show_popup()` path: legacy's `drain_notifications` (`notify_drain.cpp`) computes
-	/// `flashes = (severity == Warn) ? 0 : 3`, and `OLED::displayPopup`'s inline body (in `oled.h`) turns that into
-	/// `persistent = !numFlashes`, so a `Severity::Warn` text notice is persistent (`OLED::popupText` in `oled.cpp`,
-	/// `unsetTimer(TimerName::DISPLAY)`) while every other severity gets the ordinary `timeout_for()` duration
-	/// (`oled.cpp`) -- this drains that distinction through to `PopupScene::show`'s own `timeout_ms == 0` persistence,
-	/// via the private helper `show_popup_with_timeout()` both this case and the public `show_popup()` below share.
+	/// not always through the plain `show_popup()` path: a `persistent` text notice never times out (`OLED::popupText`
+	/// in `oled.cpp`, `unsetTimer(TimerName::DISPLAY)`) while every other gets the ordinary `timeout_for()` duration --
+	/// carried to `PopupScene::show`'s own `timeout_ms == 0` persistence, via the private helper
+	/// `show_popup_with_timeout()` both this case and the public `show_popup()` below share.
 	/// `Kind::Console` appends to the console scene; `Kind::Working`/`Kind::ClearWorking` arm/clear the working scene
 	/// (and push it, on the way up, the first time it is armed); `Kind::CancelPopup` excises the popup scene by kind,
 	/// wherever it sits -- including a still-persistent one, exactly as legacy's `cancelPopup()`/`removePopup()`
@@ -530,10 +530,17 @@ private:
 	/// @param popup_type The legacy `PopupType` value, already folded (0 -> `General`) by the
 	///                    caller.
 	/// @param now_ms     The tick's wall clock.
-	/// @param timeout_ms How long the popup should stay up; 0 for a persistent (`Warn`) notice.
+	/// @param timeout_ms How long the popup should stay up; 0 for a persistent notice.
 	/// @param kind       What raised it, recorded for `last_notice_kind()`.
 	void show_popup_with_timeout(std::string_view text, uint8_t popup_type, uint32_t now_ms, uint32_t timeout_ms,
-	                             base::notify::Notice::Kind kind);
+	                             base::notify::Notice::Kind kind, base::notify::PopupToken token);
+
+	/// @brief Take the popup slot for @p keep: remove every other stacked popup-slot scene (`Scene::in_popup_slot`).
+	void take_slot_for(SceneKind keep);
+
+	/// @brief Keep only the newest stacked popup-slot scene: one pushed over another (the knob value popup, which its
+	///        services push) took the slot from it.
+	void keep_newest_in_slot();
 
 	SceneStack& stack_;
 	const BoardProfile& profile_;
@@ -546,6 +553,8 @@ private:
 	/// The clock of the last `tick()`, which `next_timer()` measures from.
 	uint32_t now_ms_ = 0;
 	bool popup_retargeted_ = false;
+	/// The token of the popup `popup_` shows, ended when it times out or is removed for a newer one.
+	base::notify::PopupToken shown_token_ = 0;
 };
 
 } // namespace deluge::ui::shell

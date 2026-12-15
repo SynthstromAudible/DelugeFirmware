@@ -547,7 +547,7 @@ void SessionScene::land_grid_track(project::ClipAddress clip, bool enter, bool s
 }
 
 void SessionScene::show_copy_clips() {
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	constexpr std::string_view kText = "COPY CLIPS";
 	std::copy_n(kText.data(), kText.size(), n.text);
 	(void)base::notify::notices().push(n);

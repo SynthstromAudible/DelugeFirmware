@@ -629,7 +629,7 @@ void SessionScene::show_zoom() const {
 	if (f == nullptr) {
 		return;
 	}
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	const std::string zoom = f->screen().zoom;
 	std::copy_n(zoom.data(), std::min(zoom.size(), sizeof(n.text) - 1), n.text);
 	(void)base::notify::notices().push(n);

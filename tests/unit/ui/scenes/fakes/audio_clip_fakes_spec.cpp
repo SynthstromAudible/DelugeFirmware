@@ -525,8 +525,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 			std::vector<std::string> out;
 			deluge::base::notify::Notice n;
 			while (deluge::base::notify::notices().pop(n)) {
-				if (n.kind == deluge::base::notify::Notice::Kind::Text
-				    && n.severity == deluge::base::notify::Notice::Severity::Warn) {
+				if (n.kind == deluge::base::notify::Notice::Kind::Text && n.persistent) {
 					out.emplace_back(n.text);
 				}
 			}

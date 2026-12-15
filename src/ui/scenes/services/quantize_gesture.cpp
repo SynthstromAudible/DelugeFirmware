@@ -29,9 +29,8 @@ std::string_view reach_words(int32_t direction, QuantizeReach reach) {
 
 /// The popup up until the quantize ends (the release takes it down), as legacy's `popupText` shows it.
 void raise(const QuantizeWords& words) {
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text,
-	                       .severity = base::notify::Notice::Severity::Warn,
-	                       .popup_type = words.popup_type};
+	base::notify::Notice n{
+	    .kind = base::notify::Notice::Kind::Text, .popup_type = words.popup_type, .persistent = true};
 	std::copy_n(words.text.data(), std::min(words.text.size(), sizeof(n.text) - 1), n.text);
 	(void)base::notify::notices().push(n);
 }

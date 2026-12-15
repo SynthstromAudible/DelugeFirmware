@@ -186,6 +186,8 @@ public:
 	bool is_grid_overlay() const override { return true; }
 	/// @brief True: this popup never takes input, so the scene beneath keeps its own input focus.
 	bool input_transparent() const override { return true; }
+	/// @brief True: the knob popup is the display's one popup slot, as legacy's notification-typed popup is.
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
 
 	/// @name Observable state
 	/// For specs.

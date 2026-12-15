@@ -171,9 +171,8 @@ void showQueuedNotices() {
 		case Notice::Kind::Text: {
 			// `numFlashes` is the one non-7SEG parameter of displayPopup(): OLED::displayPopup() passes
 			// `!numFlashes` as `persistent`, so 0 means "stays until something removes it" (the count-in
-			// popup above uses exactly that). Severity::Warn is how a notice asks for it; everything
-			// else keeps the default of 3.
-			const int8_t flashes = (n.severity == Notice::Severity::Warn) ? 0 : 3;
+			// popup above uses exactly that). A persistent notice asks for it; every other keeps the default of 3.
+			const int8_t flashes = n.persistent ? 0 : 3;
 			if (n.string_id) {
 				display->displayPopup(deluge::l10n::get(string_of(n)), flashes, false, 255, 1, popup_type_of(n));
 			}

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 using namespace deluge::base::notify;
@@ -131,6 +132,63 @@ describe notice_queue("notify::NoticeQueue", $ {
 		expect(std::string(out.notification_value())).to_equal(value);
 		// 48 bytes: the title, its NUL, the 20-byte value and its NUL.
 		expect(std::string(out.notification_title())).to_equal(std::string(sizeof(Notice::text) - 2 - 20, 'T'));
+	});
+
+	it("answers a popup's owner whether its popup is still up, until anything else takes the slot", _ {
+		Notice out{};
+		const auto drain = [&] { while (notices().pop(out)) {} };
+		const PopupToken tempo = notice_popup("120 BPM", 0, false);
+		expect(tempo).not_().to_equal(PopupToken{0});
+		expect(popup_up(tempo)).to_equal(true);
+		expect(notices().pop(out)).to_equal(true);
+		expect(out.token).to_equal(tempo);
+		expect(out.persistent).to_equal(false);
+		drain();
+
+		// A console line and the working animation are not the popup slot.
+		notice_text("Undo", Notice::Kind::Console);
+		notice_kind(Notice::Kind::Working);
+		expect(popup_up(tempo)).to_equal(true);
+		drain();
+
+		// Another owner's popup takes the slot; the shell ending the first changes nothing for it.
+		const PopupToken swing = notice_popup("SWING 50", 0, true);
+		expect(swing).not_().to_equal(tempo);
+		expect(popup_up(tempo)).to_equal(false);
+		expect(popup_up(swing)).to_equal(true);
+		popup_gone(tempo);
+		expect(popup_up(swing)).to_equal(true);
+		popup_gone(swing);
+		expect(popup_up(swing)).to_equal(false);
+		drain();
+
+		// An anonymous popup, an error, a notification and a cancel each take the slot from the owner.
+		for (const auto take : std::initializer_list<void (*)()>{
+		         [] { notice_text("COPIED"); }, [] { notice_error_code(3); },
+		         [] { notice_notification("LPF", "12"); }, [] { notice_kind(Notice::Kind::CancelPopup); }}) {
+			const PopupToken mine = notice_popup("MINE", 0, false);
+			take();
+			expect(popup_up(mine)).to_equal(false);
+			drain();
+		}
+
+		// A popup a scene shows itself takes the slot too.
+		const PopupToken last = notice_popup("LAST", 0, false);
+		popup_slot_taken();
+		expect(popup_up(last)).to_equal(false);
+		expect(popup_up(PopupToken{0})).to_equal(false);
+		drain();
+	});
+
+	it("leaves the slot alone for a notice pushed to a queue of its own", _ {
+		const PopupToken mine = notice_popup("MINE", 0, false);
+		NoticeQueue q;
+		Notice n{}; n.kind = Notice::Kind::Text;
+		expect(q.push(n)).to_equal(true);
+		expect(popup_up(mine)).to_equal(true);
+		Notice out{};
+		while (notices().pop(out)) {}
+		popup_gone(mine);
 	});
 });
 

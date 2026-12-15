@@ -576,6 +576,10 @@ public:
 	///
 	/// @return True to pass input through to the scene beneath; false (the default) to take it.
 	virtual bool input_transparent() const { return false; }
+	/// @brief Is this scene a popup in the panel's one popup slot (legacy's display has one: a popup, the notification
+	///        banner and the knob value popup each replace whichever held it)? `Notices` keeps only the newest stacked.
+	/// @return False (the default) for every other scene.
+	[[nodiscard]] virtual bool in_popup_slot() const { return false; }
 	/// @brief Does this scene's `f.select_pressed()` fire on Select's release rather than its press?
 	///
 	/// Legacy's sound editor acts on the release of a press nothing used up (`InputLowering::select_on_release`);

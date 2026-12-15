@@ -28,12 +28,12 @@ namespace {
 /// @brief A `notify::Notice` with \p text and \p popup_type copied into its own 48-byte buffer,
 ///        of kind \p kind.
 Notice make_notice(Notice::Kind kind, std::string_view text = {}, uint8_t popup_type = 0, int16_t error_code = 0,
-                   Notice::Severity severity = Notice::Severity::Info) {
+                   bool persistent = false) {
 	Notice n{};
 	n.kind = kind;
 	n.popup_type = popup_type;
 	n.error_code = error_code;
-	n.severity = severity;
+	n.persistent = persistent;
 	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
 	std::memcpy(n.text, text.data(), len);
 	n.text[len] = '\0';
@@ -87,6 +87,23 @@ public:
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 };
 
+/// @brief The kind of an application's own popup in the one slot, as the knob value popup is.
+constexpr SceneKind kSlotKind = static_cast<SceneKind>(static_cast<uint8_t>(SceneKind::FirstApp) + 2);
+
+/// @brief An application's popup in the one popup slot, which its owner pushes itself.
+class SlotScene final : public Scene {
+public:
+	SceneKind kind() const override { return kSlotKind; }
+	bool in_popup_slot() const override { return true; }
+	bool input_transparent() const override { return true; }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+};
+
+/// @brief Whether @p stack holds a scene of @p kind.
+bool stacked(const SceneStack& stack, SceneKind kind) {
+	return std::ranges::any_of(stack.scenes(), [kind](const Scene* scene) { return scene->kind() == kind; });
+}
+
 /// @brief A registry, stack, the three overlay scenes, a neutral stand-in scene and a `Notices`
 ///        wired over them, with no `Shell`. A real
 ///        `notify::NoticeQueue`, constructed directly rather than via the process-global
@@ -99,6 +116,7 @@ struct Rig {
 	NotificationScene notification;
 	OtherScene other;
 	BaseScene base;
+	SlotScene slot;
 	/// Indices 1=Popup, 2=Console, 3=Working (Null is 0, unused) and `FirstApp` for the stand-in.
 	/// Full length rather than "just the slots used": `FirstApp` is 16, and a shorter array made
 	/// the stand-in's registration an out-of-bounds write the moment it moved off `Boot`.
@@ -118,6 +136,7 @@ struct Rig {
 		table[static_cast<size_t>(SceneKind::Notification)] = &notification;
 		table[static_cast<size_t>(SceneKind::FirstApp)] = &other;
 		table[static_cast<size_t>(kBaseKind)] = &base;
+		table[static_cast<size_t>(kSlotKind)] = &slot;
 		reg.by_kind = std::span<Scene* const>{table};
 	}
 
@@ -260,12 +279,11 @@ describe shell_notices("shell::Notices", $ {
 		expect(std::string(r.notices.last_popup_text())).to_equal(std::string("ERROR TEXT"));
 	});
 
-	it("a Warn text notice is persistent; a later notice replaces it and re-arms the timeout", _ {
-		// `notify_drain.cpp` (`flashes = (severity == Warn) ? 0 : 3`) feeds
-		// OLED::displayPopup's `persistent = !numFlashes` (`oled.h`), so a Warn text notice
-		// never sets TimerName::DISPLAY (`OLED::popupText` in `oled.cpp`) and so never auto-expires.
+	it("a persistent text notice stays; a later notice replaces it and re-arms the timeout", _ {
+		// Legacy's persistent popup (`OLED::popupText` with `persistent`, `oled.cpp`) never sets TimerName::DISPLAY,
+		// so it never expires on its own.
 		Rig r;
-		(void)r.queue.push(make_notice(Notice::Kind::Text, "WARNING", 0, 0, Notice::Severity::Warn));
+		(void)r.queue.push(make_notice(Notice::Kind::Text, "WARNING", 0, 0, true));
 		r.notices.drain(r.queue, 0);
 		expect(r.stack.top().kind()).to_equal(SceneKind::Popup);
 		expect(std::string(r.notices.last_popup_text())).to_equal(std::string("WARNING"));
@@ -285,12 +303,12 @@ describe shell_notices("shell::Notices", $ {
 
 		const uint32_t now = r.notices.timeout_for(1) * 100;
 		r.notices.tick(now + r.notices.timeout_for(1) + 1, 0);
-		expect(r.stack.top().kind()).not_().to_equal(SceneKind::Popup); // expires now that it isn't Warn
+		expect(r.stack.top().kind()).not_().to_equal(SceneKind::Popup); // expires now that it isn't persistent
 	});
 
-	it("CancelPopup ends a still-persistent (Warn) popup too", _ {
+	it("CancelPopup ends a still-persistent popup too", _ {
 		Rig r;
-		(void)r.queue.push(make_notice(Notice::Kind::Text, "WARNING", 0, 0, Notice::Severity::Warn));
+		(void)r.queue.push(make_notice(Notice::Kind::Text, "WARNING", 0, 0, true));
 		r.notices.drain(r.queue, 0);
 		r.notices.tick(1'000'000, 0); // would never expire on its own
 		expect(r.stack.top().kind()).to_equal(SceneKind::Popup);
@@ -897,6 +915,45 @@ describe shell_notices("shell::Notices", $ {
 	it("reports nothing when no popup is stacked", _ {
 		Rig r;
 		expect(r.notices.shown_popup(0).has_value()).to_be_false();
+	});
+
+	it("ends a popup's token when the popup times out", _ {
+		Rig r;
+		const deluge::base::notify::PopupToken tempo = deluge::base::notify::notice_popup("120 BPM", 0, false);
+		r.notices.drain(deluge::base::notify::notices(), 0);
+		r.notices.tick(1, 0);
+		expect(deluge::base::notify::popup_up(tempo)).to_equal(true);
+		r.notices.tick(r.notices.timeout_for(1) + 1, 0);
+		expect(stacked(r.stack, SceneKind::Popup)).to_equal(false);
+		expect(deluge::base::notify::popup_up(tempo)).to_equal(false);
+	});
+
+	it("keeps only the newest popup in the one slot: an application's popup pushed over a popup takes it", _ {
+		Rig r;
+		r.stack.push(SceneId{kBaseKind});
+		const deluge::base::notify::PopupToken tempo = deluge::base::notify::notice_popup("120 BPM", 0, true);
+		r.notices.drain(deluge::base::notify::notices(), 0);
+		r.stack.push(SceneId{kSlotKind});
+		r.notices.tick(1, 0);
+		expect(stacked(r.stack, SceneKind::Popup)).to_equal(false);
+		expect(stacked(r.stack, kSlotKind)).to_equal(true);
+		expect(deluge::base::notify::popup_up(tempo)).to_equal(false);
+	});
+
+	it("gives the slot to a popup, a banner or a cancel raised after an application's popup", _ {
+		for (const Notice n : {make_notice(Notice::Kind::Text, "SAVED"), make_notification("LPF", "12"),
+		                       make_notice(Notice::Kind::CancelPopup)}) {
+			Rig r;
+			r.stack.push(SceneId{kBaseKind});
+			r.stack.push(SceneId{kSlotKind});
+			(void)r.queue.push(n);
+			r.notices.drain(r.queue, 0);
+			r.notices.tick(1, 0);
+			expect(stacked(r.stack, kSlotKind)).to_equal(false);
+			expect(r.stack.top().kind()).to_equal(n.kind == Notice::Kind::Text           ? SceneKind::Popup
+			                                      : n.kind == Notice::Kind::Notification ? SceneKind::Notification
+			                                                                             : kBaseKind);
+		}
 	});
 });
 // clang-format on
