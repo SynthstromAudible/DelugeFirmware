@@ -77,14 +77,14 @@ describe string("deluge::string", ${
 
 	context("noteNameForFileName", _ {
 		it("writes a flat as a plain b", _ {
-			expect(string::noteNameForFileName(1, deluge::music::Spelling::Flats, false)).to_equal("Db"s);
-			expect(string::noteNameForFileName(70, deluge::music::Spelling::Flats, false)).to_equal("Bb"s);
-			expect(string::noteNameForFileName(61, deluge::music::Spelling::Flats, true)).to_equal("Db3"s);
+			expect(string::noteNameForFileName(1, deluge::music::western::Spelling::Flats, false)).to_equal("Db"s);
+			expect(string::noteNameForFileName(70, deluge::music::western::Spelling::Flats, false)).to_equal("Bb"s);
+			expect(string::noteNameForFileName(61, deluge::music::western::Spelling::Flats, true)).to_equal("Db3"s);
 		});
 		it("writes a sharp and a natural as they are, with the octave as asked", _ {
-			expect(string::noteNameForFileName(1, deluge::music::Spelling::Sharps, false)).to_equal("C#"s);
-			expect(string::noteNameForFileName(64, deluge::music::Spelling::Flats, false)).to_equal("E"s);
-			expect(string::noteNameForFileName(61, deluge::music::Spelling::Sharps, true)).to_equal("C#3"s);
+			expect(string::noteNameForFileName(1, deluge::music::western::Spelling::Sharps, false)).to_equal("C#"s);
+			expect(string::noteNameForFileName(64, deluge::music::western::Spelling::Flats, false)).to_equal("E"s);
+			expect(string::noteNameForFileName(61, deluge::music::western::Spelling::Sharps, true)).to_equal("C#3"s);
 		});
 	});
 

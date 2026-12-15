@@ -21,8 +21,8 @@
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "music/note_names.h"
-#include "music/spelling.h"
+#include "music/western/note_names.h"
+#include "music/western/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/menu/context.h"
@@ -67,7 +67,8 @@ void append(char* out, size_t& len, size_t cap, std::string_view s) {
 /// @brief Whether a note's name takes a sharp rather than a flat: as the song's key is spelled (main #5345), read where
 ///        the name is drawn so a key change shows at once. Sharps where the context holds no song.
 bool sharps_preferred(const MenuContext& ctx) {
-	return ctx.model == nullptr || deluge::music::spelling_of(ctx.model->scale.key) == deluge::music::Spelling::Sharps;
+	return ctx.model == nullptr
+	       || deluge::music::western::spelling_of(ctx.model->scale.key) == deluge::music::western::Spelling::Sharps;
 }
 
 /// @brief A note's name with its octave, as `noteCodeToString(noteCode, buffer, nullptr, true)` spells it
@@ -75,10 +76,11 @@ bool sharps_preferred(const MenuContext& ctx) {
 ///
 /// @p sharps is the song key's spelling (`sharps_preferred`), not menu state.
 void append_note_name(char* out, size_t& len, size_t cap, int32_t note_code, bool sharps) {
-	const deluge::music::NoteName name = deluge::music::note_name(note_code, sharps);
+	const deluge::music::western::NoteName name = deluge::music::western::note_name(note_code, sharps);
 	append(out, len, cap, std::string_view{&name.letter, 1});
-	if (name.accidental != deluge::music::Accidental::NONE) {
-		const char sign = name.accidental == deluge::music::Accidental::SHARP ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
+	if (name.accidental != deluge::music::western::Accidental::None) {
+		const char sign =
+		    name.accidental == deluge::music::western::Accidental::Sharp ? '#' : deluge::ui::gfx::oled::kFlatGlyph;
 		append(out, len, cap, std::string_view{&sign, 1});
 	}
 	// The octave as `intToString(octave, buffer, 1)` writes it: at least one digit, '-' first when negative.

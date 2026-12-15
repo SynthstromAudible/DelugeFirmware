@@ -28,8 +28,8 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
-#include "music/accidental_display.h"
-#include "music/spelling.h"
+#include "music/western/accidental_display.h"
+#include "music/western/spelling.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
@@ -164,10 +164,11 @@ bool no_two_rows_share_a_pitch() {
 ///        is @p pitch, or whose hidden pitches hold it; none when no pad row on screen does.
 std::optional<int32_t> drawn_on(int32_t pitch) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	const deluge::music::SpelledKey key{currentSong->project.scale.key};
+	const deluge::music::western::SpelledKey key{currentSong->project.scale.key};
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		const int32_t shown = clip->getYNoteFromYDisplay(y, currentSong);
-		const std::optional<deluge::music::PitchRange> hidden = deluge::music::hidden_pitches(key, shown);
+		const std::optional<deluge::music::western::PitchRange> hidden =
+		    deluge::music::western::hidden_pitches(key, shown);
 		if (shown == pitch || (hidden.has_value() && hidden->first <= pitch && pitch <= hidden->last)) {
 			return y;
 		}
@@ -588,17 +589,17 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		InstrumentClip* clip = getCurrentInstrumentClip();
-		deluge::music::MusicalKey& key = currentSong->project.scale.key;
-		const int16_t root = key.rootNote;
+		deluge::music::Key& key = currentSong->project.scale.key;
+		const int16_t root = key.root;
 		for (const bool flats : {false, true}) {
 			// the first root, from the song's, in the spelling wanted
 			for (int16_t r = root; r < root + 12; ++r) {
-				key.rootNote = r;
-				if (deluge::music::prefers_flats(key) == flats) {
+				key.root = r;
+				if (deluge::music::western::prefers_flats(key) == flats) {
 					break;
 				}
 			}
-			expect(deluge::music::prefers_flats(key)).to_equal(flats);
+			expect(deluge::music::western::prefers_flats(key)).to_equal(flats);
 			const uint8_t y = row_below_a_gap();
 			const auto accidental = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong) + 1);
 			const project::PitchRow pitch{.clip = project::ClipId{clip->id()}, .pitch = accidental};
@@ -609,7 +610,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			const project::NoteRowAddress own = add_row(accidental, {8});
 			expect(deluge::gui::shell_host::row_display_y(own)).to_equal(expected);
 		}
-		key.rootNote = root;
+		key.root = root;
 	});
 
 	// A run of turns that comes back to where it began keeps its step, whose undo changes nothing: BACK then undoes

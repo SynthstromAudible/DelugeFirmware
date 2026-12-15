@@ -799,7 +799,7 @@ int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from) {
 }
 
 void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot, bool appendOctaveNo,
-                      deluge::music::Spelling spelling) {
+                      deluge::music::western::Spelling spelling) {
 	char* thisChar = buffer;
 	// Floor division / positive modulo so negative note codes (e.g. from transposing below C-2) land in the right
 	// octave rather than truncating toward zero
@@ -810,7 +810,7 @@ void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutD
 		octave--;
 	}
 
-	const bool useSharps = spelling == deluge::music::Spelling::Sharps;
+	const bool useSharps = spelling == deluge::music::western::Spelling::Sharps;
 
 	*thisChar =
 	    useSharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];

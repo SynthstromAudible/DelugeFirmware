@@ -1,7 +1,7 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 
 #include "base/divide.h"
-#include "music/note_names.h"
+#include "music/western/note_names.h"
 #include "ui/gfx/grid/palette.h"
 
 #include <algorithm>
@@ -13,7 +13,7 @@ namespace deluge::ui::scenes::keyboard {
 namespace {
 
 namespace colours = deluge::gui::colours;
-using music::ChordQuality;
+using music::western::ChordQuality;
 
 /// @brief @p a modulo @p n, never negative.
 int32_t wrap(int32_t a, int32_t n) {
@@ -45,41 +45,42 @@ constexpr std::array<int32_t, kWidth - 1> kRowSteps{0,
                                                     0};
 
 /// @brief The scales the chord keyboard plays: the modes of the major scale (its chords are the major scale's).
-constexpr std::array<music::Scale, 7> kChordScales{music::MAJOR_SCALE,    music::MINOR_SCALE,  music::DORIAN_SCALE,
-                                                   music::PHRYGIAN_SCALE, music::LYDIAN_SCALE, music::MIXOLYDIAN_SCALE,
-                                                   music::LOCRIAN_SCALE};
+constexpr std::array<music::ScaleId, 7> kChordScales{
+    music::built_in_scale("major"),    music::built_in_scale("minor"),  music::built_in_scale("dorian"),
+    music::built_in_scale("phrygian"), music::built_in_scale("lydian"), music::built_in_scale("mixolydian"),
+    music::built_in_scale("locrian")};
 
 /// @brief The quality of the chord built on the scale degree @p steps semitones above the root.
-ChordQuality quality_on(music::NoteSet scale, int32_t steps) {
-	return music::chord_quality(scale.modulateByOffset(static_cast<uint8_t>(kOctave - steps)));
+ChordQuality quality_on(music::PitchClassSet scale, int32_t steps) {
+	return music::western::chord_quality(scale.rotated(static_cast<uint8_t>(music::kStepsPerOctave - steps)));
 }
 
 } // namespace
 
-void note_popup(int32_t note, music::Spelling spelling) {
-	const bool sharps = spelling == music::Spelling::Sharps;
-	const music::NoteName name = music::note_name(note, sharps);
+void note_popup(int32_t note, music::western::Spelling spelling) {
+	const bool sharps = spelling == music::western::Spelling::Sharps;
+	const music::western::NoteName name = music::western::note_name(note, sharps);
 	std::string text(1, name.letter);
-	if (name.accidental != music::Accidental::NONE) {
+	if (name.accidental != music::western::Accidental::None) {
 		text += sharps ? '#' : '\x81'; // the display font's flat
 	}
 	text += std::to_string(name.octave);
 	Layout::popup(text);
 }
 
-void root_popup(int32_t root, music::Spelling spelling) {
-	const bool sharps = spelling == music::Spelling::Sharps;
-	std::string text(1, music::note_letter(root, sharps));
-	if (music::is_accidental(root)) {
+void root_popup(int32_t root, music::western::Spelling spelling) {
+	const bool sharps = spelling == music::western::Spelling::Sharps;
+	std::string text(1, music::western::note_letter(root, sharps));
+	if (music::western::is_accidental(root)) {
 		text += sharps ? '#' : '\x81'; // the display font's flat
 	}
 	Layout::popup(text);
 }
 
-void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::Spelling spelling) {
-	const bool sharps = spelling == music::Spelling::Sharps;
-	std::string text(1, music::note_letter(root, sharps));
-	if (music::is_accidental(root)) {
+void chord_popup(int32_t root, std::string_view chord, std::string_view voicing, music::western::Spelling spelling) {
+	const bool sharps = spelling == music::western::Spelling::Sharps;
+	std::string text(1, music::western::note_letter(root, sharps));
+	if (music::western::is_accidental(root)) {
 		text += sharps ? '#' : '\x81'; // the display font's flat
 	}
 	text += chord;
@@ -92,8 +93,9 @@ void chord_popup(int32_t root, std::string_view chord, std::string_view voicing,
 
 // --- chord keyboard ---
 
-bool ChordKeyboardLayout::supports_scale(music::Scale scale) const {
-	return std::ranges::find(kChordScales, scale) != kChordScales.end();
+bool ChordKeyboardLayout::supports_scale(music::ScaleChoice scale) const {
+	const auto* preset = std::get_if<music::ScaleId>(&scale);
+	return preset != nullptr && std::ranges::find(kChordScales, *preset) != kChordScales.end();
 }
 
 int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const {
@@ -101,7 +103,7 @@ int32_t ChordKeyboardLayout::row_note(int32_t x, int32_t y, int32_t root) const 
 	const int32_t count = scale_note_count();
 	const int32_t degree = y + kRowSteps[x] + s.scale_offset;
 	const int32_t octave = s.auto_voice_leading ? 0 : static_cast<int32_t>(base::floor_div(degree, count));
-	return static_cast<uint8_t>(root + scale_notes()[wrap(degree, count)] + octave * kOctave);
+	return static_cast<uint8_t>(root + scale_notes().at(wrap(degree, count)) + music::octave_steps(octave));
 }
 
 void ChordKeyboardLayout::evaluate_row(const PressedPad& pad) {
@@ -126,25 +128,28 @@ void ChordKeyboardLayout::evaluate_row(const PressedPad& pad) {
 
 void ChordKeyboardLayout::evaluate_column(const PressedPad& pad) {
 	const project::KeyboardChordState& s = state().chord;
-	const music::NoteSet scale = scale_notes();
+	const music::PitchClassSet scale = scale_notes();
 	const int32_t count = scale.count();
 	const int32_t degree = pad.x + s.scale_offset;
 	const auto octave = static_cast<int32_t>(base::floor_div(degree, count));
-	const int32_t steps = scale[wrap(degree, count)];
-	const std::span<const music::Chord, music::kChordsPerQuality> row = music::chords_of(quality_on(scale, steps));
-	const music::Chord& chord = row[pad.y % row.size()];
+	const int32_t steps = scale.at(wrap(degree, count));
+	const std::span<const music::western::Chord, music::western::kChordsPerQuality> row =
+	    music::western::chords_of(quality_on(scale, steps));
+	const music::western::Chord& chord = row[pad.y % row.size()];
 	if (chord.name.empty()) {
 		return; // a row its quality has no chord for
 	}
-	const music::ChordVoicing& voicing = chord.voicings[0];
+	const music::western::ChordVoicing& voicing = chord.voicings[0];
 	const int32_t root = root_note() + s.note_offset + steps + s.mod_offset;
 	chord_popup(root, chord.name, voicing.name, ctx_->clip.spelling);
-	for (const int8_t offset : voicing.offsets) {
-		if (offset == music::kNoChordNote) {
+	for (const std::optional<int8_t> place : voicing.offsets) {
+		if (!place) {
 			continue;
 		}
-		const int32_t note =
-		    s.auto_voice_leading ? root + (offset + octave * kOctave) % kOctave : root + offset + octave * kOctave;
+		const int8_t offset = *place;
+		const int32_t note = s.auto_voice_leading
+		                         ? root + (music::shift_octaves(offset, octave) % music::kStepsPerOctave)
+		                         : root + music::shift_octaves(offset, octave);
 		enable_note(static_cast<uint8_t>(note), velocity);
 	}
 }
@@ -205,20 +210,20 @@ void ChordKeyboardLayout::offset_pads(int32_t offset, bool shift) {
 }
 
 void ChordKeyboardLayout::precalculate() {
-	const music::Scale scale = ctx_->clip.scale;
-	if (!supports_scale(scale)) {
+	const std::optional<music::ScaleChoice> scale = ctx_->clip.scale;
+	if (!scale || !supports_scale(*scale)) {
 		// Only the major scale's modes have its chords: back to the last one played in, or major.
 		if (ctx_->edits != nullptr) {
-			(void)ctx_->edits->set_scale(last_scale_ == music::NO_SCALE ? music::MAJOR_SCALE : last_scale_);
+			(void)ctx_->edits->set_scale(last_scale_.value_or(music::built_in_scale("major")));
 		}
 		popup("Chord mode only supports modes of major and minor scales");
 		return;
 	}
 	last_scale_ = scale;
-	const music::NoteSet notes = scale_notes();
+	const music::PitchClassSet notes = scale_notes();
 	const int32_t count = notes.count();
 	for (size_t i = 0; i < qualities_.size(); ++i) {
-		qualities_[i] = quality_on(notes, notes[wrap(static_cast<int32_t>(i), count)]);
+		qualities_[i] = quality_on(notes, notes.at(wrap(static_cast<int32_t>(i), count)));
 	}
 }
 
@@ -233,7 +238,7 @@ void ChordKeyboardLayout::render(PadImage& image) {
 				const RGB colour = kQualityColours[static_cast<size_t>(quality)];
 				pad = degree == 0 ? colour : colour.forTail();
 				if (mode == Mode::Column) {
-					const auto row = music::chords_of(quality);
+					const auto row = music::western::chords_of(quality);
 					if (row[y % row.size()].name.empty()) {
 						pad = colours::black;
 					}
@@ -260,13 +265,13 @@ void ChordLibraryLayout::evaluate(std::span<const PressedPad> presses) {
 		if (!p.active || p.x >= kWidth) {
 			continue;
 		}
-		const int32_t chord_no = std::clamp<int32_t>(chord_at(p.y), 0, music::kChordLibrarySize - 1);
-		const music::Chord& chord = music::chord_library()[chord_no];
-		const music::ChordVoicing& voicing = music::chord_voicing(chord, s.voicing_offset[chord_no]);
+		const int32_t chord_no = std::clamp<int32_t>(chord_at(p.y), 0, music::western::kChordLibrarySize - 1);
+		const music::western::Chord& chord = music::western::chord_library()[chord_no];
+		const music::western::ChordVoicing& voicing = music::western::chord_voicing(chord, s.voicing_offset[chord_no]);
 		chord_popup(root_at(p.x), chord.name, voicing.name, ctx_->clip.spelling);
-		for (const int8_t offset : voicing.offsets) {
-			if (offset != music::kNoChordNote) {
-				enable_note(static_cast<uint8_t>(root_at(p.x) + offset), velocity);
+		for (const std::optional<int8_t> offset : voicing.offsets) {
+			if (offset) {
+				enable_note(static_cast<uint8_t>(root_at(p.x) + *offset), velocity);
 			}
 		}
 	}
@@ -278,7 +283,7 @@ void ChordLibraryLayout::vertical(int32_t offset) {
 		return;
 	}
 	uint8_t& row = state().chord_library.chord_row_offset;
-	row = static_cast<uint8_t>(std::clamp<int32_t>(row + offset, 0, music::kChordLibrarySize - kHeight));
+	row = static_cast<uint8_t>(std::clamp<int32_t>(row + offset, 0, music::western::kChordLibrarySize - kHeight));
 	precalculate();
 }
 
@@ -292,8 +297,9 @@ void ChordLibraryLayout::horizontal(int32_t offset, bool shift, std::span<const 
 		// The horizontal encoder pressed steps the voicing of each held chord.
 		for (const PressedPad& p : presses) {
 			if (p.active && p.x < kWidth) {
-				int8_t& v = s.voicing_offset[std::clamp<int32_t>(chord_at(p.y), 0, music::kChordLibrarySize - 1)];
-				v = static_cast<int8_t>(std::clamp<int32_t>(v + offset, 0, music::kChordVoicings - 1));
+				int8_t& v =
+				    s.voicing_offset[std::clamp<int32_t>(chord_at(p.y), 0, music::western::kChordLibrarySize - 1)];
+				v = static_cast<int8_t>(std::clamp<int32_t>(v + offset, 0, music::western::kChordVoicings - 1));
 			}
 		}
 	}
@@ -322,24 +328,18 @@ void ChordLibraryLayout::precalculate() {
 
 void ChordLibraryLayout::render(PadImage& image) {
 	const bool in_scale = scale_mode();
-	music::NoteSet octave_scale;
-	if (in_scale) {
-		const music::NoteSet notes = scale_notes();
-		for (uint8_t i = 0; i < scale_note_count(); ++i) {
-			octave_scale.add(notes[i]);
-		}
-	}
+	const music::PitchClassSet octave_scale = in_scale ? scale_notes() : music::PitchClassSet{};
 	for (int32_t x = 0; x < kWidth; x++) {
 		const int32_t root = root_at(x);
-		const auto in_octave = static_cast<uint16_t>(static_cast<uint16_t>((root + kOctave) - root_note()) % kOctave);
+		const auto in_octave = static_cast<uint16_t>(music::pitch_class(root - root_note()));
 		const RGB colour = colours_[x % colours_.size()];
 		for (int32_t y = 0; y < kHeight; ++y) {
 			const int32_t chord_no = chord_at(y);
 			RGB& pad = image[y][x];
 			if (in_scale) {
-				const music::NoteSet chord =
-				    music::chord_library()[chord_no].intervals().modulateByOffset(static_cast<uint8_t>(in_octave));
-				pad = chord.isSubsetOf(octave_scale) ? colour : colour.dim(4);
+				const music::PitchClassSet chord =
+				    music::western::chord_library()[chord_no].intervals().rotated(static_cast<uint8_t>(in_octave));
+				pad = chord.is_subset_of(octave_scale) ? colour : colour.dim(4);
 			}
 			// Outside scale mode the last two columns show the page, for finding the way through the library.
 			else if (x >= kWidth - 2) {

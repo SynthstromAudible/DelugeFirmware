@@ -78,7 +78,7 @@ std::string fromSlot(int32_t slot, int32_t subSlot, size_t minNumDigits) {
 }
 
 std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool appendOctaveNo,
-                         deluge::music::Spelling spelling) {
+                         deluge::music::western::Spelling spelling) {
 	std::string output;
 	// Floor division / positive modulo so negative note codes land in the right octave
 	int32_t noteCodeWithinOctave = noteCode % 12;
@@ -88,7 +88,7 @@ std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool app
 		octave--;
 	}
 
-	const bool sharps = spelling == deluge::music::Spelling::Sharps;
+	const bool sharps = spelling == deluge::music::western::Spelling::Sharps;
 	output += sharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];
 	if (noteCodeIsSharp[noteCodeWithinOctave]) {
 		output += sharps ? '#' : FLAT_CHAR;
@@ -103,7 +103,7 @@ std::string fromNoteCode(int32_t noteCode, size_t* getLengthWithoutDot, bool app
 	return output;
 }
 
-std::string noteNameForFileName(int32_t noteCode, deluge::music::Spelling spelling, bool appendOctave) {
+std::string noteNameForFileName(int32_t noteCode, deluge::music::western::Spelling spelling, bool appendOctave) {
 	std::string name = fromNoteCode(noteCode, nullptr, appendOctave, spelling);
 	std::ranges::replace(name, FLAT_CHAR, 'b');
 	return name;

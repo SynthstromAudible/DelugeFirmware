@@ -38,12 +38,12 @@ constexpr const char* kSong =
 
 SongDocument decoded(const char* xml) {
 	auto root = parseXml(xml);
-	return *decode_song(*root, deluge::project::test::test_plugins());
+	return *decode_song(*root, SongSource::MainXml, deluge::project::test::test_plugins());
 }
 
 SongDocument through_json(const SongDocument& document) {
 	auto root = parseJson(write_json(encode_song(document, "c1.0.0", deluge::project::test::test_plugins())));
-	return *decode_song(*root, deluge::project::test::test_plugins());
+	return *decode_song(*root, SongSource::NextJson, deluge::project::test::test_plugins());
 }
 
 } // namespace

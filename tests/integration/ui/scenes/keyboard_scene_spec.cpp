@@ -81,7 +81,7 @@ struct ViewEdits final : bind::ClipEdits {
 	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = false}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return false; }
 	bool cycle_scale() override { return false; }
-	bool set_scale(deluge::music::Scale) override { return false; }
+	bool set_scale(deluge::music::ScaleChoice) override { return false; }
 	bool change_device(deluge::project::ClipAddress, deluge::project::TrackKind) override { return false; }
 	bool add_kit_row(deluge::project::ClipAddress) override { return false; }
 	void set_affect_entire(deluge::project::ClipAddress, bool) override {}

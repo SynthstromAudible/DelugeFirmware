@@ -1,5 +1,5 @@
 {
- "revision": 10,
+ "revision": 11,
  "records": [
   {
    "name": "transport",
@@ -63,32 +63,19 @@
    "open": true,
    "fields": [
     {
-     "key": "rootNote",
+     "key": "key",
      "kind": "scalar",
-     "form": "integer",
-     "min": -32768,
-     "max": 32767
+     "form": "key"
     },
     {
-     "key": "modeNotes",
+     "key": "user",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 4095
+     "form": "pitchClasses"
     },
     {
-     "key": "disabledPresetScales",
+     "key": "disabled",
      "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 65535
-    },
-    {
-     "key": "userScaleNotes",
-     "kind": "scalar",
-     "form": "integer",
-     "min": 0,
-     "max": 4095
+     "form": "scaleIds"
     }
    ]
   },

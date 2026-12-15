@@ -21,8 +21,8 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/transport.h"
-#include "support/printers/note_set_printer.h"
 #include "support/printers/optional_printer.h"
+#include "support/printers/pitch_class_set_printer.h"
 
 #include <format>
 #include <ostream>
@@ -52,15 +52,15 @@ inline std::ostream& operator<<(std::ostream& os, const Transport& t) {
 	return deluge::test::printers::print_optional(os, t.sync_scaling_clip_id) << "}";
 }
 
-/// @brief Prints the scale settings its `operator==` compares: the key, the disabled preset scales as bits and the
-///        user scale, e.g.
-///        `{key {root 0, mode NoteSet(C, D, E, F, G, A, B)}, disabled_preset_scales 0000…, user_scale NoteSet()}`.
+/// @brief Prints the scale settings its `operator==` compares: the key, the disabled scales and the user scale, e.g.
+///        `{key {root 0, mode PitchClassSet(C, D, E, F, G, A, B)}, disabled_scales ScaleSet(), user_scale
+///        PitchClassSet()}`.
 /// @param os The stream to print to.
 /// @param s The settings.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const ScaleSettings& s) {
-	return os << "{key " << s.key << ", disabled_preset_scales " << s.disabled_preset_scales << ", user_scale "
-	          << s.user_scale_notes << "}";
+	return os << "{key " << s.key << ", disabled_scales " << s.disabled_scales << ", user_scale " << s.user_scale_notes
+	          << "}";
 }
 
 /// @brief Prints the song's reverb field by field, an enum as its number, e.g. `{room_size 0.5, hpf 0, lpf 0,

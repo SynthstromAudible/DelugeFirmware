@@ -1,18 +1,19 @@
-#include "music/chords.h"
+#include "music/western/chords.h"
 
 #include <cppspec.hpp>
 
 using namespace deluge::music;
+using namespace deluge::music::western;
 
 // clang-format off
 describe chords("music chords: the keyboard's library, its qualities and voicings", ${
 	it("names a chord's quality from its degrees, dominant before major", _ {
-		expect(chord_quality(NoteSet{{0, 4, 7}}) == ChordQuality::Major).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4, 7, 10}}) == ChordQuality::Dominant).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 3, 7}}) == ChordQuality::Minor).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 3, 6}}) == ChordQuality::Diminished).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4, 8}}) == ChordQuality::Augmented).to_equal(true);
-		expect(chord_quality(NoteSet{{0, 4}}) == ChordQuality::Other).to_equal(true);
+		expect(chord_quality(PitchClassSet{{0, 4, 7}})).to_equal(ChordQuality::Major);
+		expect(chord_quality(PitchClassSet{{0, 4, 7, 10}})).to_equal(ChordQuality::Dominant);
+		expect(chord_quality(PitchClassSet{{0, 3, 7}})).to_equal(ChordQuality::Minor);
+		expect(chord_quality(PitchClassSet{{0, 3, 6}})).to_equal(ChordQuality::Diminished);
+		expect(chord_quality(PitchClassSet{{0, 4, 8}})).to_equal(ChordQuality::Augmented);
+		expect(chord_quality(PitchClassSet{{0, 4}})).to_equal(ChordQuality::Other);
 	});
 
 	it("lists the library in the keyboard's order, the empty chord first", _ {
@@ -22,7 +23,7 @@ describe chords("music chords: the keyboard's library, its qualities and voicing
 		expect(std::string{library[11].name}).to_equal(std::string{"M7"});
 		expect(std::string{library[22].name}).to_equal(std::string{"-7\x81" "5\x81" "9"});
 		expect(std::string{library[32].name}).to_equal(std::string{"-13"});
-		expect(library[1].intervals().has(4)).to_equal(true);
+		expect(library[1].intervals().contains(4)).to_equal(true);
 	});
 
 	it("gives each quality ten chords, the empty chord filling the rest", _ {
@@ -34,14 +35,15 @@ describe chords("music chords: the keyboard's library, its qualities and voicing
 
 	it("steps a chord's voicings, past its last to its last, and keeps a named one's name", _ {
 		const Chord& major = chord_library()[1];
-		expect(static_cast<int>(chord_voicing(major, 0).offsets[1])).to_equal(4);
-		expect(static_cast<int>(chord_voicing(major, 2).offsets[3])).to_equal(-12);
-		expect(static_cast<int>(chord_voicing(major, 9).offsets[3])).to_equal(-12);
+		expect(chord_voicing(major, 0).offsets[1]).to_equal(std::optional<int8_t>{4});
+		expect(chord_voicing(major, 0).offsets[3]).to_equal(std::optional<int8_t>{}); // plays no note
+		expect(chord_voicing(major, 2).offsets[3]).to_equal(std::optional<int8_t>{-12});
+		expect(chord_voicing(major, 9).offsets[3]).to_equal(std::optional<int8_t>{-12});
 		const Chord& two = chord_library()[4];
 		expect(std::string{chord_voicing(two, 1).name}).to_equal(std::string{"Mu"});
 		expect(std::string{chord_voicing(two, 3).name}).to_equal(std::string{"Mu"});
 		const Chord& six = chord_library()[3];
-		expect(static_cast<int>(chord_voicing(six, 2).offsets[3])).to_equal(9);
+		expect(chord_voicing(six, 2).offsets[3]).to_equal(std::optional<int8_t>{9});
 	});
 });
 // clang-format on

@@ -413,7 +413,7 @@ Result KeyboardScene::turn(const UiEvent& event, const UiContext& ctx) {
 		if (scale_held_ && ctx_.clip.in_scale_mode && ctx_.clip.kind != project::TrackKind::KIT) {
 			scale_toggle_ = false;
 			// A fast turn can go more than an octave down: wrapped into 0-11.
-			const auto root = static_cast<int8_t>(((ctx_.clip.root_note + event.delta) % kOctave + kOctave) % kOctave);
+			const auto root = static_cast<int8_t>(music::pitch_class(ctx_.clip.root_note + event.delta));
 			if (ports_->clip_edits != nullptr) {
 				(void)ports_->clip_edits->change_root_note(ctx_.clip.clip, root);
 			}

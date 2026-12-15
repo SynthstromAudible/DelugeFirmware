@@ -18,8 +18,8 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
-#include "music/spelling.h"
-#include "music/utils.h"
+#include "music/pitch.h"
+#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
@@ -64,7 +64,7 @@ enum class Decided : uint8_t { NOTHING, HEAD, WITHIN, TAIL };
 }
 
 bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
-                       const std::optional<music::SpelledKey>& key) {
+                       const std::optional<music::western::SpelledKey>& key) {
 	const bool kit = clip.output->type == OutputType::KIT;
 	bind::RowFact fact{};
 	fact.note = static_cast<int16_t>(note);
@@ -86,7 +86,7 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 	fact.tails = bridge::row_draws_tails(*currentSong, clip, row);
 	fact.loop_length = static_cast<uint32_t>(row != nullptr ? bridge::loop_length_of(clip, *row) : clip.loopLength());
 	if (key) {
-		fact.hidden = music::hidden_pitches(*key, note);
+		fact.hidden = music::western::hidden_pitches(*key, note);
 		if (fact.hidden) {
 			for (int32_t pitch = fact.hidden->first; pitch <= fact.hidden->last; ++pitch) {
 				::NoteRow* hidden = clip.getNoteRowForYNote(pitch);
@@ -195,7 +195,7 @@ public:
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
 		const int32_t row_count = kit ? clip->getNumNoteRows() : 0;
-		std::optional<music::SpelledKey> key;
+		std::optional<music::western::SpelledKey> key;
 		if (!kit && clip->isScaleModeClip()) {
 			key.emplace(currentSong->project.scale.key);
 		}
@@ -229,7 +229,7 @@ public:
 		const auto on_screen = [](int32_t y) { return y >= 0 && y < kDisplayHeight; };
 		const bool entered = clip->inScaleMode;
 		for (::NoteRow& row : clip->noteRows) {
-			const int32_t visual = currentSong->project.scale.key.getYVisualFromYNote(row.y(), /*inKeyMode=*/true);
+			const int32_t visual = currentSong->project.scale.key.scale_position(row.y());
 			// Entering: from its pitch's pad row to its scale row; leaving: back
 			const int32_t from = entered ? row.y() - scroll_before : visual - scroll_before;
 			const int32_t to = entered ? visual - clip->yScroll : row.y() - clip->yScroll;
@@ -311,15 +311,15 @@ public:
 		if (clip == nullptr) {
 			return std::nullopt;
 		}
-		const music::MusicalKey& key = currentSong->project.scale.key;
+		const music::Key& key = currentSong->project.scale.key;
 		const bool kit = clip->output->type == OutputType::KIT;
 		const bool playing = playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)
 		                     && playbackHandler.ticksLeftInCountIn == 0u;
 		return bind::ClipScreenFacts{
 		    .y_scroll = clip->yScroll,
 		    .scale_mode = clip->isScaleModeClip(),
-		    .root = pitch_class_of(key.rootNote),
-		    .scale = key.getCurrentScale(),
+		    .root = pitch_class_of(key.root),
+		    .scale = key.scale_choice(),
 		    .loop_length = static_cast<uint32_t>(clip->loopLength()),
 		    .max_zoom = static_cast<uint32_t>(clip->getMaxZoom()),
 		    .kit = kit,
@@ -356,8 +356,8 @@ public:
 			}
 			if (!kit) {
 				const int32_t note = clip->getYNoteFromYDisplay(y_display, currentSong);
-				if (music::isSameNote(static_cast<int16_t>(note),
-				                      static_cast<int16_t>(currentSong->project.scale.key.rootNote))) {
+				if (music::same_pitch_class(static_cast<int16_t>(note),
+				                            static_cast<int16_t>(currentSong->project.scale.key.root))) {
 					into[1] =
 					    pad_colour(clip->getMainColourFromY(note, edge != nullptr ? edge->getColourOffset(clip) : 0));
 				}

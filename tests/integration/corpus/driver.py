@@ -58,7 +58,7 @@ def default_binary() -> Path:
 # The song corpus the runners read unless told otherwise: the card backup's songs as tools/deluge-upgrade wrote them,
 # in the main checkout's estate (a worktree finds its main checkout's). It is the only place the path is named: a
 # regenerated corpus is a new dated folder, set here.
-UPGRADED_CORPUS = Path(".superpowers/estate/corpus-upgraded-2026-11-30/SONGS")
+UPGRADED_CORPUS = Path(".superpowers/estate/corpus-upgraded-2026-12-15/SONGS")
 # Set to 1 to read the card backup's raw XML songs instead: DELUGE_BACKUP's SONGS, else ~/Deluge Backup/SONGS. Forms
 # only the upgrader reads are refused there, so a run over it is a load-refusal check, not the gates' corpus.
 RAW_XML_OPT_IN = "DELUGE_SONG_CORPUS_RAW"

@@ -17,7 +17,7 @@
 namespace deluge::gui::shell_host::scale_commands {
 
 int32_t default_root() {
-	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(currentSong->project.scale.key.rootNote);
+	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(currentSong->project.scale.key.root);
 	return InstrumentClipMinder::defaultRootNote;
 }
 

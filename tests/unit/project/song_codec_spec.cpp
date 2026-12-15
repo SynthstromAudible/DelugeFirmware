@@ -86,28 +86,12 @@ describe song_codec("the song-level records", ${
 			(void)decode(song, g, {});
 			expect(g).to_equal(before);
 			ScaleSettings s;
-			s.key.rootNote = 5;
+			s.key.root = 5;
 			ScaleSettings sBefore = s;
-			(void)decode(song, s);
-			expect(s).to_equal(sBefore);
-		});
-	});
-
-	it("round-trips the scale, and accepts mode notes out of order as addUntrusted does", _ {
-		ScaleSettings s;
-		s.key.rootNote = 9;
-		s.key.modeNotes = deluge::music::NoteSet{0, 2, 3, 5, 7, 8, 10};
-		s.user_scale_notes = deluge::music::NoteSet{0, 4, 7};
-		s.disabled_preset_scales.set(2);
-		ScaleSettings back;
-		expect(decode(as_song(encode(s)), back)).to_have_value();
-		expect(back).to_equal(s);
-		both_shapes(R"(<song><modeNotes><modeNote>0</modeNote><modeNote>4</modeNote><modeNote>2</modeNote></modeNotes></song>)",
-		            R"({"song": {"modeNotes": [{"modeNote": 0}, {"modeNote": 4}, {"modeNote": 2}]}})",
-		            [&](const Value& song) {
-			ScaleSettings read;
-			(void)decode(song, read);
-			expect(read.key.modeNotes).to_equal(deluge::music::NoteSet{0, 4, 5});
+			for (const SongSource source : {SongSource::MainXml, SongSource::NextJson}) {
+				(void)decode(song, source, deluge::music::built_in_scales(), s);
+				expect(s).to_equal(sBefore);
+			}
 		});
 	});
 

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "dsp/fixed/tables/cent_adjust.h"
-#include "music/note_names.h"
+#include "music/western/note_names.h"
 #include "plugin/types/rate_tables.h"
 
 #include <array>
@@ -54,21 +54,21 @@ inline constexpr const auto& releaseRateTable = deluge::plugin::kSidechainReleas
 inline constexpr std::array<char, 12> noteCodeToNoteLetter = [] {
 	std::array<char, 12> letters{};
 	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		letters[pitchClass] = deluge::music::note_letter(pitchClass, true);
+		letters[pitchClass] = deluge::music::western::note_letter(pitchClass, true);
 	}
 	return letters;
 }();
 inline constexpr std::array<char, 12> noteCodeToNoteLetterFlats = [] {
 	std::array<char, 12> letters{};
 	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		letters[pitchClass] = deluge::music::note_letter(pitchClass, false);
+		letters[pitchClass] = deluge::music::western::note_letter(pitchClass, false);
 	}
 	return letters;
 }();
 inline constexpr std::array<bool, 12> noteCodeIsSharp = [] {
 	std::array<bool, 12> black{};
 	for (int32_t pitchClass = 0; pitchClass < 12; pitchClass++) {
-		black[pitchClass] = deluge::music::is_accidental(pitchClass);
+		black[pitchClass] = deluge::music::western::is_accidental(pitchClass);
 	}
 	return black;
 }();

@@ -5,8 +5,8 @@
 ///        rows drawn as a single row.
 
 #include "base/fixed_vector.h"
-#include "music/accidental_display.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
+#include "music/western/accidental_display.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -44,7 +44,7 @@ struct RowFact {
 	bool tails = true;        ///< the row's notes draw their tails (the sound sustains)
 	uint32_t loop_length = 0; ///< ticks: the row's own loop where it loops on its own, else the clip's
 	/// The out-of-scale pitches drawn washed out on this in-scale row (a melodic clip in scale mode); none for none.
-	std::optional<music::PitchRange> hidden;
+	std::optional<music::western::PitchRange> hidden;
 	/// The rows of those pitches the clip has, lowest pitch first: what the washed-out notes are read from.
 	base::FixedVector<project::NoteRowAddress, kMaxHiddenRows> hidden_rows;
 	/// Each of `hidden_rows`' pitches, in the same order.
@@ -86,21 +86,21 @@ struct SquareFact {
 
 /// @brief What the clip screen shows of the clip as a whole.
 struct ClipScreenFacts {
-	int32_t y_scroll = 0;                 ///< the clip's row scroll
-	bool scale_mode = false;              ///< the clip is in scale mode
-	uint8_t root = 0;                     ///< the song's root note, in one octave
-	music::Scale scale = music::NO_SCALE; ///< the song's scale, if it is a preset one
-	uint32_t loop_length = 0;             ///< ticks: the clip's loop
-	uint32_t max_zoom = 0;                ///< ticks a square at the zoom that shows the whole clip
-	bool kit = false;                     ///< the clip plays a kit
-	int32_t kit_rows = 0;                 ///< a kit clip's rows
-	bool affect_entire = false;           ///< a kit clip's affect-entire
-	bool recording = false;               ///< the clip records a take linearly now
-	bool unarmed = false;                 ///< the clip is armed to launch or stop at no boundary
-	bool playing = false;                 ///< a clock runs, the clip is active and no count-in: rows show a playhead
-	int32_t live_pos = 0;                 ///< ticks: the clip's play position, where `playing`
-	bool fill_mode = false;               ///< the song's FILL is held: fill notes play, not-fill notes do not
-	uint32_t max_length = 0;              ///< ticks: the longest of the clip's loop and its rows' own loops
+	int32_t y_scroll = 0;                    ///< the clip's row scroll
+	bool scale_mode = false;                 ///< the clip is in scale mode
+	uint8_t root = 0;                        ///< the song's root note, in one octave
+	std::optional<music::ScaleChoice> scale; ///< the song's scale, a preset or its user scale
+	uint32_t loop_length = 0;                ///< ticks: the clip's loop
+	uint32_t max_zoom = 0;                   ///< ticks a square at the zoom that shows the whole clip
+	bool kit = false;                        ///< the clip plays a kit
+	int32_t kit_rows = 0;                    ///< a kit clip's rows
+	bool affect_entire = false;              ///< a kit clip's affect-entire
+	bool recording = false;                  ///< the clip records a take linearly now
+	bool unarmed = false;                    ///< the clip is armed to launch or stop at no boundary
+	bool playing = false;                    ///< a clock runs, the clip is active and no count-in: rows show a playhead
+	int32_t live_pos = 0;                    ///< ticks: the clip's play position, where `playing`
+	bool fill_mode = false;                  ///< the song's FILL is held: fill notes play, not-fill notes do not
+	uint32_t max_length = 0;                 ///< ticks: the longest of the clip's loop and its rows' own loops
 	/// A MIDI clip on the transpose channel under chromatic control, which scale mode leaves.
 	bool transpose_control = false;
 	bool operator==(const ClipScreenFacts&) const = default;

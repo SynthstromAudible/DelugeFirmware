@@ -36,7 +36,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
-#include "music/accidental_display.h"
+#include "music/western/accidental_display.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
@@ -595,7 +595,7 @@ private:
 		if (offset == 0) {
 			return;
 		}
-		base::FixedVector<music::HeldNote, note_edit::kSlots> held;
+		base::FixedVector<music::western::HeldNote, note_edit::kSlots> held;
 		base::FixedVector<uint8_t, note_edit::kSlots> slots;
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			const std::optional<note_edit::Press> press = note_edit::at(slot);
@@ -630,7 +630,8 @@ private:
 			const int32_t left_end = note.pos + note.length - (wrapping ? loop_length : 0);
 			return left_end > pos;
 		};
-		if (!music::can_move_semitone(std::span{held.begin(), held.end()}, static_cast<int8_t>(offset), occupied)) {
+		if (!music::western::can_move_semitone(std::span{held.begin(), held.end()}, static_cast<int8_t>(offset),
+		                                       occupied)) {
 			return;
 		}
 

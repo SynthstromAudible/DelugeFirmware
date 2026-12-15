@@ -33,9 +33,9 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "music/accidental_display.h"
-#include "music/spelling.h"
-#include "music/utils.h"
+#include "music/pitch.h"
+#include "music/western/accidental_display.h"
+#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -181,9 +181,9 @@ private:
 		const auto& persistent = currentSong->persistentView;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		const deluge::music::MusicalKey& key = currentSong->project.scale.key;
-		const std::optional<deluge::music::SpelledKey> spelled =
-		    clip->isScaleModeClip() && !kit ? std::optional<deluge::music::SpelledKey>{key} : std::nullopt;
+		const deluge::music::Key& key = currentSong->project.scale.key;
+		const std::optional<deluge::music::western::SpelledKey> spelled =
+		    clip->isScaleModeClip() && !kit ? std::optional<deluge::music::western::SpelledKey>{key} : std::nullopt;
 
 		const bool clock = playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)
 		                   && playbackHandler.ticksLeftInCountIn == 0;
@@ -218,7 +218,7 @@ private:
 			           .fill_mode_active = currentSong->isFillModeActive(),
 			           .note_editor = deluge::gui::ui::noteEditorOpen()};
 			if (spelled) {
-				if (const auto pitches = deluge::music::hidden_pitches(*spelled, pitch)) {
+				if (const auto pitches = deluge::music::western::hidden_pitches(*spelled, pitch)) {
 					for (int32_t p = pitches->first; p <= pitches->last; p++) {
 						NoteRow* hidden_row = clip->getNoteRowForYNote(p);
 						if (hidden_row != nullptr && !hidden_row->notes.empty()) {

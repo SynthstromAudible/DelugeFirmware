@@ -1,10 +1,11 @@
-#include "music/degree_letters.h"
+#include "music/western/degree_letters.h"
+#include "music/pitch.h"
 
 #include <array>
 #include <cstdlib>
 #include <limits>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 namespace {
 
@@ -67,7 +68,7 @@ private:
 
 } // namespace
 
-std::optional<DegreeLetters> degree_letters(NoteSet scale) {
+std::optional<DegreeLetters> degree_letters(PitchClassSet scale) {
 	scale.add(0);
 	const int32_t count = scale.count();
 	if (count > 7) {
@@ -75,7 +76,7 @@ std::optional<DegreeLetters> degree_letters(NoteSet scale) {
 	}
 	std::array<uint8_t, 7> notes{};
 	for (int32_t i = 0; i < count; i++) {
-		notes[i] = static_cast<uint8_t>(scale[static_cast<uint8_t>(i)]);
+		notes[i] = scale.at(static_cast<uint8_t>(i));
 	}
 	DegreeLetters letters{};
 	if (count == 1 || count == 7) {
@@ -112,7 +113,7 @@ uint8_t spell_letter(uint8_t interval, Spelling spelling) {
 
 LetterNotes letter_notes(const DegreeLetters& letters) {
 	LetterNotes notes{};
-	for (uint8_t interval = 0; interval < 12; interval++) {
+	for (uint8_t interval = 0; interval < kStepsPerOctave; interval++) {
 		const std::optional<uint8_t> letter = letters[interval];
 		if (!letter) {
 			continue;
@@ -136,25 +137,22 @@ LetterNotes letter_notes(const DegreeLetters& letters) {
 	return notes;
 }
 
-std::optional<ScaleChange> letter_change(const MusicalKey& key, NoteSet target) {
+std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target) {
 	target.add(0);
-	const std::optional<DegreeLetters> source_letters = degree_letters(key.modeNotes);
+	const std::optional<DegreeLetters> source_letters = degree_letters(key.mode);
 	const std::optional<DegreeLetters> target_letters = degree_letters(target);
 	if (!source_letters || !target_letters) {
 		return std::nullopt;
 	}
 	const LetterNotes target_notes = letter_notes(*target_letters);
-	ScaleChange change;
-	change.source = key.modeNotes;
-	change.target = target;
-	change.letter_mapping = LetterMapping{
-	    .source_spelling = spelling_of(key),
-	    .source_letter = *source_letters,
-	    .source_primary = letter_notes(*source_letters).primary,
-	    .target_primary = target_notes.primary,
-	    .target_second = target_notes.secondary,
-	};
-	return change;
+	return ScaleChange{key.mode, target,
+	                   LetterMapping{
+	                       .source_spelling = spelling_of(key),
+	                       .source_letter = *source_letters,
+	                       .source_primary = letter_notes(*source_letters).primary,
+	                       .target_primary = target_notes.primary,
+	                       .target_second = target_notes.secondary,
+	                   }};
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

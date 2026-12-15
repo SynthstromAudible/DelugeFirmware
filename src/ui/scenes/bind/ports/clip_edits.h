@@ -6,7 +6,7 @@
 ///        dragged or re-ordered, a drum flipped). Named as the model's gestures; the host applies each as legacy's
 ///        clip screens do, the kit rows through their Edits.
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
@@ -93,7 +93,7 @@ public:
 	/// @brief Cycle the song's scale to the next: one undo step.
 	virtual bool cycle_scale() = 0;
 	/// @brief Set the song's scale to @p scale, with the scale's name in a popup (legacy's `setScale`): one undo step.
-	virtual bool set_scale(music::Scale scale) = 0;
+	virtual bool set_scale(music::ScaleChoice scale) = 0;
 	/// @brief The instrument button for @p kind on @p clip, as the keyboard's: with SHIFT held a new instrument (an FM
 	///        synth with MOD7 held), otherwise the clip's instrument changed to @p kind. A synth or kit completes
 	///        later, when the preset acquirer lands it; the keyboard's layout is refreshed then.

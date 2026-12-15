@@ -5,6 +5,7 @@
 #include "support/printers/groove_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
@@ -13,6 +14,7 @@
 #include <cstdlib>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace deluge::project;
@@ -49,12 +51,17 @@ describe song_settings_schema("the song's settings", ${
 
 	it("round-trip a scale's key, notes and disabled scales", _ {
 		ScaleSettings scale;
-		scale.key.rootNote = 5;
-		scale.key.modeNotes = deluge::music::NoteSet(uint16_t{0b101010110101});
-		scale.user_scale_notes = deluge::music::NoteSet(uint16_t{0b000010010001});
-		scale.disabled_preset_scales.set(3);
+		scale.key.root = 5;
+		scale.key.mode = deluge::music::PitchClassSet::from_bits(0b101010110101);
+		scale.user_scale_notes = deluge::music::PitchClassSet::from_bits(0b000010010001);
+		scale.disabled_scales.add(deluge::test::preset_at(3));
 		const auto written = sch::encode(kScaleSchema, scale);
-		expect(written.find("modeNotes")->str()).to_equal(std::to_string(0b101010110101));
+		const auto json = [](std::string_view text) {
+			return deluge::serialization::write_json(*deluge::serialization::parseJson(text));
+		};
+		expect(deluge::serialization::write_json(*written.find("key")))
+		    .to_equal(json(R"({"tuning": "12-edo", "root": 5, "mode": [0, 2, 4, 5, 7, 9, 11]})"));
+		expect(deluge::serialization::write_json(*written.find("disabled"))).to_equal(json(R"(["phrygian"])"));
 		expect(through_json(kScaleSchema, scale)).to_equal(scale);
 	});
 

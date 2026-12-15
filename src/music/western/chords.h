@@ -3,39 +3,34 @@
 /// @brief The chords the keyboard plays: the chord library's 33 in order, the chord keyboard's ten per quality, each
 ///        with up to four voicings, and the quality a set of scale degrees makes.
 
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 /// @brief What a chord built on a scale degree is: what the chord keyboard picks its row of chords by.
 enum class ChordQuality : uint8_t { Major, Minor, Diminished, Augmented, Dominant, Other };
 
-/// @brief A voicing's place that plays no note.
-inline constexpr int8_t kNoChordNote = INT8_MAX;
 inline constexpr size_t kChordVoicingNotes = 7;
 inline constexpr size_t kChordVoicings = 4;
 inline constexpr size_t kChordLibrarySize = 33;
 inline constexpr size_t kChordsPerQuality = 10;
 
-/// @brief One way to play a chord: each note's semitones above the root (`kNoChordNote` for none), and the name it adds
-///        to the chord's, if any.
+/// @brief One way to play a chord: each place's note as semitones above the root (nothing for a place that plays no
+///        note), and the name it adds to the chord's, if any.
 struct ChordVoicing {
-	std::array<int8_t, kChordVoicingNotes> offsets{};
+	std::array<std::optional<int8_t>, kChordVoicingNotes> offsets{};
 	std::string_view name;
-	/// @brief A voicing slot the chord does not fill: every offset zero.
+	/// @brief A voicing slot the chord does not fill: no place plays a note.
 	[[nodiscard]] constexpr bool empty() const {
-		for (const int8_t o : offsets) {
-			if (o != 0) {
-				return false;
-			}
-		}
-		return true;
+		return std::ranges::none_of(offsets, [](const std::optional<int8_t>& o) { return o.has_value(); });
 	}
 };
 
@@ -44,11 +39,11 @@ struct Chord {
 	std::string_view name; ///< "M7", "-9" + the display's flat + "5"
 	uint16_t interval_bits = 0;
 	std::array<ChordVoicing, kChordVoicings> voicings{};
-	[[nodiscard]] NoteSet intervals() const { return NoteSet(interval_bits); }
+	[[nodiscard]] PitchClassSet intervals() const { return PitchClassSet::from_bits(interval_bits); }
 };
 
 /// @brief The quality of a chord with @p notes' degrees: dominant before major, and other for fewer than three notes.
-[[nodiscard]] ChordQuality chord_quality(NoteSet notes);
+[[nodiscard]] ChordQuality chord_quality(PitchClassSet notes);
 
 /// @brief The chord library's chords, in the order its rows list them (the empty chord first).
 [[nodiscard]] std::span<const Chord, kChordLibrarySize> chord_library();
@@ -61,4 +56,4 @@ struct Chord {
 ///        falls back to the one before it; a chord with none at all, the empty chord's.
 [[nodiscard]] const ChordVoicing& chord_voicing(const Chord& chord, int8_t offset);
 
-} // namespace deluge::music
+} // namespace deluge::music::western

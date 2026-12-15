@@ -5,8 +5,8 @@
 ///        every call.
 
 #include "gui/l10n/strings.h"
-#include "music/note_set.h"
-#include "music/preset_scales.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
 #include "project/keyboard_state.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -25,7 +25,6 @@ namespace deluge::ui::scenes::keyboard {
 inline constexpr int32_t kWidth = 16;
 inline constexpr int32_t kHeight = 8;
 inline constexpr int32_t kSidebarWidth = 2;
-inline constexpr int32_t kOctave = 12;
 
 /// @brief A layout's pads, row by row (y 0 at the bottom), the sidebar's two columns last.
 using PadImage = std::array<std::array<RGB, kWidth + kSidebarWidth>, kHeight>;
@@ -78,7 +77,7 @@ public:
 	[[nodiscard]] virtual bool supports_instrument() const { return false; }
 	[[nodiscard]] virtual bool supports_kit() const { return false; }
 	[[nodiscard]] virtual RequiredScaleMode required_scale_mode() const { return RequiredScaleMode::Undefined; }
-	[[nodiscard]] virtual bool supports_scale(music::Scale scale) const {
+	[[nodiscard]] virtual bool supports_scale(music::ScaleChoice scale) const {
 		(void)scale;
 		return true;
 	}
@@ -117,7 +116,7 @@ protected:
 	[[nodiscard]] int16_t root_note() const { return ctx_->clip.root_note; }
 	[[nodiscard]] bool scale_mode() const { return ctx_->clip.in_scale_mode; }
 	[[nodiscard]] uint8_t scale_note_count() const { return static_cast<uint8_t>(ctx_->clip.scale_notes.count()); }
-	[[nodiscard]] music::NoteSet scale_notes() const { return ctx_->clip.scale_notes; }
+	[[nodiscard]] music::PitchClassSet scale_notes() const { return ctx_->clip.scale_notes; }
 	[[nodiscard]] uint8_t default_velocity() const { return ctx_->clip.default_velocity; }
 	[[nodiscard]] static int32_t lowest_clip_note() { return 0; }
 	/// @brief A kit's last row, otherwise the keyboard's top note.

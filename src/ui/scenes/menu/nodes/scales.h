@@ -9,12 +9,12 @@
 // clang-format off
 /// | node | legacy global | `ActiveScaleMenu::Kind` | the bitset it edits |
 /// |---|---|---|---|
-/// | `default_active_scale` | `defaultActiveScaleMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) | `DEFAULT` | the device's `defaults/scales/disabled/<i>` rows (`FlashStorage::defaultDisabledPresetScales`) |
+/// | `default_active_scale` | `defaultActiveScaleMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) | `DEFAULT` | the device's `defaults/scales/disabled/<i>` rows (`FlashStorage::defaultDisabledScales`) |
 /// | `active_scales` | `activeScaleMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) | `SONG` | `currentSong->disabledPresetScales` (`Song::disabledPresetScales`) |
 // clang-format on
 ///
-/// One row per `PresetScale` from 0 to `LAST_PRESET_SCALE` (`music/preset_scales.h`),
-/// labelled from `scalelikeNames`, each carrying a checked or unchecked box. The select
+/// One row per built-in preset (`music::built_in_scales()`), in menu order,
+/// labelled with its name, each carrying a checked or unchecked box. The select
 /// press toggles the row's bit and stays put; there is nothing to navigate into.
 ///
 /// ## Why this needs no new widget
@@ -59,7 +59,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/list.h"
 
@@ -78,7 +78,7 @@ enum class ScaleSet : uint8_t {
 	/// `origin/main:src/deluge/gui/menu_item/active_scales.cpp`, `ActiveScaleMenu::setDisabled`).
 	Song,
 	/// The device's `defaults/scales/disabled/<i>` rows, through the context's device port; the host keeps them in
-	/// `FlashStorage::defaultDisabledPresetScales`.
+	/// `FlashStorage::defaultDisabledScales`.
 	Default,
 };
 
@@ -86,7 +86,7 @@ enum class ScaleSet : uint8_t {
 ///        kept by `ActiveScalesItem::draw` for as long as the view call.
 struct ScaleRows {
 	deluge::ui::shell::TextScratch title{};
-	std::array<deluge::ui::widgets::oled::ListRow, deluge::music::NUM_PRESET_SCALES> rows{};
+	std::array<deluge::ui::widgets::oled::ListRow, deluge::music::kBuiltInScaleDefs.size()> rows{};
 };
 
 /// @brief One preset-scale checklist.

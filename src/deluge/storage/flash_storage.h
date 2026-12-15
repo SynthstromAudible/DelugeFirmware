@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/usb.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "ui/widgets/core/encoder_acceleration.h"
 #include <bitset>
 #include <cstdint>
@@ -75,7 +75,7 @@ extern int32_t holdTime;
 
 extern uint8_t defaultSwingInterval;
 
-extern std::bitset<deluge::music::NUM_PRESET_SCALES> defaultDisabledPresetScales;
+extern deluge::music::ScaleSet defaultDisabledScales;
 
 extern bool accessibilityShortcuts;
 extern MenuHighlighting accessibilityMenuHighlighting;

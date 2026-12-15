@@ -160,7 +160,35 @@ private:
 		if (form == "usbId") {
 			return Value::makeScalar(std::format("0x{:04x}", pick(0, 0xFFFF)));
 		}
+		if (form == "pitchClasses") {
+			return pitch_classes();
+		}
+		if (form == "key") {
+			Value key = Value::makeMap();
+			key.set("tuning", Value::makeScalar("12-edo"));
+			key.set("root", Value::makeNumber(pick(-128, 127)));
+			key.set("mode", pitch_classes());
+			return key;
+		}
+		if (form == "scaleIds") {
+			Value ids = Value::makeArray(); // not ids any scale has: a decode ignores them
+			for (int64_t n = pick(0, 3); n > 0; --n) {
+				ids.append(Value::makeScalar(text()));
+			}
+			return ids;
+		}
 		return Value::makeNumber(integer(shape.rule));
+	}
+
+	/// A list of pitch classes, ascending, as a key's mode or a user scale holds them.
+	Value pitch_classes() {
+		Value classes = Value::makeArray();
+		for (int64_t pc = 0; pc < 12; ++pc) {
+			if (one_in(2)) {
+				classes.append(Value::makeNumber(pc));
+			}
+		}
+		return classes;
 	}
 
 	/// A value just outside @p shape's rule: a word no list has, or a number one past an end the rule narrows.

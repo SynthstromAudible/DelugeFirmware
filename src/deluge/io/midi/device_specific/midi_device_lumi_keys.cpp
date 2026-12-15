@@ -114,12 +114,9 @@ void setRootNote(Device& device, int16_t rootNote) {
 }
 
 // Efficient binary comparison of notes to Lumi builtin scales
-Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::NoteSet& modeNotes) {
+Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::PitchClassSet& modeNotes) {
 	// Turn notes in octave into 12 bit binary
-	uint16_t noteInt = 0;
-	for (uint8_t note = 0; note < modeNotes.count(); note++) {
-		noteInt |= 1 << modeNotes[note];
-	}
+	const uint16_t noteInt = modeNotes.bits();
 	// Compare with Lumis pre-built binary list of scales
 	for (uint8_t scale = 0; scale < MIDI_DEVICE_LUMI_KEYS_SCALE_COUNT; scale++) {
 		if (noteInt == scaleNotes[scale]) {
@@ -160,7 +157,7 @@ void on_connected(Device& device) {
 	uint8_t upperZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).upper_last_member();
 	uint8_t lowerZoneLastChannel = device.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
 
-	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
+	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.mode);
 
 	if (lowerZoneLastChannel != 0 || upperZoneLastChannel != 15) {
 		setMIDIMode(device, MIDIMode::MPE);
@@ -183,7 +180,7 @@ void on_connected(Device& device) {
 	}
 
 	// Since we're in the neighbourhood, set the root and scale
-	setRootNote(device, currentSong->project.scale.key.rootNote % kOctaveSize);
+	setRootNote(device, currentSong->project.scale.key.root % kOctaveSize);
 	setScale(device, currentScale);
 
 	// Run colour-setting hook.
@@ -196,11 +193,11 @@ void on_write_hosted_device_to_file(Device& device) {
 }
 
 void on_change_root_note(Device& device) {
-	setRootNote(device, currentSong->project.scale.key.rootNote % kOctaveSize);
+	setRootNote(device, currentSong->project.scale.key.root % kOctaveSize);
 }
 
 void on_change_scale(Device& device) {
-	Scale scale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
+	Scale scale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.mode);
 	setScale(device, scale);
 }
 
