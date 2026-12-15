@@ -32,7 +32,7 @@ using deluge::effects::FilterRoute;
 using deluge::effects::kFirstHPFMode;
 using deluge::effects::kNumHPFModes;
 
-constexpr int32_t kNumFilterRoutes = util::to_underlying(FilterRoute::PARALLEL) + 1;
+constexpr int32_t kNumFilterRoutes = util::to_underlying(FilterRoute::Parallel) + 1;
 
 FilterRoute stringToFilterRoute(char const* string);
 char const* filterRouteToString(FilterRoute route);

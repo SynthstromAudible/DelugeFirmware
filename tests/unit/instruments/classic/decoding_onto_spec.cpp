@@ -323,12 +323,12 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 
 	it("reads a changed effect entry and keeps the others", _ {
 		SoundState state = sampled();
-		sound_effects(state).delay.type = deluge::effects::DelayType::ANALOG;
+		sound_effects(state).delay.type = deluge::effects::DelayType::Analog;
 		SoundState written = state;
 		sound_effects(written).filter.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH;
 		const auto change = decode_change(encode(written, kContext), encode(state, kContext), state, kContext);
 		expect(sound_effects(change->state).filter.lpf_mode).to_equal(deluge::effects::FilterMode::SVF_NOTCH);
-		expect(sound_effects(change->state).delay.type).to_equal(deluge::effects::DelayType::ANALOG);
+		expect(sound_effects(change->state).delay.type).to_equal(deluge::effects::DelayType::Analog);
 		expect(change->changed).to_equal(std::vector<std::string_view>{"lpfMode"});
 	});
 

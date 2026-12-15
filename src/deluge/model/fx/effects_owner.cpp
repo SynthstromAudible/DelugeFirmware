@@ -30,7 +30,7 @@ namespace deluge::model {
 
 void projectEffects(EffectsOwner owner) {
 	const effects::DelayState& delay = owner.effects().delay;
-	const std::size_t delayReserve = (delay.type != effects::DelayType::OFF && currentSong != nullptr)
+	const std::size_t delayReserve = (delay.type != effects::DelayType::Off && currentSong != nullptr)
 	                                     ? delayReserveFrames(*currentSong, *owner.core, delay, owner.sound != nullptr)
 	                                     : 0;
 	owner.binding->project(*owner.core, delayReserve,
@@ -70,11 +70,11 @@ void unbindChain(EffectsOwner owner) {
 }
 
 void clearModFXMemory(EffectsOwner owner) {
-	const ModFXType type = owner.binding->renderEffects().mod_fx.type;
-	if (type == ModFXType::GRAIN) {
+	const ModFxType type = owner.binding->renderEffects().mod_fx.type;
+	if (type == ModFxType::Grain) {
 		owner.core->granular().clear();
 	}
-	else if (type != ModFXType::NONE) {
+	else if (type != ModFxType::None) {
 		owner.core->mod_fx().clearMemory();
 	}
 }

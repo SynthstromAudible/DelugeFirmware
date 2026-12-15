@@ -30,13 +30,13 @@ ReverbRig rig{};
 constexpr effects::ReverbModel model_of(ReverbKind kind) {
 	switch (kind) {
 	case ReverbKind::MUTABLE:
-		return effects::ReverbModel::MUTABLE;
+		return effects::ReverbModel::Mutable;
 	case ReverbKind::DIGITAL:
-		return effects::ReverbModel::DIGITAL;
+		return effects::ReverbModel::Digital;
 	case ReverbKind::FREEVERB:
 		break;
 	}
-	return effects::ReverbModel::FREEVERB;
+	return effects::ReverbModel::Freeverb;
 }
 
 } // namespace

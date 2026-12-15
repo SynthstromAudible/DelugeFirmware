@@ -161,8 +161,8 @@ private:
 	Memory memory_;
 	dsp::Mono<Freeverb> freeverb_;
 	dsp::Mono<Plate> plate_;
-	ReverbModel model_ = ReverbModel::FREEVERB;    ///< The render's.
-	ReverbModel prepared_ = ReverbModel::FREEVERB; ///< The changing tier's, until commit hands it to the render.
+	ReverbModel model_ = ReverbModel::Freeverb;    ///< The render's.
+	ReverbModel prepared_ = ReverbModel::Freeverb; ///< The changing tier's, until commit hands it to the render.
 	/// Set by begin_change and cleared by commit, both inside an excluded section, so the render reads it with no
 	/// writer running; while set, the render reads nothing else.
 	bool rebuilding_ = false;

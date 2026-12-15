@@ -48,7 +48,7 @@ ChainCore::ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allo
 
 void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in, dsp::Q<27>& post_fx_volume,
                           bool sound, ReverbSend send) {
-	if (in.mod_fx_type == ModFXType::GRAIN) {
+	if (in.mod_fx_type == ModFxType::Grain) {
 		granular_.render(block,
 		                 {
 		                     .rate = in.mod_fx_rate,
@@ -78,18 +78,18 @@ void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in
 }
 
 void ChainCore::soft_off_grain(const FxInputs& in) {
-	if (in.mod_fx_type != ModFXType::GRAIN && in.settings->mod_fx.type == ModFXType::GRAIN) {
+	if (in.mod_fx_type != ModFxType::Grain && in.settings->mod_fx.type == ModFxType::Grain) {
 		granular_.startSkippingRendering();
 	}
 }
 
-bool ChainCore::has_tail(ModFXType type) const {
-	return type != ModFXType::NONE || compressor_.dsp().threshold() > dsp::Q<31>{};
+bool ChainCore::has_tail(ModFxType type) const {
+	return type != ModFxType::None || compressor_.dsp().threshold() > dsp::Q<31>{};
 }
 
-int32_t ChainCore::tail_frames(ModFXType type) const {
+int32_t ChainCore::tail_frames(ModFxType type) const {
 	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
-	const int32_t mod_fx_frames = type == ModFXType::GRAIN ? granular_.samplesToShutdown() : mod_fx_tail_frames(type);
+	const int32_t mod_fx_frames = type == ModFxType::Grain ? granular_.samplesToShutdown() : mod_fx_tail_frames(type);
 	return std::max(mod_fx_frames, static_cast<int32_t>(compressor_.dsp().release_ms() * kFramesPerMs));
 }
 

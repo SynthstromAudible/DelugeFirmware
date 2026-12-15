@@ -105,9 +105,9 @@ describe notify_target("a param notify through a lane target", ${
 			expect(effects.has_value()).to_be_true();
 			if (effects) {
 				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::min());
-				expect(int(effects->effects().delay.type)).to_equal(int(fx::DelayType::OFF), "silent and off first");
+				expect(int(effects->effects().delay.type)).to_equal(int(fx::DelayType::Off), "silent and off first");
 				deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*stack, std::nullopt), std::numeric_limits<int32_t>::max());
-				expect(int(effects->effects().delay.type)).to_equal(int(fx::next_delay_type(fx::DelayType::OFF)));
+				expect(int(effects->effects().delay.type)).to_equal(int(fx::next_delay_type(fx::DelayType::Off)));
 			}
 			spec::make_current(nullptr);
 		});

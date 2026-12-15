@@ -101,15 +101,15 @@ public:
 	void setupBuffer() { pending_ = Pending::SETUP; }
 	void disableBuffer() { pending_ = Pending::DISABLE; }
 
-	void processModFX(std::span<RawFrame> buffer, const ModFXType& type, int32_t rate, int32_t depth, int32_t* volume,
+	void processModFX(std::span<RawFrame> buffer, const ModFxType& type, int32_t rate, int32_t depth, int32_t* volume,
 	                  int32_t offset, int32_t feedback, bool stereo, bool sound) {
-		ModFXType active = type;
+		ModFxType active = type;
 		if (pending_ != Pending::NONE) {
-			if (type == ModFXType::NONE) {
-				active = ModFXType::NONE; // the soft off: the held type is untouched
+			if (type == ModFxType::None) {
+				active = ModFxType::None; // the soft off: the held type is untouched
 			}
 			else {
-				change(pending_ == Pending::SETUP ? type : ModFXType::NONE);
+				change(pending_ == Pending::SETUP ? type : ModFxType::None);
 			}
 			pending_ = Pending::NONE;
 		}
@@ -126,7 +126,7 @@ public:
 		*volume = typed_volume.raw();
 	}
 
-	void change(ModFXType type) {
+	void change(ModFxType type) {
 		RingChange c = fx_.prepare(type);
 		fx_.commit(type, c);
 		fx_.finish(c);
@@ -156,7 +156,7 @@ private:
 }
 
 [[nodiscard]] ModFxInputs flanger_inputs() {
-	return {.active = ModFXType::FLANGER,
+	return {.active = ModFxType::Flanger,
 	        .rate = mw::kRate,
 	        .depth = mw::kDepth,
 	        .offset = mw::kOffset,
@@ -168,7 +168,7 @@ private:
 /// @brief Renders one block of @p type on the reference and on @p owner's component with the same frames, as an owner
 /// does when a sound comes in.
 /// @return Whether the two blocks and their post-FX volumes came out equal.
-[[nodiscard]] bool same_block(ReferenceModFx& reference, Owner& owner, ModFXType type, std::size_t seed) {
+[[nodiscard]] bool same_block(ReferenceModFx& reference, Owner& owner, ModFxType type, std::size_t seed) {
 	const std::vector<RawFrame> input = frames_of(128, seed);
 	std::vector<RawFrame> want = input;
 	std::vector<RawFrame> got = input;
@@ -215,7 +215,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		heap.reset();
 		heap.fail = true;
 		Owner owner;
-		owner.change(ModFXType::FLANGER);
+		owner.change(ModFxType::Flanger);
 		expect(owner.fx().holdsRing()).to_equal(false);
 		std::vector<RawFrame> frames = frames_of(128, 3);
 		const std::vector<RawFrame> input = frames;
@@ -226,7 +226,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		ReferenceModFx reference;
 		std::vector<RawFrame> ref_frames = input;
 		int32_t ref_volume = mw::kStartVolume;
-		reference.processModFX(ref_frames, ModFXType::FLANGER, mw::kRate, mw::kDepth, &ref_volume, mw::kOffset,
+		reference.processModFX(ref_frames, ModFxType::Flanger, mw::kRate, mw::kDepth, &ref_volume, mw::kOffset,
 		                       mw::kFeedback, true, true);
 		expect(volume.raw()).to_equal(ref_volume);
 		expect(volume.raw()).not_().to_equal(mw::kStartVolume);
@@ -236,37 +236,37 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		heap.reset();
 		{
 			ModFx fx(kAllocator);
-			RingChange c = fx.prepare(ModFXType::CHORUS);
+			RingChange c = fx.prepare(ModFxType::Chorus);
 			expect(c.acquired).not_().to_be_null();
 			expect(heap.allocations).to_equal(1);
-			fx.commit(ModFXType::CHORUS, c);
+			fx.commit(ModFxType::Chorus, c);
 			fx.finish(c);
 			expect(fx.holdsRing()).to_equal(true);
 			const StereoSample* ring = fx.state().ring;
 
-			c = fx.prepare(ModFXType::FLANGER);
+			c = fx.prepare(ModFxType::Flanger);
 			expect(c.acquired).to_be_null();
-			fx.commit(ModFXType::FLANGER, c);
+			fx.commit(ModFxType::Flanger, c);
 			fx.finish(c);
 			expect(heap.allocations).to_equal(1);
 			expect(heap.releases).to_equal(0);
 			expect(fx.state().ring).to_equal(ring);
 
-			c = fx.prepare(ModFXType::PHASER);
+			c = fx.prepare(ModFxType::Phaser);
 			expect(c.acquired).to_be_null();
-			fx.commit(ModFXType::PHASER, c);
+			fx.commit(ModFxType::Phaser, c);
 			expect(c.released).to_equal(ring);
 			expect(fx.holdsRing()).to_equal(false);
 			expect(heap.releases).to_equal(0);
 			fx.finish(c);
 			expect(heap.releases).to_equal(1);
 
-			c = fx.prepare(ModFXType::CHORUS);
+			c = fx.prepare(ModFxType::Chorus);
 			expect(c.acquired).not_().to_be_null();
 			std::vector<uint32_t> words(kRingBytes / sizeof(uint32_t));
 			std::memcpy(words.data(), c.acquired, kRingBytes);
 			expect(words).to_equal(std::vector<uint32_t>(words.size(), 0));
-			fx.commit(ModFXType::CHORUS, c);
+			fx.commit(ModFxType::Chorus, c);
 			fx.finish(c);
 			expect(heap.allocations).to_equal(2);
 		}
@@ -277,14 +277,14 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		heap.reset();
 		ModFx fx(kAllocator);
 		heap.fail = true;
-		RingChange c = fx.prepare(ModFXType::WARBLE);
+		RingChange c = fx.prepare(ModFxType::Warble);
 		expect(c.acquired).to_be_null();
-		fx.commit(ModFXType::WARBLE, c);
+		fx.commit(ModFxType::Warble, c);
 		fx.finish(c);
 		expect(fx.holdsRing()).to_equal(false);
 		heap.fail = false;
-		c = fx.prepare(ModFXType::WARBLE);
-		fx.commit(ModFXType::WARBLE, c);
+		c = fx.prepare(ModFxType::Warble);
+		fx.commit(ModFxType::Warble, c);
 		fx.finish(c);
 		expect(fx.holdsRing()).to_equal(true);
 	});
@@ -292,7 +292,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 	it("frees an acquired ring that a commit did not take", _ {
 		heap.reset();
 		ModFx fx(kAllocator);
-		RingChange c = fx.prepare(ModFXType::CHORUS);
+		RingChange c = fx.prepare(ModFxType::Chorus);
 		fx.finish(c);
 		expect(heap.releases).to_equal(1);
 		expect(fx.holdsRing()).to_equal(false);
@@ -303,17 +303,17 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		ReferenceModFx reference;
 		Owner owner;
 		reference.setupBuffer();
-		owner.change(ModFXType::CHORUS);
-		expect(same_block(reference, owner, ModFXType::PHASER, 1)).to_equal(true);
-		expect(same_block(reference, owner, ModFXType::PHASER, 2)).to_equal(true);
+		owner.change(ModFxType::Chorus);
+		expect(same_block(reference, owner, ModFxType::Phaser, 1)).to_equal(true);
+		expect(same_block(reference, owner, ModFxType::Phaser, 2)).to_equal(true);
 		// The soft off: the knob at minimum. The reference has freed its ring; the component keeps its own.
 		reference.disableBuffer();
 		std::vector<RawFrame> idle = frames_of(16, 0);
 		auto volume = deluge::dsp::Q<27>::from_raw(mw::kStartVolume);
-		owner.fx().render(typed_frames(std::span{idle}), {.active = ModFXType::NONE, .sound = false}, volume, deluge::synth_noise);
+		owner.fx().render(typed_frames(std::span{idle}), {.active = ModFxType::None, .sound = false}, volume, deluge::synth_noise);
 		reference.resetMemory();
 		owner.resetMemory();
-		expect(same_block(reference, owner, ModFXType::PHASER, 3)).to_equal(true);
+		expect(same_block(reference, owner, ModFxType::Phaser, 3)).to_equal(true);
 	});
 
 	it("clears the phaser's memories when a soft off's type changes to another ring type before the next render, as a "
@@ -322,36 +322,36 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		ReferenceModFx reference;
 		Owner owner;
 		// Phaser memories filled first, then a ring type; the old buffer is taken in the render.
-		expect(same_block(reference, owner, ModFXType::PHASER, 1)).to_equal(true);
-		owner.change(ModFXType::CHORUS);
+		expect(same_block(reference, owner, ModFxType::Phaser, 1)).to_equal(true);
+		owner.change(ModFxType::Chorus);
 		reference.setupBuffer();
-		expect(same_block(reference, owner, ModFXType::CHORUS, 2)).to_equal(true);
+		expect(same_block(reference, owner, ModFxType::Chorus, 2)).to_equal(true);
 		// The soft off frees the old buffer in the render; the type then changes, and the old buffer is not taken
 		// again until the next render.
 		reference.disableBuffer();
 		std::vector<RawFrame> idle = frames_of(16, 0);
 		auto volume = deluge::dsp::Q<27>::from_raw(mw::kStartVolume);
-		owner.fx().render(typed_frames(std::span{idle}), {.active = ModFXType::NONE, .sound = false}, volume, deluge::synth_noise);
-		owner.change(ModFXType::FLANGER);
+		owner.fx().render(typed_frames(std::span{idle}), {.active = ModFxType::None, .sound = false}, volume, deluge::synth_noise);
+		owner.change(ModFxType::Flanger);
 		reference.resetMemory();
 		owner.resetMemory();
-		expect(same_block(reference, owner, ModFXType::PHASER, 3)).to_equal(true);
+		expect(same_block(reference, owner, ModFxType::Phaser, 3)).to_equal(true);
 	});
 
 	it("does not zero a ring it has just been handed, which prepare zeroed already", _ {
 		heap.reset();
 		Owner owner;
-		owner.change(ModFXType::PHASER);
+		owner.change(ModFxType::Phaser);
 		std::vector<RawFrame> frames = frames_of(16, 4);
 		auto volume = deluge::dsp::Q<27>::from_raw(mw::kStartVolume);
 		ModFxInputs phaser = flanger_inputs();
-		phaser.active = ModFXType::PHASER;
+		phaser.active = ModFxType::Phaser;
 		owner.fx().render(typed_frames(std::span{frames}), phaser, volume, deluge::synth_noise);
-		owner.change(ModFXType::CHORUS);
+		owner.change(ModFxType::Chorus);
 		std::byte* ring = heap.in_use[0] ? heap.blocks[0].data() : heap.blocks[1].data();
 		std::memset(ring, 0x5A, 16); // a marker where a second zeroing would erase it
 		ModFxInputs chorus = flanger_inputs();
-		chorus.active = ModFXType::CHORUS;
+		chorus.active = ModFxType::Chorus;
 		// A block of no frames: it renders nothing into the ring, so only a zeroing could reach the marker
 		owner.fx().render(std::span<StereoSample>{}, chorus, volume, deluge::synth_noise);
 		expect(static_cast<int>(ring[0])).to_equal(0x5A);
@@ -361,13 +361,13 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		heap.reset();
 		{
 			ModFx fx(kAllocator);
-			RingChange first = fx.prepare(ModFXType::CHORUS);
-			RingChange second = fx.prepare(ModFXType::CHORUS);
+			RingChange first = fx.prepare(ModFxType::Chorus);
+			RingChange second = fx.prepare(ModFxType::Chorus);
 			expect(heap.allocations).to_equal(2);
 			const StereoSample* held = first.acquired;
-			fx.commit(ModFXType::CHORUS, first);
+			fx.commit(ModFxType::Chorus, first);
 			fx.finish(first);
-			fx.commit(ModFXType::CHORUS, second);
+			fx.commit(ModFxType::Chorus, second);
 			fx.finish(second);
 			expect(fx.state().ring).to_equal(held);
 			expect(heap.releases).to_equal(1);
@@ -377,12 +377,12 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 
 	it("maps each type to its kernel mode", _ {
 		using Mode = ModFx::Kernel::Mode;
-		expect(mod_fx_mode(ModFXType::CHORUS, true)).to_equal(Mode::CHORUS);
-		expect(mod_fx_mode(ModFXType::CHORUS_STEREO, false)).to_equal(Mode::CHORUS_MONO);
-		expect(mod_fx_mode(ModFXType::DIMENSION, false)).to_equal(Mode::DIMENSION);
-		expect(mod_fx_mode(ModFXType::FLANGER, false)).to_equal(Mode::FLANGER_MONO);
-		expect(mod_fx_mode(ModFXType::WARBLE, true)).to_equal(Mode::WARBLE);
-		expect(mod_fx_mode(ModFXType::PHASER, false)).to_equal(Mode::PHASER);
+		expect(mod_fx_mode(ModFxType::Chorus, true)).to_equal(Mode::CHORUS);
+		expect(mod_fx_mode(ModFxType::ChorusStereo, false)).to_equal(Mode::CHORUS_MONO);
+		expect(mod_fx_mode(ModFxType::Dimension, false)).to_equal(Mode::DIMENSION);
+		expect(mod_fx_mode(ModFxType::Flanger, false)).to_equal(Mode::FLANGER_MONO);
+		expect(mod_fx_mode(ModFxType::Warble, true)).to_equal(Mode::WARBLE);
+		expect(mod_fx_mode(ModFxType::Phaser, false)).to_equal(Mode::PHASER);
 	});
 });
 // clang-format on

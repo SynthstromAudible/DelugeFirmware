@@ -29,16 +29,16 @@ void initChannelSettings(EffectsBinding& binding, const ChainView& view, effects
 	binding.project(core, 0, view.modFXParam());
 	filter.reset();
 	next = binding.effects();
-	next.mod_fx.type = ModFXType::NONE;
+	next.mod_fx.type = ModFxType::None;
 	binding.store(next);
 	binding.project(core, 0, view.modFXParam());
 }
 
 void releaseDelayMemory(effects::Delay& delay) {
-	effects::DelayChange change = delay.prepare(effects::DelayType::OFF);
+	effects::DelayChange change = delay.prepare(effects::DelayType::Off);
 	{
 		AudioExcludedSection section; // the render takes from the arena
-		delay.commit(effects::DelayType::OFF, change);
+		delay.commit(effects::DelayType::Off, change);
 		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
 	}
 	delay.finish(change);

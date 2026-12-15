@@ -565,8 +565,8 @@ void checkChainKnobs(Checker& check) {
 	project::DocOutput& output = song->output_structure.getOrCreate(kKit);
 	output.effects.emplace();
 
-	constexpr std::array kFilters{FilterType::LPF, FilterType::HPF, FilterType::EQ};
-	constexpr std::array kModFX{ModFXParam::DEPTH, ModFXParam::OFFSET, ModFXParam::FEEDBACK}; // as recorded
+	constexpr std::array kFilters{FilterType::Lpf, FilterType::Hpf, FilterType::Eq};
+	constexpr std::array kModFX{ModFXParam::Depth, ModFXParam::Offset, ModFXParam::Feedback}; // as recorded
 	for (bool clip : {false, true}) {
 		bind::KnobFocus focus;
 		if (clip) {

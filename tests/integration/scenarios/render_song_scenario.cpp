@@ -448,14 +448,14 @@ void switchDelays(uint64_t block) {
 		}
 		const deluge::model::LaneOwner owner = deluge::model::owner_of(*output);
 		const bool analog =
-		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::ANALOG;
+		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog;
 		deluge::edits::changeEffect(
 		    owner, "delay/type",
 		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
-		        analog ? deluge::effects::DelayType::DIGITAL : deluge::effects::DelayType::ANALOG))));
+		        analog ? deluge::effects::DelayType::Digital : deluge::effects::DelayType::Analog))));
 		g_tracksSwitched++;
 		printf("RS-DELAY-SWITCH block=%llu analog=%d\n", static_cast<unsigned long long>(block),
-		       deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::ANALOG ? 1
+		       deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog ? 1
 		                                                                                                          : 0);
 	}
 }
@@ -1323,9 +1323,9 @@ void readModFxClears() {
 /// Clear the mod FX memory of the owners @p cleared names at render block @p block.
 void clearModFx(uint64_t block, const ModFxClear& cleared) {
 	forEachModFxOwner(cleared.owner, [&](deluge::model::LaneOwner owner, const std::string& name) {
-		const ModFXType type = deluge::model::effects_owner_of(owner)->effects().mod_fx.type;
-		if (type == ModFXType::NONE
-		    || (type == ModFXType::GRAIN
+		const ModFxType type = deluge::model::effects_owner_of(owner)->effects().mod_fx.type;
+		if (type == ModFxType::None
+		    || (type == ModFxType::Grain
 		        && deluge::model::effects_owner_of(owner)->core->granular().state() == nullptr)) {
 			return;
 		}
@@ -1333,7 +1333,7 @@ void clearModFx(uint64_t block, const ModFxClear& cleared) {
 		deluge::model::clearModFXMemory(*deluge::model::effects_owner_of(owner));
 		g_tracksModFxCleared++;
 		const std::string word(deluge::effects::to_string(type));
-		if (type == ModFXType::GRAIN) {
+		if (type == ModFxType::Grain) {
 			g_modFxClearedGrain++;
 			printf("RS-MODFX-CLEAR block=%llu type=%s grain=1 owner=%s\n", static_cast<unsigned long long>(block),
 			       word.c_str(), name.c_str());

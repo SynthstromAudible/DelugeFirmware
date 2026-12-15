@@ -77,8 +77,8 @@ public:
 	[[nodiscard]] const project::FxChain* bound() const { return bound_; }
 
 private:
-	ModFXParam param_{ModFXParam::FEEDBACK};
-	FilterType type_{FilterType::LPF};
+	ModFXParam param_{ModFXParam::Feedback};
+	FilterType type_{FilterType::Lpf};
 	project::FxChain* bound_{nullptr};
 };
 

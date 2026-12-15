@@ -53,16 +53,16 @@ effects::FilterParams chainFilterParams(const players::ParamReads& reads, ChainC
 	    });
 }
 
-ModFXType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads) {
-	ModFXType modFXTypeNow = binding.renderEffects().mod_fx.type;
+ModFxType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads) {
+	ModFxType modFXTypeNow = binding.renderEffects().mod_fx.type;
 
-	if ((binding.renderModFXParam() == ModFXParam::DEPTH
+	if ((binding.renderModFXParam() == ModFXParam::Depth
 	     && reads.unpatched(unpatchedIndex(host::chains::param::kModFXDepth)) == -2147483648)
-	    || (binding.renderModFXParam() == ModFXParam::FEEDBACK
+	    || (binding.renderModFXParam() == ModFXParam::Feedback
 	        && reads.unpatched(unpatchedIndex(host::chains::param::kModFXFeedback)) == -2147483648)
-	    || (binding.renderModFXParam() == ModFXParam::OFFSET
+	    || (binding.renderModFXParam() == ModFXParam::Offset
 	        && reads.unpatched(unpatchedIndex(host::chains::param::kModFXOffset)) == -2147483648)) {
-		modFXTypeNow = ModFXType::NONE;
+		modFXTypeNow = ModFxType::None;
 	}
 	return modFXTypeNow;
 }
@@ -92,7 +92,7 @@ dsp::Q<29> sidechainDepth(const players::ParamReads& reads) {
 	return add_wrap(as_floor<dsp::Q<29>>(knob), dsp::Q<29>::one());
 }
 
-effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType, const players::ParamReads& reads,
+effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFxType activeType, const players::ParamReads& reads,
                                const effects::Delay::State& delay, dsp::Q<31> grainSend,
                                ChainConversions& conversions) {
 	const effects::ModFx::Params modFx =

@@ -45,9 +45,9 @@ Granular::~Granular() {
 	}
 }
 
-GranularBlockChange Granular::prepare(ModFXType type) {
+GranularBlockChange Granular::prepare(ModFxType type) {
 	GranularBlockChange change;
-	if (type != ModFXType::GRAIN) {
+	if (type != ModFxType::Grain) {
 		return change;
 	}
 	if (mono_ == nullptr) {
@@ -67,10 +67,10 @@ GranularBlockChange Granular::prepare(ModFXType type) {
 	return change;
 }
 
-void Granular::commit(ModFXType type, GranularBlockChange& change) {
+void Granular::commit(ModFxType type, GranularBlockChange& change) {
 	if (change.acquired_state != nullptr && mono_ == nullptr) {
 		mono_ = static_cast<Mono*>(std::exchange(change.acquired_state, nullptr));
-		if (enter_ == EnterGrain::KEEP) {
+		if (enter_ == EnterGrain::Keep) {
 			mono_->on<&Granular::idle>();
 		}
 	}
@@ -81,12 +81,12 @@ void Granular::commit(ModFXType type, GranularBlockChange& change) {
 		else {
 			ring_ = static_cast<dsp::StereoSample*>(std::exchange(change.acquired_ring, nullptr));
 			mono_->on<&Kernel::set_ring>(ring_);
-			if (enter_ == EnterGrain::CLEAR) {
+			if (enter_ == EnterGrain::Clear) {
 				mono_->on<&Kernel::clear>();
 			}
 		}
 	}
-	else if (type != ModFXType::GRAIN && ring_ != nullptr) {
+	else if (type != ModFxType::Grain && ring_ != nullptr) {
 		mono_->on<&Kernel::restart>();
 		mono_->on<&Kernel::clear_ring>();
 		change.released_ring = std::exchange(ring_, nullptr);

@@ -39,7 +39,7 @@ void Reverb::prepare(ReverbModel model) {
 }
 
 void Reverb::reset_model(ReverbModel model) {
-	if (model == ReverbModel::FREEVERB) {
+	if (model == ReverbModel::Freeverb) {
 		zero_freeverb();
 		freeverb_.reset();
 		freeverb_.on<&Freeverb::set_memory>(memory_.freeverb);
@@ -50,7 +50,7 @@ void Reverb::reset_model(ReverbModel model) {
 		plate_.on<&Plate::set_memory>(memory_.plate);
 	}
 	configure(model);
-	if (model != ReverbModel::FREEVERB) {
+	if (model != ReverbModel::Freeverb) {
 		plate_.on<&Plate::start>();
 	}
 }
@@ -90,11 +90,11 @@ void Reverb::publish(const Settings& settings) {
 }
 
 void Reverb::configure(ReverbModel model) {
-	if (model == ReverbModel::FREEVERB) {
+	if (model == ReverbModel::Freeverb) {
 		freeverb_.configure({.room_size = settings_.room_size, .damping = settings_.damping, .width = settings_.width});
 	}
 	else {
-		plate_.configure({.mode = model == ReverbModel::DIGITAL ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
+		plate_.configure({.mode = model == ReverbModel::Digital ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
 		                  .room_size = settings_.room_size,
 		                  .damping = settings_.damping,
 		                  .width = settings_.width,
@@ -113,12 +113,12 @@ void Reverb::render(std::span<dsp::StereoSample> block, std::span<const dsp::Q<3
 		configure(model_);
 	}
 	switch (model_) {
-	case ReverbModel::FREEVERB:
+	case ReverbModel::Freeverb:
 		freeverb_.on<&Freeverb::set_send>(send.data(), pan_l, pan_r);
 		freeverb_.render_block(block, block);
 		break;
-	case ReverbModel::MUTABLE:
-	case ReverbModel::DIGITAL:
+	case ReverbModel::Mutable:
+	case ReverbModel::Digital:
 		plate_.on<&Plate::set_send>(send.data(), pan_l, pan_r);
 		plate_.render_block(block, block);
 		break;

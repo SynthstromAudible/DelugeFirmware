@@ -181,7 +181,7 @@ Sound::Sound()
 	synth_.voices().reserve(AudioEngine::VoicePool::get().capacity());
 
 	deluge::model::changeEffects(*effectsOwner(),
-	                             [](deluge::effects::EffectStates& e) { e.mod_fx.type = ModFXType::NONE; });
+	                             [](deluge::effects::EffectStates& e) { e.mod_fx.type = ModFxType::None; });
 
 	deluge::model::changeEffects(*effectsOwner(), [](deluge::effects::EffectStates& e) {
 		e.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
@@ -2528,7 +2528,7 @@ Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 	// through; the next effects edit on this sound retries.
 	deluge::effects::EffectStates effects = deluge::instruments::classic::sound_effects(state);
 	if (effects.mod_fx.type != this->effects().mod_fx.type) {
-		const ModFXType type = effects.mod_fx.type;
+		const ModFxType type = effects.mod_fx.type;
 		deluge::model::changeEffects(*effectsOwner(),
 		                             [type](deluge::effects::EffectStates& e) { e.mod_fx.type = type; });
 	}

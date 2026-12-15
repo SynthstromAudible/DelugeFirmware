@@ -465,11 +465,11 @@ std::string_view param_name(project::OwnerPlugin plugin, plugin::ParamId id, eff
 	// filter that is off has no morph param at all, so both keep the default name.
 	const bool chain = plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE;
 	if (id == (chain ? host::chains::param::kLpfMorph : instruments::classic::param::kLpfMorph)
-	    && is_family(lpf, effects::FilterFamily::LP_LADDER)) {
+	    && is_family(lpf, effects::FilterFamily::LpLadder)) {
 		return getView(String::STRING_FOR_LPF_DRIVE);
 	}
 	if (id == (chain ? host::chains::param::kHpfMorph : instruments::classic::param::kHpfMorph)
-	    && is_family(hpf, effects::FilterFamily::HP_LADDER)) {
+	    && is_family(hpf, effects::FilterFamily::HpLadder)) {
 		return getView(String::STRING_FOR_HPF_FM);
 	}
 	return param_name(plugin, id);
@@ -503,10 +503,10 @@ std::string_view param_name(plugin::ParamKind kind, plugin::ParamId id, effects:
                             effects::FilterMode hpf) {
 	// The ladder filters repurpose morph, so they name it after what it does. The SVF modes really do morph, and a
 	// filter that is off has no morph param at all, so both keep the default name.
-	if (is_lpf_morph(kind, id) && is_family(lpf, effects::FilterFamily::LP_LADDER)) {
+	if (is_lpf_morph(kind, id) && is_family(lpf, effects::FilterFamily::LpLadder)) {
 		return getView(String::STRING_FOR_LPF_DRIVE);
 	}
-	if (is_hpf_morph(kind, id) && is_family(hpf, effects::FilterFamily::HP_LADDER)) {
+	if (is_hpf_morph(kind, id) && is_family(hpf, effects::FilterFamily::HpLadder)) {
 		return getView(String::STRING_FOR_HPF_FM);
 	}
 	return param_name(kind, id);
@@ -528,10 +528,10 @@ std::string_view patched_param_short_name(plugin::ParamId id) {
 }
 
 std::string_view patched_param_short_name(plugin::ParamId id, effects::FilterMode lpf, effects::FilterMode hpf) {
-	if (id == instruments::classic::param::kLpfMorph && is_family(lpf, effects::FilterFamily::LP_LADDER)) {
+	if (id == instruments::classic::param::kLpfMorph && is_family(lpf, effects::FilterFamily::LpLadder)) {
 		return "LPF Drive";
 	}
-	if (id == instruments::classic::param::kHpfMorph && is_family(hpf, effects::FilterFamily::HP_LADDER)) {
+	if (id == instruments::classic::param::kHpfMorph && is_family(hpf, effects::FilterFamily::HpLadder)) {
 		return "HPF FM";
 	}
 	return patched_short(id).value_or(std::string_view{""});

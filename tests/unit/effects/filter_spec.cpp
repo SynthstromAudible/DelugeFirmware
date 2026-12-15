@@ -302,7 +302,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 	it("runs both in parallel, the high-pass switched on fading in", _ {
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
-		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::PARALLEL};
+		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::Parallel};
 		expect(rig.run(state, kLowOnlyParams)).to_equal(kLowOnly);
 		expect(rig.volume).to_equal(kLowOnlyVolume);
 		FilterParams both = kLowOnlyParams;
@@ -312,7 +312,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 		expect(static_cast<int32_t>(deluge::synth_noise.state())).to_equal(kNoiseAfter);
 	});
 	it("resets to a fresh filter", _ {
-		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::PARALLEL};
+		const FilterState state{.lpf_mode = FilterMode::TRANSISTOR_24DB, .route = FilterRoute::Parallel};
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
 		std::ignore = rig.run(state, kLowOnlyParams);

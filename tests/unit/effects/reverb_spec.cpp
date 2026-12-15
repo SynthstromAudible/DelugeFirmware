@@ -68,7 +68,7 @@ struct ComponentRunner {
 		               deluge::dsp::Q<31>::from_raw(l), deluge::dsp::Q<31>::from_raw(r));
 	}
 	void digest_state(rw::Digest& d) const {
-		if (reverb->model() == ReverbModel::FREEVERB) {
+		if (reverb->model() == ReverbModel::Freeverb) {
 			rw::digest_freeverb(d, deluge::dsp::test::freeverb_view(reverb->freeverb_state(),
 			                                                        deluge::dsp::raw_view(reverb->freeverb_memory())));
 		}
@@ -184,9 +184,9 @@ describe reverb("the reverb component", ${
 		runner.reverb->begin_change();
 		runner.reverb->clear();
 		expect(runner.reverb->changing()).to_be_true();
-		runner.reverb->prepare(ReverbModel::MUTABLE);
+		runner.reverb->prepare(ReverbModel::Mutable);
 		runner.reverb->commit();
-		expect(runner.reverb->model()).to_equal(ReverbModel::MUTABLE);
+		expect(runner.reverb->model()).to_equal(ReverbModel::Mutable);
 	});
 
 	it("applies published settings from the next block", _ {
@@ -219,7 +219,7 @@ describe reverb("the reverb component", ${
 
 	it("starts at known settings", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		expect(reverb->model()).to_equal(ReverbModel::FREEVERB);
+		expect(reverb->model()).to_equal(ReverbModel::Freeverb);
 		expect(Reverb::Settings{})
 		    .to_equal(Reverb::Settings{.room_size = 0.5f, .damping = 0.5f, .width = 1.f, .hpf = 0.f, .lpf = 0.f});
 
@@ -227,7 +227,7 @@ describe reverb("the reverb component", ${
 		// caches at construction. Both leave the low-pass at 0, so a plate's block is the dry block in each; no knob
 		// reaches a model from uninitialised memory.
 		reverb->begin_change();
-		reverb->prepare(ReverbModel::MUTABLE);
+		reverb->prepare(ReverbModel::Mutable);
 		reverb->commit();
 		Block mine(0);
 		reverb->render(deluge::dsp::test::typed_frames(std::span{mine.out}), deluge::dsp::typed_view(std::span{mine.send}), deluge::dsp::Q<31>::from_raw(rw::kCentred), deluge::dsp::Q<31>::from_raw(rw::kCentred));
@@ -288,18 +288,18 @@ describe reverb("the reverb component", ${
 		runner.set_knobs(rw::kTurned);
 		Reverb& reverb = *runner.reverb;
 		reverb.begin_change();
-		reverb.prepare(ReverbModel::MUTABLE);
+		reverb.prepare(ReverbModel::Mutable);
 		expect(reverb.changing()).to_be_true();
-		reverb.request(ReverbModel::DIGITAL);
+		reverb.request(ReverbModel::Digital);
 		const std::optional<ReverbModel> requested = reverb.take_request();
 		expect(requested.has_value()).to_be_true();
 		if (requested.has_value()) {
-			expect(*requested).to_equal(ReverbModel::DIGITAL);
+			expect(*requested).to_equal(ReverbModel::Digital);
 		}
 		reverb.prepare(*requested);
 		expect(reverb.take_request().has_value()).to_be_false(); // taken once
 		reverb.commit();
-		expect(reverb.model()).to_equal(ReverbModel::DIGITAL);
+		expect(reverb.model()).to_equal(ReverbModel::Digital);
 
 		ReferenceRunner fresh;
 		fresh.set_model(rw::Model::DIGITAL);
@@ -313,16 +313,16 @@ describe reverb("the reverb component", ${
 
 	it("forgets a request left over from an earlier change", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		reverb->request(ReverbModel::DIGITAL);
+		reverb->request(ReverbModel::Digital);
 		reverb->begin_change();
 		expect(reverb->take_request().has_value()).to_be_false();
-		reverb->prepare(ReverbModel::FREEVERB);
+		reverb->prepare(ReverbModel::Freeverb);
 		reverb->commit();
 	});
 
 	it("reports the model last prepared", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		for (const ReverbModel m : {ReverbModel::DIGITAL, ReverbModel::MUTABLE, ReverbModel::FREEVERB}) {
+		for (const ReverbModel m : {ReverbModel::Digital, ReverbModel::Mutable, ReverbModel::Freeverb}) {
 			reverb->begin_change();
 			reverb->prepare(m);
 			expect(reverb->model()).to_equal(m);

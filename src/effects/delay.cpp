@@ -151,10 +151,10 @@ void Delay::prepareToBeginWriting() {
 void Delay::setupWorkingState(State& workingState, const DelayState& settings, uint32_t timePerInternalTickInverse,
                               bool anySoundComingIn) {
 	workingState.ping_pong = settings.ping_pong;
-	workingState.analog = settings.type == DelayType::ANALOG;
+	workingState.analog = settings.type == DelayType::Analog;
 
 	// The patching engine gives a feedback of 112 for a knob at its minimum, so 256 is the least that sounds.
-	const bool off = settings.type == DelayType::OFF;
+	const bool off = settings.type == DelayType::Off;
 	if (off && workingState.delayFeedbackAmount >= 256 && anySoundComingIn) {
 		g_offSilencedBlocks.fetch_add(1, std::memory_order_relaxed);
 	}
@@ -314,7 +314,7 @@ void Delay::process(std::span<dsp::StereoSample> buffer, const State& delayWorki
 }
 
 DelayChange Delay::prepare(DelayType type) {
-	const int on_delta = static_cast<int>(type != DelayType::OFF) - static_cast<int>(counted_);
+	const int on_delta = static_cast<int>(type != DelayType::Off) - static_cast<int>(counted_);
 	return {.arena = arena_->prepare(on_delta)};
 }
 
@@ -324,7 +324,7 @@ std::size_t Delay::reserveFor(std::size_t reserveFrames) const {
 }
 
 void Delay::commit(DelayType type, DelayChange& change, std::size_t reserveFrames) {
-	if (type == DelayType::OFF) {
+	if (type == DelayType::Off) {
 		discardBuffers();
 		if (counted_) {
 			arena_->close_slot(slot_);
@@ -338,7 +338,7 @@ void Delay::commit(DelayType type, DelayChange& change, std::size_t reserveFrame
 		arena_->set_reserve(slot_, reserveFor(reserveFrames));
 	}
 	arena_->commit(change.arena);
-	counted_ = type != DelayType::OFF;
+	counted_ = type != DelayType::Off;
 }
 
 void Delay::setReserve(std::size_t reserveFrames) {

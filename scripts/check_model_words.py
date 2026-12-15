@@ -58,7 +58,7 @@ PLUGIN_WORDS = (
     "SidechainState",
     "FilterMode",
     "FilterRoute",
-    "ModFXType",
+    "ModFxType",
 )
 PATTERN = re.compile(r"\b(" + "|".join(PLUGIN_WORDS) + r")\b")
 SUFFIXES = {".h", ".hpp", ".cpp", ".c", ".cc", ".inc"}

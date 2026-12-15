@@ -42,9 +42,9 @@ describe filter_slots("the effects' filter modes and routes as the filter set's 
 		expect(high_pass_slot(FilterMode::TRANSISTOR_24DB_DRIVE).kind).to_equal(HighPassSlot::Kind::OFF);
 	});
 	it("keeps each route's order", _ {
-		expect(filter_route(FilterRoute::HIGH_TO_LOW)).to_equal(fixed::FilterRoute::HIGH_TO_LOW);
-		expect(filter_route(FilterRoute::LOW_TO_HIGH)).to_equal(fixed::FilterRoute::LOW_TO_HIGH);
-		expect(filter_route(FilterRoute::PARALLEL)).to_equal(fixed::FilterRoute::PARALLEL);
+		expect(filter_route(FilterRoute::HighToLow)).to_equal(fixed::FilterRoute::HIGH_TO_LOW);
+		expect(filter_route(FilterRoute::LowToHigh)).to_equal(fixed::FilterRoute::LOW_TO_HIGH);
+		expect(filter_route(FilterRoute::Parallel)).to_equal(fixed::FilterRoute::PARALLEL);
 	});
 });
 // clang-format on

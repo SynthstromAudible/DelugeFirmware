@@ -46,7 +46,7 @@ struct FxInputs {
 	const EffectStates* settings;
 	/// The mod FX type in effect this block: a host chain's is NONE while its selected knob is at its minimum (its
 	/// soft off); a sound's is its setting.
-	ModFXType mod_fx_type;
+	ModFxType mod_fx_type;
 	int32_t mod_fx_rate;     ///< The rate param's final value, UQ0.32 per frame.
 	int32_t mod_fx_depth;    ///< The depth param's final value, Q31.
 	int32_t mod_fx_offset;   ///< The offset knob, Q31 signed.
@@ -144,11 +144,11 @@ public:
 	static_assert(kFramesPerMs == base::kSampleRate / 1000);
 
 	/// @return Whether the chain rings on after its input stops: a mod FX @p type in effect, or a compressor threshold.
-	[[nodiscard]] bool has_tail(ModFXType type) const;
+	[[nodiscard]] bool has_tail(ModFxType type) const;
 
 	/// @return How many frames the chain rings on with mod FX @p type in effect: the granular's shutdown for GRAIN,
 	/// another type's own tail, at least the compressor's release.
-	[[nodiscard]] int32_t tail_frames(ModFXType type) const;
+	[[nodiscard]] int32_t tail_frames(ModFxType type) const;
 
 	/// @brief The chain's owner stops rendering it: the granular stops taking its input.
 	void start_skipping();

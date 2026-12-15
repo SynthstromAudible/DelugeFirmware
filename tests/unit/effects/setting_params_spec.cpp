@@ -46,13 +46,13 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the delay's type from digital through analog and off, by its word", _{
 		EffectStates fx{};
-		fx.delay.type = DelayType::DIGITAL;
+		fx.delay.type = DelayType::Digital;
 		for (const char* next : {"analog", "off", "digital"}) {
 			const auto s = step_setting(setting::kDelayType, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.delay.type).to_equal(DelayType::DIGITAL);
+		expect(fx.delay.type).to_equal(DelayType::Digital);
 	});
 	it("cycles the low-pass mode through the low-pass modes, by their words", _{
 		EffectStates fx{};
@@ -93,14 +93,14 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the mod FX type through every type and round, by its word", _{
 		EffectStates fx{};
-		fx.mod_fx.type = ModFXType::NONE;
+		fx.mod_fx.type = ModFxType::None;
 		for (const char* next : {"flanger", "chorus", "phaser", "StereoChorus", "TapeWarble", "dimension", "grainFX",
 		                         "none"}) {
-			const auto s = step_setting(setting::kModFXType, fx, {});
+			const auto s = step_setting(setting::kModFxType, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.mod_fx.type).to_equal(ModFXType::NONE);
+		expect(fx.mod_fx.type).to_equal(ModFxType::None);
 	});
 	it("steps nothing for a continuous setting", _{
 		expect(step_setting(setting::kCompThreshold, EffectStates{}, {}).has_value()).to_be_false();

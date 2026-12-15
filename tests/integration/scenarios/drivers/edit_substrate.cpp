@@ -1310,7 +1310,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		      (name + ": the same sync level leaves the chain as it was").c_str());
 
 		check(applied("modFXType", Value::makeScalar("chorus")) == Error::NONE, (name + ": modFXType applied").c_str());
-		check(deluge::model::effects_owner_of(o.owner)->effects().mod_fx.type == ModFXType::CHORUS,
+		check(deluge::model::effects_owner_of(o.owner)->effects().mod_fx.type == ModFxType::Chorus,
 		      (name + ": the owner renders chorus").c_str());
 		check(deluge::harness::chainIncoherence(ctx.song).empty(), (name + ": coherent after mod FX").c_str());
 	}
@@ -1501,8 +1501,8 @@ void testChainRecordOwnsState(deluge::edits::Context& ctx) {
 	      "chain ownership: the master plays its record's effects");
 
 	deluge::edits::SetChainView view{kitChain, "currentFilterType", deluge::serialization::Value::makeScalar("hpf")};
-	check(deluge::edits::apply(ctx, view) == Error::NONE && kit.effectsOwner()->view->filterType() == FilterType::HPF
-	          && ctx.model.resolveChain(kitChain)->filter_type == util::to_underlying(FilterType::HPF),
+	check(deluge::edits::apply(ctx, view) == Error::NONE && kit.effectsOwner()->view->filterType() == FilterType::Hpf
+	          && ctx.model.resolveChain(kitChain)->filter_type == util::to_underlying(FilterType::Hpf),
 	      "chain ownership: the knobs' view is the record's");
 
 	AudioOutput* clone = ctx.song.createNewAudioOutput();
@@ -1521,7 +1521,7 @@ void testChainRecordOwnsState(deluge::edits::Context& ctx) {
 	ctx.song.deleteOutputThatIsInMainList(&kit, false);
 	check(&kit.effectsOwner()->effects() != kitRecord
 	          && kit.effectsOwner()->effects().filter.lpf_mode == FilterMode::SVF_BAND
-	          && kit.effectsOwner()->view->filterType() == FilterType::HPF,
+	          && kit.effectsOwner()->view->filterType() == FilterType::Hpf,
 	      "chain ownership: a kit whose record goes keeps its effects and view");
 	deluge::effects::EffectStates after = kit.effectsOwner()->effects();
 	after.filter.lpf_mode = FilterMode::SVF_NOTCH;

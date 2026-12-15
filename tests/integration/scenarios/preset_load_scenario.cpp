@@ -674,7 +674,7 @@ bool writeLegacyDelay(const char* path) {
 /// @return True if the type is resolved and OFF.
 bool delayResolvedOff(deluge::model::LaneOwner owner) {
 	return !deluge::model::effects_owner_of(owner)->binding->delay_type_pending
-	       && deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::OFF;
+	       && deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Off;
 }
 
 /// A synth preset whose first oscillator plays @p samplePath (see deluge::harness::writeSampleSynthPreset()).

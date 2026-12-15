@@ -43,14 +43,14 @@ using deluge::project::FxSlot;
 namespace {
 
 deluge::effects::Home homeOf(ChainHome home) {
-	return home == ChainHome::MASTER ? deluge::effects::Home::MASTER : deluge::effects::Home::TRACK;
+	return home == ChainHome::MASTER ? deluge::effects::Home::Master : deluge::effects::Home::Track;
 }
 
 // The model holds the view as indexes of the effects' view words, which name the app's enums in order.
-static_assert(util::to_underlying(ModFXParam::DEPTH) == 0 && util::to_underlying(ModFXParam::FEEDBACK) == 1
-              && util::to_underlying(ModFXParam::OFFSET) == 2 && kNumModFXParams == 3);
-static_assert(util::to_underlying(FilterType::LPF) == 0 && util::to_underlying(FilterType::HPF) == 1
-              && util::to_underlying(FilterType::EQ) == 2 && kNumFilterTypes == 3);
+static_assert(util::to_underlying(ModFXParam::Depth) == 0 && util::to_underlying(ModFXParam::Feedback) == 1
+              && util::to_underlying(ModFXParam::Offset) == 2 && kNumModFXParams == 3);
+static_assert(util::to_underlying(FilterType::Lpf) == 0 && util::to_underlying(FilterType::Hpf) == 1
+              && util::to_underlying(FilterType::Eq) == 2 && kNumFilterTypes == 3);
 
 /// A chain of @p home whose effects are @p states and whose knobs edit @p view.
 FxChain chainFrom(deluge::effects::EffectStates states, ChainHome home, deluge::effects::ChainView view) {
@@ -84,7 +84,7 @@ void encodeChain(const FxChain& chain, deluge::serialization::Value& element, in
 		return;
 	}
 	const deluge::effects::Home home =
-	    chain.reverb_return ? deluge::effects::Home::MASTER : deluge::effects::Home::TRACK;
+	    chain.reverb_return ? deluge::effects::Home::Master : deluge::effects::Home::Track;
 	deluge::effects::write_chain(
 	    deluge::effects::encode_chain(*states, home, {.input_tick_magnitude = tick_magnitude}),
 	    deluge::effects::view_value({.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}), element);

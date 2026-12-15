@@ -27,28 +27,28 @@ using namespace deluge::effects;
 // clang-format off
 describe filter_words("the filter types and families", ${
 	it("orders the filter types as the file words name them", _ {
-		expect(std::to_underlying(FilterType::LPF)).to_equal(0);
-		expect(std::to_underlying(FilterType::HPF)).to_equal(1);
-		expect(std::to_underlying(FilterType::EQ)).to_equal(2);
-		expect(kFilterTypeWords[std::to_underlying(FilterType::LPF)]).to_equal(std::string_view("lpf"));
-		expect(kFilterTypeWords[std::to_underlying(FilterType::HPF)]).to_equal(std::string_view("hpf"));
-		expect(kFilterTypeWords[std::to_underlying(FilterType::EQ)]).to_equal(std::string_view("eq"));
+		expect(std::to_underlying(FilterType::Lpf)).to_equal(0);
+		expect(std::to_underlying(FilterType::Hpf)).to_equal(1);
+		expect(std::to_underlying(FilterType::Eq)).to_equal(2);
+		expect(kFilterTypeWords[std::to_underlying(FilterType::Lpf)]).to_equal(std::string_view("lpf"));
+		expect(kFilterTypeWords[std::to_underlying(FilterType::Hpf)]).to_equal(std::string_view("hpf"));
+		expect(kFilterTypeWords[std::to_underlying(FilterType::Eq)]).to_equal(std::string_view("eq"));
 		expect(kNumFilterTypes).to_equal(3);
 	});
 	it("puts the ladder modes in the ladder families and the SVF modes in the SVF family", _ {
-		expect(filter_family(FilterMode::TRANSISTOR_12DB)).to_equal(FilterFamily::LP_LADDER);
-		expect(filter_family(FilterMode::TRANSISTOR_24DB)).to_equal(FilterFamily::LP_LADDER);
-		expect(filter_family(FilterMode::TRANSISTOR_24DB_DRIVE)).to_equal(FilterFamily::LP_LADDER);
-		expect(filter_family(FilterMode::SVF_BAND)).to_equal(FilterFamily::SVF);
-		expect(filter_family(FilterMode::SVF_NOTCH)).to_equal(FilterFamily::SVF);
-		expect(filter_family(FilterMode::HPLADDER)).to_equal(FilterFamily::HP_LADDER);
-		expect(filter_family(FilterMode::OFF)).to_equal(FilterFamily::NONE);
+		expect(filter_family(FilterMode::TRANSISTOR_12DB)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(FilterMode::TRANSISTOR_24DB)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(FilterMode::TRANSISTOR_24DB_DRIVE)).to_equal(FilterFamily::LpLadder);
+		expect(filter_family(FilterMode::SVF_BAND)).to_equal(FilterFamily::Svf);
+		expect(filter_family(FilterMode::SVF_NOTCH)).to_equal(FilterFamily::Svf);
+		expect(filter_family(FilterMode::HPLADDER)).to_equal(FilterFamily::HpLadder);
+		expect(filter_family(FilterMode::OFF)).to_equal(FilterFamily::None);
 	});
 	it("orders the families ladder, SVF, high-pass ladder, none", _ {
-		expect(std::to_underlying(FilterFamily::LP_LADDER)).to_equal(0);
-		expect(std::to_underlying(FilterFamily::SVF)).to_equal(1);
-		expect(std::to_underlying(FilterFamily::HP_LADDER)).to_equal(2);
-		expect(std::to_underlying(FilterFamily::NONE)).to_equal(3);
+		expect(std::to_underlying(FilterFamily::LpLadder)).to_equal(0);
+		expect(std::to_underlying(FilterFamily::Svf)).to_equal(1);
+		expect(std::to_underlying(FilterFamily::HpLadder)).to_equal(2);
+		expect(std::to_underlying(FilterFamily::None)).to_equal(3);
 	});
 });
 

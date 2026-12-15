@@ -221,7 +221,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                         .fan_out_when = menu::fan_out::kBothFilters};
 		deluge::gui::shell_host::host_ports().writes->write({.target = route, .where = ctx.addresses,
 		                               .menu_value = deluge::plugin::to_menu(row, 2)}); // parallel
-		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::PARALLEL);
+		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::Parallel);
 		expect(lpf_off->effects().filter.route).to_equal(before);
 	});
 

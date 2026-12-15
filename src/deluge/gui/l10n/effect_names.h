@@ -30,7 +30,7 @@ namespace deluge::l10n {
 /// @brief The mod-FX type @p type's display name.
 /// @param type The mod-FX type.
 /// @return The name; "Disabled" for NONE.
-[[nodiscard]] std::string_view mod_fx_name(effects::ModFXType type);
+[[nodiscard]] std::string_view mod_fx_name(effects::ModFxType type);
 
 /// @brief The display name of the mod-FX param @p param under type @p type, whose meaning the type changes (a
 ///        grain's "offset" is its own word).
@@ -38,7 +38,7 @@ namespace deluge::l10n {
 /// @param param      The param to name.
 /// @param short_name Whether to give the short form the knob popups and column labels use.
 /// @return The name.
-[[nodiscard]] std::string_view mod_fx_param_name(effects::ModFXType type, effects::ModFxParam param, bool short_name);
+[[nodiscard]] std::string_view mod_fx_param_name(effects::ModFxType type, effects::ModFxParam param, bool short_name);
 
 /// @brief The name of the filter parameter a mode's morph knob sets, which its family decides.
 /// @param mode       The filter mode.

@@ -101,8 +101,8 @@ SynthMode stringToSynthMode(char const* string);
 char const* polyphonyModeToString(PolyphonyMode synthMode);
 PolyphonyMode stringToPolyphonyMode(char const* string);
 
-char const* fxTypeToString(ModFXType fxType);
-ModFXType stringToFXType(char const* string);
+char const* fxTypeToString(ModFxType fxType);
+ModFxType stringToFXType(char const* string);
 
 char const* modFXParamToString(ModFXParam fxType);
 ModFXParam stringToModFXParam(char const* string);

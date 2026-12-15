@@ -144,7 +144,7 @@ std::optional<ArtColumn> rhythm_art(int32_t value, int8_t nudge) {
 bool plate_reverb(const MenuContext& ctx) {
 	using deluge::effects::ReverbModel;
 	const auto model = static_cast<ReverbModel>(choice_of(reverb_model, ctx, bindings::read(reverb_model, ctx)));
-	return model == ReverbModel::DIGITAL || model == ReverbModel::MUTABLE;
+	return model == ReverbModel::Digital || model == ReverbModel::Mutable;
 }
 
 /// The formatted name of @p node, as `node_text` fills its `*`.
@@ -160,7 +160,7 @@ ValueText mod_fx_knob_text(const MenuContext& ctx, deluge::effects::ModFxParam k
 		return kValueTextFallback;
 	}
 	const int32_t shown = bindings::read(mod_fx_type, ctx);
-	const auto type = static_cast<deluge::effects::ModFXType>(choice_of(mod_fx_type, ctx, shown));
+	const auto type = static_cast<deluge::effects::ModFxType>(choice_of(mod_fx_type, ctx, shown));
 	return put(deluge::l10n::mod_fx_param_name(type, knob, use == ValueTextUse::Label), out);
 }
 
@@ -435,15 +435,15 @@ ValueText modulator1_volume_text(const MenuContext& ctx, int32_t, ValueTextUse u
 }
 
 ValueText mod_fx_depth_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
-	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::DEPTH, use, out);
+	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::Depth, use, out);
 }
 
 ValueText mod_fx_feedback_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
-	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::FEEDBACK, use, out);
+	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::Feedback, use, out);
 }
 
 ValueText mod_fx_offset_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
-	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::OFFSET, use, out);
+	return mod_fx_knob_text(ctx, deluge::effects::ModFxParam::Offset, use, out);
 }
 
 namespace {
@@ -471,7 +471,7 @@ std::optional<ui::widgets::oled::DrawColumn> graph(const MenuContext& ctx, int32
 	    .filter = {.freq_raw = freq,
 	               .reso_raw = bindings::read(reso, ctx),
 	               .morph_raw = bindings::read(morph, ctx),
-	               .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::SVF,
+	               .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::Svf,
 	               .hpf = hpf},
 	    .span_next = 1};
 }
@@ -486,7 +486,7 @@ ValueText morph_text(const MenuContext& ctx, ValueTextUse use, std::span<char> o
 }
 
 std::optional<ui::widgets::oled::DrawColumn> morph_draw(const MenuContext& ctx, int32_t value, bool hpf) {
-	if (filter_family_of(ctx, hpf) != deluge::effects::FilterFamily::SVF) {
+	if (filter_family_of(ctx, hpf) != deluge::effects::FilterFamily::Svf) {
 		return std::nullopt;
 	}
 	const int32_t shown = hpf ? 50 - value : value;
@@ -626,7 +626,7 @@ std::optional<ui::widgets::oled::DrawColumn> hpf_morph_draw(const MenuContext& c
 	return morph_draw(ctx, value, true);
 }
 bool hpf_morph_reversed(const MenuContext& ctx) {
-	return filter_family_of(ctx, true) == deluge::effects::FilterFamily::SVF;
+	return filter_family_of(ctx, true) == deluge::effects::FilterFamily::Svf;
 }
 
 namespace {
@@ -673,8 +673,8 @@ ValueText mod_fx_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 		return kValueTextFallback;
 	}
 	const auto type = static_cast<size_t>(choice_of(mod_fx_type, ctx, bindings::read(mod_fx_type, ctx)));
-	return type < static_cast<size_t>(deluge::effects::kNumModFXTypes)
-	           ? put(deluge::l10n::mod_fx_name(static_cast<deluge::effects::ModFXType>(type)), out)
+	return type < static_cast<size_t>(deluge::effects::kNumModFxTypes)
+	           ? put(deluge::l10n::mod_fx_name(static_cast<deluge::effects::ModFxType>(type)), out)
 	           : kValueTextFallback;
 }
 

@@ -39,8 +39,8 @@ struct GranularBlockChange {
 
 /// @brief What entering GRAIN does to the effect's State: the owner kinds differ.
 enum class EnterGrain : uint8_t {
-	CLEAR, ///< Stop the grains and begin the first pass again: a sound, whose change to GRAIN clears the effect.
-	KEEP,  ///< Only take the ring up afresh: a clip or master chain, which keeps the grains and memories.
+	Clear, ///< Stop the grains and begin the first pass again: a sound, whose change to GRAIN clears the effect.
+	Keep,  ///< Only take the ring up afresh: a clip or master chain, which keeps the grains and memories.
 };
 
 /// @brief What the owner hands render each block.
@@ -64,7 +64,7 @@ struct GranularInputs {
 ///
 /// A type change runs in three steps around the owner's audio-excluded section: @ref prepare allocates, @ref commit
 /// swaps inside it, @ref finish frees. Leaving GRAIN restarts the effect and frees the ring; entering takes up a new
-/// ring and, for an owner built with EnterGrain::CLEAR, clears the effect. A chain's new State renders nothing until
+/// ring and, for an owner built with EnterGrain::Clear, clears the effect. A chain's new State renders nothing until
 /// its first sounding block, because the chain makes its effect then; a sound's renders from the type change. A
 /// chain's soft off, which leaves the type unchanged, calls @ref startSkippingRendering and keeps the ring.
 class Granular {
@@ -85,13 +85,13 @@ public:
 	/// effect passing through.
 	/// @param type The mod FX type the owner is changing to.
 	/// @return The allocations made, for commit and finish.
-	[[nodiscard]] GranularBlockChange prepare(ModFXType type);
+	[[nodiscard]] GranularBlockChange prepare(ModFxType type);
 	/// @brief Inside the owner's AudioExcludedSection: takes up the acquired State and ring, or restarts the effect and
 	/// hands the ring back when @p type is not GRAIN. An acquired ring is not taken while one is held: it moves to
 	/// released_ring.
 	/// @param type The mod FX type the owner is changing to.
 	/// @param change What prepare returned; receives the ring to free.
-	void commit(ModFXType type, GranularBlockChange& change);
+	void commit(ModFxType type, GranularBlockChange& change);
 	/// @brief After the section: frees what commit took back, and what it did not take.
 	/// @param change What commit filled in.
 	void finish(GranularBlockChange& change);

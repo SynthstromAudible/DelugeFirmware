@@ -104,7 +104,7 @@ describe block_values("a block's values", ${
 		facts.local_wired = 0b101;
 		facts.bend_ranges = {2, 48};
 		facts.portamento = 77;
-		facts.filter_route = deluge::effects::FilterRoute::PARALLEL;
+		facts.filter_route = deluge::effects::FilterRoute::Parallel;
 		facts.lfo2_synced_phase_increment = deluge::dsp::UQ<32>::from_raw(11);
 		facts.lfo4_synced_phase_increment = deluge::dsp::UQ<32>::from_raw(13);
 		facts.expression_sources_changed.set(1);
@@ -126,7 +126,7 @@ describe block_values("a block's values", ${
 		expect(values.local_sources_patched_to_anything).to_equal(uint32_t{0b101});
 		expect(values.bend_ranges).to_equal(std::array<uint8_t, 2>{2, 48});
 		expect(values.portamento).to_equal(77);
-		expect(values.filter_route).to_equal(deluge::effects::filter_route(deluge::effects::FilterRoute::PARALLEL));
+		expect(values.filter_route).to_equal(deluge::effects::filter_route(deluge::effects::FilterRoute::Parallel));
 		expect(values.lfo2_synced_phase_increment.raw()).to_equal(11U);
 		expect(values.lfo4_synced_phase_increment.raw()).to_equal(13U);
 		expect(values.expression_sources_changed_at_synth_level.test(1)).to_equal(true);

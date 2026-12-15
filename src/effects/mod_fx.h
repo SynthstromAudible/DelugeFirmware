@@ -46,7 +46,7 @@ struct RingChange {
 
 /// @brief What the owner hands render each block.
 struct ModFxInputs {
-	ModFXType active; ///< The type in effect this block: NONE in a chain's soft off.
+	ModFxType active; ///< The type in effect this block: NONE in a chain's soft off.
 	int32_t rate;     ///< The rate param's final value, UQ0.32 per frame.
 	int32_t depth;    ///< The depth param's final value, Q31.
 	int32_t offset;   ///< The offset knob, Q31 signed.
@@ -58,13 +58,13 @@ struct ModFxInputs {
 /// @brief Whether @p type runs over a ring: chorus, stereo chorus, dimension, flanger or warble.
 /// @param type The mod FX type.
 /// @return True for a ring type.
-[[nodiscard]] constexpr bool is_ring_type(ModFXType type) {
+[[nodiscard]] constexpr bool is_ring_type(ModFxType type) {
 	switch (type) {
-	case ModFXType::CHORUS:
-	case ModFXType::CHORUS_STEREO:
-	case ModFXType::DIMENSION:
-	case ModFXType::FLANGER:
-	case ModFXType::WARBLE:
+	case ModFxType::Chorus:
+	case ModFxType::ChorusStereo:
+	case ModFxType::Dimension:
+	case ModFxType::Flanger:
+	case ModFxType::Warble:
 		return true;
 	default:
 		return false;
@@ -75,16 +75,16 @@ struct ModFxInputs {
 /// @param type The mod FX type.
 /// @param stereo Whether the render is in stereo.
 /// @return The kernel mode.
-[[nodiscard]] constexpr dsp::fixed::ModFx<>::Mode mod_fx_mode(ModFXType type, bool stereo) {
+[[nodiscard]] constexpr dsp::fixed::ModFx<>::Mode mod_fx_mode(ModFxType type, bool stereo) {
 	using Mode = dsp::fixed::ModFx<>::Mode;
 	switch (type) {
-	case ModFXType::DIMENSION:
+	case ModFxType::Dimension:
 		return Mode::DIMENSION;
-	case ModFXType::FLANGER:
+	case ModFxType::Flanger:
 		return stereo ? Mode::FLANGER : Mode::FLANGER_MONO;
-	case ModFXType::WARBLE:
+	case ModFxType::Warble:
 		return stereo ? Mode::WARBLE : Mode::WARBLE_MONO;
-	case ModFXType::PHASER:
+	case ModFxType::Phaser:
 		return Mode::PHASER;
 	default: // CHORUS, CHORUS_STEREO
 		return stereo ? Mode::CHORUS : Mode::CHORUS_MONO;
@@ -93,8 +93,8 @@ struct ModFxInputs {
 
 /// @brief How long @p type rings on once its input stops, in frames: a comb type's tail (a chorus's or a dimension's
 /// ring, a feedback type's longer), 0 for NONE and GRAIN (the granular processor reports its own).
-[[nodiscard]] constexpr int32_t mod_fx_tail_frames(ModFXType type) {
-	if (type == ModFXType::NONE || type == ModFXType::GRAIN) {
+[[nodiscard]] constexpr int32_t mod_fx_tail_frames(ModFxType type) {
+	if (type == ModFxType::None || type == ModFxType::Grain) {
 		return 0;
 	}
 	return dsp::fixed::ModFx<>::tail_frames(mod_fx_mode(type, true));
@@ -154,12 +154,12 @@ public:
 	/// A failed allocation leaves no ring, and the type's effect then passes through.
 	/// @param type The mod FX type the owner is changing to.
 	/// @return The allocation made, for commit and finish.
-	[[nodiscard]] RingChange prepare(ModFXType type);
+	[[nodiscard]] RingChange prepare(ModFxType type) const;
 	/// @brief Inside the owner's AudioExcludedSection: hands the kernel the acquired ring, or takes the held one back
 	/// when @p type needs none. An acquired ring is not taken while one is held: it moves to released.
 	/// @param type The mod FX type the owner is changing to.
 	/// @param change What prepare returned; receives the ring to free.
-	void commit(ModFXType type, RingChange& change);
+	void commit(ModFxType type, RingChange& change);
 	/// @brief After the section: frees what commit took back, and an acquired ring commit did not take.
 	/// @param change What commit filled in.
 	void finish(RingChange& change);

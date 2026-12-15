@@ -55,10 +55,10 @@ namespace fx = deluge::effects;
 /// @param anySoundComingIn Whether the block carries sound, for the mod FX.
 /// @param verbAmount       The grain's reverb feed amount.
 /// @param reverbBuffer     The reverb send the grain feeds.
-inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::ModFXType modFXType,
+inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::ModFxType modFXType,
                        const fx::FxInputs& in, int32_t* postFXVolume, bool anySoundComingIn, int32_t verbAmount,
                        fx::ReverbSend reverbBuffer) {
-	if (modFXType == fx::ModFXType::GRAIN) {
+	if (modFXType == fx::ModFxType::Grain) {
 		const fx::GranularInputs grain{
 		    .rate = in.mod_fx_rate,
 		    .mix = in.mod_fx_depth,
@@ -194,7 +194,7 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	c.compressor().dsp().set_threshold(deluge::dsp::Q<31>::from_raw(compThreshold));
 
 	saturation_.process(global_effectable_audio, {.clipping_amount = settings.saturation.clipping_amount,
-	                                              .variant = fx::SaturationVariant::CHAIN});
+	                                              .variant = fx::SaturationVariant::Chain});
 
 	if (renderedLastTime) {
 		filter_.process(global_effectable_audio, in.filter_scratch, *in.fx.noise);
@@ -202,7 +202,7 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	}
 
 	// The soft off of a GRAIN the setting holds, then the mod FX, EQ and delay.
-	if (in.fx.mod_fx_type != fx::ModFXType::GRAIN && settings.mod_fx.type == fx::ModFXType::GRAIN) {
+	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
 		c.granular().startSkippingRendering();
 	}
 	process_fx(c, global_effectable_audio, in.fx.mod_fx_type, in.fx, &volumePostFX, renderedLastTime,
@@ -242,7 +242,7 @@ bool master(fx::ChainCore& c, fx::Filter& filter_, const fx::MasterChainInputs& 
 	const fx::EffectStates& settings = *in.fx.settings;
 	int32_t volumePostFX = in.volume_post_fx.raw();
 
-	if (in.fx.mod_fx_type != fx::ModFXType::GRAIN && settings.mod_fx.type == fx::ModFXType::GRAIN) {
+	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
 		c.granular().startSkippingRendering();
 	}
 	process_fx(c, renderingBuffer, in.fx.mod_fx_type, in.fx, &volumePostFX, true, in.fx.grain_send.raw(), reverbBuffer);

@@ -58,7 +58,7 @@ struct Rig {
 	Rig() {
 		deluge::instruments::classic::SoundState state{};
 		deluge::effects::EffectStates& fx = deluge::instruments::classic::sound_effects(state);
-		fx.delay.type = deluge::effects::DelayType::ANALOG;
+		fx.delay.type = deluge::effects::DelayType::Analog;
 		fx.delay.ping_pong = false;
 		host.sound.states[kSynthSlot.id] = state;
 		deluge::project::DocOutput& output = model.output_structure.getOrCreate(kSynthOutputId);

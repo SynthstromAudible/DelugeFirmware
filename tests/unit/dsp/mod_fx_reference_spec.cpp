@@ -153,7 +153,7 @@ describe reference_mod_fx("the mod FX reference", ${
 		const mw::ModFxWorkload& soft_off = workload_named("SOFT_OFF");
 		const mw::ModFxTrace off = render(soft_off);
 		for (std::size_t b = 0; b < soft_off.blocks.size(); ++b) {
-			if (soft_off.blocks[b].type == ModFXType::NONE) {
+			if (soft_off.blocks[b].type == ModFxType::None) {
 				expect(off.volumes[b]).to_equal(mw::kStartVolume);
 			}
 		}

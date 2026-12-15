@@ -16,35 +16,35 @@ describe effect_words("the effects' words as a file writes them", ${
 		expect(parse_filter_mode("nonsense")).to_equal(FilterMode::OFF);
 	});
 	it("names every filter route", _ {
-		expect(to_string(FilterRoute::LOW_TO_HIGH)).to_equal(std::string_view("L2H"));
-		expect(to_string(FilterRoute::PARALLEL)).to_equal(std::string_view("PARA"));
-		expect(to_string(FilterRoute::HIGH_TO_LOW)).to_equal(std::string_view("H2L"));
-		expect(parse_filter_route("nonsense")).to_equal(FilterRoute::PARALLEL);
+		expect(to_string(FilterRoute::LowToHigh)).to_equal(std::string_view("L2H"));
+		expect(to_string(FilterRoute::Parallel)).to_equal(std::string_view("PARA"));
+		expect(to_string(FilterRoute::HighToLow)).to_equal(std::string_view("H2L"));
+		expect(parse_filter_route("nonsense")).to_equal(FilterRoute::Parallel);
 	});
 	it("names every delay type and reads each name back", _ {
-		expect(to_string(DelayType::OFF)).to_equal(std::string_view("off"));
-		expect(to_string(DelayType::DIGITAL)).to_equal(std::string_view("digital"));
-		expect(to_string(DelayType::ANALOG)).to_equal(std::string_view("analog"));
-		for (DelayType type : {DelayType::OFF, DelayType::DIGITAL, DelayType::ANALOG}) {
+		expect(to_string(DelayType::Off)).to_equal(std::string_view("off"));
+		expect(to_string(DelayType::Digital)).to_equal(std::string_view("digital"));
+		expect(to_string(DelayType::Analog)).to_equal(std::string_view("analog"));
+		for (DelayType type : {DelayType::Off, DelayType::Digital, DelayType::Analog}) {
 			expect(parse_delay_type(to_string(type))).to_equal(type);
 		}
-		expect(parse_delay_type("nonsense")).to_equal(DelayType::DIGITAL);
+		expect(parse_delay_type("nonsense")).to_equal(DelayType::Digital);
 	});
 	it("steps a delay's type as its feedback knob's press does: digital, analog, off, digital", _ {
-		expect(next_delay_type(DelayType::DIGITAL)).to_equal(DelayType::ANALOG);
-		expect(next_delay_type(DelayType::ANALOG)).to_equal(DelayType::OFF);
-		expect(next_delay_type(DelayType::OFF)).to_equal(DelayType::DIGITAL);
+		expect(next_delay_type(DelayType::Digital)).to_equal(DelayType::Analog);
+		expect(next_delay_type(DelayType::Analog)).to_equal(DelayType::Off);
+		expect(next_delay_type(DelayType::Off)).to_equal(DelayType::Digital);
 	});
 	it("names every mod-FX type, as old files spell them", _ {
-		expect(to_string(ModFXType::WARBLE)).to_equal(std::string_view("TapeWarble"));
-		expect(to_string(ModFXType::CHORUS_STEREO)).to_equal(std::string_view("StereoChorus"));
-		expect(to_string(ModFXType::GRAIN)).to_equal(std::string_view("grainFX"));
-		expect(to_string(ModFXType::NONE)).to_equal(std::string_view("none"));
-		for (ModFXType type : {ModFXType::NONE, ModFXType::FLANGER, ModFXType::CHORUS, ModFXType::PHASER,
-		                       ModFXType::CHORUS_STEREO, ModFXType::WARBLE, ModFXType::DIMENSION, ModFXType::GRAIN}) {
+		expect(to_string(ModFxType::Warble)).to_equal(std::string_view("TapeWarble"));
+		expect(to_string(ModFxType::ChorusStereo)).to_equal(std::string_view("StereoChorus"));
+		expect(to_string(ModFxType::Grain)).to_equal(std::string_view("grainFX"));
+		expect(to_string(ModFxType::None)).to_equal(std::string_view("none"));
+		for (ModFxType type : {ModFxType::None, ModFxType::Flanger, ModFxType::Chorus, ModFxType::Phaser,
+		                       ModFxType::ChorusStereo, ModFxType::Warble, ModFxType::Dimension, ModFxType::Grain}) {
 			expect(parse_mod_fx_type(to_string(type))).to_equal(type);
 		}
-		expect(parse_mod_fx_type("nonsense")).to_equal(ModFXType::NONE);
+		expect(parse_mod_fx_type("nonsense")).to_equal(ModFxType::None);
 	});
 });
 

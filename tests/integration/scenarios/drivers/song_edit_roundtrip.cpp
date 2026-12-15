@@ -461,8 +461,8 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 				                                                                          : FilterMode::SVF_BAND;
 				e.filter.hpf_mode =
 				    effectsBefore.filter.hpf_mode == FilterMode::HPLADDER ? FilterMode::SVF_BAND : FilterMode::HPLADDER;
-				e.filter.route = effectsBefore.filter.route == FilterRoute::PARALLEL ? FilterRoute::HIGH_TO_LOW
-				                                                                     : FilterRoute::PARALLEL;
+				e.filter.route = effectsBefore.filter.route == FilterRoute::Parallel ? FilterRoute::HighToLow
+				                                                                     : FilterRoute::Parallel;
 			});
 			const deluge::effects::EffectStates& ms = sound.renderEffects();
 			roundTrip(ms == sound.effects() && ms.saturation != effectsBefore.saturation

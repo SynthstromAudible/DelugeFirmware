@@ -31,7 +31,7 @@ ModFx::~ModFx() {
 	}
 }
 
-RingChange ModFx::prepare(ModFXType type) {
+RingChange ModFx::prepare(ModFxType type) const {
 	RingChange change;
 	if (!is_ring_type(type) || holdsRing()) {
 		return change;
@@ -45,7 +45,7 @@ RingChange ModFx::prepare(ModFXType type) {
 	return change;
 }
 
-void ModFx::commit(ModFXType type, RingChange& change) {
+void ModFx::commit(ModFxType type, RingChange& change) {
 	if (change.acquired != nullptr) {
 		if (holdsRing()) {
 			change.released = std::exchange(change.acquired, nullptr);
@@ -86,7 +86,7 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 	else if (frames_without_input_ < Kernel::kTailFramesWithFeedback) {
 		frames_without_input_ += static_cast<int32_t>(block.size());
 	}
-	if (in.active == ModFXType::NONE || in.active == ModFXType::GRAIN) {
+	if (in.active == ModFxType::None || in.active == ModFxType::Grain) {
 		return;
 	}
 	// The knobs arrive as final_value's words: the rate UQ0.32 per frame, the rest Q31.

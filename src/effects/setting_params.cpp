@@ -81,8 +81,8 @@ std::optional<Stepped> step_setting(plugin::ParamId id, const EffectStates& fx, 
 		after.sidechain.sync_level = plugin::sync_level_from_index(level);
 		return numbered(after, level);
 	}
-	if (id == setting::kModFXType) {
-		after.mod_fx.type = static_cast<ModFXType>((std::to_underlying(fx.mod_fx.type) + 1) % kNumModFXTypes);
+	if (id == setting::kModFxType) {
+		after.mod_fx.type = static_cast<ModFxType>((std::to_underlying(fx.mod_fx.type) + 1) % kNumModFxTypes);
 		return worded(after, to_string(after.mod_fx.type));
 	}
 	return std::nullopt;

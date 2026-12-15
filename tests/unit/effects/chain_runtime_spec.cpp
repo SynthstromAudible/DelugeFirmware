@@ -359,21 +359,21 @@ describe chain_runtime("the effect chain runtimes", ${
 	});
 
 	it("render a track chain's effects in chain.h's order, the sidechain's duck before them", _ {
-		expect(as_vector(TrackChain::order())).to_equal(chain_order(Home::TRACK, {"sidechain"}));
+		expect(as_vector(TrackChain::order())).to_equal(chain_order(Home::Track, {"sidechain"}));
 	});
 
 	it("render the master's effects in chain.h's order, its saturation and sidechain unrendered", _ {
-		expect(as_vector(MasterChain::order())).to_equal(chain_order(Home::MASTER, {"saturation", "sidechain"}));
+		expect(as_vector(MasterChain::order())).to_equal(chain_order(Home::Master, {"saturation", "sidechain"}));
 	});
 
 	it("return the reverb to the master before the effect chain.h places after it", _ {
-		const std::optional<uint32_t> at = reverb_return(Home::MASTER);
+		const std::optional<uint32_t> at = reverb_return(Home::Master);
 		expect(at.has_value()).to_be_true();
-		expect(MasterChain::order()[*at]).to_equal(chain_effects(Home::MASTER)[*at]);
+		expect(MasterChain::order()[*at]).to_equal(chain_effects(Home::Master)[*at]);
 	});
 
 	it("render a sound's effects in a track chain's order, without the filter and saturation its voices hold", _ {
-		expect(as_vector(FxSection::order())).to_equal(chain_order(Home::TRACK, {"saturation", "filter", "sidechain"}));
+		expect(as_vector(FxSection::order())).to_equal(chain_order(Home::Track, {"saturation", "filter", "sidechain"}));
 	});
 });
 
@@ -383,22 +383,22 @@ describe chain_tails("a chain's effect tails", ${
 		FxSection section{cw::kAllocator, cw::kAllocator, arena};
 		const ChainCore& core = section.core();
 		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
-		expect(core.tail_frames(ModFXType::CHORUS)).to_equal(std::max(mod_fx_tail_frames(ModFXType::CHORUS), release));
+		expect(core.tail_frames(ModFxType::Chorus)).to_equal(std::max(mod_fx_tail_frames(ModFxType::Chorus), release));
 	});
 	it("a grain rings until the granular has shut down, at least the compressor's release", _ {
 		DelayArena arena{cw::kArenaMemory};
 		FxSection section{cw::kAllocator, cw::kAllocator, arena};
 		const ChainCore& core = section.core();
 		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
-		expect(core.tail_frames(ModFXType::GRAIN)).to_equal(std::max(core.granular().samplesToShutdown(), release));
+		expect(core.tail_frames(ModFxType::Grain)).to_equal(std::max(core.granular().samplesToShutdown(), release));
 	});
 	it("has a tail with a mod FX, and none with neither a mod FX nor a compressor threshold", _ {
 		DelayArena arena{cw::kArenaMemory};
 		FxSection section{cw::kAllocator, cw::kAllocator, arena};
 		const ChainCore& core = section.core();
 		expect(core.compressor().dsp().threshold()).to_equal(deluge::dsp::Q<31>{});
-		expect(core.has_tail(ModFXType::NONE)).to_equal(false);
-		expect(core.has_tail(ModFXType::CHORUS)).to_equal(true);
+		expect(core.has_tail(ModFxType::None)).to_equal(false);
+		expect(core.has_tail(ModFxType::Chorus)).to_equal(true);
 	});
 });
 
@@ -407,7 +407,7 @@ describe chain_transaction("the chain core's type-change transaction", ${
 		DelayArena arena{cw::kArenaMemory};
 		FxSection section{cw::kAllocator, cw::kAllocator, arena};
 		ChainCore& core = section.core();
-		const auto take = [&](ModFXType mod_fx, DelayType delay) {
+		const auto take = [&](ModFxType mod_fx, DelayType delay) {
 			EffectStates next{};
 			next.mod_fx.type = mod_fx;
 			next.delay.type = delay;
@@ -416,16 +416,16 @@ describe chain_transaction("the chain core's type-change transaction", ${
 			core.finish(change);
 		};
 
-		take(ModFXType::GRAIN, DelayType::ANALOG);
+		take(ModFxType::Grain, DelayType::Analog);
 		expect(core.granular().holdsRing()).to_equal(true);
 		expect(core.delay().counted()).to_equal(true);
 
-		take(ModFXType::CHORUS, DelayType::OFF);
+		take(ModFxType::Chorus, DelayType::Off);
 		expect(core.mod_fx().holdsRing()).to_equal(true);
 		expect(core.granular().holdsRing()).to_equal(false);
 		expect(core.delay().counted()).to_equal(false);
 
-		take(ModFXType::NONE, DelayType::OFF);
+		take(ModFxType::None, DelayType::Off);
 		expect(core.mod_fx().holdsRing()).to_equal(false);
 		expect(core.granular().holdsRing()).to_equal(false);
 		expect(core.delay().counted()).to_equal(false);

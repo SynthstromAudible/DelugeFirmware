@@ -16,11 +16,11 @@ inline constexpr plugin::CodecContext kAtOne{.input_tick_magnitude = 1};
 /// Every effect setting away from its default.
 inline EffectStates busy() {
 	EffectStates s;
-	s.filter = {.lpf_mode = FilterMode::SVF_NOTCH, .hpf_mode = FilterMode::SVF_BAND, .route = FilterRoute::PARALLEL};
+	s.filter = {.lpf_mode = FilterMode::SVF_NOTCH, .hpf_mode = FilterMode::SVF_BAND, .route = FilterRoute::Parallel};
 	s.saturation.clipping_amount = 3;
-	s.mod_fx.type = ModFXType::GRAIN;
+	s.mod_fx.type = ModFxType::Grain;
 	s.delay = {.ping_pong = false,
-	           .type = DelayType::ANALOG,
+	           .type = DelayType::Analog,
 	           .sync_type = plugin::SyncType::Triplet,
 	           .sync_level = plugin::SyncLevel::Eighth};
 	s.stutter = {.use_song_stutter = true, .quantized = false, .reversed = true, .ping_pong = true};

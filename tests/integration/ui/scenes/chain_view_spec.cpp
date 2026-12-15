@@ -64,7 +64,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 		project::Song song = song_in_mode(5);
 		song.master_effects.mod_fx_param = 0;
 		deluge::effects::EffectStates flanger{};
-		flanger.mod_fx.type = deluge::effects::ModFXType::FLANGER;
+		flanger.mod_fx.type = deluge::effects::ModFxType::Flanger;
 		song.master_effects.effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);
 		const controls::SectionPages pages = pages_of(song, kSong);
 		expect(int(pages.current.page_id)).to_equal(0);

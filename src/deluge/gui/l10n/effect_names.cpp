@@ -25,24 +25,24 @@
 
 namespace deluge::l10n {
 
-std::string_view mod_fx_name(effects::ModFXType type) {
+std::string_view mod_fx_name(effects::ModFxType type) {
 	using enum String;
 	switch (type) {
-	case effects::ModFXType::FLANGER:
+	case effects::ModFxType::Flanger:
 		return getView(STRING_FOR_FLANGER);
-	case effects::ModFXType::PHASER:
+	case effects::ModFxType::Phaser:
 		return getView(STRING_FOR_PHASER);
-	case effects::ModFXType::CHORUS:
+	case effects::ModFxType::Chorus:
 		return getView(STRING_FOR_CHORUS);
-	case effects::ModFXType::CHORUS_STEREO:
+	case effects::ModFxType::ChorusStereo:
 		return getView(STRING_FOR_STEREO_CHORUS);
-	case effects::ModFXType::DIMENSION:
+	case effects::ModFxType::Dimension:
 		return getView(STRING_FOR_DIMENSION);
-	case effects::ModFXType::GRAIN:
+	case effects::ModFxType::Grain:
 		return getView(STRING_FOR_GRAIN);
-	case effects::ModFXType::WARBLE:
+	case effects::ModFxType::Warble:
 		return getView(STRING_FOR_WARBLE);
-	case effects::ModFXType::NONE:
+	case effects::ModFxType::None:
 		break;
 	}
 	return getView(STRING_FOR_DISABLED);
@@ -74,25 +74,25 @@ constexpr ParamTable kGrainNames{{
 
 } // namespace
 
-std::string_view mod_fx_param_name(effects::ModFXType type, effects::ModFxParam param, bool short_name) {
+std::string_view mod_fx_param_name(effects::ModFxType type, effects::ModFxParam param, bool short_name) {
 	const auto index = static_cast<size_t>(std::to_underlying(param));
 	if (index >= effects::kNumModFxParams) {
 		return getView(String::STRING_FOR_NONE);
 	}
-	const ParamStrings& names = (type == effects::ModFXType::GRAIN ? kGrainNames : kLineNames)[index];
+	const ParamStrings& names = (type == effects::ModFxType::Grain ? kGrainNames : kLineNames)[index];
 	return getView(short_name ? names.short_name : names.long_name);
 }
 
 std::string_view filter_morph_name(effects::FilterMode mode, bool short_name) {
 	using enum String;
 	switch (effects::filter_family(mode)) {
-	case effects::FilterFamily::LP_LADDER:
+	case effects::FilterFamily::LpLadder:
 		return getView(STRING_FOR_DRIVE);
-	case effects::FilterFamily::HP_LADDER:
+	case effects::FilterFamily::HpLadder:
 		return getView(STRING_FOR_FM);
-	case effects::FilterFamily::SVF:
+	case effects::FilterFamily::Svf:
 		return getView(short_name ? STRING_FOR_MORPH_SHORT : STRING_FOR_MORPH);
-	case effects::FilterFamily::NONE:
+	case effects::FilterFamily::None:
 		break;
 	}
 	return getView(STRING_FOR_NONE);

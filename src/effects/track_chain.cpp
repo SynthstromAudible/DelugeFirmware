@@ -29,7 +29,7 @@ constexpr std::array<std::string_view, 8> kOrder{"saturation", "filter", "bitcru
 TrackChain::TrackChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena,
                        dsp::Q<27> post_reverb_volume_neutral)
     // The core's start volume is a word, as its −1 marks one unset
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::KEEP, arena, post_reverb_volume_neutral.raw()} {
+    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, post_reverb_volume_neutral.raw()} {
 }
 
 TrackBlock TrackChain::begin_block(const TrackChainInputs& in, std::size_t frames) {
@@ -60,7 +60,7 @@ void TrackChain::pre_tap(std::span<dsp::StereoSample> block, const TrackChainInp
                          bool rendered, ReverbSend send) {
 	const EffectStates& settings = *in.fx.settings;
 	saturation_.process(block,
-	                    {.clipping_amount = settings.saturation.clipping_amount, .variant = SaturationVariant::CHAIN});
+	                    {.clipping_amount = settings.saturation.clipping_amount, .variant = SaturationVariant::Chain});
 	if (rendered) {
 		filter_.process(block, in.filter_scratch, *in.fx.noise);
 		levels.volume_post_fx =

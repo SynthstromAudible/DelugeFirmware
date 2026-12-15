@@ -30,7 +30,7 @@ namespace deluge::effects {
 struct FilterState {
 	FilterMode lpf_mode{FilterMode::TRANSISTOR_24DB};
 	FilterMode hpf_mode{FilterMode::HPLADDER};
-	FilterRoute route{FilterRoute::HIGH_TO_LOW};
+	FilterRoute route{FilterRoute::HighToLow};
 	bool operator==(const FilterState&) const = default;
 };
 
@@ -51,14 +51,14 @@ struct SaturationState {
 
 /// @brief The mod-FX unit's effect.
 struct ModFxState {
-	ModFXType type{ModFXType::NONE};
+	ModFxType type{ModFxType::None};
 	bool operator==(const ModFxState&) const = default;
 };
 
 /// @brief The delay's character and, when synced, its rate.
 struct DelayState {
 	bool ping_pong{true};
-	DelayType type{DelayType::OFF};
+	DelayType type{DelayType::Off};
 	plugin::SyncType sync_type{plugin::SyncType::Even};
 	/// The level itself (NONE = not synced); a file stores it relative to the song's input tick magnitude.
 	plugin::SyncLevel sync_level{plugin::SyncLevel::Sixteenth};

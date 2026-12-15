@@ -1503,15 +1503,15 @@ inline constexpr int32_t kModFxDepth = 0x40000000;
 /// @brief The mod FX cases' offset and feedback params, Q31 of their travel: a quarter.
 inline constexpr int32_t kModFxParam = 0x20000000;
 
-/// @brief The mod FX effects the cases time. mod_fx_cases.cpp maps each to the app's `ModFXType`, which this header
+/// @brief The mod FX effects the cases time. mod_fx_cases.cpp maps each to the app's `ModFxType`, which this header
 /// leaves out so that the host specs build it without the app's headers.
 enum class ModFxKind : uint8_t {
-	CHORUS,        ///< `ModFXType::CHORUS`
-	CHORUS_STEREO, ///< `ModFXType::CHORUS_STEREO`
-	DIMENSION,     ///< `ModFXType::DIMENSION`
-	FLANGER,       ///< `ModFXType::FLANGER`
-	PHASER,        ///< `ModFXType::PHASER`
-	WARBLE,        ///< `ModFXType::WARBLE`
+	CHORUS,        ///< `ModFxType::Chorus`
+	CHORUS_STEREO, ///< `ModFxType::ChorusStereo`
+	DIMENSION,     ///< `ModFxType::Dimension`
+	FLANGER,       ///< `ModFxType::Flanger`
+	PHASER,        ///< `ModFxType::Phaser`
+	WARBLE,        ///< `ModFxType::Warble`
 };
 
 /// @brief One mod FX case's configuration.

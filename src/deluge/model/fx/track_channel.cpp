@@ -126,7 +126,7 @@ TrackChannel::~TrackChannel() {
 }
 
 int32_t TrackChannel::samplesUntilTailsEnd(const players::ParamReads& reads) {
-	const ModFXType modFXType = activeModFXType(binding_, reads);
+	const ModFxType modFXType = activeModFXType(binding_, reads);
 	return core().has_tail(modFXType) ? core().tail_frames(modFXType) : 0;
 }
 

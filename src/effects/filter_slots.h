@@ -76,11 +76,11 @@ namespace deluge::effects {
 /// @return The DSP library route.
 [[nodiscard]] constexpr dsp::fixed::FilterRoute filter_route(FilterRoute route) noexcept {
 	switch (route) {
-	case FilterRoute::HIGH_TO_LOW:
+	case FilterRoute::HighToLow:
 		return dsp::fixed::FilterRoute::HIGH_TO_LOW;
-	case FilterRoute::LOW_TO_HIGH:
+	case FilterRoute::LowToHigh:
 		return dsp::fixed::FilterRoute::LOW_TO_HIGH;
-	case FilterRoute::PARALLEL:
+	case FilterRoute::Parallel:
 		break;
 	}
 	return dsp::fixed::FilterRoute::PARALLEL;

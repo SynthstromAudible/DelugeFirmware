@@ -337,7 +337,7 @@ void ringFailureLeg(Song& song) {
 	else if (error != Error::NONE) {
 		fail(owner, "modFXType", chorus, "refused when its ring could not be allocated");
 	}
-	else if (master.effectsOwner()->effects().mod_fx.type != ModFXType::CHORUS
+	else if (master.effectsOwner()->effects().mod_fx.type != ModFxType::Chorus
 	         || master.effectsOwner()->core->mod_fx().holdsRing()) {
 		fail(owner, "modFXType", chorus, "the type is not held, or a ring is");
 	}

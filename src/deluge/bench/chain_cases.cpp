@@ -52,9 +52,9 @@ FxChainRig rig{};
 effects::EffectStates chain_settings() {
 	effects::EffectStates s;
 	s.saturation.clipping_amount = 3;
-	s.mod_fx.type = ModFXType::CHORUS;
+	s.mod_fx.type = ModFxType::Chorus;
 	s.delay = {.ping_pong = true,
-	           .type = effects::DelayType::DIGITAL,
+	           .type = effects::DelayType::Digital,
 	           .sync_type = plugin::SyncType::Even,
 	           .sync_level = plugin::SyncLevel::None};
 	s.compressor = {.attack = 10 << 24,
@@ -68,8 +68,8 @@ effects::EffectStates chain_settings() {
 
 /// @brief Gives @p core's delay tapes back, as an owner's teardown does.
 void release(effects::ChainCore& core) {
-	effects::DelayChange off = core.delay().prepare(effects::DelayType::OFF);
-	core.delay().commit(effects::DelayType::OFF, off);
+	effects::DelayChange off = core.delay().prepare(effects::DelayType::Off);
+	core.delay().commit(effects::DelayType::Off, off);
 	core.delay().finish(off);
 }
 

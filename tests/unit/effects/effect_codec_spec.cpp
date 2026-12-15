@@ -91,21 +91,21 @@ describe effect_codec("an owner element's effect entries", ${
 	it("reads a delay's type from a file that saves only whether it is analog", _ {
 		EffectStates read;
 		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="1"/></sound>)")->find("sound"), read, kAtOne);
-		expect(read.delay.type).to_equal(DelayType::ANALOG);
+		expect(read.delay.type).to_equal(DelayType::Analog);
 		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="0"/></sound>)")->find("sound"), read, kAtOne);
-		expect(read.delay.type).to_equal(DelayType::DIGITAL);
-		read.delay.type = DelayType::OFF;
+		expect(read.delay.type).to_equal(DelayType::Digital);
+		read.delay.type = DelayType::Off;
 		decode(*deluge::serialization::parseXml(R"(<sound><delay pingPong="0"/></sound>)")->find("sound"), read, kAtOne);
-		expect(read.delay.type).to_equal(DelayType::DIGITAL);
+		expect(read.delay.type).to_equal(DelayType::Digital);
 	});
 	it("reads a saved delay type ahead of an analog flag", _ {
 		EffectStates read;
 		decode(*deluge::serialization::parseXml(R"(<sound><delay type="off" analog="1"/></sound>)")->find("sound"), read,
 		       kAtOne);
-		expect(read.delay.type).to_equal(DelayType::OFF);
+		expect(read.delay.type).to_equal(DelayType::Off);
 		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="0" type="analog"/></sound>)")->find("sound"),
 		       read, kAtOne);
-		expect(read.delay.type).to_equal(DelayType::ANALOG);
+		expect(read.delay.type).to_equal(DelayType::Analog);
 	});
 	it("writes a delay's type and no analog flag", _ {
 		const Value written = encode(busy(), kAtOne);
