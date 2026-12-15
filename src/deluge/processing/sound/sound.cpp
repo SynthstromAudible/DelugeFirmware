@@ -24,6 +24,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
 #include "project/lane_write_scope.h"
+#include "project/slot_writer.h"
 #include "project/song.h"
 
 #include "bench/render_profile.h"
@@ -2698,8 +2699,24 @@ void Sound::unbindSlot() {
 	if (slotModel_ == nullptr) {
 		return;
 	}
-	ownedState_ = state(); // the slot keeps its own: a history holding the record finds it whole
-	ownedRouting_ = routing();
+	{
+		// The record goes: its state moves back through a write, which copies the record first while anything else
+		// holds it, so a history holding the record finds it whole
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load};
+		std::optional<deluge::project::SlotWriter> writer = slotModel_->writeSlot(slotAddress_);
+		std::optional<deluge::project::InstrumentSlot>* slot = writer ? &writer->slot() : nullptr;
+		auto* const held = slot != nullptr && slot->has_value()
+		                       ? (*slot)->state.as<deluge::instruments::classic::DelugeSynth>()
+		                       : nullptr;
+		if (held != nullptr) {
+			ownedState_ = std::move(*held);
+			ownedRouting_ = std::move((*slot)->routing);
+		}
+		else {
+			ownedState_ = state();
+			ownedRouting_ = routing();
+		}
+	}
 	slotModel_ = nullptr;
 	bindEffects(&deluge::instruments::classic::sound_effects(ownedState_));
 	deriveConfig();

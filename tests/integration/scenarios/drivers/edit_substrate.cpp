@@ -856,6 +856,24 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	      "handover: a record that goes moves the state back");
 }
 
+// A record a history holds stays whole as its track goes: the sound's state comes back from a copy, not the held one.
+void testHeldStateStaysWhole(deluge::edits::Context& ctx) {
+	ParamManagerForTimeline params;
+	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &params);
+	Sound& sound = *static_cast<SoundInstrument*>(synth);
+	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold = 23456;
+	ctx.song.addOutput(synth);
+	const deluge::project::Shared<deluge::project::DocOutput> held =
+	    ctx.song.project.output_structure.version(*synth->id()); // what an undo step holds
+	ctx.song.deleteOutputThatIsInMainList(synth, false);
+	const deluge::instruments::classic::SoundState* kept =
+	    held && held->instrument ? held->instrument->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr;
+	check(kept != nullptr && deluge::instruments::classic::sound_effects(*kept).compressor.threshold == 23456,
+	      "handover: a held record keeps its state as its track goes");
+	check(deluge::instruments::classic::sound_effects(sound.state()).compressor.threshold == 23456,
+	      "handover: the sound gets its state back from a held record");
+}
+
 // A sound plays the state its record holds: a write to one is a write to the other. A record that goes while its sound
 // lives on (a deleted track or kit row, which the render frees later) hands the sound its state back first; a kit's
 // records go with it, its rows' included.
@@ -1839,6 +1857,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	testSetSourceRanges(ctx);
 	testReshapingWrites(ctx);
 	testStateHandedOver(ctx);
+	testHeldStateStaysWhole(ctx);
 	testRecordsOfAbandonedKitRows(ctx);
 	testRecordOwnsState(ctx);
 	testTwoOutputsOneIdInFile();

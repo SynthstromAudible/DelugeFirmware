@@ -193,8 +193,8 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		// seeded, while it reads would move them under it
 		AudioExcludedSection section;
 		if (at == nullptr) {
-			(void)topology.add_track(project::Track{
-			    .id = track, .device = project::Device{.kind = project::DeviceKind::KIT, .kit = {}}, .instances = {}});
+			(void)topology.add_track(
+			    project::Track{.id = track, .device = project::Device{.kind = project::DeviceKind::KIT}});
 		}
 		if (!topology.track(track)->device.kit) {
 			// The first time the records see the kit on its track, its rows are the ones it held itself
