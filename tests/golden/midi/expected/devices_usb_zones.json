@@ -1,0 +1,1793 @@
+{
+	"commandsUndifferentiated": [
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		]
+	],
+	"commandsDifferentiated": [
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		],
+		[
+			{
+				"device": {
+					"port": "din"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB2"
+				},
+				"answers": []
+			},
+			{
+				"device": {
+					"port": "upstreamUSB3"
+				},
+				"answers": []
+			}
+		]
+	],
+	"follow": {
+		"sound": [
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 25
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 45
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 23
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 26
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 27
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 28
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 29
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 51
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 6
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 0
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 19
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 9
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 21
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 1
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 100
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 20
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 10
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 22
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 10
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 13
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 15
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 14
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 3
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 2
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 3
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 4
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 5
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 6
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 7
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 11
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 12
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 0
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 49
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 50
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 4
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 7
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 5
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 8
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 52
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 31
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 17
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 11
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 41
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 33
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 24
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 37
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 13
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 34
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 38
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 14
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 42
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 30
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 12
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 18
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 47
+				},
+				"scope": "sound"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 48
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 35
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 39
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 15
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 43
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 36
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 40
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 16
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 44
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 53
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 32
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 8
+				},
+				"scope": "sound"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 9
+				},
+				"scope": "sound"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null
+		],
+		"global": [
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 115
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 113
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 105
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "global"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 104
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 103
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 114
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 108
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 107
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 106
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 109
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 110
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 111
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "global"
+			},
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 112
+				},
+				"scope": "global"
+			},
+			null,
+			{
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 102
+				},
+				"scope": "global"
+			},
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null,
+			null
+		]
+	},
+	"devices": [
+		{
+			"device": {
+				"port": "din"
+			},
+			"sendClock": 1,
+			"receiveClock": 1,
+			"thru": 0,
+			"relative": 0,
+			"velocityToLevel": 0,
+			"in": {
+				"lowerLastMember": 0,
+				"upperLastMember": 15
+			},
+			"out": {
+				"lowerLastMember": 0,
+				"upperLastMember": 15
+			}
+		},
+		{
+			"device": {
+				"port": "upstreamUSB"
+			},
+			"sendClock": 1,
+			"receiveClock": 1,
+			"thru": 0,
+			"relative": 0,
+			"velocityToLevel": 0,
+			"in": {
+				"lowerLastMember": 15,
+				"upperLastMember": 15
+			},
+			"out": {
+				"lowerLastMember": 15,
+				"upperLastMember": 15
+			}
+		},
+		{
+			"device": {
+				"port": "upstreamUSB2"
+			},
+			"sendClock": 0,
+			"receiveClock": 1,
+			"thru": 0,
+			"relative": 1,
+			"velocityToLevel": 64,
+			"in": {
+				"lowerLastMember": 7,
+				"upperLastMember": 8
+			},
+			"out": {
+				"lowerLastMember": 7,
+				"upperLastMember": 8
+			}
+		},
+		{
+			"device": {
+				"port": "upstreamUSB3"
+			},
+			"sendClock": 1,
+			"receiveClock": 0,
+			"thru": 0,
+			"relative": 0,
+			"velocityToLevel": 0,
+			"in": {
+				"lowerLastMember": 0,
+				"upperLastMember": 15
+			},
+			"out": {
+				"lowerLastMember": 0,
+				"upperLastMember": 15
+			}
+		}
+	],
+	"followSettings": {
+		"channels": [
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			},
+			{
+				"channelOrZone": 255,
+				"device": null
+			}
+		],
+		"kitRootNote": 36,
+		"feedbackChannel": 0,
+		"feedbackAutomation": 0,
+		"feedbackFilter": 0,
+		"displayParamPopup": 0
+	}
+}

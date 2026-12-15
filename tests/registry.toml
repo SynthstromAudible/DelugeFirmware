@@ -170,6 +170,26 @@ tier = "pr"
 job = "storage"
 runtime_s = 30
 
+# The factory follow map and each follow-file tag's params, as tools/deluge-upgrade's settings pass reads them from
+# tests/golden/midi/converter_reference.json: the firmware's host build writes them, and a change to either fails here
+# until the reference is re-recorded. tests/golden/midi/expected/ holds next's MIDI settings behaviour, frozen.
+[[harness]]
+name = "midi-converter-reference"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "the converter's factory follow map and follow-file param table must be what the firmware holds"
+areas = ["upgrader", "host-app", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/midi_settings_reference_run.py"]
+builds = ["golden-vt-render"]
+baseline = ["tests/golden/midi/converter_reference.json"]
+tier = "pr"
+job = "storage"
+runtime_s = 20
+
 [[harness]]
 name = "kit-rows-differential"
 path = "."

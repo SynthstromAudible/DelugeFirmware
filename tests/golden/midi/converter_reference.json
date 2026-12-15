@@ -1,0 +1,2857 @@
+{
+	"schema": {
+		"midiDevice": {
+			"kind": "midiDevice",
+			"schema": 10,
+			"firmware": "reference"
+		},
+		"midiMappings": {
+			"kind": "midiMappings",
+			"schema": 10,
+			"firmware": "reference"
+		},
+		"midiFollow": {
+			"kind": "midiFollow",
+			"schema": 10,
+			"firmware": "reference"
+		}
+	},
+	"factory": [
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 3
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 25
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 5
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 7
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 45
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 10
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 23
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 12
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 26
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 13
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 27
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 14
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 28
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 15
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 29
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 16
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 51
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 17
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 18
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 19
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 6
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 20
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 21
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 0
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 23
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 19
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 24
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 9
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 25
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 21
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 26
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 1
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 27
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 100
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 28
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 20
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 29
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 10
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 30
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 22
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 36
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 10
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 37
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 13
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 39
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 15
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 40
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 14
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 41
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 3
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 42
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 2
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 43
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 3
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 44
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 4
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 45
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 5
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 46
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 6
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 47
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 7
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 48
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 11
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 49
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 12
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 50
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 0
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 51
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 52
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 49
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 53
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 50
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 54
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 4
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 55
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 7
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 56
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 5
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 57
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 8
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 58
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 52
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 59
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 31
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 60
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 62
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 63
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 70
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 17
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 71
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 11
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 72
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 41
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 73
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 33
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 74
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 24
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 75
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 37
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 76
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 13
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 77
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 34
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 78
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 38
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 79
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 14
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 80
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 42
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 81
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 30
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 82
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 12
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 83
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 18
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 84
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 85
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 86
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 87
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 91
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 47
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 93
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 48
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 102
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 35
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 103
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 39
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 104
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 15
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 105
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 43
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 106
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 36
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 107
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 40
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 108
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 16
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 109
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 44
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 110
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 53
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 111
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 32
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 112
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 8
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 113
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 9
+				},
+				"scope": "sound"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 3
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 115
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 7
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 113
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 10
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 105
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 16
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 17
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 18
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 20
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 51
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 52
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 104
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 53
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 103
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 60
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 61
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 114
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 62
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 63
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 70
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 108
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 71
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 107
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 74
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 106
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 81
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 109
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 82
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 110
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 83
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 111
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 84
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 85
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 86
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 87
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 91
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 112
+				},
+				"scope": "global"
+			}
+		},
+		{
+			"control": {
+				"type": "cc",
+				"channel": "follow",
+				"number": 93
+			},
+			"target": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 102
+				},
+				"scope": "global"
+			}
+		}
+	],
+	"params": {
+		"oscAVolume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 0
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"oscBVolume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 1
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"volume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 2
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"noiseVolume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 3
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator1Volume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 4
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator2Volume": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 5
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"waveFold": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 6
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator1Feedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 7
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator2Feedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 8
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"carrier1Feedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 9
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"carrier2Feedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 10
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"lpfResonance": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 11
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 107
+				},
+				"scope": "global"
+			}
+		},
+		"hpfResonance": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 12
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 110
+				},
+				"scope": "global"
+			}
+		},
+		"env1Sustain": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 13
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env2Sustain": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 14
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env3Sustain": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 15
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env4Sustain": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 16
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"lpfMorph": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 17
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 108
+				},
+				"scope": "global"
+			}
+		},
+		"hpfMorph": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 18
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 111
+				},
+				"scope": "global"
+			}
+		},
+		"oscAPhaseWidth": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 19
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"oscBPhaseWidth": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 20
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"oscAWavetablePosition": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 21
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"oscBWavetablePosition": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 22
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"pan": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 23
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 105
+				},
+				"scope": "global"
+			}
+		},
+		"lpfFrequency": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 24
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 106
+				},
+				"scope": "global"
+			}
+		},
+		"pitch": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 25
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 115
+				},
+				"scope": "global"
+			}
+		},
+		"oscAPitch": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 26
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"oscBPitch": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 27
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator1Pitch": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 28
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"modulator2Pitch": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 29
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"hpfFrequency": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 30
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 109
+				},
+				"scope": "global"
+			}
+		},
+		"lfo2Rate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 31
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"lfo4Rate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 32
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env1Attack": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 33
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env2Attack": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 34
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env3Attack": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 35
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env4Attack": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 36
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env1Decay": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 37
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env2Decay": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 38
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env3Decay": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 39
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env4Decay": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 40
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env1Release": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 41
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env2Release": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 42
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env3Release": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 43
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"env4Release": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 44
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"dx7Level": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 55
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"dx7AmpMod": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 56
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"dx7PitchAdjust": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 57
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"volumePostFX": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 45
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 113
+				},
+				"scope": "global"
+			}
+		},
+		"volumePostReverbSend": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 46
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"reverbAmount": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 47
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 112
+				},
+				"scope": "global"
+			}
+		},
+		"modFXDepth": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 48
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 102
+				},
+				"scope": "global"
+			}
+		},
+		"delayFeedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 49
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 104
+				},
+				"scope": "global"
+			}
+		},
+		"delayRate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 50
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 103
+				},
+				"scope": "global"
+			}
+		},
+		"modFXRate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 51
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "global"
+			}
+		},
+		"lfo1Rate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 52
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"lfo3Rate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 53
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"arpRate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 1
+				},
+				"scope": "global"
+			}
+		},
+		"stutterRate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 90
+				},
+				"scope": "global"
+			}
+		},
+		"bass": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 91
+				},
+				"scope": "global"
+			}
+		},
+		"treble": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 92
+				},
+				"scope": "global"
+			}
+		},
+		"bassFreq": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 93
+				},
+				"scope": "global"
+			}
+		},
+		"trebleFreq": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 94
+				},
+				"scope": "global"
+			}
+		},
+		"sampleRateReduction": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 95
+				},
+				"scope": "global"
+			}
+		},
+		"bitcrushAmount": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 96
+				},
+				"scope": "global"
+			}
+		},
+		"modFXOffset": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 97
+				},
+				"scope": "global"
+			}
+		},
+		"modFXFeedback": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 98
+				},
+				"scope": "global"
+			}
+		},
+		"compressorShape": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 99
+				},
+				"scope": "global"
+			}
+		},
+		"compressorThreshold": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 100
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 100
+				},
+				"scope": "global"
+			}
+		},
+		"portamento": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 101
+				},
+				"scope": "sound"
+			},
+			"global": null
+		},
+		"arpGate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 0
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 0
+				},
+				"scope": "global"
+			}
+		},
+		"rhythm": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 2
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 2
+				},
+				"scope": "global"
+			}
+		},
+		"sequenceLength": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 3
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 3
+				},
+				"scope": "global"
+			}
+		},
+		"chordPolyphony": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 4
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 4
+				},
+				"scope": "global"
+			}
+		},
+		"ratchetAmount": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 5
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 5
+				},
+				"scope": "global"
+			}
+		},
+		"noteProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 6
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 6
+				},
+				"scope": "global"
+			}
+		},
+		"bassProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 7
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 7
+				},
+				"scope": "global"
+			}
+		},
+		"swapProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 8
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 8
+				},
+				"scope": "global"
+			}
+		},
+		"glideProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 9
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 9
+				},
+				"scope": "global"
+			}
+		},
+		"reverseProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 10
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 10
+				},
+				"scope": "global"
+			}
+		},
+		"chordProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 11
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 11
+				},
+				"scope": "global"
+			}
+		},
+		"ratchetProbability": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 12
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 12
+				},
+				"scope": "global"
+			}
+		},
+		"spreadVelocity": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 13
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 13
+				},
+				"scope": "global"
+			}
+		},
+		"spreadGate": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 14
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 14
+				},
+				"scope": "global"
+			}
+		},
+		"spreadOctave": {
+			"sound": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 15
+				},
+				"scope": "sound"
+			},
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "arp",
+					"id": 15
+				},
+				"scope": "global"
+			}
+		},
+		"sidechainCompressorVolume": {
+			"sound": null,
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 114
+				},
+				"scope": "global"
+			}
+		},
+		"none": {
+			"sound": null,
+			"global": {
+				"kind": "param",
+				"param": {
+					"space": "engine",
+					"id": 116
+				},
+				"scope": "global"
+			}
+		}
+	}
+}
