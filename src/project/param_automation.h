@@ -19,6 +19,7 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
+#include "project/edit_guard.h"
 #include "project/node_state.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
@@ -79,14 +80,21 @@ public:
 	[[nodiscard]] LaneVersion version() const { return version_; }
 	/// @brief The lane holds @p version, its nodes and id. For undo records only.
 	void restore(LaneVersion version) {
-		version_ = std::move(version);
+		{
+			// The render may be reading the version let go of, which is freed here when nothing else holds it
+			const EditGuard guard{ModelEdit::NODES};
+			version_.swap(version);
+			version = LaneVersion{};
+		}
 		note_lane_write();
 	}
 
 private:
 	[[nodiscard]] LaneNodes& own_version() {
 		if (!version_.unique()) {
-			version_ = LaneVersion::make(version_->nodes, version_->id);
+			LaneVersion copy = LaneVersion::make(version_->nodes, version_->id);
+			const EditGuard guard{ModelEdit::NODES};
+			version_.swap(copy);
 		}
 		return version_.mutate();
 	}

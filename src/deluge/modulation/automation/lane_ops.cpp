@@ -794,10 +794,14 @@ void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	const int32_t oldValueHere = shown(lane);
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
 	state->value = oldValueHere;
-	std::swap(doc.clip_offset, state->clip_offset);
-	// The versions change hands: the lane takes the one held, its id with it, and the state holds the lane's
-	project::LaneVersion held = doc.version();
-	doc.restore(std::exchange(state->version, std::move(held)));
+	{
+		// One edit: the render never plays the lane's nodes at the other's clip offset
+		const project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		std::swap(doc.clip_offset, state->clip_offset);
+		// The versions change hands: the lane takes the one held, its id with it, and the state holds the lane's
+		project::LaneVersion held = doc.version();
+		doc.restore(std::exchange(state->version, std::move(held)));
+	}
 
 	const bool automatedNow = is_automated(doc);
 

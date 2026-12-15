@@ -43,11 +43,14 @@ bool redoable(const DocAutoParam& lane, const LaneRecord& record) {
 }
 
 void undo(DocAutoParam& lane, const LaneRecord& record) {
+	// One edit: the render never plays the nodes put back at the clip offset they leave
+	const EditGuard guard{ModelEdit::NODE_KERNEL};
 	lane.restore(record.before);
 	lane.clip_offset = record.clip_before;
 }
 
 void redo(DocAutoParam& lane, const LaneRecord& record) {
+	const EditGuard guard{ModelEdit::NODE_KERNEL};
 	lane.restore(record.after);
 	lane.clip_offset = record.clip_after;
 }

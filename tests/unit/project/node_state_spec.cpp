@@ -2,6 +2,7 @@
 // undo record that left the lane at one id refuses when it finds another, so a lane changed behind the history is a
 // refused undo rather than a corrupt one.
 #include "project/automation_codec.h"
+#include "project/lane_records.h"
 #include "project/node_state.h"
 #include "project/param_automation.h"
 
@@ -10,6 +11,8 @@
 #include <cstdint>
 #include <new>
 #include <string>
+#include <tuple>
+#include <utility>
 
 #include "support/spec_main.h"
 
@@ -17,6 +20,7 @@ using deluge::project::DocAutoParam;
 using deluge::project::encode_automation;
 using deluge::project::kUnownedFrame;
 using deluge::project::LaneNodes;
+using deluge::project::LaneRecord;
 using deluge::project::LaneVersion;
 using deluge::project::NodeStateId;
 
@@ -122,6 +126,50 @@ describe node_state_spec_body("a lane's node-state id", ${
 		const DocAutoParam lane = lane_with_node_at(12);
 		const DocAutoParam copy = lane;
 		expect(copy.version()).to_equal(lane.version());
+	});
+
+	it("swaps a restored version in as one guarded edit", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneVersion held = lane.version();
+		(void)lane.write_nodes().insertSorted(30);
+		const int edits = counts.edits;
+		const int unguarded = counts.unguarded_edits;
+		lane.restore(held);
+		expect(std::pair{counts.edits - edits, counts.unguarded_edits - unguarded}).to_equal(std::pair{1, 0});
+	});
+
+	it("swaps a held version's copy in as one guarded edit", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_with_node_at(12);
+		const LaneVersion held = lane.version();
+		const int edits = counts.edits;
+		const int unguarded = counts.unguarded_edits;
+		(void)lane.write_nodes();
+		expect(std::pair{counts.edits - edits, counts.unguarded_edits - unguarded}).to_equal(std::pair{1, 0});
+	});
+
+	it("undoes and redoes a lane record as one compound edit, its nodes and clip offset together", _ {
+		using deluge::project::test::counts;
+		DocAutoParam lane = lane_with_node_at(12);
+		LaneRecord record{.before = lane.version(), .after = {}, .clip_before = lane.clip_offset};
+		(void)lane.write_nodes().insertSorted(30);
+		lane.clip_offset += 7;
+		record.after = lane.version();
+		record.clip_after = lane.clip_offset;
+		for (const bool undoing : {true, false}) {
+			const int kernels = counts.kernels;
+			const int lone = counts.lone_node_edits;
+			const int unguarded = counts.unguarded_edits;
+			if (undoing) {
+				deluge::project::undo(lane, record);
+			}
+			else {
+				deluge::project::redo(lane, record);
+			}
+			expect(std::tuple{counts.kernels - kernels, counts.lone_node_edits - lone, counts.unguarded_edits - unguarded})
+			    .to_equal(std::tuple{1, 0, 0}, undoing ? "undo" : "redo");
+		}
 	});
 
 	it("stays as it was when a write cannot copy its version", _ {
