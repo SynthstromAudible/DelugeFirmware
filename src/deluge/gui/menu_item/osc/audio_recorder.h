@@ -61,8 +61,9 @@ public:
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t) const override {
+		// A kit's MIDI or gate row shares the drum Actions menu but has no sound to record into
 		const auto sound = static_cast<Sound*>(modControllable);
-		return synth_mode::allowsSampleOscillators(sound->synthMode);
+		return sound != nullptr && synth_mode::allowsSampleOscillators(sound->synthMode);
 	}
 
 	MenuPermission checkPermissionToBeginSession(ModControllableAudio* modControllable, int32_t,
