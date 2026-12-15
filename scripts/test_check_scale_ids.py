@@ -1,4 +1,9 @@
-"""check_scale_ids reads both tables and refuses a difference."""
+"""check_scale_ids reads both tables and refuses a difference.
+
+Gate scale-ids:
+    the upgrader's built-in scale ids (tools/deluge-upgrade/src/scale_ids.rs) are the firmware's
+    (src/music/scales.h kBuiltInScaleDefs), the same ids in the same order: a song's disabled scales are named by them
+"""
 
 import unittest
 
