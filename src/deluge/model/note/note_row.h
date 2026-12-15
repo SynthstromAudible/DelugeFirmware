@@ -185,12 +185,13 @@ public:
 
 	/// The note being recorded on this row, from its note on until its note off (InstrumentClip::recordNoteOn() and
 	/// recordNoteOff()): where it was added, a tick long, or -1, and how many ticks after the pad was pressed the row
-	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press), and
-	/// the song's swung tick count as the pad was pressed. Its note off ends it, overwriting the notes it was held
-	/// across.
+	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press), the
+	/// song's swung tick count as the pad was pressed, and whether it was added playing in reverse. Its note off ends
+	/// it, overwriting the notes it was held across.
 	int32_t recordingNotePos_;
 	int32_t recordingNoteDelay_;
 	int64_t recordingNotePressedTick_;
+	bool recordingNoteReversed_;
 
 	int32_t getDefaultProbability();
 	Iterance getDefaultIterance();
@@ -292,6 +293,8 @@ private:
 	int32_t ticksTilPlayingNoteEnds(int32_t effectiveCurrentPos, int32_t effectiveLength, bool playingReversedNow,
 	                                Note** playingNote);
 	bool droneMustRetrigger(InstrumentClip* clip);
+	void endPingpongRecordingNote(int32_t i, int32_t noteOffPos, int64_t heldTicks, ModelStackWithNoteRow* modelStack,
+	                              int32_t velocity);
 	int32_t ignoreUntil{0};
 	int32_t ignoredTicks{0};
 };

@@ -64,6 +64,7 @@ NoteRow::NoteRow(int16_t newY) {
 	recordingNotePos_ = -1;
 	recordingNoteDelay_ = 0;
 	recordingNotePressedTick_ = 0;
+	recordingNoteReversed_ = false;
 	probabilityValue = kNumProbabilityValues;
 	iteranceValue = kDefaultIteranceValue;
 	fillValue = FillMode::OFF;
@@ -1044,68 +1045,9 @@ thatsDone:
 }
 
 void NoteRow::recordNoteOff(uint32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity) {
-	const bool recordedANote = recordingNotePos_ >= 0;
-	if (endRecordingNote(static_cast<int32_t>(noteOffPos), modelStack, action, velocity)) {
-		return;
-	}
 	// Only a note its press recorded ends at a pad's release: one whose press wasn't recorded, as during a count-in
-	// before its last moments or before recording began, leaves the notes alone. Pingponging, the row may have turned
-	// round while the pad was held, so the note before the release is ended, as it always was.
-	if (!recordedANote || getEffectiveSequenceDirectionMode(modelStack) != SequenceDirection::PINGPONG) {
-		return;
-	}
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool reversed = modelStack->isCurrentlyPlayingReversed();
-
-	// If we're just about to pass the actual recorded note, though, don't do it. Counted in the direction the row
-	// plays, as recordNoteOn() sets ignoreNoteOnsBefore_.
-	int32_t noteOffPosPlayed = reversed ? effectiveLength - (int32_t)noteOffPos - 1 : (int32_t)noteOffPos;
-	if (noteOffPosPlayed < static_cast<int32_t>(ignoreNoteOnsBefore_)) {
-		return;
-	}
-
-	if (!notes.getNumElements()) {
-		return;
-	}
-	Note* note;
-	int32_t newLength;
-	int32_t newNoteLeftPos;
-
-	int32_t i = notes.search(noteOffPos + !reversed, GREATER_OR_EQUAL) - !reversed;
-	if (i == -1 || i == notes.getNumElements()) {
-		// Past the last note, the row turned round at its end: the note there ends there
-		note = notes.getElement((notes.getNumElements() - 1) * reversed); // Will be 0 if playing forwards
-		newNoteLeftPos = note->pos * reversed;                            // Will be 0 if playing forwards
-		newLength = reversed ? (effectiveLength - note->pos) : (note->pos + note->length);
-	}
-	else {
-		note = notes.getElement(i);
-		newLength = noteOffPos - note->pos;
-		if (reversed) {
-			newLength = -newLength;
-		}
-		newNoteLeftPos = reversed ? noteOffPos : note->pos;
-	}
-
-	// Don't allow a note to be created that's the length of the whole Clip. Because there's a scenario that can lead to
-	// this happening erroneously
-	if (newLength < effectiveLength) {
-		if (newLength <= 0) {
-			newLength = 1;
-		}
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-			                                                     modelStack->noteRowId, &notes, false);
-		}
-		note->pos = newNoteLeftPos;
-		note->setLength(newLength);
-		note->setLift(velocity);
-	}
-
-	ignoreNoteOnsBefore_ = 0;
-
-	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
+	// before its last moments or before recording began, leaves the notes alone
+	endRecordingNote(static_cast<int32_t>(noteOffPos), modelStack, action, velocity);
 }
 
 // Makes room for a note being recorded at pos, a tick long (InstrumentClip::recordNoteOn()), as playing over a note
@@ -1165,14 +1107,13 @@ void NoteRow::makeRoomToRecordAt(int32_t pos, int32_t effectiveLength, bool star
 // Ends the note being recorded, which recordNoteOn() added a tick long, as its pad is released at noteOffPos: it lasts
 // as long as the pad was held, from where recording placed its note on, so if quantizing moved its start, its end moves
 // as far. The notes it then covers are deleted: those the row didn't play while the pad was held, and any the moved
-// note would overlap. Returns false, changing nothing, if there's no such note: recordNoteOn() didn't add one, or it's
-// been changed since.
+// note would overlap. Pingponging, it covers the steps passed (endPingpongRecordingNote()). Returns false, changing
+// nothing, if there's no such note: recordNoteOn() didn't add one, or it's been changed since.
 bool NoteRow::endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action,
                                int32_t velocity) {
 	const int32_t pos = recordingNotePos_;
 	recordingNotePos_ = -1;
-	// Pingponging, the row may have turned round while the pad was held
-	if (pos < 0 || getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
+	if (pos < 0) {
 		return false;
 	}
 	int32_t i = notes.search(pos, GREATER_OR_EQUAL);
@@ -1221,6 +1162,11 @@ bool NoteRow::endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelS
 		ignoreNoteOnsBefore_ = 0;
 		sequenced = true;
 		clip->expectEvent();
+		return true;
+	}
+
+	if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
+		endPingpongRecordingNote(i, noteOffPos, heldTicks, modelStack, velocity);
 		return true;
 	}
 
@@ -1276,6 +1222,93 @@ bool NoteRow::endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelS
 	}
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 	return true;
+}
+
+// Ends the note being recorded on a pingponging row, at i, as its pad is released at noteOffPos, heldTicks after it was
+// pressed. Every note plays both ways there, going forward from its start and coming back from its end, so it covers
+// every step the playhead passed while the pad was held: from where the press placed it to the turnaround if the
+// playhead got there, and on to the release, which can be back past the press. With recording quantized, the release's
+// end rounds to the nearest step, as the press did, so the note starts on a step both ways. It replaces the notes in
+// those steps, whose sound the press's took, and cuts any running into them back to outside them.
+void NoteRow::endPingpongRecordingNote(int32_t i, int32_t noteOffPos, int64_t heldTicks,
+                                       ModelStackWithNoteRow* modelStack, int32_t velocity) {
+	const int32_t length = modelStack->getLoopLength();
+	const bool reversedNow = modelStack->isCurrentlyPlayingReversed();
+	const int32_t grid = InstrumentClip::getRecordQuantizeInterval(modelStack->song);
+
+	// Where the press placed the note: going forward its start, coming back its end, where the row reaches it then
+	const int32_t pressedAt = recordingNoteReversed_ ? notes.getElement(i)->pos + 1 : notes.getElement(i)->pos;
+
+	// The release, rounded to the nearest step: halfway, to the later one, as for a press. Playing in reverse, 0 is
+	// the turnaround at the end.
+	int32_t releasedAt = (reversedNow && noteOffPos == 0) ? length : noteOffPos;
+	if (grid) {
+		const int32_t intoStep = releasedAt % grid;
+		const bool later = (intoStep * 2 > grid) || (intoStep * 2 == grid && !reversedNow);
+		releasedAt = std::min(releasedAt - intoStep + (later ? grid : 0), length);
+	}
+
+	// The playhead's path while the pad was held, unfolded: 0 to length going forward, and length to 2 * length coming
+	// back. Held for less than the row's length, it passed at most one turnaround.
+	const int32_t cycle = 2 * length;
+	const int32_t releasedOnPath = reversedNow ? cycle - ((noteOffPos == 0) ? length : noteOffPos) : noteOffPos;
+	int32_t pressedOnPath = static_cast<int32_t>((releasedOnPath - heldTicks) % cycle);
+	if (pressedOnPath < 0) {
+		pressedOnPath += cycle;
+	}
+	const bool passedTheEnd = pressedOnPath < length && pressedOnPath + heldTicks >= length;
+	const bool passedTheStart = pressedOnPath >= length && pressedOnPath + heldTicks >= cycle;
+
+	int32_t start = passedTheStart ? 0 : std::min(pressedAt, releasedAt);
+	int32_t end = passedTheEnd ? length : std::max(pressedAt, releasedAt);
+	// At least a step, or a tick unquantized, from the press
+	const int32_t minLength = std::max<int32_t>(grid, 1);
+	if (end - start < minLength) {
+		if (recordingNoteReversed_) {
+			start = std::max<int32_t>(end - minLength, 0);
+			end = start + minLength;
+		}
+		else {
+			end = std::min(start + minLength, length);
+			start = end - minLength;
+		}
+	}
+
+	for (int32_t j = notes.getNumElements() - 1; j >= 0; --j) {
+		if (j == i) {
+			continue;
+		}
+		Note* other = notes.getElement(j);
+		const int32_t otherEnd = other->pos + other->length;
+		if (otherEnd <= start || other->pos >= end) {
+			continue;
+		}
+		if (other->pos < start) {
+			other->setLength(start - other->pos); // Keeps the part before
+		}
+		else if (otherEnd > end) {
+			other->pos = end; // Keeps the part after, still before the next note
+			other->setLength(otherEnd - end);
+		}
+		else {
+			notes.deleteAtIndex(j, 1);
+			if (j < i) {
+				i--;
+			}
+		}
+	}
+
+	Note* note = notes.getElement(i);
+	note->pos = start;
+	note->setLength(end - start);
+	note->setLift(velocity);
+
+	// Released before the row reached its note on, the row still mustn't play it there this pass: the press already
+	// sounded it
+	if (heldTicks > recordingNoteDelay_) {
+		ignoreNoteOnsBefore_ = 0;
+	}
+	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
 void NoteRow::complexSetNoteLength(Note* thisNote, uint32_t newLength, ModelStackWithNoteRow* modelStack,

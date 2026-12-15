@@ -4441,6 +4441,19 @@ ModelStackWithNoteRow* InstrumentClip::duplicateModelStackForClipBeingRecordedFr
 
 extern int16_t zeroMPEValues[kNumExpressionDimensions];
 
+// The number of sequencer ticks recording quantizes notes to, or 0 if it doesn't
+int32_t InstrumentClip::getRecordQuantizeInterval(Song* song) {
+	if (!FlashStorage::recordQuantizeLevel) {
+		return 0;
+	}
+	// If triplets are currently enabled in the song
+	uint32_t baseThing = song->tripletsOn ? 4 : 3;
+	// If this is larger than 0x7fffffff we have significant problems down the line, so just cast here so we're honest.
+	return static_cast<int32_t>(baseThing
+	                            << (8 + song->insideWorldTickMagnitude + song->insideWorldTickMagnitudeOffsetFromBPM
+	                                - FlashStorage::recordQuantizeLevel));
+}
+
 void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t velocity, bool forcePos0,
                                   int16_t const* mpeValuesOrNull, int32_t fromMIDIChannel) {
 
@@ -4467,16 +4480,8 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 		bool quantizedLater = false;
 
 		if (FlashStorage::recordQuantizeLevel) {
-			// If triplets are currently enabled in the song
-			uint32_t baseThing = modelStack->song->tripletsOn ? 4 : 3;
 			// Number of sequencer ticks we're quantizing to.
-			//
-			// If this is larger than 0x7fffffff we have significant problems down the line, so just cast here so we're
-			// honest.
-			auto quantizeInterval =
-			    static_cast<int32_t>(baseThing << (8 + modelStack->song->insideWorldTickMagnitude
-			                                       + modelStack->song->insideWorldTickMagnitudeOffsetFromBPM
-			                                       - FlashStorage::recordQuantizeLevel));
+			const int32_t quantizeInterval = getRecordQuantizeInterval(modelStack->song);
 			auto offset = static_cast<int32_t>(unquantizedPos % quantizeInterval);
 			quantizedPos = static_cast<int32_t>(unquantizedPos - static_cast<uint32_t>(offset));
 
@@ -4632,6 +4637,7 @@ doNormal: // Wrap it back to the start.
 	}
 	noteRow->recordingNotePos_ = distanceToNextNote ? addedAt : -1;
 	noteRow->recordingNoteDelay_ = noteOnDelay;
+	noteRow->recordingNoteReversed_ = reversed;
 	noteRow->recordingNotePressedTick_ = playbackHandler.getActualSwungTickCount();
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.

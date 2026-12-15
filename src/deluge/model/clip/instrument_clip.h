@@ -234,6 +234,7 @@ public:
 	                           int32_t buttonLatencyForTempolessRecord) override;
 	Error beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) override;
 	void recordEarlyNotes(ModelStackWithTimelineCounter* modelStack);
+	static int32_t getRecordQuantizeInterval(Song* song);
 	Clip* cloneAsNewOverdub(ModelStackWithTimelineCounter* modelStack, OverDubType newOverdubNature) override;
 	bool isAbandonedOverdub() override;
 	void quantizeLengthForArrangementRecording(ModelStackWithTimelineCounter* modelStack, int32_t lengthSoFar,
