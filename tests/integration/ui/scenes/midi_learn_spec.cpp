@@ -67,6 +67,7 @@
 /// reachability rule.
 
 #include "gui/ui/menu_view_of.h"
+#include "support/received_midi.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
@@ -1283,7 +1284,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(currentUIMode).to_equal(UI_MODE_MIDI_LEARN);
 		view.sectionMidiLearnPadPressed(true, 5);
 		bool thru = false;
-		playbackHandler.noteMessageReceived(deluge::midi::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
+		deluge::test::received::note(deluge::midi::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().a);
 		expect(legacy.channel_or_zone).to_equal(zone_of(cables().a, 3));
@@ -1326,7 +1327,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
 		view.sectionMidiLearnPadPressed(true, 6);
 		bool thru = false;
-		playbackHandler.midiCCReceived(deluge::midi::group_of(cables().a), 2, 74, 100, &thru);
+		deluge::test::received::cc(deluge::midi::group_of(cables().a), 2, 74, 100, &thru);
 		const Learned legacy = Learned::of(slot);
 		expect(legacy.cable).to_equal(&cables().a);
 		// The `IS_A_CC` bias is applied by `ccReceivedForMIDILearn` itself (`views/view.cpp`), not

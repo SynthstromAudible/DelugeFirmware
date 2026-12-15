@@ -18,6 +18,7 @@
 #include "io/midi/midi_engine.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "support/received_midi.h"
 #include "support/spec_device.h"
 
 #include "support/song_fixture.h"
@@ -148,7 +149,7 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 			Mode mode{learning};
 			ui.seen = {};
 			bool thru = false;
-			playbackHandler.noteMessageReceived(deluge::midi::group_of(cable()), true, 2, 60, 100, &thru);
+			deluge::test::received::note(deluge::midi::group_of(cable()), true, 2, 60, 100, &thru);
 			expect(ui.seen.got).to_equal(Got::NoteOn);
 			expect(ui.seen.number).to_equal(60);
 		}
@@ -159,7 +160,7 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		Current current{ui};
 		Mode mode{true};
 		bool thru = false;
-		playbackHandler.noteMessageReceived(deluge::midi::group_of(cable()), false, 2, 60, 0, &thru);
+		deluge::test::received::note(deluge::midi::group_of(cable()), false, 2, 60, 0, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
@@ -169,7 +170,7 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		for (const bool learning : {false, true}) {
 			Mode mode{learning};
 			ui.seen = {};
-			playbackHandler.programChangeReceived(deluge::midi::group_of(cable()), 3, 7);
+			deluge::test::received::program_change(deluge::midi::group_of(cable()), 3, 7);
 			expect(ui.seen.got).to_equal(Got::ProgramChange);
 			expect(ui.seen.channel).to_equal(3);
 			expect(ui.seen.number).to_equal(7);
@@ -181,7 +182,7 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		Current current{ui};
 		Mode mode{true};
 		bool thru = false;
-		playbackHandler.midiCCReceived(deluge::midi::group_of(cable()), 15, 74, 64, &thru);
+		deluge::test::received::cc(deluge::midi::group_of(cable()), 15, 74, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Cc);
 		expect(ui.seen.number).to_equal(74);
 	});
@@ -192,7 +193,7 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		MpeZone zone{4};
 		Mode mode{true};
 		bool thru = false;
-		playbackHandler.midiCCReceived(deluge::midi::group_of(cable()), 2, 74, 64, &thru);
+		deluge::test::received::cc(deluge::midi::group_of(cable()), 2, 74, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
@@ -201,12 +202,12 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		Current current{ui};
 		Mode mode{true};
 		bool thru = false;
-		playbackHandler.pitchBendReceived(deluge::midi::group_of(cable()), 15, 0, 64, &thru);
+		deluge::test::received::pitch_bend(deluge::midi::group_of(cable()), 15, 0, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::PitchBend);
 
 		MpeZone zone{4};
 		ui.seen = {};
-		playbackHandler.pitchBendReceived(deluge::midi::group_of(cable()), 2, 0, 64, &thru);
+		deluge::test::received::pitch_bend(deluge::midi::group_of(cable()), 2, 0, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
@@ -216,9 +217,9 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		Mode mode{true};
 		ViewLearnHeld held;
 		bool thru = false;
-		playbackHandler.noteMessageReceived(deluge::midi::group_of(cable()), true, 2, 60, 100, &thru);
-		playbackHandler.programChangeReceived(deluge::midi::group_of(cable()), 3, 7);
-		playbackHandler.midiCCReceived(deluge::midi::group_of(cable()), 15, 74, 64, &thru);
+		deluge::test::received::note(deluge::midi::group_of(cable()), true, 2, 60, 100, &thru);
+		deluge::test::received::program_change(deluge::midi::group_of(cable()), 3, 7);
+		deluge::test::received::cc(deluge::midi::group_of(cable()), 15, 74, 64, &thru);
 		expect(held.written()).to_be_false();
 	});
 });

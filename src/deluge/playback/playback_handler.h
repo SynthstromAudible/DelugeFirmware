@@ -44,7 +44,12 @@ class Kit;
 namespace deluge::midi {
 class Device;
 class GroupRef;
+struct Message;
 } // namespace deluge::midi
+namespace deluge::project {
+struct ClipMuteTarget;
+struct SectionLaunchTarget;
+} // namespace deluge::project
 class NoteRow;
 class Song;
 
@@ -227,19 +232,35 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	void pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
-	                       bool* doingMidiThru);
-	void midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
-	                    bool* doingMidiThru);
-	void programChangeReceived(deluge::midi::GroupRef from, int32_t channel, int32_t program);
-	void aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
-	                        bool* doingMidiThru); // noteCode -1 means channel-wide
+	/// @brief Hand a received channel-voice message to the control layer's dispatcher (deluge::control::dispatch),
+	/// which decides what hears it: MIDI learn, MPE expression, the global commands and the song's section and clip
+	/// mappings (as MidiBindings and the mapping index match them), MIDI follow, the song's learned knobs and the
+	/// outputs.
+	/// @param from          The group the message arrived on.
+	/// @param message       The message; a CC 123 at 0 is all notes off, other channel-mode CCs reach nothing.
+	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
+	///                      none).
+	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
+	/// @brief A global command pressed by received MIDI (deluge::control::dispatch decides when).
+	/// @param command The command.
+	/// @param note    The note or CC that pressed it (TRANSPOSE reads it).
+	void midiCommandPressed(GlobalMIDICommand command, int32_t note);
+	/// @brief A momentary global command (TRANSPOSE, FILL, SHIFT) let go by received MIDI; any other does nothing.
+	/// @param command The command.
+	/// @param note    The note or CC that let it go (TRANSPOSE reads it).
+	void midiCommandReleased(GlobalMIDICommand command, int32_t note);
+	/// @brief A section's launch pressed by received MIDI: the section is armed (from the arrangement, the session
+	/// first).
+	/// @param target The section.
+	void midiMappingPressed(const deluge::project::SectionLaunchTarget& target);
+	/// @brief A session clip's mute pressed by received MIDI: the clip is toggled (from the arrangement, the session
+	/// first).
+	/// @param target The clip.
+	void midiMappingPressed(const deluge::project::ClipMuteTarget& target);
 	void loopCommand(OverDubType overdubNature);
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
-	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
-	                         bool* doingMidiThru);
 	bool subModeAllowsRecording();
 
 	float calculateBPM(float timePerInternalTick);
@@ -341,9 +362,6 @@ private:
 	// void scheduleNextTimerTick();
 	bool startIgnoringMidiClockInputIfNecessary();
 	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action);
-	bool offerNoteToLearnedThings(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommands(deluge::midi::GroupRef from, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommandsOff(deluge::midi::GroupRef from, int32_t channel, int32_t note);
 	void decideOnCurrentPlaybackMode();
 	float getCurrentInternalTickFloatFollowingExternalClock();
 	void scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutTicksPer, uint64_t fractionLastTimerTick,

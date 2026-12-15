@@ -15,6 +15,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/received_midi.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -171,8 +172,8 @@ void learn_lpf() {
 void send_learned_cc(uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.midiCCReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
-	                               value, &thru);
+	deluge::test::received::cc(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
+	                           value, &thru);
 }
 
 /// @brief The shortcut cable's depth on the current clip's sound.

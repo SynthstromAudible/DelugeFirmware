@@ -27,6 +27,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
+#include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "util/output_trace.h"
 
@@ -111,8 +112,8 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		deluge::midi::GroupProtocol group;
 		(void)group.set_zones(deluge::midi::Direction::In, 7, 15);
 		bool thru = false;
-		playbackHandler.noteMessageReceived(deluge::midi::GroupRef{rig.a, group}, true, 3, 60, 100, &thru);
-		playbackHandler.noteMessageReceived(deluge::midi::group_of(rig.a), true, 3, 62, 100, &thru);
+		deluge::test::received::note(deluge::midi::GroupRef{rig.a, group}, true, 3, 60, 100, &thru);
+		deluge::test::received::note(deluge::midi::group_of(rig.a), true, 3, 62, 100, &thru);
 		expect(holds(*rig.zoned, 60)).to_be_true();
 		expect(holds(*rig.zoned, 62)).to_be_false();
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(0);

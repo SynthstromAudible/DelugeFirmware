@@ -902,7 +902,7 @@ kind = "regression"
 gates = "MIDI output on DIN and USB stays what the app has always sent, and no SysEx is lost to a full queue"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "midi_output"
-markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE", "MO-ROLE-COMPUTER-DEVICES", "MO-ROLE-RETURN", "MO-ROLE-AUTO", "MO-ROLE-LAST-WINS", "MO-ROLE-SAME", "MO-ROLE-AUTO-AGAIN", "MO-ENDPOINTS", "MO-COMPUTER-REPLUG", "MO-COMPUTER-QUEUE", "MO-STALE-WRITE", "MO-COMPUTER-GONE-SYSEX", "MO-NO-SEND-PORTS", "MO-LUMI-ONCE", "MO-PORTS-BROADCAST", "MO-PORTS-BROADCAST-2", "MO-PORT-CLOCK-OFF", "MO-SYSEX-PORT-BROADCAST", "MO-SYSEX-PORT-ANNOUNCE", "MO-SYSEX-PORT-RECOUNT", "MO-LUMI-BLOCK-CONFIG"]
+markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE", "MO-ROLE-COMPUTER-DEVICES", "MO-ROLE-RETURN", "MO-ROLE-AUTO", "MO-ROLE-LAST-WINS", "MO-ROLE-SAME", "MO-ROLE-AUTO-AGAIN", "MO-ENDPOINTS", "MO-COMPUTER-REPLUG", "MO-COMPUTER-QUEUE", "MO-STALE-WRITE", "MO-COMPUTER-GONE-SYSEX", "MO-NO-SEND-PORTS", "MO-LUMI-ONCE", "MO-PORTS-BROADCAST", "MO-PORTS-BROADCAST-2", "MO-PORT-CLOCK-OFF", "MO-SYSEX-PORT-BROADCAST", "MO-SYSEX-PORT-ANNOUNCE", "MO-SYSEX-PORT-RECOUNT", "MO-LUMI-BLOCK-CONFIG", "MO-FEEDBACK-BOUND-DIN", "MO-FEEDBACK-BOUND-USB", "MO-FEEDBACK-BOUND-OTHER-CABLES", "MO-FEEDBACK-UNBOUND-DIN", "MO-FEEDBACK-UNBOUND-USB", "MO-FEEDBACK-UNDIFFERENTIATED-DIN", "MO-FEEDBACK-UNDIFFERENTIATED-USB"]
 result = "MO-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -2938,8 +2938,9 @@ paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/u
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
 paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
-         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
+         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/control/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
+         "tests/unit/control/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
          "tests/component/differential/midi_wire_differential/**"]

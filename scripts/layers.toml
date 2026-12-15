@@ -67,6 +67,10 @@ path = "midi"
 clean = true
 
 [[directory]]
+path = "control"
+clean = true
+
+[[directory]]
 path = "music"
 
 [[directory]]
@@ -303,6 +307,18 @@ may_include = [
     "base/panic.h",
     # the FPU division helpers: an iterance steps its cycle with no integer divide
     "base/divide.h",
+]
+
+# What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
+[[library]]
+name = "control"
+root = "src/control"
+prefix = "control/"
+clean = true
+may_include = [
+    "midi/",
+    "project/",
+    "base/function_ref.h",
 ]
 
 # The float instrument: behind the instrument boundary, over the float voice pool, its engine rows and the float DSP

@@ -33,6 +33,7 @@
 #include "project/device_settings.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/received_midi.h"
 #include "support/root_input.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -984,18 +985,18 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		bool thru = false;
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.noteMessageReceived(deluge::midi::group_of(cable()), true, 9, 64, 100, &thru);
+		deluge::test::received::note(deluge::midi::group_of(cable()), true, 9, 64, 100, &thru);
 		expect(slot.cable).to_equal(&cable());
 		expect(slot.channelOrZone).to_equal(9);
 		expect(slot.noteOrCC).to_equal(64);
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.programChangeReceived(deluge::midi::group_of(cable()), 3, 7);
+		deluge::test::received::program_change(deluge::midi::group_of(cable()), 3, 7);
 		expect(slot.channelOrZone).to_equal(3 + IS_A_PC);
 		expect(slot.noteOrCC).to_equal(7);
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.midiCCReceived(deluge::midi::group_of(cable()), 15, 20, 127, &thru);
+		deluge::test::received::cc(deluge::midi::group_of(cable()), 15, 20, 127, &thru);
 		expect(slot.channelOrZone).to_equal(15 + IS_A_CC);
 		expect(slot.noteOrCC).to_equal(20);
 

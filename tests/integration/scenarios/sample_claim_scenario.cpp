@@ -31,6 +31,7 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "session_clips.h"
+#include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -1756,8 +1757,8 @@ void sendNextSongDuringSlice() {
 	command.noteOrCC = kNextSongNote;
 	bool thru = false;
 	const size_t queuedBefore = deluge::base::notify::notices().size();
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kNextSongChannel,
-	                                    kNextSongNote, 64, &thru);
+	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kNextSongChannel,
+	                             kNextSongNote, 64, &thru);
 	g_nextHeld = playbackHandler.nextSongPending_;
 	// Read the notices the command raised and put every one back, in order, for the UI to drain as it would.
 	std::vector<deluge::base::notify::Notice> queued;
@@ -1774,8 +1775,8 @@ void sendNextSongDuringSlice() {
 	// The job that lets it go, run while the slice is still out: it must keep holding it.
 	playbackHandler.slowRoutine();
 	g_nextHeldThrough = playbackHandler.nextSongPending_;
-	playbackHandler.noteMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), false,
-	                                    kNextSongChannel, kNextSongNote, 0, &thru);
+	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), false, kNextSongChannel,
+	                             kNextSongNote, 0, &thru);
 	command = g_nextCommandBefore;
 }
 

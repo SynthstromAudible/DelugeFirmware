@@ -23,6 +23,7 @@
 /// Stage 2 resolves today's engine fields through the adapter (midi_settings_adapter.h), rebuilding whenever they
 /// differ from the copy it last resolved, so any writer of them is seen by the next lookup.
 
+#include "control/midi_dispatch.h"
 #include "io/midi/midi_settings_adapter.h"
 #include "project/device_settings.h"
 #include "project/midi_resolver.h"
@@ -44,16 +45,16 @@ public:
 	/// @brief Bindings that answer no command and follow no CC until the first refresh().
 	MidiBindings();
 
-	/// @brief Whether a message from @p from fires @p command.
+	/// @brief Whether a control from @p from fires @p command.
 	/// @param command The command.
 	/// @param from    The device the message came from.
-	/// @param channel The channel in the legacy encoding (0–15 a channel, 16/17 a zone; plus 18 for a CC, plus 36 for
-	///                a program change).
-	/// @param note    The note, CC or program; any value, -32768 (all notes off) included.
-	/// @return Whether the control in force for @p command on @p from answers the message. The devices that apply are
-	///         every device when input differentiation is off, else those whose cable hears @p from.
+	/// @param control The control: a note, CC or program change on a raw channel, with its MPE zone when the channel is
+	///                a zone's master or member; its number may be -32768 (all notes off).
+	/// @return Whether the control in force for @p command on @p from answers @p control on its raw channel or, when
+	///         it has one, its zone. The devices that apply are every device when input differentiation is off, else
+	///         those whose cable hears @p from.
 	[[nodiscard]] bool commandAnswers(deluge::project::GlobalCommand command, const deluge::midi::Device& from,
-	                                  int32_t channel, int32_t note) const;
+	                                  const deluge::control::Control& control) const;
 
 	/// @brief Which param each CC follows, as MIDI follow's lookup reads it.
 	/// @return Tables into this object's own arrays: always valid, their contents rewritten by a refresh() that
