@@ -1814,7 +1814,7 @@ void noteTarget(Song* song) {
 
 /// Every melodic clip's rows as compared across a scale change: scale mode, scroll, and each row's pitch and notes.
 std::vector<int32_t> melodicShape(Song* song) {
-	std::vector<int32_t> shape{song->project.scale.key.rootNote, song->project.scale.key.modeNotes.bits()};
+	std::vector<int32_t> shape{song->project.scale.key.root, song->project.scale.key.mode.bits()};
 	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT) {
 			continue;
@@ -2670,9 +2670,12 @@ void transposeScreenTarget(Song* song) {
 	const int32_t off_screen = start + width;
 	if (off_screen + 24 < clip->loopLength()) {
 		const int32_t y = clip->noteRows[index].y();
-		const int32_t to = song->project.scale.key.incrementYNoteInKey(clip->getDisplayAnchorYNote(y, song), 1, false,
-		                                                               clip->inScaleMode)
-		                   + (y - clip->getDisplayAnchorYNote(y, song));
+		const deluge::music::Key& key = song->project.scale.key;
+		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
+		const int32_t to =
+		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
+		                       : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+		    + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);

@@ -157,7 +157,7 @@ void on_connected(Device& device) {
 	uint8_t upperZoneLastChannel = device.group().zones(deluge::midi::Direction::In).upper_last_member();
 	uint8_t lowerZoneLastChannel = device.group().zones(deluge::midi::Direction::In).lower_last_member();
 
-	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
+	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.mode);
 
 	if (lowerZoneLastChannel != 0 || upperZoneLastChannel != 15) {
 		setMIDIMode(device, MIDIMode::MPE);
@@ -180,7 +180,7 @@ void on_connected(Device& device) {
 	}
 
 	// Since we're in the neighbourhood, set the root and scale
-	setRootNote(device, currentSong->project.scale.key.rootNote % kOctaveSize);
+	setRootNote(device, currentSong->project.scale.key.root % kOctaveSize);
 	setScale(device, currentScale);
 
 	// Run colour-setting hook.
@@ -193,11 +193,11 @@ void on_write_hosted_device_to_file(Device& device) {
 }
 
 void on_change_root_note(Device& device) {
-	setRootNote(device, currentSong->project.scale.key.rootNote % kOctaveSize);
+	setRootNote(device, currentSong->project.scale.key.root % kOctaveSize);
 }
 
 void on_change_scale(Device& device) {
-	Scale scale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
+	Scale scale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.mode);
 	setScale(device, scale);
 }
 

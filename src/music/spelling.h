@@ -1,6 +1,6 @@
 #pragma once
 
-#include "music/musical_key.h"
+#include "music/key.h"
 
 #include <cstdint>
 
@@ -18,29 +18,29 @@ enum class Spelling : uint8_t {
 /// no mode of the major scale takes the relative major of its root when it is major-ish (PitchClassSet::majorness), or
 /// of its root + 3 when minor-ish.
 /// @param key The key; its root may lie outside 0..11.
-[[nodiscard]] bool prefers_flats(const MusicalKey& key);
+[[nodiscard]] bool prefers_flats(const Key& key);
 
 /// @return @p key's spelling.
-[[nodiscard]] inline Spelling spelling_of(const MusicalKey& key) {
+[[nodiscard]] inline Spelling spelling_of(const Key& key) {
 	return prefers_flats(key) ? Spelling::Flats : Spelling::Sharps;
 }
 
 /// @return Whether @p note, in any octave, is a note of @p key's scale.
-[[nodiscard]] bool is_in_key(const MusicalKey& key, int32_t note);
+[[nodiscard]] bool is_in_key(const Key& key, int32_t note);
 
 /// @brief The in-key note an out-of-key note is shown on.
 /// @return @p note if it is in @p key; else the nearest in-key note below it (Sharps) or above it (Flats).
-[[nodiscard]] int32_t accidental_anchor(const MusicalKey& key, int32_t note, Spelling spelling);
+[[nodiscard]] int32_t accidental_anchor(const Key& key, int32_t note, Spelling spelling);
 
 /// @brief A key with its spelling worked out once, for code that asks about many notes.
 struct SpelledKey {
-	explicit SpelledKey(const MusicalKey& key_) : key(key_), spelling(spelling_of(key_)) {}
+	explicit SpelledKey(const Key& key_) : key(key_), spelling(spelling_of(key_)) {}
 
 	/// @return The in-key note @p note is displayed on (accidental_anchor in this key's spelling).
 	[[nodiscard]] int32_t display_anchor(int32_t note) const { return accidental_anchor(key, note, spelling); }
 	[[nodiscard]] bool flats() const { return spelling == Spelling::Flats; }
 
-	MusicalKey key;
+	Key key;
 	Spelling spelling;
 };
 

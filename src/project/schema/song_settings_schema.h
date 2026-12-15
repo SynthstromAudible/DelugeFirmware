@@ -93,8 +93,8 @@ inline constexpr std::array kGrooveFields{
     sch::scalar<&Groove::swing_interval>("swingInterval", kSyncLevels),
 };
 
-inline constexpr auto kRoot = [](auto& scale) -> auto& { return scale.key.rootNote; };
-inline constexpr auto kModeNotes = [](auto& scale) -> auto& { return scale.key.modeNotes; };
+inline constexpr auto kRoot = [](auto& scale) -> auto& { return scale.key.root; };
+inline constexpr auto kModeNotes = [](auto& scale) -> auto& { return scale.key.mode; };
 
 inline constexpr std::array kScaleFields{
     sch::scalar_at<ScaleSettings, ScaleSettings, kRoot>("rootNote"),

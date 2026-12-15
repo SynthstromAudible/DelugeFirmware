@@ -19,7 +19,7 @@ int32_t exit_scale_mode(InstrumentClip& clip, Song& song) {
 	int32_t adjust = clip.getYNoteFromYVisual(clip.yScroll + 1, &song) - 1 - clip.yScroll;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		const int32_t pitch = clip.getYNoteFromYDisplay(y, &song);
-		if (deluge::music::same_pitch_class(static_cast<int16_t>(song.project.scale.key.rootNote),
+		if (deluge::music::same_pitch_class(static_cast<int16_t>(song.project.scale.key.root),
 		                                    static_cast<int16_t>(pitch))) {
 			adjust = pitch - y - clip.yScroll;
 			break;

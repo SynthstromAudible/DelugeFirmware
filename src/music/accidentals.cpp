@@ -3,6 +3,7 @@
 #include "music/degree_letters.h"
 
 #include <cstdlib>
+#include <optional>
 
 namespace deluge::music {
 
@@ -28,7 +29,7 @@ namespace {
 /// Every note moves with its anchor's degree letter.
 NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const LetterMapping& mapping) {
 	const int32_t anchor = lineage_anchor(pitch, marker, old_key);
-	const uint8_t anchor_interval = old_key.key.intervalOf(anchor);
+	const uint8_t anchor_interval = old_key.key.interval_of(anchor);
 
 	// The anchor's letter, and the interval its shift is measured from. An anchor which is a note of the source scale
 	// (or a kept one, remembering its letter) is measured from itself; any other is an alteration of the major
@@ -107,15 +108,15 @@ NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledK
 	// themselves, so those which land outside the new key come back to it unmarked.
 	const int32_t derived_anchor = old_key.display_anchor(pitch);
 	const bool anchor_stays = derived_anchor != pitch
-	                          && !target_scale.contains(static_cast<int8_t>(old_key.key.intervalOf(pitch)))
-	                          && target_scale.contains(static_cast<int8_t>(old_key.key.intervalOf(derived_anchor)));
+	                          && !target_scale.contains(static_cast<int8_t>(old_key.key.interval_of(pitch)))
+	                          && target_scale.contains(static_cast<int8_t>(old_key.key.interval_of(derived_anchor)));
 	return {.pitch = pitch, .anchor = anchor_stays ? derived_anchor : pitch};
 }
 
 /// Each degree of the old key shifts by change[degree] semitones.
 NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
                           AccidentalHandling handling) {
-	const MusicalKey& key = old_key.key;
+	const Key& key = old_key.key;
 	int32_t anchor = lineage_anchor(pitch, marker, old_key);
 
 	const bool is_own_in_key_anchor = anchor == pitch && is_in_key(key, pitch);
@@ -129,10 +130,11 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 			anchor = old_key.display_anchor(pitch);
 		}
 	}
-	if (!is_in_key(key, anchor)) {
+	const std::optional<uint8_t> degree = key.degree_of(anchor);
+	if (!degree) {
 		return {.pitch = pitch, .anchor = pitch}; // no anchor to follow
 	}
-	const int32_t new_anchor = anchor + change.offsets[static_cast<uint8_t>(key.degreeOf(anchor))];
+	const int32_t new_anchor = anchor + change.offsets[*degree];
 	return {.pitch = new_anchor + (pitch - anchor), .anchor = new_anchor};
 }
 

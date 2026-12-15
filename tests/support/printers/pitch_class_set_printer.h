@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 
@@ -86,8 +86,8 @@ inline std::ostream& operator<<(std::ostream& os, const ScaleSet& set) {
 /// @param os The stream to print to.
 /// @param k The key.
 /// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const MusicalKey& k) {
-	return os << "{root " << k.rootNote << ", mode " << k.modeNotes << "}";
+inline std::ostream& operator<<(std::ostream& os, const Key& k) {
+	return os << "{root " << k.root << ", mode " << k.mode << "}";
 }
 
 } // namespace deluge::music

@@ -5,7 +5,7 @@ add_library(deluge_music STATIC
     accidental_display.cpp
     accidentals.cpp
     degree_letters.cpp
-    musical_key.cpp
+    key.cpp
     note_length.cpp
     chords.cpp
     pitch_class_set.cpp

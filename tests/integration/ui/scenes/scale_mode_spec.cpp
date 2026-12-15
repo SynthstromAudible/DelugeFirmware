@@ -46,7 +46,7 @@ namespace {
 /// @brief The lowest pad row showing the song's root note, if any.
 [[nodiscard]] std::optional<int32_t> root_row(InstrumentClip& clip) {
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		if (deluge::music::same_pitch_class(static_cast<int16_t>(currentSong->project.scale.key.rootNote),
+		if (deluge::music::same_pitch_class(static_cast<int16_t>(currentSong->project.scale.key.root),
 		                                    static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong)))) {
 			return y;
 		}
@@ -89,7 +89,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 				(void)deluge::model::exit_scale_mode(clip, *currentSong);
 				clip.yScroll += scroll;
 				// The song's root, pinned at a pad row as the keyboard names one, else at its own row.
-				const int32_t root = currentSong->project.scale.key.rootNote;
+				const int32_t root = currentSong->project.scale.key.root;
 				const std::optional<int32_t> kept = pin ? pin : root_row(clip);
 				const int32_t pitch = kept ? clip.getYNoteFromYDisplay(*kept, currentSong) : 0;
 				const int32_t steps = undo_steps();
@@ -114,7 +114,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		const int32_t pitch = clip.getYNoteFromYDisplay(3, currentSong);
 		const int32_t steps = undo_steps();
 		(void)deluge::model::change_root_note(clip, *currentSong, pitch, 3);
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(pitch % 12);
+		expect(currentSong->project.scale.key.root % 12).to_equal(pitch % 12);
 		expect(undo_steps()).to_equal(steps + 1, "one undo step");
 		expect(clip.getYNoteFromYDisplay(3, currentSong)).to_equal(pitch, "the row keeps its pitch");
 	});
@@ -131,7 +131,7 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 
 		const int32_t pitch = clip.getYNoteFromYDisplay(4, currentSong);
 		expect(edits.root_from_row(current_address(), 4)).to_equal(bind::ScaleOutcome{.ran = true, .key = true});
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(pitch % 12, "row 4's pitch the root");
+		expect(currentSong->project.scale.key.root % 12).to_equal(pitch % 12, "row 4's pitch the root");
 
 		expect(edits.exit_scale_mode(current_address(), bind::ScalePresentation::ClipScreen)).to_be_true();
 		expect(edits.enter_scale_mode(current_address(), bind::ScaleEntry::clip_screen_on(std::nullopt)))

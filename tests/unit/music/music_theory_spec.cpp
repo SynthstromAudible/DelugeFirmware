@@ -1,4 +1,4 @@
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -464,24 +465,24 @@ describe note_set_group("note set", ${
 
 describe musical_key_group("musical key", ${
 	it("a default key is C with only the root", _ {
-		MusicalKey k;
-		expect(k.rootNote).to_equal(0);
-		expect(k.modeNotes.count()).to_equal(1);
-		expect(k.modeNotes.contains(0)).to_be_true();
+		Key k;
+		expect(k.root).to_equal(0);
+		expect(k.mode.count()).to_equal(1);
+		expect(k.mode.contains(0)).to_be_true();
 	});
 
 	it("interval of", _ {
-		MusicalKey key;
+		Key key;
 		for (int8_t octave = -10; octave <= 10; octave++) {
 			for (uint8_t note = 0; note < 12; note++) {
 				for (uint8_t root = 0; root < 12; root++) {
-					key.rootNote = root;
+					key.root = root;
 					if (root <= note) {
-						expect(key.intervalOf(note + octave * 12)).to_equal(note - root);
+						expect(key.interval_of(note + octave * 12)).to_equal(note - root);
 					}
 					else {
 						// Consider: root B==11, note D=2, offset=3
-						expect(key.intervalOf(note + octave * 12)).to_equal(12 - root + note);
+						expect(key.interval_of(note + octave * 12)).to_equal(12 - root + note);
 					}
 				}
 			}
@@ -489,25 +490,25 @@ describe musical_key_group("musical key", ${
 	});
 
 	it("degree of", _ {
-		MusicalKey key;
-		key.rootNote = 9; // A
-		key.modeNotes = deluge::test::preset_steps("minor");
+		Key key;
+		key.root = 9; // A
+		key.mode = deluge::test::preset_steps("minor");
 
 		for (int octave = -2; octave <= 2; octave++) {
 			// In key
-			expect(key.degreeOf(9 + octave * 12)).to_equal(0);  // A
-			expect(key.degreeOf(11 + octave * 12)).to_equal(1); // B
-			expect(key.degreeOf(0 + octave * 12)).to_equal(2);  // C
-			expect(key.degreeOf(2 + octave * 12)).to_equal(3);  // D
-			expect(key.degreeOf(4 + octave * 12)).to_equal(4);  // E
-			expect(key.degreeOf(5 + octave * 12)).to_equal(5);  // F
-			expect(key.degreeOf(7 + octave * 12)).to_equal(6);  // G
+			expect(key.degree_of(9 + octave * 12)).to_equal(std::optional<uint8_t>{0});  // A
+			expect(key.degree_of(11 + octave * 12)).to_equal(std::optional<uint8_t>{1}); // B
+			expect(key.degree_of(0 + octave * 12)).to_equal(std::optional<uint8_t>{2});  // C
+			expect(key.degree_of(2 + octave * 12)).to_equal(std::optional<uint8_t>{3});  // D
+			expect(key.degree_of(4 + octave * 12)).to_equal(std::optional<uint8_t>{4});  // E
+			expect(key.degree_of(5 + octave * 12)).to_equal(std::optional<uint8_t>{5});  // F
+			expect(key.degree_of(7 + octave * 12)).to_equal(std::optional<uint8_t>{6});  // G
 			// Out of key
-			expect(key.degreeOf(10 + octave * 12)).to_equal(-1); // A#
-			expect(key.degreeOf(1 + octave * 12)).to_equal(-1);  // C#
-			expect(key.degreeOf(3 + octave * 12)).to_equal(-1);  // D#
-			expect(key.degreeOf(6 + octave * 12)).to_equal(-1);  // F#
-			expect(key.degreeOf(8 + octave * 12)).to_equal(-1);  // G#
+			expect(key.degree_of(10 + octave * 12)).to_equal(std::optional<uint8_t>{}); // A#
+			expect(key.degree_of(1 + octave * 12)).to_equal(std::optional<uint8_t>{});  // C#
+			expect(key.degree_of(3 + octave * 12)).to_equal(std::optional<uint8_t>{});  // D#
+			expect(key.degree_of(6 + octave * 12)).to_equal(std::optional<uint8_t>{});  // F#
+			expect(key.degree_of(8 + octave * 12)).to_equal(std::optional<uint8_t>{});  // G#
 		}
 	});
 });

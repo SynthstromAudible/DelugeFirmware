@@ -445,7 +445,7 @@ void InstrumentClipMinder::drawActualNoteCode(int16_t noteCode) {
 
 void InstrumentClipMinder::cycleThroughScales() {
 	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{});
-	displayScaleName(currentSong->project.scale.key.getCurrentScale());
+	displayScaleName(currentSong->project.scale.key.scale_choice());
 }
 
 // Returns if the scale could be changed or not
@@ -465,7 +465,7 @@ void InstrumentClipMinder::displayScaleName(deluge::music::ScaleChoice scale) {
 }
 
 void InstrumentClipMinder::displayCurrentScaleName() {
-	displayScaleName(currentSong->project.scale.key.getCurrentScale());
+	displayScaleName(currentSong->project.scale.key.scale_choice());
 }
 
 // Returns whether currentClip is now active on Output / Instrument

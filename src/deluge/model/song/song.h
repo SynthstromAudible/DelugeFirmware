@@ -33,7 +33,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/sync.h"
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
@@ -193,7 +193,7 @@ public:
 	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
 	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
-	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
 	                                                     InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);

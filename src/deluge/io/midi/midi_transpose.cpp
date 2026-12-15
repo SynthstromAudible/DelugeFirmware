@@ -14,6 +14,7 @@
 #include "music/pitch.h"
 #include "playback/render_requests.h"
 #include "util/notify.h"
+#include <optional>
 
 namespace MIDITranspose {
 
@@ -38,9 +39,9 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 		if (!currentSong->hasBeenTransposed) {
 			/* First transpose event in a new song snaps to nearest octave */
 			currentSong->transposeOffset =
-			    (currentSong->project.scale.key.rootNote - newNoteOrCC) / deluge::music::kStepsPerOctave;
-			if (currentSong->project.scale.key.rootNote < newNoteOrCC) {
-				if (abs((currentSong->project.scale.key.rootNote - newNoteOrCC) % deluge::music::kStepsPerOctave) > 6) {
+			    (currentSong->project.scale.key.root - newNoteOrCC) / deluge::music::kStepsPerOctave;
+			if (currentSong->project.scale.key.root < newNoteOrCC) {
+				if (abs((currentSong->project.scale.key.root - newNoteOrCC) % deluge::music::kStepsPerOctave) > 6) {
 					currentSong->transposeOffset -= 1;
 				}
 			}
@@ -49,14 +50,13 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 		}
 
 		int32_t semitones;
-		semitones = (newNoteOrCC + currentSong->transposeOffset) - currentSong->project.scale.key.rootNote;
+		semitones = (newNoteOrCC + currentSong->transposeOffset) - currentSong->project.scale.key.root;
 
 		if (controlMethod == MIDITransposeControlMethod::INKEY) {
 
-			int8_t degree = currentSong->project.scale.key.degreeOf(newNoteOrCC);
-			if (degree >= 0) {
+			if (const std::optional<uint8_t> degree = currentSong->project.scale.key.degree_of(newNoteOrCC)) {
 				const auto octaves = static_cast<int8_t>(deluge::music::octave_of(semitones));
-				int32_t steps = octaves * currentSong->project.scale.key.modeNotes.count() + degree;
+				const int32_t steps = (octaves * currentSong->project.scale.key.mode.count()) + *degree;
 
 				(void)deluge::edits::change_scale(
 				    *currentSong, deluge::edits::scale::Transpose{.amount = steps, .chromatic = false}, kTransposeStep);
@@ -102,9 +102,9 @@ void doTranspose(bool on, int32_t newNoteOrCC) {
 	if (isOLEDSessionView) {
 		// The root note the song or arranger view last showed (legacy's `SessionView::lastDisplayedRootNote`).
 		static int16_t lastDisplayedRootNote = 0;
-		if (currentSong->project.scale.key.rootNote != lastDisplayedRootNote) {
+		if (currentSong->project.scale.key.root != lastDisplayedRootNote) {
 			currentSong->displayCurrentRootNoteAndScaleName();
-			lastDisplayedRootNote = static_cast<int16_t>(currentSong->project.scale.key.rootNote);
+			lastDisplayedRootNote = static_cast<int16_t>(currentSong->project.scale.key.root);
 		}
 	}
 }

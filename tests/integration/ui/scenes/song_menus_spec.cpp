@@ -152,17 +152,17 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 	it("changes the scale from the SCALE list as one undo step, which undoes", _ {
 		Over over;
 		actionLogger.deleteAllLogs();
-		const deluge::music::PitchClassSet before = currentSong->project.scale.key.modeNotes;
+		const deluge::music::PitchClassSet before = currentSong->project.scale.key.mode;
 		expect(openSongMenu(SongMenu::SelectScale)).to_be_true();
 		expect(showing(cm::DescriptorId::SelectScale)).to_be_true();
 		// The list's accept, with the menu still up over the view
 		deluge::gui::shell_host::song_actions().select_scale(deluge::test::preset("blues"));
-		expect(currentSong->project.scale.key.modeNotes).to_equal(deluge::test::preset_steps("blues"));
+		expect(currentSong->project.scale.key.mode).to_equal(deluge::test::preset_steps("blues"));
 		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true);
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
 		actionLogger.revert(BEFORE, false, false);
-		expect(currentSong->project.scale.key.modeNotes == before).to_equal(true);
+		expect(currentSong->project.scale.key.mode).to_equal(before);
 		actionLogger.deleteAllLogs();
 	});
 

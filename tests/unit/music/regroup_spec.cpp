@@ -1,6 +1,6 @@
 #include "music/accidentals.h"
 #include "music/degree_letters.h"
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/regroup.h"
 #include "music/scale_changes.h"
@@ -35,9 +35,9 @@ static_assert(RowSource<Rows>);
 
 const PitchClassSet kMajor{0, 2, 4, 5, 7, 9, 11};
 
-MusicalKey c_major() {
-	MusicalKey key;
-	key.modeNotes = kMajor;
+Key c_major() {
+	Key key;
+	key.mode = kMajor;
 	return key;
 }
 
@@ -117,9 +117,9 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 		const RegroupPlanner::NoteFate fate = planner.fate(61, AnchorMarker::derived(), plan);
 		const NoteDestination d = destination(61, AnchorMarker::derived(), SpelledKey{c_major()}, t.change,
 		                                      AccidentalHandling::FollowAnchor);
-		MusicalKey final_key = c_major();
-		final_key.modeNotes = t.change.target;
-		final_key.rootNote = static_cast<int16_t>(t.semitones);
+		Key final_key = c_major();
+		final_key.mode = t.change.target;
+		final_key.root = static_cast<int16_t>(t.semitones);
 		expect(fate.pitch).to_equal(d.pitch);
 		expect(fate.marker == d.marker_under(SpelledKey{final_key}, t.semitones)).to_equal(true);
 	});

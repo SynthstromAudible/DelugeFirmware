@@ -110,8 +110,6 @@ src/effects/words.h	house-enumerator-case	24
 src/effects/words.h	readability-identifier-naming	10
 src/music/chords.cpp	readability-identifier-naming	1
 src/music/degree_letters.h	modernize-avoid-c-arrays	1
-src/music/musical_key.cpp	readability-identifier-naming	21
-src/music/musical_key.h	readability-identifier-naming	24
 src/music/note_length.h	house-enumerator-case	1
 src/music/note_length.h	readability-identifier-naming	1
 src/music/note_names.h	house-enumerator-case	3

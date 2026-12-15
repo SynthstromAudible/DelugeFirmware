@@ -83,9 +83,9 @@ std::expected<void, LoadError> decode(const Value& song, Groove& groove, const D
 
 Value encode(const ScaleSettings& scale) {
 	auto map = Value::makeMap();
-	map.set("rootNote", Value::makeNumber(scale.key.rootNote));
+	map.set("rootNote", Value::makeNumber(scale.key.root));
 	auto modeNotes = Value::makeArray();
-	for (const uint8_t note : scale.key.modeNotes) {
+	for (const uint8_t note : scale.key.mode) {
 		auto box = Value::makeMap();
 		box.set("modeNote", Value::makeNumber(note));
 		modeNotes.append(std::move(box));
@@ -104,12 +104,12 @@ std::expected<void, LoadError> decode(const Value& song, ScaleSettings& scale) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto root = int_of(song.find("rootNote"))) {
-		scale.key.rootNote = static_cast<int16_t>(*root);
+		scale.key.root = static_cast<int16_t>(*root);
 	}
 	if (const Value* modeNotes = song.find("modeNotes")) {
-		scale.key.modeNotes.clear();
+		scale.key.mode.clear();
 		for (const Value* note : serialization::elements_named(*modeNotes, "modeNote")) {
-			scale.key.modeNotes.add_ascending(static_cast<uint8_t>(int_of(note).value_or(0)));
+			scale.key.mode.add_ascending(static_cast<uint8_t>(int_of(note).value_or(0)));
 		}
 	}
 	if (const Value* scales = song.find("scales"); scales != nullptr && scales->isMap()) {

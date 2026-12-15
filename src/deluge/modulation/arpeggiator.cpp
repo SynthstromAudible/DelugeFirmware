@@ -33,6 +33,7 @@
 #include "util/functions.h"
 #include "util/value_scaling.h"
 #include <cstdint>
+#include <optional>
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false
@@ -1473,12 +1474,13 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 		arpNote->noteCodeOnPostArp[0] = note; // This is the main note, whether we play chord or not
 		arpNote->noteStatus[0] = ArpNoteStatus::PENDING;
 		// Now get additional notes to be played
-		const deluge::music::MusicalKey musical_key = currentSong->project.scale.key;
-		const int8_t degree = musical_key.degreeOf(note);
-		if (shouldPlayChordNote && degree >= 0 && musical_key.modeNotes.count() >= 5) {
+		const deluge::music::Key musical_key = currentSong->project.scale.key;
+		const std::optional<uint8_t> in_key = musical_key.degree_of(note);
+		if (shouldPlayChordNote && in_key && musical_key.mode.count() >= 5) {
+			const auto degree = static_cast<int8_t>(*in_key);
 			// Play chord!
 			// Limitation: we will only try to play chords for notes in the scale, and if scale has at least 5 notes
-			const int8_t base_offset = musical_key.modeNotes.at(degree % musical_key.modeNotes.count());
+			const int8_t base_offset = musical_key.mode.at(degree % musical_key.mode.count());
 			const uint8_t num_additional_notes_in_chord = std::min(
 			    3_i8, getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kChordPolyphony)));
 			if (num_additional_notes_in_chord > 0) {
@@ -1503,7 +1505,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 					if (n <= num_additional_notes_in_chord) {
 						// Pick the note to be added
 						int8_t target_offset =
-						    musical_key.modeNotes.at((degree + degree_offsets[n - 1]) % musical_key.modeNotes.count());
+						    musical_key.mode.at((degree + degree_offsets[n - 1]) % musical_key.mode.count());
 						if (target_offset <= base_offset) {
 							// If the note is lower than the base note, we need to add an octave
 							target_offset = static_cast<int8_t>(deluge::music::shift_octaves(target_offset, 1));

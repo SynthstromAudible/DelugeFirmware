@@ -489,7 +489,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 		return 0;
 	}
 	const auto& scale = ctx.model->scale;
-	const uint8_t current = scale_option_of(scale.key.getCurrentScale());
+	const uint8_t current = scale_option_of(scale.key.scale_choice());
 	std::size_t count = 0;
 	const auto offer = [&](uint8_t option, bool active) {
 		if ((active || option == current) && count < out.size()) {
@@ -507,7 +507,7 @@ std::size_t select_scale_options_now(const menu::MenuContext& ctx, std::span<uin
 uint8_t select_scale_initial(const menu::MenuContext& ctx) {
 	std::array<uint8_t, kMaxOptions> listed{};
 	const std::size_t count = select_scale_options_now(ctx, listed);
-	const int current = ctx.model != nullptr ? scale_option_of(ctx.model->scale.key.getCurrentScale()) : 0;
+	const int current = ctx.model != nullptr ? scale_option_of(ctx.model->scale.key.scale_choice()) : 0;
 	for (std::size_t i = 0; i < count; i++) {
 		if (listed[i] == current) {
 			return static_cast<uint8_t>(i);

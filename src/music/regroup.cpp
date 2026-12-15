@@ -1,29 +1,30 @@
 #include "music/regroup.h"
+#include <optional>
 
 namespace deluge::music {
 
 namespace {
 
-MusicalKey final_key_of(MusicalKey key, const ScaleChange& change, int32_t pending_transpose) {
-	key.modeNotes = change.target;
-	key.rootNote = static_cast<int16_t>(key.rootNote + pending_transpose);
+Key final_key_of(Key key, const ScaleChange& change, int32_t pending_transpose) {
+	key.mode = change.target;
+	key.root = static_cast<int16_t>(key.root + pending_transpose);
 	return key;
 }
 
 } // namespace
 
-RegroupPlanner::RegroupPlanner(const MusicalKey& old_key, const ScaleChange& change, AccidentalHandling handling,
+RegroupPlanner::RegroupPlanner(const Key& old_key, const ScaleChange& change, AccidentalHandling handling,
                                int32_t pending_transpose)
     : old_key_(old_key), final_key_(final_key_of(old_key, change, pending_transpose)), change_(change),
       handling_(handling), pending_transpose_(pending_transpose) {
 }
 
 std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) const {
-	const int8_t degree = old_key_.key.degreeOf(pitch);
-	if (degree < 0) {
+	const std::optional<uint8_t> degree = old_key_.key.degree_of(pitch);
+	if (!degree) {
 		return std::nullopt;
 	}
-	const int32_t moved = pitch + change_.offsets[static_cast<uint8_t>(degree)];
+	const int32_t moved = pitch + change_.offsets[*degree];
 	if (!is_in_key(final_key_.key, moved + pending_transpose_)) {
 		return std::nullopt;
 	}
@@ -31,7 +32,9 @@ std::optional<int32_t> RegroupPlanner::whole_row_destination(int32_t pitch) cons
 }
 
 int32_t RegroupPlanner::whole_row_pitch(int32_t pitch) const {
-	return pitch + change_.offsets[static_cast<uint8_t>(old_key_.key.degreeOf(pitch))];
+	// moves_whole_rows() found every row in the key; a row outside it would stay where it is
+	const std::optional<uint8_t> degree = old_key_.key.degree_of(pitch);
+	return degree ? pitch + change_.offsets[*degree] : pitch;
 }
 
 RegroupPlanner::RowPlan RegroupPlanner::plan_row(int32_t pitch, std::optional<AnchorMarker> lead_marker) const {

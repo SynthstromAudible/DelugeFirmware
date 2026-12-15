@@ -1,5 +1,5 @@
 #include "music/accidental_display.h"
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "music/spelling.h"
@@ -17,9 +17,9 @@ using namespace deluge::music;
 namespace {
 
 SpelledKey key_of(int16_t root, PitchClassSet scale) {
-	MusicalKey key;
-	key.rootNote = root;
-	key.modeNotes = scale;
+	Key key;
+	key.root = root;
+	key.mode = scale;
 	return SpelledKey{key};
 }
 

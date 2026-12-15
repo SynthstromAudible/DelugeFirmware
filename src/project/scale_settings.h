@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_mapper.h"
 #include "music/scales.h"
@@ -29,7 +29,7 @@ namespace deluge::project {
 /// disabled, the user-defined scale, and the mapper that computes note remappings on a scale change.
 /// A component of deluge::project::Song.
 struct ScaleSettings {
-	deluge::music::MusicalKey key;
+	deluge::music::Key key;
 	deluge::music::ScaleSet disabled_scales; ///< the presets the song does not offer
 	/// The song's user scale (empty when none is defined). Serialized as the "userScale" tag.
 	deluge::music::PitchClassSet user_scale_notes;

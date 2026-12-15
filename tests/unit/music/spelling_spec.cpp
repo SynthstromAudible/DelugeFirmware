@@ -1,4 +1,4 @@
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/scales.h"
 #include "music/spelling.h"
 #include "support/scale_presets.h"
@@ -11,10 +11,10 @@ using namespace deluge::music;
 
 namespace {
 
-MusicalKey key_of(int16_t root, PitchClassSet notes) {
-	MusicalKey key;
-	key.rootNote = root;
-	key.modeNotes = notes;
+Key key_of(int16_t root, PitchClassSet notes) {
+	Key key;
+	key.root = root;
+	key.mode = notes;
 	return key;
 }
 
@@ -50,7 +50,7 @@ describe spelling("key-based spelling", ${
 	});
 
 	it("tells whether a note of any octave is in the key", _ {
-		const MusicalKey c_major = key_of(0, deluge::test::preset_steps("major"));
+		const Key c_major = key_of(0, deluge::test::preset_steps("major"));
 		expect(is_in_key(c_major, 64)).to_equal(true);
 		expect(is_in_key(c_major, 64 - 36)).to_equal(true);
 		expect(is_in_key(c_major, 61)).to_equal(false);
@@ -58,14 +58,14 @@ describe spelling("key-based spelling", ${
 	});
 
 	it("anchors an out-of-key note on the in-key note below it with sharps, above it with flats", _ {
-		MusicalKey key = key_of(0, deluge::test::preset_steps("major"));
+		Key key = key_of(0, deluge::test::preset_steps("major"));
 		expect(accidental_anchor(key, 61, Spelling::Sharps)).to_equal(60);
 		expect(accidental_anchor(key, 61, Spelling::Flats)).to_equal(62);
 		expect(accidental_anchor(key, 70, Spelling::Flats)).to_equal(71);
 		expect(accidental_anchor(key, 71, Spelling::Flats)).to_equal(71);
 		expect(accidental_anchor(key, 71, Spelling::Sharps)).to_equal(71);
 
-		key.modeNotes = PitchClassSet({0, 3, 5, 7, 10}); // C pentatonic minor
+		key.mode = PitchClassSet({0, 3, 5, 7, 10}); // C pentatonic minor
 		expect(accidental_anchor(key, 61, Spelling::Sharps)).to_equal(60);
 		expect(accidental_anchor(key, 62, Spelling::Sharps)).to_equal(60);
 		expect(accidental_anchor(key, 61, Spelling::Flats)).to_equal(63);

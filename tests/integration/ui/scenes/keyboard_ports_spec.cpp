@@ -96,7 +96,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 	it("moves the song's key", _ {
 		spec::SongFixture f = fresh();
 		expect(host::clip_edits().change_root_note(address(f), 5)).to_equal(true);
-		expect(static_cast<int>(f.song->project.scale.key.rootNote % 12)).to_equal(5);
+		expect(static_cast<int>(f.song->project.scale.key.root % 12)).to_equal(5);
 	});
 
 	it("plays a melodic pad note on the instrument and ends it", _ {

@@ -41,7 +41,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	    .active = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE)),
 	    .muted = pad_colour(deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED)),
 	};
-	const deluge::music::MusicalKey& key = currentSong->project.scale.key;
+	const deluge::music::Key& key = currentSong->project.scale.key;
 	const Drum* const selected = kit ? static_cast<Kit*>(clip.output)->selected_drum() : nullptr;
 	for (size_t y = 0; y < out.rows.size(); ++y) {
 		const auto display_y = static_cast<int32_t>(y);
@@ -53,7 +53,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .muted = row != nullptr && row->muted(),
 		    .colour =
 		        pad_colour(clip.getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(&clip) : int8_t{0})),
-		    .root_note = !kit && deluge::music::same_pitch_class(pitch, key.rootNote),
+		    .root_note = !kit && deluge::music::same_pitch_class(pitch, key.root),
 		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
 		                          && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),
 		    .default_root = !kit && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),

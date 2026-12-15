@@ -618,14 +618,14 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 		const int16_t tops[] = {46, 70, 32767}; // A#1/Bb1, A#3/Bb3, the top
 		f.set_tops(tops);
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		f.ctx.model = &model;
 
 		const std::string flat_b3 = std::string{"B"} + deluge::ui::gfx::oled::kFlatGlyph + "3";
-		model.scale.key.rootNote = 5; // F major
+		model.scale.key.root = 5; // F major
 		const std::string flats = label_of(f.ctx, 1);
 		expect(flats.substr(flats.size() - flat_b3.size())).to_equal(flat_b3);
-		model.scale.key.rootNote = 0; // C major
+		model.scale.key.root = 0; // C major
 		const std::string sharps = label_of(f.ctx, 1);
 		expect(sharps.substr(sharps.size() - 3)).to_equal(std::string{"A#3"});
 		expect(flats.size()).to_equal(sharps.size());

@@ -169,7 +169,7 @@ inline void configure(ne::Rig& rig, SongKind k, bool playing) {
 	auto* clip = static_cast<InstrumentClip*>(current);
 	const auto& key = currentSong->project.scale.key;
 	std::string out = std::format("view yscroll={} scale={} root={} mode={:#x} rows=", clip->yScroll,
-	                              clip->inScaleMode ? 1 : 0, key.rootNote, key.modeNotes.bits());
+	                              clip->inScaleMode ? 1 : 0, key.root, key.mode.bits());
 	for (NoteRow& row : clip->noteRows) {
 		const std::string id =
 		    row.drum != nullptr && row.drum->id() ? std::format("k{}", *row.drum->id()) : std::format("y{}", row.y());

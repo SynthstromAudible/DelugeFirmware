@@ -181,7 +181,7 @@ private:
 		const auto& persistent = currentSong->persistentView;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		const deluge::music::MusicalKey& key = currentSong->project.scale.key;
+		const deluge::music::Key& key = currentSong->project.scale.key;
 		const std::optional<deluge::music::SpelledKey> spelled =
 		    clip->isScaleModeClip() && !kit ? std::optional<deluge::music::SpelledKey>{key} : std::nullopt;
 

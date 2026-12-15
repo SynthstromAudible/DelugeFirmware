@@ -2,7 +2,7 @@
 
 #include "music/accidentals.h"
 #include "music/anchor_marker.h"
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/scale_change.h"
 #include "music/spelling.h"
 
@@ -39,7 +39,7 @@ public:
 	/// @param pending_transpose A uniform shift in semitones the caller applies to every row and to the key's root
 	///                          after the change (an in-key transpose does): markers are chosen for the key as it will
 	///                          be then.
-	RegroupPlanner(const MusicalKey& old_key, const ScaleChange& change, AccidentalHandling handling,
+	RegroupPlanner(const Key& old_key, const ScaleChange& change, AccidentalHandling handling,
 	               int32_t pending_transpose = 0);
 
 	/// @brief Whether every row moves as a whole, with no note leaving its row and no marker changing.

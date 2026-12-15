@@ -588,12 +588,12 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		InstrumentClip* clip = getCurrentInstrumentClip();
-		deluge::music::MusicalKey& key = currentSong->project.scale.key;
-		const int16_t root = key.rootNote;
+		deluge::music::Key& key = currentSong->project.scale.key;
+		const int16_t root = key.root;
 		for (const bool flats : {false, true}) {
 			// the first root, from the song's, in the spelling wanted
 			for (int16_t r = root; r < root + 12; ++r) {
-				key.rootNote = r;
+				key.root = r;
 				if (deluge::music::prefers_flats(key) == flats) {
 					break;
 				}
@@ -609,7 +609,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			const project::NoteRowAddress own = add_row(accidental, {8});
 			expect(deluge::gui::shell_host::row_display_y(own)).to_equal(expected);
 		}
-		key.rootNote = root;
+		key.root = root;
 	});
 
 	// A run of turns that comes back to where it began keeps its step, whose undo changes nothing: BACK then undoes

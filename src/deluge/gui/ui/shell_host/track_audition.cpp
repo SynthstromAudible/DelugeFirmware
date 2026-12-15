@@ -31,7 +31,7 @@ constexpr int32_t kAuditionOctaveBase = 60;
 
 /// @brief The note a melodic track auditions: the song key's root in the octave from middle C.
 int32_t audition_note() {
-	return static_cast<int32_t>(base::divide(currentSong->project.scale.key.rootNote + 120, 12).remainder)
+	return static_cast<int32_t>(base::divide(currentSong->project.scale.key.root + 120, 12).remainder)
 	       + kAuditionOctaveBase;
 }
 

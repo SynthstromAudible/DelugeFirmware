@@ -137,16 +137,16 @@ LetterNotes letter_notes(const DegreeLetters& letters) {
 	return notes;
 }
 
-std::optional<ScaleChange> letter_change(const MusicalKey& key, PitchClassSet target) {
+std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target) {
 	target.add(0);
-	const std::optional<DegreeLetters> source_letters = degree_letters(key.modeNotes);
+	const std::optional<DegreeLetters> source_letters = degree_letters(key.mode);
 	const std::optional<DegreeLetters> target_letters = degree_letters(target);
 	if (!source_letters || !target_letters) {
 		return std::nullopt;
 	}
 	const LetterNotes target_notes = letter_notes(*target_letters);
 	ScaleChange change;
-	change.source = key.modeNotes;
+	change.source = key.mode;
 	change.target = target;
 	change.letter_mapping = LetterMapping{
 	    .source_spelling = spelling_of(key),

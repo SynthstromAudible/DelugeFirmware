@@ -50,8 +50,8 @@ describe song_settings_schema("the song's settings", ${
 
 	it("round-trip a scale's key, notes and disabled scales", _ {
 		ScaleSettings scale;
-		scale.key.rootNote = 5;
-		scale.key.modeNotes = deluge::music::PitchClassSet::from_bits(0b101010110101);
+		scale.key.root = 5;
+		scale.key.mode = deluge::music::PitchClassSet::from_bits(0b101010110101);
 		scale.user_scale_notes = deluge::music::PitchClassSet::from_bits(0b000010010001);
 		scale.disabled_scales.add(deluge::test::preset_at(3));
 		const auto written = sch::encode(kScaleSchema, scale);

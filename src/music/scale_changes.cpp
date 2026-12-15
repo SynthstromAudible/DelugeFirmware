@@ -47,7 +47,7 @@ ScaleChange degree_change(PitchClassSet mode, uint8_t degree, int8_t by) {
 	return change;
 }
 
-std::optional<ScaleChange> scale_change_to(const MusicalKey& key, PitchClassSet target, NotesInUse in_use,
+std::optional<ScaleChange> scale_change_to(const Key& key, PitchClassSet target, NotesInUse in_use,
                                            ScaleMapper& mapper) {
 	target.add(0);
 	if (std::optional<ScaleChange> by_letter = letter_change(key, target)) {
@@ -56,15 +56,14 @@ std::optional<ScaleChange> scale_change_to(const MusicalKey& key, PitchClassSet 
 	// Always count the root as present, so that cycling scales never moves it. The actual notes are used, never the
 	// whole scale, so that changes stay reversible across sizes.
 	in_use.anchors.add(0);
-	const bool nothing_needs_to_move =
-	    in_use.pitches.is_subset_of(target) && in_use.pitches.count() > key.modeNotes.count();
+	const bool nothing_needs_to_move = in_use.pitches.is_subset_of(target) && in_use.pitches.count() > key.mode.count();
 	ScaleChange change;
 	if (nothing_needs_to_move || in_use.anchors.scale_size() > target.scale_size()) {
-		change.source = key.modeNotes;
+		change.source = key.mode;
 		change.target = target;
 		return change;
 	}
-	if (!mapper.computeChangeFrom(in_use.anchors, key.modeNotes, target, change)) {
+	if (!mapper.computeChangeFrom(in_use.anchors, key.mode, target, change)) {
 		return std::nullopt;
 	}
 	return change;

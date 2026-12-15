@@ -157,7 +157,7 @@ Comparison compare_row(std::string_view example, InstrumentClip* clip, int32_t y
 
 /// @brief The scale-mode rows' pad rows: the first on the key's root and the first not.
 std::pair<int32_t, int32_t> root_and_other_rows(InstrumentClip* clip) {
-	const int32_t root = currentSong->project.scale.key.rootNote;
+	const int32_t root = currentSong->project.scale.key.root;
 	int32_t on_root = -1;
 	int32_t off_root = -1;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {

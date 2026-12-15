@@ -1,6 +1,6 @@
 #pragma once
 
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
@@ -42,7 +42,7 @@ struct NotesInUse {
 /// in use is already in the target (which only a pitch-keeping change leaves), the change keeps every pitch.
 /// @param target Intervals above the root; the root is added.
 /// @return The change, its target @p target with the root; none when @p mapper refuses.
-[[nodiscard]] std::optional<ScaleChange> scale_change_to(const MusicalKey& key, PitchClassSet target, NotesInUse in_use,
+[[nodiscard]] std::optional<ScaleChange> scale_change_to(const Key& key, PitchClassSet target, NotesInUse in_use,
                                                          ScaleMapper& mapper);
 
 } // namespace deluge::music

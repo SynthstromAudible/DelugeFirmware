@@ -92,7 +92,7 @@ public:
 	void exit_macros_config() override { sessionExitMacrosConfigMode(); }
 
 	void select_scale(deluge::music::ScaleChoice chosen) override {
-		if (currentSong == nullptr || chosen == currentSong->project.scale.key.getCurrentScale()) {
+		if (currentSong == nullptr || chosen == currentSong->project.scale.key.scale_choice()) {
 			return;
 		}
 		// The instrument clip minder shows the new scale's name (or that it can't be used), the keyboard's or the clip

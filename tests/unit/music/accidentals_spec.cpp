@@ -1,6 +1,6 @@
 #include "music/accidentals.h"
 #include "music/anchor_marker.h"
-#include "music/musical_key.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/scale_changes.h"
@@ -10,6 +10,7 @@
 #include "support/scale_presets.h"
 
 #include "mock_panic.h"
+#include "support/printers/pitch_class_set_printer.h"
 
 #include <cppspec.hpp>
 
@@ -37,14 +38,14 @@ struct SimNote {
 /// A clip's notes under a song key, with one persistent ScaleMapper as the song has, changed through the same
 /// functions the song uses (scale_changes.h) and moved by destination().
 struct SimSong {
-	MusicalKey key;
+	Key key;
 	ScaleMapper mapper;
 	std::vector<SimNote> notes;
 	int pitch_preserving = 0; ///< How many scale changes left every note on its pitch
 
 	SimSong(PitchClassSet scale, int16_t root, std::initializer_list<int32_t> pitches = {}) {
-		key.modeNotes = scale;
-		key.rootNote = root;
+		key.mode = scale;
+		key.root = root;
 		for (int32_t p : pitches) {
 			notes.emplace_back(p);
 		}
@@ -58,10 +59,10 @@ struct SimSong {
 
 	/// Markers are chosen against the key as it will be after @p pending_transpose, which the caller applies after.
 	void regroup(const ScaleChange& change, AccidentalHandling handling, int32_t pending_transpose = 0) {
-		MusicalKey new_key = key;
-		new_key.modeNotes = change.target;
-		MusicalKey final_key = new_key;
-		final_key.rootNote = static_cast<int16_t>(final_key.rootNote + pending_transpose);
+		Key new_key = key;
+		new_key.mode = change.target;
+		Key final_key = new_key;
+		final_key.root = static_cast<int16_t>(final_key.root + pending_transpose);
 		const SpelledKey old_spelling{key};
 		const SpelledKey final_spelling{final_key};
 		for (SimNote& n : notes) {
@@ -73,12 +74,12 @@ struct SimSong {
 	}
 
 	void transpose_in_key(int32_t offset) {
-		const InKeyTranspose t = in_key_transpose(key.modeNotes, offset);
+		const InKeyTranspose t = in_key_transpose(key.mode, offset);
 		regroup(t.change, AccidentalHandling::FollowAnchor, t.semitones);
 		for (SimNote& n : notes) {
 			n.pitch += t.semitones;
 		}
-		key.rootNote = static_cast<int16_t>(key.rootNote + t.semitones);
+		key.root = static_cast<int16_t>(key.root + t.semitones);
 	}
 
 	bool set_scale(PitchClassSet scale) {
@@ -87,9 +88,9 @@ struct SimSong {
 		for (const SimNote& n : notes) {
 			const int32_t a = lineage_anchor(n.pitch, n.marker, spelled);
 			if (is_in_key(key, a)) {
-				in_use.anchors.add(static_cast<int8_t>(key.intervalOf(a)));
+				in_use.anchors.add(static_cast<int8_t>(key.interval_of(a)));
 			}
-			in_use.pitches.add(static_cast<int8_t>(key.intervalOf(n.pitch)));
+			in_use.pitches.add(static_cast<int8_t>(key.interval_of(n.pitch)));
 		}
 		const std::optional<ScaleChange> change = scale_change_to(key, scale, in_use, mapper);
 		if (!change) {
@@ -103,7 +104,7 @@ struct SimSong {
 	}
 
 	void change_degree(uint8_t degree, int8_t by) {
-		regroup(degree_change(key.modeNotes, degree, by), AccidentalHandling::KeepPitch);
+		regroup(degree_change(key.mode, degree, by), AccidentalHandling::KeepPitch);
 	}
 
 	[[nodiscard]] std::vector<SimNote> sorted() const {
@@ -173,10 +174,10 @@ const PitchClassSet kMinor{0, 2, 3, 5, 7, 8, 10};
 const PitchClassSet kPentMinor{0, 3, 5, 7, 10};
 constexpr std::initializer_list<int32_t> kAllDegrees = {60, 62, 64, 65, 67, 69, 71};
 
-MusicalKey key_of(PitchClassSet scale, int16_t root = 0) {
-	MusicalKey key;
-	key.modeNotes = scale;
-	key.rootNote = root;
+Key key_of(PitchClassSet scale, int16_t root = 0) {
+	Key key;
+	key.mode = scale;
+	key.root = root;
 	return key;
 }
 
@@ -241,7 +242,7 @@ describe accidentals("accidentals across scale changes", ${
 					const PitchClassSet steps = built_in_scales().get(s).steps;
 					expect(song.set_scale(steps)).to_equal(true); // never refused
 					applied++;
-					expect(song.key.modeNotes).to_equal(steps);
+					expect(song.key.mode).to_equal(steps);
 					expect(song.notes.size()).to_equal(original.size());
 				}
 				expect(song.set_scale(kMajor)).to_equal(true);
@@ -265,8 +266,8 @@ describe accidentals("accidentals across scale changes", ${
 		song.transpose_in_key(-1);
 		expect(song.anchors_in_key()).to_equal(true);
 		expect(mismatch(original, song.sorted())).to_equal(std::string{});
-		expect(static_cast<int>(song.key.rootNote)).to_equal(5);
-		expect(song.key.modeNotes == lydian).to_equal(true);
+		expect(static_cast<int>(song.key.root)).to_equal(5);
+		expect(song.key.mode).to_equal(lydian);
 
 		song.transpose_in_key(-1);
 		song.transpose_in_key(1);
@@ -357,10 +358,10 @@ describe accidentals("accidentals across scale changes", ${
 		const auto original = song.sorted();
 		expect(song.set_scale(kPentMinor)).to_equal(true);
 		expect(song.pitch_preserving).to_equal(0);
-		expect(song.key.modeNotes == kPentMinor).to_equal(true);
+		expect(song.key.mode).to_equal(kPentMinor);
 		expect(pitch_mismatch({60, 62, 63, 65, 67, 69, 70}, song.pitches())).to_equal(std::string{});
 		expect(song.set_scale(kMajor)).to_equal(true);
-		expect(song.key.modeNotes == kMajor).to_equal(true);
+		expect(song.key.mode).to_equal(kMajor);
 		expect(mismatch(original, song.sorted())).to_equal(std::string{});
 	});
 
@@ -483,7 +484,7 @@ describe accidentals("accidentals across scale changes", ${
 		const PitchClassSet eight{0, 1, 2, 3, 4, 5, 7, 9};
 		SimSong song(kMajor, 0, {60, 62, 64});
 		expect(song.set_scale(eight)).to_equal(true);
-		expect(song.key.modeNotes == eight).to_equal(true);
+		expect(song.key.mode).to_equal(eight);
 		const PitchClassSet three{0, 4, 7};
 		SimSong crowded(kMajor, 0, kAllDegrees);
 		expect(crowded.set_scale(eight)).to_equal(true);

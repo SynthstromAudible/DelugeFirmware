@@ -325,7 +325,7 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		expect(d.options.size()).to_equal(size_t{deluge::test::preset_count() + 1});
 		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(String::STRING_FOR_USER_SCALE));
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::test::preset_steps("dorian");
+		model.scale.key.mode = deluge::test::preset_steps("dorian");
 		model.scale.disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: it is the current one
 		model.scale.disabled_scales.add(deluge::test::preset("lydian"));
 		MenuContext ctx{};

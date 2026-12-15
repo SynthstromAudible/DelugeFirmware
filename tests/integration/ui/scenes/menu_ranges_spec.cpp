@@ -111,9 +111,9 @@ struct RangeStorageGuard {
 };
 
 /// C major: a key spelled with sharps.
-deluge::music::MusicalKey c_major_key() {
-	deluge::music::MusicalKey key;
-	key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
+deluge::music::Key c_major_key() {
+	deluge::music::Key key;
+	key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 	return key;
 }
 
@@ -398,10 +398,10 @@ describe menu_range_text("scenes::menu Kind::Range -- the spellings", $ {
 		char scratch[deluge::ui::widgets::oled::kRangeTextMax];
 		MenuContext ctx = host_context();
 		deluge::project::Song model;
-		model.scale.key.modeNotes = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
+		model.scale.key.mode = deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11};
 		ctx.model = &model;
 		for (const bool sharps : {true, false}) {
-			model.scale.key.rootNote = sharps ? 0 : 5; // C major, F major
+			model.scale.key.root = sharps ? 0 : 5; // C major, F major
 			for (int32_t v = 0; v <= 11; v++) {
 				const std::string path = std::string{"key/"} + (sharps ? "sharps/" : "flats/") + std::to_string(v);
 				expect(path + " " + std::string(nodes::format_range_key(v, &ctx, std::span{scratch})))

@@ -102,7 +102,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		// `commandFlashRootNote` takes the song's root (`scale_commands::default_root`: C) and turns its flash on at the
 		// press; `drawAuditionSquare` lights the rows whose note `same_pitch_class` as it: rows 0 to 7 play 60 to 72 in C
 		// major, so C4 (row 0) and C5 (row 7).
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(0, "the song in C");
+		expect(currentSong->project.scale.key.root % 12).to_equal(0, "the song in C");
 		expect(flash_rows(held)).to_equal(std::string{"#......#"}, "rows 0 and 7");
 		run.step(diff::Step::press(ButtonId::Scale, false));
 		expect(sidebar().scale_mode_button).to_equal(false, "SCALE let go");
@@ -162,9 +162,9 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		RootRun run{K::SYNTH};
 		const uint8_t y = note_row(K::SYNTH, 2);
 		const int32_t pitch = pitch_at(y);
-		expect(currentSong->project.scale.key.rootNote % 12).not_().to_equal(pitch % 12, "another root before");
+		expect(currentSong->project.scale.key.root % 12).not_().to_equal(pitch % 12, "another root before");
 		run.feed(Steps{}.down(kAudition, y).tap(ButtonId::Scale).up(kAudition, y));
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(pitch % 12, "the row's pitch the root");
+		expect(currentSong->project.scale.key.root % 12).to_equal(pitch % 12, "the row's pitch the root");
 		expect(pitch_at(y)).to_equal(pitch, "the row where it was");
 		expect(sidebar().scale_mode_button).to_equal(false, "no scale-button mode");
 	});

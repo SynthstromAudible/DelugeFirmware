@@ -1,7 +1,7 @@
 #pragma once
 
+#include "music/key.h"
 #include "music/letter_mapping.h"
-#include "music/musical_key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 
@@ -42,6 +42,6 @@ struct LetterNotes {
 /// @brief The change that takes @p key's scale to @p target by degree letter (the 3rd to the 3rd, and so on).
 /// @param target Intervals above the root; the root is added.
 /// @return The change, or none when either scale has no letters (more than seven notes).
-[[nodiscard]] std::optional<ScaleChange> letter_change(const MusicalKey& key, PitchClassSet target);
+[[nodiscard]] std::optional<ScaleChange> letter_change(const Key& key, PitchClassSet target);
 
 } // namespace deluge::music
