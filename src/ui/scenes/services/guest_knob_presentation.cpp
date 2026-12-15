@@ -78,6 +78,8 @@ void GuestKnobPresentation::show_value_popup(const ModTurn& turn, PatchSource so
 	if (!stacked) {
 		(void)stack_.push(SceneId{.kind = overlay::kParamPopupSceneKind});
 	}
+	// It takes the one popup slot: a popup raised before it is no longer up for its owner.
+	deluge::base::notify::popup_slot_taken();
 	if (committed) {
 		(void)result_.actions.push_back(
 		    Action{.kind = Action::Kind::Repaint, .surface = deluge::ui::shell::SurfaceRole::Main});

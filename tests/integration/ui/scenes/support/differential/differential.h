@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -451,6 +452,123 @@ struct Divergence {
 	return out;
 }
 
+/// @brief A difference from legacy's frames a run is expected to show, for a named reason: at @p step, @p field
+///        differs, legacy's value there containing @p legacy and the scene's @p scene. The run carries on past it, so
+///        the steps after it are still compared, and a run may have several; one that @p lingers is passed over until
+///        @p field agrees again, and one that @p lasts ends the run.
+struct NamedDifference {
+	std::string_view run;    ///< the run's name, " (stopped)" or " (playing)" included
+	size_t step;             ///< the step it differs at
+	std::string_view field;  ///< "oled", "pads", "model" or "popups"
+	std::string_view legacy; ///< text legacy's value of @p field contains there
+	std::string_view scene;  ///< text the scene's value of @p field contains there
+	bool lingers = false;    ///< it shows until @p field agrees again (a timed popup up on one side only)
+	bool lasts = false;      ///< the sides part there for good (a value edited on one side only), so the run stops
+};
+
+/// @brief Whether @p named, for run @p run, is the difference @p field makes at @p step between @p legacy and
+///        @p scene, those being the field's text on each side.
+[[nodiscard]] inline bool names(const NamedDifference& named, std::string_view run, size_t step, std::string_view field,
+                                std::string_view legacy, std::string_view scene) {
+	return named.run == run && named.step == step && named.field == field && legacy.contains(named.legacy)
+	       && scene.contains(named.scene);
+}
+
+/// @brief The text of @p frame's @p field a difference is reported and named by: `describe_pads` for the pads.
+[[nodiscard]] inline std::string field_text(const Frame& frame, std::string_view field, const Mask& mask) {
+	if (field == "oled") {
+		return frame.oled;
+	}
+	if (field == "pads") {
+		return describe_pads(frame, mask);
+	}
+	if (field == "model") {
+		return frame.model;
+	}
+	return frame.popups;
+}
+
+/// @brief A run's named differences (`NamedDifference`), passed over as its frames are compared step by step.
+class NamedMatcher {
+public:
+	/// @brief What a step's comparison comes to.
+	enum class Verdict : uint8_t {
+		Agrees,  ///< the frames agree, or differ as named: compare the next step
+		Differs, ///< they differ, and not as named
+		Ends,    ///< they differ as named by one that lasts: the run ends
+	};
+
+	/// @param run The run's name. @param named The named differences, any run's.
+	NamedMatcher(std::string_view run, std::span<const NamedDifference> named) : run_{run} {
+		std::ranges::copy_if(named, std::back_inserter(unmet_), [&](const NamedDifference& n) { return n.run == run; });
+	}
+
+	/// @brief Weigh @p step, whose frames first differ in @p field (empty when they agree), that field's text being
+	///        @p legacy and @p scene.
+	Verdict see(size_t step, std::string_view field, std::string_view legacy, std::string_view scene) {
+		if (field.empty()) {
+			return Verdict::Agrees;
+		}
+		const auto met = std::ranges::find_if(
+		    unmet_, [&](const NamedDifference& n) { return names(n, run_, step, field, legacy, scene); });
+		if (met == unmet_.end()) {
+			return Verdict::Differs;
+		}
+		const NamedDifference n = *met;
+		unmet_.erase(met);
+		if (n.lingers) {
+			lingering_ = std::string{field};
+		}
+		return n.lasts ? Verdict::Ends : Verdict::Agrees;
+	}
+
+	/// @brief The named differences not yet met.
+	[[nodiscard]] const std::vector<NamedDifference>& unmet() const { return unmet_; }
+
+	/// @brief `first_difference`, the field a lingering difference left differing passed over: the other fields are
+	///        still compared, and it lingers until that field agrees.
+	std::string_view first_difference(const Frame& legacy, const Frame& scene, const Mask& mask,
+	                                  const Frame* legacy_before) {
+		if (lingering_.empty()) {
+			return differential::first_difference(legacy, scene, mask, legacy_before);
+		}
+		if (differential::first_difference(legacy, with_field(legacy, scene, lingering_), mask, legacy_before)
+		        .empty()) {
+			lingering_.clear();
+			return differential::first_difference(legacy, scene, mask, legacy_before);
+		}
+		return differential::first_difference(legacy, with_field(scene, legacy, lingering_), mask, legacy_before);
+	}
+
+private:
+	/// @brief @p frame with its @p field taken from @p from.
+	[[nodiscard]] static Frame with_field(Frame frame, const Frame& from, std::string_view field) {
+		if (field == "oled") {
+			frame.oled = from.oled;
+		}
+		else if (field == "pads") {
+			frame.pads = from.pads;
+		}
+		else if (field == "model") {
+			frame.model = from.model;
+		}
+		else {
+			frame.popups = from.popups;
+		}
+		return frame;
+	}
+
+	std::string_view run_;
+	std::vector<NamedDifference> unmet_;
+	std::string lingering_;
+};
+
+/// @brief What `run` found: the first difference not named, and the named ones it did not meet.
+struct NamedRun {
+	std::optional<Divergence> divergence;
+	std::vector<NamedDifference> unmet;
+};
+
 /// @brief The time of the frame before the first step: a side may use the time before it to settle (a scene's
 ///        waveform reads), and steps follow it a millisecond apart, too close for any blink to change phase.
 inline constexpr uint32_t kFirstFrameMs = 1000;
@@ -460,8 +578,10 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 /// The frame before the first step is read at `kFirstFrameMs`; each step is fed a millisecond after the frame before
 /// it, and its frame is read its `wait_ms` later: the same times on both sides.
 /// @param c The case. @param legacy The legacy side. @param scene The scene side.
-/// @return The first divergence, or nullopt when every frame agrees.
-[[nodiscard]] inline std::optional<Divergence> run(const Case& c, Side& legacy, Side& scene) {
+/// @param named The differences @p c is expected to show (`NamedDifference`), passed over as they are met.
+/// @return The first difference not named, and those named it did not meet.
+[[nodiscard]] inline NamedRun run_named(const Case& c, Side& legacy, Side& scene,
+                                        std::span<const NamedDifference> named) {
 	std::vector<Frame> recorded;
 	recorded.reserve(c.steps.size() + 1);
 	legacy.enter();
@@ -476,6 +596,7 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 
 	const std::vector<bool> latched = oled_latches(c.mask, recorded);
 	const std::vector<bool> press_screen = press_screen_latches(c.mask, recorded);
+	NamedMatcher matcher{c.name, named};
 	scene.enter();
 	std::string inputs;
 	at = kFirstFrameMs;
@@ -491,35 +612,32 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 		    && (c.mask.resume_at_step == 0 || i < c.mask.resume_at_step)) {
 			continue;
 		}
-		const std::string_view field = first_difference(
+		const std::string_view field = matcher.first_difference(
 		    recorded[i], got, mask_at(c.mask, i, latched[i], press_screen[i]), i > 0 ? &recorded[i - 1] : nullptr);
-		if (field.empty()) {
-			continue;
+		const std::string legacy_text = field.empty() ? std::string{} : field_text(recorded[i], field, c.mask);
+		const std::string scene_text = field.empty() ? std::string{} : field_text(got, field, c.mask);
+		const NamedMatcher::Verdict verdict = matcher.see(i, field, legacy_text, scene_text);
+		if (verdict == NamedMatcher::Verdict::Ends) {
+			break;
 		}
-		Divergence d{.step = i,
-		             .field = std::string{field},
-		             .inputs = inputs,
-		             .legacy_model = recorded[i].model,
-		             .scene_model = got.model};
-		if (field == "oled") {
-			d.legacy = recorded[i].oled;
-			d.scene = got.oled;
+		if (verdict == NamedMatcher::Verdict::Differs) {
+			return {.divergence = Divergence{.step = i,
+			                                 .field = std::string{field},
+			                                 .legacy = legacy_text,
+			                                 .scene = scene_text,
+			                                 .inputs = inputs,
+			                                 .legacy_model = recorded[i].model,
+			                                 .scene_model = got.model},
+			        .unmet = matcher.unmet()};
 		}
-		else if (field == "pads") {
-			d.legacy = describe_pads(recorded[i], c.mask);
-			d.scene = describe_pads(got, c.mask);
-		}
-		else if (field == "model") {
-			d.legacy = recorded[i].model;
-			d.scene = got.model;
-		}
-		else {
-			d.legacy = recorded[i].popups;
-			d.scene = got.popups;
-		}
-		return d;
 	}
-	return std::nullopt;
+	return {.unmet = matcher.unmet()};
+}
+
+/// @brief Play @p c into @p legacy, then into @p scene, and find the first step whose frames differ: `run_named` with
+///        no difference named.
+[[nodiscard]] inline std::optional<Divergence> run(const Case& c, Side& legacy, Side& scene) {
+	return run_named(c, legacy, scene, {}).divergence;
 }
 
 /// @brief The report a spec compares with the empty string: empty when the case agrees, otherwise the case, the
@@ -536,6 +654,15 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 		out += std::format("--- models\nlegacy {}\nscene  {}\n", d->legacy_model, d->scene_model);
 	}
 	return out;
+}
+
+/// @brief `report` for a `run_named`: empty when @p c differs from legacy only as named, every named difference met.
+[[nodiscard]] inline std::string report_named(const Case& c, const NamedRun& r) {
+	std::string out;
+	for (const NamedDifference& n : r.unmet) {
+		out += std::format("NAMED DIFFERENCE {} not met: step={} field={}\n", c.name, n.step, n.field);
+	}
+	return out + report(c, r.divergence);
 }
 
 /// @brief A seeded walk of @p length gestures drawn from @p alphabet.

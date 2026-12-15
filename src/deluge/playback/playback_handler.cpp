@@ -2258,7 +2258,7 @@ void PlaybackHandler::commandDisplaySwingInterval() {
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
 	                  currentSong->getInputTickMagnitude());
-	display->popupTextTemporary(text.c_str(), PopupType::SWING);
+	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
 void PlaybackHandler::commandClearTempoAutomation() {
@@ -2278,7 +2278,7 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
 	                  currentSong->getInputTickMagnitude());
-	display->popupTextTemporary(text.c_str(), PopupType::SWING);
+	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
@@ -2422,7 +2422,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 	}
 
 	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
-		if (display->hasPopupOfType(PopupType::SWING)) {
+		if (deluge::base::notify::popup_up(swing_popup_)) {
 			// If not yet displaying, don't change the value
 			return commandEditSwingInterval(offset);
 		}
@@ -2440,7 +2440,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 
 	// Adjust swing
 	else if (shiftButtonPressed) {
-		if (display->hasPopupOfType(PopupType::SWING)) {
+		if (deluge::base::notify::popup_up(swing_popup_)) {
 			return commandEditSwingAmount(offset);
 		}
 		else {
@@ -2464,7 +2464,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 			//   - if you are holding a pad in arranger view, tempo is edited with a popup
 			UI* currentUI = getCurrentUI();
 			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
-			if (display->hasPopupOfType(PopupType::TEMPO) || isOLEDSessionView) {
+			if (deluge::base::notify::popup_up(tempo_popup_) || isOLEDSessionView) {
 				// Truth table for how we decide between adjusting coarse and fine tempo:
 				//
 				// Setting | Button | Mode
@@ -2680,7 +2680,7 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	else {
 		text.append("Tempo: ");
 		getTempoStringForOLED(tempoBPM, text);
-		display->popupTextTemporary(text.c_str(), PopupType::TEMPO);
+		tempo_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::TEMPO), false);
 	}
 }
 

@@ -52,6 +52,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 #include <cstddef>
@@ -196,7 +197,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 			deluge::ui::scenes::menu_scene().reroot_at(root, ctx, arg, shortcut);
 		}
 		shellHostUI.refreshRootFacts();
-		display->cancelPopup();
+		deluge::base::notify::notice_cancel_popup();
 		return true;
 	}
 	// A guest torn down without its close (`nullifyUIs`) leaves the creator's drum behind; a new guest is not its.
@@ -211,7 +212,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 	shellHostUI.setInitialScene(deluge::ui::shell::SceneId{.kind = deluge::ui::shell::SceneKind::FirstApp, .arg = arg});
 	// `setup()` cancels whatever popup legacy's display holds once it has found its item: a drum name an audition
 	// left up does not stay over the menu.
-	display->cancelPopup();
+	deluge::base::notify::notice_cancel_popup();
 	return openUI(&shellHostUI);
 }
 
@@ -358,7 +359,8 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 		// any other refusal is `setup()`'s, with its popup.
 		const menu::Node* fallback = menu::nodes::dx_shortcut_fallback(*node, ctx, static_cast<uint8_t>(x));
 		if (fallback == nullptr) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE, 0,
+			                                         false);
 			return false;
 		}
 		return fallback == &menu::nodes::dx_param ? openGuest(*root, ctx, menu::node_id(*fallback), nullptr)
@@ -453,7 +455,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	const auto px = static_cast<uint8_t>(x);
 	const auto py = static_cast<uint8_t>(y);
 	if (menu::shortcut_coming_soon(ctx.root, px, py)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED, 0, false);
 		return ActionResult::DEALT_WITH;
 	}
 	const menu::Node* const padNode = menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, px, py);

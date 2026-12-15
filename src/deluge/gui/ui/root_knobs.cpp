@@ -78,6 +78,8 @@ public:
 	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {
 		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
 		view.displayModEncoderValuePopup(runtime.kind, runtime.index, turn.new_knob_pos, source1, source2);
+		// Legacy's display shows it, in the one popup slot: a popup raised before it is no longer up for its owner.
+		deluge::base::notify::popup_slot_taken();
 	}
 	void value_written() override { deluge::gui::shell_host::refresh_knob_owner(); }
 	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
@@ -107,12 +109,16 @@ public:
 	/// @brief A mod button's popup, or a push's with its button held (main's
 	/// `ModControllableAudio::displayFilterSettings`
 	///        and its siblings): up until the release cancels it.
-	void popup_text(std::string_view text) override { display->popupText(std::string{text}.c_str()); }
+	void popup_text(std::string_view text) override {
+		display->popupText(std::string{text}.c_str());
+		deluge::base::notify::popup_slot_taken();
+	}
 	/// @brief A push's setting change (`Sound::modEncoderButtonAction`'s `deluge::base::notify::notice`).
 	void notice_text(std::string_view text) override { deluge::base::notify::notice_text(text); }
 	/// @brief The song compressor's setting (main's `GlobalEffectable::modEncoderActionForNonExistentParam`).
 	void notification(std::string_view title, std::string_view value) override {
 		display->displayNotification(title, value);
+		deluge::base::notify::popup_slot_taken();
 	}
 	/// @brief The song compressor knob's new position (main's `GlobalEffectable::modEncoderActionForNonExistentParam`'s
 	///        `indicator_leds::setKnobIndicatorLevel`).
@@ -121,8 +127,20 @@ public:
 		indicator_leds::setKnobIndicatorLevel(static_cast<uint8_t>(knob),
 		                                      static_cast<uint8_t>(knob_pos + kKnobPosOffset));
 	}
-	void popup(deluge::l10n::String string) override { display->displayPopup(deluge::l10n::get(string)); }
-	void cancel_popup() override { display->cancelPopup(); }
+	void popup(deluge::l10n::String string) override {
+		display->displayPopup(deluge::l10n::get(string));
+		deluge::base::notify::popup_slot_taken();
+	}
+	/// @brief The release's cancel: whatever the one slot holds, the knob popup on legacy's display or, when that is
+	///        empty, a push's notice.
+	void cancel_popup() override {
+		if (display->hasPopup()) {
+			display->cancelPopup();
+		}
+		else {
+			deluge::base::notify::notice_cancel_popup();
+		}
+	}
 };
 
 /// The one presentation the root views show through.

@@ -133,6 +133,15 @@ enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
 /// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
 /// as the next example expects them.
+/// @brief A root view's notice popups left out of the frames while in scope, as legacy's frames left them: its display
+///        drew them on a layer of their own. The shell still shows, times and replaces them; the capture compares them.
+struct RootNoticePopupsHidden {
+	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
+	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
+	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
+	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
+};
+
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
@@ -880,6 +889,8 @@ public:
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		// No popup carried from an earlier case: its owner would read it as still up.
+		deluge::base::notify::notices().popup_slot_taken();
 		open_start();
 		popups_.clear();
 	}
@@ -1131,27 +1142,11 @@ private:
 		}
 		// The automation view's slide ends too: the frames compare settled views.
 		deluge::ui::scenes::automation::automation_scene().finish_slides();
-		// The device's main loop pops the notice queue on every pass (`drain_notifications`) unless the guest, whose
-		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
-		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes
-		// down the popup the display holds, as the device's pass does: a later swing turn reads whether one is up.
-		// The instrument clip scene hosted as the root leaves its notices to legacy's display, whose popup the next
-		// gesture reads (a velocity turn's first detent changes the notes only with one up): they are shown.
-		if (getCurrentUI() == &instrumentClipView) {
-			showQueuedNotices();
-		}
-		else if (getCurrentUI() != &shellHostUI) {
-			deluge::base::notify::Notice n;
-			while (deluge::base::notify::notices().pop(n)) {
-				if (n.kind == deluge::base::notify::Notice::Kind::CancelPopup) {
-					cancelNoticePopup();
-				}
-			}
-		}
 	}
 
 	Rig& rig_;
 	spec::PopupCapture popups_;
+	RootNoticePopupsHidden root_popups_hidden_;
 	/// The velocity a pad press strikes at.
 	uint8_t strike_ = 64;
 	uint32_t idle_ms_;

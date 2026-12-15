@@ -18,6 +18,7 @@
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "util/note_editor_open.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 namespace deluge::gui::shell_host {
@@ -94,7 +95,7 @@ void apply_midi_drum_selections() {
 }
 
 void show_drum_name(Drum* drum) {
-	display->popupText(drum != nullptr ? drum->getDrumName().c_str() : "NONE");
+	own_note_popup(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
 	// A MIDI or gate drum blinks its LED once
 	if (drum != nullptr && drum->type == DrumType::MIDI) {
 		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);

@@ -17,6 +17,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
 #include "util/functions.h"
+#include "util/notify.h"
 
 #include <string>
 #include <utility>
@@ -212,7 +213,7 @@ void HostPresetLoad::ended(LoadEnd end, Error error) {
 void HostPresetLoad::scrollLoaded(Error error) {
 	presetLoadSession.setCurrentError(error);
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	ended(LoadEnd::Loaded, error);
 }
@@ -220,7 +221,7 @@ void HostPresetLoad::scrollLoaded(Error error) {
 void HostPresetLoad::committed(Error error) {
 	presetLoadSession.setCurrentError(error);
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
@@ -231,7 +232,7 @@ void HostPresetLoad::committed(Error error) {
 
 void HostPresetLoad::cloned(Error error) {
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	ended(LoadEnd::Cloned, error);
 }

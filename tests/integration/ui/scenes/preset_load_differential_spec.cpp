@@ -420,6 +420,8 @@ public:
 		pl::preset_load_scene().open(ctx);
 		(void)openUI(&g_guest);
 		shell_.init(deluge::ui::shell::SceneId{pl::kPresetLoadSceneKind, 0});
+		// The rig takes the notices itself, recorded as they are pushed: its shell shows none.
+		shell_.set_owns_notices(false);
 		settle(0);
 	}
 

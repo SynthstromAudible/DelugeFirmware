@@ -448,6 +448,8 @@ public:
 		ports_ = deluge::gui::shell_host::host_ports();
 		ports_.performance_layouts = &layouts_;
 		deluge::ui::scenes::performance::performance_scene().set_ports(&ports_);
+		// The side takes the notices itself, recorded as they are pushed: its shell shows none.
+		shell_.set_owns_notices(false);
 	}
 	~SceneSide() override {
 		shell_.set_services({});

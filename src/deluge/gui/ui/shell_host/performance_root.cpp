@@ -31,6 +31,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <optional>
 #include <utility>
@@ -153,7 +154,8 @@ public:
 
 	void open_menu() override {
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0,
+			                                         false);
 			return;
 		}
 		pending_ = Open::MENU;

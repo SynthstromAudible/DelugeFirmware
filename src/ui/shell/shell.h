@@ -257,6 +257,21 @@ public:
 	void set_owns_notices(bool owns) { owns_notices_ = owns; }
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
+	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
+	///        them over the main panel's last frame as it stood beneath them. The host calls it while no view is
+	///        current (a song swap), when no scene may read the song; legacy's one display kept compositing its
+	///        popups over its last image then. `tick` takes over again once a view is current.
+	/// @param now_ms The wall clock.
+	/// @return True when the main panel was redrawn, its canvas then to be sent.
+	bool tick_notices(uint32_t now_ms);
+	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`);
+	///        they stay stacked, timed and replaced either way. True unless the host says otherwise.
+	void set_draws_notice_popups(bool draws) {
+		if (draws != draws_notice_popups_) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		}
+		draws_notice_popups_ = draws;
+	}
 
 	/// @brief The clock encoder acceleration is timed on for the next tick (`UiContext::acceleration_clock_ms`).
 	/// @param ms The host's reading of that clock, in milliseconds.
@@ -588,6 +603,13 @@ private:
 	/// @return False when the surface could not be drawn (no `Style`), so the caller does not mark
 	///         an untouched canvas for blitting.
 	bool render_oled(OledSurface& s);
+	/// @brief Draw the notice scenes at the top of the stack over @p s's saved frame, as `tick_notices` does.
+	/// @param s      The surface: the main panel.
+	/// @param now_ms The wall clock, which the scenes' timers count from.
+	void render_notice_layer(OledSurface& s, uint32_t now_ms);
+	/// @brief Keep @p s's canvas as the frame beneath the notices, the first time a render pass reaches them (or its
+	///        end); the main panel's only.
+	void save_beneath_notices(const OledSurface& s);
 	/// @brief Draw the pad grid: the base scene, then the overlays, then the stack's greyout.
 	/// @param now_ms The tick's wall clock.
 	void render_grid(uint32_t now_ms);
@@ -738,6 +760,14 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
+	/// `set_draws_notice_popups`.
+	bool draws_notice_popups_ = true;
+	/// The main panel's last frame as it stood beneath the notice scenes, for `tick_notices` to draw them over.
+	std::array<uint8_t, kOledStorageBytes> oled_beneath_notices_{};
+	/// When `tick_notices` next redraws for a notice scene's own timer (a console step, the working animation).
+	std::optional<uint32_t> notice_layer_due_ms_;
+	/// `Notices::popup_retargets` as `tick_notices` last saw it.
+	uint32_t notice_layer_retargets_ = 0;
 	/// How many LED declarations named a board LED at or past `LedFrame::kMaxEntries` and could
 	/// therefore neither be diffed nor sent. Should stay at zero; non-zero means the board profile
 	/// has outgrown the shadow arrays.

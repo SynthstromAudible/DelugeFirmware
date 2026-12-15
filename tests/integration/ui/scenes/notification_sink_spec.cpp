@@ -1,13 +1,11 @@
 /// @file
 /// @brief The horizontal-menu notification's two consumers in the application.
 ///
-/// In the application two consumers pop the one notice queue: legacy's `drain_notifications`
-/// (`gui/ui/ui.cpp`) and the shell's `Notices::drain` (`Shell::tick`). A
-/// `Notice::Kind::Notification` must end in the same legacy call whichever pops it --
-/// `display->displayNotification(title, value)`, the call `HorizontalMenu::displayNotification`
-/// makes itself (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) -- so legacy's one popup slot holds a
-/// `PopupType::NOTIFICATION` either way. Both consumers are driven here against a real
-/// `deluge::hid::display::OLED`, and each is compared byte for byte against that direct call.
+/// The shell's `Notices::drain` (`Shell::tick`) is the one consumer of the notice queue; legacy's `drain_notifications`
+/// (`gui/ui/ui.cpp`) leaves it alone. With the application's sink installed, a `Notice::Kind::Notification` ends in
+/// `display->displayNotification(title, value)`, the call `HorizontalMenu::displayNotification` makes itself
+/// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), compared byte for byte here against that direct call
+/// on a real `deluge::hid::display::OLED`.
 ///
 /// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
@@ -18,11 +16,14 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_notification_sink.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
@@ -36,6 +37,7 @@
 #include "cppspec.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -147,39 +149,6 @@ bool any_lit(const std::vector<uint8_t>& bytes) {
 
 // clang-format off
 describe notification_sink_spec_body("the horizontal-menu notification's two application consumers", $ {
-	it("legacy's drain_notifications maps a Notification to display->displayNotification(title, value)", _ {
-		LegacyDisplay legacy;
-		const std::vector<uint8_t> expected = direct_call("Probability", "100%");
-		expect(any_lit(expected)).to_be_true();
-
-		deluge::base::notify::notice_notification("Probability", "100%");
-		drain_notifications();
-
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
-		expect(popup_bytes()).to_equal(expected);
-	});
-
-	it("legacy's drain maps CancelNotification to the guarded cancelPopup: a notification goes, a "
-	   "general popup stays", _ {
-		// `if (display->hasPopupOfType(PopupType::NOTIFICATION)) { display->cancelPopup(); }`
-		// (`HorizontalMenu::switchVisiblePage`, `HorizontalMenu::switchHorizontalMenu` and `HorizontalMenu::endSession`
-		// in `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-		LegacyDisplay legacy;
-		deluge::base::notify::notice_notification("Probability", "100%");
-		drain_notifications();
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
-
-		deluge::base::notify::notice_kind(Notice::Kind::CancelNotification);
-		drain_notifications();
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_false();
-
-		display->displayPopup("SAVED");
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_true();
-		deluge::base::notify::notice_kind(Notice::Kind::CancelNotification);
-		drain_notifications();
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_true();
-	});
-
 	it("with the application's sink installed, the shell's drain ends in the identical legacy call "
 	   "and pushes no banner", _ {
 		LegacyDisplay legacy;
@@ -242,48 +211,18 @@ describe notification_sink_spec_body("the horizontal-menu notification's two app
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
 	});
 
-	it("a popup legacy drew before the guest opened goes when the guest's shell drains the CancelPopup", _ {
-		// A mod-knob hold: its popup is drawn while the clip view is current, the guest opens over it, and the
-		// release's cancel reaches the guest's shell. Main has one display, so that cancel takes the popup down.
-		LegacyDisplay legacy;
-		AppSink sink;
-		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
-		deluge::base::notify::notice_text("PORTAMENTO");
-		drain_notifications();
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_true();
-
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
-		    .to_be_true();
-		expect(getCurrentUI()).to_equal(&shellHostUI);
-
-		deluge::base::notify::notice_kind(Notice::Kind::CancelPopup);
-		(void)shellHostUI.timerCallback();
-		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_false();
-	});
-
-	it("with the guest not current, legacy's drain shows a Text notice itself", _ {
-		LegacyDisplay legacy;
-		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		expect(getCurrentUI()).not_().to_equal(&shellHostUI);
-		deluge::base::notify::notice_text("SAVED");
-		drain_notifications();
-		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_true();
-	});
-
-	it("a popup the guest's shell shows goes to legacy's display when the guest closes, with the time it had left", _ {
+	it("a popup the shell shows outlives the guest's close, over the root, with the time it had left", _ {
 		// A browser that cannot list closes, and the menu under it goes up and out; `main`'s refused browser leaves its
-		// editor the same way, and its error popup outlives both, because legacy has one display. So the guest's
-		// popup goes to legacy's display as the guest closes, as its knob popup does.
+		// editor the same way, and its error popup outlives both, because legacy has one display. The root view shares
+		// the guest's shell, so the popup stays on it, timed from its raise.
 		LegacyDisplay legacy;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
+		// The clip view seated beneath the guest as the shell's root, as opening an editor from it leaves it.
+		instrumentClipView.openedInBackground();
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
 		uiTimerManager.unsetTimer(TimerName::DISPLAY);
 
@@ -296,13 +235,17 @@ describe notification_sink_spec_body("the horizontal-menu notification's two app
 		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		(void)shellHostUI.timerCallback();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_true();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY)).to_be_true();
-		// 800 ms (`Notices::timeout_for`) less the 300 it already showed.
-		expect(uiTimerManager.getTimer(TimerName::DISPLAY).triggerTime - AudioEngine::audioSampleTimer)
-		    .to_equal(uint32_t(500 * 44));
+		expect(display->hasPopup()).to_be_false();
+		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
+		    shellHostUI.shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
+		expect(shown.has_value()).to_be_true();
+		if (shown) {
+			expect(shown->text).to_equal(std::string{"SD CARD ERROR"});
+			// 800 ms (`Notices::timeout_for`) less the 300 it already showed.
+			expect(shown->remaining_ms).to_equal(std::optional<uint32_t>{500});
+		}
 
-		uiTimerManager.unsetTimer(TimerName::DISPLAY);
+		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
 

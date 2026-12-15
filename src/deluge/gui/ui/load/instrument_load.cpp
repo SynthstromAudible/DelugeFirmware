@@ -35,6 +35,7 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/directory_open.h"
 #include "util/functions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <optional>
@@ -587,7 +588,7 @@ bool InstrumentLoad::stepStage() {
 void InstrumentLoad::beginSampleLoad(Instrument& instrument) {
 	// Counted for the preset-load gate (PL-TIER, AQ-TIER): a sample load.
 	sampleLoads_++;
-	display->displayLoadingAnimationText("Loading", false, true);
+	deluge::base::notify::notice_working("Loading");
 	load_.emplace(deluge::storage::AsyncSampleLoad::forOutput(instrument, nullptr));
 }
 
@@ -621,7 +622,7 @@ bool InstrumentLoad::stepParse() {
 	if (newDrum_ != nullptr) {
 		// Counted for the preset-load gate (PL-TIER): a sample load.
 		sampleLoads_++;
-		display->displayLoadingAnimationText("Loading", false, true);
+		deluge::base::notify::notice_working("Loading");
 		load_.emplace(deluge::storage::AsyncSampleLoad::forDrum(*newDrum_, nullptr));
 	}
 	else {
@@ -653,10 +654,10 @@ bool InstrumentLoad::stepSamples() {
 		if (progress.reason == Reason::Stalled) {
 			giveUps_++;
 		}
-		display->displayError(Error::SD_CARD);
+		deluge::base::notify::notice(Error::SD_CARD);
 	}
 	load_.reset();
-	display->removeLoadingAnimation();
+	deluge::base::notify::notice_clear_working();
 	if (active_.kind == Kind::Acquire) {
 		return finish(Error::NONE);
 	}
@@ -708,7 +709,7 @@ void InstrumentLoad::abandon() {
 	releaseStaging();
 	if (load_.has_value()) {
 		load_.reset();
-		display->removeLoadingAnimation();
+		deluge::base::notify::notice_clear_working();
 	}
 	// A walk still out ends on its own; what it finds is not read (start() clears walkStarted_).
 	walkStarted_ = false;

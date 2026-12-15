@@ -33,6 +33,7 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "ui/scenes/services/auditions.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 #include <array>
@@ -305,13 +306,13 @@ public:
 
 	void show(project::ClipAddress /*clip*/, uint8_t y) override { show_note_code(y); }
 
-	void cancel_popup() override { display->cancelPopup(); }
+	void cancel_popup() override { deluge::base::notify::notice_cancel_popup(); }
 
 	void auditions_ended() override {
 		exitUIMode(UI_MODE_AUDITIONING);
-		// The automation view's held notes keep their popup.
-		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED))) {
-			deluge::hid::display::OLED::removePopup();
+		// The clip view's note popup goes with the auditions, unless the automation view's held notes keep it.
+		if (!(automation_current() && isUIModeActive(UI_MODE_NOTES_PRESSED)) && note_popup_up()) {
+			deluge::base::notify::notice_cancel_popup();
 		}
 	}
 
@@ -326,8 +327,6 @@ public:
 	}
 
 	void render_sidebar(uint32_t rows) override { renderingNeededRegardlessOfUI(0, rows); }
-
-	void flush_notices() override { showQueuedNotices(); }
 
 	void alert_session() override { indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW); }
 
@@ -496,7 +495,8 @@ void show_note_code(uint8_t y) {
 	}
 	::InstrumentClip* clip = getCurrentInstrumentClip();
 	if (clip->output->type != OutputType::KIT) {
-		InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong)));
+		own_note_popup(
+		    InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))));
 	}
 	else if (Drum* drum = static_cast<Kit*>(clip->output)->selected_drum(); drum != nullptr) {
 		show_drum_name(drum);

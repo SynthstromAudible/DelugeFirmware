@@ -31,6 +31,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "util/notify.h"
 
 #include <optional>
 #include <string>
@@ -107,7 +108,7 @@ public:
 		MultisampleRange* range =
 		    static_cast<MultisampleRange*>(AudioEngine::sampleForPreview->getOrCreateFirstRange(0));
 		if (range == nullptr) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			shellSliceReady(false);
 			return;
 		}
@@ -138,7 +139,7 @@ public:
 				uiNeedsRendering(&instrumentClipRootView());
 			}
 			else if (end->error != Error::NONE) {
-				display->displayError(end->error);
+				deluge::base::notify::notice(end->error);
 			}
 			slicer_scene().commit_done(end->landed);
 		}
@@ -206,11 +207,11 @@ private:
 		}
 		if (outcome->result == Result::Failed) {
 			if (outcome->reason == Reason::Stalled || outcome->reason == Reason::CardUnusable) {
-				display->displayError(Error::SD_CARD);
+				deluge::base::notify::notice(Error::SD_CARD);
 			}
 		}
 		else if (outcome->error != Error::NONE) {
-			display->displayError(outcome->error);
+			deluge::base::notify::notice(outcome->error);
 		}
 		shellSliceReady(false);
 	}

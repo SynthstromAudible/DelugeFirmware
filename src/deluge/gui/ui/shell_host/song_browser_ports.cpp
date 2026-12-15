@@ -20,6 +20,7 @@
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"
+#include "util/notify.h"
 
 #include <array>
 #include <cstdint>
@@ -77,7 +78,7 @@ public:
 			return std::unexpected(SaveRefusal::InFlight);
 		}
 		if (overdubs_pending()) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING, 0, false);
 			return std::unexpected(SaveRefusal::OverdubsPending);
 		}
 		std::string path = request.dir;
@@ -133,7 +134,7 @@ void HostSongSave::heard(SongSaveEvent event, const deluge::storage::SaveRequest
 		return;
 	case SongSaveEvent::Exists:
 		// The browser asks to overwrite; the "Saving" animation the save raised goes first.
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 		self.outcome_ = SaveOutcome{.result = SaveResult::Exists};
 		return;
 	case SongSaveEvent::Refused:
@@ -213,7 +214,7 @@ private:
 
 	void fail(Error error) {
 		pending_ = false;
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		result_ = std::unexpected(code_of(error));
 	}
 

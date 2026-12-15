@@ -618,8 +618,8 @@ public:
 		}
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
-		// No owner: the notices are legacy's display's, as under every legacy root view (`notify_drain`).
-		rt.tick(now, nullptr);
+		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
+		rt.tick(now, this);
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		if (legacyAnimating()) {

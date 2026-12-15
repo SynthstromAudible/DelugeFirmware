@@ -11,6 +11,7 @@
 #include "hid/display/display.h"
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"
+#include "util/notify.h"
 
 #include <array>
 #include <optional>
@@ -103,7 +104,7 @@ HostPatternLoad& host_pattern_load() {
 void HostPatternLoad::ended(Error error, bool previewOnly) {
 	PatternOutcome outcome{.preview = previewOnly};
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		outcome.error = static_cast<int16_t>(error);
 	}
 	else {

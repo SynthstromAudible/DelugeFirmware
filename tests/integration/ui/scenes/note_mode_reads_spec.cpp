@@ -287,6 +287,16 @@ struct LegacyViewGuard {
 	}
 };
 
+/// @brief Whether a popup was raised since the notice queue was last emptied, which this empties.
+[[nodiscard]] bool popup_raised() {
+	bool raised = false;
+	deluge::base::notify::Notice n;
+	while (deluge::base::notify::notices().pop(n)) {
+		raised = raised || n.kind == deluge::base::notify::Notice::Kind::Text;
+	}
+	return raised;
+}
+
 /// @brief The note editor's edit-pad handler, as the menu calls it, then the root's tick that takes the pad.
 void editor_pad(int32_t x, int32_t y, int32_t velocity) {
 	guest::noteModeLegacyCalls().noteEditorEditPad(x, y, velocity);
@@ -519,12 +529,12 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_velocity);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{80});
-		deluge::hid::display::OLED::removePopup();
+		LegacyViewGuard::drain_notices();
 
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
-		expect(display->hasPopup()).to_be_false();
+		expect(popup_raised()).to_be_false();
 		expect(menu_scene().state().edit_int).to_equal(int32_t{85});
 	});
 
@@ -537,13 +547,13 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
-		deluge::hid::display::OLED::removePopup();
+		LegacyViewGuard::drain_notices();
 		(void)deluge::base::notify::dirty().drain();
 
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
-		expect(display->hasPopup()).to_be_false();
+		expect(popup_raised()).to_be_false();
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell).has(deluge::base::notify::Dirty::Oled))
 		    .to_be_true();
@@ -563,7 +573,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
-		expect(display->hasPopup()).to_be_true();
+		expect(deluge::gui::shell_host::note_popup_up()).to_be_true();
 	});
 });
 
@@ -952,7 +962,8 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                   {.param = deluge::project::NoteParam::PROBABILITY, .offset = -1});
 		expect(edits.probability(*target)).to_equal(before);
-		expect(display->hasPopupOfType(PopupType::PROBABILITY)).to_be_true();
+		expect(deluge::gui::shell_host::note_popup_type())
+		    .to_equal(std::optional<uint8_t>{static_cast<uint8_t>(PopupType::PROBABILITY)});
 	});
 
 	it("instrument_clip_view.cpp: a mute pad on another drum's row selects that row's drum", _ {
@@ -1023,7 +1034,8 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 
 		(void)root_input::button(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_false();
-		expect(display->hasPopupOfType(PopupType::FILL)).to_be_true();
+		expect(deluge::gui::shell_host::note_popup_type())
+		    .to_equal(std::optional<uint8_t>{static_cast<uint8_t>(PopupType::FILL)});
 		(void)root_input::button(deluge::hid::button::SYNC_SCALING, false);
 	});
 
@@ -1036,10 +1048,11 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
+		LegacyViewGuard::drain_notices();
 
 		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
-		expect(display->hasPopup()).to_be_false();
+		expect(popup_raised()).to_be_false();
 		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, false);
 		currentSong->changeFillMode(false);
 	});

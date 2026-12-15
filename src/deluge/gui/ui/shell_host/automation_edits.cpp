@@ -61,6 +61,7 @@
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
+#include "util/notify.h"
 
 #include <cmath>
 #include <cstdint>
@@ -285,7 +286,7 @@ std::optional<int32_t> column_at(const Columns& columns, int32_t pos) {
 }
 
 void popup(l10n::String text) {
-	display->displayPopup(l10n::get(text));
+	(void)deluge::base::notify::notice_popup(text, 0, false);
 }
 
 class HostAutomationEdits final : public bind::AutomationEdits {

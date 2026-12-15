@@ -625,6 +625,8 @@ public:
 		// tempo change starts every case from this song's, not from the last case's.
 		root().graphicsRoutine();
 		drain();
+		// No popup carried from an earlier case: its owner would read it as still up.
+		deluge::base::notify::notices().popup_slot_taken();
 		popups_.clear();
 		last_ms_ = diff::kFirstFrameMs;
 	}
@@ -811,6 +813,7 @@ private:
 
 	Rig& rig_;
 	spec::PopupCapture popups_;
+	note_edit::RootNoticePopupsHidden root_popups_hidden_;
 	uint32_t idle_ms_;
 	uint8_t flash_cursor_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;

@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "base/notify/notice_queue.h"
 #include "gui/ui/slice_core.h"
 
 #include "mock_display.h"
@@ -37,7 +38,20 @@ class SlicerPreviewProbe {
 public:
 	SlicerPreviewProbe() {
 		deluge::test::resetSlicerEnv();
-		deluge::test::lastDisplayedError = Error::NONE;
+		deluge::base::notify::Notice drained;
+		while (deluge::base::notify::notices().pop(drained)) {}
+	}
+
+	/// @brief Whether an error notice of @p error was raised since the last ask, the notices raised popped.
+	[[nodiscard]] static bool errorRaised(Error error) {
+		bool raised = false;
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {
+			raised =
+			    raised
+			    || (n.kind == deluge::base::notify::Notice::Kind::Error && n.error_code == static_cast<int16_t>(error));
+		}
+		return raised;
 	}
 
 	/// How every tick of a held load answers from now on.
@@ -139,7 +153,7 @@ describe slicer_preview_group("slicer preview", ${
 		expect(probe.previewIsPending()).to_be_false();
 		expect(probe.previewGiveUps()).to_equal(1);
 		expect(probe.auditionNotesSent()).to_equal(0);
-		expect(std::to_underlying(deluge::test::lastDisplayedError)).to_equal(std::to_underlying(Error::SD_CARD));
+		expect(SlicerPreviewProbe::errorRaised(Error::SD_CARD)).to_be_true();
 
 		probe.graphicsRoutine(); // nothing left to tick
 		expect(probe.auditionNotesSent()).to_equal(0);

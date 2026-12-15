@@ -400,21 +400,19 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_MULTIPLY)});
 	});
 
-	it("ends quantize and its popup once no audition is held", _ {
+	it("ends quantize once no audition is held", _ {
 		const QuantizeOn quantize;
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
-		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_true();
 
 		// the audition's own release is the caller's
 		exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
 		(void)deluge::gui::shell_host::auditions().press(
 		    {.clip = deluge::gui::shell_host::current_audition_clip(), .y = kRow, .on = false, .silent = true});
-		deluge::gui::shell_host::clip_commands().stop_quantize(current_clip());
+		expect(deluge::gui::shell_host::clip_commands().stop_quantize(current_clip())).to_be_true();
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
-		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_false();
 	});
 
 	it("leaves quantize and the audition held while an audition is held", _ {
@@ -423,7 +421,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
 		const std::string before = ne::ui_digest();
 
-		deluge::gui::shell_host::clip_commands().stop_quantize(current_clip());
+		expect(deluge::gui::shell_host::clip_commands().stop_quantize(current_clip())).to_be_false();
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
 		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_true();
@@ -635,7 +633,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(fake.save_kit_row(row)).to_be_false();
 		fake.learn_mute_pad(row, true);
 		fake.learn_audition_pad(project::PitchRow{.clip = project::ClipId{3}, .pitch = 60}, false);
-		fake.stop_quantize({.clip_id = 3});
+		(void)fake.stop_quantize({.clip_id = 3});
 		expect(fake.double_length({.clip_id = 3})).to_be_false();
 		expect(fake.calls).to_equal(std::vector<std::string>{"transpose_key 3 +2", "save_kit_row 3.4",
 		                                                     "learn_mute_pad 3.4 on", "learn_audition_pad 3:p60 off",

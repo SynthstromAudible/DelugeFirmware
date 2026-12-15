@@ -386,10 +386,10 @@ bool HostEditSink::reset_param_values(const project::OwnerKey& set) {
 	refusals_++;
 	// #5425's refusal: a reset that could not be undone (the arrangement records) says why
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS, 0, false);
 	}
 	else {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	return false;
 }
@@ -657,7 +657,7 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 		// Another mode may be held over the choice (a held horizontal encoder): end only this one
 		if (isUIModeActive(UI_MODE_SELECTING_MIDI_CC)) {
 			exitUIMode(UI_MODE_SELECTING_MIDI_CC);
-			hid::display::OLED::removePopup();
+			deluge::base::notify::notice_cancel_popup(); // the CC's name, up while the push was held
 		}
 		return false;
 	}

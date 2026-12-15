@@ -16,6 +16,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "util/notify.h"
 #include "util/volume_param_gain.h"
 
 #include <utility>
@@ -143,7 +144,7 @@ void SamplePreviewer::start(Target target) {
 	MultisampleRange* range = (MultisampleRange*)AudioEngine::sampleForPreview->getOrCreateFirstRange(0);
 	if (range == nullptr) {
 		load_.cancel();
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		return;
 	}
 	range->sampleHolder.filePath.assign(target.path);
@@ -177,13 +178,13 @@ SamplePreviewer::finish(deluge::storage::LatestSampleLoad<Target>::Outcome outco
 			giveUps_++;
 		}
 		if (outcome.reason == Reason::Stalled || outcome.reason == Reason::CardUnusable) {
-			display->displayError(Error::SD_CARD);
+			deluge::base::notify::notice(Error::SD_CARD);
 		}
 		return std::nullopt;
 	}
 
 	if (outcome.error != Error::NONE) {
-		display->displayError(outcome.error); // Rare, shouldn't cause later problems.
+		deluge::base::notify::notice(outcome.error); // Rare, shouldn't cause later problems.
 	}
 
 	bool shouldActuallySound = false;

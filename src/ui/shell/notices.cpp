@@ -1,4 +1,5 @@
 #include "ui/shell/notices.h"
+#include "ui/widgets/core/text_wrap.h"
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>
@@ -32,19 +33,24 @@ uint8_t popup_type_of(uint8_t raw) {
 /// Legacy's flat popup lifetime -- see `Notices::timeout_for`'s own doc for the full citation.
 inline constexpr uint32_t kPopupTimeoutMs = 800;
 
-/// Legacy's per-console-line lifetime. `OLED::setupConsole` (`oled.cpp`) gives a new
-/// console item `timeoutTime = AudioEngine::audioSampleTimer + 52000` samples ("1 and a bit
-/// seconds") before it starts scrolling off; the scroll-off itself then steps one
-/// pixel row at a time on `TimerName::OLED_CONSOLE`, rescheduled every
-/// `CONSOLE_ANIMATION_FRAME_TIME_SAMPLES` (`6 * 44` = 264 samples, `oled.cpp`) -- the same
-/// macro `consoleText` uses to arm the timer's first interval (`oled.cpp`) and the scroll-off
-/// loop uses to reschedule each subsequent pixel row (`OLED::consoleTimerEvent` in `oled.cpp`). At the board's fixed
-/// 44100 Hz sample rate that is `52000 / 44100 * 1000` = ~1179.14ms of full-strength life per
-/// line before it starts to go, and `264 / 44100 * 1000` = ~5.99ms per scroll-off row. This port
-/// has no pixel-scroll animation -- `ConsoleScene` keeps up to `kMaxLines` whole lines and simply
-/// stops drawing one once its time is up -- so `kConsoleLineMs` is the display lifetime
-/// (rounded to the nearest millisecond, 1179), not the scroll-off frame interval.
-inline constexpr uint32_t kConsoleLineMs = 1179;
+/// @name Legacy's console, in its own units
+/// `hid/display/oled.cpp`: an item's life before it starts to go ("1 and a bit seconds"), one animation step
+/// (`CONSOLE_ANIMATION_FRAME_TIME_SAMPLES`), the strip's inset from the panel's sides, and `consoleText`'s text.
+/// @{
+inline constexpr uint32_t kConsoleLifeSamples = 52000;
+inline constexpr uint32_t kConsoleStepSamples = 6 * 44;
+inline constexpr int32_t kConsoleMinX = 4;
+inline constexpr int32_t kConsoleTextX = 8;
+inline constexpr int32_t kConsoleCharWidth = 6;
+inline constexpr int32_t kConsoleCharHeight = 7;
+/// @}
+
+/// @brief The audio-sample clock legacy's console timer ran on, at the board's 44.1 kHz, from milliseconds.
+/// @note `ms * 44 + ms / 10` is `floor(ms * 44.1)` with no 64-bit divide; it wraps with the clock, and every use
+///       is a difference.
+constexpr uint32_t samples_at(uint32_t ms) {
+	return ms * 44 + ms / 10;
+}
 
 /// @name Legacy `Error`, mirrored numerically for the two codes `Notices` must suppress
 ///
@@ -136,68 +142,194 @@ bool PopupScene::oled_transparent(SurfaceRole /*role*/) const {
 	return true;
 }
 
-void ConsoleScene::append(std::string_view line, uint32_t now_ms, uint8_t popup_type) {
-	for (size_t i = kMaxLines - 1; i > 0; i--) {
-		lines_[i] = lines_[i - 1];
+void ConsoleScene::append(std::string_view line, uint32_t now_ms, uint8_t /*popup_type*/) {
+	set_now(now_ms);
+	const uint32_t now = samples_at(now_ms);
+	const int32_t panel_w = image_.geometry().width;
+	const int32_t panel_h = image_.geometry().height;
+	const ui::widgets::core::WrappedLines wrapped =
+	    ui::widgets::core::wrap_lines(line, panel_w - kConsoleTextX, 19, gfx::oled::FontId::Apple7);
+	const int32_t lines = std::min<int32_t>(wrapped.count, (panel_h - 3) / kConsoleCharHeight);
+	int32_t y = setup(lines * kConsoleCharHeight + 1, now) + 1;
+	for (int32_t l = 0; l < lines; l++) {
+		image_.draw_string(wrapped.lines[l], kConsoleTextX, y, kConsoleCharWidth, kConsoleCharHeight);
+		y += kConsoleCharHeight;
 	}
-	Line& l = lines_[0];
-	copy_bounded(l.text, sizeof(l.text), line);
-	l.expire_ms = now_ms + kConsoleLineMs;
-	now_ms_ = now_ms;
-	l.active = true;
-	l.popup_type = popup_type;
+	due_samples_ = now + kConsoleStepSamples;
+	armed_ = true;
 }
 
-bool ConsoleScene::any_active(uint32_t now_ms) const {
-	for (const Line& line : lines_) {
-		// Difference form for the same wrap reason as `render_oled`'s own per-line check and
-		// `PopupScene::expired()`: see either for why an absolute compare would misread a line
-		// appended just before the clock wraps as already gone.
-		if (line.active && static_cast<int32_t>(now_ms - line.expire_ms) < 0) {
-			return true;
-		}
+void ConsoleScene::set_now(uint32_t now_ms) {
+	now_ms_ = now_ms;
+	const uint32_t now = samples_at(now_ms);
+	// Difference form: the sample clock wraps.
+	while (armed_ && static_cast<int32_t>(now - due_samples_) >= 0) {
+		step(due_samples_);
 	}
-	return false;
 }
 
 std::optional<uint32_t> ConsoleScene::remaining_ms(uint32_t now_ms) const {
-	std::optional<uint32_t> next;
-	for (const Line& line : lines_) {
-		// Difference form, as `any_active`; a line already past its time is skipped, not answered as 0.
-		const auto left = static_cast<int32_t>(line.expire_ms - now_ms);
-		if (line.active && left > 0) {
-			next = next.has_value() ? std::min(*next, static_cast<uint32_t>(left)) : static_cast<uint32_t>(left);
+	if (!armed_ || count_ == 0) {
+		return std::nullopt;
+	}
+	const auto left = static_cast<int32_t>(due_samples_ - samples_at(now_ms));
+	if (left <= 0) {
+		return 1U;
+	}
+	// Rounded up, so the tick that runs the step comes at or after it.
+	return std::max<uint32_t>(1U, (static_cast<uint32_t>(left) * 10 + 440) / 441);
+}
+
+void ConsoleScene::draw_top_line() {
+	const int32_t max_x = image_.geometry().width - kConsoleMinX;
+	image_.draw_horizontal_line(items_[count_ - 1].min_y - 1, kConsoleMinX + 1, max_x - 1);
+}
+
+void ConsoleScene::move_area_up(int32_t min_x, int32_t min_y, int32_t max_x, int32_t max_y, int32_t delta) {
+	const int32_t w = image_.geometry().width;
+	const int32_t h = image_.geometry().height;
+	min_x = std::clamp<int32_t>(min_x, 0, w - 1);
+	max_x = std::clamp<int32_t>(max_x, 0, w - 1);
+	min_y = std::clamp<int32_t>(min_y, 0, h - 1);
+	max_y = std::clamp<int32_t>(max_y, 0, h - 1);
+	if (max_x < min_x || max_y < min_y || delta <= 0) {
+		return;
+	}
+	uint8_t* const bytes = image_.bytes().data();
+	const int32_t first_row = min_y >> 3;
+	int32_t last_row = max_y >> 3;
+	// Whole pages first, then the rows left over.
+	const int32_t delta_rows = delta >> 3;
+	if (delta_rows != 0) {
+		delta &= 7;
+		last_row -= delta_rows;
+		for (int32_t row = first_row; row <= last_row; row++) {
+			std::memcpy(&bytes[row * w + min_x], &bytes[(row + delta_rows) * w + min_x], max_x - min_x + 1);
 		}
 	}
-	return next;
+	if (delta != 0) {
+		for (int32_t x = min_x; x <= max_x; x++) {
+			uint8_t carry = 0;
+			for (int32_t row = last_row; row >= first_row; row--) {
+				const uint8_t prev = bytes[row * w + x];
+				bytes[row * w + x] = static_cast<uint8_t>((prev >> delta) | (carry << (8 - delta)));
+				carry = prev;
+			}
+		}
+	}
+}
+
+int32_t ConsoleScene::setup(int32_t height, uint32_t now_samples) {
+	const int32_t panel_h = image_.geometry().height;
+	const int32_t max_x = image_.geometry().width - kConsoleMinX;
+	height = std::clamp<int32_t>(height, 1, panel_h - 2);
+	bool redraw_top_line = false;
+
+	if (count_ != 0) {
+		if (count_ >= static_cast<int32_t>(kMaxItems)) {
+			count_ = kMaxItems - 1;
+			redraw_top_line = true;
+		}
+		for (int32_t i = count_; i > 0; i--) {
+			items_[i] = items_[i - 1];
+		}
+		// Below the newest; the items above rise at once if it would not fit.
+		items_[0].min_y = static_cast<int16_t>(items_[1].max_y + 1);
+		items_[0].max_y = static_cast<int16_t>(items_[0].min_y + height);
+		const int32_t too_low = items_[0].max_y - panel_h + 1;
+		if (too_low > 0) {
+			// `count_` is the items before this one: there are `count_ + 1` now.
+			int32_t top_surviving = count_;
+			for (int32_t i = count_; i >= 0; i--) {
+				items_[i].min_y = static_cast<int16_t>(items_[i].min_y - too_low);
+				if (items_[i].min_y < 1) {
+					top_surviving = i - 1;
+					redraw_top_line = true;
+				}
+				items_[i].max_y = static_cast<int16_t>(items_[i].max_y - too_low);
+			}
+			count_ = std::max<int32_t>(top_surviving, 0);
+			const int32_t move_min_y = items_[count_].min_y - 1;
+			const int32_t move_max_y = items_[1].max_y + too_low;
+			move_area_up(kConsoleMinX, move_min_y, max_x, move_max_y, too_low);
+		}
+	}
+	else {
+		redraw_top_line = true;
+		// One row clear of the panel's bottom, as legacy's.
+		items_[0].min_y = static_cast<int16_t>(panel_h - height - 1);
+		items_[0].max_y = static_cast<int16_t>(items_[0].min_y + height);
+	}
+
+	items_[0].timeout_samples = now_samples + kConsoleLifeSamples;
+	items_[0].cleared = false;
+	count_++;
+
+	image_.clear_area_exact(kConsoleMinX, items_[0].min_y, max_x, items_[0].max_y);
+	image_.draw_vertical_line(kConsoleMinX, items_[0].min_y - 1, items_[0].max_y);
+	image_.draw_vertical_line(max_x, items_[0].min_y - 1, items_[0].max_y);
+	if (redraw_top_line) {
+		draw_top_line();
+	}
+	return items_[0].min_y;
+}
+
+void ConsoleScene::step(uint32_t at_samples) {
+	// `setup` lifts the items into view at once, so legacy's other arm, raising an item still below the panel's foot
+	// a row a step, never runs; this is its timeout arm alone. The topmost item, once its time is up, clears and
+	// shrinks from its top; one that is gone lets the next go at once.
+	armed_ = false;
+	const int32_t max_x = image_.geometry().width - kConsoleMinX;
+	uint32_t next = 0;
+	while (count_ != 0) {
+		Item& top = items_[count_ - 1];
+		const auto left = static_cast<int32_t>(top.timeout_samples - at_samples);
+		if (left > 0) {
+			next = static_cast<uint32_t>(left);
+			break;
+		}
+		if (!top.cleared) {
+			top.cleared = true;
+			image_.clear_area_exact(kConsoleMinX + 1, top.min_y, max_x - 1, top.max_y);
+		}
+		top.min_y++;
+		const bool gone = top.min_y > top.max_y;
+		if (gone) {
+			count_--;
+		}
+		if (count_ != 0) {
+			draw_top_line();
+		}
+		if (!gone) {
+			next = kConsoleStepSamples;
+			break;
+		}
+	}
+	if (next != 0 && count_ != 0) {
+		due_samples_ = at_samples + next;
+		armed_ = true;
+	}
 }
 
 void ConsoleScene::render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) {
-	if (role != SurfaceRole::Main) {
+	if (role != SurfaceRole::Main || count_ == 0) {
 		return;
 	}
-	// Stack from the bottom of the frame upward, newest line lowest -- legacy's own console
-	// grows the same way (`OLED::setupConsole` places a new item below the existing ones).
-	//
-	// `text_height_for(Apple7)`, NOT a hand-picked 7: `FontId::Apple7` draws at height 9
-	// (`ui/widgets/core/metrics.h`'s own note -- the Apple ][ face's "Up" variant, one row lower than its
-	// 7-8 sibling, and 9 is what this `FontId` means). A hard-coded 7 clipped the glyphs' bottom
-	// row inside every `region` below: with the row gone, `E` and `F` render pixel-identical, which a
-	// set-pixel-count assertion alone cannot catch.
-	const int32_t kLineHeight = ui::widgets::oled::text_height_for(ui::gfx::oled::FontId::Apple7);
-	int32_t y = frame.bounds().h;
-	for (const Line& line : lines_) {
-		// Difference form for the same wrap reason as `PopupScene::expired`: a line appended just
-		// before the clock wraps has a wrapped (small) `expire_ms`, which an absolute compare reads
-		// as already gone -- the line would be skipped on its first render and never shown at all.
-		if (!line.active || static_cast<int32_t>(frame.now_ms() - line.expire_ms) >= 0) {
-			continue;
+	// Legacy's `sendMainImage`: the strip's image replaces the view's from the line over the topmost item down to
+	// the panel's bottom, between the strip's sides; the view shows everywhere else.
+	ui::widgets::oled::OledFrame panel = ui::widgets::oled::panel_frame(frame);
+	const int32_t w = image_.geometry().width;
+	const int32_t panel_h = image_.geometry().height;
+	const int32_t max_x = w - kConsoleMinX;
+	const int32_t min_y = std::max<int32_t>(items_[count_ - 1].min_y - 1, 0);
+	panel.clear({.x = kConsoleMinX, .y = min_y, .w = max_x - kConsoleMinX + 1, .h = panel_h - min_y});
+	const uint8_t* const bytes = image_.bytes().data();
+	for (int32_t x = kConsoleMinX; x <= max_x; x++) {
+		for (int32_t y = min_y; y < panel_h; y++) {
+			if (((bytes[(y >> 3) * w + x] >> (y & 7)) & 1U) != 0) {
+				panel.pixel(x, y);
+			}
 		}
-		y -= kLineHeight;
-		frame.region({0, y, frame.bounds().w, kLineHeight}, false, [&](ui::widgets::oled::OledFrame& region) {
-			ui::widgets::oled::text(region, region.bounds(), line.text,
-			                        ui::widgets::oled::TextStyle{ui::gfx::oled::FontId::Apple7});
-		});
 	}
 }
 
@@ -480,6 +612,7 @@ void Notices::show_popup_with_timeout(std::string_view text, uint8_t popup_type,
 	}
 	if (popup_stacked) {
 		popup_retargeted_ = true;
+		popup_retargets_++;
 	}
 	else {
 		stack_.push(SceneId{SceneKind::Popup});
@@ -511,7 +644,7 @@ void Notices::tick(uint32_t now_ms, uint32_t dt_ms) {
 	// the stack. `any_active` is content-level (per line), unlike `popup_.expired()`/
 	// `working_.armed()`, so this is the same level test the two above are, just phrased over three
 	// lines instead of one.
-	if (!console_.any_active(now_ms)) {
+	if (!console_.showing()) {
 		stack_.remove(SceneKind::Console);
 	}
 	// The banner's 2000 ms `DISPLAY` timer: `OLED::timerRoutine`'s `removePopup()` on expiry

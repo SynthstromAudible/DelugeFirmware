@@ -141,13 +141,16 @@ void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorkin
 /// @param value The value text, or empty for a title-only notification.
 void notice_notification(std::string_view title, std::string_view value);
 
-/// @brief Raise a popup whose owner will ask whether it is still up: the "show, then edit" gestures, whose first
-///        turn shows a value and whose next turns, while it shows, edit it. [any]
+/// @brief Raise a popup. An owner that asks whether it is still up keeps the token: the "show, then edit" gestures,
+///        whose first turn shows a value and whose next turns, while it shows, edit it. [any]
 /// @param text       The text, cut to `Notice::text`'s size.
 /// @param popup_type Legacy's `PopupType`, as a bare value; 0 is `GENERAL`.
 /// @param persistent Whether it stays until something takes it down, rather than timing out.
 /// @return Its token, which `popup_up` answers for from this raise on.
-[[nodiscard]] PopupToken notice_popup(std::string_view text, uint8_t popup_type, bool persistent);
+PopupToken notice_popup(std::string_view text, uint8_t popup_type = 0, bool persistent = false);
+
+/// @brief `notice_popup` for an l10n string id, resolved where it is shown. [any]
+PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent);
 
 /// @brief Is the popup @p token names still up? False once it timed out, was cancelled, or anything else took the
 ///        popup slot -- another popup, an error, a notification -- which a raise does at once, as legacy's one display

@@ -36,6 +36,7 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <string>
 
@@ -62,7 +63,7 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 bool no_drum_for_pattern() {
 	if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
 	    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NODRUM));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_PATTERN_NODRUM, 0, false);
 		return true;
 	}
 	return false;
@@ -153,8 +154,9 @@ public:
 		(void)deluge::edits::apply(
 		    ctx, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		display->displayPopup(l10n::get(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
-		                                                              : l10n::String::STRING_FOR_CLIP_CLEARED));
+		(void)deluge::base::notify::notice_popup(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
+		                                                                       : l10n::String::STRING_FOR_CLIP_CLEARED,
+		                                         0, false);
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
@@ -182,7 +184,8 @@ public:
 			    static_cast<uint8_t>(instrument->modKnobMode * kNumPhysicalModKnobs + knob), offset);
 			new_cc = moved.value_or(-1);
 			if (new_cc == -1) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS, 0,
+				                                         false);
 				return;
 			}
 		}

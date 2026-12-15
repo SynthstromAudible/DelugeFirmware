@@ -5,6 +5,7 @@
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
 #include "base/error.h"
+#include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
@@ -324,6 +325,13 @@ using ShownVelocity = std::optional<std::variant<uint8_t, MixedVelocities>>;
 /// @return @p shown once the turn has also seen a note of @p velocity: that velocity when it had seen none, the same
 ///         when equal, else mixed.
 [[nodiscard]] ShownVelocity shown_velocity(ShownVelocity shown, uint8_t velocity);
+/// @brief The clip view's note popup: a held note's or audition's name, or a note turn's readout, the popup a later
+///        detent and the auditions' end ask about. @p token is the one just raised; 0 leaves the last one standing.
+void own_note_popup(deluge::base::notify::PopupToken token);
+/// @brief Whether the clip view's note popup is still up: nothing else took the slot since it was raised.
+[[nodiscard]] bool note_popup_up();
+/// @brief The `PopupType` value of the clip view's note popup while it is up, else nothing.
+[[nodiscard]] std::optional<uint8_t> note_popup_type();
 /// @brief A velocity turn's readout: the value @p shown, or for mixed velocities which way @p change moved them;
 ///        nothing when it saw no note, and no value under the automation view, whose velocity editor draws it.
 void show_velocity(ShownVelocity shown, int32_t change);
@@ -466,7 +474,7 @@ bool transpose_clip_key(project::ClipAddress clip, int32_t offset);
 bool save_kit_row(project::NoteRowAddress row);
 void learn_mute_pad(project::RowAddress row, bool on);
 void learn_audition_pad(project::RowAddress row, bool on);
-void stop_quantize(project::ClipAddress clip);
+bool stop_quantize(project::ClipAddress clip);
 bool double_clip_length(project::ClipAddress clip);
 /// @}
 /// @brief The edit pad held in @p slot is the newest press: the MPE played while it is held starts its readings afresh

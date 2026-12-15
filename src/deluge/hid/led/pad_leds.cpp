@@ -55,6 +55,7 @@ using deluge::dsp::fixed::kLinearTableInterpolator;
 using deluge::dsp::fixed::kSineTable;
 
 #include "libdeluge/control_surface.h"
+#include "util/notify.h"
 
 using namespace deluge;
 
@@ -848,7 +849,7 @@ void changeRefreshTime(int32_t offset) {
 	setRefreshTime(newTime);
 	char buffer[12];
 	intToString(refreshTime, buffer);
-	display->displayPopup(buffer);
+	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 }
 
 void changeDimmerInterval(int32_t offset) {
@@ -865,7 +866,7 @@ void changeDimmerInterval(int32_t offset) {
 	pos = strchr(text, 0);
 	*(pos++) = '%';
 	*pos = 0;
-	display->popupTextTemporary(text);
+	(void)deluge::base::notify::notice_popup(text, 0, false);
 }
 
 void setDimmerInterval(int32_t newInterval) {

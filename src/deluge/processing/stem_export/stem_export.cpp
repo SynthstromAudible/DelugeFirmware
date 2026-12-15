@@ -414,7 +414,7 @@ bool StemExport::checkForLoopEnd() {
 		    popupMsg.append("/n");
 		    popupMsg.append("Length: ");
 		    deluge::string::appendInt(popupMsg, loopLength);
-		    display->displayPopup(popupMsg.c_str());
+		    (void)deluge::base::notify::notice_popup(popupMsg.c_str(), 0, false);
 		*/
 
 		if (currentPos == loopLengthToStopStemExport) {

@@ -22,6 +22,7 @@
 
 #include "cppspec.hpp"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -141,6 +142,16 @@ std::string main_pads_of(const diff::Frame& f, size_t x, size_t y) {
 	const diff::Frame::Rgb& c = f.pads[y][x];
 	return std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b);
 }
+
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+///
+/// An undo's "Undo" console line, through the root view: legacy's display drew it, outside the frozen frames; the shell
+/// shows the notices now, as main's one display does, until the line times out. The scene's own shell shows no notices.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    {.run = "undo", .step = 3, .field = "oled", .lingers = true},
+    {.run = "undo_held", .step = 2, .field = "oled", .lingers = true},
+    {.run = "undo_two", .step = 5, .field = "oled", .lingers = true},
+});
 
 /// @brief Not a D-row: a case whose screen the examples pin instead, legacy's having been drawn where the frozen
 ///        frames never read it.
@@ -421,7 +432,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				}
 				diff::FrozenSide legacy{*frames};
 				perf::ShimSide shim{reseed_song, rig.popups};
-				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+				expect(diff::report_named(c, diff::run_named(c, legacy, shim, kNamed))).to_equal(std::string{});
 			}
 		}
 		rig.session_song.reset();

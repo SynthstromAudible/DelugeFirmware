@@ -47,6 +47,7 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 #include <algorithm>
@@ -61,12 +62,12 @@ namespace deluge::gui::session_model {
 namespace {
 
 [[nodiscard]] std::unexpected<EditRefusal> refuse_with_popup(EditRefusal why, l10n::String text) {
-	display->displayPopup(l10n::get(text));
+	(void)deluge::base::notify::notice_popup(text, 0, false);
 	return std::unexpected{why};
 }
 
 [[nodiscard]] std::unexpected<EditRefusal> out_of_ram() {
-	display->displayError(Error::INSUFFICIENT_RAM);
+	deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 	return std::unexpected{EditRefusal::InsufficientRam};
 }
 
@@ -101,7 +102,7 @@ Error set_preset(InstrumentClip* clip, OutputType type, bool* already_in_song, b
 		return Error::NONE;
 	}
 	if (clip->changeInstrument(stack, instrument, nullptr, InstrumentRemoval::NONE) != Error::NONE) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 	}
 	if (instrument->type == OutputType::KIT) {
 		clip->yScroll = 0;
@@ -131,7 +132,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		const Error error = set_preset(&clip, type, &already_in_song, copy_drums_from_clip, *acquired);
 		if (error != Error::NONE || already_in_song) {
 			if (error != Error::NONE) {
-				display->displayError(error);
+				deluge::base::notify::notice(error);
 			}
 			return false;
 		}
@@ -145,7 +146,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		}
 		if (const Error error = clip.setNonAudioInstrument(static_cast<Instrument*>(clip.output), currentSong);
 		    error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 			return false;
 		}
 	}
@@ -238,7 +239,7 @@ Clip* grid_clone(Clip& source) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(&source);
 	if (source.clone(stack, false) != Error::NONE) {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
 	return static_cast<Clip*>(stack->getTimelineCounter());
@@ -531,7 +532,7 @@ void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult
 
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired) {
 	(void)grid_create_clip(section, nullptr, source, acquired);
-	display->popupTextTemporary("COPIED");
+	(void)deluge::base::notify::notice_popup("COPIED", 0, false);
 	redraw_landed();
 }
 
@@ -560,7 +561,7 @@ bool record_arrangement() {
 	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
 	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll());
 	    error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
@@ -756,7 +757,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 			if (instrument_clip->changeInstrument(stack, static_cast<Instrument*>(target_output), nullptr,
 			                                      InstrumentRemoval::NONE)
 			    != Error::NONE) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 			}
 			if (target_output->type == OutputType::KIT) {
 				instrument_clip->yScroll = 0;
@@ -769,7 +770,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 				target_output = output;
 			}
 			else {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 			}
 		}
 		if (target_output != nullptr && target_output != source->output && target_output->type == OutputType::AUDIO) {

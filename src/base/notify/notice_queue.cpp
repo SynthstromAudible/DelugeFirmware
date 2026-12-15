@@ -30,6 +30,17 @@ void push_counting_drops(const Notice& n) {
 }
 } // namespace
 
+PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent) {
+	Notice n{};
+	n.kind = Notice::Kind::Text;
+	n.string_id = string_id;
+	n.popup_type = popup_type;
+	n.persistent = persistent;
+	n.token = g_notices.next_token();
+	push_counting_drops(n);
+	return n.token;
+}
+
 PopupToken notice_popup(std::string_view text, uint8_t popup_type, bool persistent) {
 	Notice n{};
 	n.kind = Notice::Kind::Text;

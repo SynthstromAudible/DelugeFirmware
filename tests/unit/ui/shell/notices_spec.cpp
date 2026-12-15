@@ -371,10 +371,9 @@ describe shell_notices("shell::Notices", $ {
 		expect(across_the_wrap.pbm()).not_().to_equal(deluge::ui::test::Rig48{}.pbm());
 	});
 
-	it("an expired popup is removed in place, not everything above it", _ {
-		// A popup is `input_transparent()`, so an application `Push` legitimately lands above a live
-		// one -- that scene must survive the popup's own expiry, and whatever was below the popup
-		// (its own base) must survive untouched too.
+	it("an expired popup is removed in place, not the scenes beneath it", _ {
+		// An application `Push` over a live popup goes in beneath it (the popup layer stays on top) -- that scene must
+		// survive the popup's own expiry, and so must the base under both.
 		Rig r;
 		expect(r.stack.push(SceneId{kBaseKind})).to_be_true();
 		expect(r.stack.depth()).to_equal(size_t(1));
@@ -384,39 +383,39 @@ describe shell_notices("shell::Notices", $ {
 		expect(r.stack.depth()).to_equal(size_t(2));
 		expect(r.stack.top().kind()).to_equal(SceneKind::Popup);
 
-		// An application scene, pushed above the live popup -- legitimate, since the popup never took
-		// the input this Push responded to. `OtherScene`/`Boot`, not `Console`: `Console` has its
-		// own expiry-driven removal, so a `Console` pushed here with no active lines would be
-		// removed by the very `tick()` below this test means to check ONLY pops the expired popup.
+		// An application scene, pushed while the popup is live: it goes in beneath the popup. `FirstApp`, not
+		// `Console`: `Console` has its own expiry-driven removal, so a `Console` pushed here with no active lines
+		// would be removed by the very `tick()` below this test means to check ONLY pops the expired popup.
 		expect(r.stack.push(SceneId{SceneKind::FirstApp})).to_be_true();
 		expect(r.stack.depth()).to_equal(size_t(3));
+		expect(r.stack.top().kind()).to_equal(SceneKind::Popup);      // the popup layer stays on top
+		expect(r.stack.id_at(1)).to_equal(SceneId{SceneKind::FirstApp}); // the app scene beneath it
 
 		r.notices.tick(r.notices.timeout_for(1) + 1, 0);
-		expect(r.stack.depth()).to_equal(size_t(2));                          // only the popup is gone
-		expect(r.stack.top().kind()).to_equal(SceneKind::FirstApp);         // the app scene is still on top
-		expect(r.stack.id_at(0)).to_equal(SceneId{kBaseKind});           // and the base survived
+		expect(r.stack.depth()).to_equal(size_t(2));                  // only the popup is gone
+		expect(r.stack.top().kind()).to_equal(SceneKind::FirstApp); // the app scene is now on top
+		expect(r.stack.id_at(0)).to_equal(SceneId{kBaseKind});     // and the base survived
 	});
 
-	it("a second Text notice while a scene sits above the live popup updates it in place", _ {
+	it("a second Text notice while a scene sits beneath the live popup updates it in place", _ {
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Text, "FIRST"));
 		r.notices.drain(r.queue, 0);
 		expect(r.stack.depth()).to_equal(size_t(1));
 
-		// An application scene pushed above the live popup. `OtherScene`/`Boot`, not `Console` --
-		// same reason as the test just above.
+		// An application scene pushed while the popup is live, which goes in beneath it. `FirstApp`, not `Console`
+		// -- same reason as the test just above.
 		expect(r.stack.push(SceneId{SceneKind::FirstApp})).to_be_true();
 		expect(r.stack.depth()).to_equal(size_t(2));
-		expect(r.stack.top().kind()).to_equal(SceneKind::FirstApp);
+		expect(r.stack.top().kind()).to_equal(SceneKind::Popup);
 
-		// `show_popup_with_timeout` must find the popup by scanning the whole stack, not just `top()`
-		// (which reads the stand-in scene) -- otherwise this pushes a second `SceneKind::Popup`
-		// entry pointing at the same `PopupScene` instance.
+		// `show_popup_with_timeout` must find the popup by scanning the whole stack -- otherwise this pushes a second
+		// `SceneKind::Popup` entry pointing at the same `PopupScene` instance.
 		(void)r.queue.push(make_notice(Notice::Kind::Text, "SECOND"));
 		r.notices.drain(r.queue, 10);
 
-		expect(r.stack.depth()).to_equal(size_t(2));                  // unchanged: no duplicate push
-		expect(r.stack.top().kind()).to_equal(SceneKind::FirstApp); // the scene above is undisturbed
+		expect(r.stack.depth()).to_equal(size_t(2));                      // unchanged: no duplicate push
+		expect(r.stack.id_at(0)).to_equal(SceneId{SceneKind::FirstApp}); // the scene beneath is undisturbed
 		expect(std::string(r.notices.last_popup_text())).to_equal(std::string("SECOND")); // updated in place
 	});
 
@@ -493,13 +492,8 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("a console line's glyphs are not clipped -- E and F must not render identically", _ {
-		// `ConsoleScene::render_oled` must draw each line into a region as tall as
-		// `FontId::Apple7`'s real height (`text_height_for`, 9 -- `ui/widgets/core/metrics.h`'s
-		// own note that this face draws one row lower than its 7-row sibling); a shorter region clips every
-		// glyph's bottom row. `E` and `F` differ ONLY in that bottom bar, so they are the cheapest
-		// possible shape probe: a set-pixel COUNT assertion (the "actually drew
-		// something" check above) cannot tell a clipped `E` from a clipped `F` -- both lose the same
-		// row and come out identical -- but a full-frame comparison can, and must.
+		// `E` and `F` differ ONLY in their bottom bar, so they are the cheapest shape probe: a set-pixel COUNT
+		// assertion cannot tell a clipped `E` from a clipped `F`, but a full-frame comparison can.
 		ConsoleScene e;
 		e.append("E", 0, 0);
 		deluge::ui::test::Rig48 e_frame;
@@ -512,15 +506,17 @@ describe shell_notices("shell::Notices", $ {
 
 		expect(e_frame.pbm()).not_().to_equal(f_frame.pbm());
 
-		// And directly: the glyph's bottom row (the last row of the panel, where `render_oled`
-		// anchors the newest/only line) must carry ink for a character whose bottom row is part of
-		// its shape -- `E`'s closing bar -- not just SOME row above it.
-		const int32_t bottom_row = e_frame.frame.bounds().h - 1;
-		bool bottom_row_lit = false;
-		for (int32_t x = 0; x < e_frame.frame.bounds().w; x++) {
-			bottom_row_lit = bottom_row_lit || e_frame.lit(x, bottom_row);
+		// And directly: the one item sits at the panel's foot in legacy's box -- its sides at x 4 and 124 down to the
+		// last row, a top line over it -- with `E`'s bottom bar on the text's seventh row.
+		const int32_t top = 48 - 8 - 1; // `setupConsole`: one line is 8 rows, one row clear of the bottom
+		expect(e_frame.lit(4, 47)).to_be_true();
+		expect(e_frame.lit(124, 47)).to_be_true();
+		expect(e_frame.lit(64, top - 1)).to_be_true();
+		bool bar = false;
+		for (int32_t x = 8; x < 14; x++) {
+			bar = bar || e_frame.lit(x, top + 7);
 		}
-		expect(bottom_row_lit).to_be_true();
+		expect(bar).to_be_true();
 	});
 
 	it("a Notification with no sink pushes the banner: top-pinned, transparent, input-transparent, "
@@ -614,27 +610,42 @@ describe shell_notices("shell::Notices", $ {
 		expect(r.notices.next_timer().has_value()).to_be_false();
 	});
 
-	it("a console's remaining time is its earliest live line's, never an expired line's, and none once all are gone", _ {
-		// An expired line answering 0 would pin the shell's wake to every tick while a later line is still up.
+	it("a console's new line goes below the others, and the oldest goes when a fifth arrives", _ {
+		// `setupConsole`: each item is 8 rows (one line of 7, plus one), stacked down from the first; one that would
+		// pass the panel's foot lifts them all at once, and at `MAX_NUM_CONSOLE_ITEMS` the oldest is dropped.
 		ConsoleScene console;
-		expect(console.remaining_ms(0).has_value()).to_be_false();
 		console.append("A", 0, 0);
-		console.append("B", 500, 0);
-		expect(*console.remaining_ms(100)).to_equal(uint32_t(1179 - 100));
-		expect(*console.remaining_ms(1179 + 10)).to_equal(uint32_t(500 + 1179 - (1179 + 10)));
-		expect(console.remaining_ms(500 + 1179).has_value()).to_be_false();
+		console.append("B", 0, 0);
+		deluge::ui::test::Rig48 two;
+		console.render_oled(SurfaceRole::Main, two.frame);
+		expect(two.lit(64, 39 - 9 - 1)).to_be_true(); // the top line over the first item, lifted one item
+		expect(two.lit(64, 47 - 9)).to_be_false();    // no line between items
+		for (const char* more : {"C", "D", "E"}) {
+			console.append(more, 0, 0);
+		}
+		expect(console.showing()).to_be_true();
+		deluge::ui::test::Rig48 five;
+		console.render_oled(SurfaceRole::Main, five.frame);
+		// Four items of 9 rows (8 and the line between them) end on the last row: the top line is at 47 - 4 * 9 + 1.
+		expect(five.lit(64, 47 - 4 * 9 + 1 - 1)).to_be_true();
+		expect(five.lit(2, 30)).to_be_false(); // outside the strip's sides
 	});
 
-	it("the console's timer is its next line's expiry, measured from the tick Notices last saw", _ {
+	it("the console's timer is its next animation step, and it goes once its item has shrunk away", _ {
+		// On legacy's sample clock (`floor(ms * 44.1)`): appended at 100 ms (4410), its first step is 264 samples
+		// later; then it waits out its 52000-sample life (to 56410), and shrinks a row a step for its nine rows,
+		// gone at 56410 + 8 * 264 = 58522 samples, which is 1327.03 ms.
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Console, "UNDO"));
 		r.notices.drain(r.queue, 100);
-		expect(*r.console.next_timer()).to_equal(uint32_t(1179));
-		r.notices.tick(200, 0);
+		expect(*r.console.next_timer()).to_equal(uint32_t(6));
+		r.notices.tick(106, 0);
 		expect(stacked(r, SceneKind::Console)).to_be_true();
-		expect(*r.console.next_timer()).to_equal(uint32_t(100 + 1179 - 200));
+		expect(*r.console.next_timer()).to_equal(uint32_t(1174));
 
-		r.notices.tick(100 + 1179, 0);
+		r.notices.tick(1327, 0);
+		expect(stacked(r, SceneKind::Console)).to_be_true();
+		r.notices.tick(1328, 0);
 		expect(stacked(r, SceneKind::Console)).to_be_false();
 		expect(r.console.next_timer().has_value()).to_be_false();
 	});
@@ -646,8 +657,9 @@ describe shell_notices("shell::Notices", $ {
 		r.notices.drain(r.queue, 0);
 		r.notices.tick(0, 0);
 		expect(r.working.armed()).to_be_true();
-		expect(*r.console.next_timer()).to_equal(uint32_t(1179));
-		r.notices.tick(1179, 0);
+		expect(*r.console.next_timer()).to_equal(uint32_t(6));
+		// Gone at 52000 + 8 * 264 = 54112 samples, which is 1227.03 ms.
+		r.notices.tick(1228, 0);
 		expect(stacked(r, SceneKind::Console)).to_be_false();
 	});
 
@@ -744,7 +756,7 @@ describe shell_notices("shell::Notices", $ {
 		q.notices.drain(q.queue, 10);
 		expect(stacked(q, SceneKind::Notification)).to_be_false();
 		expect(stacked(q, SceneKind::Console)).to_be_true();
-		expect(q.stack.top().kind()).to_equal(SceneKind::FirstApp);
+		expect(stacked(q, SceneKind::FirstApp)).to_be_true();
 		expect(q.stack.depth()).to_equal(size_t(2));
 	});
 

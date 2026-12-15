@@ -75,6 +75,7 @@
 #include "session_clips.h"
 #include "support/midi_settings_held.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/load/instrument_load.h"
@@ -337,6 +338,34 @@ constexpr int32_t kNoteY = 3;
 bool g_noteTapped = false;
 
 /// Starts the next stage's wait: @p what is the stage's tag and what it awaits ("INERT the NEXT_SONG load").
+/// The load's popups and animation are notices: what the screen will show is what was raised last.
+/// The token of the LOADING popup raised last, or 0.
+deluge::base::notify::PopupToken g_loadingPopup = 0;
+/// Whether the working animation was raised and not cleared since.
+bool g_workingRaised = false;
+
+/// @brief Watches the notices the load raises; installed for the run.
+void watchLoadNotices(const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
+	using deluge::base::notify::Notice;
+	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
+		return;
+	}
+	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::LOADING)) {
+		g_loadingPopup = n.token;
+	}
+	else if (n.kind == Notice::Kind::Working) {
+		g_workingRaised = true;
+	}
+	else if (n.kind == Notice::Kind::ClearWorking) {
+		g_workingRaised = false;
+	}
+}
+
+/// @return Whether the load's LOADING popup is the one in the popup slot.
+bool loadingPopupUp() {
+	return deluge::base::notify::popup_up(g_loadingPopup);
+}
+
 void startWait(const char* what) {
 	g_wait = Wait{g_report, what, kMaxSettleSteps};
 }
@@ -498,7 +527,7 @@ void stepInertRun() {
 			g_popupTried = true;
 			deluge::hid::encoders::modEncoderAt(0).applyEdges(1);
 			(void)deluge::hid::encoders::interpretEncoders();
-			g_popupKept = display->hasPopupOfType(PopupType::LOADING);
+			g_popupKept = loadingPopupUp();
 		}
 		// A mod encoder button held across the swap: pressed on the playing song, released once it is swapped out.
 		const bool swapped = currentSong != g_songBefore;
@@ -621,8 +650,8 @@ void stepEditorRun() {
 			g_swapWorkChecked = true;
 			g_staleFollowClips = staleFollowClips();
 			g_modeAfterSwap = currentUIMode;
-			g_animationAfterSwap = deluge::hid::display::OLED::isWorkingAnimationPresent();
-			g_loadPopupAfterSwap = deluge::hid::display::OLED::isPopupPresentOfType(PopupType::LOADING);
+			g_animationAfterSwap = g_workingRaised;
+			g_loadPopupAfterSwap = loadingPopupUp();
 			g_madeCurrentAfterSwap =
 			    deluge::playback::interactionOwnedWrites(deluge::playback::InteractionOwned::InstrumentLoadNotified)
 			    - g_madeCurrentAtLegStart;
@@ -950,6 +979,7 @@ void report() {
 	}
 	const int32_t renderWrites = View::renderStackWrites();
 	View::watchRenderStackWrites(false);
+	deluge::base::notify::set_notice_observer(nullptr);
 	printf("SU-STACK renderWrites=%d\n", renderWrites);
 	if (renderWrites != 0) {
 		g_report.fail("STACK a render block changed the gold knobs' render-visible words, which only the interaction "
@@ -989,6 +1019,9 @@ void deluge_scenario_stale_ui_begin(void) {
 	// Every render block of the run, both armed swaps and the arranger recording among them.
 	View::watchRenderStackWrites(true);
 	deluge::playback::watchRenderInteractionWrites(true);
+	g_loadingPopup = 0;
+	g_workingRaised = false;
+	deluge::base::notify::set_notice_observer(&watchLoadNotices);
 }
 
 bool deluge_scenario_stale_ui_complete(void) {

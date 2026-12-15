@@ -53,9 +53,11 @@
 #include "ui/shell/profiles/deluge.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::gui::ui {
@@ -535,7 +537,8 @@ ActionResult ShellHostUI::timerCallback() {
 	// handing focus to the UI beneath, so a re-arm here would either be undone one line later or
 	// deliver this guest's `timerCallback` to that UI (`UITimerManager::routine`).
 	// Nothing left that takes input -- an empty stack, or only passive overlays (a knob popup, a console line) -- is a
-	// guest with nothing to offer: it closes, and `closeGuest` hands a showing knob popup to legacy and drops the rest.
+	// guest with nothing to offer: it closes, and `closeGuest` hands a showing knob popup to legacy and leaves the
+	// notices' scenes to the root.
 	if (!shell().stack().has_input_scene_above_root()) {
 		closeGuest();
 		return ActionResult::DEALT_WITH;
@@ -1223,7 +1226,7 @@ ActionResult ShellHostUI::exitUI() {
 	//    lie about a press that was consumed, and closing here would pop the guest a level early.
 	//  - **None is** -- the stack is empty or holds only passive overlays (a knob popup, a console
 	//    line): the guest has nothing left to offer and is itself what Back leaves. `closeGuest()`
-	//    hands a showing knob popup to legacy, drops the other overlays and closes, then
+	//    hands a showing knob popup to legacy, leaves the notices' scenes to the root and closes, then
 	//    `ACTIONED_AND_CAUSED_CHANGE`.
 	//
 	// What Back leaves is the input top, not the raw top: a passive overlay drawn over it is not
@@ -1258,8 +1261,22 @@ ActionResult ShellHostUI::exitUI() {
 }
 
 void ShellHostUI::clearToRoot() {
-	if (runtime_.rootHost() != nullptr && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()) {
-		shell().stack().pop_to_root();
+	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
+	if (runtime_.rootHost() != nullptr && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()
+	    && !scenes.empty() && scenes[0]->is_root()) {
+		// The notices' scenes stay over the root, which shows them now: a popup outlives the UI that raised it, as
+		// main's one display keeps it.
+		std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> guest{};
+		size_t count = 0;
+		for (size_t i = 1; i < scenes.size(); ++i) {
+			if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind())) {
+				guest[count++] = scenes[i]->kind();
+			}
+		}
+		for (size_t i = count; i-- > 0;) {
+			(void)shell().stack().remove(guest[i]);
+		}
+		runtime_.drawNoticePopupsFor(runtime_.rootHost());
 		return;
 	}
 	shell().stack().reset();
@@ -1323,18 +1340,7 @@ void ShellHostUI::closeGuest() {
 	discardShellDrumCreatorBeforeClose();
 	releaseShellSlicerBeforeClose();
 
-	// A popup the guest's notices still show goes to legacy's display with the time it had left: legacy has one
-	// display, and its popup outlives whichever UI raised it (`main`'s refused browser leaves its editor with the error
-	// up). Before the knob popup's hand-off, which takes legacy's one popup slot after it, as the later of two legacy
-	// draws.
-	if (const std::optional<deluge::ui::shell::Notices::ShownPopup> shown = shell().notices().shown_popup(nowMs())) {
-		display->displayPopup(shown->text.c_str(), shown->remaining_ms.has_value() ? 3 : 0, false, 255, 1,
-		                      static_cast<PopupType>(shown->popup_type));
-		if (shown->remaining_ms.has_value()) {
-			uiTimerManager.setTimer(TimerName::DISPLAY, static_cast<int32_t>(*shown->remaining_ms));
-		}
-	}
-	// The knob popup still showing goes to legacy's display, then the stack empties so the next open starts clean.
+	// The knob popup still showing goes to legacy's display, then the guest's scenes go so the next open starts clean.
 	if (closeHook_ != nullptr) {
 		closeHook_(nowMs());
 	}

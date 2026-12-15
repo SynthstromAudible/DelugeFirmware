@@ -24,6 +24,7 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 namespace deluge::gui {
@@ -133,7 +134,7 @@ bool PresetLoadSession::changeToCv() {
 	}
 	// A view that will not show the new instrument at once gets a word of confirmation.
 	if (getRootUI()->toClipMinder() == nullptr) {
-		display->displayPopup("Instrument switched to CV channel");
+		(void)deluge::base::notify::notice_popup("Instrument switched to CV channel", 0, false);
 	}
 	return true;
 }
@@ -417,7 +418,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	instrumentToReplace_ = newInstrument;
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	return Error::NONE;
 }
 

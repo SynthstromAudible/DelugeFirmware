@@ -585,7 +585,7 @@ bool Song::ensureAtLeastOneSessionClip() {
 	// A Song must have a Clip and an Instrument, and there's no recovering from running out of RAM this early
 	const auto outOfRam = [] [[noreturn]] {
 		// NOTIFY-DEFERRED: fatal path, never returns to the tick
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		while (1) {}
 	};
 
@@ -3702,7 +3702,7 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		if (thisOutput == newOutput) {
 			// NOTIFY-DEFERRED: FREEZE_WITH_ERROR() on the next line never returns to the UI tick, so a
 			// queued cancel would never drain.
-			display->cancelPopup();
+			deluge::base::notify::notice_cancel_popup();
 			FREEZE_WITH_ERROR("i009");
 		}
 	}
@@ -6426,7 +6426,7 @@ void Song::updateBPMFromAutomation() {
 void Song::changeThresholdRecordingMode(int8_t offset) {
 	// have we displayed the current threshold recording mode?
 	// if yes, allow user to edit threshold recording mode
-	if (display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)) {
+	if (thresholdRecordingModePopupUp()) {
 		int8_t newThresholdRecordingMode = util::to_underlying(currentSong->thresholdRecordingMode);
 		if (offset < 0) {
 			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
@@ -6468,7 +6468,12 @@ void Song::displayThresholdRecordingMode() {
 		break;
 	}
 
-	display->popupText(popupMsg.c_str(), PopupType::THRESHOLD_RECORDING_MODE);
+	threshold_popup_ = deluge::base::notify::notice_popup(
+	    popupMsg.c_str(), static_cast<uint8_t>(PopupType::THRESHOLD_RECORDING_MODE), true);
+}
+
+bool Song::thresholdRecordingModePopupUp() const {
+	return deluge::base::notify::popup_up(threshold_popup_);
 }
 
 //    for (Output* output = firstOutput; output; output = output->next) {

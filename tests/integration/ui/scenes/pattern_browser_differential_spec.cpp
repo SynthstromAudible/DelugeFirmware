@@ -309,6 +309,8 @@ public:
 		}
 		(void)openUI(&g_guest);
 		shell_.init(open_scene());
+		// The rig takes the notices itself, recorded as they are pushed: its shell shows none.
+		shell_.set_owns_notices(false);
 		settle(0);
 	}
 

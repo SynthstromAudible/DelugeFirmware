@@ -18,6 +18,7 @@
 #pragma once
 #include "music/accidentals.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "effects/words.h"
@@ -599,10 +600,15 @@ public:
 	// Threshold
 	void changeThresholdRecordingMode(int8_t offset);
 	void displayThresholdRecordingMode();
+	/// @brief Whether the threshold readout `displayThresholdRecordingMode` raised is still up: a turn while it is
+	///        edits the mode, and the record button's release takes it down.
+	[[nodiscard]] bool thresholdRecordingModePopupUp() const;
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
 	uint32_t colourSeed_{};
+	/// The threshold readout's token; see `thresholdRecordingModePopupUp`.
+	deluge::base::notify::PopupToken threshold_popup_ = 0;
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);

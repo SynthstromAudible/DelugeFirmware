@@ -36,6 +36,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <expected>
@@ -57,7 +58,7 @@ constexpr edits::StepOpening kHeldInstanceStep{.type = ActionType::CLIP_INSTANCE
 
 /// @return The refusal for an edit that failed with @p error, after its error is shown.
 [[nodiscard]] std::unexpected<EditRefusal> refuse_error(Error error) {
-	display->displayError(error);
+	deluge::base::notify::notice(error);
 	return std::unexpected{error == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam : EditRefusal::NothingThere};
 }
 
@@ -413,8 +414,8 @@ public:
 		}
 		::Clip* const clip = instance->clip;
 		if (clip == nullptr) {
-			display->displayPopup(
-			    l10n::get(l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION));
+			(void)deluge::base::notify::notice_popup(
+			    l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION, 0, false);
 			return std::unexpected{EditRefusal::NothingThere};
 		}
 		auto& view = currentSong->persistentView;

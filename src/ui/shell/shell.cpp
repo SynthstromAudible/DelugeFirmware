@@ -6,6 +6,7 @@
 #include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <string_view>
 
@@ -466,6 +467,11 @@ void Shell::tick(uint32_t now_ms) {
 	// the last tick lets the input held for it go first, so it is routed here with the rest.
 	sync_sd_busy(/*may_release=*/true);
 	pump_input(now_ms);
+	// The notices the input just raised, shown in the tick that routed it, as legacy's display showed them at once; a
+	// scene's `Popup` action, applied below, came after them.
+	if (owns_notices_) {
+		notices_.drain(base::notify::notices(), now_ms);
+	}
 	// A `Action::Kind::Popup` applied anywhere above leaves its string id on the router; the
 	// router has no l10n and `Notices` takes text, so the shell is the one place both are in
 	// scope. Read and cleared together, per `Router::clear_pending_popup`.
@@ -924,9 +930,19 @@ bool Shell::render_oled(OledSurface& s) {
 			first = k;
 		}
 	}
+	bool saved_beneath = false;
 	for (size_t k = first; k < scenes.size(); k++) {
 		if (k > first && k < lowest) {
 			continue; // hidden, and not the scene that takes the input
+		}
+		if (is_notice_scene(scenes[k]->kind())) {
+			if (!saved_beneath) {
+				save_beneath_notices(s);
+				saved_beneath = true;
+			}
+			if (!draws_notice_popups_) {
+				continue;
+			}
 		}
 		if (k == lowest && k != first) {
 			s.canvas.clear();
@@ -944,6 +960,80 @@ bool Shell::render_oled(OledSurface& s) {
 		scenes[k]->render_oled(s.role, frame);
 		append_rendered(scenes[k]);
 	}
+	if (!saved_beneath) {
+		save_beneath_notices(s);
+	}
+	return true;
+}
+
+void Shell::save_beneath_notices(const OledSurface& s) {
+	if (s.role != SurfaceRole::Main) {
+		return;
+	}
+	const std::span<const uint8_t> canvas = s.canvas.bytes();
+	std::copy_n(canvas.begin(), std::min(canvas.size(), oled_beneath_notices_.size()), oled_beneath_notices_.begin());
+}
+
+void Shell::render_notice_layer(OledSurface& s, uint32_t now_ms) {
+	const std::span<uint8_t> canvas = s.canvas.bytes();
+	std::copy_n(oled_beneath_notices_.begin(), std::min(canvas.size(), oled_beneath_notices_.size()), canvas.begin());
+	// A context of its own, holding no input and the clock: the lowering's, and the input it holds for the next full
+	// tick, stay as they are.
+	widgets::core::InputSnapshot input{};
+	input.now_ms = now_ms;
+	widgets::core::RepaintGate gate;
+	widgets::core::FrameContext ctx{.input = input, .gate = gate};
+	ctx.begin_tick(now_ms);
+	std::optional<uint32_t> due;
+	for (Scene* scene : stack_.scenes()) {
+		if (!is_notice_scene(scene->kind())) {
+			continue;
+		}
+		ui::widgets::oled::OledFrame frame =
+		    ui::widgets::oled::root_frame(s.canvas, *s.style, ctx, widgets::core::InputMask::none(), /*covered=*/true);
+		scene->render_oled(s.role, frame);
+		if (const std::optional<uint32_t> in = scene->next_timer(); in.has_value()) {
+			due = due.has_value() ? std::min(*due, *in) : *in;
+		}
+	}
+	notice_layer_due_ms_.reset();
+	if (due.has_value()) {
+		notice_layer_due_ms_ = now_ms + *due;
+	}
+}
+
+bool Shell::tick_notices(uint32_t now_ms) {
+	OledSurface* main = nullptr;
+	for (OledSurface& s : surfaces_.oled()) {
+		if (s.role == SurfaceRole::Main && s.style != nullptr) {
+			main = &s;
+		}
+	}
+	// What the layer shows, to tell a change by: the stack's own change flag is the full tick's to read.
+	const auto layer = [this] {
+		std::array<const Scene*, 8> shown{};
+		size_t n = 0;
+		for (const Scene* scene : stack_.scenes()) {
+			if (is_notice_scene(scene->kind()) && n < shown.size()) {
+				shown[n++] = scene;
+			}
+		}
+		return shown;
+	};
+	const auto before = layer();
+	notices_.drain(base::notify::notices(), now_ms);
+	notices_.tick(now_ms, 0);
+	// Counted, not taken: the full tick repaints for it too.
+	const bool retargeted =
+	    std::exchange(notice_layer_retargets_, notices_.popup_retargets()) != notices_.popup_retargets();
+	const bool timer_due =
+	    notice_layer_due_ms_.has_value() && static_cast<int32_t>(now_ms - *notice_layer_due_ms_) >= 0;
+	if (main == nullptr || !(layer() != before || retargeted || timer_due)) {
+		return false;
+	}
+	render_notice_layer(*main, now_ms);
+	// The next full tick redraws everything over the stack as it then stands.
+	main->gate.request_repaint();
 	return true;
 }
 

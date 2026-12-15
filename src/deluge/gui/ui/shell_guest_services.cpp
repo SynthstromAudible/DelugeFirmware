@@ -82,6 +82,7 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
@@ -183,7 +184,7 @@ void handOffGuestOverlays(uint32_t now_ms) {
 	(void)deluge::ui::scenes::menu_scene().take_transition();
 	if (const std::optional<deluge::ui::scenes::overlay::ShownPopup> shown =
 	        deluge::ui::scenes::overlay::param_popup_scene().hand_off(now_ms)) {
-		display->displayNotification(shown->name, shown->value);
+		deluge::base::notify::notice_notification(shown->name, shown->value);
 		uiTimerManager.setTimer(TimerName::DISPLAY, static_cast<int32_t>(shown->remaining_ms));
 		const deluge::bridge::RuntimeParam runtime =
 		    deluge::bridge::runtimeParamOf(shown->param.plugin, shown->param.target)

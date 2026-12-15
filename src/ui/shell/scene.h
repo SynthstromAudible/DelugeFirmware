@@ -40,6 +40,13 @@ enum class SceneKind : uint8_t {
 	FirstApp = 16, ///< The first kind an application may register; application kinds run upwards.
 };
 
+/// @brief Whether @p kind is a scene the notices show (`Notices`): a popup, the banner, the console or the working
+///        animation.
+[[nodiscard]] constexpr bool is_notice_scene(SceneKind kind) {
+	return kind == SceneKind::Popup || kind == SceneKind::Notification || kind == SceneKind::Console
+	       || kind == SceneKind::Working;
+}
+
 /// @brief How many `SceneKind` values exist: the size of the registry and of the state-slot array.
 inline constexpr uint8_t kMaxSceneKinds = 48;
 /// @brief The deepest the scene stack can go.

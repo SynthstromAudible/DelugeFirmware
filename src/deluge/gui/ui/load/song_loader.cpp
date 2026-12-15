@@ -50,6 +50,7 @@
 #include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
+#include "util/notify.h"
 #include "util/try.h"
 
 #include <algorithm>
@@ -85,7 +86,7 @@ void SongLoader::failStage(Error error) {
 	activeDeserializer = stagingPrevious_;
 	releaseSongStaging();
 	stageFailure_ = error;
-	display->displayError(error);
+	deluge::base::notify::notice(error);
 	endLoad(SongLoadOutcome::NotLoaded);
 }
 
@@ -156,7 +157,7 @@ void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 	performingLoad = true;
 	loadPhase_ = LoadPhase::LIST;
 	// Up from the command, as the load's start raises it: the listing is part of the wait.
-	display->displayLoadingAnimationText("Loading");
+	deluge::base::notify::notice_working("Loading");
 	listAnimation_ = deluge::hid::display::OLED::workingAnimationRaises();
 	deluge::runtime::appLoop.request(jobId);
 }
@@ -200,7 +201,7 @@ void SongLoader::endListing() {
 	performingLoad = false;
 	// The UI stays live through LIST: another feature may have raised the one animation since, and keeps it.
 	if (deluge::hid::display::OLED::workingAnimationRaises() == listAnimation_) {
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 	}
 }
 
@@ -221,7 +222,7 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 	// beginLoad() raised the loading animation. While it runs, the display timer animates it instead of
 	// timing out popups, so a failure's error popup would stay up for good.
 	if (outcome == SongLoadOutcome::NotLoaded) {
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 	}
 
 	// Cleared before the call so a completion that starts another load doesn't inherit this one's.
@@ -262,7 +263,7 @@ void SongLoader::startLoadOf(std::string_view path, void (*onComplete)(SongLoadO
 	// stops the load before anything has been destroyed.
 	// Raised here, not in startLoad(), because the waiting starts here: a large song stages for
 	// many ticks before its parse even begins, and would otherwise do it in silence.
-	display->displayLoadingAnimationText("Loading");
+	deluge::base::notify::notice_working("Loading");
 
 	loadPhase_ = LoadPhase::STAGE;
 
@@ -460,7 +461,7 @@ void SongLoader::runBeginSegment() {
 		songDocument_.release();
 		activeDeserializer = stagingPrevious_;
 		releaseSongStaging();
-		display->displayError(Error::FILE_CORRUPTED);
+		deluge::base::notify::notice(Error::FILE_CORRUPTED);
 		endLoad(SongLoadOutcome::NotLoaded);
 		return;
 	}
@@ -511,7 +512,7 @@ ramError:
 		error = Error::INSUFFICIENT_RAM;
 
 someError:
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		songDocument_.release();
 		releaseSongStaging();
 		activeDeserializer = stagingPrevious_;
@@ -667,8 +668,9 @@ void SongLoader::runArmSegment() {
 
 		// Otherwise, set up so that the song-swap will be armed as soon as the user releases the load button
 		else {
-			display->removeWorkingAnimation();
-			display->popupText("Loading complete", PopupType::LOADING);
+			deluge::base::notify::notice_clear_working();
+			(void)deluge::base::notify::notice_popup("Loading complete", static_cast<uint8_t>(PopupType::LOADING),
+			                                         true);
 			currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED;
 		}
 
@@ -710,7 +712,7 @@ void SongLoader::runFinishSegment() {
 		indicator_leds::setLedState(led, false);
 	}
 	// To override our popup if we did one. (Still necessary?)
-	deluge::hid::display::OLED::displayWorkingAnimation("Loading");
+	deluge::base::notify::notice_working("Loading");
 	// The swap's been done and the first tick of the new song has been done; any samples wanting data
 	// loaded are drained by the async fill task.
 
@@ -769,7 +771,7 @@ void SongLoader::tickFinish() {
 	setUIForNewSong(currentSong);
 	currentUIMode = UI_MODE_NONE;
 
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 
 	endLoad(SongLoadOutcome::Loaded);
 }
@@ -794,15 +796,15 @@ deluge::gui::CancelResult SongLoader::cancelLoad() {
 }
 
 void SongLoader::displayArmedPopup() {
-	display->removeWorkingAnimation();
-	display->popupText("Song will begin...", PopupType::LOADING);
+	deluge::base::notify::notice_clear_working();
+	(void)deluge::base::notify::notice_popup("Song will begin...", static_cast<uint8_t>(PopupType::LOADING), true);
 }
 
 void SongLoader::displayLoopsRemainingPopup() {
 	if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 		intToString(session.numRepeatsTilLaunch, &loopsRemainingText[17]);
-		display->popupText(loopsRemainingText, PopupType::LOADING);
+		(void)deluge::base::notify::notice_popup(loopsRemainingText, static_cast<uint8_t>(PopupType::LOADING), true);
 	}
 }
 

@@ -68,6 +68,7 @@
 #include "util/sound_menu_open.h"
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
@@ -577,19 +578,15 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		}
 	});
 
-	it("cancels the popup legacy's display holds as it opens, as setup() does", _ {
+	it("cancels the popup up as it opens, as setup() does", _ {
 		// An audition leaves the drum's name up as a persistent popup (`InstrumentClipView::drawDrumName`); RECORD then
-		// opens the recorder over it, and `setup()`'s `display->cancelPopup()` takes it down.
+		// opens the recorder over it, and `setup()`'s cancel takes it down.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::Display* const saved_display = display;
-		display = &oled_display;
-		display->popupText("KICK");
-		expect(display->hasPopup()).to_be_true();
+		const deluge::base::notify::PopupToken kick = deluge::base::notify::notice_popup("KICK", 0, true);
+		expect(deluge::base::notify::popup_up(kick)).to_be_true();
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
-		expect(display->hasPopup()).to_be_false();
+		expect(deluge::base::notify::popup_up(kick)).to_be_false();
 		closeGuest();
-		display = saved_display;
 	});
 
 	it("site 11 opens DX7 source on the new FM synth, keeping the undo log", _ {

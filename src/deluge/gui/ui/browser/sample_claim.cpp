@@ -48,6 +48,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
+#include "util/notify.h"
 
 #include <cstring>
 #include <iterator>
@@ -161,7 +162,7 @@ void SampleClaim::cancel() {
 	pitchScan_.cancel(); // a detection is dropped, never drained: nothing reads the sample after this
 	pitchWanted_ = false;
 	if (animationShown_) {
-		display->removeLoadingAnimation();
+		deluge::base::notify::notice_clear_working();
 		animationShown_ = false;
 	}
 	if (current_.origin == ClaimOrigin::Explicit) {
@@ -237,12 +238,12 @@ bool SampleClaim::step() {
 bool SampleClaim::stepStart() {
 
 	if (claimingAudioClip() && getCurrentClip()->getCurrentlyRecordingLinearly()) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING, 0, false);
 		end(false, Error::NONE);
 		return true;
 	}
 
-	display->displayLoadingAnimationText("Working");
+	deluge::base::notify::notice_working("Working");
 	animationShown_ = true;
 	numTypesTried_ = 0;
 	doingSingleCycle_ = false;
@@ -559,7 +560,7 @@ bool SampleClaim::stepFinish() {
 		resetSilentOscVolume(current_.target);
 		getCurrentInstrument()->beenEdited();
 	}
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	animationShown_ = false;
 	finishes_++;
 	end(true, Error::NONE);
@@ -574,10 +575,10 @@ void SampleClaim::end(bool success, Error error) {
 	}
 	if (!success) {
 		if (animationShown_) {
-			display->removeLoadingAnimation();
+			deluge::base::notify::notice_clear_working();
 		}
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 		}
 	}
 	animationShown_ = false;

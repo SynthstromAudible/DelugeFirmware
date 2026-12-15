@@ -17,16 +17,11 @@ LegacyRedraw legacy_redraw_for(const deluge::base::notify::DirtySet& d);
 /// @param d The drained dirty set.
 void apply_drained_facts(const deluge::base::notify::DirtySet& d);
 
-/// @brief Bridge onto the legacy renderers: drains the global DirtySet and NoticeQueue and
-///        dispatches them to the legacy redraw calls and display-> calls.
+/// @brief Bridge onto the legacy renderers: drains the global DirtySet and dispatches it to the legacy redraw calls.
+///        Notices are the shell's: it shows them while one of its hosts is the current UI.
 ///
 /// Called at the top of doAnyPendingUIRendering(). [task]
 void drain_notifications();
-
-/// @brief The notices half of `drain_notifications`: every queued notice shown on legacy's display now, in order,
-///        unless the guest's shell owns them. For a caller about to draw on the display itself, so a cancel queued
-///        before its draw does not take the draw down. [task]
-void showQueuedNotices();
 
 /// @brief `Notice::Kind::Notification`'s legacy mapping: `display->displayNotification(title, value)`,
 ///        `HorizontalMenu::displayNotification`'s own call

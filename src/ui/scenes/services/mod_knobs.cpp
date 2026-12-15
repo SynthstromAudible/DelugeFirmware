@@ -527,7 +527,8 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 
-	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice.
+	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice, the
+	// sink taking down the CC's name as it ends it.
 	if (selecting_cc_) {
 		if (on) {
 			return;
@@ -536,7 +537,6 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 			(void)sink->midi_cc_select(focus_, selecting_knob_, false);
 		}
 		selecting_cc_ = false;
-		out.cancel_popup();
 		return;
 	}
 

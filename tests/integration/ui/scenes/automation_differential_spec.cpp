@@ -597,7 +597,7 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.down(kAudition, other));
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
 		run.settle();
-		expect(run.side.popups().showing()).to_be_true("the drum's name up while the pad is held: " + run.popups);
+		expect(deluge::gui::shell_host::note_popup_up()).to_be_true("the drum's name up while the pad is held: " + run.popups);
 		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
 		expect(interpolation_flashes_at(t0)).to_equal(0, "no interpolation flash after the drum change");
 		expect(interpolation_flashes_at(t0 + 3000)).to_equal(0, "nor 3 s on");

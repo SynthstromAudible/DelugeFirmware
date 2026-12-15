@@ -29,6 +29,7 @@
 #include "model/song/song.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <utility>
@@ -313,7 +314,7 @@ void AsyncSampleLoad::demand(const SampleDemand& demand) {
 			demand.clipToName->setName(holder.filePath);
 		}
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 		}
 	}
 }

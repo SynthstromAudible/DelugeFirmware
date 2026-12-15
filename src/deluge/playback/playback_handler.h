@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "util/c_string.h"
@@ -306,6 +307,10 @@ public:
 	float calculateBPMForDisplay();
 
 private:
+	/// The swing readout the tempo encoder raised: a turn while it is up edits the swing it shows.
+	deluge::base::notify::PopupToken swing_popup_ = 0;
+	/// The tempo readout the tempo encoder raised: a turn while it is up edits the tempo.
+	deluge::base::notify::PopupToken tempo_popup_ = 0;
 	uint32_t timerTicksToOutputTicks(uint32_t timerTicks);
 	/// @brief [interaction] Publish the clock setupPlayback() held: the internal clock's first tick is due now, and the
 	///        render ticks from its next block.

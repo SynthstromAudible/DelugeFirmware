@@ -31,6 +31,31 @@ namespace {
 ///        differ, so the task that makes it agree takes it off.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 0> kOwed{};
 
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
+    // over the root instead, as main's one display keeps it.
+    {.run = "walk 1 (stopped)", .step = 50, .field = "popups", .legacy = "popup Select Note"},
+    {.run = "walk 1 (playing)", .step = 50, .field = "popups", .legacy = "popup Select Note"},
+    // One popup slot, as main has: the frozen frames kept the shell's popup over a cancel that took down only legacy's
+    // own slot. The shortcut's message goes with the audition's release here, as on main.
+    {.run = "walk 6 (stopped)", .step = 19, .field = "popups", .legacy = "popup Feature not (yet?) implemented"},
+    {.run = "walk 6 (playing)", .step = 19, .field = "popups", .legacy = "popup Feature not (yet?) implemented"},
+    // The cancel legacy made with `OLED::removePopup()`, which the frozen frames could not record: the auditions'
+    // end (an empty row's release, a held row scrolled off) and the drum creator's release take the note popup down.
+    {.run = "drum_creator_choose (stopped)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "drum_creator_choose (playing)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "kit_audition_empty_row (stopped)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "kit_audition_empty_row (playing)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "walk 3 (stopped)", .step = 21, .field = "popups", .scene = "cancel"},
+    // A velocity turn's first detent edits only while the note's own popup is up, not under any popup as main's
+    // `display->hasPopup()` read has it: here another popup is up, so the detent shows the velocity.
+    {.run = "walk 5 (stopped)", .step = 11, .field = "pads", .lasts = true},
+    {.run = "walk 5 (playing)", .step = 11, .field = "pads", .lasts = true},
+    {.run = "walk 7 (stopped)", .step = 84, .field = "pads", .lasts = true},
+    {.run = "walk 7 (playing)", .step = 84, .field = "pads", .lasts = true},
+});
+
 /// @brief Expect @p report, a run of @p lc, empty; for an owed case, not empty. @p self is the example's.
 void expect_agrees(auto& self, const LedgerCase& lc, const std::string& report) {
 	const auto* owed =
@@ -102,7 +127,7 @@ describe instrument_clip_differential("scenes/instrument_clip InstrumentClipScen
 			}
 			ic::configure(rig, lc.song, playing);
 			diff::FrozenSide legacy{*frames};
-			expect_agrees(self, lc, diff::report(c, diff::run(c, legacy, shim)));
+			expect_agrees(self, lc, diff::report_named(c, diff::run_named(c, legacy, shim, kNamed)));
 		});
 	});
 });

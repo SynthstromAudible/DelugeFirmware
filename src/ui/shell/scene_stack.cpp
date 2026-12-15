@@ -25,6 +25,13 @@ void SceneStack::save_slot(Scene& scene) {
 	slot_valid_[k] = true;
 }
 
+namespace {
+/// @brief Whether @p scene is on the popup layer: a scene the notices show, or one in the popup slot.
+[[nodiscard]] bool on_popup_layer(const Scene& scene) {
+	return is_notice_scene(scene.kind()) || scene.in_popup_slot();
+}
+} // namespace
+
 bool SceneStack::push(SceneId id) {
 	Scene* scene = reg_.find(id.kind);
 	if (scene == nullptr || n_ == kStackDepth) {
@@ -36,12 +43,24 @@ bool SceneStack::push(SceneId id) {
 		return false;
 	}
 	changed_ = true;
-	if (n_ == 0) {
+	// The popup layer stays above every other scene, as `main`'s popup is drawn over whatever UI opens beneath it: a
+	// scene not on it goes in beneath it.
+	size_t at = n_;
+	if (!on_popup_layer(*scene)) {
+		while (at > 0 && on_popup_layer(*stack_[at - 1])) {
+			at--;
+		}
+	}
+	if (at == 0) {
 		++root_generation_;
 	}
-	// Installed before `on_enter` runs, so a scene can see itself as the top from inside it.
-	stack_[n_] = scene;
-	ids_[n_] = id;
+	for (size_t j = n_; j > at; j--) {
+		stack_[j] = stack_[j - 1];
+		ids_[j] = ids_[j - 1];
+	}
+	// Installed before `on_enter` runs, so a scene can see itself as the input top from inside it.
+	stack_[at] = scene;
+	ids_[at] = id;
 	n_++;
 	if (!scene->on_enter(id)) {
 		// Snapshotted with the refused scene still installed, because that is what it held while
@@ -50,6 +69,10 @@ bool SceneStack::push(SceneId id) {
 		// `uiNavigationHierarchy` takes input; here a refused `input_transparent()` push covered
 		// nobody, so it hands nothing back.
 		Scene* const before = &input_top();
+		for (size_t j = at; j + 1 < n_; j++) {
+			stack_[j] = stack_[j + 1];
+			ids_[j] = ids_[j + 1];
+		}
 		n_--;
 		stack_[n_] = nullptr;
 		ids_[n_] = SceneId{};
@@ -93,8 +116,8 @@ void SceneStack::pop(SceneKind to) {
 		ids_[n_] = SceneId{};
 		scene->on_exit();
 	}
-	// The *input* top, not `stack_[n_ - 1]`: popping the top of `[A, popup, B]` leaves the popup
-	// as the raw top and `A` as the scene that actually takes input again, so `A` is what legacy's
+	// The *input* top, not `stack_[n_ - 1]`: popping the top of `[A, screensaver, B]` leaves the
+	// screensaver as the raw top and `A` as the scene that actually takes input again, so `A` is what legacy's
 	// `closeUI` -> `focusRegained` (`gui/ui/ui.cpp`) corresponds to here.
 	resume_new_input_top(before);
 }
@@ -137,7 +160,7 @@ bool SceneStack::remove(SceneKind kind) {
 	//     nothing, even though the layer was the raw top. `Notices::tick` retiring an 800 ms popup
 	//     must not fire `on_resume` on the scene beneath: `SlicerScene::on_resume` is
 	//     `Slicer::focusRegained` (`origin/main:src/deluge/gui/ui/slicer.cpp`), which clears the slice table.
-	//   * Removing the top of `[A, popup, B]` hands the input top to `A`, not to the popup, so
+	//   * Removing the top of `[A, screensaver, B]` hands the input top to `A`, not to the screensaver, so
 	//     notifying `stack_[n_ - 1]` would notify the one scene that had not changed state.
 	resume_new_input_top(before);
 	return true;
@@ -151,23 +174,42 @@ bool SceneStack::replace_root(SceneId id) {
 	}
 	changed_ = true;
 
-	// Top first, so a scene saves before anything beneath it does -- the order `reset()` exits in.
+	// Top first, so a scene saves before anything beneath it does -- the order `reset()` exits in. The notices' scenes
+	// stay, in order, to go back over the new root.
+	std::array<Scene*, kStackDepth> kept{};
+	std::array<SceneId, kStackDepth> kept_ids{};
+	size_t n_kept = 0;
 	for (size_t i = n_; i > 0; i--) {
 		Scene* scene = stack_[i - 1];
+		const SceneId scene_id = ids_[i - 1];
 		stack_[i - 1] = nullptr;
 		ids_[i - 1] = SceneId{};
+		if (is_notice_scene(scene->kind())) {
+			kept[n_kept] = scene;
+			kept_ids[n_kept] = scene_id;
+			++n_kept;
+			continue;
+		}
 		save_slot(*scene);
 		scene->on_exit();
 	}
 	n_ = 0;
 
 	if (!push(id)) {
+		for (size_t i = 0; i < n_kept; ++i) {
+			kept[i]->on_exit();
+		}
 		return false; // `on_enter` refused; the stack stays empty and `top()` is the NullScene
 	}
 	const size_t k = static_cast<size_t>(id.kind);
 	if (k < kMaxSceneKinds && slot_valid_[k]) {
 		// After `on_enter`, so a scene's saved state wins over whatever the entry argument set up.
 		stack_[n_ - 1]->restore_state(state_slots_[k]);
+	}
+	for (size_t i = n_kept; i > 0; i--) {
+		stack_[n_] = kept[i - 1];
+		ids_[n_] = kept_ids[i - 1];
+		++n_;
 	}
 	return true;
 }

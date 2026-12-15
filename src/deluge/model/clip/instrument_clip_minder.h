@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -86,7 +87,9 @@ public:
 	void setLedStates();
 	virtual void focusRegained();
 	virtual ActionResult buttonAction(deluge::hid::Button b, bool on);
-	static void drawActualNoteCode(int16_t noteCode);
+	/// @brief The note @p noteCode named in a passing popup; none in a chord layout, whose chord names itself.
+	/// @return The popup's token, or 0 when none was raised.
+	static deluge::base::notify::PopupToken drawActualNoteCode(int16_t noteCode);
 	void cycleThroughScales();
 	bool setScale(deluge::music::Scale newScale);
 	void displayScaleName(deluge::music::Scale scale);

@@ -4142,7 +4142,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 
 	// NOTIFY-DEFERRED: the working animation has no notice mapping yet, so it stays a direct
 	// display call.
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 
 	return newInstrument;
 }

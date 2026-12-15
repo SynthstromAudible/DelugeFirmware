@@ -1,5 +1,6 @@
 #pragma once
 #include "base/notify/notice_queue.h"
+#include "ui/gfx/oled/canvas.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -122,55 +123,49 @@ private:
 	///        `Notification` rather than switching style.
 	static ui::widgets::oled::PopupStyle style_for(uint8_t popup_type);
 
-	char text_[48] = {};
+	/// Room for a translated popup's whole text, which legacy draws uncut (up to the wrap's eight lines).
+	char text_[160] = {};
 	uint8_t popup_type_ = kPopupTypeGeneral;
 	uint32_t timeout_ms_ = 0;
 	uint32_t deadline_ms_ = 0;
 };
 
-/// @brief The scrolling console log strip: legacy's `OLED::consoleText`, reduced to "show up to
-///        three most-recent lines, each gone `kConsoleLineMs` after it was appended" -- no
-///        pixel-by-pixel scroll-off animation (see `kConsoleLineMs` for why that duration, not
-///        the animation's own frame interval, is the port's unit).
+/// @brief The console strip: legacy's `OLED::consoleText`. Each line is a boxed item stacked below the others at the
+///        panel's foot, lifting them as it comes; an item that has had its time clears and shrinks from its top, one
+///        row per animation step, until it is gone.
+///
+/// The strip keeps its own image, as legacy's `console` canvas did, because the animation moves pixels: an item's
+/// text is drawn once and then shifted, never redrawn. Time is legacy's audio-sample clock, derived from the tick's
+/// milliseconds, so the steps fall where `TimerName::OLED_CONSOLE` put them.
 class ConsoleScene final : public Scene {
 public:
-	/// How many most-recent lines are kept; legacy's `MAX_NUM_CONSOLE_ITEMS` is 4, but the shell
-	/// keeps 3.
-	static constexpr size_t kMaxLines = 3;
+	/// Legacy's `MAX_NUM_CONSOLE_ITEMS`.
+	static constexpr size_t kMaxItems = 4;
 
 	SceneKind kind() const override { return SceneKind::Console; }
 
-	/// @brief Append one line, evicting the oldest once more than `kMaxLines` are live.
-	/// @param line       The text to show; copied into a 48-byte buffer, truncated if longer.
-	/// @param now_ms     The tick's wall clock; this line stops drawing at `now_ms + kConsoleLineMs`.
-	/// @param popup_type The notice's own `Notice::popup_type` -- carried per line so `cancel()`
-	///                   can tell which lines it is entitled to touch. See `cancel()`'s own doc.
+	/// @brief Add a line below the ones showing, as legacy's `consoleText` does.
+	/// @param line       The text; wrapped to the strip's width, at most as many lines as fit the panel.
+	/// @param now_ms     The tick's wall clock.
+	/// @param popup_type The raising notice's `Notice::popup_type`; unused by the strip.
 	void append(std::string_view line, uint32_t now_ms, uint8_t popup_type);
 
-	/// @brief Does any line still have time left to show?
-	///
-	/// The mirror of `PopupScene::expired()`/`WorkingScene::armed()`: what `Notices::tick()` polls
-	/// to remove this scene from the stack once every line it was ever shown has expired.
-	/// `Kind::Console`'s `drain()` case pushes this scene, so without that removal the entry would stay
-	/// on the stack for the rest of the process's life. It is `render_oled`'s own per-line skip test, so
-	/// `tick()` does not need a frame to ask the same question.
+	/// @brief Run every animation step due by @p now_ms; `Notices::tick` calls it every tick.
 	/// @param now_ms The tick's wall clock.
-	/// @return True if at least one line is `active` and not yet past its `expire_ms`.
-	bool any_active(uint32_t now_ms) const;
+	void set_now(uint32_t now_ms);
 
-	/// @brief How long until the earliest line still showing expires.
-	/// @param now_ms The tick's wall clock.
-	/// @return Milliseconds until that line's `expire_ms`; `std::nullopt` when no line is still showing.
-	std::optional<uint32_t> remaining_ms(uint32_t now_ms) const;
+	/// @brief Does the strip show anything, as of the last `set_now()` or `append()`? `Notices::tick` takes the scene
+	///        off the stack once it does not.
+	/// @return True while any item is on the panel.
+	[[nodiscard]] bool showing() const { return count_ > 0; }
 
-	/// @brief Move the clock `next_timer()` measures from; `Notices::tick` calls it every tick.
-	/// @param now_ms The tick's wall clock.
-	void set_now(uint32_t now_ms) { now_ms_ = now_ms; }
+	/// @brief How long until the strip's next animation step.
+	/// @param now_ms The wall clock to measure from.
+	/// @return Milliseconds, at least 1; `std::nullopt` when nothing is showing.
+	[[nodiscard]] std::optional<uint32_t> remaining_ms(uint32_t now_ms) const;
 
-	/// @brief The next line's expiry, legacy's `TimerName::OLED_CONSOLE`. A scene timer rather than a `Notices` one
-	///        because it repaints: a line can expire while a later one keeps the strip stacked, and only the timer's
-	///        repaint erases it.
-	/// @return Milliseconds from the last `set_now()` or `append()`, or `std::nullopt` when no line is showing.
+	/// @brief The next animation step, legacy's `TimerName::OLED_CONSOLE`; each step repaints.
+	/// @return Milliseconds from the last `set_now()` or `append()`, or `std::nullopt` when nothing is showing.
 	std::optional<uint32_t> next_timer() const override { return remaining_ms(now_ms_); }
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
@@ -197,14 +192,31 @@ public:
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 
 private:
-	struct Line {
-		char text[48] = {};
-		uint32_t expire_ms = 0;
-		bool active = false;
-		uint8_t popup_type = 0; // the raising `Notice::popup_type` -- see `cancel()`'s own doc.
+	/// One line's box, in panel rows; legacy's `ConsoleItem`.
+	struct Item {
+		uint32_t timeout_samples = 0; ///< When the item starts to go.
+		int16_t min_y = 0;
+		int16_t max_y = 0;
+		bool cleared = false; ///< Its text erased, as it starts to go.
 	};
-	/// Index 0 is the most recently appended line; `append` shifts the rest down.
-	Line lines_[kMaxLines]{};
+
+	/// @brief Make room for a new item @p height rows tall and draw its box sides; legacy's `setupConsole`.
+	/// @return The new item's top row.
+	int32_t setup(int32_t height, uint32_t now_samples);
+	/// @brief One animation step at @p at_samples; legacy's `consoleTimerEvent`. Re-arms or disarms the next.
+	void step(uint32_t at_samples);
+	/// @brief The line over the topmost item; legacy's `drawConsoleTopLine`.
+	void draw_top_line();
+	/// @brief Shift the strip's image up @p delta rows; legacy's `moveAreaUpCrude`.
+	void move_area_up(int32_t min_x, int32_t min_y, int32_t max_x, int32_t max_y, int32_t delta);
+
+	gfx::oled::OwnedCanvas<gfx::oled::kDelugeOled> image_;
+	/// Index 0 is the newest item, at the bottom.
+	Item items_[kMaxItems]{};
+	int32_t count_ = 0;
+	/// When the next step is due, in samples; meaningful while `armed_`.
+	uint32_t due_samples_ = 0;
+	bool armed_ = false;
 	/// The clock `next_timer()` measures from.
 	uint32_t now_ms_ = 0;
 };
@@ -453,9 +465,12 @@ public:
 	/// @brief Whether a popup was re-targeted in place since the last call, and clear it. A re-target changes no stack,
 	///        so the shell repaints on this instead: legacy's `popupText` redraws on every call.
 	bool take_popup_retargeted() { return std::exchange(popup_retargeted_, false); }
+	/// @brief How many times a popup was re-targeted in place, for a reader that must not take the flag
+	///        (`Shell::tick_notices`): a change in the count is a re-target since it last looked.
+	[[nodiscard]] uint32_t popup_retargets() const { return popup_retargets_; }
 
 	/// @brief Remove the popup once it has expired, the working scene once it has been cleared, and
-	///        the console strip once every line it ever showed has expired (`ConsoleScene::any_active`).
+	///        the console strip once every line it ever showed has gone (`ConsoleScene::showing`).
 	///
 	/// All three are `SceneStack::remove`, for the same reason `drain()`'s `CancelPopup` case is: a
 	/// popup, working animation or console strip is `input_transparent()`, so a scene pushed over any
@@ -553,6 +568,7 @@ private:
 	/// The clock of the last `tick()`, which `next_timer()` measures from.
 	uint32_t now_ms_ = 0;
 	bool popup_retargeted_ = false;
+	uint32_t popup_retargets_ = 0;
 	/// The token of the popup `popup_` shows, ended when it times out or is removed for a newer one.
 	base::notify::PopupToken shown_token_ = 0;
 };

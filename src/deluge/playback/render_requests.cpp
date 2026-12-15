@@ -34,6 +34,7 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/mode/session.h"
+#include "util/notify.h"
 #include "util/spsc_ring.h"
 
 #include <array>
@@ -137,7 +138,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	// armed swap on to its finish (LoadSongUI's AWAIT_ARM phase).
 	// Shown directly, not queued as a notice: the swap's interaction side is the first interaction-tier entry after
 	// the swap, and the animation must already be up for whatever job runs next.
-	display->displayLoadingAnimationText("Loading");
+	deluge::base::notify::notice_working("Loading");
 	currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
 }
 

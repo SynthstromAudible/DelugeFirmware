@@ -2267,8 +2267,11 @@ void doRecorderCardRoutines() {
 		}
 	}
 
-	if (ALPHA_OR_BETA_VERSION && ENABLE_CLIP_CUTTING_DIAGNOSTICS && count >= 10 && !display->hasPopup()) {
-		deluge::base::notify::notice("MORE");
+	// Raised again only once its own popup has gone.
+	static deluge::base::notify::PopupToken more_popup = 0;
+	if (ALPHA_OR_BETA_VERSION && ENABLE_CLIP_CUTTING_DIAGNOSTICS && count >= 10
+	    && !deluge::base::notify::popup_up(more_popup)) {
+		more_popup = deluge::base::notify::notice_popup("MORE");
 	}
 }
 

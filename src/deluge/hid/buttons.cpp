@@ -24,6 +24,7 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -33,6 +34,7 @@
 #include <string>
 
 #include "io/debug/log.h"
+#include "util/notify.h"
 
 namespace Buttons {
 
@@ -106,7 +108,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 	if (b == AFFECT_ENTIRE) {
 		if (on) {
-			display->cancelPopup();
+			deluge::base::notify::notice_cancel_popup();
 		}
 	}
 	else if (b == BACK) [[unlikely]] {
@@ -182,8 +184,8 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 		// Press off
 		else {
-			if (display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)) {
-				display->cancelPopup();
+			if (currentSong != nullptr && currentSong->thresholdRecordingModePopupUp()) {
+				deluge::base::notify::notice_cancel_popup();
 			}
 			else if (!recordButtonPressUsedUp
 			         && (int32_t)(AudioEngine::audioSampleTimer - timeRecordButtonPressed) < kShortPressTime) {

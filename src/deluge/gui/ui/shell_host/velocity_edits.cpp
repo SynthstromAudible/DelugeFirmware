@@ -43,6 +43,7 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 #include <algorithm>
@@ -424,7 +425,7 @@ public:
 		edits::ClearNoteRow edit{row, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true};
 		(void)edits::apply(ctx, edit,
 		                   edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NOTES_CLEARED, 0, false);
 	}
 
 	void end_step() override { actionLogger.closeAction(ActionType::NOTE_EDIT); }
@@ -490,7 +491,7 @@ public:
 
 	void release(uint8_t y, bool last) override {
 		// The probability editor's permanent popup goes with the press.
-		display->cancelPopup();
+		deluge::base::notify::notice_cancel_popup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 		forget_ended_presses();
 		if (last) {

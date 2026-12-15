@@ -8,6 +8,7 @@
 #include "storage/byte_channel.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"
+#include "util/notify.h"
 
 #include <span>
 #include <utility>
@@ -59,7 +60,7 @@ void DocumentSaver::answerFromSeam(deluge::gui::save::seams::DocumentSaveAnswer 
 		ending_ = DocumentSaveEvent::Exists;
 		break;
 	case DocumentSaveAnswer::Failed:
-		display->displayError(Error::WRITE_FAIL);
+		deluge::base::notify::notice(Error::WRITE_FAIL);
 		ending_ = DocumentSaveEvent::Failed;
 		break;
 	}
@@ -110,7 +111,7 @@ bool DocumentSaver::deferStep() {
 /// serialiser silently stops reaching the card for everyone after this save.
 void DocumentSaver::runSerializePhase() {
 	// "Saving" stays up until the save ends (`endSave`), whichever way it ends.
-	display->displayLoadingAnimationText("Saving");
+	deluge::base::notify::notice_working("Saving");
 	// No card contact at all. This is the half of a save that needs no storage.
 	smSerializer.reset();
 	smSerializer.setMemoryBased();
@@ -131,7 +132,7 @@ void DocumentSaver::runSerializePhase() {
 	writePath_ = toTemp_ ? deluge::storage::tempPathFor(request_.filePath) : request_.filePath;
 	if (writePath_.empty()) {
 		// No temp name fits the channels' path bound, and rewriting the target in place is what the temp file avoids.
-		display->displayError(Error::WRITE_FAIL);
+		deluge::base::notify::notice(Error::WRITE_FAIL);
 		endSave(DocumentSaveEvent::Failed);
 		return;
 	}
@@ -274,7 +275,7 @@ void DocumentSaver::finishVerify(bool passed) {
 	if (!passed) {
 		// The written file failed its check. A direct save wrote a free name, and this stops it being reported as a
 		// saved document; a temp save's target is untouched, and endSave() discards the temp file.
-		display->displayError(Error::WRITE_FAIL);
+		deluge::base::notify::notice(Error::WRITE_FAIL);
 		endSave(DocumentSaveEvent::Failed);
 		return;
 	}
@@ -289,7 +290,7 @@ void DocumentSaver::handleWriteOutcome(bool alreadyExists, bool ok) {
 		return;
 	}
 	if (!ok) {
-		display->displayError(Error::WRITE_FAIL);
+		deluge::base::notify::notice(Error::WRITE_FAIL);
 		endSave(DocumentSaveEvent::Failed);
 		return;
 	}
@@ -329,7 +330,7 @@ void DocumentSaver::runSwapPhase() {
 	const bool booting = !deluge::boot::finished();
 	if (booting) {
 		if (!deluge::storage::swapSynchronously(request_.filePath, writePath_)) {
-			display->displayError(Error::SD_CARD);
+			deluge::base::notify::notice(Error::SD_CARD);
 			endSave(DocumentSaveEvent::Failed);
 			return;
 		}
@@ -343,7 +344,7 @@ void DocumentSaver::runSwapPhase() {
 	switch (tick) {
 	case SwapTick::Waiting:
 		if (!deferStep()) {
-			display->displayError(Error::SD_CARD);
+			deluge::base::notify::notice(Error::SD_CARD);
 			endSave(DocumentSaveEvent::Failed);
 		}
 		return;
@@ -355,7 +356,7 @@ void DocumentSaver::runSwapPhase() {
 		finishDocument();
 		return;
 	case SwapTick::Failed:
-		display->displayError(Error::SD_CARD);
+		deluge::base::notify::notice(Error::SD_CARD);
 		endSave(DocumentSaveEvent::Failed);
 		return;
 	}
@@ -383,7 +384,7 @@ void DocumentSaver::runFinishPhase() {
 }
 
 void DocumentSaver::endSave(DocumentSaveEvent event) {
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	if (event != DocumentSaveEvent::Saved && toTemp_ && !swapStarted_ && !writePath_.empty()) {
 		// Failed before the swap: the target is untouched, and the temp file is at best a copy that failed its check.
 		// Best effort; a leftover is hidden from every browser.

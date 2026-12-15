@@ -100,11 +100,6 @@ void Auditions::finish(const bind::AuditionPress& press, const bind::AuditionTar
 }
 
 void Auditions::show(const bind::AuditionPress& press, const AuditionOutcome& done, bool again) {
-	// The caller's reaction to a drum change first: its selection cleared queued its popup's cancel, which goes
-	// before the drum's name is drawn.
-	if (done.result.drum_changed) {
-		voices_->flush_notices();
-	}
 	if (done.note_code && again) {
 		voices_->show(press.clip, press.y);
 	}
