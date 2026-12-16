@@ -2622,9 +2622,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	const deluge::project::DocOutput* record = output->doc();
 	if (output->type == OutputType::MIDI_OUT) {
 		const auto* midi = static_cast<const MIDIInstrument*>(instrument);
-		writer.writeAttribute("midiChannel", record != nullptr ? record->channel : midi->getChannel());
+		writer.writeAttribute("midiChannel", record != nullptr ? record->device->channel : midi->getChannel());
 
-		if (const int32_t suffix = record != nullptr ? record->channel_suffix : midi->channelSuffix; suffix != -1) {
+		if (const int32_t suffix = record != nullptr ? record->device->channel_suffix : midi->channelSuffix;
+		    suffix != -1) {
 			writer.writeAttribute("midiChannelSuffix", suffix);
 		}
 
@@ -2637,7 +2638,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	}
 	else if (output->type == OutputType::CV) {
 		writer.writeAttribute("cvChannel",
-		                      record != nullptr ? record->channel : ((CVInstrument*)instrument)->getChannel());
+		                      record != nullptr ? record->device->channel : ((CVInstrument*)instrument)->getChannel());
 	}
 	else {
 		writer.writeAttribute("instrumentPresetName", output->name.c_str());

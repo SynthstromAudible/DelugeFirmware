@@ -949,9 +949,9 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 		menu::bindings::write(nodes::midi_aftertouch_collapse, ctx, 1);
 		menu::bindings::write(nodes::midi_mpe_collapse, ctx, 0);
 		const deluge::project::DocOutput& record = *rig.instrument()->doc();
-		expect(static_cast<int32_t>(record.output_mpe_y)).to_equal(static_cast<int32_t>(CC_EXTERNAL_MOD_WHEEL));
-		expect(record.collapse_aftertouch).to_be_true();
-		expect(record.collapse_mpe).to_be_false();
+		expect(static_cast<int32_t>(record.device->output_mpe_y)).to_equal(static_cast<int32_t>(CC_EXTERNAL_MOD_WHEEL));
+		expect(record.device->collapse_aftertouch).to_be_true();
+		expect(record.device->collapse_mpe).to_be_false();
 	});
 
 	it("hands an unlink to the menu's sink as a text request", _ {
@@ -980,7 +980,7 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 		}
 		menu::MenuState state{};
 		nodes::kMidiDeviceLinked.on_focus(rig.ctx(), state);
-		expect(rig.instrument()->doc()->device_definition_file_name).to_equal(std::string{});
+		expect(rig.instrument()->doc()->device->device_definition_file_name).to_equal(std::string{});
 	});
 });
 

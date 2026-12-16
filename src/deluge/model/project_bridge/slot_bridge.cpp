@@ -91,7 +91,7 @@ const deluge::project::InstrumentSlot* slotOf(::Sound& sound) {
 	}
 	else {
 		const auto& synth = static_cast<const SoundInstrument&>(sound);
-		slot = synth.doc() != nullptr ? &synth.doc()->instrument : nullptr;
+		slot = synth.doc() != nullptr ? &synth.doc()->instrument.value() : nullptr;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }

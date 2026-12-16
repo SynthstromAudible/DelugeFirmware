@@ -220,7 +220,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(midi->doc()).not_().to_be_null();
 		}
 		if (midi != nullptr && midi->doc() != nullptr) {
-			const std::vector<ModKnobCc>& ccs = midi->doc()->mod_knob_ccs;
+			const deluge::project::PartArray<ModKnobCc>& ccs = midi->doc()->mod_knob_ccs;
 			to_be_at_least(expect(ccs.size()), size_t{4});
 			if (ccs.size() >= 4) {
 				expect(ccs[0]).to_equal(ModKnobCc{});

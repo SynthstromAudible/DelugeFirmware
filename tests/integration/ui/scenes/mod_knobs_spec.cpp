@@ -611,7 +611,7 @@ struct FakeKnobs {
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		deluge::project::DocOutput& output = (*fakes.model.output_structure.write(spec::FakeHostRig::kSynthOutputId));
 		output.mod_knob_mode = 1;
-		output.controls = {
+		output.controls.write() = {
 		    {.control = {.button = 1, .knob = 1},
 		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value)}};
 		fakes.host.midi_feedback.ccs.emplace_back(
@@ -745,14 +745,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP,
 		                                        .id = deluge::arp::param::kGate};
 		bool placed = false;
-		for (deluge::project::ControllerMapping& mapping : record->controls) {
+		for (deluge::project::ControllerMapping& mapping : record->controls.write()) {
 			if (mapping.control == lower) {
 				mapping.target = gate;
 				placed = true;
 			}
 		}
 		if (!placed) {
-			record->controls.push_back({.control = lower, .target = gate});
+			record->controls.write().push_back({.control = lower, .target = gate});
 		}
 		ArpParamSet& arp = *f.clip->paramManager.getArpParamSet();
 		const int32_t before = arp.word(deluge::arp::param::kGate);

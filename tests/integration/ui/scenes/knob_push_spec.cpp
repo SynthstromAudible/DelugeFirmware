@@ -101,7 +101,7 @@ Outcome outcome_of(const Side& side, std::string text) {
 				}
 			}
 			else if (const deluge::project::DocOutput* output = model.output_structure.find(slot->id)) {
-				out.controls = output->controls;
+				out.controls = output->controls.value();
 			}
 			else {
 				std::fputs(("KNOB-PUSH no record for output " + std::to_string(slot->id) + "\n").c_str(), stdout);
@@ -559,7 +559,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;
 			using deluge::project::ParamTarget;
-			for (deluge::project::ControllerMapping& m : record->controls) {
+			for (deluge::project::ControllerMapping& m : record->controls.write()) {
 				if (m.control.button == 0) {
 					m.target = ParamTarget{.space = ParamSpace::ARP,
 					                       .id = m.control.knob == 1 ? deluge::arp::param::kGate : deluge::arp::param::kRate};

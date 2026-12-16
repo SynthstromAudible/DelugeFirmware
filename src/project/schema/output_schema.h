@@ -7,11 +7,13 @@
 #include "project/audio_input.h"
 #include "project/document.h"
 #include "project/midi_command.h"
+#include "project/parts.h"
 #include "project/schema/arp_schema.h"
 #include "project/schema/param_target_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/values_schema.h"
 #include "project/structure_codec.h"
+#include "serialization/schema/containers.h"
 
 #include <array>
 #include <cstddef>
@@ -21,6 +23,30 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+namespace deluge::serialization::schema::detail {
+
+/// A record's array of shared entries (project/parts.h): read in order, an item appended as a fresh entry.
+template <typename V>
+struct ListTraits<project::PartArray<V>> {
+	using C = project::PartArray<V>;
+	static void for_each(const void* list, FunctionRef<void(const void*)> visit) {
+		for (const V& item : *static_cast<const C*>(list)) {
+			visit(&item);
+		}
+	}
+	static void clear(void* list) { static_cast<C*>(list)->clear(); }
+	static Appended append(void* list, std::size_t /*index*/, std::size_t /*alternative*/,
+	                       FunctionRef<void(void*)> fill) {
+		auto& array = *static_cast<C*>(list);
+		array.push_back(V{});
+		fill(&array.write(array.size() - 1));
+		return Appended::YES;
+	}
+	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
+};
+
+} // namespace deluge::serialization::schema::detail
 
 namespace deluge::project::schema {
 
@@ -212,35 +238,38 @@ template <auto Project>
 [[nodiscard]] constexpr sch::FieldDesc output_optional(std::string_view key, const sch::FieldDesc& value) {
 	return sch::optional_at<ConstOutputView, OutputView, Project>(key, value);
 }
-inline constexpr auto kControls = [](auto& view) -> auto& { return view.output->controls; };
-inline constexpr auto kCcLabels = [](auto& view) -> auto& { return view.output->cc_labels; };
+inline constexpr auto kControls = [](auto& view) -> auto& { return payload_of(view.output->controls); };
+inline constexpr auto kCcLabels = [](auto& view) -> auto& { return payload_of(view.output->device).cc_labels; };
 inline constexpr auto kModKnobCcs = [](auto& view) -> auto& { return view.output->mod_knob_ccs; };
 
 inline constexpr std::array kCommonFields{
     output_scalar<[](auto& view) -> auto& { return view.entry->id; }>("id"),
-    output_scalar<[](auto& view) -> auto& { return view.output->name; }>("name"),
-    output_scalar<[](auto& view) -> auto& { return view.output->colour; }>("colour"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->identity).name; }>("name"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->identity).colour; }>("colour"),
     output_scalar<[](auto& view) -> auto& { return view.output->mod_knob_mode; }>("modKnobMode"),
-    output_scalar<[](auto& view) -> auto& { return view.output->muted_in_arrangement; }>("mutedInArrangement"),
-    output_scalar<[](auto& view) -> auto& { return view.output->soloing_in_arrangement; }>("soloingInArrangement"),
-    output_scalar<[](auto& view) -> auto& { return view.output->armed_for_recording; }>("armedForRecording"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->arrangement).muted_in_arrangement; }>(
+        "mutedInArrangement"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->arrangement).soloing_in_arrangement; }>(
+        "soloingInArrangement"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->arrangement).armed_for_recording; }>(
+        "armedForRecording"),
     output_scalar<[](auto& view) -> auto& { return view.output->track_link; }>("trackLink"),
 };
 inline constexpr std::array kPresetFields{
-    output_scalar<[](auto& view) -> auto& { return view.output->dir_path; }>("folder"),
-    output_scalar<[](auto& view) -> auto& { return view.output->default_velocity; }>("defaultVelocity",
-                                                                                     {.min = 0, .max = 127}),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->identity).dir_path; }>("folder"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->identity).default_velocity; }>(
+        "defaultVelocity", {.min = 0, .max = 127, .words = {}}),
 };
 inline constexpr std::array kControlsField{
     sch::list_with("controls", sch::kProjectedAccess<ConstOutputView, OutputView, kControls>,
                    *sch::kList<std::vector<ControllerMapping>>, kControl),
 };
 inline constexpr std::array kEffectsField{
-    output_optional<[](auto& view) -> auto& { return view.output->effects; }>("effects", kChain),
+    output_optional<[](auto& view) -> auto& { return payload_of(view.output->effects); }>("effects", kChain),
 };
 inline constexpr std::array kSoundOwnFields{
-    output_optional<[](auto& view) -> auto& { return view.output->instrument; }>("instrument", kSlot),
-    output_optional<[](auto& view) -> auto& { return view.output->arp; }>("arp", kArp),
+    output_optional<[](auto& view) -> auto& { return payload_of(view.output->instrument); }>("instrument", kSlot),
+    output_optional<[](auto& view) -> auto& { return payload_of(view.output->arp); }>("arp", kArp),
 };
 inline constexpr std::array kKitOwnFields{
     sch::list_with("drums", sch::kSelf, kDrumListOps, kDrum, "id"),
@@ -254,29 +283,33 @@ inline constexpr std::array kBendRangeFields{
                                                                                      values_detail::kBendRange),
 };
 inline constexpr std::array kAudioTrackOwnFields{
-    output_scalar<[](auto& view) -> auto& { return view.output->audio_mode; }>("audioMode",
-                                                                               {.words = kAudioTrackModeWords}),
-    output_scalar<[](auto& view) -> auto& { return view.output->input_channel; }>("inputChannel",
-                                                                                  {.words = kInputChannelWords}),
-    output_optional<[](auto& view) -> auto& { return view.output->recording_from_output_id; }>("recordingFromOutput",
-                                                                                               kOutputId),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->audio).audio_mode; }>(
+        "audioMode", {.words = kAudioTrackModeWords}),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->audio).input_channel; }>(
+        "inputChannel", {.words = kInputChannelWords}),
+    output_optional<[](auto& view) -> auto& { return payload_of(view.output->audio).recording_from_output_id; }>(
+        "recordingFromOutput", kOutputId),
 };
 inline constexpr std::array kMidiOwnFields{
-    output_scalar<[](auto& view) -> auto& { return view.output->channel; }>("channel"),
-    output_scalar<[](auto& view) -> auto& { return view.output->channel_suffix; }>("channelSuffix"),
-    output_scalar<[](auto& view) -> auto& { return view.output->device_definition_file_name; }>("deviceDefinitionFile"),
-    output_scalar<[](auto& view) -> auto& { return view.output->collapse_aftertouch; }>("collapseAftertouch"),
-    output_scalar<[](auto& view) -> auto& { return view.output->collapse_mpe; }>("collapseMpe"),
-    output_scalar<[](auto& view) -> auto& { return view.output->output_mpe_y; }>("outputMpeY"),
-    output_scalar<[](auto& view) -> auto& { return view.output->hide_unlabeled_cc; }>("hideUnlabeledCc"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).channel; }>("channel"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).channel_suffix; }>("channelSuffix"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).device_definition_file_name; }>(
+        "deviceDefinitionFile"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).collapse_aftertouch; }>(
+        "collapseAftertouch"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).collapse_mpe; }>("collapseMpe"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).output_mpe_y; }>("outputMpeY"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).hide_unlabeled_cc; }>(
+        "hideUnlabeledCc"),
     sch::list_with("ccLabels", sch::kProjectedAccess<ConstOutputView, OutputView, kCcLabels>,
                    *sch::kList<std::map<uint8_t, std::string>>, kCcLabel, "cc"),
     sch::list_with("modKnobCcs", sch::kProjectedAccess<ConstOutputView, OutputView, kModKnobCcs>,
-                   *sch::kList<std::vector<ModKnobCc>>, kModKnobCc),
+                   *sch::kList<PartArray<ModKnobCc>>, kModKnobCc),
 };
 inline constexpr std::array kCvOwnFields{
-    output_scalar<[](auto& view) -> auto& { return view.output->channel; }>("channel"),
-    output_scalar<[](auto& view) -> auto& { return view.output->cv2_source; }>("cv2Source", {.words = kCvModeWords}),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).channel; }>("channel"),
+    output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).cv2_source; }>(
+        "cv2Source", {.words = kCvModeWords}),
 };
 
 inline constexpr auto kSoundFields =
@@ -289,7 +322,7 @@ inline constexpr auto kCvFields = sch::join(kCommonFields, kPresetFields, kCvOwn
 static_assert(sch::keys_unique(kSoundFields) && sch::keys_unique(kKitFields) && sch::keys_unique(kAudioTrackFields)
               && sch::keys_unique(kMidiFields) && sch::keys_unique(kCvFields));
 
-inline constexpr auto kOutputExtras = [](auto& view) -> auto& { return view.output->extras; };
+inline constexpr auto kOutputExtras = [](auto& view) -> auto& { return payload_of(view.output->extras); };
 
 } // namespace output_detail
 

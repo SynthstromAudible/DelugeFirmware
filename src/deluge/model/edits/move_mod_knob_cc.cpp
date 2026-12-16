@@ -36,7 +36,7 @@ Error MoveModKnobCC::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	midi.markEdited(); // its record holds every knob
-	output->writeDoc()->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
+	output->writeDoc()->mod_knob_ccs.write(knob_) = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
 	moved_to_ = moved;
 	if (action != nullptr) {
 		if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceModKnobCc)); memory != nullptr) {

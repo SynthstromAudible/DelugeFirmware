@@ -33,6 +33,7 @@
 #include <ostream>
 #include <span>
 #include <utility>
+#include <vector>
 
 /// @file
 /// @brief Prints an audio clip's, a drum's and an output's structural records, with the instrument slot they hold, in
@@ -95,23 +96,26 @@ inline std::ostream& operator<<(std::ostream& os, const DocOutput& o) {
 	                  "armed_for_recording {}, dir_path \"{}\", default_velocity {}, channel {}, channel_suffix {}, "
 	                  "device_definition_file_name \"{}\", collapse_aftertouch {}, collapse_mpe {}, output_mpe_y {}, "
 	                  "cv2_source {}, hide_unlabeled_cc {}, cc_labels [",
-	                  o.name, o.colour, o.mod_knob_mode, int{o.muted_in_arrangement}, int{o.soloing_in_arrangement},
-	                  int{o.armed_for_recording}, o.dir_path, o.default_velocity, o.channel, o.channel_suffix,
-	                  o.device_definition_file_name, int{o.collapse_aftertouch}, int{o.collapse_mpe}, o.output_mpe_y,
-	                  std::to_underlying(o.cv2_source), int{o.hide_unlabeled_cc});
+	                  o.identity->name, o.identity->colour, o.mod_knob_mode, int{o.arrangement->muted_in_arrangement},
+	                  int{o.arrangement->soloing_in_arrangement}, int{o.arrangement->armed_for_recording},
+	                  o.identity->dir_path, o.identity->default_velocity, o.device->channel, o.device->channel_suffix,
+	                  o.device->device_definition_file_name, int{o.device->collapse_aftertouch},
+	                  int{o.device->collapse_mpe}, o.device->output_mpe_y, std::to_underlying(o.device->cv2_source),
+	                  int{o.device->hide_unlabeled_cc});
 	const char* separator = "";
-	for (const auto& [number, label] : o.cc_labels) {
+	for (const auto& [number, label] : o.device->cc_labels) {
 		os << separator << std::format("{} \"{}\"", number, label);
 		separator = ", ";
 	}
 	os << "], mod_knob_ccs ";
-	print_list(os, std::span{o.mod_knob_ccs})
-	    << std::format(", input_channel {}, audio_mode {}, recording_from_output_id ", o.input_channel, o.audio_mode);
-	print_optional(os, o.recording_from_output_id) << ", instrument ";
-	print_optional(os, o.instrument) << ", controls ";
-	print_list(os, std::span{o.controls}) << ", effects ";
-	print_optional(os, o.effects) << ", arp ";
-	return print_optional(os, o.arp) << "}";
+	const std::vector<ModKnobCc> mod_knob_ccs{o.mod_knob_ccs.begin(), o.mod_knob_ccs.end()};
+	print_list(os, std::span{mod_knob_ccs}) << std::format(
+	    ", input_channel {}, audio_mode {}, recording_from_output_id ", o.audio->input_channel, o.audio->audio_mode);
+	print_optional(os, o.audio->recording_from_output_id) << ", instrument ";
+	print_optional(os, o.instrument.value()) << ", controls ";
+	print_list(os, std::span{o.controls.value()}) << ", effects ";
+	print_optional(os, o.effects.value()) << ", arp ";
+	return print_optional(os, o.arp.value()) << "}";
 }
 
 } // namespace deluge::project

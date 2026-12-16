@@ -90,7 +90,7 @@ AudioOutput::~AudioOutput() {
 void AudioOutput::setMode(AudioOutputMode newMode) {
 	mode = newMode;
 	if (doc() != nullptr) {
-		writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(newMode));
+		writeDoc()->audio.write().audio_mode = static_cast<uint8_t>(util::to_underlying(newMode));
 	}
 	updateMonitoringClaim();
 }
@@ -122,14 +122,14 @@ void AudioOutput::setInputChannel(AudioInputChannel channel) {
 	inputChannel = channel;
 	if (doc() != nullptr) {
 		if (const auto recorded = recordedChannel(channel)) {
-			writeDoc()->input_channel = *recorded;
+			writeDoc()->audio.write().input_channel = *recorded;
 		}
 	}
 }
 
 void AudioOutput::recordRecordingFrom() {
 	if (doc() != nullptr) {
-		writeDoc()->recording_from_output_id =
+		writeDoc()->audio.write().recording_from_output_id =
 		    outputRecordingFrom != nullptr ? outputRecordingFrom->id() : std::nullopt;
 	}
 }
@@ -137,9 +137,9 @@ void AudioOutput::recordRecordingFrom() {
 void AudioOutput::seedDocOutputIdentity() {
 	Output::seedDocOutputIdentity();
 	if (doc() != nullptr) {
-		writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(mode));
+		writeDoc()->audio.write().audio_mode = static_cast<uint8_t>(util::to_underlying(mode));
 		if (const auto recorded = recordedChannel(inputChannel)) {
-			writeDoc()->input_channel = *recorded;
+			writeDoc()->audio.write().input_channel = *recorded;
 		}
 		recordRecordingFrom();
 	}
@@ -181,7 +181,8 @@ void AudioOutput::cloneFrom(AudioOutput* other) {
 	if (originalBecomesPlayer && other->doc() != nullptr) {
 		// The original's record, which a history may hold: no step records the change, and the history stays
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
-		other->writeDoc()->audio_mode = static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
+		other->writeDoc()->audio.write().audio_mode =
+		    static_cast<uint8_t>(util::to_underlying(AudioOutputMode::player));
 	}
 }
 
@@ -432,14 +433,15 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 
 	// Read the DOM identity record's name when bound (rebuilt at save); fall back to the native field when
 	// unbound.
-	writer.writeAttribute("name", doc() != nullptr ? doc()->name.c_str() : name.c_str());
+	writer.writeAttribute("name", doc() != nullptr ? doc()->identity->name.c_str() : name.c_str());
 
 	// The input is the record's when the track has one: the source track by id, saved by its place in the song.
 	if (doc() != nullptr) {
-		writer.writeAttribute("mode", deluge::project::kAudioModeWords[doc()->audio_mode].data());
-		writer.writeAttribute("inputChannel", deluge::project::kInputChannelWords[doc()->input_channel].data());
-		Output* source =
-		    doc()->recording_from_output_id ? song->outputForId(*doc()->recording_from_output_id) : nullptr;
+		writer.writeAttribute("mode", deluge::project::kAudioModeWords[doc()->audio->audio_mode].data());
+		writer.writeAttribute("inputChannel", deluge::project::kInputChannelWords[doc()->audio->input_channel].data());
+		Output* source = doc()->audio->recording_from_output_id
+		                     ? song->outputForId(*doc()->audio->recording_from_output_id)
+		                     : nullptr;
 		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, source));
 	}
 	else {

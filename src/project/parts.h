@@ -14,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -21,6 +22,14 @@
 #include <vector>
 
 namespace deluge::project {
+
+template <class T>
+inline constexpr bool is_optional_v = false;
+template <class T>
+inline constexpr bool is_optional_v<std::optional<T>> = true;
+/// @brief Whether @p T is a std::optional.
+template <class T>
+concept is_optional = is_optional_v<T>;
 
 /// @brief Whether a default @p P can be made at compile time, so a default part shares one constant payload.
 template <class P>
@@ -38,9 +47,75 @@ class Part {
 public:
 	Part() : version_{fallback()} {}
 	explicit Part(Shared<P> version) noexcept : version_{std::move(version)} {}
+	/// @brief A part holding @p value.
+	explicit Part(P value) : version_{Shared<P>::make(std::move(value))} {}
 
-	[[nodiscard]] const P& operator*() const { return *version_; }
-	[[nodiscard]] const P* operator->() const { return version_.get(); }
+	[[nodiscard]] const P& operator*() const
+	requires(!is_optional<P>)
+	{
+		return *version_;
+	}
+	[[nodiscard]] const P* operator->() const
+	requires(!is_optional<P>)
+	{
+		return version_.get();
+	}
+
+	/// @name A part holding an optional reads as the optional does.
+	/// @{
+	[[nodiscard]] const auto& operator*() const
+	requires is_optional<P>
+	{
+		return **version_;
+	}
+	[[nodiscard]] const auto* operator->() const
+	requires is_optional<P>
+	{
+		return &**version_;
+	}
+	[[nodiscard]] explicit operator bool() const
+	requires is_optional<P>
+	{
+		return version_->has_value();
+	}
+	[[nodiscard]] bool has_value() const
+	requires is_optional<P>
+	{
+		return version_->has_value();
+	}
+	/// @}
+
+	/// @name A part holding a range reads as the range.
+	/// @{
+	[[nodiscard]] auto begin() const
+	requires std::ranges::range<const P>
+	{
+		return std::ranges::begin(*version_);
+	}
+	[[nodiscard]] auto end() const
+	requires std::ranges::range<const P>
+	{
+		return std::ranges::end(*version_);
+	}
+	[[nodiscard]] std::size_t size() const
+	requires std::ranges::sized_range<const P>
+	{
+		return std::ranges::size(*version_);
+	}
+	[[nodiscard]] bool empty() const
+	requires std::ranges::range<const P>
+	{
+		return std::ranges::empty(*version_);
+	}
+	[[nodiscard]] const auto& operator[](std::size_t i) const
+	requires std::ranges::random_access_range<const P>
+	{
+		return (*version_)[i];
+	}
+	/// @}
+
+	/// @return The payload as a whole (the optional itself, for a part holding one).
+	[[nodiscard]] const P& value() const { return *version_; }
 
 	/// @brief The part, to write: copied first while anything else holds it.
 	/// @throws The model's out-of-memory exception when the copy cannot be made; the part is then unchanged.
@@ -58,7 +133,7 @@ public:
 
 	/// @brief Equal when the payloads are.
 	[[nodiscard]] bool operator==(const Part& other) const {
-		return version_ == other.version_ || *version_ == *other.version_;
+		return version_ == other.version_ || value() == other.value();
 	}
 
 private:
@@ -74,6 +149,17 @@ private:
 
 	Shared<P> version_;
 };
+
+/// @return @p part's payload, to write (copied first while anything else holds it).
+template <class P>
+[[nodiscard]] P& payload_of(Part<P>& part) {
+	return part.write();
+}
+/// @return @p part's payload, to read.
+template <class P>
+[[nodiscard]] const P& payload_of(const Part<P>& part) {
+	return part.value();
+}
 
 /// @brief Entries by key, each a shared version of @p V.
 template <class K, class V>
@@ -311,6 +397,97 @@ private:
 	Versions entries_;
 };
 
+/// @brief Entries by index, each a shared version of @p V: a vector whose entries a copy shares.
+template <class V>
+class PartArray {
+	using Versions = model_vector<Shared<V>>;
+
+public:
+	[[nodiscard]] std::size_t size() const { return entries_.size(); }
+	[[nodiscard]] bool empty() const { return entries_.empty(); }
+	[[nodiscard]] const V& operator[](std::size_t i) const { return *entries_[i]; }
+
+	/// @return The entry at @p i, to write: copied first while anything else holds it.
+	[[nodiscard]] V& write(std::size_t i) {
+		Shared<V>& entry = entries_[i];
+		if (!entry.unique()) {
+			Shared<V> fresh = Shared<V>::make(*entry);
+			const EditGuard guard{ModelEdit::NODES};
+			entry.swap(fresh);
+		}
+		return entry.mutate();
+	}
+
+	/// @brief Appends @p value.
+	void push_back(V value) {
+		Shared<V> made = Shared<V>::make(std::move(value));
+		const EditGuard guard{ModelEdit::NODES};
+		entries_.push_back(std::move(made));
+	}
+
+	/// @brief Holds @p count entries of @p value.
+	void assign(std::size_t count, const V& value) {
+		Versions made;
+		made.reserve(count);
+		for (std::size_t i = 0; i < count; ++i) {
+			made.push_back(Shared<V>::make(value));
+		}
+		assign_versions(std::move(made));
+	}
+
+	/// @brief Drops every entry.
+	void clear() {
+		const EditGuard guard{ModelEdit::NODES};
+		entries_.clear();
+	}
+
+	/// @brief Reads the entries in order.
+	class Iterator {
+	public:
+		using iterator_category = std::forward_iterator_tag;
+		using value_type = V;
+		using difference_type = std::ptrdiff_t;
+		using reference = const V&;
+		Iterator() = default;
+		explicit Iterator(Versions::const_iterator it) : it_{it} {}
+		[[nodiscard]] const V& operator*() const { return **it_; }
+		[[nodiscard]] const V* operator->() const { return it_->get(); }
+		Iterator& operator++() {
+			++it_;
+			return *this;
+		}
+		Iterator operator++(int) {
+			Iterator was = *this;
+			++it_;
+			return was;
+		}
+		[[nodiscard]] bool operator==(const Iterator&) const = default;
+
+	private:
+		Versions::const_iterator it_;
+	};
+	[[nodiscard]] Iterator begin() const { return Iterator{entries_.begin()}; }
+	[[nodiscard]] Iterator end() const { return Iterator{entries_.end()}; }
+
+	/// @brief Equal when they hold equal payloads in the same order.
+	[[nodiscard]] bool operator==(const PartArray& other) const {
+		return std::ranges::equal(entries_, other.entries_,
+		                          [](const Shared<V>& a, const Shared<V>& b) { return a == b || *a == *b; });
+	}
+
+	/// @return The entries' versions in order, for restore3 and the byte count.
+	[[nodiscard]] const Versions& versions() const { return entries_; }
+
+	/// @brief The entries are @p versions.
+	void assign_versions(Versions versions) {
+		const EditGuard guard{ModelEdit::NODES};
+		entries_ = std::move(versions);
+	}
+
+private:
+	Versions entries_;
+};
+
 /// @brief What restore3 reports where a part the step changed has changed since.
 struct RestoreClash {};
 
@@ -325,6 +502,11 @@ template <class T>
 struct is_part_map : std::false_type {};
 template <class K, class V>
 struct is_part_map<PartMap<K, V>> : std::true_type {};
+
+template <class T>
+struct is_part_array : std::false_type {};
+template <class V>
+struct is_part_array<PartArray<V>> : std::true_type {};
 
 template <class T>
 struct is_part_list : std::false_type {};
@@ -434,6 +616,34 @@ template <class V, auto Key, auto Order>
 	return ok;
 }
 
+/// @brief An array: index by index while before, after and current hold as many entries; else as one value, before's
+/// where the step changed it.
+template <class V>
+[[nodiscard]] bool restore_member(const PartArray<V>& before, const PartArray<V>& after, const PartArray<V>& current,
+                                  PartArray<V>& result) {
+	const auto& b = before.versions();
+	const auto& a = after.versions();
+	const auto& c = current.versions();
+	if (b.size() == a.size() && a.size() == c.size()) {
+		auto out = c;
+		bool ok = true;
+		for (std::size_t i = 0; i < b.size(); ++i) {
+			const auto take = takes_before(b[i], a[i], c[i], [](const auto& x, const auto& y) { return x == y; });
+			ok = ok && take.has_value();
+			if (take && *take) {
+				out[i] = b[i];
+			}
+		}
+		result.assign_versions(std::move(out));
+		return ok;
+	}
+	const auto take = takes_before(b, a, c, [](const auto& x, const auto& y) { return std::ranges::equal(x, y); });
+	if (take && *take) {
+		result.assign_versions(b);
+	}
+	return take.has_value();
+}
+
 /// @brief A plain field, compared by value: before's value where the step changed it.
 template <class M>
 [[nodiscard]] bool restore_member(const M& before, const M& after, const M& current, M& result) {
@@ -471,13 +681,22 @@ template <class P>
 template <class M>
 [[nodiscard]] std::size_t changed_member_bytes(const M& before, const M& after) {
 	if constexpr (is_part<M>::value) {
-		return before.version() == after.version() ? 0 : payload_bytes(*before);
+		return before.version() == after.version() ? 0 : payload_bytes(before.value());
 	}
 	else if constexpr (is_part_map<M>::value) {
 		std::size_t bytes = 0;
 		for (const auto& [key, version] : before.versions()) {
 			if (after.version(key) != version) {
 				bytes += payload_bytes(*version);
+			}
+		}
+		return bytes;
+	}
+	else if constexpr (is_part_array<M>::value) {
+		std::size_t bytes = 0;
+		for (std::size_t i = 0; i < before.size(); ++i) {
+			if (i >= after.size() || after.versions()[i] != before.versions()[i]) {
+				bytes += payload_bytes(before[i]);
 			}
 		}
 		return bytes;

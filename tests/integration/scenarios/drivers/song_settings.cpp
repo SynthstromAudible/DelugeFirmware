@@ -223,7 +223,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		::Output* from = back != nullptr ? back->getOutputRecordingFrom() : nullptr;
 		const auto* record = reloaded != nullptr ? reloaded->project.output_structure.find(recorderId) : nullptr;
 		if (from == nullptr || from->id() != sourceId || record == nullptr
-		    || record->recording_from_output_id != sourceId) {
+		    || record->audio->recording_from_output_id != sourceId) {
 			std::fprintf(io.err, "SONG-SETTINGS-SAVE FAIL audioSource: the reloaded track does not record from %u\n",
 			             sourceId);
 			failures++;

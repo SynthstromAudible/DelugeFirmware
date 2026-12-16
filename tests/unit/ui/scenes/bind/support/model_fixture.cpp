@@ -17,7 +17,7 @@ ModelFixture::ModelFixture() {
 	set_state(kSynth, instruments::classic::SoundState{});
 	set_state(kDrum, instruments::classic::SoundState{});
 	for (const project::ChainAddress chain : {kKitChain, kAudioChain}) {
-		(*song.output_structure.write(chain.id)).effects = project::FxChain{};
+		(*song.output_structure.write(chain.id)).effects.write() = project::FxChain{};
 	}
 	for (const project::ChainAddress chain : {kKitChain, kAudioChain, kMasterChain}) {
 		host.tracks.chains[FakeTrackFacts::chain_key(chain)] = effects::EffectStates{};
@@ -51,7 +51,7 @@ void ModelFixture::set_state(project::SlotAddress slot, const instruments::class
 	    .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(instruments::classic::SoundState(state)),
 	    .tick_magnitude = 1};
 	if (slot.kind == project::SlotAddress::Kind::OUTPUT) {
-		(*song.output_structure.write(slot.id)).instrument = std::move(made);
+		(*song.output_structure.write(slot.id)).instrument.write() = std::move(made);
 	}
 	else {
 		(*song.drum_structure.write(slot.id)).instrument = std::move(made);

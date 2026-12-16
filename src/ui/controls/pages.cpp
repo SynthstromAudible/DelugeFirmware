@@ -49,7 +49,7 @@ const std::vector<project::ControllerMapping>* sound_controls(const project::Son
 		return drum != nullptr ? &drum->controls : nullptr;
 	}
 	const project::DocOutput* output = song.output_structure.find(slot.id);
-	return output != nullptr ? &output->controls : nullptr;
+	return output != nullptr ? &output->controls.value() : nullptr;
 }
 
 /// The publisher of the plugin the sound @p focus names plays (none: a sound with no slot), reading the state its slot

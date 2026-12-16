@@ -79,13 +79,24 @@ describe structure_codec("the structure records", ${
 	});
 
 	it("round-trips the identity of every output type", _ {
-		DocOutput synth{.name = "PAD", .colour = 5, .mod_knob_mode = 2, .muted_in_arrangement = true,
-		                .dir_path = "SYNTHS/X", .default_velocity = 90};
-		DocOutput midi{.name = "", .colour = 1, .default_velocity = 64, .channel = 16, .channel_suffix = 2,
-		               .device_definition_file_name = "MIDI_DEVICES/A.XML", .collapse_aftertouch = true,
-		               .collapse_mpe = false, .output_mpe_y = 74};
-		DocOutput cv{.channel = 1, .cv2_source = CVMode::OFF};
-		DocOutput audio{.name = "AUDIO1", .colour = 9, .armed_for_recording = true};
+		using deluge::project::ArrangementFlags;
+		using deluge::project::OutputDevice;
+		using deluge::project::OutputIdentity;
+		using deluge::project::Part;
+		DocOutput synth{.identity = Part{OutputIdentity{.name = "PAD", .colour = 5, .dir_path = "SYNTHS/X",
+		                                                .default_velocity = 90}},
+		                .arrangement = Part{ArrangementFlags{.muted_in_arrangement = true}},
+		                .mod_knob_mode = 2};
+		DocOutput midi{.identity = Part{OutputIdentity{.name = "", .colour = 1, .default_velocity = 64}},
+		               .device = Part{OutputDevice{.channel = 16,
+		                                           .channel_suffix = 2,
+		                                           .device_definition_file_name = "MIDI_DEVICES/A.XML",
+		                                           .collapse_aftertouch = true,
+		                                           .collapse_mpe = false,
+		                                           .output_mpe_y = 74}}};
+		DocOutput cv{.device = Part{OutputDevice{.channel = 1, .cv2_source = CVMode::OFF}}};
+		DocOutput audio{.identity = Part{OutputIdentity{.name = "AUDIO1", .colour = 9}},
+		                .arrangement = Part{ArrangementFlags{.armed_for_recording = true}}};
 		for (auto [element, record] : {std::pair{"sound", synth}, std::pair{"midi", midi}, std::pair{"cvChannel", cv},
 		                               std::pair{"audioTrack", audio}}) {
 			DocOutput back;
@@ -96,9 +107,9 @@ describe structure_codec("the structure records", ${
 
 	it("keeps the record default velocity when the file holds none or an invalid one", _ {
 		both_shapes(R"(<song defaultVelocity="0"/>)", R"({"song": {"defaultVelocity": 0}})", [&](const Value& out) {
-			DocOutput read{.default_velocity = 77};
+			DocOutput read{.identity = deluge::project::Part{deluge::project::OutputIdentity{.default_velocity = 77}}};
 			(void)decode_identity(out, "sound", read);
-			expect(static_cast<int>(read.default_velocity)).to_equal(77);
+			expect(static_cast<int>(read.identity->default_velocity)).to_equal(77);
 		});
 	});
 
@@ -106,13 +117,13 @@ describe structure_codec("the structure records", ${
 		both_shapes(R"(<song zone="upper"/>)", R"({"song": {"zone": "upper"}})", [&](const Value& out) {
 			DocOutput read;
 			(void)decode_identity(out, "midi", read);
-			expect(read.channel).to_equal(17);
+			expect(read.device->channel).to_equal(17);
 		});
 		both_shapes(R"(<song internalDest="transpose"/>)", R"({"song": {"internalDest": "transpose"}})",
 		            [&](const Value& out) {
 			DocOutput read;
 			(void)decode_identity(out, "midi", read);
-			expect(read.channel).to_equal(kMidiChannelTranspose);
+			expect(read.device->channel).to_equal(kMidiChannelTranspose);
 		});
 	});
 
@@ -120,8 +131,8 @@ describe structure_codec("the structure records", ${
 		both_shapes(R"(<song channel="3"/>)", R"({"song": {"channel": 3}})", [&](const Value& out) {
 			DocOutput read = new_output("midi");
 			(void)decode_identity(out, "midi", read);
-			expect(static_cast<int>(read.output_mpe_y)).to_equal(74);
-			expect(read.collapse_mpe).to_be_true();
+			expect(static_cast<int>(read.device->output_mpe_y)).to_equal(74);
+			expect(read.device->collapse_mpe).to_be_true();
 		});
 	});
 

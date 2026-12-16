@@ -70,7 +70,7 @@ struct FakeHostRig {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		host.sound.states[kSynthSlot.id] = state;
-		(*model.output_structure.write(kSynthSlot.id)).instrument = project::InstrumentSlot{
+		(*model.output_structure.write(kSynthSlot.id)).instrument.write() = project::InstrumentSlot{
 		    .plugin = "deluge.instrument", .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(state)};
 	}
 

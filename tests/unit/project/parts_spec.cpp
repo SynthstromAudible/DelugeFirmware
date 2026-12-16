@@ -13,6 +13,7 @@
 
 using deluge::project::changed_bytes;
 using deluge::project::Part;
+using deluge::project::PartArray;
 using deluge::project::PartList;
 using deluge::project::PartMap;
 using deluge::project::parts_cover;
@@ -66,6 +67,28 @@ struct R {
 };
 
 static_assert(parts_cover<R>());
+
+/// @brief A record of one array of shared entries, restored index by index.
+struct Knobs {
+	PartArray<int32_t> ccs;
+	auto parts() { return std::tie(ccs); }
+	[[nodiscard]] auto parts() const { return std::tie(ccs); }
+	bool operator==(const Knobs&) const = default;
+};
+
+/// @return Knobs holding @p values.
+Knobs knobs(std::initializer_list<int32_t> values) {
+	Knobs k;
+	for (const int32_t v : values) {
+		k.ccs.push_back(v);
+	}
+	return k;
+}
+
+/// @return @p k's values.
+std::vector<int32_t> values(const Knobs& k) {
+	return {k.ccs.begin(), k.ccs.end()};
+}
 
 /// @brief A record holding name @p name, level @p level, key 1 at 10 and items 1 (at 0) and 2 (at 10).
 R made(const std::string& name, int32_t level) {
@@ -241,6 +264,35 @@ describe parts_spec_body("a record of shared parts", ${
 		const int allocations = counts.allocations;
 		const Part<Level> part;
 		expect(std::pair{part->value, counts.allocations - allocations}).to_equal(std::pair{0, 0});
+	});
+	it("restores an array index by index while its length holds", _ {
+		const Knobs before = knobs({1, 2, 3});
+		Knobs after = before;
+		after.ccs.write(0) = 10;
+		Knobs current = after;
+		current.ccs.write(2) = 30;
+		expect(values(*restore3(before, after, current))).to_equal(std::vector<int32_t>{1, 2, 30});
+	});
+
+	it("an array the step resized goes back whole, and clashes when changed since", _ {
+		const Knobs before = knobs({1, 2});
+		Knobs after = before;
+		after.ccs.push_back(3);
+		expect(values(*restore3(before, after, after))).to_equal(std::vector<int32_t>{1, 2});
+		Knobs current = after;
+		current.ccs.write(0) = 9;
+		expect(restore3(before, after, current).has_value()).to_be_false();
+	});
+
+	it("a part holding a range reads as the range", _ {
+		Part<std::vector<int32_t>> part;
+		part.write().push_back(4);
+		expect(std::pair{part.size(), part[0]}).to_equal(std::pair{1UZ, 4});
+		int32_t sum = 0;
+		for (const int32_t v : part) {
+			sum += v;
+		}
+		expect(sum).to_equal(4);
 	});
 });
 // clang-format on

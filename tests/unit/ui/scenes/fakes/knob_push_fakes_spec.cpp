@@ -62,12 +62,12 @@ struct Rig {
 		fx.delay.ping_pong = false;
 		host.sound.states[kSynthSlot.id] = state;
 		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
-		output.instrument = deluge::project::InstrumentSlot{
+		output.instrument.write() = deluge::project::InstrumentSlot{
 		    .plugin = "deluge.instrument",
 		    .state = deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(state)};
 		output.mod_knob_mode = kDelayButton;
 		// A new sound's delay knobs: the rate on the upper knob, the feedback on the lower.
-		output.controls = {
+		output.controls.write() = {
 		    {.control = {.button = kDelayButton, .knob = kUpperKnob},
 		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
 		    {.control = {.button = kDelayButton, .knob = 0},

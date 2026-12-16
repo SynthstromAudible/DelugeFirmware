@@ -163,12 +163,12 @@ void refreshControls(::Song& song) {
 		switch (output->type) {
 		case OutputType::SYNTH: {
 			auto& sound = *static_cast<SoundInstrument*>(output);
-			output->writeDoc()->controls = controlsOf(sound);
+			output->writeDoc()->controls.write() = controlsOf(sound);
 			break;
 		}
 		case OutputType::KIT: {
 			Kit* kit = static_cast<Kit*>(output);
-			output->writeDoc()->controls.clear();
+			output->writeDoc()->controls.write().clear();
 			for (Drum* drum : kit->drums()) {
 				if (drum->type != DrumType::SOUND || !drum->id()) {
 					continue;
@@ -182,7 +182,7 @@ void refreshControls(::Song& song) {
 			break;
 		}
 		case OutputType::AUDIO:
-			output->writeDoc()->controls.clear();
+			output->writeDoc()->controls.write().clear();
 			break;
 		default:
 			break;

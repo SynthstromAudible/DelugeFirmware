@@ -183,27 +183,27 @@ std::string what_differs(const deluge::project::DocOutput& e, const deluge::proj
 			out += std::string(" ") + name + " engine='" + engine + "' decoded='" + decoded + "'";
 		}
 	};
-	text("name", e.name, d.name);
-	num("colour", e.colour, d.colour);
+	text("name", e.identity->name, d.identity->name);
+	num("colour", e.identity->colour, d.identity->colour);
 	num("mod_knob_mode", e.mod_knob_mode, d.mod_knob_mode);
-	num("muted", e.muted_in_arrangement, d.muted_in_arrangement);
-	num("soloing", e.soloing_in_arrangement, d.soloing_in_arrangement);
-	num("armed", e.armed_for_recording, d.armed_for_recording);
-	text("dir_path", e.dir_path, d.dir_path);
-	num("default_velocity", e.default_velocity, d.default_velocity);
-	num("channel", e.channel, d.channel);
-	num("channel_suffix", e.channel_suffix, d.channel_suffix);
-	text("device_definition", e.device_definition_file_name, d.device_definition_file_name);
-	num("collapse_aftertouch", e.collapse_aftertouch, d.collapse_aftertouch);
-	num("collapse_mpe", e.collapse_mpe, d.collapse_mpe);
-	num("output_mpe_y", e.output_mpe_y, d.output_mpe_y);
-	num("cv2_source", static_cast<long>(e.cv2_source), static_cast<long>(d.cv2_source));
-	num("hide_unlabeled_cc", e.hide_unlabeled_cc, d.hide_unlabeled_cc);
-	num("cc_labels", static_cast<long>(e.cc_labels.size()), static_cast<long>(d.cc_labels.size()));
-	num("input_channel", e.input_channel, d.input_channel);
-	num("audio_mode", e.audio_mode, d.audio_mode);
-	num("recording_from", e.recording_from_output_id ? long(*e.recording_from_output_id) : -1,
-	    d.recording_from_output_id ? long(*d.recording_from_output_id) : -1);
+	num("muted", e.arrangement->muted_in_arrangement, d.arrangement->muted_in_arrangement);
+	num("soloing", e.arrangement->soloing_in_arrangement, d.arrangement->soloing_in_arrangement);
+	num("armed", e.arrangement->armed_for_recording, d.arrangement->armed_for_recording);
+	text("dir_path", e.identity->dir_path, d.identity->dir_path);
+	num("default_velocity", e.identity->default_velocity, d.identity->default_velocity);
+	num("channel", e.device->channel, d.device->channel);
+	num("channel_suffix", e.device->channel_suffix, d.device->channel_suffix);
+	text("device_definition", e.device->device_definition_file_name, d.device->device_definition_file_name);
+	num("collapse_aftertouch", e.device->collapse_aftertouch, d.device->collapse_aftertouch);
+	num("collapse_mpe", e.device->collapse_mpe, d.device->collapse_mpe);
+	num("output_mpe_y", e.device->output_mpe_y, d.device->output_mpe_y);
+	num("cv2_source", static_cast<long>(e.device->cv2_source), static_cast<long>(d.device->cv2_source));
+	num("hide_unlabeled_cc", e.device->hide_unlabeled_cc, d.device->hide_unlabeled_cc);
+	num("cc_labels", static_cast<long>(e.device->cc_labels.size()), static_cast<long>(d.device->cc_labels.size()));
+	num("input_channel", e.audio->input_channel, d.audio->input_channel);
+	num("audio_mode", e.audio->audio_mode, d.audio->audio_mode);
+	num("recording_from", e.audio->recording_from_output_id ? long(*e.audio->recording_from_output_id) : -1,
+	    d.audio->recording_from_output_id ? long(*d.audio->recording_from_output_id) : -1);
 	num("selected_drum", e.selected_drum ? long(*e.selected_drum) : -1, d.selected_drum ? long(*d.selected_drum) : -1);
 	if (!(e.arp == d.arp)) {
 		out += std::string(" arp (engine ") + (e.arp ? (e.arp->generated ? "generated" : "settings") : "none")
@@ -358,11 +358,19 @@ int compare_store(const char* what, const Store& engine, const Map& decoded) {
 		}
 		// The slots are compared on their own, after the identity records (compare_slots); a chain by sameChain.
 		auto withoutSlot = [](auto r) {
-			if constexpr (requires { r.instrument.reset(); }) {
-				r.instrument.reset();
+			const auto clear = [](auto& member) {
+				if constexpr (requires { member.write().reset(); }) {
+					member.write().reset(); // a shared part
+				}
+				else {
+					member.reset();
+				}
+			};
+			if constexpr (requires { r.instrument; }) {
+				clear(r.instrument);
 			}
-			if constexpr (requires { r.effects.reset(); }) {
-				r.effects.reset();
+			if constexpr (requires { r.effects; }) {
+				clear(r.effects);
 			}
 			return r;
 		};
@@ -503,7 +511,7 @@ int compare_synth_arps(const char* when, const deluge::project::Song& project, c
 		const deluge::project::DocOutput* record = project.output_structure.find(id);
 		// A file that held nothing the arp generated gets the arp's own on its first save, as it always did
 		std::optional<deluge::project::ArpRecord> held =
-		    record != nullptr ? record->arp : std::optional<deluge::project::ArpRecord>{};
+		    record != nullptr ? record->arp.value() : std::optional<deluge::project::ArpRecord>{};
 		if (held && !output.arp->generated) {
 			held->generated.reset();
 		}
@@ -614,8 +622,8 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	// A preset's name and folder are not in its file: the app's load gives them, from the path it loads.
 	deluge::project::PresetDocument d = *std::move(decoded);
 	const SongDocument::OutputEntry& entry = d.output_order.front();
-	d.outputs.at(entry.id).name = name;
-	d.outputs.at(entry.id).dir_path = dir;
+	d.outputs.at(entry.id).identity.write().name = name;
+	d.outputs.at(entry.id).identity.write().dir_path = dir;
 
 	IdPairs ids;
 	ids.outputs.emplace(*instrument->id(), entry.id);

@@ -32,6 +32,6 @@ Error ConsequenceModKnobCc::revert(TimeType time, ModelStack* modelStack) {
 	}
 	const int8_t cc = time == BEFORE ? from_ : to_;
 	midi.modKnobCCAssignments[knob_] = cc;
-	output->writeDoc()->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(cc);
+	output->writeDoc()->mod_knob_ccs.write(knob_) = MIDIInstrument::modKnobCcOf(cc);
 	return Error::NONE;
 }

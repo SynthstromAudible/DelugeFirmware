@@ -75,7 +75,7 @@ ModKnobCc mod_knob_cc_of(const Value* word) {
 }
 
 /// @brief A MIDI track's `modKnobs`, each knob's `cc` word in turn.
-Value encode_mod_knob_ccs(const std::vector<ModKnobCc>& ccs) {
+Value encode_mod_knob_ccs(const PartArray<ModKnobCc>& ccs) {
 	Value knobs = Value::makeArray();
 	for (const ModKnobCc& cc : ccs) {
 		Value knob = Value::makeMap();
@@ -306,7 +306,7 @@ DocOutput new_output(std::string_view element) {
 	// without `activeModFunction` (every preset) leaves it here.
 	output.mod_knob_mode = 1;
 	if (is_midi_element(element)) {
-		output.output_mpe_y = kMidiOutputMpeYDefault;
+		output.device.write().output_mpe_y = kMidiOutputMpeYDefault;
 		output.mod_knob_mode = 0;
 	}
 	return output;
@@ -314,64 +314,64 @@ DocOutput new_output(std::string_view element) {
 
 Value encode_identity(const DocOutput& output, std::string_view element) {
 	auto map = Value::makeMap();
-	if (output.muted_in_arrangement) {
+	if (output.arrangement->muted_in_arrangement) {
 		map.set("isMutedInArrangement", Value::makeNumber(1));
 	}
-	if (output.soloing_in_arrangement) {
+	if (output.arrangement->soloing_in_arrangement) {
 		map.set("isSoloingInArrangement", Value::makeNumber(1));
 	}
-	map.set("isArmedForRecording", Value::makeNumber(output.armed_for_recording ? 1 : 0));
+	map.set("isArmedForRecording", Value::makeNumber(output.arrangement->armed_for_recording ? 1 : 0));
 	map.set("activeModFunction", Value::makeNumber(output.mod_knob_mode));
-	map.set("colour", Value::makeNumber(output.colour));
+	map.set("colour", Value::makeNumber(output.identity->colour));
 	if (element == "audioTrack") {
-		map.set("name", text(output.name));
-		map.set("mode", text(kAudioModeWords[output.audio_mode]));
-		map.set("inputChannel", text(kInputChannelWords[output.input_channel]));
+		map.set("name", text(output.identity->name));
+		map.set("mode", text(kAudioModeWords[output.audio->audio_mode]));
+		map.set("inputChannel", text(kInputChannelWords[output.audio->input_channel]));
 		return map;
 	}
-	if (!output.name.empty()) {
-		map.set("presetName", text(output.name));
+	if (!output.identity->name.empty()) {
+		map.set("presetName", text(output.identity->name));
 	}
-	if (!output.dir_path.empty()) {
-		map.set("presetFolder", text(output.dir_path));
+	if (!output.identity->dir_path.empty()) {
+		map.set("presetFolder", text(output.identity->dir_path));
 	}
-	map.set("defaultVelocity", Value::makeNumber(output.default_velocity));
+	map.set("defaultVelocity", Value::makeNumber(output.identity->default_velocity));
 	if (is_midi_element(element)) {
-		if (output.channel == kMidiChannelLowerZone || output.channel == kMidiChannelUpperZone) {
-			map.set("zone", text(output.channel == kMidiChannelLowerZone ? "lower" : "upper"));
+		if (output.device->channel == kMidiChannelLowerZone || output.device->channel == kMidiChannelUpperZone) {
+			map.set("zone", text(output.device->channel == kMidiChannelLowerZone ? "lower" : "upper"));
 		}
-		else if (output.channel == kMidiChannelTranspose) {
+		else if (output.device->channel == kMidiChannelTranspose) {
 			map.set("internalDest", text("transpose"));
 		}
 		else {
-			map.set("channel", Value::makeNumber(output.channel));
+			map.set("channel", Value::makeNumber(output.device->channel));
 		}
-		map.set("suffix", Value::makeNumber(output.channel_suffix));
+		map.set("suffix", Value::makeNumber(output.device->channel_suffix));
 		auto polyToMono = Value::makeMap();
-		polyToMono.set("aftertouch", Value::makeNumber(output.collapse_aftertouch ? 1 : 0));
-		polyToMono.set("mpe", Value::makeNumber(output.collapse_mpe ? 1 : 0));
-		polyToMono.set("yCC", Value::makeNumber(output.output_mpe_y));
+		polyToMono.set("aftertouch", Value::makeNumber(output.device->collapse_aftertouch ? 1 : 0));
+		polyToMono.set("mpe", Value::makeNumber(output.device->collapse_mpe ? 1 : 0));
+		polyToMono.set("yCC", Value::makeNumber(output.device->output_mpe_y));
 		map.set("polyToMonoConversion", std::move(polyToMono));
 		if (!output.mod_knob_ccs.empty()) {
 			map.set("modKnobs", encode_mod_knob_ccs(output.mod_knob_ccs));
 		}
 		auto definition = Value::makeMap();
-		definition.set("name", text(output.device_definition_file_name));
+		definition.set("name", text(output.device->device_definition_file_name));
 		auto device = Value::makeMap();
 		device.set("definitionFile", std::move(definition));
 		auto labels = Value::makeMap();
-		for (const auto& [cc, label] : output.cc_labels) {
+		for (const auto& [cc, label] : output.device->cc_labels) {
 			labels.set(std::to_string(cc), text(label));
 		}
 		device.set("ccLabels", std::move(labels));
 		auto hide = Value::makeMap();
-		hide.set("value", Value::makeNumber(output.hide_unlabeled_cc ? 1 : 0));
+		hide.set("value", Value::makeNumber(output.device->hide_unlabeled_cc ? 1 : 0));
 		device.set("hideUnlabeledCC", std::move(hide));
 		map.set("midiDevice", std::move(device));
 	}
 	else if (element == "cvChannel") {
-		map.set("channel", Value::makeNumber(output.channel));
-		map.set("cv2Source", Value::makeNumber(static_cast<int32_t>(output.cv2_source)));
+		map.set("channel", Value::makeNumber(output.device->channel));
+		map.set("cv2Source", Value::makeNumber(static_cast<int32_t>(output.device->cv2_source)));
 	}
 	// A clipless melodic track's ranges, only where one was set: a file with none is as before
 	if (element != "kit" && output.bend_range) {
@@ -390,13 +390,13 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 	}
 	const Value& o = outputElement;
 	if (auto v = int_of(o.find("isMutedInArrangement"))) {
-		output.muted_in_arrangement = *v != 0;
+		output.arrangement.write().muted_in_arrangement = *v != 0;
 	}
 	if (auto v = int_of(o.find("isSoloingInArrangement"))) {
-		output.soloing_in_arrangement = *v != 0;
+		output.arrangement.write().soloing_in_arrangement = *v != 0;
 	}
 	if (auto v = int_of(o.find("isArmedForRecording"))) {
-		output.armed_for_recording = *v != 0;
+		output.arrangement.write().armed_for_recording = *v != 0;
 	}
 	if (auto v = int_of(o.find("trackLink"))) { // #5425's songs; a preset holds none, and we write songs as JSON
 		output.track_link = *v != 0;
@@ -405,29 +405,30 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 		output.mod_knob_mode = static_cast<uint8_t>(*v);
 	}
 	if (auto v = int_of(o.find("colour"))) {
-		output.colour = static_cast<int16_t>(*v);
+		output.identity.write().colour = static_cast<int16_t>(*v);
 	}
 	if (element == "audioTrack") {
 		if (const std::string* name = text_of(o.find("name"))) {
-			output.name = *name;
+			output.identity.write().name = *name;
 		}
 		// A file from before the modes says a monitored track is echoing: today's looper.
 		if (auto echoing = int_of(o.find("echoingInput")); echoing && *echoing != 0) {
-			output.audio_mode = 2;
+			output.audio.write().audio_mode = 2;
 		}
 		if (const std::string* mode = text_of(o.find("mode"))) {
-			output.audio_mode = static_cast<uint8_t>(index_of_word(kAudioModeWords, *mode).value_or(0));
+			output.audio.write().audio_mode = static_cast<uint8_t>(index_of_word(kAudioModeWords, *mode).value_or(0));
 		}
 		if (const std::string* channel = text_of(o.find("inputChannel"))) {
-			output.input_channel = static_cast<int8_t>(index_of_word(kInputChannelWords, *channel).value_or(0));
+			output.audio.write().input_channel =
+			    static_cast<int8_t>(index_of_word(kInputChannelWords, *channel).value_or(0));
 		}
 		return {};
 	}
 	if (const std::string* name = text_of(o.find("presetName"))) {
-		output.name = *name;
+		output.identity.write().name = *name;
 	}
 	if (const std::string* folder = text_of(o.find("presetFolder"))) {
-		output.dir_path = *folder;
+		output.identity.write().dir_path = *folder;
 	}
 	if (auto v = int_of(o.find("bendRange"))) {
 		output.bend_range = static_cast<int32_t>(*v);
@@ -438,29 +439,29 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 	if (auto v = int_of(o.find("defaultVelocity"))) {
 		const auto velocity = static_cast<uint8_t>(*v);
 		if (velocity != 0 && velocity < 128) {
-			output.default_velocity = velocity;
+			output.identity.write().default_velocity = velocity;
 		}
 	}
 	if (is_midi_element(element)) {
 		if (auto v = int_of(o.find("channel"))) {
-			output.channel = *v;
+			output.device.write().channel = *v;
 		}
 		if (auto v = int_of(o.find("midiChannel"))) {
-			output.channel = *v;
+			output.device.write().channel = *v;
 		}
 		if (const std::string* zone = text_of(o.find("zone"))) {
 			if (*zone == "lower") {
-				output.channel = kMidiChannelLowerZone;
+				output.device.write().channel = kMidiChannelLowerZone;
 			}
 			else if (*zone == "upper") {
-				output.channel = kMidiChannelUpperZone;
+				output.device.write().channel = kMidiChannelUpperZone;
 			}
 		}
 		if (const std::string* dest = text_of(o.find("internalDest")); dest != nullptr && *dest == "transpose") {
-			output.channel = kMidiChannelTranspose;
+			output.device.write().channel = kMidiChannelTranspose;
 		}
 		if (auto v = int_of(o.find("suffix"))) {
-			output.channel_suffix = *v;
+			output.device.write().channel_suffix = *v;
 		}
 		if (const Value* modKnobs = o.find("modKnobs")) {
 			for (const Value* knob : serialization::elements_named(*modKnobs, "modKnob")) {
@@ -469,20 +470,20 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 		}
 		if (const Value* polyToMono = o.find("polyToMonoConversion"); polyToMono != nullptr && polyToMono->isMap()) {
 			if (auto v = int_of(polyToMono->find("aftertouch"))) {
-				output.collapse_aftertouch = *v != 0;
+				output.device.write().collapse_aftertouch = *v != 0;
 			}
 			if (auto v = int_of(polyToMono->find("mpe"))) {
-				output.collapse_mpe = *v != 0;
+				output.device.write().collapse_mpe = *v != 0;
 			}
 			if (auto v = int_of(polyToMono->find("yCC"))) {
-				output.output_mpe_y = static_cast<uint8_t>(*v);
+				output.device.write().output_mpe_y = static_cast<uint8_t>(*v);
 			}
 		}
 		if (const Value* device = o.find("midiDevice"); device != nullptr && device->isMap()) {
 			if (const Value* definition = device->find("definitionFile");
 			    definition != nullptr && definition->isMap()) {
 				if (const std::string* name = text_of(definition->find("name"))) {
-					output.device_definition_file_name = *name;
+					output.device.write().device_definition_file_name = *name;
 				}
 			}
 			if (const Value* labels = device->find("ccLabels"); labels != nullptr && labels->isMap()) {
@@ -490,23 +491,23 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 					const std::optional<int64_t> number = plugin::whole_number(cc);
 					const std::string* name = text_of(&label);
 					if (number && *number >= 0 && *number < kNumRealCcNumbers && name != nullptr && !name->empty()) {
-						output.cc_labels[static_cast<uint8_t>(*number)] = *name;
+						output.device.write().cc_labels[static_cast<uint8_t>(*number)] = *name;
 					}
 				}
 			}
 			if (const Value* hide = device->find("hideUnlabeledCC"); hide != nullptr) {
 				if (auto v = int_of(hide->isMap() ? hide->find("value") : hide)) {
-					output.hide_unlabeled_cc = *v != 0;
+					output.device.write().hide_unlabeled_cc = *v != 0;
 				}
 			}
 		}
 	}
 	else if (element == "cvChannel") {
 		if (auto v = int_of(o.find("channel"))) {
-			output.channel = *v;
+			output.device.write().channel = *v;
 		}
 		if (auto v = int_of(o.find("cv2Source"))) {
-			output.cv2_source = static_cast<CVMode>(*v);
+			output.device.write().cv2_source = static_cast<CVMode>(*v);
 		}
 	}
 	return {};

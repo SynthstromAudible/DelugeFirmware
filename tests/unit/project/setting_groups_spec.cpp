@@ -165,7 +165,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the sound routing group through a synth track's and a sound kit row's instrument", _ {
 		Song song;
-		(*song.output_structure.write(7)).instrument.emplace();
+		(*song.output_structure.write(7)).instrument.write().emplace();
 		(*song.drum_structure.write(5)).instrument.emplace();
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}))
