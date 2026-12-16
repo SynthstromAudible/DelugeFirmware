@@ -16,6 +16,13 @@ database = "build/includes-host/compile_commands.json"
 build_config = "Debug"
 configure = ["cmake", "-S", "tests/trees/host", "-B", "build/includes-host", "-G", "Ninja Multi-Config", "-DDELUGE_TEST_PCH=OFF"]
 
+# The host simulator app, configured on its own as `./dbt test` configures build/host-app, and never built: it compiles
+# the legacy tree with DELUGE_HOST, whose code neither the device nor the host tests see.
+[config.host-app]
+database = "build/includes-host-app/compile_commands.json"
+build_config = "Debug"
+configure = ["cmake", "-S", "src/platform/host", "-B", "build/includes-host-app", "-G", "Ninja", "-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
+
 [[exclude]]
 pattern = "src/platform/*"
 reason = "the device crate's C and the host BSP's shims of system headers; neither database builds them"

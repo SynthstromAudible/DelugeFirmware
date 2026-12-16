@@ -7,15 +7,17 @@ and in CI (what a pull request reaches; the whole tree on pushes to `next`).
 ## How a file is judged
 
 clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4, the version `.clang-tidy` pins) judges each file under every
-build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo) and the host test build. A
-source is judged where a config compiles it; a header where it compiles standalone.
+build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo), the host test build, and
+the host simulator app (the legacy tree with `DELUGE_HOST`). A source is judged where a config compiles it; a header
+where it compiles standalone.
 
 - An include is **unused** only when every judging config finds it unused, so one used under any `#if` branch stays.
 - A **missing** include is one any judging config needs. The fixer inserts it only when it resolves under every judging
   config; otherwise include it under the guard that needs it, or keep it with a pragma.
 
-The host config is its own tree, `build/includes-host`, configured by the driver and never built. It leaves out the
-specs' precompiled header, which would otherwise hide a spec's missing include of CppSpec.
+The two host configs are trees of their own, `build/includes-host` and `build/includes-host-app`, configured by the
+driver and never built. The first leaves out the specs' precompiled header, which would otherwise hide a spec's missing
+include of CppSpec.
 
 clangd shows the same diagnostics, but sees only the device build: where it calls an include unused that the host build
 needs, the gate is right.
