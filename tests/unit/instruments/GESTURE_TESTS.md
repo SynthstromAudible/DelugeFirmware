@@ -201,7 +201,7 @@ upstream in (on this branch already).
 | 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Fixed on branch `Fix-automation-divisions-by-zero` (not yet in a pull request): `AutomationViewTests.ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart`. The trim reads the value at the clip's start in the length the automation played in, which the length changes pass it. Seed 249 passes too |
 | 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed in #5425 (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
 | 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's depth route shown in the automation editor | None seen on the device | Open: `AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters`. The `affectEntire` gesture is replay-only until it's fixed |
-| 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip after an audition pad was released while recording. `InstrumentClip::recordNoteOff()` gave the row the clip's live position, not the row's own, so in a clip playing in reverse with a row shorter than it, the note landed past the row's end; doubling then read notes it had dropped | Not known; on the device the misplaced note never plays and doubling reads out of bounds | Fixed (confirmed on the device): `NoteRecordingTests.ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays`, `...ANoteRecordedInAReversedClipsLastColumnIsRepeatedByDoubling` and `...DoublingDropsANotePastItsRowsEnd`. Branch `Fix-reversed-row-recording`, with the other recording fixes found on the device while testing it (see "Status") |
+| 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip after an audition pad was released while recording. `InstrumentClip::recordNoteOff()` gave the row the clip's live position, not the row's own, so in a clip playing in reverse with a row shorter than it, the note landed past the row's end; doubling then read notes it had dropped | Not known; on the device the misplaced note never plays and doubling reads out of bounds | Fixed (confirmed on the device): `NoteRecordingTests.ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays`, `...ANoteRecordedInAReversedClipsLastColumnIsRepeatedByDoubling` and `...DoublingDropsANotePastItsRowsEnd`. On `main` since #5478, with the other recording fixes found on the device while testing it (`docs/dev/sequencing.md`) |
 | 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT, in the clip view or the automation editor, opens the drum's menu on the kit's parameters and no sound; its master menu then calls a null sound | Every build: E411 entering MASTER, with horizontal menus on (confirmed on the device) | Fixed in #5464: SELECT sets it from AFFECT ENTIRE (`SoundEditor::potentiallySetupKitAffectEntire()`; `InstrumentInputTests.ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` and `...InTheAutomationEditor...`) |
 | 9 | E411, or E339 on the device: undo or redo from the arranger's automation view. `ActionLogger::revertAction()` took that view for a clip's automation view: an arranger edit went to the current clip's view with the automation view still set for the arranger, and with no current clip it read the clip through null | Every build (E339 confirmed on the device) | Fixed in #5470: `AutomationViewTests.AnArrangerEditUndoneAndRedoneInTheArrangementsEditorGoesBackToTheArranger` and `...AnEditInTheArrangementsEditorUndoneFromTheArrangerGoesBackToIt` |
 | 10 | Issue #5469: the arranger's automation view with no current clip (e.g. once the clip last entered is deleted) reads the current clip: the clip press reads its type, and on the device, where that read doesn't fault, a horizontal encoder turn then crashes in `ClipView::horizontalEncoderAction()`. Shift and the horizontal encoder there also changed the length of the clip last entered | Every build (confirmed on the device, as #5469 describes) | Fixed in #5470: `AutomationViewTests.TheArrangementsEditorWorksWithNoClipEntered`, `...ShiftAndTheHorizontalEncoderLeaveTheClipLastEnteredAlone`, and seven more for each action with no clip entered |
@@ -244,7 +244,8 @@ As of 15 December 2026.
 
 ### What this branch holds
 
-`test/fuzzer` is upstream's `main`, which has #5425's parameter layers, with, in this order:
+`test/fuzzer` is upstream's `main`, which has #5425's parameter layers and #5478's recording fixes (finding 7 among
+them, and the bugs `docs/dev/sequencing.md` describes), with, in this order:
 
 1. #5465, the arranger fixes the first gesture searches found;
 2. the gesture tests and the fuzzers;
@@ -253,27 +254,7 @@ As of 15 December 2026.
 5. #5471, SAVE during the grid's zoom into a clip (11);
 6. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
    before them;
-7. `Fix-reversed-row-recording`, not yet a pull request: finding 7, and recording bugs found on the device while
-   testing its fix. Two commits first replace the gotos in the code the fixes change, with the same behaviour
-   (`NoteRow::processCurrentPos()`, and the instruments' recording of MIDI note-ons). Then each fix is a test commit
-   then a fix commit:
-   - a recorded note's end placed where its row plays (finding 7), and doubling a row with a note past its end;
-   - the position a recorded note's row ignores note ons up to, counted in the direction it plays;
-   - a recorded note as long as its pad was held, replacing the notes it covers, and a release ending only the note its
-     press recorded;
-   - notes recorded in reverse round the loop's end, which the row didn't start;
-   - a note played over a note its row plays, from the clip view, MIDI input or the keyboard view, which now sounds
-     whether or not it's recorded;
-   - a note held round the loop to its start, which becomes a drone, from any input;
-   - a note played in a count-in's last moments, recorded at the clip's start in any clip, after a commit that moves
-     that recording into `InstrumentClip::recordEarlyNotes()`;
-   - a note recorded playing ping-pong, which covers every step the playhead passed while its pad was held, round a
-     turnaround and back past the press if it got there, with both its ends on the quantize grid, as each end starts it
-     on one of the passes.
-
-   `docs/dev/sequencing.md` describes each of these bugs, with steps to reproduce it on the device, and the behaviour
-   the fixes change.
-8. `Fix-automation-divisions-by-zero`, not yet a pull request: shortening a clip whose shifted automation starts after
+7. `Fix-automation-divisions-by-zero`, not yet a pull request: shortening a clip whose shifted automation starts after
    its start (finding 4), and shifting the song's automation with nothing arranged (15).
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
