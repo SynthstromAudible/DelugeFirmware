@@ -1138,36 +1138,6 @@ void AutomationView::displayAutomation(bool padSelected, bool updateDisplay) {
 	}
 }
 
-<<<<<<< HEAD
-=======
-void AutomationView::displaySelectedAutomation(bool updateDisplay) {
-	if (!(padSelectionOn && multiPadPressSelected)) {
-		displayAutomation(padSelectionOn, updateDisplay);
-		return;
-	}
-	Clip* clip = getEditedClip();
-	char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = nullptr;
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-
-	if (onArrangerView) {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-		modelStackWithParam =
-		    currentSong->getModelStackWithParam(modelStackWithThreeMainThings, currentSong->lastSelectedParamID);
-	}
-	else {
-		modelStackWithTimelineCounter = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-		modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip);
-	}
-	int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
-	int32_t xScroll = currentSong->xScroll[navSysId];
-	int32_t xZoom = currentSong->xZoom[navSysId];
-	automationEditorLayoutModControllable.renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip,
-	                                                                              effectiveLength, xScroll, xZoom);
-}
-
->>>>>>> f89744e14 (Fix/ arranger automation view crashes (#5470))
 // button action
 
 ActionResult AutomationView::buttonAction(hid::Button b, bool on, bool inCardRoutine) {
@@ -2360,11 +2330,6 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 			int32_t effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
 
 			shiftAutomationHorizontally(modelStackWithParam, shiftAmount, effectiveLength);
-<<<<<<< HEAD
-=======
-			automationEditorLayoutModControllable.updatePadSelectionAfterShift(
-			    modelStackWithParam, getEditedClip(), effectiveLength, right_pad_was_selected_x);
->>>>>>> f89744e14 (Fix/ arranger automation view crashes (#5470))
 
 			if (offset < 0) {
 				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SHIFT_LEFT));
@@ -2413,28 +2378,10 @@ ActionResult AutomationView::horizontalEncoderAction(int32_t offset) {
 
 	// Or, let parent deal with it
 	else {
-<<<<<<< HEAD
-		ActionResult result = ClipView::horizontalEncoderAction(offset);
-=======
 		// ClipView's own handling (SHIFT changes the length, and scrolling depends on the clip) is the current clip's,
 		// which the arranger's view doesn't edit
 		ActionResult result = onArrangerView ? ClipNavigationTimelineView::horizontalEncoderAction(offset)
 		                                     : ClipView::horizontalEncoderAction(offset);
-		if (inAutomationEditor()) {
-			if (onArrangerView) {
-				modelStackWithParam = currentSong->getModelStackWithParam(modelStackWithThreeMainThings,
-				                                                          currentSong->lastSelectedParamID);
-			}
-			else {
-				modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, getCurrentClip());
-			}
-			bool steps_moved =
-			    currentSong->xScroll[navSysId] != x_scroll_before || currentSong->xZoom[navSysId] != x_zoom_before;
-			automationEditorLayoutModControllable.updatePadSelectionAfterHorizontalTurn(
-			    modelStackWithParam, getEffectiveLength(modelStackWithTimelineCounter), right_pad_was_selected_x,
-			    steps_moved);
-		}
->>>>>>> f89744e14 (Fix/ arranger automation view crashes (#5470))
 		return result;
 	}
 }
