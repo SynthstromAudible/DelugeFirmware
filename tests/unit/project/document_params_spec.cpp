@@ -263,6 +263,12 @@ describe document_params("a decoded song's and preset's param state", ${
 		}
 	});
 
+	it("starts a sound's compressor shape at one value, in its clipless set and its clips", _ {
+		const SongDocument song = decoded(quirks_song(R"(lpfFrequency="5")", R"(lpfFrequency="5")", "0", ""));
+		expect(song.baselines.param(OwnerId::instrument(1), classic::param::kCompressorShape)).to_equal(-601295438);
+		expect(offset_of(song, key(OwnerId::instrument(1), 10), classic::param::kCompressorShape))
+		    .to_equal(std::optional<int64_t>{0});
+	});
 
 });
 // clang-format on

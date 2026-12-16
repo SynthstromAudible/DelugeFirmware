@@ -825,6 +825,19 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 	});
 
+	it("starts a sound's compressor shape at one value, in its clipless set and its clips", _ {
+		const Loaded loaded = load(lpf("0x00000064"), {lpf("0x00000064")});
+		if (loaded.clips.size() != 1) {
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		expect(loaded.song->project.baselines.param(loaded.owner, ip::kCompressorShape)).to_equal(-601295438);
+		project::DocParamManager* clip = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		expect(clip).not_().to_be_null();
+		if (clip != nullptr) {
+			expect(clip->findEngineParam(ip::kCompressorShape)->clip_offset).to_equal(int64_t{0});
+		}
+	});
 
 
 
