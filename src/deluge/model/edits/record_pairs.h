@@ -11,6 +11,8 @@
 #include <expected>
 #include <optional>
 
+class Song;
+
 namespace deluge::edits {
 
 /// @brief Undoes (or redoes) the owner records a step changed. A record that holds the version the step left takes
@@ -18,26 +20,41 @@ namespace deluge::edits {
 ///        is refused where the step and a later write changed the same part.
 class RecordPairs final : public ReversibleEdit {
 public:
-	explicit RecordPairs(project::CapturedVersions pairs) : pairs_{std::move(pairs)} {}
+	/// @param pairs The pairs.
+	/// @param song  The song they are of: each kit row a track version names is held in its drum hibernation while
+	///              this lives (DrumHibernation::hold); none holds nothing.
+	explicit RecordPairs(project::CapturedVersions pairs, ::Song* song = nullptr);
+	RecordPairs(const RecordPairs&) = delete;
+	RecordPairs& operator=(const RecordPairs&) = delete;
+	RecordPairs(RecordPairs&&) = delete;
+	RecordPairs& operator=(RecordPairs&&) = delete;
+	/// Releases its rows' holds: the drum of a row no other step names is let go of.
+	~RecordPairs() override;
 
 	/// @return The pairs the other way: each record's version before this apply and after it.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] Error refusal(Context& ctx) const override;
 	[[nodiscard]] bool may_refuse() const noexcept override { return !pairs_.empty(); }
-	/// @return Itself and, for each pair, the parts its two versions do not share.
+	/// @return Itself, for each pair the parts its two versions do not share, and the hibernated drums of the rows it
+	///         holds.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORD_PAIRS; }
 	/// @brief Takes in @p newer's pairs (a RecordPairs): each record keeps this one's before and takes @p newer's
 	/// after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 
-	/// @brief Takes in @p newer, as absorb().
-	void fold(project::CapturedVersions newer);
+	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
+	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
 
 private:
+	/// @brief Holds each kit row a track version names in @p song's hibernation, and releases the rows it held before.
+	void hold_rows(::Song& song);
+
 	project::CapturedVersions pairs_;
+	::Song* song_{nullptr};                         ///< The song whose hibernation holds held_.
+	project::model_vector<project::KitRowId> held_; ///< The kit rows its track versions name.
 };
 
 } // namespace deluge::edits

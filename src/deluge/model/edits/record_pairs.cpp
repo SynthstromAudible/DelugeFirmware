@@ -2,6 +2,8 @@
 
 #include "model/edits/record_projection.h"
 #include "model/edits/record_states.h"
+#include "model/instrument/kit_reconciler.h"
+#include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "project/parts.h"
 #include "project/song.h"
@@ -120,6 +122,42 @@ void fold_into(project::model_vector<project::VersionPair<Key, T>>& into,
 
 } // namespace
 
+RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_{std::move(pairs)} {
+	if (song != nullptr) {
+		hold_rows(*song);
+	}
+}
+
+RecordPairs::~RecordPairs() {
+	for (const project::KitRowId id : held_) {
+		song_->live.drum_hibernation.release(*song_, id);
+	}
+}
+
+void RecordPairs::hold_rows(::Song& song) {
+	project::model_vector<project::KitRowId> named;
+	for (const auto& pair : pairs_.tracks) {
+		for (const project::Shared<project::Track>* version : {&pair.before, &pair.after}) {
+			if (!*version || !(*version)->device.kit) {
+				continue;
+			}
+			for (const project::KitRow& row : (*version)->device.kit->rows) {
+				if (!std::ranges::contains(named, row.id)) {
+					named.push_back(row.id);
+				}
+			}
+		}
+	}
+	for (const project::KitRowId id : named) {
+		song.live.drum_hibernation.hold(id);
+	}
+	for (const project::KitRowId id : held_) {
+		song_->live.drum_hibernation.release(*song_, id);
+	}
+	held_ = std::move(named);
+	song_ = &song;
+}
+
 std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	project::CapturedVersions next;
 	try {
@@ -143,7 +181,7 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 		}
 	}
 	project_restored(ctx, next);
-	return make_inverse<RecordPairs>(std::move(next));
+	return make_inverse<RecordPairs>(std::move(next), &ctx.song);
 }
 
 Error RecordPairs::refusal(Context& ctx) const {
@@ -165,23 +203,32 @@ std::size_t RecordPairs::memory_bytes() const noexcept {
 	for (const auto& pair : pairs_.tracks) {
 		bytes += sizeof(pair) + pair_bytes(pair);
 	}
+	// A hibernated drum a row it names keeps: the drum stays while this does
+	for (const project::KitRowId id : held_) {
+		bytes += sizeof(id) + song_->live.drum_hibernation.memory_bytes(id);
+	}
 	return bytes;
 }
 
 bool RecordPairs::absorb(ReversibleEdit& newer) {
 	auto& pairs = static_cast<RecordPairs&>(newer); // only a RecordPairs has its merge key
+	::Song* song = song_ != nullptr ? song_ : pairs.song_;
+	if (song == nullptr) {
+		return false;
+	}
 	try {
-		fold(std::move(pairs.pairs_));
+		fold(std::move(pairs.pairs_), *song);
 	} catch (deluge::exception&) {
 		return false;
 	}
 	return true;
 }
 
-void RecordPairs::fold(project::CapturedVersions newer) {
+void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	fold_into(pairs_.outputs, newer.outputs);
 	fold_into(pairs_.baselines, newer.baselines);
 	fold_into(pairs_.tracks, newer.tracks);
+	hold_rows(song);
 }
 
 } // namespace deluge::edits

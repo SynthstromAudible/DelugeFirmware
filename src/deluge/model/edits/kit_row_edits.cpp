@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/kit_row_edits.h"
+#include "project/lane_write_scope.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -192,31 +193,21 @@ namespace {
 
 } // namespace
 
-AddKitRow::~AddKitRow() {
-	if (!applied_ && song_ != nullptr && id_ && song_->live.drum_hibernation.holds(*id_)) {
-		song_->live.drum_hibernation.let_go(*song_, *id_);
-	}
-}
-
 std::expected<Inverse, Error> AddKitRow::apply(Context& ctx) {
 	::Kit* kit = kit_of(ctx, kit_);
 	if (kit == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
 	const project::KitRowId id = id_ ? *id_ : project::KitRowId{ctx.song.generateNewDrumId()};
-	Inverse inverse = make_inverse<RemoveKitRow>(kit_, id);
 	if (const auto added = writes::add_kit_row(ctx, *kit, at_, drum_, id); !added) {
 		return std::unexpected(added.error());
 	}
 	id_ = id;
-	applied_ = true;
-	return inverse;
+	return Inverse{};
 }
 
 std::size_t AddKitRow::memory_bytes() const noexcept {
-	const std::size_t hibernated =
-	    !applied_ && song_ != nullptr && id_ ? song_->live.drum_hibernation.memory_bytes(*id_) : 0;
-	return sizeof(*this) + record_heap_bytes(drum_) + hibernated;
+	return sizeof(*this) + record_heap_bytes(drum_);
 }
 
 std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
@@ -228,19 +219,14 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	if (rows == nullptr || record == nullptr || at == rows->rows.end() || any_row_plays(ctx, *kit, id_)) {
 		return std::unexpected(Error::BUG);
 	}
-	// What its arp generated as it played reaches its record, which the undo re-adds the row from
+	// What its arp generated as it played reaches its record, which stays with the hibernated drum
 	if (const Drum* drum = kit->drumWithId(std::to_underlying(id_)); drum != nullptr && record->arp) {
+		const project::LaneWriteScope scope{project::LaneWrite::Load}; // the record follows its drum
 		ctx.model.drum_structure.write(std::to_underlying(id_))->arp->generated =
 		    bridge::generatedOf(drum->arpSettings);
-		record = ctx.model.drum_structure.find(std::to_underlying(id_));
-	}
-	Inverse inverse =
-	    make_inverse<AddKitRow>(kit_, static_cast<int32_t>(at - rows->rows.begin()), *record, std::optional{id_});
-	if (inverse) {
-		static_cast<AddKitRow*>(inverse.get())->lets_go_of_hibernated(ctx.song);
 	}
 	writes::remove_kit_row(ctx, *kit, id_);
-	return inverse;
+	return Inverse{};
 }
 
 AddNoteRow::AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,

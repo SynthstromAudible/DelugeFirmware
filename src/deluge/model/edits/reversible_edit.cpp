@@ -5,6 +5,8 @@
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/instrument/kit_reconciler.h"
+#include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "project/lane_write_scope.h"
@@ -82,7 +84,7 @@ void add_inverse(Action& step, Inverse inverse) {
 
 } // namespace
 
-void record_pairs(Action& step, project::CapturedVersions captured) {
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured) {
 	if (captured.empty()) {
 		return;
 	}
@@ -92,14 +94,14 @@ void record_pairs(Action& step, project::CapturedVersions captured) {
 		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
 		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
 			try {
-				static_cast<RecordPairs*>(inverse)->fold(std::move(captured));
+				static_cast<RecordPairs*>(inverse)->fold(std::move(captured), song);
 			} catch (deluge::exception&) {
 				actionLogger.note_record_failed();
 			}
 			return;
 		}
 	}
-	add_inverse(step, make_inverse<RecordPairs>(std::move(captured)));
+	add_inverse(step, make_inverse<RecordPairs>(std::move(captured), &song));
 }
 
 void record_inverse(Action& step, Inverse inverse) {
@@ -140,13 +142,17 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 		return inverse.error();
 	}
 	if (step == nullptr) {
+		if (edit.versioned()) {
+			// No step holds what it replaced: a row it took away can come back no more
+			ctx.song.live.drum_hibernation.let_go_unheld(ctx.song);
+		}
 		return Error::NONE;
 	}
 	if (edit.versioned()) {
 		if (*inverse) {
 			add_inverse(*step, std::move(*inverse));
 		}
-		record_pairs(*step, std::move(captured));
+		record_pairs(*step, ctx.song, std::move(captured));
 		return Error::NONE;
 	}
 	if (ReversibleEdit* target = merge_target(*step, edit)) {

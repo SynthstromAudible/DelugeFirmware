@@ -383,7 +383,7 @@ void commit_instance_copies(::Song& song) {
 				record_step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 			}
 			if (record_step != nullptr) {
-				edits::record_pairs(*record_step, std::move(taken));
+				edits::record_pairs(*record_step, song, std::move(taken));
 			}
 			return applied;
 		};
@@ -507,7 +507,7 @@ void finish_take(::Song& song) {
 			taken = {};
 		}
 		if (!taken.empty()) {
-			edits::record_pairs(*step, std::move(taken));
+			edits::record_pairs(*step, song, std::move(taken));
 		}
 	}
 	g_added.clear();

@@ -14,6 +14,7 @@
 #include <utility>
 
 class Action;
+class Song;
 
 namespace deluge::project {
 struct Baselines;
@@ -160,8 +161,8 @@ void record_inverse(Action& step, Inverse inverse);
 
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
 ///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
-///        added. No room breaks the history.
-void record_pairs(Action& step, project::CapturedVersions captured);
+///        added, holding the kit rows they name in @p song. No room breaks the history.
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured);
 
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {

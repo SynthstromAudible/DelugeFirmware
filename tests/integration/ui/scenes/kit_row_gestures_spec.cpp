@@ -23,11 +23,15 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
+#include "project/version_capture.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
@@ -128,6 +132,36 @@ void undo() {
 	(void)actionLogger.undo();
 }
 
+/// @brief Applies @p edit to the current song in a step of its own.
+Error in_new_step(deluge::edits::ReversibleEdit& edit) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	return deluge::edits::apply(
+	    ctx, edit,
+	    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// @return The current kit's track.
+project::TrackId kit_track() {
+	return project::TrackId{kit().id().value_or(0)};
+}
+
+/// @brief Adds a gate drum's row to the current kit, at its top, in a step of its own. @return Its id.
+project::KitRowId add_gate_row() {
+	deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+	(void)in_new_step(add);
+	return add.id().value_or(project::KitRowId{0});
+}
+
+/// @return Whether the song's hibernation keeps the drum of the row @p id.
+bool hibernated(project::KitRowId id) {
+	return currentSong->live.drum_hibernation.holds(id);
+}
+
+/// @brief Redo the newest undone step.
+void redo() {
+	(void)actionLogger.revert(AFTER, false, false);
+}
+
 /// @brief The instrument clip scene's kit-row gestures sent to @p fake while it lives.
 struct Routed {
 	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
@@ -188,6 +222,71 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		undo();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(kit_drums()).to_equal(3);
+	});
+
+	it("a removed row's drum stays while a step can bring it back", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		Drum* const drum = kit().drumWithId(std::to_underlying(row));
+		deluge::edits::RemoveKitRow remove{kit_track(), row};
+		expect(in_new_step(remove)).to_equal(Error::NONE);
+		expect(hibernated(row)).to_be_true();
+		undo();
+		expect(static_cast<const void*>(kit().drumWithId(std::to_underlying(row)))).to_equal(static_cast<const void*>(drum));
+		redo();
+		expect(hibernated(row)).to_be_true();
+		undo();
+		expect(static_cast<const void*>(kit().drumWithId(std::to_underlying(row)))).to_equal(static_cast<const void*>(drum));
+	});
+
+	it("a removed row's drum goes once no step names it", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		undo(); // the row goes: its drum hibernates while the redo can bring it back
+		expect(hibernated(row)).to_be_true();
+		(void)add_gate_row(); // a new edit: the redo goes
+		expect(hibernated(row)).to_be_false();
+		expect(currentSong->project.drum_structure.find(std::to_underlying(row))).to_be_null();
+	});
+
+	it("a drum two steps name goes only with the last", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		const project::DocDrum record = *currentSong->project.drum_structure.find(std::to_underlying(row));
+		deluge::edits::RemoveKitRow first{kit_track(), row};
+		expect(in_new_step(first)).to_equal(Error::NONE);
+		deluge::edits::AddKitRow back{kit_track(), 99, record, row};
+		expect(in_new_step(back)).to_equal(Error::NONE);
+		deluge::edits::RemoveKitRow second{kit_track(), row};
+		expect(in_new_step(second)).to_equal(Error::NONE);
+		expect(hibernated(row)).to_be_true();
+		// The two oldest steps go (the add and the first removal): the newest still names the row
+		while (ne::undo_steps() > 2) {
+			actionLogger.set_budget_for_test(actionLogger.undo_memory_bytes() - 1);
+			actionLogger.enforce_budget();
+		}
+		actionLogger.reset_budget_for_test();
+		expect(hibernated(row)).to_be_true();
+		actionLogger.deleteAllLogs();
+		expect(hibernated(row)).to_be_false();
+	});
+
+	it("the reconciler's writes in a recorded edit hold no version", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum{.drum_type = project::DrumType::GATE}};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		project::VersionCapture frame{currentSong->project};
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			expect(add.apply(ctx).has_value()).to_be_true();
+		}
+		const project::CapturedVersions taken = frame.take();
+		expect(std::array{taken.outputs.size(), taken.baselines.size(), taken.tracks.size()})
+		    .to_equal(std::array<std::size_t, 3>{0, 0, 1});
 	});
 
 	it("makes a new lowest row below the drums, scrolling the rows up one and keeping their colours", _ {

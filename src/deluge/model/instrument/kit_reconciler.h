@@ -56,11 +56,20 @@ public:
 	void let_go_kit(::Song& song, const ::Kit& kit);
 	/// @brief Let go of every drum kept: the song goes.
 	void let_go_all(::Song& song);
+	/// @brief An undo step names the row @p id in a version it holds: the drum kept for it stays until every such hold
+	///        is released.
+	void hold(project::KitRowId id);
+	/// @brief Releases one hold hold() took on @p id; with the last, the drum kept for it is let go of (no step can
+	///        re-add the row any more).
+	void release(::Song& song, project::KitRowId id);
+	/// @brief Lets go of every drum kept for a row no undo step holds (one whose removal no step recorded).
+	void let_go_unheld(::Song& song);
 	/// @brief The memory the drum kept for @p id holds, for the undo budget; 0 when none is kept.
 	[[nodiscard]] std::size_t memory_bytes(project::KitRowId id) const noexcept;
 
 private:
 	std::vector<std::pair<project::KitRowId, Drum*>> drums_;
+	std::vector<std::pair<project::KitRowId, int32_t>> holds_; ///< Each row undo steps hold, and how many hold it.
 };
 
 /// @brief [interaction] The records' rows of @p kit (its track record's kit), taken from the kit's own rows the first
