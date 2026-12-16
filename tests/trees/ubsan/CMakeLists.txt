@@ -49,3 +49,5 @@ deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
 # filter specs compare against (tests/unit/dsp/reference_filters.h) reproduce the legacy plain signed sums,
 # which overflow at full scale as the target's add wraps; each function holding one is marked
 # DELUGE_REFERENCE_LEGACY_ARITHMETIC, which drops the overflow check in that body alone.
+
+deluge_std_module_dependencies()

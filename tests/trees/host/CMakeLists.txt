@@ -216,3 +216,5 @@ target_include_directories(deluge_spec PRIVATE ${_tests})
 
 # Every test directory under tests/unit that names this tree (tests/support/cmake/specs.cmake).
 deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
+
+deluge_std_module_dependencies()

@@ -56,3 +56,5 @@ list(APPEND DELUGE_COMMON_COMPILE_OPTIONS
     # primarily concerned with unbounded stack use
     $<$<OR:$<COMPILE_LANG_AND_ID:C,GNU>,$<COMPILE_LANG_AND_ID:CXX,GNU>>:-Wstack-usage=2000>
 )
+
+include(${CMAKE_CURRENT_LIST_DIR}/deluge_std_module.cmake)

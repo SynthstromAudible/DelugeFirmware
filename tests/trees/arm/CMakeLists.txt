@@ -36,3 +36,5 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 enable_testing()
 # Every test directory under tests/unit that names this tree (tests/support/cmake/specs.cmake).
 deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
+
+deluge_std_module_dependencies()

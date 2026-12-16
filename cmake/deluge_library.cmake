@@ -17,6 +17,7 @@ function(deluge_library_target target)
   # 32-bit ARM only: "arm" (the device and unit-arm toolchains) or "armv7l" and the like; arm64 hosts have no -marm.
   if(arg_ARM AND NOT DELUGE_HOST AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|armv[0-9].*)$")
     set(arm_mode "-marm")
+    set_target_properties(${target} PROPERTIES DELUGE_ARM TRUE)
   else()
     set(arm_mode "")
   endif()
