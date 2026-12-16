@@ -2853,12 +2853,13 @@ bool Song::hasAnySwing() {
 
 void Song::resyncLFOs(bool reset_state) {
 
-	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const thisOutput = &each;
 		if (reset_state || thisOutput->getActiveClip()) {
 			thisOutput->resyncLFOs(reset_state);
 		}
 		// Yes, do it even for Clips that aren't actually "playing" / active in the Song
-	}
+	});
 }
 
 NoteRow* Song::findNoteRowForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip) {
@@ -6078,7 +6079,8 @@ bool Song::hasAnyPendingNextOverdubs() {
 
 int32_t Song::countAudioVoices() const {
 	int32_t i = 0;
-	for (Output* output = live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type == OutputType::AUDIO) {
 			// this checks whether the audio output is skipping rendering
 			// to be rendering, the audio output must have:
@@ -6093,7 +6095,7 @@ int32_t Song::countAudioVoices() const {
 				}
 			}
 		}
-	}
+	});
 	return i;
 }
 
@@ -6102,7 +6104,8 @@ void Song::cullAudioClipVoice() {
 	uint64_t lowestImmunity = 0xFFFFFFFFFFFFFFFF;
 
 	// find the audio clip with the lowest cull immunity
-	for (Output* output = live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type == OutputType::AUDIO) {
 			if (output->getActiveClip()) {
 				AudioClip* clip = (AudioClip*)output->getActiveClip();
@@ -6116,7 +6119,7 @@ void Song::cullAudioClipVoice() {
 				}
 			}
 		}
-	}
+	});
 
 	// did we find an audio clip voice to cull?
 	if (bestClip) {

@@ -88,12 +88,13 @@ std::string topology_incoherence(::Song& song);
 /// @return The failure, or empty.
 std::string topology_shadow_failure(const char* prefix);
 
-/// @brief Prints how the render's output walks went (`<prefix>-TOPOLOGY-WALK snapshot= lists= changed_mid_walk=`).
+/// @brief Prints how the render's output walks went (`<prefix>-TOPOLOGY-WALK snapshot= missing= changed_mid_walk=`),
+/// its
+///        instance reads (`<prefix>-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches= missing=`) and the track
+///        table's shadow (`<prefix>-TRACK-TABLE agreed= mismatches= publishes=`).
 /// @param prefix The scenario's report prefix.
-/// @brief Also prints the render's instance reads (`<prefix>-TOPOLOGY-INSTANCES snapshot= render= lists= mismatches=`)
-///        and the track table's shadow (`<prefix>-TRACK-TABLE agreed= mismatches= publishes=`).
-/// @return Why it fails (a snapshot walk changed the lists, no walk took the snapshot, or an instance read from the
-///         snapshot disagreed with the lists), or empty.
+/// @return Why it fails (a walk changed the lists or found no snapshot, the render read an output the table does not
+///         hold, or a table read disagreed with the lists), or empty.
 std::string render_walk_failure(const char* prefix);
 
 /// @brief Prints the arrangement instances the render wrote itself and the take instances that found no room

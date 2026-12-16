@@ -43,6 +43,22 @@ InstanceList records_of(const ::Song& song, const Output& output) {
 	                    song, &clip_named};
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_missing_reads{0};
+} // namespace
+#endif
+
+InstanceList untabled_instances(const ::Song& song, const Output& output) {
+	if (memory::onRenderTier()) {
+#ifdef DELUGE_HOST
+		g_missing_reads.fetch_add(1, std::memory_order_relaxed);
+#endif
+		return InstanceList{std::span<const InstanceView>{}};
+	}
+	return records_of(song, output);
+}
+
 InstanceList instances_of(const ::Song& song, const Output& output) {
 	std::size_t cursor = 0;
 	return instances_in(song, tracks_table_of(song), output, cursor);
@@ -89,7 +105,8 @@ InstanceReadCounts instance_read_counts() noexcept {
 	return {.snapshot = g_snapshot_reads.load(std::memory_order_relaxed),
 	        .render_snapshot = g_render_snapshot_reads.load(std::memory_order_relaxed),
 	        .lists = g_list_reads.load(std::memory_order_relaxed),
-	        .mismatches = g_mismatches.load(std::memory_order_relaxed)};
+	        .mismatches = g_mismatches.load(std::memory_order_relaxed),
+	        .missing = g_missing_reads.load(std::memory_order_relaxed)};
 }
 #endif
 

@@ -254,10 +254,6 @@ uint32_t published_generation() noexcept {
 	return published_gen.load(std::memory_order_acquire);
 }
 
-Output* first_output(const ::Song& song) noexcept {
-	return song.live.media.first_output;
-}
-
 const TopologySnapshot* render_topology(const ::Song& song) noexcept {
 	// Every change to the lists is published before the render runs again: its song's newest snapshot is the lists
 	const TopologySnapshot* snapshot = published_topology();
@@ -406,12 +402,12 @@ extern "C" uint32_t deluge_topology_retired_while_named(void) {
 namespace deluge::model {
 namespace {
 std::atomic<uint32_t> walks_snapshot{0};
-std::atomic<uint32_t> walks_lists{0};
+std::atomic<uint32_t> walks_missing{0};
 std::atomic<uint32_t> walks_changed{0};
 } // namespace
 
 void note_render_walk(bool snapshot, bool changed) noexcept {
-	(snapshot ? walks_snapshot : walks_lists).fetch_add(1, std::memory_order_relaxed);
+	(snapshot ? walks_snapshot : walks_missing).fetch_add(1, std::memory_order_relaxed);
 	if (changed) {
 		walks_changed.fetch_add(1, std::memory_order_relaxed);
 	}
@@ -420,7 +416,7 @@ void note_render_walk(bool snapshot, bool changed) noexcept {
 RenderWalkCounts render_walk_counts() noexcept {
 	return {
 	    .snapshot = walks_snapshot.load(std::memory_order_relaxed),
-	    .lists = walks_lists.load(std::memory_order_relaxed),
+	    .missing = walks_missing.load(std::memory_order_relaxed),
 	    .changed_mid_walk = walks_changed.load(std::memory_order_relaxed),
 	};
 }

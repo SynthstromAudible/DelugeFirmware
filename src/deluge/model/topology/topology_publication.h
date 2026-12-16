@@ -80,11 +80,6 @@ void republish_topology_without(const void* object) noexcept;
 /// @return The generation.
 [[nodiscard]] uint32_t published_generation() noexcept;
 
-/// @brief [audio] [interaction] The head of @p song's output list, for walks that do not see the song's definition.
-/// @param song The song.
-/// @return Its first output, or nullptr.
-[[nodiscard]] Output* first_output(const ::Song& song) noexcept;
-
 /// @brief [audio] [interaction] The published snapshot of @p song: every change to its lists is published before the
 ///        render runs again (at the end of the operation that made it), so it is the render's lists.
 /// @param song The song the caller walks.
