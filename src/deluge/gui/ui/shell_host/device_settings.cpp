@@ -2,7 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/device_settings.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
@@ -29,12 +29,19 @@
 #include "storage/flash_storage.h"
 #include "util/value_scaling.h"
 
+#include "board_config.h"
+#include "serialization/value.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "ui/scenes/bind/ports/device_settings.h"
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {

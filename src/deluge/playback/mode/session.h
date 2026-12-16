@@ -17,9 +17,10 @@
 
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 
 class InstrumentClip;
 class Clip;

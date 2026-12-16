@@ -21,7 +21,6 @@
 #include <utility>
 
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"
@@ -30,6 +29,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
+#include "ui/gfx/grid/rgb.h"
 
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2

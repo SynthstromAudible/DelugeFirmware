@@ -19,7 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/sample/sample_controls.h"
@@ -30,6 +29,7 @@
 #include "project/doc_clip.h"
 #include "project/owner_plugin.h"
 #include "project/topology/topology.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 #include "util/render_model_writes.h"
 

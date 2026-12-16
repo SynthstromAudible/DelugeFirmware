@@ -1,5 +1,6 @@
+#include "gui/ui/shell_host/clip_writes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/ports.h"
 #include "hid/led/indicator_leds.h"
 
 #include "definitions_cxx.hpp"
@@ -21,7 +22,14 @@
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 
+#include "base/error.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace deluge::gui::shell_host {
 namespace {

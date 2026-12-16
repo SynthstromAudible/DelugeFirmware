@@ -1,6 +1,7 @@
 #include "gui/colour/pad_colour.h"
 
-#include "gui/colour/colour.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <utility>
 

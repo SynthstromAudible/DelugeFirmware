@@ -8,7 +8,7 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -31,7 +31,20 @@
 
 #include <vector>
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/launch_style.h"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace ss = deluge::ui::test::session;
 namespace cm = deluge::ui::scenes::context_menu;

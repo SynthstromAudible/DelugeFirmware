@@ -1,5 +1,5 @@
+#include "gui/ui/shell_host/session_macros.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
@@ -8,10 +8,18 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
+#include "definitions_cxx.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {

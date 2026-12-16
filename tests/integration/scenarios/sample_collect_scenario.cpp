@@ -35,8 +35,6 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
@@ -44,6 +42,8 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
+#include "storage/save/document_saver.h"
+#include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"

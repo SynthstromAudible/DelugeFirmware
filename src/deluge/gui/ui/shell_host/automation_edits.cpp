@@ -9,8 +9,9 @@
 /// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
@@ -62,10 +63,19 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "util/notify.h"
 
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "project/param_node.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include <cmath>
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 

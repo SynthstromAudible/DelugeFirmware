@@ -2,7 +2,8 @@
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -55,9 +56,26 @@
 
 #include "support/spec_main.h"
 
+#include "base/error.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/param_node.h"
+#include "project/sequence_direction.h"
+#include "project/topology/ids.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <ostream>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;

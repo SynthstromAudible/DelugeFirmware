@@ -20,7 +20,6 @@
 #include <cstdio>
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/ui.h"
 #include "io/debug/log.h"
@@ -38,6 +37,7 @@
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
 #include "storage/flash_storage.h"
+#include "storage/load/song_loader.h"
 #include "storage/startup_song_policy.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"

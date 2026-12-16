@@ -8,7 +8,9 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -48,7 +50,14 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "music/key.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include <cstdint>
+#include <variant>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

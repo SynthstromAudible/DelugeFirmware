@@ -95,9 +95,10 @@ SECTIONS {
         __placement_ui_text_end = .;
         /* END placement text */
         *(.sdram_text .sdram_text*)
-        /* The GUI's code (build/device.rs archives it apart, built without LTO so its objects
-         * survive to the link). An inline or template function that the GUI shares with other
-         * code comes here too when the link keeps the GUI's copy. */
+        /* The code of the sources src/deluge/sdram_sources.txt lists: the GUI and the
+         * interaction-tier engines (build/device.rs archives them apart, built without LTO so
+         * their objects survive to the link). An inline or template function they share with
+         * other code comes here too when the link keeps their copy. */
         *libdeluge_app_gui.a:*(.text .text.*)
         /* The UI's strings code (gui/l10n), a library of its own, built without LTO for the same reason. */
         *libdeluge_l10n.a:*(.text .text.*)

@@ -6,7 +6,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -25,6 +25,14 @@
 #include "project/owner_plugin.h"
 #include "ui/controls/knob_focus.h"
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "modulation/action/action_type.h"
+#include "project/param_address.h"
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <utility>
 #include <variant>
 

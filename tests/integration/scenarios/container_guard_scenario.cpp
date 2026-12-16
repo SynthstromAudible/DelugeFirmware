@@ -40,14 +40,17 @@
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
+#include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
@@ -70,6 +73,7 @@
 #include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/remove_note.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_inputs.h"
@@ -87,6 +91,7 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/track_table.h"
 #include "model/voice/voice_part.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_manager.h"
@@ -102,25 +107,42 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "storage/load/song_actions.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/polyphony_mode.h"
+#include "synth/types/synth_mode.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <limits>
 #include <new>
+#include <optional>
+#include <span>
+#include <string>
 #include <tuple>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 extern void setUIForLoadedSong(Song* song);

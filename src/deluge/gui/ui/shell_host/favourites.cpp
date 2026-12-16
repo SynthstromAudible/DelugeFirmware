@@ -1,6 +1,7 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/favourites.h"
 #include "model/favourite/favourite_manager.h"
 
+#include "ui/scenes/bind/ports/favourites.h"
 #include <array>
 #include <cstdint>
 #include <optional>

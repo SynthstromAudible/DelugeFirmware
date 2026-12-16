@@ -59,7 +59,6 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/load/instrument_load.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
@@ -75,6 +74,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/slot_coherence.h"
+#include "storage/load/instrument_load.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>

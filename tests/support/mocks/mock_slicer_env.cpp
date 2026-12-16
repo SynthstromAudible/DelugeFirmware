@@ -21,7 +21,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
@@ -29,6 +28,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"

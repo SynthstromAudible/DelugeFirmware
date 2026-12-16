@@ -2,8 +2,10 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -60,11 +62,37 @@
 
 #include "support/spec_main.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/edit_guard.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/interpolation.h"
+#include "project/node_state.h"
+#include "project/note_address.h"
+#include "project/param_layers.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>

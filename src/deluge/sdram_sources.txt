@@ -1,0 +1,16 @@
+# The app's sources whose code runs from SDRAM: interaction-tier code that never runs per sample, kept out of the
+# on-chip SRAM the audio tier needs. One path per line, relative to src/deluge/: a path ending in / names a directory
+# and everything under it, any other path one source file.
+#
+# Read by src/deluge/CMakeLists.txt (these sources build without LTO, for size) and by the device link
+# (src/platform/device/build/device.rs archives their objects into libdeluge_app_gui.a, which
+# linker/sdram_sections.x places in SDRAM).
+gui/
+storage/load/
+storage/save/
+storage/browse/
+model/session/
+model/action/reversion.cpp
+model/instrument/slice_core.cpp
+model/instrument/sound_target.cpp
+model/clip/row_colours.cpp

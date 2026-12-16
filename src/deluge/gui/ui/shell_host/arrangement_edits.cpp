@@ -3,8 +3,9 @@
 ///        id, each through the instance Edits and filed as one undo step as `main` files the arranger's gesture, with
 ///        the arrangement's playback told of every span an edit changes.
 
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
 
@@ -37,7 +38,16 @@
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "memory/heaps.h"
+#include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include <algorithm>
+#include <cstdint>
 #include <expected>
 #include <iterator>
 #include <new>

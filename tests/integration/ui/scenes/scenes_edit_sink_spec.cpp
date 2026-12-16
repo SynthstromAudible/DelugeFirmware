@@ -18,7 +18,7 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include "effects/settings.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/edit_sink.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
@@ -48,7 +48,40 @@
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "instruments/classic/words.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/voicing_state.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

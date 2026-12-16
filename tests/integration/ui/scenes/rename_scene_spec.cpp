@@ -19,7 +19,8 @@
 #include "support/differential/frozen.h"
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
@@ -74,8 +75,21 @@
 #include <string>
 #include <string_view>
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <span>
+#include <utility>
+#include <vector>
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

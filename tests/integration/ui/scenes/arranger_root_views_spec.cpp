@@ -4,7 +4,8 @@
 ///        name, the session holding a clip handed over from the arranger, and the way into a clip from its instance.
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_host/track_audition.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -35,7 +36,18 @@
 #include <format>
 #include <string>
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace ar = deluge::ui::test::arranger;
 namespace diff = deluge::ui::test::differential;
