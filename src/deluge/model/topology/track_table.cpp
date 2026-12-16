@@ -209,7 +209,32 @@ bool published_tracks_name(const Drum* drum) noexcept {
 	       });
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_kit_rows_missing{0};
+} // namespace
+
+uint32_t kit_rows_missing() noexcept {
+	return g_kit_rows_missing.load(std::memory_order_relaxed);
+}
+#endif
+
+std::span<Drum* const> published_rows(const ::Song& song, const ::Kit& kit) noexcept {
+	if (const TrackTable* table = tracks_table_of(song)) {
+		if (const TrackEntry* track = table->find(kit); track != nullptr) {
+			return track->rows;
+		}
+	}
+#ifdef DELUGE_HOST
+	g_kit_rows_missing.fetch_add(1, std::memory_order_relaxed);
+#endif
+	return {};
+}
+
 std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch) {
+	if (memory::onRenderTier()) {
+		return published_rows(song, kit);
+	}
 	// The table's rows, when they are the whole kit: a kit the table does not hold yet, or holds behind its pool, reads
 	// its own rows and pool
 	if (const TrackTable* table = tracks_table_of(song)) {

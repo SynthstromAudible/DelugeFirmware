@@ -600,6 +600,11 @@ std::string render_walk_failure(const char* prefix) {
 	if (reads.missing != 0) {
 		return "the render read the instances of an output the published table does not hold";
 	}
+	const uint32_t rows_missing = model::kit_rows_missing();
+	std::printf("%s-KIT-ROWS missing=%u\n", prefix, static_cast<unsigned>(rows_missing));
+	if (rows_missing != 0) {
+		return "the render read the rows of a kit the published table does not hold";
+	}
 	return {};
 }
 

@@ -51,9 +51,17 @@ private:
 	std::vector<Drum*> drums_; ///< Sorted by id: a kit holds at most a few hundred drums.
 };
 
-/// @brief A kit's drums in its rows' order: each row's drum from the pool, a row whose drum is not built skipped. It
-///        reads the kit's rows afresh at every step, so a walk whose steps write the records (a refresh replaces them)
-///        goes on by place, as an index walk would; and it allocates nothing, so a hot path or the render can use it.
+#ifdef DELUGE_HOST
+/// @brief [audio] [interaction] Reads of a kit's rows record (Kit::rows_view()) the render tier made: none, since the
+///        render's rows are the published table's.
+[[nodiscard]] uint32_t render_rows_view_reads() noexcept;
+#endif
+
+/// @brief A kit's drums in its rows' order: each row's drum from the pool, a row whose drum is not built skipped. On
+/// the
+///        interaction tier it reads the kit's rows afresh at every step, so a walk whose steps write the records (a
+///        refresh replaces them) goes on by place, as an index walk would. On the render tier it walks the published
+///        table's rows, which the render reads instead of the records. It allocates nothing.
 class RowDrums {
 public:
 	/// @brief Forward iterator over the rows' drums.
@@ -65,9 +73,14 @@ public:
 		using pointer = Drum**;
 		using reference = Drum*;
 		iterator() = default;
-		/// @param kit The kit.
-		/// @param at  The first row to look at, or -1 for the end.
-		iterator(const ::Kit* kit, int32_t at) : kit_(kit), at_(at) { skip(); }
+		/// @param kit   The kit.
+		/// @param at    The first row to look at, or -1 for the end.
+		/// @param table The published table's rows of the kit, which the iterator walks instead of the kit's rows; or
+		///              nullptr.
+		iterator(const ::Kit* kit, int32_t at, const std::span<Drum* const>* table)
+		    : kit_(kit), table_(table), at_(at) {
+			skip();
+		}
 		/// @return The drum of the row it is at.
 		[[nodiscard]] Drum* operator*() const;
 		iterator& operator++() {
@@ -90,18 +103,23 @@ public:
 		/// @brief Move on past rows whose drum is not built, reading the rows once.
 		void skip();
 		const ::Kit* kit_{nullptr};
+		const std::span<Drum* const>* table_{nullptr};
 		int32_t at_{-1};
 	};
 
+	/// @brief [audio] [interaction] On the render tier, the published table's rows of @p kit (published_rows()); on
+	///        the interaction tier, the kit's rows as they stand.
 	/// @param kit The kit whose drums to walk.
-	explicit RowDrums(const ::Kit& kit) : kit_(&kit) {}
-	[[nodiscard]] iterator begin() const { return {kit_, 0}; }
-	[[nodiscard]] iterator end() const { return {kit_, -1}; }
+	explicit RowDrums(const ::Kit& kit);
+	[[nodiscard]] iterator begin() const { return {kit_, 0, table_ ? &rows_ : nullptr}; }
+	[[nodiscard]] iterator end() const { return {kit_, -1, table_ ? &rows_ : nullptr}; }
 	/// @brief Whether no row has a drum.
 	[[nodiscard]] bool empty() const { return begin() == end(); }
 
 private:
 	const ::Kit* kit_;
+	std::span<Drum* const> rows_;
+	bool table_{false};
 };
 
 } // namespace deluge::model

@@ -85,8 +85,21 @@ void clear_published_tracks() noexcept;
 /// @brief [interaction] Whether the published table names @p drum among a kit's rows.
 [[nodiscard]] bool published_tracks_name(const Drum* drum) noexcept;
 
-/// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: the published table's when it is
-///        @p song's and its rows are the whole kit, else the kit's own rows and pool (Kit::drums()).
+/// @brief [audio] The drums @p kit's rows play, in the records' order, a row whose drum is not built skipped: the
+///        published table's when it is @p song's. With none for the kit the render plays no rows, counted on host.
+/// @param song The song @p kit is in.
+/// @param kit  The kit.
+/// @return The rows' drums; empty when the table does not hold the kit.
+[[nodiscard]] std::span<Drum* const> published_rows(const ::Song& song, const ::Kit& kit) noexcept;
+
+#ifdef DELUGE_HOST
+/// @brief Render reads of a kit the published table did not hold.
+[[nodiscard]] uint32_t kit_rows_missing() noexcept;
+#endif
+
+/// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier
+///        published_rows(); on the interaction tier the published table's when it is @p song's and its rows are the
+///        whole kit, else the kit's own rows and pool (Kit::drums()).
 /// @param scratch Where the kit's drums are gathered when the table does not hold the kit.
 [[nodiscard]] std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch);
 

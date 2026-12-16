@@ -321,6 +321,7 @@ private:
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
+	friend class deluge::model::RowDrums; // the render tier reads the published rows of the kit's song
 	mutable Song* rows_song_{nullptr};
 	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 
