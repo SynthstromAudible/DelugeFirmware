@@ -14,6 +14,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
@@ -22,7 +23,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -5966,7 +5966,7 @@ void audioOutputNavTarget(Song* song) {
 		Clip* const current = getCurrentClip();
 		song->setCurrentClip(clip);
 		setRootUILowLevel(&audioClipView);
-		view.navigateThroughAudioOutputsForAudioClip(1, static_cast<AudioClip*>(clip));
+		deluge::gui::shell_host::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip));
 		setRootUILowLevel(root); // the driver always has a root to put back
 		song->setCurrentClip(current);
 		Output* to = clip->output;

@@ -3442,7 +3442,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	}
 }
 
-int32_t Song::getMaxMIDIChannelSuffix(int32_t channel) {
+int32_t Song::getMaxMIDIChannelSuffix(int32_t channel, const Output* ignoring) {
 	if (channel >= 16) {
 		return -1; // MPE zones - just don't do freakin suffixes?
 	}
@@ -3453,7 +3453,7 @@ int32_t Song::getMaxMIDIChannelSuffix(int32_t channel) {
 	int32_t maxSuffix = -2;
 
 	for (Output* output = live.media.first_output; output; output = output->next) {
-		if (output->type == OutputType::MIDI_OUT) {
+		if (output->type == OutputType::MIDI_OUT && output != ignoring) {
 			MIDIInstrument* instrument = (MIDIInstrument*)output;
 			if (instrument->getChannel() == channel) {
 				int32_t suffix = instrument->channelSuffix;
@@ -4292,12 +4292,13 @@ bool Song::doesNonAudioSlotHaveActiveClipInSession(OutputType outputType, int32_
 }
 
 // This is for non-audio Instruments only, so no name is relevant
-bool Song::doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot) {
+bool Song::doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot,
+                                             const Output* ignoring) {
 
 	// For each Clip in session
 	for (Clip* clip : AllClips::inSession(this)) {
 
-		if (clip->type == ClipType::INSTRUMENT) {
+		if (clip->type == ClipType::INSTRUMENT && clip->output != ignoring) {
 
 			Instrument* instrument = (Instrument*)clip->output;
 

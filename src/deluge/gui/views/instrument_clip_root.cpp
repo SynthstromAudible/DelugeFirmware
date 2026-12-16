@@ -29,6 +29,7 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
@@ -272,7 +273,7 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
                                             const deluge::storage::AcquireResult* acquired) {
-	const bool success = view.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
+	const bool success = deluge::gui::shell_host::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
 	if (success) {
 		g_minder.InstrumentClipMinder::setLedStates();
 		redraw_scene();

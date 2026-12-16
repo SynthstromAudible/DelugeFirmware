@@ -15,6 +15,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -143,12 +144,17 @@ public:
 			return std::unexpected{EditRefusal::NotEmpty};
 		}
 		if (!grid_layout()) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* stack =
-			    setupModelStackWithTimelineCounter(memory, currentSong, instrument_clip);
-			// For a synth or kit the swap waits on the preset's acquisition; its completion redraws the row.
-			view.changeOutputType(type, stack, true, storage::PresetConsumer::SessionRowsChangeType);
-			return {};
+			if (instrument->type == type) {
+				return {};
+			}
+			const bool taken =
+			    change_output_type(type, *instrument_clip, true, storage::PresetConsumer::SessionRowsChangeType);
+			// MIDI and CV change at once, and fail only when no channel is free; a synth or kit waits on the
+			// preset's acquisition, whose completion redraws the row.
+			if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
+				return taken ? std::expected<void, EditRefusal>{} : std::unexpected{EditRefusal::NoUnusedChannels};
+			}
+			return std::unexpected{EditRefusal::Pending};
 		}
 		if (instrument->type == type) {
 			return {};
@@ -191,10 +197,8 @@ public:
 			edits::scrollAudioModeFor(*static_cast<AudioOutput*>(clip->output), offset);
 			return;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
 		if (!grid_layout()) {
-			view.navigateThroughPresetsForInstrumentClip(offset, stack, true);
+			navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip), true);
 			return;
 		}
 		Output* old = clip->output;

@@ -3,9 +3,9 @@
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -405,7 +405,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 
 	if (clip_ != nullptr) {
 		// The model stack's timeline counter is the clip.
-		view.instrumentChanged(modelStack, newInstrument);
+		deluge::gui::shell_host::instrument_changed(modelStack, newInstrument);
 		if (rootShowsAuditionPads()) {
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}

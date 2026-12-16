@@ -214,7 +214,10 @@ public:
 	void
 	deleteClipObject(Clip* clip, bool songBeingDestroyedToo = false,
 	                 InstrumentRemoval instrumentRemovalInstruction = InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
-	int32_t getMaxMIDIChannelSuffix(int32_t channel);
+	/// @brief The highest suffix a preset navigation visits on MIDI channel @p channel: the highest in use, or the
+	///        first free one above all those in use; -1 for none in use and for the MPE zones and the transpose.
+	/// @param ignoring A MIDI output left out, as if it were on no channel.
+	int32_t getMaxMIDIChannelSuffix(int32_t channel, const Output* ignoring = nullptr);
 	void addOutput(Output* output, bool atStart = true);
 	void deleteOutputThatIsInMainList(Output* output, bool stopAnyAuditioningFirst = true);
 	void markAllInstrumentsAsEdited();
@@ -401,7 +404,9 @@ public:
 	void removeInstrumentFromHibernationList(Instrument* instrument);
 	bool doesOutputHaveActiveClipInSession(Output* output);
 	bool doesNonAudioSlotHaveActiveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot = -1);
-	bool doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot);
+	/// @param ignoring An output whose clips are left out.
+	bool doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot,
+	                                       const Output* ignoring = nullptr);
 	bool doesOutputHaveAnyClips(Output* output);
 	void deleteBackedUpParamManagersForClip(Clip* clip);
 	void deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name);

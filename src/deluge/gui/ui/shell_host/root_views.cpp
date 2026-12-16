@@ -3,6 +3,7 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
@@ -16,7 +17,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -66,7 +66,7 @@ public:
 	void next_audio_output(int8_t direction) override {
 		::Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::AUDIO) {
-			view.navigateThroughAudioOutputsForAudioClip(direction, static_cast<AudioClip*>(clip));
+			navigate_audio_outputs(direction, *static_cast<AudioClip*>(clip));
 		}
 	}
 

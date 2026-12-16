@@ -12,10 +12,10 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -161,10 +161,7 @@ public:
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
-	void navigate_presets(int8_t offset) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		view.navigateThroughPresetsForInstrumentClip(offset, currentSong->setupModelStackWithCurrentClip(memory));
-	}
+	void navigate_presets(int8_t offset) override { navigate_presets_for_clip(offset, *getCurrentInstrumentClip()); }
 
 	[[nodiscard]] bool selecting_midi_cc() const override { return currentUIMode == UI_MODE_SELECTING_MIDI_CC; }
 
