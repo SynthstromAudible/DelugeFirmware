@@ -2,13 +2,23 @@
 
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <bit>
 #include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
 #include <tuple>
+#include <utility>
 
 namespace deluge::project {
 namespace {

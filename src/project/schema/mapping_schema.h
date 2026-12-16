@@ -5,10 +5,20 @@
 /// and whether it moves its target relatively.
 
 #include "project/arrangement.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "project/schema/param_target_schema.h"
 #include "project/schema/row_fields.h"
+#include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/function_ref.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
 #include <array>
 #include <charconv>
@@ -20,6 +30,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <variant>
 
 namespace deluge::project::schema {
 

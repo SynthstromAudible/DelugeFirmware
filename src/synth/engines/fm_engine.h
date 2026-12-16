@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
+#include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/engines/source_levels.h"
 #include "synth/types/limits.h"

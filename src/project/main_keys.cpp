@@ -17,10 +17,14 @@
 
 #include "project/main_keys.h"
 
+#include "serialization/schema/extras.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace deluge::project {

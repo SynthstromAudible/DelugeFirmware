@@ -16,6 +16,10 @@
  */
 
 #include "effects/saturation.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include <cstdint>
+#include <span>
 
 namespace deluge::effects {
 

@@ -18,9 +18,15 @@
 #include "instruments/classic/cable_acceptance.h"
 
 #include "effects/words.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
+#include <optional>
 
 namespace deluge::instruments::classic {
 

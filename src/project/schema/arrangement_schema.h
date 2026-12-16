@@ -5,8 +5,11 @@
 
 #include "project/arrangement.h"
 #include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 

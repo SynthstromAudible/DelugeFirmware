@@ -15,10 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/fft/magnitude.h"
+#include "dsp/fixed/fft/complex.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <limits>
 #include <utility>
 

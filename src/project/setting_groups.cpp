@@ -1,3 +1,19 @@
+#include "music/scales.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
+#include "project/clip_address.h"
+#include "project/clip_values.h"
+#include "project/cv_mode.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/reverb_settings.h"
 #include "project/setting_group.h"
 
 #include "project/arp_record.h"
@@ -15,16 +31,23 @@
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
 #include "project/song.h"
+#include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::project {

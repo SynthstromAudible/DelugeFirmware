@@ -17,12 +17,20 @@
 
 #include "instruments/classic/cable_codec.h"
 
+#include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::instruments::classic {
 

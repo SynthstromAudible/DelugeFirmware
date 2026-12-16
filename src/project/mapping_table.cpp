@@ -16,8 +16,15 @@
  */
 
 #include "project/mapping_table.h"
+#include "project/shared.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::project {
 

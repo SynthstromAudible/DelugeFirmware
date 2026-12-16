@@ -17,9 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_source.h"
+#include "synth/sources/source.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/virtual_analog_source.h"
@@ -27,6 +29,9 @@
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
+#include <cstdint>
+#include <tuple>
+#include <type_traits>
 #include <variant>
 
 namespace deluge::synth {

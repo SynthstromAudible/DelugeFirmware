@@ -32,10 +32,15 @@
  */
 
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/sample.h"
+#include "dsp/fixed/envelope/strike.h"
+#include "dsp/fixed/filter/chamberlin_svf.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 

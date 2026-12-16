@@ -1,8 +1,13 @@
 #include "project/track_link.h"
 
+#include "project/doc_output.h"
+#include "project/param_address.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 
 namespace deluge::project {

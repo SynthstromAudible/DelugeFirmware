@@ -17,6 +17,7 @@
 #pragma once
 
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "synth/pool/tone.h"
 
 /// @file

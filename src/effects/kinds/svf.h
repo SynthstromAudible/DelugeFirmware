@@ -19,14 +19,23 @@
 
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/math/param_ramp.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <expected>
 #include <span>
 
 /// @file

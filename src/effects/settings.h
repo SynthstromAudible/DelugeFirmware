@@ -18,8 +18,10 @@
 #pragma once
 
 #include "effects/state.h"
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/rate_tables.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 #include "serialization/value.h"
 
@@ -27,6 +29,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace deluge::effects {

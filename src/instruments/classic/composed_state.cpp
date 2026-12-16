@@ -16,10 +16,26 @@
  */
 
 #include "instruments/classic/composed_state.h"
+#include "dsp/core/fixed_point.h"
 #include "instruments/classic/flat_layout.h"
+#include "instruments/classic/flat_sound_state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "synth/engines/engine_state.h"
+#include "synth/engines/engine_table.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/sources/input/input_channel.h"
+#include "synth/sources/source_state.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace deluge::instruments::classic {
 

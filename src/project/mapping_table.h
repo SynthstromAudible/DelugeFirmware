@@ -23,6 +23,7 @@
 #include "project/model_memory.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
+#include "project/shared.h"
 #include "serialization/schema/extras.h"
 
 #include <algorithm>

@@ -16,11 +16,26 @@
  */
 
 #include "project/document.h"
+#include "music/scales.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
+#include "project/arrangement.h"
+#include "project/arrangement_codec.h"
+#include "project/codec.h"
+#include "project/controller_mapping.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/main_keys.h"
 
 #include "project/preset_document.h"
 
 #include "project/audio_input.h"
+#include "project/sequence_direction.h"
 #include "project/sound_routing_codec.h"
 
 #include "base/panic.h"
@@ -29,14 +44,20 @@
 #include "project/mapping_codec.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <initializer_list>
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace deluge::project {
 

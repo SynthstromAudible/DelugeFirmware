@@ -16,13 +16,17 @@
  */
 
 #include "dsp/float/wavetable/frame_map.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/vectorize.h"
 
 #include <algorithm>
 #include <argon.hpp>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <numbers>
+#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

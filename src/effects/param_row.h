@@ -23,6 +23,7 @@
 
 #include "effects/param_fragment.h"
 #include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <cstddef>
 #include <cstdint>

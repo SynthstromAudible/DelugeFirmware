@@ -23,6 +23,7 @@
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/fdn.h"
 #include "dsp/float/physical/fir_string.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/modal_voice.h"
 #include "dsp/float/physical/mode_tables.h"
 #include "synth/pool/stage.h"

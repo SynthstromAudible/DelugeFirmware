@@ -7,6 +7,9 @@
 #include "serialization/value.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace deluge::serialization::schema {

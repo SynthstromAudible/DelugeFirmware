@@ -16,8 +16,19 @@
  */
 
 #include "project/structure_codec.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
+#include "project/codec.h"
+#include "project/cv_mode.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
 #include "project/main_keys.h"
 
+#include "project/midi_channels.h"
 #include "project/note_codec.h"
 
 #include "plugin/types/setting.h"
@@ -28,14 +39,22 @@
 #include "project/arrangement.h"
 #include "project/launch_style.h"
 #include "project/midi_command.h"
+#include "project/parts.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
+#include <expected>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::project {
 

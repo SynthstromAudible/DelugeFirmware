@@ -16,8 +16,13 @@
  */
 
 #include "control/midi_dispatch.h"
+#include "midi/message.h"
+#include "project/device_settings.h"
+#include "project/midi_settings.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <variant>
 
 namespace deluge::control {
 namespace {

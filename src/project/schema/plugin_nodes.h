@@ -7,6 +7,9 @@
 #include "project/controller_mapping.h"
 #include "serialization/firmware_version.h"
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 

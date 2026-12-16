@@ -17,10 +17,13 @@
 
 #include "project/midi_command_codec.h"
 
+#include "project/midi_device_ref.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>

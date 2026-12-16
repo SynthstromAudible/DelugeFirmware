@@ -25,7 +25,9 @@
 /// gate, rhythm, …) are params on a sound and on the whole-kit arp; they are settings only on a MIDI or CV clip and
 /// on a MIDI or gate kit row, where nothing automates them. A file writes them as signed 32-bit numbers.
 
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 
 #include <algorithm>

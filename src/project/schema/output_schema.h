@@ -5,7 +5,13 @@
 /// drums inside it, each a record of its kind; instrument slots, controls and chains as their records and nodes.
 
 #include "project/audio_input.h"
+#include "project/controller_mapping.h"
+#include "project/cv_mode.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
 #include "project/document.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
 #include "project/midi_command.h"
 #include "project/parts.h"
 #include "project/schema/arp_schema.h"
@@ -14,7 +20,11 @@
 #include "project/schema/values_schema.h"
 #include "project/structure_codec.h"
 #include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/function_ref.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +33,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace deluge::serialization::schema::detail {
 

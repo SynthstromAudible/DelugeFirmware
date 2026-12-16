@@ -1,6 +1,11 @@
 #include "project/lane_records.h"
+#include "project/edit_guard.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::project {
 

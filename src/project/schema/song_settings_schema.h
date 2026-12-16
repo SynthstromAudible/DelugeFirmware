@@ -4,6 +4,7 @@
 /// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a key, a note set and a
 ///        set of scales.
 
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "plugin/types/sync.h"
@@ -13,6 +14,13 @@
 #include "project/schema/row_fields.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <array>
 #include <charconv>

@@ -3,9 +3,13 @@
 /// @file
 /// @brief The typed entry points: a record written to and read from a Value tree through its schema.
 
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/traversal.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/value.h"
 
 #include <expected>
 #include <utility>

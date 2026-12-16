@@ -18,6 +18,7 @@
 #pragma once
 
 #include "synth/engines/engine_state.h"
+#include "synth/sources/source_state.h"
 #include "synth/table_rows.h"
 #include "synth/types/synth_mode.h"
 #include <optional>

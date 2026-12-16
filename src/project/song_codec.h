@@ -17,6 +17,9 @@
 
 #pragma once
 
+#include "music/key.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
 #include "project/codec.h"
 #include "project/groove.h"
 #include "project/reverb_settings.h"

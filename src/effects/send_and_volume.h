@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/send_and_volume.h"

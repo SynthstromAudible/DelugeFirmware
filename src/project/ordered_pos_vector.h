@@ -21,6 +21,7 @@
 #include "project/containers.h"
 #include "project/edit_guard.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <expected>
 #include <functional>

@@ -5,6 +5,7 @@
 /// clip's `midiParams`, `expressionData`) read into a store, with the names its owner's plugin publishes.
 
 #include "arp/params.h"
+#include "plugin/types/param_naming.h"
 #include "project/automation_codec.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <vector>
 
 namespace deluge::project {
 

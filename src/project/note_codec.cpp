@@ -1,16 +1,21 @@
 #include "project/note_codec.h"
 
+#include "project/doc_note.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/timeline_limits.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace deluge::project {
 namespace {

@@ -28,6 +28,8 @@
 #include "dsp/float/wavetable/table.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 #include "synth/pool/wfm_kernels.h"
@@ -35,6 +37,7 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <new>

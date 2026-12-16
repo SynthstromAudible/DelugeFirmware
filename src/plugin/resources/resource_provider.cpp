@@ -16,15 +16,27 @@
  */
 #include "plugin/resources/resource_provider.h"
 
+#include "dsp/core/sample.h"
 #include "dsp/float/fft/complex.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/build_transforms.h"
 #include "dsp/float/wavetable/builtin/builtin.h"
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
+#include "plugin/instrument.h"
+#include "plugin/resources/seams.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::plugin::resources {
 

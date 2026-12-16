@@ -1,4 +1,5 @@
 #include "serialization/schema/walk_context.h"
+#include <string>
 
 namespace deluge::serialization::schema {
 

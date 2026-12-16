@@ -5,6 +5,8 @@
 
 #include "project/param_address.h"
 #include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 
 #include <array>
 #include <string_view>

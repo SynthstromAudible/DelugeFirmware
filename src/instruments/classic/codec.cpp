@@ -16,22 +16,46 @@
  */
 
 #include "instruments/classic/codec.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/flat_layout.h"
+#include "instruments/classic/flat_sound_state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 
 #include "effects/codec.h"
 #include "instruments/classic/dx7_init_voice.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/sync.h"
+#include "plugin/types/voice_priority.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
+#include "synth/engines/engine_state.h"
+#include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/sources/source_state.h"
+#include "synth/voice/voicing_state.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::instruments::classic {
 

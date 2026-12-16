@@ -3,6 +3,7 @@
 /// @file
 /// @brief The song's and the preset's schemas: the top-level records of the clean format.
 
+#include "project/document.h"
 #include "project/preset_document.h"
 #include "project/schema/arrangement_schema.h"
 #include "project/schema/clip_schema.h"
@@ -10,6 +11,8 @@
 #include "project/schema/output_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_settings_schema.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 
 #include <array>
 

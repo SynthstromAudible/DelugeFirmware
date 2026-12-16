@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 
 /// @file
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its

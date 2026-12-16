@@ -24,8 +24,10 @@
 #include "project/containers.h"
 #include "project/doc_output.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/shared.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include <cstdint>

@@ -17,10 +17,15 @@
 
 #include "project/lane_play.h"
 #include "project/edit_guard.h"
+#include "project/lane_view.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <iterator>
 #include <limits>
 
 namespace deluge::project::lane_play {

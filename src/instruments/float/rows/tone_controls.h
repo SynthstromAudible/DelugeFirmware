@@ -19,6 +19,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "instruments/float/engine_row.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
 #include <cmath>

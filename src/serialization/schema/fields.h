@@ -9,6 +9,7 @@
 
 #include "serialization/schema/containers.h"
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/extras.h"
 #include "serialization/schema/scalars.h"
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace deluge::serialization::schema {
 namespace detail {

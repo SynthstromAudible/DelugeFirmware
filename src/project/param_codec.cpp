@@ -2,20 +2,33 @@
 
 #include "arp/element_names.h"
 #include "arp/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/param_naming.h"
 #include "plugin/types/plugin_id.h"
 #include "project/automation_codec.h"
 #include "project/expression_names.h"
 #include "project/midi_command.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::project {
 namespace {

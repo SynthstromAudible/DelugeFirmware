@@ -17,11 +17,21 @@
 
 #include "project/song_codec.h"
 
+#include "music/scales.h"
+#include "plugin/types/sync.h"
+#include "project/codec.h"
 #include "project/fraction.h"
 
+#include "project/groove.h"
+#include "project/reverb_settings.h"
+#include "project/scale_settings.h"
+#include "project/transport.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <utility>

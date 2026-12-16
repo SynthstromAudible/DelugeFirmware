@@ -25,6 +25,7 @@
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/fx_chain.h"
 #include "project/groove.h"
 #include "project/mapping_table.h"
 #include "project/reverb_settings.h"

@@ -16,11 +16,19 @@
  */
 #include "plugin/resources/host_seams.h"
 
+#include "plugin/resources/seams.h"
 #include "plugin/resources/wav_reader.h"
 
+#include <cstddef>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <functional>
+#include <ios>
+#include <mutex>
 #include <new>
+#include <optional>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>

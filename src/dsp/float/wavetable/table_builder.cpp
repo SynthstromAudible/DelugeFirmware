@@ -17,14 +17,23 @@
 
 #include "dsp/float/wavetable/table_builder.h"
 
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_dft.h"
+#include "dsp/float/fft/real_fft.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/frame_map.h"
 #include "dsp/float/wavetable/quantise.h"
+#include "dsp/float/wavetable/table.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::dsp::fp::wavetable {
 

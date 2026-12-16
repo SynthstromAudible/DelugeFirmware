@@ -22,16 +22,25 @@
 #include "plugin/clap/ext/budget.h"
 #include "plugin/clap/ext/state_tree.h"
 #include "plugin/effect.h"
+#include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
+#include <array>
+#include <clap/events.h>
 #include <clap/ext/audio-ports.h>
 #include <clap/ext/note-ports.h>
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
+#include <clap/host.h>
+#include <clap/id.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
 
@@ -40,6 +49,7 @@
 #include <bit>
 #include <cctype>
 #include <charconv>
+#include <clap/stream.h>
 #include <climits>
 #include <cmath>
 #include <cstddef>
@@ -48,8 +58,12 @@
 #include <cstring>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 /// @file

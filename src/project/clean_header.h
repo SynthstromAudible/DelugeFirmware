@@ -21,7 +21,10 @@
 ///        presets and the MIDI settings.
 
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/traversal.h"
+#include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/value.h"
 

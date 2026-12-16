@@ -17,11 +17,24 @@
 
 #include "synth/engines/dx7_engine.h"
 #include "dsp/core/divide.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/source_levels.h"
+#include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
+#include "synth/types/osc_type.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/unison_part.h"
+#include "synth/voice/voice_inputs.h"
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <span>
 
 namespace deluge::synth {
 

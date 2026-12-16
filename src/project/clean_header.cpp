@@ -17,10 +17,17 @@
 
 #include "project/clean_header.h"
 
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::project {
 

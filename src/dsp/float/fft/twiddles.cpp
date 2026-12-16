@@ -70,11 +70,15 @@
  */
 
 #include "dsp/float/fft/twiddles.h"
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <span>
 
 namespace deluge::dsp::fp::fft {
 

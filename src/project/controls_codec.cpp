@@ -18,14 +18,23 @@
 #include "project/controls_codec.h"
 
 #include "arp/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/remote_controls.h"
+#include "project/controller_mapping.h"
 #include "project/knob_ref.h"
+#include "project/param_address.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 

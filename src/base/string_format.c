@@ -17,6 +17,7 @@
 
 #include "base/string_format.h"
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 
 int32_t getNumDecimalDigits(uint32_t number) {

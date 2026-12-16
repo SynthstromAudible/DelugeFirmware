@@ -19,28 +19,55 @@
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
+#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_format.h"
 #include "dsp/fixed/shaping/wavefolder.h"
 #include "dsp/fixed/vca/pan.h"
+#include "effects/saturation.h"
+#include "modulation/params/param.h"
+#include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
+#include "synth/engines/engine_table.h"
 #include "synth/engines/pitch.h"
 #include "synth/matrix/evaluator.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/envelope.h"
+#include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
+#include "synth/sources/dx7/dx_voice_port.h"
+#include "synth/sources/sample/sample_playback_port.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/types/midi_characteristic.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/sample_repeat_mode.h"
 #include "synth/types/synth_mode.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/voice_clock.h"
+#include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <optional>
+#include <span>
 #include <utility>
 
 using namespace deluge;

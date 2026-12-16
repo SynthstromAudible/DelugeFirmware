@@ -18,9 +18,11 @@
 #pragma once
 
 #include "plugin/events.h"
+#include "plugin/types/param.h"
 
 #include <clap/events.h>
 
+#include <clap/fixedpoint.h>
 #include <concepts>
 #include <cstdint>
 #include <optional>

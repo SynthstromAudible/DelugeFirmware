@@ -4,8 +4,13 @@
 /// @brief A preset: one output as a song holds it, its drums, and the mappings that belong to it.
 
 #include "project/codec.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
 #include "project/document.h"
+#include "project/mapping_table.h"
 #include "serialization/schema/extras.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 #include <expected>

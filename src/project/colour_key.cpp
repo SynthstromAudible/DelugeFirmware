@@ -1,6 +1,8 @@
 #include "project/colour_key.h"
 
+#include <cstdint>
 #include <utility>
+#include <variant>
 
 namespace deluge::project {
 namespace {

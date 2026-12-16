@@ -16,10 +16,13 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"       // std::span<dsp::Q<31>>
 #include "synth/sources/source.h" // Source, SourceBlock, BlockControls
 #include <algorithm>              // std::ranges::fill
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace deluge::synth {
 

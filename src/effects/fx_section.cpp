@@ -16,8 +16,19 @@
  */
 
 #include "effects/fx_section.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "effects/chain_core.h"
+#include "effects/compressor.h"
+#include "effects/delay_arena.h"
+#include "effects/granular.h"
+#include "effects/mod_fx.h"
+#include "effects/state.h"
 
 #include <array>
+#include <optional>
+#include <span>
+#include <string_view>
 
 namespace deluge::effects {
 

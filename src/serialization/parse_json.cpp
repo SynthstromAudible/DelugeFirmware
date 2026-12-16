@@ -1,8 +1,14 @@
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 
 #include <cctype>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace deluge::serialization {
 

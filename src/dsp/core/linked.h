@@ -17,16 +17,19 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/frame.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 
 /// @file

@@ -1,5 +1,8 @@
 #include "base/notify/notice_queue.h"
+#include <atomic>
+#include <cstdint>
 #include <cstring>
+#include <string_view>
 
 namespace deluge::base::notify {
 

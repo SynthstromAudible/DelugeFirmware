@@ -18,8 +18,15 @@
 #include "synth/modulation/patch_routing.h"
 
 #include "modulation/params/param.h" // params::FIRST_GLOBAL
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 
 #include <algorithm>
+#include <array>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <utility>
 
 namespace deluge::synth {

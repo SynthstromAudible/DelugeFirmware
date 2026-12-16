@@ -17,11 +17,29 @@
 
 #include "synth/sources/sample/sample_stretcher.h"
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/cache_tail.h"
+#include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/waveform_aligner.h"
+#include "dsp/fixed/timestretch/waveform_search.h"
+#include "synth/sources/sample/hop_clock.h"
+#include "synth/sources/sample/perc_fill.h"
+#include "synth/sources/sample/sample_stretch_port.h"
+#include "synth/sources/sample/stretch_context.h"
+#include "synth/sources/sample/stretch_leases.h"
+#include "synth/sources/sample/stretch_mix.h"
+#include "synth/sources/sample/stretch_position.h"
+#include "synth/types/loop_type.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <utility>
+#include <variant>
 
 namespace deluge::synth {
 

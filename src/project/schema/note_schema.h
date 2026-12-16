@@ -10,6 +10,12 @@
 #include "project/note_probability.h"
 #include "project/schema/row_fields.h"
 #include "project/timeline_limits.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
 #include <algorithm>
 #include <array>

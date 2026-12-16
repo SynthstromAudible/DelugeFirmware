@@ -15,9 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/matrix_float/evaluator.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/math.h"
+#include "synth/matrix_float/program.h"
 
 #include <algorithm>
 #include <cassert>
+#include <span>
 #include <utility>
 
 namespace deluge::synth::matrix_float {

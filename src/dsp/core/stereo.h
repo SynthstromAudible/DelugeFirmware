@@ -18,6 +18,7 @@
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 #include <concepts>

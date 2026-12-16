@@ -26,10 +26,13 @@
 #include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
 #include "plugin/types/remote_controls.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::instruments::classic {

@@ -17,7 +17,10 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 

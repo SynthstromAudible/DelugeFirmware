@@ -1,7 +1,11 @@
 #include "serialization/display_version.h"
+#include "serialization/semver.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cstddef>
+#include <system_error>
 
 namespace deluge::serialization {
 

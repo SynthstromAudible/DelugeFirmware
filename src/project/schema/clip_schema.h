@@ -4,11 +4,22 @@
 /// @brief The clips' schema: one list of clips in the song's order, each a record of its kind (`instrument` or
 /// `audio`) holding its entry's fields, its record's, and an audio clip's own.
 
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
+#include "project/clip_values.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_note_row.h"
 #include "project/document.h"
 #include "project/launch_style.h"
 #include "project/schema/note_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
+#include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/function_ref.h"
 
 #include <array>
 #include <cstddef>

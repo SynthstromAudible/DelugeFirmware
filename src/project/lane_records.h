@@ -7,6 +7,7 @@
 
 #include "project/node_state.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 
 #include <cstddef>
 #include <cstdint>

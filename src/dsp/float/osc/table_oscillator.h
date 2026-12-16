@@ -24,6 +24,7 @@
 #include "dsp/float/osc/saw_bands.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <tuple>
 
 /// @file

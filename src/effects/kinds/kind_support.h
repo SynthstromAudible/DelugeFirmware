@@ -21,6 +21,8 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
 #include "serialization/value.h"
 
 #include <algorithm>

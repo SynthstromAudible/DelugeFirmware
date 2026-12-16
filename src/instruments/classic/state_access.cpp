@@ -17,10 +17,25 @@
 
 #include "instruments/classic/state_access.h"
 
+#include "effects/state.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/record_edit.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "synth/engines/engine_state.h"
+#include "synth/engines/engine_table.h"
+#include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/sources/source_state.h"
+#include "synth/voice/voicing_state.h"
 
+#include <array>
+#include <cstddef>
+#include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::instruments::classic {
 namespace {

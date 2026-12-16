@@ -1,6 +1,8 @@
 #include "serialization/write_json.h"
+#include "serialization/value.h"
 
 #include <cstdio>
+#include <string>
 
 namespace deluge::serialization {
 namespace {

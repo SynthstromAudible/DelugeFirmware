@@ -5,9 +5,17 @@
 /// none.
 
 #include "plugin/types/arp.h"
+#include "plugin/types/setting.h"
 #include "project/arp_record.h"
+#include "project/boxed.h"
 #include "project/hex_bytes.h"
 #include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
 #include <algorithm>
 #include <array>

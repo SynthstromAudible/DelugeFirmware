@@ -22,6 +22,8 @@
 ///        slots (the flash cache and the engine's copy), MIDI follow's CC tables; and the one-time import of the old
 ///        flash settings into the store.
 
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_resolver.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"

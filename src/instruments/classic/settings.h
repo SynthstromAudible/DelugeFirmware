@@ -21,6 +21,7 @@
 #include "plugin/types/setting.h"
 #include "serialization/value.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>

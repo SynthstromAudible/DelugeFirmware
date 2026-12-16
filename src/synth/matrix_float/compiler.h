@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/program.h"
 
 #include <array>
