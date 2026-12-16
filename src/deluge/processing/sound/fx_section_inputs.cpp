@@ -40,12 +40,15 @@ deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, const deluge::pla
 	        {
 	            .settings = &sound.renderEffects(),
 	            .mod_fx_type = sound.renderEffects().mod_fx.type,
-	            .mod_fx_rate = finals[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL],
-	            .mod_fx_depth = finals[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL],
+	            // The final values are words: the rate's the UQ0.32 phase increment, the depth's Q31.
+	            .mod_fx_rate = deluge::dsp::UQ<32>::from_raw(
+	                static_cast<uint32_t>(finals[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL])),
+	            .mod_fx_depth =
+	                deluge::dsp::Q<31>::from_raw(finals[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL]),
 	            .mod_fx_offset =
-	                reads.unpatched(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXOffset)),
+	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXOffset)),
 	            .mod_fx_feedback =
-	                reads.unpatched(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXFeedback)),
+	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXFeedback)),
 	            .eq = deluge::model::eqKnobs(reads, deluge::instruments::classic::kEqIds),
 	            .delay = delay,
 	            .stereo = AudioEngine::renderInStereo,

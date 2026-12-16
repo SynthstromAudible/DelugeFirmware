@@ -90,10 +90,10 @@ effects::FxInputs fx_inputs(effects::ChainCore& core, dsp::Q<31> grain_send) {
 	return {
 	    .settings = &rig.settings,
 	    .mod_fx_type = rig.settings.mod_fx.type,
-	    .mod_fx_rate = 0x00800000,
-	    .mod_fx_depth = 0x20000000,
-	    .mod_fx_offset = 0x08000000,
-	    .mod_fx_feedback = 0x10000000,
+	    .mod_fx_rate = dsp::UQ<32>::from_raw(0x00800000),
+	    .mod_fx_depth = dsp::q<31>(0.25),
+	    .mod_fx_offset = dsp::q<31>(0x1p-4),
+	    .mod_fx_feedback = dsp::q<31>(0.125),
 	    .eq = {.bass = dsp::q<31>(0.25),
 	           .treble = dsp::q<31>(-0.125),
 	           .bass_frequency = dsp::q<31>(0.125),
@@ -110,16 +110,16 @@ constexpr effects::BitcrushParams kBitcrush{.bitcrush = dsp::q<31>(-0.5), .sampl
 /// @return The filter params a host chain reads: a low-pass and a high-pass both running.
 effects::FilterParams filter_params() {
 	return {
-	    .lpf_frequency = 0x30000000,
-	    .lpf_resonance = 0x10000000,
-	    .lpf_morph = 0,
-	    .hpf_frequency = 0x04000000,
-	    .hpf_resonance = 0x08000000,
-	    .hpf_morph = 0,
-	    .lpf_frequency_param = 0x30000000,
-	    .lpf_morph_param = INT32_MIN,
-	    .hpf_frequency_param = -0x40000000,
-	    .hpf_morph_param = INT32_MIN,
+	    .lpf_frequency = dsp::q<31>(0.375),
+	    .lpf_resonance = dsp::q<29>(0.5),
+	    .lpf_morph = {},
+	    .hpf_frequency = dsp::q<31>(0x1p-5),
+	    .hpf_resonance = dsp::q<29>(0.25),
+	    .hpf_morph = {},
+	    .lpf_frequency_param = dsp::q<31>(0.375),
+	    .lpf_morph_param = effects::kMorphMinimum,
+	    .hpf_frequency_param = dsp::q<31>(-0.5),
+	    .hpf_morph_param = effects::kMorphMinimum,
 	    .allow_oversampling = true,
 	};
 }

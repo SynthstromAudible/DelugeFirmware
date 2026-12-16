@@ -35,6 +35,7 @@
 #include <vector>
 
 using namespace deluge::effects;
+using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
 
 namespace {
@@ -150,31 +151,31 @@ const std::vector<int32_t> kLow24dB{
 
 /// Every filter at minimum: the low-pass fully open, the high-pass off.
 constexpr FilterParams kOpen{
-    .lpf_frequency = kMaximum,
-    .lpf_resonance = 1 << 28,
-    .lpf_morph = 0,
-    .hpf_frequency = 0,
-    .hpf_resonance = 0,
-    .hpf_morph = 0,
-    .lpf_frequency_param = kMaximum,
-    .lpf_morph_param = kMinimum,
-    .hpf_frequency_param = kMinimum,
-    .hpf_morph_param = kMinimum,
+    .lpf_frequency = Q<31>::max(),
+    .lpf_resonance = deluge::dsp::q<29>(0.5),
+    .lpf_morph = {},
+    .hpf_frequency = {},
+    .hpf_resonance = {},
+    .hpf_morph = {},
+    .lpf_frequency_param = kLpfFullyOpen,
+    .lpf_morph_param = kMorphMinimum,
+    .hpf_frequency_param = kHpfFullyOpen,
+    .hpf_morph_param = kMorphMinimum,
     .allow_oversampling = true,
 };
 
 /// The low-pass partly closed; the high-pass's final values set but its params at minimum.
 constexpr FilterParams kLowOnlyParams{
-    .lpf_frequency = 1 << 24,
-    .lpf_resonance = 1 << 28,
-    .lpf_morph = 1 << 27,
-    .hpf_frequency = 1 << 23,
-    .hpf_resonance = 1 << 27,
-    .hpf_morph = 1 << 26,
-    .lpf_frequency_param = 0,
-    .lpf_morph_param = kMinimum,
-    .hpf_frequency_param = kMinimum,
-    .hpf_morph_param = kMinimum,
+    .lpf_frequency = deluge::dsp::q<31>(0x1p-7),
+    .lpf_resonance = deluge::dsp::q<29>(0.5),
+    .lpf_morph = deluge::dsp::q<29>(0.25),
+    .hpf_frequency = deluge::dsp::q<31>(0x1p-8),
+    .hpf_resonance = deluge::dsp::q<29>(0.25),
+    .hpf_morph = deluge::dsp::q<29>(0.125),
+    .lpf_frequency_param = {},
+    .lpf_morph_param = kMorphMinimum,
+    .hpf_frequency_param = kHpfFullyOpen,
+    .hpf_morph_param = kMorphMinimum,
     .allow_oversampling = true,
 };
 
@@ -244,6 +245,20 @@ describe filter("a host chain's filters, switched on by their params", ${
 		expect(rig.run({}, kOpen)).to_equal(kInput);
 		expect(rig.volume).to_equal(scaled_only(kVolume));
 	});
+	it("a fully open low-pass at its bounds does not run", _ {
+		const FilterParams params{.lpf_frequency = Q<31>::max(),
+		                          .lpf_resonance = deluge::dsp::q<29>(0.5),
+		                          .lpf_morph = {},
+		                          .hpf_frequency = {},
+		                          .hpf_resonance = {},
+		                          .hpf_morph = {},
+		                          .lpf_frequency_param = kLpfFullyOpen,
+		                          .lpf_morph_param = kMorphMinimum,
+		                          .hpf_frequency_param = kHpfFullyOpen,
+		                          .hpf_morph_param = kMorphMinimum,
+		                          .allow_oversampling = true};
+		expect(fresh({}, params).output).to_equal(kInput);
+	});
 	it("runs the drive ladder fully open", _ {
 		deluge::synth_noise.seed(kSeed);
 		Rig rig;
@@ -253,7 +268,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 	});
 	it("runs the low-pass while its morph is above minimum", _ {
 		FilterParams params = kOpen;
-		params.lpf_morph_param = kMinimum + 1;
+		params.lpf_morph_param = Q<31>::from_raw(kMinimum + 1);
 		const Fresh run = fresh({.lpf_mode = LpfMode::SvfBand}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kLowMorphGate);
@@ -261,7 +276,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 	});
 	it("runs the low-pass while its cutoff param is below fully open", _ {
 		FilterParams params = kOpen;
-		params.lpf_frequency_param = Filter::kLowPassOpen - 1;
+		params.lpf_frequency_param = Q<31>::from_raw(Filter::kLowPassOpen.raw() - 1);
 		const Fresh run = fresh({}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kLowCutoffGate);
@@ -274,8 +289,8 @@ describe filter("a host chain's filters, switched on by their params", ${
 	});
 	it("runs the high-pass while its cutoff param is above minimum", _ {
 		FilterParams params = kOpen;
-		params.hpf_frequency_param = kMinimum + 1;
-		params.hpf_frequency = 1 << 23;
+		params.hpf_frequency_param = Q<31>::from_raw(kMinimum + 1);
+		params.hpf_frequency = deluge::dsp::q<31>(0x1p-8);
 		const Fresh run = fresh({}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kHighCutoffGate);
@@ -283,8 +298,8 @@ describe filter("a host chain's filters, switched on by their params", ${
 	});
 	it("runs the high-pass while its morph is above minimum, in the state's mode", _ {
 		FilterParams params = kOpen;
-		params.hpf_morph_param = kMinimum + 1;
-		params.hpf_morph = 1 << 26;
+		params.hpf_morph_param = Q<31>::from_raw(kMinimum + 1);
+		params.hpf_morph = deluge::dsp::q<29>(0.125);
 		const Fresh run = fresh({.hpf_mode = HpfMode::SvfNotch}, params);
 		expect(run.output).not_().to_equal(kInput);
 		expect(run.output).to_equal(kHighMorphNotch);
@@ -306,7 +321,7 @@ describe filter("a host chain's filters, switched on by their params", ${
 		expect(rig.run(state, kLowOnlyParams)).to_equal(kLowOnly);
 		expect(rig.volume).to_equal(kLowOnlyVolume);
 		FilterParams both = kLowOnlyParams;
-		both.hpf_frequency_param = 0;
+		both.hpf_frequency_param = Q<31>{};
 		expect(rig.run(state, both)).to_equal(kBoth);
 		expect(rig.volume).to_equal(kBothVolume);
 		expect(static_cast<int32_t>(deluge::synth_noise.state())).to_equal(kNoiseAfter);

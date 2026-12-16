@@ -189,12 +189,13 @@ void TrackChannel::stopSkipping(const players::ParamReads& reads) {
 	// Catch up what would have moved on meanwhile, as a sound coming back from skipping does
 	const uint32_t timeOff = AudioEngine::audioSampleTimer - time_started_skipping_;
 	if (timeOff != 0u) {
-		const int32_t modFXRate =
-		    effects::final_value(effects::ModFx::kParams[0], reads.unpatched(params::UNPATCHED_MOD_FX_RATE));
+		// The rate's final value is the UQ0.32 phase increment, the engine's last hit a Q31 word.
+		const auto modFxRate = dsp::UQ<32>::from_raw(static_cast<uint32_t>(
+		    effects::final_value(effects::ModFx::kParams[0], reads.unpatched(params::UNPATCHED_MOD_FX_RATE))));
+		const auto lastHit = dsp::Q<31>::from_raw(AudioEngine::sizeLastSideChainHit);
 		// The tick inverse is read only for a hit
-		const int32_t lastHit = AudioEngine::sizeLastSideChainHit;
-		core().catch_up(static_cast<int32_t>(timeOff), modFXRate, binding_.renderEffects().sidechain,
-		                lastHit != 0 ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
+		core().catch_up(static_cast<int32_t>(timeOff), modFxRate, binding_.renderEffects().sidechain,
+		                lastHit != dsp::Q<31>{} ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
 		                AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
 	}
 	start_skipping_at_ = 0;

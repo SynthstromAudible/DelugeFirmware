@@ -21,46 +21,44 @@
 #include "effects/filter_slots.h"
 
 #include <cstddef>
-#include <limits>
 #include <type_traits>
 
 namespace deluge::effects {
 
 FilterParams Filter::params_from(const Words& words, bool allow_oversampling) {
+	// The final values are each field's format; the params' own values are their stored Q31 words.
 	return {
-	    .lpf_frequency = final_value(kParams[0], words.lpf_frequency),
-	    .lpf_resonance = final_value(kParams[1], words.lpf_resonance),
-	    .lpf_morph = final_value(kParams[2], words.lpf_morph),
-	    .hpf_frequency = final_value(kParams[3], words.hpf_frequency),
-	    .hpf_resonance = final_value(kParams[4], words.hpf_resonance),
-	    .hpf_morph = final_value(kParams[5], words.hpf_morph),
-	    .lpf_frequency_param = words.lpf_frequency,
-	    .lpf_morph_param = words.lpf_morph,
-	    .hpf_frequency_param = words.hpf_frequency,
-	    .hpf_morph_param = words.hpf_morph,
+	    .lpf_frequency = dsp::Q<31>::from_raw(final_value(kParams[0], words.lpf_frequency)),
+	    .lpf_resonance = dsp::Q<29>::from_raw(final_value(kParams[1], words.lpf_resonance)),
+	    .lpf_morph = dsp::Q<29>::from_raw(final_value(kParams[2], words.lpf_morph)),
+	    .hpf_frequency = dsp::Q<31>::from_raw(final_value(kParams[3], words.hpf_frequency)),
+	    .hpf_resonance = dsp::Q<29>::from_raw(final_value(kParams[4], words.hpf_resonance)),
+	    .hpf_morph = dsp::Q<29>::from_raw(final_value(kParams[5], words.hpf_morph)),
+	    .lpf_frequency_param = dsp::Q<31>::from_raw(words.lpf_frequency),
+	    .lpf_morph_param = dsp::Q<31>::from_raw(words.lpf_morph),
+	    .hpf_frequency_param = dsp::Q<31>::from_raw(words.hpf_frequency),
+	    .hpf_morph_param = dsp::Q<31>::from_raw(words.hpf_morph),
 	    .allow_oversampling = allow_oversampling,
 	};
 }
 
 dsp::Q<27> Filter::configure(const FilterState& state, const FilterParams& params, dsp::Q<27> post_fx_volume) {
-	constexpr int32_t kMinimum = std::numeric_limits<int32_t>::min();
 	const bool low_on = state.lpf_mode == LpfMode::Transistor24dBDrive || params.lpf_frequency_param < kLowPassOpen
-	                    || params.lpf_morph_param > kMinimum;
-	const bool high_on = params.hpf_frequency_param > kMinimum || params.hpf_morph_param > kMinimum;
-	// FilterParams holds final_value's words; each field's format is its doc's. The set's gain is a word in any
-	// format, so the volume's Q27 word goes through it.
+	                    || kMorphMinimum < params.lpf_morph_param;
+	const bool high_on = kHpfFullyOpen < params.hpf_frequency_param || kMorphMinimum < params.hpf_morph_param;
+	// The set's gain is a word in any format, so the volume's Q27 word goes through it.
 	return dsp::Q<27>::from_raw(set_.configure(post_fx_volume.raw(),
 	                                           {
-	                                               .frequency = dsp::Q<31>::from_raw(params.lpf_frequency),
-	                                               .resonance = dsp::Q<29>::from_raw(params.lpf_resonance),
-	                                               .morph = dsp::Q<29>::from_raw(params.lpf_morph),
+	                                               .frequency = params.lpf_frequency,
+	                                               .resonance = params.lpf_resonance,
+	                                               .morph = params.lpf_morph,
 	                                               .allow_oversampling = params.allow_oversampling,
 	                                           },
 	                                           low_on ? low_pass_slot(state.lpf_mode) : dsp::fixed::LowPassSlot{},
 	                                           {
-	                                               .frequency = dsp::Q<31>::from_raw(params.hpf_frequency),
-	                                               .resonance = dsp::Q<29>::from_raw(params.hpf_resonance),
-	                                               .morph = dsp::Q<29>::from_raw(params.hpf_morph),
+	                                               .frequency = params.hpf_frequency,
+	                                               .resonance = params.hpf_resonance,
+	                                               .morph = params.hpf_morph,
 	                                               .allow_oversampling = params.allow_oversampling,
 	                                           },
 	                                           high_on ? high_pass_slot(state.hpf_mode) : dsp::fixed::HighPassSlot{},

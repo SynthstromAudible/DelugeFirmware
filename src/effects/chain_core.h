@@ -47,10 +47,10 @@ struct FxInputs {
 	/// The mod FX type in effect this block: a host chain's is NONE while its selected knob is at its minimum (its
 	/// soft off); a sound's is its setting.
 	ModFxType mod_fx_type;
-	int32_t mod_fx_rate;     ///< The rate param's final value, UQ0.32 per frame.
-	int32_t mod_fx_depth;    ///< The depth param's final value, Q31.
-	int32_t mod_fx_offset;   ///< The offset knob, Q31 signed.
-	int32_t mod_fx_feedback; ///< The feedback knob, Q31 signed.
+	dsp::UQ<32> mod_fx_rate;    ///< The rate param's final value, per frame.
+	dsp::Q<31> mod_fx_depth;    ///< The depth param's final value.
+	dsp::Q<31> mod_fx_offset;   ///< The offset knob.
+	dsp::Q<31> mod_fx_feedback; ///< The feedback knob.
 	EqualizerParams eq;
 	Delay::State delay;    ///< The block's working state, which the owner set up on the chain's delay.
 	bool stereo;           ///< Whether the engine renders in stereo.
@@ -161,8 +161,8 @@ public:
 	/// @param tick_inverse The transport's internal tick inverse.
 	/// @param last_hit_strength The engine's last sidechain hit; 0 is none.
 	/// @param frames_since_hit The frames since that hit.
-	void catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain, uint32_t tick_inverse,
-	              int32_t last_hit_strength, uint32_t frames_since_hit);
+	void catch_up(int32_t frames_off, dsp::UQ<32> mod_fx_rate, const SidechainState& sidechain, uint32_t tick_inverse,
+	              dsp::Q<31> last_hit_strength, uint32_t frames_since_hit);
 
 private:
 	Equalizer equalizer_;

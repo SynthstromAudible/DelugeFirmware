@@ -222,10 +222,10 @@ inline fx::FxInputs fx_inputs(const Workload& w, const fx::EffectStates& s) {
 	return fx::FxInputs{
 	    .settings = &s,
 	    .mod_fx_type = w.knob_off ? fx::ModFxType::None : w.mod_fx,
-	    .mod_fx_rate = 0x00800000,
-	    .mod_fx_depth = 0x20000000,
-	    .mod_fx_offset = 0x08000000,
-	    .mod_fx_feedback = 0x10000000,
+	    .mod_fx_rate = deluge::dsp::UQ<32>::from_raw(0x00800000),
+	    .mod_fx_depth = deluge::dsp::q<31>(0.25),
+	    .mod_fx_offset = deluge::dsp::q<31>(0x1p-4),
+	    .mod_fx_feedback = deluge::dsp::q<31>(0.125),
 	    .eq = {.bass = deluge::dsp::Q<31>::from_raw(0x20000000),
 	           .treble = deluge::dsp::Q<31>::from_raw(-0x10000000),
 	           .bass_frequency = deluge::dsp::Q<31>::from_raw(0x10000000),
@@ -248,16 +248,16 @@ inline constexpr fx::BitcrushParams kBitcrush{.bitcrush = deluge::dsp::q<31>(-0.
                                               .sample_rate_reduction = deluge::dsp::q<31>(-0.5)};
 
 inline constexpr fx::FilterParams kFilter{
-    .lpf_frequency = 0x30000000,
-    .lpf_resonance = 0x10000000,
-    .lpf_morph = 0,
-    .hpf_frequency = 0x04000000,
-    .hpf_resonance = 0x08000000,
-    .hpf_morph = 0,
-    .lpf_frequency_param = 0x30000000,
-    .lpf_morph_param = -0x7FFFFFFF - 1,
-    .hpf_frequency_param = -0x40000000,
-    .hpf_morph_param = -0x7FFFFFFF - 1,
+    .lpf_frequency = deluge::dsp::q<31>(0.375),
+    .lpf_resonance = deluge::dsp::q<29>(0.5),
+    .lpf_morph = {},
+    .hpf_frequency = deluge::dsp::q<31>(0x1p-5),
+    .hpf_resonance = deluge::dsp::q<29>(0.25),
+    .hpf_morph = {},
+    .lpf_frequency_param = deluge::dsp::q<31>(0.375),
+    .lpf_morph_param = fx::kMorphMinimum,
+    .hpf_frequency_param = deluge::dsp::q<31>(-0.5),
+    .hpf_morph_param = fx::kMorphMinimum,
     .allow_oversampling = true,
 };
 

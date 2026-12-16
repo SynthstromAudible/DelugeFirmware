@@ -173,8 +173,8 @@ constexpr int32_t kRenderAllocBlocks = 1500;
 constexpr int32_t kRenderAllocDelayBlocks = 2500;
 /// The mod FX legs' knobs when they render a block through an owner's mod FX themselves: a moderate rate (UQ0.32 per
 /// frame) and half depth (Q31).
-constexpr int32_t kModFxRate = 0x00a00000;
-constexpr int32_t kModFxDepth = 0x40000000;
+constexpr deluge::dsp::UQ<32> kModFxRate = deluge::dsp::UQ<32>::from_raw(0x00a00000);
+constexpr deluge::dsp::Q<31> kModFxDepth = deluge::dsp::q<31>(0.5);
 /// Blocks of a ramp the mod FX legs render through an owner's mod FX: more frames than its ring holds, so a delay-line
 /// effect reads back what it wrote.
 constexpr int32_t kModFxBlocks = 8;
@@ -437,8 +437,11 @@ bool changesBlock(deluge::model::LaneOwner owner, ParamManager& params, ModFxTyp
 	    .active = type,
 	    .rate = kModFxRate,
 	    .depth = kModFxDepth,
-	    .offset = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
-	    .feedback = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
+	    // The shown values are the knobs' Q31 words.
+	    .offset = deluge::dsp::Q<31>::from_raw(
+	        deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET)),
+	    .feedback = deluge::dsp::Q<31>::from_raw(
+	        deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK)),
 	    .stereo = AudioEngine::renderInStereo,
 	    .sound = true,
 	};

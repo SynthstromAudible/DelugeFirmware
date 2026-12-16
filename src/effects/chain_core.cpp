@@ -51,7 +51,8 @@ void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in
 	if (in.mod_fx_type == ModFxType::Grain) {
 		granular_.render(block,
 		                 {
-		                     .rate = in.mod_fx_rate,
+		                     // The grain reads the rate param's word as a signed knob.
+		                     .rate = dsp::reinterpret_bits<dsp::Q<31>>(in.mod_fx_rate),
 		                     .mix = in.mod_fx_depth,
 		                     .density = in.mod_fx_offset,
 		                     .randomness = in.mod_fx_feedback,
@@ -97,11 +98,11 @@ void ChainCore::start_skipping() {
 	granular_.startSkippingRendering();
 }
 
-void ChainCore::catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain,
-                         uint32_t tick_inverse, int32_t last_hit_strength, uint32_t frames_since_hit) {
+void ChainCore::catch_up(int32_t frames_off, dsp::UQ<32> mod_fx_rate, const SidechainState& sidechain,
+                         uint32_t tick_inverse, dsp::Q<31> last_hit_strength, uint32_t frames_since_hit) {
 	mod_fx_.tick(frames_off, mod_fx_rate);
-	if (last_hit_strength != 0) {
-		sidechain_.registerHitRetrospectively(last_hit_strength, frames_since_hit, sidechain, tick_inverse);
+	if (last_hit_strength != dsp::Q<31>{}) {
+		sidechain_.register_hit_retrospectively(last_hit_strength, frames_since_hit, sidechain, tick_inverse);
 	}
 	// The post-reverb volume's last value is from before skipping: don't ramp from it
 	send_and_volume_.forget();

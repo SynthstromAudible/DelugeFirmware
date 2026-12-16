@@ -1497,11 +1497,11 @@ private:
 };
 
 /// @brief The mod FX cases' LFO rate: a fast LFO, UQ0.32-style phase increment, so the delay tap moves within a block.
-inline constexpr int32_t kModFxRate = 0x00a00000;
+inline constexpr dsp::UQ<32> kModFxRate = dsp::UQ<32>::from_raw(0x00a00000);
 /// @brief The mod FX cases' depth knob, Q31 of its travel: half.
-inline constexpr int32_t kModFxDepth = 0x40000000;
+inline constexpr dsp::Q<31> kModFxDepth = dsp::q<31>(0.5);
 /// @brief The mod FX cases' offset and feedback params, Q31 of their travel: a quarter.
-inline constexpr int32_t kModFxParam = 0x20000000;
+inline constexpr dsp::Q<31> kModFxParam = dsp::q<31>(0.25);
 
 /// @brief The mod FX effects the cases time. mod_fx_cases.cpp maps each to the app's `ModFxType`, which this header
 /// leaves out so that the host specs build it without the app's headers.
@@ -1565,23 +1565,23 @@ private:
 /// @brief The granular cases' rate knob, a signed Q31 param value: 0x10000 maps (on the kernel's prepare's log curve)
 /// to about 71 grain starts per second at 44.1 kHz, one every 1,242 frames, a mid setting of the knob's range. It
 /// differs from the kernel's initial knob position (0), so the first call applies it.
-inline constexpr int32_t kGranularRate = 0x10000;
+inline constexpr dsp::Q<31> kGranularRate = dsp::q<31>(0x1p-15);
 /// @brief The granular cases' mix knob, signed Q31: 0x40000000 gives the cubic mix curve a wet volume of 0.875
 /// (0x70000000) and a full dry volume. It differs from the kernel's initial knob position (0), so the first call
 /// applies it; at 0 the wet volume would stay at the constructor's silence.
-inline constexpr int32_t kGranularMix = 0x40000000;
+inline constexpr dsp::Q<31> kGranularMix = dsp::q<31>(0.5);
 /// @brief The sparse cases' density knob, signed Q31: grains of about 3,000 frames (the kernel's prepare scales the
 /// length by the knob's 0..1 position, here 1/8), so two or three of the eight grains sound at a time.
-inline constexpr int32_t kGranularDensityLow = -0x60000000;
+inline constexpr dsp::Q<31> kGranularDensityLow = dsp::q<31>(-0.75);
 /// @brief The dense cases' density knob, signed Q31: grains of about 10,600 frames (position 7/8), so all eight
 /// grains sound nearly all the time.
-inline constexpr int32_t kGranularDensityHigh = 0x60000000;
+inline constexpr dsp::Q<31> kGranularDensityHigh = dsp::q<31>(0.75);
 /// @brief The unison cases' pitch randomness, signed Q31: none, so every grain is at the original pitch (some play
 /// reversed).
-inline constexpr int32_t kGranularRandomnessNone = 0;
+inline constexpr dsp::Q<31> kGranularRandomnessNone{};
 /// @brief The random cases' pitch randomness, signed Q31: the maximum, so grains draw their pitch from the full
 /// range.
-inline constexpr int32_t kGranularRandomnessMax = 0x7fffffff;
+inline constexpr dsp::Q<31> kGranularRandomnessMax = dsp::Q<31>::max();
 /// @brief The granular cases' reverb send knob, Q31: an eighth. With the rig's volume, 8× unity, the send it makes is
 /// one Q26 LSB under full scale, just short of where it saturates. Each block turns it into the component's
 /// argument with the post-effect volume, as an owner's chain does (effects::ChainCore::render_fx).
@@ -1594,8 +1594,8 @@ inline constexpr std::size_t kGranularFillFrames = 66'000;
 
 /// @brief One granular case's configuration.
 struct GranularConfig {
-	int32_t density;    ///< The density knob (signed Q31).
-	int32_t randomness; ///< The pitch randomness knob (signed Q31).
+	dsp::Q<31> density;    ///< The density knob.
+	dsp::Q<31> randomness; ///< The pitch randomness knob.
 };
 
 // Each density with each pitch randomness, named for its case.

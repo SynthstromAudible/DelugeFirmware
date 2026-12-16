@@ -28,29 +28,36 @@
 
 namespace deluge::effects {
 
+/// The low-pass cutoff param's fully open position.
+inline constexpr dsp::Q<31> kLpfFullyOpen = dsp::Q<31>::max();
+/// The high-pass cutoff param's fully open position: its minimum.
+inline constexpr dsp::Q<31> kHpfFullyOpen = dsp::Q<31>::min();
+/// A morph param's minimum, where the morph does nothing.
+inline constexpr dsp::Q<31> kMorphMinimum = dsp::Q<31>::min();
+
 /// @brief One block's filter params as the owner resolved them: each filter's final values, which the filters run
 /// at, and the params' own values, which decide whether each filter runs at all.
 struct FilterParams {
 	/// The low-pass cutoff's final value, Q31 (see dsp::fixed::FilterConfig::frequency).
-	int32_t lpf_frequency;
-	/// The low-pass resonance's final value, Q29 at most.
-	int32_t lpf_resonance;
-	/// The low-pass morph's final value, Q29.
-	int32_t lpf_morph;
-	/// The high-pass cutoff's final value, Q31.
-	int32_t hpf_frequency;
-	/// The high-pass resonance's final value, Q29 at most.
-	int32_t hpf_resonance;
-	/// The high-pass morph's final value, Q29.
-	int32_t hpf_morph;
-	/// The low-pass cutoff param's own value, Q31 (INT32_MAX fully open).
-	int32_t lpf_frequency_param;
-	/// The low-pass morph param's own value, Q31 (INT32_MIN at its minimum).
-	int32_t lpf_morph_param;
-	/// The high-pass cutoff param's own value, Q31 (INT32_MIN fully open).
-	int32_t hpf_frequency_param;
-	/// The high-pass morph param's own value, Q31 (INT32_MIN at its minimum).
-	int32_t hpf_morph_param;
+	dsp::Q<31> lpf_frequency;
+	/// The low-pass resonance's final value, at most 1.
+	dsp::Q<29> lpf_resonance;
+	/// The low-pass morph's final value.
+	dsp::Q<29> lpf_morph;
+	/// The high-pass cutoff's final value.
+	dsp::Q<31> hpf_frequency;
+	/// The high-pass resonance's final value, at most 1.
+	dsp::Q<29> hpf_resonance;
+	/// The high-pass morph's final value.
+	dsp::Q<29> hpf_morph;
+	/// The low-pass cutoff param's own value (kLpfFullyOpen fully open).
+	dsp::Q<31> lpf_frequency_param;
+	/// The low-pass morph param's own value (kMorphMinimum at its minimum).
+	dsp::Q<31> lpf_morph_param;
+	/// The high-pass cutoff param's own value (kHpfFullyOpen fully open).
+	dsp::Q<31> hpf_frequency_param;
+	/// The high-pass morph param's own value (kMorphMinimum at its minimum).
+	dsp::Q<31> hpf_morph_param;
 	/// Whether the drive ladder may oversample: false under CPU load. No default, so every caller says which.
 	bool allow_oversampling;
 };
@@ -63,9 +70,9 @@ struct FilterParams {
 /// morph is above minimum.
 class Filter {
 public:
-	/// @brief The cutoff param value below which the low-pass runs (Q31): from here up to fully open (INT32_MAX, 45
-	/// above) counts as open.
-	static constexpr int32_t kLowPassOpen = 2147483602;
+	/// @brief The cutoff param value below which the low-pass runs: from here up to kLpfFullyOpen (45 LSBs above)
+	/// counts as open.
+	static constexpr dsp::Q<31> kLowPassOpen = dsp::Q<31>::from_raw(2147483602);
 
 	/// @brief The filters' params' stored words (Q31 knob positions).
 	struct Words {

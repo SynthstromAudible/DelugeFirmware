@@ -45,10 +45,10 @@ enum class EnterGrain : uint8_t {
 
 /// @brief What the owner hands render each block.
 struct GranularInputs {
-	int32_t rate;           ///< The rate knob, Q31 signed.
-	int32_t mix;            ///< The mix knob, Q31 signed.
-	int32_t density;        ///< The density knob, Q31 signed.
-	int32_t randomness;     ///< The pitch-randomness knob, Q31 signed.
+	dsp::Q<31> rate;        ///< The rate knob.
+	dsp::Q<31> mix;         ///< The mix knob.
+	dsp::Q<31> density;     ///< The density knob.
+	dsp::Q<31> randomness;  ///< The pitch-randomness knob.
 	dsp::Q<31> send_amount; ///< The reverb send amount.
 	bool sound;             ///< Whether any sound came in this block.
 };

@@ -41,6 +41,7 @@
 
 namespace {
 namespace rw = reverb_workloads;
+using deluge::dsp::Q;
 using deluge::dsp::test::RawFrame;
 using deluge::dsp::test::ReferenceRunner;
 using deluge::effects::Reverb;
@@ -346,18 +347,18 @@ describe reverb("the reverb component", ${
 
 		// At depth 0 the return is unducked, and a hit neither registers nor advances the envelope.
 		expect(reverb->return_ducks()).to_be_false();
-		expect(reverb->return_level(128, kHit, rates, kInverse).raw()).to_equal(1 << 29);
+		expect(reverb->return_level(128, Q<31>::from_raw(kHit), rates, kInverse)).to_equal(Q<31>::from_raw(1 << 29));
 
 		reverb->set_return_duck(ReturnDuck{.depth = deluge::dsp::Q<29>::from_raw(0x20000000), .shape = deluge::dsp::Q<31>::from_raw(kShape)});
 		expect(reverb->return_ducks()).to_be_true();
 		for (int block = 0; block < 40; block++) {
 			const int32_t hit = block == 2 || block == 25 ? kHit : 0;
 			if (hit != 0) {
-				alongside.register_hit(hit);
+				alongside.register_hit(Q<31>::from_raw(hit));
 			}
-			const int32_t duck = alongside.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
-			expect(reverb->return_level(128, hit, rates, kInverse).raw())
-			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(deluge::dsp::Q<31>::from_raw(duck), deluge::dsp::Q<29>::from_raw(0x20000000)));
+			const Q<31> duck = alongside.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
+			expect(reverb->return_level(128, Q<31>::from_raw(hit), rates, kInverse).raw())
+			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(duck, deluge::dsp::Q<29>::from_raw(0x20000000)));
 		}
 	});
 
@@ -378,15 +379,15 @@ describe reverb("the reverb component", ${
 			const int32_t depth = block < 10 ? 0x20000000 : (block < 20 ? 0 : 0x30000000);
 			const int32_t hit = block == 2 || block == 12 || block == 25 ? kHit : 0;
 			reverb->set_return_duck(ReturnDuck{.depth = deluge::dsp::Q<29>::from_raw(depth), .shape = deluge::dsp::Q<31>::from_raw(kShape)});
-			int32_t duck = 0;
+			Q<31> duck{};
 			if (depth != 0) {
 				if (hit != 0) {
-					by_hand.register_hit(hit);
+					by_hand.register_hit(Q<31>::from_raw(hit));
 				}
 				duck = by_hand.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
 			}
-			expect(reverb->return_level(128, hit, rates, kInverse).raw())
-			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(deluge::dsp::Q<31>::from_raw(duck), deluge::dsp::Q<29>::from_raw(depth)));
+			expect(reverb->return_level(128, Q<31>::from_raw(hit), rates, kInverse).raw())
+			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(duck, deluge::dsp::Q<29>::from_raw(depth)));
 		}
 	});
 });

@@ -126,10 +126,10 @@ public:
 	                    int32_t* volume, bool sound, int32_t reverb_amount, std::span<int32_t> send) {
 		auto typed_volume = deluge::dsp::Q<27>::from_raw(*volume);
 		fx_.render(deluge::dsp::test::typed_frames(frames),
-		           {.rate = rate,
-		            .mix = mix,
-		            .density = density,
-		            .randomness = randomness,
+		           {.rate = deluge::dsp::Q<31>::from_raw(rate),
+		            .mix = deluge::dsp::Q<31>::from_raw(mix),
+		            .density = deluge::dsp::Q<31>::from_raw(density),
+		            .randomness = deluge::dsp::Q<31>::from_raw(randomness),
 		            .send_amount = deluge::dsp::Q<31>::from_raw(reverb_amount),
 		            .sound = sound},
 		           typed_volume, deluge::dsp::typed_view(send), deluge::synth_noise);
@@ -593,10 +593,10 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 				const std::vector<int32_t> send_in = send;
 				auto volume = deluge::dsp::Q<27>::from_raw(gw::kStartVolume);
 				fx.render(deluge::dsp::test::typed_frames(std::span{frames}),
-				          {.rate = gw::kRateMid,
-				           .mix = gw::kMixMid,
-				           .density = gw::kDensityMid,
-				           .randomness = gw::kRandomnessMid,
+				          {.rate = deluge::dsp::Q<31>::from_raw(gw::kRateMid),
+				           .mix = deluge::dsp::Q<31>::from_raw(gw::kMixMid),
+				           .density = deluge::dsp::Q<31>::from_raw(gw::kDensityMid),
+				           .randomness = deluge::dsp::Q<31>::from_raw(gw::kRandomnessMid),
 				           .send_amount = deluge::dsp::Q<31>::from_raw(gw::kSendAmount),
 				           .sound = true},
 				          volume, deluge::dsp::typed_view(std::span{send}), deluge::synth_noise);

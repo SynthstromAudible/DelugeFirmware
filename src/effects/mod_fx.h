@@ -46,13 +46,13 @@ struct RingChange {
 
 /// @brief What the owner hands render each block.
 struct ModFxInputs {
-	ModFxType active; ///< The type in effect this block: NONE in a chain's soft off.
-	int32_t rate;     ///< The rate param's final value, UQ0.32 per frame.
-	int32_t depth;    ///< The depth param's final value, Q31.
-	int32_t offset;   ///< The offset knob, Q31 signed.
-	int32_t feedback; ///< The feedback knob, Q31 signed.
-	bool stereo;      ///< Whether the render is in stereo.
-	bool sound;       ///< Whether any sound came in this block.
+	ModFxType active;    ///< The type in effect this block: NONE in a chain's soft off.
+	dsp::UQ<32> rate;    ///< The rate param's final value, per frame.
+	dsp::Q<31> depth;    ///< The depth param's final value.
+	dsp::Q<31> offset;   ///< The offset knob.
+	dsp::Q<31> feedback; ///< The feedback knob.
+	bool stereo;         ///< Whether the render is in stereo.
+	bool sound;          ///< Whether any sound came in this block.
 };
 
 /// @brief Whether @p type runs over a ring: chorus, stereo chorus, dimension, flanger or warble.
@@ -119,10 +119,10 @@ public:
 
 	/// @brief The block's param values.
 	struct Params {
-		int32_t rate;     ///< UQ0.32 per frame
-		int32_t depth;    ///< Q31
-		int32_t offset;   ///< Q31 signed, as stored
-		int32_t feedback; ///< Q31 signed, as stored
+		dsp::UQ<32> rate;    ///< per frame
+		dsp::Q<31> depth;    ///< the final value
+		dsp::Q<31> offset;   ///< as stored
+		dsp::Q<31> feedback; ///< as stored
 	};
 
 	/// @brief The mod FX's params, in @ref Words order. Neutrals: the rate UQ0.32 per frame, the depth Q31.
@@ -132,11 +132,12 @@ public:
 	/// @param words The stored words.
 	/// @return The param values.
 	[[nodiscard]] static Params params_from(const Words& words) {
+		// The final values are words: the rate's UQ0.32 per frame, the rest Q31.
 		return {
-		    .rate = final_value(kParams[0], words.rate),
-		    .depth = final_value(kParams[1], words.depth),
-		    .offset = final_value(kParams[2], words.offset),
-		    .feedback = final_value(kParams[3], words.feedback),
+		    .rate = dsp::UQ<32>::from_raw(static_cast<uint32_t>(final_value(kParams[0], words.rate))),
+		    .depth = dsp::Q<31>::from_raw(final_value(kParams[1], words.depth)),
+		    .offset = dsp::Q<31>::from_raw(final_value(kParams[2], words.offset)),
+		    .feedback = dsp::Q<31>::from_raw(final_value(kParams[3], words.feedback)),
 		};
 	}
 
@@ -175,7 +176,7 @@ public:
 	/// @brief Advances the LFO by @p frames at @p rate (UQ0.32 per frame) while the owner skips rendering.
 	/// @param frames How many frames to advance.
 	/// @param rate The LFO rate, UQ0.32 per frame.
-	void tick(int32_t frames, int32_t rate);
+	void tick(int32_t frames, dsp::UQ<32> rate);
 	/// @brief Clears the ring when one is held and the owner is not in a soft off, otherwise the phaser's memories.
 	void clearMemory();
 	/// @brief Whether a ring is held.

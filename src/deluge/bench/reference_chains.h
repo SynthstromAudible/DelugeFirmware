@@ -60,7 +60,8 @@ inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::Mod
                        fx::ReverbSend reverbBuffer) {
 	if (modFXType == fx::ModFxType::Grain) {
 		const fx::GranularInputs grain{
-		    .rate = in.mod_fx_rate,
+		    // The grain reads the rate param's word as a signed knob.
+		    .rate = deluge::dsp::reinterpret_bits<deluge::dsp::Q<31>>(in.mod_fx_rate),
 		    .mix = in.mod_fx_depth,
 		    .density = in.mod_fx_offset,
 		    .randomness = in.mod_fx_feedback,
@@ -179,10 +180,12 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	int32_t postReverbVolume = in.post_reverb_volume_neutral.raw();
 	if (in.sidechain_on) {
 		if (in.sidechain_hit.raw() != 0) {
-			c.sidechain().register_hit(in.sidechain_hit.raw());
+			c.sidechain().register_hit(in.sidechain_hit);
 		}
-		int32_t sidechainOutput = c.sidechain().render(global_effectable_audio.size(), in.sidechain_shape,
-		                                               settings.sidechain, in.tick_inverse);
+		int32_t sidechainOutput =
+		    c.sidechain()
+		        .render(global_effectable_audio.size(), in.sidechain_shape, settings.sidechain, in.tick_inverse)
+		        .raw();
 
 		int32_t positivePatchedValue = multiply_32x32_rshift32(sidechainOutput, in.sidechain_depth.raw()) + 536870912;
 

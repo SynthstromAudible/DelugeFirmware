@@ -89,13 +89,12 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 	if (in.active == ModFxType::None || in.active == ModFxType::Grain) {
 		return;
 	}
-	// The knobs arrive as final_value's words: the rate UQ0.32 per frame, the rest Q31.
 	const Kernel::Settings settings{
 	    .mode = mod_fx_mode(in.active, in.stereo),
-	    .rate = dsp::UQ<32>::from_raw(static_cast<uint32_t>(in.rate)),
-	    .depth = dsp::Q<31>::from_raw(in.depth),
-	    .offset = dsp::Q<31>::from_raw(in.offset),
-	    .feedback = dsp::Q<31>::from_raw(in.feedback),
+	    .rate = in.rate,
+	    .depth = in.depth,
+	    .offset = in.offset,
+	    .feedback = in.feedback,
 	};
 	if (!settings_ || *settings_ != settings) {
 		mono_.configure(settings);
@@ -112,8 +111,9 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 	mono_.render_block(block, block, noise);
 }
 
-void ModFx::tick(int32_t frames, int32_t rate) {
-	mono_.on<&Kernel::tick>(static_cast<uint32_t>(frames), static_cast<uint32_t>(rate));
+void ModFx::tick(int32_t frames, dsp::UQ<32> rate) {
+	// The kernel's tick takes the phase increment word.
+	mono_.on<&Kernel::tick>(static_cast<uint32_t>(frames), rate.raw());
 }
 
 void ModFx::clearMemory() {

@@ -97,7 +97,9 @@ public:
 	Owner() : fx_(kAllocator) {}
 
 	void resetMemory() { fx_.clearMemory(); }
-	void tickLFO(int32_t frames, int32_t rate) { fx_.tick(frames, rate); }
+	void tickLFO(int32_t frames, int32_t rate) {
+		fx_.tick(frames, deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(rate)));
+	}
 	void setupBuffer() { pending_ = Pending::SETUP; }
 	void disableBuffer() { pending_ = Pending::DISABLE; }
 
@@ -116,10 +118,10 @@ public:
 		auto typed_volume = deluge::dsp::Q<27>::from_raw(*volume);
 		fx_.render(typed_frames(buffer),
 		           {.active = active,
-		            .rate = rate,
-		            .depth = depth,
-		            .offset = offset,
-		            .feedback = feedback,
+		            .rate = deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(rate)),
+		            .depth = deluge::dsp::Q<31>::from_raw(depth),
+		            .offset = deluge::dsp::Q<31>::from_raw(offset),
+		            .feedback = deluge::dsp::Q<31>::from_raw(feedback),
 		            .stereo = stereo,
 		            .sound = sound},
 		           typed_volume, deluge::synth_noise);
@@ -157,10 +159,10 @@ private:
 
 [[nodiscard]] ModFxInputs flanger_inputs() {
 	return {.active = ModFxType::Flanger,
-	        .rate = mw::kRate,
-	        .depth = mw::kDepth,
-	        .offset = mw::kOffset,
-	        .feedback = mw::kFeedback,
+	        .rate = deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(mw::kRate)),
+	        .depth = deluge::dsp::Q<31>::from_raw(mw::kDepth),
+	        .offset = deluge::dsp::Q<31>::from_raw(mw::kOffset),
+	        .feedback = deluge::dsp::Q<31>::from_raw(mw::kFeedback),
 	        .stereo = true,
 	        .sound = true};
 }
@@ -177,10 +179,10 @@ private:
 	reference.processModFX(want, type, mw::kRate, mw::kDepth, &want_volume, mw::kOffset, mw::kFeedback, true, true);
 	owner.fx().render(typed_frames(std::span{got}),
 	                  {.active = type,
-	                   .rate = mw::kRate,
-	                   .depth = mw::kDepth,
-	                   .offset = mw::kOffset,
-	                   .feedback = mw::kFeedback,
+	                   .rate = deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(mw::kRate)),
+	                   .depth = deluge::dsp::Q<31>::from_raw(mw::kDepth),
+	                   .offset = deluge::dsp::Q<31>::from_raw(mw::kOffset),
+	                   .feedback = deluge::dsp::Q<31>::from_raw(mw::kFeedback),
 	                   .stereo = true,
 	                   .sound = true},
 	                  got_volume, deluge::synth_noise);
