@@ -51,6 +51,7 @@
 
 #include "base/error.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
 #include "project/drum_type.h"

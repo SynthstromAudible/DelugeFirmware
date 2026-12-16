@@ -9,8 +9,8 @@ C2b's retirement removes, not a genuinely new open race.
 WARNING: ThreadSanitizer: data race (pid=3882633)
   Write of size 4 at 0x55bf42aec570 by thread T3:
     #0 Song::Song() src/deluge/model/song/song.h:227:10 (deluge-rust+0xa0473b) (BuildId: e844732daac29c90f39596168685a7998173ff85)
-    #1 LoadSongUI::runBeginSegment() src/deluge/storage/load/load_song_ui.cpp:641:35 (deluge-rust+0x724681) (BuildId: e844732daac29c90f39596168685a7998173ff85)
-    #2 LoadSongUI::loadRoutine() src/deluge/storage/load/load_song_ui.cpp:513:3 (deluge-rust+0x72403b) (BuildId: e844732daac29c90f39596168685a7998173ff85)
+    #1 LoadSongUI::runBeginSegment() src/deluge/gui/ui/load/load_song_ui.cpp:641:35 (deluge-rust+0x724681) (BuildId: e844732daac29c90f39596168685a7998173ff85)
+    #2 LoadSongUI::loadRoutine() src/deluge/gui/ui/load/load_song_ui.cpp:513:3 (deluge-rust+0x72403b) (BuildId: e844732daac29c90f39596168685a7998173ff85)
     #3 registerTasks()::$_2::operator()() const src/deluge/deluge.cpp:483:37 (deluge-rust+0x69e5b8) (BuildId: e844732daac29c90f39596168685a7998173ff85)
     #4 registerTasks()::$_2::__invoke() src/deluge/deluge.cpp:483:19 (deluge-rust+0x69e536) (BuildId: e844732daac29c90f39596168685a7998173ff85)
     #5 deluge_rust::scheduler::__task_runner_task::__task_runner_task_inner_function::{closure#0} src/bsp/rust/src/scheduler.rs:465:13 (deluge-rust+0x428cdb) (BuildId: e844732daac29c90f39596168685a7998173ff85)

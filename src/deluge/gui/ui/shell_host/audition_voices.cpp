@@ -8,6 +8,7 @@
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"

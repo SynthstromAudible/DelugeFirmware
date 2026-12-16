@@ -30,6 +30,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"

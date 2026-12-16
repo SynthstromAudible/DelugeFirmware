@@ -2,6 +2,8 @@
 /// @brief The host's `SessionEdits` and `SessionMenus` over the session model's edits
 /// (`model/session/session_model.h`).
 
+#include "gui/ui/shell_host/session_edits.h"
+
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -10,7 +12,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/session_edits.h"
 #include "model/clip/clip_array.h"
 #include "model/output.h"
 #include "model/project_bridge/clips.h"
@@ -22,9 +23,6 @@
 #include "project/track_kind.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/session_menus.h"
-// DROP
-
-// DROP
 
 #include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_runtime.h"

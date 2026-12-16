@@ -716,6 +716,18 @@ RULES = [
         ),
         "2026-12-04-p5-3e1-clip-ids-design.md",
     ),
+    (
+        "launch-by-pointer",
+        ("src/deluge/model/clip/row_colours.*",),
+        "symbol",
+        (
+            r"(?:->|\.)\s*(?:armState|armedForRecording|activeIfNoSolo|soloingInSessionMode)\s*=(?!=)"
+            r"|\bsession\s*\.\s*(?:toggleClipStatus|soloClipAction|userWantsToUnsoloClip|armClipToStopAction"
+            r"|cancelArmingForClip|armClipLowLevel|unsoloClip|scheduleFillClip|userWantsToArmClipsToStartOrSolo"
+            r"|armClipToStartOrSoloUsingQuantization)\s*\("
+        ),
+        "2026-12-04-p5-3e1-clip-ids-design.md",
+    ),
     # A param set not being played lives in the model: no song-wide backup of managers, no manager moved between
     # owners, no MIDI clip parking its own
     (
@@ -1048,7 +1060,7 @@ RULES = [
     ),
     (
         "host-drives-clip-root",
-        ("src/deluge/model/session/output_swaps.cpp",),
+        ("src/deluge/model/session/**",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",

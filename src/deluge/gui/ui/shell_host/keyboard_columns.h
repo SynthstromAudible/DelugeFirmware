@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief The host's `KeyboardColumns`: the model actions of the keyboard's sidebar columns, moved here out of the
-///        legacy columns, which call them too until they go.
+/// @brief The host's `KeyboardColumns`: the model actions of the keyboard's sidebar columns, which the legacy
+///        columns call too until they go.
 
 #include <cstdint>
 

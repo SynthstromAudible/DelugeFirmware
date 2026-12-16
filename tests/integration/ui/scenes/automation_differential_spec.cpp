@@ -86,6 +86,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"

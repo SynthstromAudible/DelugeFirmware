@@ -8,6 +8,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"

@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The preset load browser, opened as the load browser scene through the guest. See `gui/ui/load_browsers.h`.
+/// @brief The menu context the MIDI device definition browser reads the current clip's track through.
 
 #include "ui/scenes/menu/context.h"
 #include <cstdint>

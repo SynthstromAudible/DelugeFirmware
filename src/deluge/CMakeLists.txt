@@ -103,9 +103,10 @@ list(FILTER _deluge_cold_sources EXCLUDE REGEX "/src/deluge/storage/(audio|clust
 
 # The sources that run from SDRAM (sdram_sources.txt): built for size, and on the device without LTO.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/sdram_sources.txt)
-file(STRINGS ${CMAKE_CURRENT_LIST_DIR}/sdram_sources.txt _deluge_sdram_entries REGEX "^[^#]")
+file(STRINGS ${CMAKE_CURRENT_LIST_DIR}/sdram_sources.txt _deluge_sdram_entries)
 set(_deluge_sdram_sources)
 list(TRANSFORM _deluge_sdram_entries STRIP)
+list(FILTER _deluge_sdram_entries EXCLUDE REGEX "^(#|$)")
 foreach(_src IN LISTS deluge_SOURCES)
   cmake_path(RELATIVE_PATH _src BASE_DIRECTORY ${CMAKE_CURRENT_LIST_DIR} OUTPUT_VARIABLE _rel)
   foreach(_entry IN LISTS _deluge_sdram_entries)

@@ -173,11 +173,9 @@ fn archive_app_objects(
     let (gui_objs, objs): (Vec<_>, Vec<_>) = objs.into_iter().partition(|o| {
         let source = o
             .strip_prefix(&app_objs_dir)
-            .ok()
-            .and_then(|rel| rel.to_str())
-            .and_then(|rel| rel.strip_suffix(".obj"))
+            .map(|rel| source_of_object(rel))
             .unwrap_or_default();
-        is_sdram_source(&sdram, source)
+        is_sdram_source(&sdram, &source)
     });
     [
         ("libdeluge_app_objs.a", objs),
@@ -212,6 +210,17 @@ fn sdram_sources(repo_root: &Path) -> Vec<String> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(str::to_owned)
         .collect()
+}
+
+/// The source an object relative to the app's object directory was built from, relative to
+/// `src/deluge/` with `/` separators: `gui/ui/ui.cpp.obj` (or `.o`) is `gui/ui/ui.cpp`.
+fn source_of_object(rel: &Path) -> String {
+    let parts: Vec<String> = rel
+        .with_extension("")
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    parts.join("/")
 }
 
 /// Whether `source` (a path relative to `src/deluge/`) is one `sdram_sources.txt` lists.

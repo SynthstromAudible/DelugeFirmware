@@ -1,9 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief The host's `ClipScreen`: the bodies of an instrument clip screen's arms, moved here from
-///        `InstrumentClipMinder::buttonAction` and `selectEncoderAction`, which call them too, so the keyboard scene
-///        and the legacy clip screens run one copy.
+/// @brief The host's `ClipScreen`: the bodies of an instrument clip screen's arms. The keyboard scene and the legacy
+///        clip screens (`InstrumentClipMinder::buttonAction` and `selectEncoderAction`) call them, so both run one
+///        copy.
 
 #include <cstdint>
 
