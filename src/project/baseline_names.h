@@ -64,4 +64,10 @@ enum class BaselineHolder : uint8_t {
 /// @return The CC, or nullopt.
 [[nodiscard]] std::optional<uint8_t> cc_of_key(std::string_view key);
 
+/// @brief A route's polarity as `presetPatchCablePolarities` spells it: `unipolar` (0) or `bipolar` (1).
+[[nodiscard]] std::string_view polarity_word(uint8_t polarity);
+
+/// @brief The polarity @p word names: 0 for `unipolar`, 1 (bipolar) for any other word, as a cable's reader takes it.
+[[nodiscard]] uint8_t polarity_of_word(std::string_view word);
+
 } // namespace deluge::project

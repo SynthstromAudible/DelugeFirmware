@@ -11,9 +11,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <variant>
 
@@ -179,6 +181,9 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			if (read.plugins != nullptr && read.plugins->instruments.decode_cable_depths != nullptr) {
 				store.cable_depths = read.plugins->instruments.decode_cable_depths(value, read.up_to);
 			}
+			if (read.plugins != nullptr && read.plugins->instruments.decode_cable_list != nullptr) {
+				store.cables = read.plugins->instruments.decode_cable_list(value, read.up_to);
+			}
 			continue;
 		}
 		if (key == kLayeredPatchedTag || key == kLayeredUnpatchedTag) {
@@ -322,6 +327,94 @@ std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
 		}
 	}
 	return {};
+}
+
+namespace {
+
+/// A scalar's whole decimal int32: nullopt for any other text.
+std::optional<int32_t> whole_int(const Value& value) {
+	const std::string* text = serialization::text_of(&value);
+	if (text == nullptr) {
+		return std::nullopt;
+	}
+	int32_t number = 0;
+	const char* const end = text->data() + text->size();
+	const auto [stop, error] = std::from_chars(text->data(), end, number, 10);
+	if (error != std::errc{} || stop != end) {
+		return std::nullopt;
+	}
+	return number;
+}
+
+/// What one baseline tag's map names, read into @p into.
+struct TagRead {
+	const plugin::ParamNaming* naming;
+	std::optional<plugin::ParamId> (*route_of_key)(std::string_view);
+};
+
+/// The route @p read's instrument names @p key by, or nullopt.
+std::optional<plugin::ParamId> route_named(const TagRead& read, std::string_view key) {
+	return read.route_of_key != nullptr ? read.route_of_key(key) : std::nullopt;
+}
+
+/// A polarity table's entry @p name = @p value, read into @p into.
+void read_polarity(const TagRead& read, std::string_view name, const Value& value, DecodedBaselines& into) {
+	if (const auto route = route_named(read, name)) {
+		const std::string* word = serialization::text_of(&value);
+		into.table.routes[*route].polarity = polarity_of_word(word != nullptr ? *word : std::string_view{});
+		into.named.polarities.push_back(*route);
+	}
+}
+
+void read_baseline_tag(std::string_view tag, const Value& map, const TagRead& read, DecodedBaselines& into) {
+	into.named.routes = into.named.routes || tag == kRouteAmountsTag;
+	into.named.ccs = into.named.ccs || tag == kCcValuesTag;
+	for (const auto& [name, value] : map.entries()) {
+		if (tag == kRoutePolaritiesTag) {
+			read_polarity(read, name, value, into);
+			continue;
+		}
+		const std::optional<int32_t> number = whole_int(value);
+		if (!number) {
+			continue;
+		}
+		if (tag == kRouteAmountsTag) {
+			if (const auto route = route_named(read, name)) {
+				into.table.routes[*route].amount = *number;
+			}
+		}
+		else if (tag == kCcValuesTag) {
+			if (const std::optional<uint8_t> cc = cc_of_key(name)) {
+				into.table.ccs[*cc] = *number;
+			}
+		}
+		else if (read.naming != nullptr) {
+			if (const plugin::ParamInfo* info = plugin::find_param(read.naming->params, name)) {
+				into.table.params[info->id] = *number;
+			}
+		}
+	}
+}
+
+} // namespace
+
+DecodedBaselines decode_baselines(const Value& element, BaselineHolder holder, const plugin::ParamNaming* naming,
+                                  std::optional<plugin::ParamId> (*route_of_key)(std::string_view)) {
+	DecodedBaselines decoded;
+	if (!element.isMap()) {
+		return decoded;
+	}
+	const TagRead read{.naming = naming, .route_of_key = route_of_key};
+	for (const auto& [tag, map] : element.entries()) {
+		if (!is_baseline_tag(tag, holder)) {
+			continue;
+		}
+		decoded.any_table = true;
+		if (map.isMap()) {
+			read_baseline_tag(tag, map, read, decoded);
+		}
+	}
+	return decoded;
 }
 
 bool fix_pre_v2_cc_lanes(std::vector<DocMidiParam>& ccs, int32_t clip_length) {

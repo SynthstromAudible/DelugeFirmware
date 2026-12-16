@@ -75,6 +75,9 @@ struct InstrumentCodec {
 	/// The lanes of the cable depths a `patchCables` node (its first argument) holds, their automation read up to the
 	/// bound in ticks (its second); a cable whose depth has no id has none.
 	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
+	/// The cables a `patchCables` node (its first argument) holds, as the instrument keeps them: each by its depth id
+	/// and polarity, their amounts read up to the bound in ticks (its second) to judge which hold something.
+	std::vector<DocCable> (*decode_cable_list)(const serialization::Value& patch_cables, int32_t up_to) = nullptr;
 	/// A route's key in a baseline table: its destination, then its sources from the destination outward, joined by
 	/// `.`; empty for a depth that is no route.
 	std::string (*route_key)(plugin::ParamId depth) = nullptr;

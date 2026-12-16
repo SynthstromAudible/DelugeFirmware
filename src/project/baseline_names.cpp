@@ -28,6 +28,8 @@ namespace {
 
 /// The numbers a MIDI track keys its params by: the real CCs, then its expression params.
 constexpr uint32_t kCcCount = 128;
+constexpr std::string_view kUnipolarWord = "unipolar";
+constexpr std::string_view kBipolarWord = "bipolar";
 
 constexpr std::array<std::string_view, 4> kSoundTags{kPatchedParamsTag, kUnpatchedParamsTag, kRouteAmountsTag,
                                                      kRoutePolaritiesTag};
@@ -68,6 +70,14 @@ std::optional<uint8_t> cc_of_key(std::string_view key) {
 		return std::nullopt;
 	}
 	return static_cast<uint8_t>(cc);
+}
+
+std::string_view polarity_word(uint8_t polarity) {
+	return polarity == 0 ? kUnipolarWord : kBipolarWord;
+}
+
+uint8_t polarity_of_word(std::string_view word) {
+	return word == kUnipolarWord ? 0 : 1;
 }
 
 } // namespace deluge::project

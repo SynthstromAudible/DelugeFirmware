@@ -298,15 +298,16 @@ struct DocParamManager {
 	/// it.
 	/// @param id The engine param id.
 	/// @return The lane, or nullptr.
-	[[nodiscard]] DocAutoParam* findEngineParam(deluge::plugin::ParamId id) {
-		for (std::optional<DocParamSet>& block : engine_params) {
+	[[nodiscard]] auto findEngineParam(this auto& self, deluge::plugin::ParamId id)
+	    -> decltype(&self.cable_depths.front().amount) {
+		for (auto& block : self.engine_params) {
 			if (block) {
-				if (DocAutoParam* lane = block->find(id)) {
+				if (auto* lane = block->find(id)) {
 					return lane;
 				}
 			}
 		}
-		for (DocCableDepth& lane : cable_depths) {
+		for (auto& lane : self.cable_depths) {
 			if (lane.depth == id) {
 				return &lane.amount;
 			}

@@ -6,6 +6,8 @@
 
 #include "arp/params.h"
 #include "project/automation_codec.h"
+#include "project/baseline_names.h"
+#include "project/baselines.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
 #include "serialization/firmware_version.h"
@@ -78,5 +80,26 @@ struct ParamRead {
 /// @param clip_length The clip's loop length when its `modKnobs` was read.
 /// @return False on running out of memory, the lanes before it fixed.
 [[nodiscard]] bool fix_pre_v2_cc_lanes(std::vector<DocMidiParam>& ccs, int32_t clip_length);
+
+/// @brief One track element's baseline tables as a layered song file holds them, and what they name.
+struct DecodedBaselines {
+	DocBaselines table;    ///< the values the tables give
+	NamedBaselines named;  ///< which tables the element holds, for take_baselines' rules on #5425's songs
+	bool any_table{false}; ///< whether the element holds any of its holder's tags
+	bool operator==(const DecodedBaselines&) const = default;
+};
+
+/// @brief Read the baseline tags (project/baseline_names.h) @p element holds for @p holder, as the firmware's reader
+/// takes them: a param by its file name in @p naming, a route by @p route_of_key, a CC by its `p` key. A value that is
+/// no whole decimal int32, and a name that names nothing, are passed over; a polarity word other than `unipolar` is
+/// bipolar.
+/// @param element      The track element (a sound, kit, audio track or MIDI track).
+/// @param holder       What the element is.
+/// @param naming       The names of the element's params; null: its param tables are passed over.
+/// @param route_of_key How the instrument names a route; null: a sound's route tables are passed over.
+/// @return The tables.
+[[nodiscard]] DecodedBaselines decode_baselines(const serialization::Value& element, BaselineHolder holder,
+                                                const plugin::ParamNaming* naming,
+                                                std::optional<plugin::ParamId> (*route_of_key)(std::string_view));
 
 } // namespace deluge::project

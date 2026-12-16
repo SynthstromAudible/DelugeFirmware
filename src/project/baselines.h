@@ -114,6 +114,7 @@ struct NamedBaselines {
 	bool routes{false};                      ///< a route table: a route it leaves out has amount 0
 	bool ccs{false};                         ///< a CC table: a CC it leaves out is 0
 	std::vector<plugin::ParamId> polarities; ///< the routes whose polarity a table names
+	bool operator==(const NamedBaselines&) const = default;
 };
 
 /// @brief The depth id of the cable a set's cable list (DocParamManager::cables) names as @p cable: the host decodes

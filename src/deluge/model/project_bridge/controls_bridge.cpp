@@ -401,6 +401,7 @@ deluge::project::CodecPlugins codecPlugins() {
 	        .instruments = {.decode = &decodeInstrument,
 	                        .encode = &encodeInstrument,
 	                        .decode_cable_depths = &decodeCableDepths,
+	                        .decode_cable_list = &decodeCableList,
 	                        .route_key = &deluge::instruments::classic::route_key,
 	                        .route_of_key = &deluge::instruments::classic::route_of_key}};
 }

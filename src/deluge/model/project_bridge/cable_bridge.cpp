@@ -70,6 +70,20 @@ std::vector<deluge::project::DocCableDepth> decodeCableDepths(const deluge::seri
 	return lanes;
 }
 
+std::vector<deluge::project::DocCable> decodeCableList(const deluge::serialization::Value& patchCables,
+                                                       int32_t readAutomationUpToPos) {
+	const deluge::instruments::classic::DecodedCables decoded = deluge::instruments::classic::decode_cable_set(
+	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
+		    return containsSomething(leaf, readAutomationUpToPos);
+	    });
+	std::vector<deluge::project::DocCable> cables;
+	cables.reserve(decoded.cables.size());
+	for (const deluge::instruments::classic::CableState& state : decoded.cables) {
+		cables.push_back({.depth = state.depth(), .polarity = static_cast<uint8_t>(state.polarity)});
+	}
+	return cables;
+}
+
 bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
 	if (leaf.isMap()) {
 		return true; // a layered amount is an offset from its route's baseline: its cable is kept as saved

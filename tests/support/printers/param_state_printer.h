@@ -111,19 +111,24 @@ inline std::ostream& operator<<(std::ostream& os, const ClipParams& clips) {
 	return os << '}';
 }
 
-/// @brief Prints each backed set by its owner and clip (`-` for the clipless set).
+/// @brief Prints a backed set's key as its owner and clip (`-` for the clipless set).
+inline std::ostream& operator<<(std::ostream& os, const BackedParamKey& key) {
+	os << '(' << key.owner << ", ";
+	if (key.clip_id) {
+		os << *key.clip_id;
+	}
+	else {
+		os << '-';
+	}
+	return os << ')';
+}
+
+/// @brief Prints each backed set by its key.
 inline std::ostream& operator<<(std::ostream& os, const BackedParams& backed) {
 	os << '{';
 	const char* separator = "";
 	for (const auto& [key, set] : backed.by_owner) {
-		os << separator << '(' << key.owner << ", ";
-		if (key.clip_id) {
-			os << *key.clip_id;
-		}
-		else {
-			os << '-';
-		}
-		os << "): " << set;
+		os << separator << key << ": " << set;
 		separator = ", ";
 	}
 	return os << '}';
