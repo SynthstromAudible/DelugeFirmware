@@ -24,7 +24,9 @@
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -55,12 +57,46 @@ void destroy_snapshot(void* snapshot) {
 	delete static_cast<TopologySnapshot*>(snapshot);
 }
 
+/// [interaction] A snapshot kept with room for the published one's lists, and room on the retire list for the swap,
+/// so a retire republishes without allocating.
+std::unique_ptr<TopologySnapshot> spare;
+
 /// Puts @p next in the slot and retires what it held.
 void swap_in(std::unique_ptr<TopologySnapshot> next) {
 	AudioEngine::reserveRetirements(1);
 	if (TopologySnapshot* old = published.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
 		AudioEngine::retireMemory(old, &destroy_snapshot);
 	}
+}
+
+/// Makes the spare as roomy as @p like, and the retire list room for one more; on no room the spare stays as it is.
+void reserve_spare(const TopologySnapshot& like) noexcept {
+	try {
+		if (!spare) {
+			spare = std::make_unique<TopologySnapshot>();
+		}
+		spare->tracks.reserve(like.tracks.size());
+		spare->session_clips.reserve(like.session_clips.size());
+		spare->arrangement_only_clips.reserve(like.arrangement_only_clips.size());
+		AudioEngine::reserveRetirements(1);
+	} catch (...) {
+		// A later retire withdraws the snapshot instead, as it would with no spare
+	}
+}
+
+/// Whether @p spare can hold @p snapshot's lists without growing.
+[[nodiscard]] bool spare_holds(const TopologySnapshot& snapshot) noexcept {
+	return spare && spare->tracks.capacity() >= snapshot.tracks.size()
+	       && spare->session_clips.capacity() >= snapshot.session_clips.size()
+	       && spare->arrangement_only_clips.capacity() >= snapshot.arrangement_only_clips.size();
+}
+
+/// Whether @p snapshot names @p object as a track's output or a clip.
+[[nodiscard]] bool snapshot_names(const TopologySnapshot& snapshot, const void* object) noexcept {
+	const auto is = [object](const void* pointer) { return pointer == object; };
+	return std::ranges::any_of(snapshot.tracks, [&](const TrackView& track) { return is(track.runtime); })
+	       || std::ranges::any_of(snapshot.session_clips, is)
+	       || std::ranges::any_of(snapshot.arrangement_only_clips, is);
 }
 
 } // namespace
@@ -83,11 +119,49 @@ bool publish_topology(::Song& song, uint32_t generation) {
 	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
 	// After the swap: a reader that sees this generation sees this snapshot or a newer one
 	published_gen.store(generation, std::memory_order_release);
+	reserve_spare(*published.load(std::memory_order_relaxed));
 	return true;
 }
 
 void clear_published_topology() {
 	swap_in(nullptr);
+}
+
+void republish_topology_without(const void* object) noexcept {
+	const TopologySnapshot* current = published.load(std::memory_order_relaxed);
+	if (current == nullptr || (current->song != object && !snapshot_names(*current, object))) {
+		return; // nothing published names it
+	}
+	if (current->song == object || !spare_holds(*current)) {
+		// Its song goes, or there is no room to build one without it: the render has no snapshot until the next publish
+		try {
+			clear_published_topology();
+		} catch (...) {
+			// No room on the retire list: the snapshot is let go of, not freed
+			(void)published.exchange(nullptr, std::memory_order_acq_rel);
+		}
+		return;
+	}
+	std::unique_ptr<TopologySnapshot> next = std::move(spare);
+	next->tracks.clear();
+	next->session_clips.clear();
+	next->arrangement_only_clips.clear();
+	std::ranges::copy_if(current->tracks, std::back_inserter(next->tracks),
+	                     [&](const TrackView& track) { return track.runtime != object; });
+	std::ranges::copy_if(current->session_clips, std::back_inserter(next->session_clips),
+	                     [&](const Clip* clip) { return clip != object; });
+	std::ranges::copy_if(current->arrangement_only_clips, std::back_inserter(next->arrangement_only_clips),
+	                     [&](const Clip* clip) { return clip != object; });
+	next->song = current->song;
+	next->complete = current->complete;
+	// The retire list has the room reserve_spare made for this swap
+	TopologySnapshot* old = published.exchange(next.release(), std::memory_order_acq_rel);
+	try {
+		AudioEngine::retireMemory(old, &destroy_snapshot);
+	} catch (...) {
+		// No room after all: the old snapshot is let go of, not freed
+	}
+	reserve_spare(*published.load(std::memory_order_relaxed));
 }
 
 const TopologySnapshot* published_topology() noexcept {
@@ -209,13 +283,7 @@ namespace {
 std::atomic<uint32_t> retired_while_named{0};
 
 [[nodiscard]] bool names(const TopologySnapshot& snapshot, const void* object) {
-	const auto is = [object](const void* pointer) { return pointer == object; };
-	for (const TrackView& track : snapshot.tracks) {
-		if (is(track.runtime)) {
-			return true;
-		}
-	}
-	return std::ranges::any_of(snapshot.session_clips, is) || std::ranges::any_of(snapshot.arrangement_only_clips, is);
+	return snapshot_names(snapshot, object);
 }
 } // namespace
 

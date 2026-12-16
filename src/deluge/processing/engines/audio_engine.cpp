@@ -2440,14 +2440,14 @@ deluge::util::SnapshotDomain& renderDomain() {
 	return renderDomain_;
 }
 
-/// The published topology snapshot may name what is being retired: it is withdrawn first, so it is retired no later
-/// than the object, and the next publish point publishes one without it.
+/// The published snapshot and table may name what is being retired: they are published again without it first, so
+/// the render never reads it after its handover.
 namespace {
-void withdraw_topology_naming(const void* object, bool republish = true) {
-	deluge::model::clear_published_topology();
+void republish_without(const void* object, bool republish_tracks = true) {
+	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
-		if (republish) {
+		if (republish_tracks) {
 			deluge::model::publish_tracks(*currentSong);
 		}
 	}
@@ -2464,7 +2464,7 @@ void retire(SoundDrum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
-	withdraw_topology_naming(drum, deluge::model::published_tracks_name(drum));
+	republish_without(drum, deluge::model::published_tracks_name(drum));
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
 		auto* d = static_cast<SoundDrum*>(p);
 		checkLetGoBeforeDestroy(nullptr, d);
@@ -2477,7 +2477,7 @@ void retire(SoundDrum* drum) {
 void retire(Output* output) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
-	withdraw_topology_naming(output);
+	republish_without(output);
 	handOver(RetireRequest{.output = output}, output, [](void* p) {
 		auto* o = static_cast<Output*>(p);
 		checkLetGoBeforeDestroy(o, nullptr);
@@ -2515,7 +2515,7 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
-	withdraw_topology_naming(clip);
+	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);
 		void* memory = dynamic_cast<void*>(c);
@@ -2538,7 +2538,7 @@ void retire(Song* song) {
 	if (deluge::project::edit_keep_alive().forget_song(song->project)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
-	withdraw_topology_naming(song);
+	republish_without(song);
 #ifdef DELUGE_HOST
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		deluge::model::check_retired_unnamed(output);

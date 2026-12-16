@@ -41,6 +41,12 @@ namespace deluge::model {
 ///        going. The next publish point publishes again.
 void clear_published_topology();
 
+/// @brief [interaction] Publishes the snapshot without @p object, which is going: off its list, about to be retired.
+///        Built in a spare kept as roomy as the published snapshot, so it allocates nothing. A snapshot that does not
+///        name it is kept; one of a song that is going, or with no spare, is withdrawn until the next publish.
+/// @param object The output, clip or song being retired.
+void republish_topology_without(const void* object) noexcept;
+
 /// @brief [audio] [interaction] The snapshot published last.
 /// @return The snapshot, or nullptr when none is published.
 [[nodiscard]] const TopologySnapshot* published_topology() noexcept;

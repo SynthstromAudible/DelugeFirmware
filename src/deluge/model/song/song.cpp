@@ -3714,6 +3714,7 @@ allDone:
 // Any audio routine calls that happen during the course of this function won't have access to either the old or new
 // Instrument, because neither will be in the master list when they happen
 void Song::moveOutput(Output* output, int32_t direction) {
+	deluge::model::RecordOperation operation{*this}; // the render reads the new order when the move ends
 	if (direction >= 0) {
 		Output** prevPointer = &live.media.first_output;
 		while (*prevPointer != output) {
@@ -5413,6 +5414,8 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
+	// The render reads the output on the list, with its id, when the add ends
+	deluge::model::RecordOperation operation{*this};
 	if (replaceOutput) {
 		replaceOutputLowLevel(newOutput, replaceOutput);
 	}

@@ -60,6 +60,7 @@
 #include "instruments/classic/settings.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/mapping_index.h"
+#include "memory/heaps.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/change_effect.h"
@@ -1804,6 +1805,33 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	delugeDealloc(kit_memory);
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
+
+	// A retire republishes the snapshot without what goes, with no publish point and no allocation
+	for (const bool starved : {false, true}) {
+		ParamManagerForTimeline going_params;
+		Instrument* going = StorageManager::createNewInstrument(OutputType::KIT, &going_params);
+		{
+			model::RecordOperation operation{ctx.song};
+			ctx.song.addOutput(going);
+		}
+		ctx.song.removeOutputFromMainList(going); // off the list outside an operation: the snapshot still names it
+		if (starved) {
+			deluge::memory::failNextAllocationOfSize(sizeof(model::TopologySnapshot));
+		}
+		AudioEngine::retire(going);
+		const bool armed = deluge::memory::allocationFailurePending();
+		if (armed) {
+			(void)deluge::memory::injectedAllocationFailure(sizeof(model::TopologySnapshot));
+		}
+		const model::TopologySnapshot* snapshot = model::render_topology(ctx.song);
+		check(snapshot != nullptr
+		          && std::ranges::none_of(snapshot->tracks,
+		                                  [&](const model::TrackView& track) { return track.runtime == going; }),
+		      starved ? "render topology: a retire with no room to allocate republishes without the output"
+		              : "render topology: a retired output leaves a snapshot without it");
+		check(model::topology_retired_while_named() == 0, "render topology: nothing retired while a snapshot named it");
+		deluge::bridge::refresh_topology_if_dirty();
+	}
 
 	// Two outputs on one id resolve to one: the counts agree, the objects do not, and the lists are walked
 	ParamManagerForTimeline first_params;
