@@ -231,6 +231,7 @@
 #include "gui/menu_item/submenu/modulator.h"
 #include "gui/menu_item/swing/interval.h"
 #include "gui/menu_item/synth_mode.h"
+#include "gui/menu_item/time_signature.h"
 #include "gui/menu_item/track_link.h"
 #include "gui/menu_item/trigger/in/ppqn.h"
 #include "gui/menu_item/trigger/out/ppqn.h"
@@ -762,6 +763,16 @@ submenu::PolyMonoConversion midiMPEMenu{STRING_FOR_MPE_MONO, {&midiAftertouchCol
 // Clip-level stuff --------------------------------------------------------------------------
 
 sequence::Direction sequenceDirectionMenu{STRING_FOR_PLAY_DIRECTION};
+// The clip's time signature: the song's, its section's, or its own (gui/menu_item/time_signature.h).
+Submenu timeSignatureMenu{
+    STRING_FOR_TIME_SIGNATURE,
+    {&time_signature::followsMenu, &time_signature::beatsMenu, &time_signature::unitMenu},
+};
+// The song's time signature, which sections and clips without their own follow.
+Submenu songTimeSignatureMenu{
+    STRING_FOR_TIME_SIGNATURE,
+    {&time_signature::songBeatsMenu, &time_signature::songUnitMenu},
+};
 
 // Global FX Menu
 
@@ -1641,6 +1652,7 @@ Submenu soundEditorRootMenu{
         &drumBendRangeMenu,
         &patchCablesMenu,
         &sequenceDirectionMenu,
+        &timeSignatureMenu,
         &outputMidiSubmenu,
         &usbTrackBusMenu,
     },
@@ -1675,6 +1687,7 @@ Submenu soundEditorRootMenuDrum{
         &drumBendRangeMenu,
         &patchCablesMenu,
         &sequenceDirectionMenu,
+        &timeSignatureMenu,
         &outputMidiSubmenu,
     },
 };
@@ -1809,6 +1822,7 @@ menu_item::Submenu soundEditorRootMenuMIDIOrCV{
         &mpeyToModWheelMenu,
         &midiMPEMenu,
         &sequenceDirectionMenu,
+        &timeSignatureMenu,
     },
 };
 
@@ -1819,6 +1833,7 @@ menu_item::Submenu soundEditorRootMenuMidiDrum{
         &soundEditorRootDrumActionsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &timeSignatureMenu,
     },
 };
 menu_item::Submenu soundEditorRootMenuGateDrum{
@@ -1827,6 +1842,7 @@ menu_item::Submenu soundEditorRootMenuGateDrum{
         &soundEditorRootDrumActionsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &timeSignatureMenu,
     },
 };
 
@@ -1938,6 +1954,7 @@ menu_item::Submenu soundEditorRootMenuSongView{
         &globalFiltersMenu,
         &globalFXMenu,
         &swingIntervalMenu,
+        &songTimeSignatureMenu,
         &activeScaleMenu,
         &songThresholdRecordingSubmenu,
         &configureSongMacrosMenu,
@@ -1995,6 +2012,7 @@ menu_item::Submenu soundEditorRootMenuKitGlobalFX{
         &globalFXMenu,
         &globalSidechainMenu,
         &usbTrackBusMenu,
+        &timeSignatureMenu,
     },
 };
 
