@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import check_includes as ci
 import includes_edit as ed
 import includes_engine as en
 import includes_reach as rc
@@ -467,6 +468,77 @@ class Reaching(RepoCase):
         self.assertEqual(
             self.reach(["tools/x.py", "src/deluge/a.h"]), ["src/deluge/a.h"]
         )
+
+
+BROKEN = en.Judgement((), (), ("error: x",))
+
+
+class Driving(RepoCase):
+    def entries(self, *, device=(), host=()):
+        return {
+            "device": [entry(f"{self.root}/{f}", "RelWithDebInfo") for f in device],
+            "host": [entry(f"{self.root}/{f}", "Debug") for f in host],
+        }
+
+    def judge_file(self, rel, entries, verdicts):
+        def judge(repo, rel_path, e, ignore):
+            return verdicts["device" if "RelWithDebInfo" in e["command"] else "host"]
+
+        return ci.judge_file(
+            self.repo.root,
+            self.layers,
+            self.cfg,
+            entries,
+            rel,
+            judge=judge,
+            resolves=lambda e, including, header: True,
+        )
+
+    def test_a_source_is_judged_only_by_the_configs_that_build_it(self):
+        self.repo.plant("src/deluge/a.cpp", "")
+        out, findings = self.judge_file(
+            "src/deluge/a.cpp",
+            self.entries(device=["src/deluge/a.cpp"], host=["src/deluge/other.cpp"]),
+            {"device": judgement([LOG]), "host": judgement()},
+        )
+        self.assertEqual(out.remove, (LOG,))
+        self.assertEqual(findings, [])
+
+    def test_a_source_no_config_builds_is_a_finding(self):
+        self.repo.plant("src/deluge/a.cpp", "")
+        _, findings = self.judge_file(
+            "src/deluge/a.cpp", self.entries(device=["src/deluge/b.cpp"]), {}
+        )
+        self.assertEqual(len(findings), 1)
+        self.assertIn("no build config", findings[0])
+
+    def test_a_header_is_judged_where_it_compiles(self):
+        self.repo.plant("src/deluge/a.h", "")
+        out, findings = self.judge_file(
+            "src/deluge/a.h",
+            self.entries(device=["src/deluge/b.cpp"], host=["src/deluge/b.cpp"]),
+            {"device": judgement([LOG]), "host": BROKEN},
+        )
+        self.assertEqual(out.remove, (LOG,))
+        self.assertEqual(findings, [])
+
+    def test_a_header_compiling_nowhere_is_a_finding(self):
+        self.repo.plant("src/deluge/a.h", "")
+        _, findings = self.judge_file(
+            "src/deluge/a.h",
+            self.entries(device=["src/deluge/b.cpp"], host=["src/deluge/b.cpp"]),
+            {"device": BROKEN, "host": BROKEN},
+        )
+        self.assertIn("compiles standalone under no build config", findings[0])
+
+    def test_a_source_with_compiler_errors_is_a_finding(self):
+        self.repo.plant("src/deluge/a.cpp", "")
+        _, findings = self.judge_file(
+            "src/deluge/a.cpp",
+            self.entries(device=["src/deluge/a.cpp"]),
+            {"device": BROKEN},
+        )
+        self.assertIn("error: x", findings[0])
 
 
 if __name__ == "__main__":

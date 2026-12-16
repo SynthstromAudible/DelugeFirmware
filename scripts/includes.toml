@@ -9,10 +9,12 @@ build_config = "RelWithDebInfo"
 # ./dbt configure writes it (the driver asks for that rather than running it).
 configure = []
 
+# The host test tree configured on its own and never built: without the specs' precompiled header, which would hide a
+# spec's missing include of CppSpec.
 [config.host]
-database = "build/test-host/compile_commands.json"
+database = "build/includes-host/compile_commands.json"
 build_config = "Debug"
-configure = ["cmake", "-S", "tests/trees/host", "-B", "build/test-host", "-G", "Ninja Multi-Config"]
+configure = ["cmake", "-S", "tests/trees/host", "-B", "build/includes-host", "-G", "Ninja Multi-Config", "-DDELUGE_TEST_PCH=OFF"]
 
 [[exclude]]
 pattern = "src/platform/*"

@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""Every C/C++ file we own includes exactly what it uses, judged under each build config in scripts/includes.toml.
+
+misc-include-cleaner (clang-tidy, pinned) judges each file under every config that builds it: a source where the
+config's database compiles it, a header where it compiles standalone. An include is unused only when every judging
+config finds it unused; a missing include is inserted only when it resolves under every judging config. Pragmas are
+keep and export, each with a reason, exports only in the listed facades. docs/dev/includes.md has the rules.
+
+Needs build/compile_commands.json (`./dbt configure`); configures build/test-host itself when its database is missing.
+
+Usage:
+    scripts/check_includes.py                    # check the whole tree
+    scripts/check_includes.py FILE...            # check FILE...
+    scripts/check_includes.py --reach REF        # check what the changes since REF's merge base reach
+    scripts/check_includes.py --fix [FILE...]    # apply the edits, then format
+    scripts/check_includes.py --fix --no-remove  # insertions only
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import check_layers
+import includes_edit
+import includes_engine
+import includes_reach
+import includes_rules
+import includes_scope
+from tidy_scope import TIDY_VERSION, tidy_binary, tidy_version
+
+REPO = Path(__file__).resolve().parent.parent
+# The compilers the host test tree is configured with (as `./dbt test` does).
+COMPILER_DEFAULTS = {"CC": "clang", "CXX": "clang++"}
+
+
+def judge_file(
+    repo: Path,
+    layers: check_layers.Config,
+    cfg: includes_scope.IncludesConfig,
+    entries: dict[str, list[dict]],
+    rel_path: str,
+    judge=includes_engine.judge,
+    resolves=includes_engine.resolves,
+) -> tuple[includes_rules.Outcome, list[str]]:
+    """@p rel_path's combined outcome across the configs that judge it, and its own findings: a source no config
+    builds, a source with compiler errors, a header that compiles standalone under no config."""
+    header = includes_scope.is_header(rel_path)
+    judged: dict[str, includes_engine.Judgement] = {}
+    used: dict[str, dict] = {}
+    findings: list[str] = []
+    for build in cfg.configs:
+        config_entries = entries.get(build.name) or []
+        if not config_entries:
+            continue
+        if header:
+            e = includes_scope.header_entry(config_entries, layers, repo, rel_path)
+        else:
+            e = includes_scope.source_entry(config_entries, layers, repo, rel_path)
+            if e is None:
+                continue
+        verdict = judge(repo, rel_path, e, cfg.ignore_headers)
+        if verdict.errors:
+            if not header:
+                findings += [
+                    f"{rel_path} ({build.name}): {error}" for error in verdict.errors
+                ]
+            continue
+        judged[build.name] = verdict
+        used[build.name] = e
+    if not judged and not findings:
+        findings.append(
+            f"{rel_path}: compiles standalone under no build config"
+            if header
+            else f"{rel_path}: no build config builds it; build it or exclude it in scripts/includes.toml"
+        )
+    outcome = includes_rules.combine(
+        judged, lambda name, h: resolves(used[name], repo / rel_path, h)
+    )
+    return outcome, findings
+
+
+def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
+    """@p build's compile database, configuring its tree first when the config says how and it is missing."""
+    path = REPO / build.database
+    if path.exists():
+        return path
+    if not build.configure:
+        return None
+    env = {**COMPILER_DEFAULTS, **os.environ}
+    subprocess.run(
+        list(build.configure), cwd=REPO, env=env, check=True, stdout=subprocess.DEVNULL
+    )
+    return path if path.exists() else None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("files", nargs="*")
+    parser.add_argument(
+        "--fix", action="store_true", help="apply the edits, then format"
+    )
+    parser.add_argument(
+        "--no-remove", action="store_true", help="with --fix: insertions only"
+    )
+    parser.add_argument(
+        "--reach", metavar="REF", help="check what the changes since REF reach"
+    )
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    options = parser.parse_args(argv)
+
+    cfg = includes_scope.load(REPO / "scripts" / "includes.toml")
+    layers = check_layers.load_config(REPO / "scripts" / "layers.toml")
+    if options.reach:
+        scope = includes_scope.scope_files(cfg, REPO)
+        files = includes_reach.reach(
+            REPO,
+            layers,
+            scope,
+            includes_reach.changed_files(REPO, options.reach),
+            cfg.facades,
+        )
+    elif options.files:
+        files = [
+            f
+            for f in options.files
+            if includes_scope.in_scope(cfg, REPO, f) and (REPO / f).exists()
+        ]
+    else:
+        files = includes_scope.scope_files(cfg, REPO)
+    if not files:
+        return 0
+
+    version = tidy_version(tidy_binary())
+    if version != TIDY_VERSION:
+        print(
+            f"check_includes: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})",
+            file=sys.stderr,
+        )
+        return 2
+    entries: dict[str, list[dict]] = {}
+    for build in cfg.configs:
+        database = ensure_database(build)
+        if database is None:
+            print(
+                f"check_includes: {build.database} is missing; run ./dbt configure",
+                file=sys.stderr,
+            )
+            return 2
+        entries[build.name] = includes_scope.entries_under(
+            json.loads(database.read_text()), build.build_config
+        )
+
+    findings: list[str] = []
+    for rel in files:
+        findings += includes_rules.pragma_findings(
+            rel, (REPO / rel).read_text(errors="replace").splitlines(), cfg.facades
+        )
+
+    done = 0
+    lock = threading.Lock()
+
+    def one(rel: str):
+        nonlocal done
+        result = (rel, *judge_file(REPO, layers, cfg, entries, rel))
+        with lock:
+            done += 1
+            if len(files) > 50 and done % 100 == 0:
+                print(f"check_includes: {done}/{len(files)}", file=sys.stderr)
+        return result
+
+    with ThreadPoolExecutor(max_workers=options.jobs) as pool:
+        results = list(pool.map(one, files))
+
+    edited: list[str] = []
+    for rel, outcome, own in results:
+        findings += own
+        findings += [f"{rel}: {message}" for message in outcome.hand]
+        remove = () if options.no_remove else outcome.remove
+        if options.fix and (remove or outcome.insert):
+            path = REPO / rel
+            path.write_bytes(
+                includes_edit.apply(path.read_bytes(), remove, outcome.insert)
+            )
+            edited.append(rel)
+            continue
+        findings += [f"{rel}: -{r.line}" for r in remove]
+        findings += [
+            f"{rel}: +{i.header} ({', '.join(outcome.wanted_by[i.header])})"
+            for i in outcome.insert
+        ]
+    includes_edit.format_files(REPO, edited)
+
+    if edited:
+        print(f"check_includes: edited {len(edited)} file(s)", file=sys.stderr)
+    if findings:
+        print("\n".join(findings))
+        print(f"\ncheck_includes: {len(findings)} finding(s)", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
